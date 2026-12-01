@@ -158,6 +158,11 @@ kcode <command> [options] [arguments]
 | `quality` | Full pipeline: cs:check → phpstan → psalm → phpunit |
 | `format` | cs:fix + rector --fix |
 | `security` | `composer audit` |
+| `complexity` | Check architectural method budgets; optional project baseline |
+| `secret:scan` | Scan project text files; `--self-test` verifies detection |
+| `sbom` | Generate a CycloneDX 1.5 SBOM from Composer locks |
+| `coverage:evidence` | Export trusted PHPUnit line-coverage evidence |
+| `evidence` | Analyze Infection and PHPUnit evidence; optional host Python 3 |
 | `run` | Run any toolchain binary: `kcode run infection --threads=max` |
 | `up` | Start the PHP container (`--build` to rebuild the image) |
 | `down` | Stop and remove the containers (`--volumes`) |
@@ -275,6 +280,48 @@ kcode clean --all  # Remove .kcode/ entirely — recreated on the next run
 ```
 
 ---
+
+## Shared quality checks
+
+The following commands are bundled in the source distribution and PHAR.
+They run at the detected project root and preserve the underlying exit code.
+
+```bash
+kcode complexity src tools/complexity-baseline.json
+kcode secret:scan --self-test
+kcode secret:scan
+kcode sbom sbom.cdx.json
+kcode coverage:evidence build/evidence/coverage.php "$PWD" "$(git rev-parse HEAD)" local:1 build/evidence/lines.json
+```
+
+Complexity retains the Spec V4.3.3 §13 hard limits of 10 cyclomatic
+decisions (including the base path), 3 nesting levels and 4 method
+parameters, with the existing readonly promoted-constructor exemption.
+A baseline is optional; an explicit missing or stale baseline fails.
+The project owns accepted breaches, and the toolchain must include
+`nikic/php-parser`. Coverage evidence requires the PHPUnit
+`phpunit/php-code-coverage` dependency and a trusted local PHP coverage
+report; the report is executable PHP, not an untrusted upload format.
+
+The evidence module provides eleven analysis operations and a bundled regression suite:
+
+```bash
+kcode --no-docker evidence --help
+kcode --no-docker evidence self-test
+kcode --no-docker evidence inventory reports.zip revision run_id inventory.csv
+```
+
+Evidence operations require Python 3 on the host and preserve diagnostic statuses;
+no mutation outcome is reclassified as a kill. The remaining PHP commands do not
+require Python. Docker-enabled projects must select host mode explicitly.
+
+Secret scanning is a heuristic, not proof of the absence of secrets.
+SBOM components are deduplicated by bom-ref, retaining runtime scope
+when both runtime and toolchain locks list the same package version.
+
+See [the consumer migration guide](docs/quality/shared-quality-migration.md)
+for version pinning and the distinction between shared mechanisms and
+project-specific quality policy.
 
 ## On-Demand Provisioning
 
