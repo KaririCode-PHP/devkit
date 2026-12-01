@@ -1,185 +1,44 @@
 # Building kcode.phar
 
-This document covers how to compile `kcode.phar` from source, verify the artifact, and automate releases.
+[Handbook](README.md) · [Releases](RELEASES.md)
 
-## Prerequisites
-
-| Requirement | Minimum Version | Purpose |
-|---|---|---|
-| PHP | 8.4+ | Runtime and PHAR compilation |
-| Composer | 2.x | Dependency installation |
-
-### PHP Configuration
-
-PHAR compilation requires `phar.readonly=0`. The Makefile and `bin/build-phar.php` pass this automatically. For manual builds:
+PHP 8.4+ with Phar and zlib, Composer 2.x for contributor tests, optional make. PHAR creation requires phar.readonly=0, runtime reading does not.
 
 ```bash
-php -d phar.readonly=0 bin/build-phar.php
-```
-
-Alternatively, set it in `php.ini`:
-
-```ini
-phar.readonly = Off
-```
-
-## Building
-
-### Via Makefile (recommended)
-
-```bash
-# Full release pipeline: quality checks → build → verify
-make release
-
-# Or step by step:
-make install      # Install dependencies
-make build        # Compile kcode.phar
-make verify       # Verify integrity
-make self-test    # Run against this project
-```
-
-### Manual Build
-
-```bash
-# 1. Install dependencies (dev tools are bundled in the PHAR)
 composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts
-
-# 2. Compile PHAR using the native builder
+php bin/kcode init
+php bin/kcode quality
 php -d phar.readonly=0 bin/build-phar.php
-
-# 3. Verify
 php build/kcode.phar --version
 php build/kcode.phar --help
 ```
 
-## PHAR Builder — `bin/build-phar.php`
+Alternatively use make install, make quality, make build, make verify and make self-test. make release prepares and verifies a local artifact; it does not publish it.
 
-The project uses a native PHP PHAR builder (`bin/build-phar.php`) instead of `humbug/box`.
+## Archive contents
 
-**Why:** Box 4.x has a known compatibility issue with PHP 8.4 (`chdir(): Not a directory (errno 20)` during `endBuffering()`). The native builder avoids this bug entirely with no external dependency.
+The native builder bundles src/ PHP classes, bin/kcode, LICENSE, an inline PSR-4 autoloader and GZ compression. Development builds also include allowlisted resources/quality and resources/evidence scripts. **Tool dependencies are not bundled.** The target project's .kcode/vendor is provisioned at runtime.
 
-**What it does:**
-1. Collects all `src/` PHP files (38 files)
-2. Collects `vendor/` PHP + JSON files, excluding test/doc directories
-3. Adds `LICENSE`
-4. Sets `bin/kcode` as the entry-point stub
-5. GZ-compresses the archive
-6. Sets permissions to `0755`
+```mermaid
+flowchart LR
+    A["Reviewed source and resources"] --> B["Native builder"]
+    B --> C["build/kcode.phar"]
+    C --> D["Help, version, init, migrate dry run"]
+    C --> E["Development evidence self-test"]
+    D --> F["Verified candidate"]
+    E --> F
+```
 
 ```bash
-# Output
-📦 Building kcode.phar...
-  + src/: 38 PHP files
-  + vendor/: <N> files
-  + LICENSE
-  + stub (bin/kcode entry point)
-
-✅ Built: build/kcode.phar (X.XX MB)
-   Files: <total>
+php -r 'echo (new Phar("build/kcode.phar"))->getSignature()["hash"], PHP_EOL;'
+sha256sum build/kcode.phar
+php build/kcode.phar init
+php build/kcode.phar migrate --dry-run
+# Development builds only:
+php build/kcode.phar --no-docker secret:scan --self-test
+php build/kcode.phar --no-docker evidence self-test
 ```
 
-## Build Output
+The internal PHAR signature checks archive integrity but is not independent publisher authentication. Compare SHA-256 against trusted release metadata. If a tool is missing, provision the target project rather than adding binaries to the archive. If creation fails, use -d phar.readonly=0 for building only.
 
-```
-build/
-└── kcode.phar        # GZ compressed PHAR
-```
-
-The PHAR includes:
-
-| Content | Source |
-|---|---|
-| Devkit source | `src/` (38 PHP files) |
-| Entry point | `bin/kcode` |
-| PHPUnit | `vendor/phpunit/` + transitive deps |
-| PHPStan | `vendor/phpstan/` + transitive deps |
-| PHP-CS-Fixer | `vendor/friendsofphp/` + transitive deps |
-| Rector | `vendor/rector/` + transitive deps |
-| Psalm | `vendor/vimeo/` + transitive deps |
-| Autoloader | `vendor/autoload.php` + `vendor/composer/` |
-| License | `LICENSE` |
-
-## Verification
-
-After building, verify the PHAR works correctly:
-
-```bash
-# Version check
-php build/kcode.phar --version
-# → KaririCode Devkit 1.0.0
-
-# Help output
-php build/kcode.phar --help
-# → Shows all 10 commands
-
-# Self-test against a real project
-cd /path/to/kariricode-component
-php /path/to/kcode.phar init
-php /path/to/kcode.phar quality
-```
-
-### PHAR Signature
-
-```bash
-php -r "echo (new Phar('build/kcode.phar'))->getSignature()['hash'];"
-```
-
-## Distribution
-
-### GitHub Releases
-
-The recommended distribution method. See `.github/workflows/release.yml`:
-
-1. Tag a release: `git tag v1.0.0 && git push --tags`
-2. CI compiles the PHAR and attaches it to the GitHub release.
-3. Users download via:
-
-```bash
-wget https://github.com/kariricode/devkit/releases/latest/download/kcode.phar
-chmod +x kcode.phar
-sudo mv kcode.phar /usr/local/bin/kcode
-```
-
-### Self-Update (Future)
-
-A `kcode self-update` command is planned for v1.1 to download the latest PHAR from GitHub releases.
-
-## Troubleshooting
-
-### `phar.readonly = On`
-
-```
-Creating a phar archive is disabled by the php.ini setting phar.readonly
-```
-
-**Fix:** Pass `-d phar.readonly=0` to PHP or set `phar.readonly = Off` in php.ini.
-
-### PHAR too large
-
-If the PHAR exceeds 30 MB:
-
-1. Check that GZ compression is enabled in `bin/build-phar.php` (`Phar::GZ`).
-2. Verify test/doc directories are excluded by the builder's `$excludeDirs` list.
-
-### Binary not found inside PHAR
-
-If `kcode.phar test` reports "Binary not found for phpunit":
-
-1. Verify dependencies were installed before building: `composer install`
-2. Check that `vendor/bin/phpunit` exists before compilation.
-
-### Platform-specific issues
-
-The PHAR uses `#!/usr/bin/env php` as the shebang. On systems where PHP is not in PATH:
-
-```bash
-php kcode.phar quality    # Explicit PHP invocation
-```
-
-## Version Bumping
-
-The version is stored in one place:
-
-1. `src/Core/Devkit.php` → `private const string VERSION = '1.0.0';`
-
-The Makefile resolves the version via `git describe --tags --abbrev=0`, falling back to `'dev'`. Always tag releases with `git tag vX.Y.Z` before running `make release`.
+Version constant: src/Core/Devkit.php. Make's displayed version comes from Git tags; these may differ during development. Follow [release sequencing](RELEASES.md).

@@ -165,11 +165,11 @@ resolveBinary(string $vendorBin): ?string
 
 | Tier | Check | Example Path |
 |---|---|---|
-| 1 | `Phar::running(true)/$vendorBin` | `phar:///kcode.phar/vendor/bin/phpunit` |
+| 1 | `$workingDirectory/.kcode/vendor/bin/$basename` | `/project/.kcode/vendor/bin/phpunit` |
 | 2 | `$workingDirectory/$vendorBin` | `/project/vendor/bin/phpunit` |
 | 3 | `command -v $basename` | `/usr/local/bin/phpunit` |
 
-Tier 1 is only checked when running inside a PHAR (`Phar::running(false) !== ''`).
+Tier 1 is checked in both source and PHAR execution. The PHAR contains no QA binaries. Generic `run` checks only the two vendor directories, not PATH.
 
 ### 5.4 Container Mode (since 1.2.0)
 

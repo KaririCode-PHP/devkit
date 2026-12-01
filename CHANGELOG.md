@@ -8,6 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Shared PHP quality checks and host Python evidence analysis, including experimental mutation partitioning, reference comparison and measured runtime profiles.
+
+### Documentation
+
+- Task-oriented handbook with architecture, CLI, configuration, Docker, CI, mutation, evidence, adoption, troubleshooting, build and release verification guides, Mermaid diagrams and explicit release boundaries.
+- Corrected PHAR contents and binary resolution; preserved historical ADR context.
+
 ---
 
 ## [1.2.2] — 2026-11-27

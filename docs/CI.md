@@ -1,0 +1,56 @@
+# Continuous integration
+
+[Handbook](README.md) · [Releases](RELEASES.md) · [Mutation](MUTATION.md)
+
+## Pinned baseline
+
+This example uses the published v1.2.2 PHAR and action commits used by Parser CI. Commit appropriate project and toolchain locks and meaningful tests.
+
+```yaml
+name: Quality
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          coverage: pcov
+          tools: composer:v2
+      - name: Install verified kcode
+        run: |
+          curl --retry 3 -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.2.2/kcode.phar
+          echo '11b889f49c9d11445dabac3ac8c725819cd5e33d30eee609db49691746423487  kcode.phar' | sha256sum -c -
+          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
+      - run: composer validate --strict
+      - run: composer install --no-interaction --prefer-dist
+      - run: kcode --no-docker init
+      - run: kcode --no-docker quality
+      - run: composer audit --locked
+      - run: composer audit --locked --working-dir=.kcode
+```
+
+Audit both dependency graphs explicitly. Review action SHAs when upgrading. Pin PHP and environment more tightly for patch-level reproducibility. Do not download latest in mandatory CI. Cache Composer downloads with appropriate lock/environment keys, not stale coverage or incompatible vendor directories.
+
+```mermaid
+flowchart TD
+    A["Local or staging preflight"] --> B{"Syntax, style, analysis, tests pass?"}
+    B -->|No| C["Fix before expensive gates"]
+    B -->|Yes| D["Mandatory CI and full mutation policy"]
+    B -->|Yes| E["Optional distributed diagnostics"]
+    E --> F["Compare evidence"]
+    D --> G{"Required checks pass?"}
+    G -->|No| C
+    G -->|Yes| H["Reviewed merge"]
+    F -.-> H
+```
+
+Preflight is not a substitute for CI. Preserve required gate names, enforce them in branch rules and promote only the exact reviewed commit. Optional diagnostics may run independently; compare with evidence from the same revision and toolchain. Never use filtered or historical results as full current acceptance.
+
+After a new verified release includes shared quality commands, add explicit complexity, secret scan, SBOM and evidence steps as appropriate. Record commit, run attempt, configuration and digests; restrict artifact access and retention. See [Evidence](EVIDENCE.md).
