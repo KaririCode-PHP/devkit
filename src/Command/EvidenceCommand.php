@@ -10,6 +10,7 @@ use Override;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
+use SplFileInfo;
 
 /**
  * Reusable evidence analysis for Infection and PHPUnit artifacts.
@@ -62,7 +63,7 @@ final class EvidenceCommand extends AbstractCommand
     public function execute(Devkit $devkit, array $arguments): int
     {
         $operation = array_shift($arguments);
-        if (\in_array($operation, [null, '--help', '-h'], true)) {
+        if (null === $operation || \in_array($operation, ['--help', '-h'], true)) {
             $this->line('Usage: kcode evidence <operation> [arguments...]');
             $this->line('Operations: ' . implode(', ', [...array_keys(self::TOOLS), 'self-test']));
 
@@ -126,6 +127,7 @@ final class EvidenceCommand extends AbstractCommand
             RecursiveIteratorIterator::CHILD_FIRST,
         );
         foreach ($items as $item) {
+            /** @var SplFileInfo $item */
             $item->isDir() && ! $item->isLink() ? rmdir($item->getPathname()) : unlink($item->getPathname());
         }
         rmdir($directory);
