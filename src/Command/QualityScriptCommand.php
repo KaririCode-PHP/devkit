@@ -22,11 +22,12 @@ final class QualityScriptCommand extends AbstractCommand
         'coverage:evidence' => ['coverage-evidence.php', 'Export trusted PHPUnit line-coverage evidence', true],
     ];
 
+    /** @var array{string, string, bool} */
+    private readonly array $definition;
+
     public function __construct(private readonly string $commandName)
     {
-        if (! isset(self::SCRIPTS[$commandName])) {
-            throw new InvalidArgumentException('Unknown bundled quality command.');
-        }
+        $this->definition = self::SCRIPTS[$commandName] ?? throw new InvalidArgumentException('Unknown bundled quality command.');
     }
 
     #[Override]
@@ -38,13 +39,13 @@ final class QualityScriptCommand extends AbstractCommand
     #[Override]
     public function description(): string
     {
-        return self::SCRIPTS[$this->commandName][1];
+        return $this->definition[1];
     }
 
     #[Override]
     public function requiresToolchain(): bool
     {
-        return self::SCRIPTS[$this->commandName][2];
+        return $this->definition[2];
     }
 
     #[Override]
@@ -66,7 +67,7 @@ final class QualityScriptCommand extends AbstractCommand
         // The CLI cannot execute phar:// files directly. Materialize only the
         // selected resource in a private temporary file, accessible in Docker
         // when the project is mounted at its host path.
-        $resource = \dirname(__DIR__, 2) . '/resources/quality/' . self::SCRIPTS[$this->commandName][0];
+        $resource = \dirname(__DIR__, 2) . '/resources/quality/' . $this->definition[0];
         $script = tempnam($directory, 'kcode-quality-');
         if (false === $script) {
             throw new RuntimeException('Cannot allocate quality-script file.');
