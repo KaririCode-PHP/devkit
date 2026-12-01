@@ -50,6 +50,19 @@ foreach (['complexity.php', 'secret-scan.php', 'sbom.php', 'coverage-evidence.ph
 }
 echo "  + resources/quality/: 4 scripts\n";
 
+$evidenceFiles = glob($root . '/resources/evidence/*.py');
+if ($evidenceFiles === false || $evidenceFiles === []) {
+    throw new RuntimeException('Missing evidence resources.');
+}
+foreach ($evidenceFiles as $file) {
+    $contents = file_get_contents($file);
+    if ($contents === false) {
+        throw new RuntimeException('Cannot read evidence resource: ' . $file);
+    }
+    $phar['resources/evidence/' . basename($file)] = $contents;
+}
+echo "  + resources/evidence/: " . count($evidenceFiles) . " scripts\n";
+
 // ── 2. Minimal PSR-4 autoloader (no Composer vendor/ needed) ─
 // The project has zero PHP production dependencies.
 // We generate a lean autoloader that maps KaririCode\Devkit → src/.
