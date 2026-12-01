@@ -33,6 +33,8 @@ final class EvidenceCommand extends AbstractCommand
         'mutation-orchestrator' => 'mutation-orchestrator.py',
     ];
 
+    private const array SUPPORT = ['mutation_runtime_profile.py'];
+
     private const array TESTS = [
         'test-mutation-inventory.py',
         'test-mutation-inventory-artifact.py',
@@ -47,6 +49,7 @@ final class EvidenceCommand extends AbstractCommand
         'test-mutation-skip-audit.py',
         'test-coverage-overlap-contracts.py',
         'test-mutation-orchestrator.py',
+        'test-mutation-runtime-profile.py',
     ];
 
     #[Override]
@@ -115,7 +118,7 @@ final class EvidenceCommand extends AbstractCommand
     private function materialize(string $directory): void
     {
         $resources = \dirname(__DIR__, 2) . '/resources/evidence/';
-        foreach ([...array_values(self::TOOLS), ...self::TESTS] as $script) {
+        foreach ([...array_values(self::TOOLS), ...self::SUPPORT, ...self::TESTS] as $script) {
             if (! copy($resources . $script, $directory . '/' . $script)) {
                 throw new RuntimeException('Missing evidence resource: ' . $script);
             }
