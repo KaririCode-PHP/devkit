@@ -70,7 +70,7 @@ final class QualityScriptCommandTest extends KcodeTestCase
         $this->markContainerRunning();
         $result = $this->kcode(['secret:scan', '--self-test', '--docker']);
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
-        $this->assertStringContainsString($this->execOptions() . ' ' . $this->projectRoot . '/.kcode/kcode-quality-', $this->dockerCalls());
+        $this->assertStringContainsString($this->execOptions() . ' php ' . $this->projectRoot . '/.kcode/kcode-quality-', $this->dockerCalls());
         $this->assertSame([], glob($this->projectRoot . '/.kcode/kcode-quality-*'));
     }
 
