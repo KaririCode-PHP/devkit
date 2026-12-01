@@ -16,18 +16,41 @@ The shared commands do not change acceptance thresholds or mask failures.
 | tools/sbom.php | kcode sbom sbom.cdx.json | Keep artifact retention, lock provenance and output path. |
 | tools/quality/coverage-evidence.php | kcode coverage:evidence | Keep source layout, revision and run identity. |
 
+## Second migration wave: evidence module
+
+The evidence module bundles eleven operations and twelve regression scripts.
+These commands retain the existing Infection JSON/text and PHPUnit schemas
+and the KaririCode src/ layout. Python 3 is an optional host dependency; no
+ordinary PHP or Docker workflow implicitly needs it.
+
+| Existing script | DevKit operation |
+|---|---|
+| mutation-inventory.py | kcode evidence inventory |
+| mutation-execution-audit.py | kcode evidence execution-audit |
+| phpunit-duration-profile.py | kcode evidence duration-profile |
+| mutation-test-correlation.py | kcode evidence correlation |
+| validate-mutation-evidence.py | kcode evidence validate |
+| mutation-test-hotspots.py | kcode evidence hotspots |
+| mutation-baseline-regression.py | kcode evidence baseline-regression |
+| mutation-review-queue.py | kcode evidence review-queue |
+| verify-mutation-manifest.py | kcode evidence verify-manifest |
+| mutation-skip-audit.py | kcode evidence skip-audit |
+| test-coverage-overlap.py | kcode evidence coverage-overlap |
+
+```bash
+kcode --no-docker evidence self-test
+kcode --no-docker evidence inventory reports.zip "$REVISION" "$RUN_ID" inventory.csv --priority-map tools/quality/mutation-priorities.json
+```
+
+The priority map is now explicit consumer policy. Without it, rows receive
+the neutral review priority; longest matching src/ prefix wins when supplied.
+The classification of observed statuses and the mutation fingerprint format
+are unchanged.
+
 ## Remaining candidates
 
-Promote the reusable mutation inventory, execution audit, test duration profile,
-coverage correlation and overlap, structural validation, review queue, hotspots,
-baseline regression and manifest verification into a versioned evidence module.
-Keep the current report schemas and test fixtures during transfer.
-The current Python implementations require an explicit optional Python 3 runtime;
-do not silently add it to the ordinary PHP CLI or Docker requirements.
-
-Separate the parser-specific priority map in mutation-inventory.py from inventory
-reconciliation. Parameterize source roots, mutation configuration, PHPUnit
-selection and replay probes before promoting the benchmark and replay tooling.
+Parameterize source roots, mutation configuration, PHPUnit selection and
+replay probes before promoting the benchmark and replay tooling.
 Replay is diagnostic execution of trusted mutant sources in a disposable
 checkout, not an Infection kill or an adjusted MSI. It requires explicit consent
 and a hard watchdog.
