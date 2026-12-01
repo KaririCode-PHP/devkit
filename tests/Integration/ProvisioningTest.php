@@ -175,7 +175,11 @@ final class ProvisioningTest extends KcodeTestCase
     {
         $result = $this->kcode(['--version']);
 
-        $this->assertSame('1.2.2', Devkit::version());
+        $changelog = (string) file_get_contents(\dirname(__DIR__, 2) . '/CHANGELOG.md');
+        $matches = [];
+        $this->assertSame(1, preg_match('/^## \[([0-9]+\.[0-9]+\.[0-9]+)\]/m', $changelog, $matches));
+        $this->assertSame($matches[1], Devkit::version());
+        $this->assertSame(0, $result['exitCode']);
         $this->assertStringContainsString('KaririCode Devkit', $result['stdout']);
         $this->assertStringContainsString(Devkit::version(), $result['stdout']);
     }
