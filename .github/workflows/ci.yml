@@ -59,5 +59,7 @@ jobs:
           php build/kcode.phar --version
           php build/kcode.phar --help
           php build/kcode.phar secret:scan --self-test
+          python3 --version
+          php build/kcode.phar evidence self-test
           php build/kcode.phar init
           echo "✓ PHAR smoke test passed"
