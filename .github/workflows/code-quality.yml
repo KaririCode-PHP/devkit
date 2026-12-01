@@ -129,7 +129,8 @@ jobs:
           echo "| PHPStan | ${{ needs.phpstan.result }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| CS Fixer | ${{ needs.cs-fixer.result }} |" >> "$GITHUB_STEP_SUMMARY"
 
-          if [ "${{ needs.security.result }}" != "success" ] || \
+          if [ "${{ needs.dependencies.result }}" != "success" ] || \
+             [ "${{ needs.security.result }}" != "success" ] || \
              [ "${{ needs.phpstan.result }}" != "success" ] || \
              [ "${{ needs.cs-fixer.result }}" != "success" ]; then
             echo "" >> "$GITHUB_STEP_SUMMARY"
