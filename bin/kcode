@@ -109,6 +109,7 @@ declare(strict_types=1);
     foreach (['complexity', 'secret:scan', 'sbom', 'coverage:evidence'] as $qualityCommand) {
         $app->register(new \KaririCode\Devkit\Command\QualityScriptCommand($qualityCommand));
     }
+    $app->register(new \KaririCode\Devkit\Command\EvidenceCommand());
     $app->register(new \KaririCode\Devkit\Command\UpCommand());
     $app->register(new \KaririCode\Devkit\Command\DownCommand());
     $app->register(new \KaririCode\Devkit\Command\ShellCommand());
