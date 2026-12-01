@@ -10,3 +10,7 @@ The host-only `kcode evidence mutation-orchestrator` command targets the pinned 
 - `changed --base origin/main` provides a diagnostic changed-file run after the base is fetched.
 
 All experiments preserve the project's original mutators, timeouts, test selection and configured thresholds. Shard-local exit codes are recorded, not interpreted as global acceptance. The aggregate reports the 90% Parser comparison threshold for this pilot; consumers must retain their own mandatory gate. A failed baseline, missing report, mismatched population, or changed execution outcomes must be investigated before replacing any gate. No dry-run, skipped initial tests or cross-run coverage reuse is used. File size is only a proxy; compare observed shard runtimes before tuning weights. Timing excludes runner queue/provisioning and aggregate overhead. The full CI gate remains mandatory.
+
+## Nonblocking aggregation
+
+`aggregate-shards plan.json results comparison.json` runs immediately after the shards finish. `record-reference build/infection --seconds N --exit-code N` describes an already completed full mandatory run without executing Infection again. Supply `--reference build/infection` to aggregate-shards for same-run, same-revision parity checks. `plan --history-report mutations.json` weights observed per-file mutation counts, with a fixed 20x timeout heuristic and median density fallback for new files. This is not measured per-file runtime. The process output is streamed and a 15-second heartbeat shows elapsed time without claiming a per-mutant progress percentage.

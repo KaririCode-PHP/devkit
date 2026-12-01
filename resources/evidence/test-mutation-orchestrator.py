@@ -2,6 +2,9 @@
 import importlib.util
 import pathlib
 import unittest
+import tempfile
+import os
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location('orchestrator', pathlib.Path(__file__).with_name('mutation-orchestrator.py'))
 module = importlib.util.module_from_spec(spec)
@@ -51,6 +54,27 @@ class Contracts(unittest.TestCase):
         counts, _, _ = module.normalize_report(report('timeouted', skipped=2), ['src/A.php'])
         self.assertEqual(100, module.metrics(counts)['msi'])
         self.assertEqual(0, module.metrics(counts, strict=True)['msi'])
+
+    def test_historical_weights_cover_new_sources_and_timeouts(self):
+        with tempfile.TemporaryDirectory() as root:
+            previous = os.getcwd()
+            try:
+                os.chdir(root)
+                pathlib.Path('A.php').write_text('a')
+                pathlib.Path('B.php').write_text('b')
+                weights = module.historical_weights(['A.php', 'B.php'], report('timeouted', 'A.php'))
+                self.assertEqual({'A.php': 20, 'B.php': 20}, weights)
+            finally:
+                os.chdir(previous)
+
+    def test_shards_aggregate_without_reference(self):
+        value = {'schema': 1, 'sources': ['A.php'], 'groups': [{'index': 0, 'paths': ['A.php']}]}
+        counts, ids, outcomes = module.normalize_report(report(path='A.php'), ['A.php'])
+        with patch.object(module, 'load_trial', return_value=(
+                {'index': 0, 'seconds': 3, 'exit_code': 0}, counts, ids, outcomes)):
+            result = module.aggregate_shards(value, '.')
+        self.assertEqual('not_compared', result['reference_status'])
+        self.assertEqual(100, result['metrics']['msi'])
 
     def test_aggregate_score_is_weighted_not_mean(self):
         counts = {key: 0 for key in module.COUNTS}
