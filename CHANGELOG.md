@@ -10,6 +10,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [1.3.1] — 2026-12-01
+
+### Fixed
+
+- Recognize Infection 0.35.10's zero-valued unknown initial mutation count during streaming generation. Final generated, evaluated and completed identities, report totals and outcome counters must still agree. Reject invalid count types and incorrect known counts.
+- Add regression contracts for streamed counts, incomplete evidence and invalid declarations. Mutation orchestration remains diagnostic only.
+
+---
+
 ## [1.3.0] — 2026-12-01
 
 ### Added

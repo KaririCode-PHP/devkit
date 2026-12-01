@@ -57,3 +57,5 @@ To reuse an existing full run, record its reference in the original checkout wit
 | Global MSI pass | Diagnostic, not a replacement for required full gate |
 
 Compare one axis at a time on the same revision, toolchain and comparable runners. Retain all outcomes; never reduce scope or change thresholds just to increase MSI. Use the changed operation with a fetched comparison base for fast local feedback only. Keep full acceptance until independently reviewed parity and repeatable performance are established.
+
+For streamed generation, use DevKit 1.3.1 or later: Infection may declare an unknown initial count (zero). The final population and outcome checks remain mandatory even when the initial count is unknown.
