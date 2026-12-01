@@ -18,6 +18,8 @@ STATUS = {
     'not covered': 'notCoveredCount', 'ignored': 'ignoredCount',
 }
 HASH = re.compile(r'[0-9a-f]{32}\Z')
+# Infection 0.35.10 IterableCounter::UNKNOWN_COUNT for streaming generation.
+UNKNOWN_COUNT = 0
 
 
 def require(condition, message):
@@ -58,7 +60,9 @@ def profile_events(lines, allowed, stats):
                         'invalid or duplicate generated mutant ID')
                 generated[mid] = path
         elif name == 'MutationTestingWasStarted':
-            testing_started.append(data['mutationCount'])
+            declared = data['mutationCount']
+            require(type(declared) is int and declared >= 0, 'invalid declared mutation count')
+            testing_started.append(declared)
         elif name == 'MutationEvaluationWasStarted':
             mutation = data['mutation']
             mid = mutation['hash']
@@ -91,7 +95,10 @@ def profile_events(lines, allowed, stats):
     require(set(generated) == set(started) == set(finished), 'trace mutant population mismatch')
     require(all(generated[mid] == started[mid][0] for mid in generated), 'generated source mismatch')
     require(len(finished) == stats['totalMutantsCount'], 'trace total does not match report')
-    require(testing_started[0] == len(finished), 'declared mutation total mismatch')
+    # Zero is the upstream unknown-count sentinel for streamed generation.
+    # Final generated/evaluated/completed IDs and report counts must agree.
+    require(testing_started[0] == UNKNOWN_COUNT or testing_started[0] == len(finished),
+            'declared mutation total mismatch')
     require(all(counts[key] == stats[key] for key in STATUS.values()), 'trace outcome totals mismatch')
     rows = [finished[mid] for mid in sorted(finished)]
     return {'schema': 1, 'records': rows, 'counts': {key: counts[key] for key in STATUS.values()},

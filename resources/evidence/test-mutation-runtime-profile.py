@@ -8,11 +8,11 @@ import unittest
 import mutation_runtime_profile as profile
 
 
-def events(status='killed by tests', runtime=0.25, mid='a'*32, path='/work/src/A.php'):
+def events(status='killed by tests', runtime=0.25, mid='a'*32, path='/work/src/A.php', declared=1):
     def event(name, data):
         return {'event': 'Infection\\Event\\' + name, 'data': data}
     items = [
-        event('MutationTestingWasStarted', {'mutationCount': 1}),
+        event('MutationTestingWasStarted', {'mutationCount': declared}),
         event('MutationEvaluationWasStarted', {'mutation': {'hash': mid,
               'originalFilePath': path, 'mutatorClass': 'M', 'mutatorName': 'M',
               'attributes': {'startLine': 1}}}),
@@ -44,6 +44,27 @@ class RuntimeContracts(unittest.TestCase):
             profile.profile_events(events(), ['src/A.php'], stats('escaped'))
         with self.assertRaises(ValueError):
             profile.profile_events(events(runtime=-1), ['src/A.php'], stats('killed by tests'))
+
+    def test_streamed_population_reconciles_unknown_initial_count(self):
+        result = profile.profile_events(events(declared=0), ['src/A.php'], stats('killed by tests'))
+        self.assertEqual(1, result['total'])
+        self.assertEqual(1, result['counts']['killedCount'])
+
+    def test_unknown_count_does_not_waive_final_population_or_outcomes(self):
+        report = stats('killed by tests')
+        for wrong in (dict(report, totalMutantsCount=2), stats('escaped')):
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                profile.profile_events(events(declared=0), ['src/A.php'], wrong)
+        trace = [json.loads(line) for line in events(declared=0)]
+        trace = [event for event in trace if not event['event'].endswith('MutableFileWasProcessed')]
+        incomplete = [json.dumps(dict(event, sequence=i)) for i, event in enumerate(trace, 1)]
+        with self.assertRaisesRegex(ValueError, 'population mismatch'):
+            profile.profile_events(incomplete, ['src/A.php'], report)
+
+    def test_known_count_mismatch_and_invalid_types_rejected(self):
+        for declared in (2, -1, False, True, '0', 0.0, None):
+            with self.subTest(declared=declared), self.assertRaises(ValueError):
+                profile.profile_events(events(declared=declared), ['src/A.php'], stats('killed by tests'))
 
     def test_population_difference_and_timeout_transition(self):
         a = profile.profile_events(events(), ['src/A.php'], stats('killed by tests'))

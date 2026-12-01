@@ -69,3 +69,7 @@ Here reference is the directory containing the full-run reference artifacts. An 
 Compare elapsed execution time, maximum shard duration, aggregate worker time, provisioning/queue overhead and peak memory separately. Benchmark 4, 6 and 8 independent shards only when the CI runner budget permits; the adapter accepts explicit shard counts, while workflow scheduling belongs to the consumer. Repeated same-revision measurements are needed to distinguish environment noise from real gains.
 
 The measured runtime profile is a scheduling input for the next plan, not proof that the next run has identical mutants. Keep a file-size fallback when history is absent and validate each new source list. A long-lived process timeout is not necessarily an infinite loop; inspect actual status transitions and relevant tests. Do not claim that profiling has removed timeouts or that sharding is certified until real experiments establish those results.
+
+### Streaming population counts (1.3.1)
+
+Infection 0.35.10 uses `IterableCounter::UNKNOWN_COUNT = 0` when a generator is not buffered before execution. This initial event does not assert that zero mutants exist. Accept only an integer zero sentinel or an exact positive final count. Final generation, evaluation and completion identities and all detailed report counters must still reconcile; missing records are never accepted. A real traced smoke test is required before consumers enable the diagnostic.
