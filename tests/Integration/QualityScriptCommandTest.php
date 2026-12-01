@@ -49,9 +49,11 @@ final class QualityScriptCommandTest extends KcodeTestCase
         $document = json_decode((string) file_get_contents($this->projectRoot . '/report.json'), true, 512, JSON_THROW_ON_ERROR);
         $this->assertIsArray($document);
         $this->assertSame('1.5', $document['specVersion']);
-        $this->assertCount(2, $document['components']);
-        $this->assertSame(['required', 'excluded'], array_column($document['components'], 'scope'));
-        $this->assertSame(['pkg:composer/vendor/library@1.0.0', 'pkg:composer/vendor/tool@2.0.0'], array_column($document['components'], 'bom-ref'));
+        $components = $document['components'];
+        $this->assertIsArray($components);
+        $this->assertCount(2, $components);
+        $this->assertSame(['required', 'excluded'], array_column($components, 'scope'));
+        $this->assertSame(['pkg:composer/vendor/library@1.0.0', 'pkg:composer/vendor/tool@2.0.0'], array_column($components, 'bom-ref'));
     }
 
     #[Test]
