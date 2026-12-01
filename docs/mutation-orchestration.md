@@ -1,0 +1,12 @@
+# Mutation orchestration (experimental)
+
+The host-only `kcode evidence mutation-orchestrator` command targets the pinned Infection 0.35.10 detailed report format. Run from a clean project checkout with an initialized, locked kcode toolchain and no preexisting build/infection directory. Use Python 3.10+.
+
+- `plan plan.json --shards 4` enumerates the actual configured Infection source set and partitions it deterministically by file bytes. Supply `--weights weights.json` with positive integer historical costs keyed by every source path to improve balance.
+- `run plan.json results/baseline --mode full --threads 2` records a complete baseline.
+- `run plan.json results/workers --mode full --threads 4` benchmarks concurrency.
+- `run plan.json results/shard-0 --mode shard --threads 2 --index 0` runs the selected partition. Repeat on independent clean runners for every index. Each run verifies the exact selected source list.
+- `aggregate plan.json results comparison.json` checks provenance, detailed report counts, normalized mutation fingerprints and global weighted scores. It reports strict-timeout metrics separately. Skipped mutants lack detailed JSON identities, so any skipped outcome prevents a claim of full identity parity. A matching fingerprint multiset is evidence, not proof of unique Infection IDs.
+- `changed --base origin/main` provides a diagnostic changed-file run after the base is fetched.
+
+All experiments preserve the project's original mutators, timeouts, test selection and configured thresholds. Shard-local exit codes are recorded, not interpreted as global acceptance. The aggregate reports the 90% Parser comparison threshold for this pilot; consumers must retain their own mandatory gate. A failed baseline, missing report, mismatched population, or changed execution outcomes must be investigated before replacing any gate. No dry-run, skipped initial tests or cross-run coverage reuse is used. File size is only a proxy; compare observed shard runtimes before tuning weights. Timing excludes runner queue/provisioning and aggregate overhead. The full CI gate remains mandatory.
