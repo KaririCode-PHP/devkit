@@ -11,9 +11,12 @@ import json
 import os
 import pathlib
 import queue
+import re
 import subprocess
 import threading
 import time
+
+import mutation_runtime_profile as runtime_profile
 
 CATEGORIES = {
     'killed': 'killedCount', 'killedByStaticAnalysis': 'killedByStaticAnalysisCount',
@@ -111,11 +114,12 @@ def historical_weights(paths, report):
             for p in paths}
 
 
-def plan(count, historical=None, history_report=None):
+def plan(count, historical=None, history_report=None, runtime_history=None):
     paths = source_paths()
     weights = {name: max(1, pathlib.Path(name).stat().st_size) for name in paths}
     model = 'file_bytes'
-    require(historical is None or history_report is None, 'choose one historical model')
+    require(sum(x is not None for x in (historical, history_report, runtime_history)) <= 1,
+            'choose one historical model')
     if historical is not None:
         require(set(historical) == set(paths), 'historical weights must cover exact source list')
         weights = historical
@@ -123,6 +127,9 @@ def plan(count, historical=None, history_report=None):
     elif history_report is not None:
         weights = historical_weights(paths, history_report)
         model = 'observed_mutation_volume_timeout_weighted'
+    elif runtime_history is not None:
+        weights = runtime_profile.weights(paths, runtime_history)
+        model = 'measured_process_runtime'
     return {'schema': 1, 'identity': identity(), 'sources': paths,
             'groups': make_plan(paths, weights, count),
             'weight_model': model, 'weights_digest': digest(weights)}
@@ -210,7 +217,30 @@ def stream_process(command, log, started):
         return process.wait()
 
 
-def execute(value, mode, output, threads, index=None):
+TRACE_CONFIG = '.infection-trace.json5'
+TRACE_LOG = 'build/infection/events.jsonl'
+
+
+def trace_config():
+    source = pathlib.Path(CONFIG).read_text(encoding='utf-8')
+    require('"debugEvents"' not in source, 'debugEvents already configured')
+    traced, count = re.subn(r'("logs"\s*:\s*\{)', lambda m: m.group(1) +
+                            '\n        "debugEvents": "' + TRACE_LOG + '",', source)
+    require(count == 1, 'expected exactly one logs configuration')
+    with pathlib.Path(TRACE_CONFIG).open('x', encoding='utf-8') as stream:
+        stream.write(traced)
+
+
+def trace_profile(directory, paths, stats):
+    directory = pathlib.Path(directory)
+    trace = pathlib.Path(TRACE_LOG)
+    require(trace.is_file(), 'required mutation event trace missing')
+    profile = runtime_profile.profile_file(trace, paths, stats)
+    write(directory / 'runtime-profile.json', profile)
+    return hashlib.sha256((directory / 'runtime-profile.json').read_bytes()).hexdigest()
+
+
+def execute(value, mode, output, threads, index=None, trace=False):
     validate_plan(value)
     require(value['identity'] == identity(), 'plan provenance mismatch')
     require(value['sources'] == source_paths(), 'full source set changed')
@@ -230,9 +260,16 @@ def execute(value, mode, output, threads, index=None):
     require(not subprocess.check_output(['git', 'status', '--porcelain', '--untracked-files=no']).strip(),
             'tracked checkout is dirty')
     command = [*TOOL, *OPTIONS, '--threads=' + str(threads), *selection]
+    if trace:
+        trace_config()
+        command.insert(len(TOOL), '--configuration=' + TRACE_CONFIG)
     started = time.monotonic()
-    with (output / 'console.log').open('w', encoding='utf-8') as log:
-        exit_code = stream_process(command, log, started)
+    try:
+        with (output / 'console.log').open('w', encoding='utf-8') as log:
+            exit_code = stream_process(command, log, started)
+    finally:
+        if trace:
+            pathlib.Path(TRACE_CONFIG).unlink()
     elapsed = time.monotonic() - started
     require((report_dir / 'mutations.json').is_file() and (report_dir / 'summary.json').is_file(),
             'Infection did not produce both reports')
@@ -244,9 +281,11 @@ def execute(value, mode, output, threads, index=None):
         path = report_dir / name
         if path.is_file():
             (output / name).write_bytes(path.read_bytes())
+    profile_sha = trace_profile(output, expected, report['stats']) if trace else None
     write(output / 'manifest.json', {'schema': 1, 'identity': value['identity'],
           'plan_digest': digest(value), 'mode': mode, 'index': index, 'threads': threads,
           'paths': expected, 'exit_code': exit_code, 'seconds': elapsed,
+          'runtime_profile_sha256': profile_sha,
           'report_sha256': hashlib.sha256((output / 'mutations.json').read_bytes()).hexdigest()})
 
 
@@ -305,7 +344,7 @@ def aggregate(value, root, baseline_threads=2, candidate_threads=4):
             'warning': 'No acceptance substitution: skipped identities, outcome drift and runner variance require review.'}
 
 
-def record_reference(directory, seconds, exit_code):
+def record_reference(directory, seconds, exit_code, trace=False):
     directory = pathlib.Path(directory)
     require(type(exit_code) is int and exit_code >= 0 and 0 < seconds < 86400,
             'invalid reference execution')
@@ -314,22 +353,36 @@ def record_reference(directory, seconds, exit_code):
     summary = read(directory / 'summary.json')
     require(all(report['stats'].get(k) == v for k, v in summary['stats'].items()), 'summary mismatch')
     normalize_report(report, paths)
+    profile_sha = trace_profile(directory, paths, report['stats']) if trace else None
     write(directory / 'reference.json', {'schema': 1, 'identity': identity(),
           'paths': paths, 'threads': 2, 'exit_code': exit_code, 'seconds': seconds,
+          'runtime_profile_sha256': profile_sha,
           'report_sha256': hashlib.sha256((directory / 'mutations.json').read_bytes()).hexdigest()})
 
 
-def aggregate_shards(value, root, reference_directory=None):
+def load_profile(directory, manifest, allowed, stats):
+    path = pathlib.Path(directory) / 'runtime-profile.json'
+    require(path.is_file() and manifest.get('runtime_profile_sha256') ==
+            hashlib.sha256(path.read_bytes()).hexdigest(), 'runtime profile digest mismatch')
+    profile = read(path)
+    runtime_profile.validate_profile(profile, allowed, stats)
+    return profile
+
+
+def aggregate_shards(value, root, reference_directory=None, trace=False, history_output=None):
     validate_plan(value)
     root = pathlib.Path(root)
     stats = collections.Counter()
     records = collections.Counter()
     outcomes = collections.Counter()
     trials = []
+    profiles = []
     for group in value['groups']:
         index = group['index']
         manifest, counts, ids, statuses = load_trial(value, root / f'shard-{index}', 'shard', 2, index)
         trials.append(manifest)
+        if trace:
+            profiles.append(load_profile(root / f'shard-{index}', manifest, group['paths'], counts))
         stats.update(counts)
         records.update(ids)
         outcomes.update(statuses)
@@ -343,6 +396,12 @@ def aggregate_shards(value, root, reference_directory=None):
               'shards': [{'index': t['index'], 'seconds': t['seconds'], 'exit_code': t['exit_code']}
                          for t in trials],
               'reference_status': 'not_compared'}
+    if trace:
+        combined = runtime_profile.combine(profiles, set(value['sources']))
+        runtime_profile.validate_profile(combined, set(value['sources']), stats)
+        require(history_output is not None, 'trace aggregation requires history output')
+        write(history_output, combined)
+        result['runtime_profile'] = {'total': combined['total'], 'process_seconds': combined['process_seconds']}
     if reference_directory is not None:
         directory = pathlib.Path(reference_directory)
         ref = read(directory / 'reference.json')
@@ -360,6 +419,9 @@ def aggregate_shards(value, root, reference_directory=None):
                       reported_population_matches=records == ids and stats['totalMutantsCount'] == reference['totalMutantsCount'],
                       outcomes_match=outcomes == statuses and dict(stats) == reference,
                       all_mutant_identities_observable=not (stats['skippedCount'] or reference['skippedCount']))
+        if trace:
+            reference_profile = load_profile(directory, ref, set(value['sources']), reference)
+            result['trace_comparison'] = runtime_profile.compare(reference_profile, combined, set(value['sources']))
     return result
 
 
@@ -371,12 +433,14 @@ def main():
     p.add_argument('--shards', type=int, default=4)
     p.add_argument('--weights')
     p.add_argument('--history-report')
+    p.add_argument('--runtime-history')
     r = sub.add_parser('run')
     r.add_argument('plan')
     r.add_argument('output')
     r.add_argument('--mode', choices=['full', 'shard'], required=True)
     r.add_argument('--threads', type=int, required=True)
     r.add_argument('--index', type=int)
+    r.add_argument('--trace', action='store_true')
     a = sub.add_parser('aggregate')
     a.add_argument('plan')
     a.add_argument('root')
@@ -386,29 +450,36 @@ def main():
     sh.add_argument('root')
     sh.add_argument('output')
     sh.add_argument('--reference')
+    sh.add_argument('--trace', action='store_true')
+    sh.add_argument('--history-output')
     ref = sub.add_parser('record-reference')
     ref.add_argument('directory')
     ref.add_argument('--seconds', type=float, required=True)
     ref.add_argument('--exit-code', type=int, required=True)
+    ref.add_argument('--trace', action='store_true')
+    sub.add_parser('trace-config')
     c = sub.add_parser('changed')
     c.add_argument('--base', required=True)
     c.add_argument('--threads', type=int, default=2)
     args = cli.parse_args()
     if args.operation == 'plan':
         write(args.output, plan(args.shards, read(args.weights) if args.weights else None,
-                                read(args.history_report) if args.history_report else None))
+                                read(args.history_report) if args.history_report else None,
+                                read(args.runtime_history) if args.runtime_history else None))
     elif args.operation == 'run':
-        execute(read(args.plan), args.mode, args.output, args.threads, args.index)
+        execute(read(args.plan), args.mode, args.output, args.threads, args.index, args.trace)
     elif args.operation == 'aggregate':
         result = aggregate(read(args.plan), args.root)
         write(args.output, result)
         print(json.dumps(result, indent=2))
     elif args.operation == 'aggregate-shards':
-        result = aggregate_shards(read(args.plan), args.root, args.reference)
+        result = aggregate_shards(read(args.plan), args.root, args.reference, args.trace, args.history_output)
         write(args.output, result)
         print(json.dumps(result, indent=2))
     elif args.operation == 'record-reference':
-        record_reference(args.directory, args.seconds, args.exit_code)
+        record_reference(args.directory, args.seconds, args.exit_code, args.trace)
+    elif args.operation == 'trace-config':
+        trace_config()
     else:
         require(1 <= args.threads <= 64, 'invalid thread count')
         capture(['git', 'merge-base', 'HEAD', args.base])
