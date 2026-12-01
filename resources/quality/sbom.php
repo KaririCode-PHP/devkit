@@ -95,4 +95,5 @@ $output = $argv[1] ?? 'sbom.cdx.json';
 if (file_put_contents($output, json_encode($bom, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n") === false) {
     throw new RuntimeException('Cannot write SBOM: ' . $output);
 }
-fwrite(STDOUT, sprintf("%s: %s %s, %d runtime and %d development components\n", $output, $name, $version, count($runtime), count($development)));
+$runtimeCount = count(array_filter($components, static fn(array $entry): bool => $entry['scope'] === 'required'));
+fwrite(STDOUT, sprintf("%s: %s %s, %d runtime and %d development components\n", $output, $name, $version, $runtimeCount, count($components) - $runtimeCount));
