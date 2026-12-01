@@ -30,6 +30,7 @@ final class EvidenceCommand extends AbstractCommand
         'verify-manifest' => 'verify-mutation-manifest.py',
         'skip-audit' => 'mutation-skip-audit.py',
         'coverage-overlap' => 'coverage-overlap.py',
+        'mutation-orchestrator' => 'mutation-orchestrator.py',
     ];
 
     private const array TESTS = [
@@ -45,6 +46,7 @@ final class EvidenceCommand extends AbstractCommand
         'test-verify-mutation-manifest.py',
         'test-mutation-skip-audit.py',
         'test-coverage-overlap-contracts.py',
+        'test-mutation-orchestrator.py',
     ];
 
     #[Override]
