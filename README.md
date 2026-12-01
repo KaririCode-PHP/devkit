@@ -162,6 +162,7 @@ kcode <command> [options] [arguments]
 | `secret:scan` | Scan project text files; `--self-test` verifies detection |
 | `sbom` | Generate a CycloneDX 1.5 SBOM from Composer locks |
 | `coverage:evidence` | Export trusted PHPUnit line-coverage evidence |
+| `evidence` | Analyze Infection and PHPUnit evidence; optional host Python 3 |
 | `run` | Run any toolchain binary: `kcode run infection --threads=max` |
 | `up` | Start the PHP container (`--build` to rebuild the image) |
 | `down` | Stop and remove the containers (`--volumes`) |
@@ -301,6 +302,18 @@ The project owns accepted breaches, and the toolchain must include
 `nikic/php-parser`. Coverage evidence requires the PHPUnit
 `phpunit/php-code-coverage` dependency and a trusted local PHP coverage
 report; the report is executable PHP, not an untrusted upload format.
+
+The evidence module provides eleven analysis operations and a bundled regression suite:
+
+```bash
+kcode --no-docker evidence --help
+kcode --no-docker evidence self-test
+kcode --no-docker evidence inventory reports.zip revision run_id inventory.csv
+```
+
+Evidence operations require Python 3 on the host and preserve diagnostic statuses;
+no mutation outcome is reclassified as a kill. The remaining PHP commands do not
+require Python. Docker-enabled projects must select host mode explicitly.
 
 Secret scanning is a heuristic, not proof of the absence of secrets.
 SBOM components are deduplicated by bom-ref, retaining runtime scope
