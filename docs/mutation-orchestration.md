@@ -2,7 +2,7 @@
 
 [Handbook](README.md) · [Mutation guide](MUTATION.md) · [Evidence](EVIDENCE.md)
 
-This protocol is an unreleased source feature. It is not available in the published v1.2.2 artifact.
+This experimental protocol is introduced in 1.3.0. It is not available in v1.2.2. Publication does not establish equivalence or authorize replacement of full gates.
 
 The host-only `kcode evidence mutation-orchestrator` command targets the pinned Infection 0.35.10 detailed report format. Run from a clean project checkout with an initialized, locked kcode toolchain and no preexisting build/infection directory. Use Python 3.10+.
 

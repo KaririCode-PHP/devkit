@@ -17,14 +17,14 @@ Alternatively use make install, make quality, make build, make verify and make s
 
 ## Archive contents
 
-The native builder bundles src/ PHP classes, bin/kcode, LICENSE, an inline PSR-4 autoloader and GZ compression. Development builds also include allowlisted resources/quality and resources/evidence scripts. **Tool dependencies are not bundled.** The target project's .kcode/vendor is provisioned at runtime.
+The native builder bundles src/ PHP classes, bin/kcode, LICENSE, an inline PSR-4 autoloader and GZ compression. Version 1.3.0+ also includes allowlisted resources/quality and resources/evidence scripts. **Tool dependencies are not bundled.** The target project's .kcode/vendor is provisioned at runtime.
 
 ```mermaid
 flowchart LR
     A["Reviewed source and resources"] --> B["Native builder"]
     B --> C["build/kcode.phar"]
     C --> D["Help, version, init, migrate dry run"]
-    C --> E["Development evidence self-test"]
+    C --> E["Evidence self-test (1.3.0+)"]
     D --> F["Verified candidate"]
     E --> F
 ```
@@ -34,7 +34,7 @@ php -r 'echo (new Phar("build/kcode.phar"))->getSignature()["hash"], PHP_EOL;'
 sha256sum build/kcode.phar
 php build/kcode.phar init
 php build/kcode.phar migrate --dry-run
-# Development builds only:
+# 1.3.0+ only:
 php build/kcode.phar --no-docker secret:scan --self-test
 php build/kcode.phar --no-docker evidence self-test
 ```

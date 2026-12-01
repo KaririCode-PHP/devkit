@@ -8,9 +8,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+---
+
+## [1.3.0] — 2026-12-01
+
 ### Added
 
-- Shared PHP quality checks and host Python evidence analysis, including experimental mutation partitioning, reference comparison and measured runtime profiles.
+- Shared PHP commands for complexity, credential scanning, CycloneDX SBOM and trusted PHPUnit coverage export.
+- Host Python evidence analysis, regression diagnostics and experimental mutation orchestration, including immutable source partitions, nonblocking aggregation, reference comparison and measured runtime profiles.
+- Release automation verifies the same main revision through CI and Code Quality, validates version/tag alignment, smoke-tests the PHAR and attaches a SHA-256 checksum.
+
+### Changed
+
+- Hardened container provisioning and bundled script execution; kept project-owned gates and acceptance thresholds independent.
+- The experimental mutation adapter is diagnostic only; full mandatory mutation gates remain unchanged.
 
 ### Documentation
 

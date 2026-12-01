@@ -2,7 +2,7 @@
 
 [Handbook](README.md) · [Mutation](MUTATION.md)
 
-> Unreleased source features, not available in the published v1.2.2 PHAR. Use a reviewed source build for experiments and a verified release before migrating mandatory gates.
+> Introduced in 1.3.0; unavailable in v1.2.2. Verify the release before migrating required gates. Mutation orchestration remains experimental.
 
 | Command | Responsibility |
 |---|---|

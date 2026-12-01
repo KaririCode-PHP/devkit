@@ -46,7 +46,7 @@ Exit codes follow Unix conventions: `0` = success, `1` = tool failure, `127` = b
 | `logs` | Container logs (since 1.2.0) | docker compose | — |
 | `clean` | Remove build artifacts | None (filesystem only) | — |
 
-Development source also exposes the unreleased shared commands:
+Version 1.3.0 adds the shared commands:
 
 | Command | Toolchain prepared |
 |---|---|

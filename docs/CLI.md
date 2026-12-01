@@ -27,11 +27,11 @@ Global flags before a literal -- override KCODE_DOCKER, then docker.enabled. --h
 | ps | Container status |
 | logs | Container logs; --follow |
 | clean | Remove .kcode/build; --all purges .kcode |
-| complexity (unreleased) | Method budgets; source directory and optional baseline |
-| secret:scan (unreleased) | Credential patterns; --self-test |
-| sbom (unreleased) | CycloneDX 1.5 from Composer locks |
-| coverage:evidence (unreleased) | Trusted coverage PHP export |
-| evidence (unreleased) | Host Python diagnostics |
+| complexity (1.3.0+) | Method budgets; source directory and optional baseline |
+| secret:scan (1.3.0+) | Credential patterns; --self-test |
+| sbom (1.3.0+) | CycloneDX 1.5 from Composer locks |
+| coverage:evidence (1.3.0+) | Trusted coverage PHP export |
+| evidence (1.3.0+) | Host Python diagnostics |
 
 ```bash
 kcode test --suite=Unit

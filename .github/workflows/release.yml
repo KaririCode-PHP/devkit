@@ -4,87 +4,192 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_run:
+    workflows: [CI, Code Quality]
+    types: [completed]
+    branches: [main]
 
 permissions:
-  contents: write
+  contents: read
+  actions: read
+
+concurrency:
+  group: devkit-release
+  cancel-in-progress: false
 
 jobs:
-  build-phar:
-    name: Build kcode.phar
-    runs-on: ubuntu-latest
-
+  candidate:
+    name: Verify main revision and build release candidate
+    if: github.event_name == 'push' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    outputs:
+      publish: ${{ steps.check.outputs.publish }}
+      version: ${{ steps.check.outputs.version }}
+      revision: ${{ steps.check.outputs.revision }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - name: Check release eligibility and exact main gates
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          revision="$(git rev-parse HEAD)"
+          main="$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')"
+          if [ "$revision" != "$main" ]; then
+            echo 'publish=false' >> "$GITHUB_OUTPUT"
+            echo 'Not the current main revision; no publication.'
+            exit 0
+          fi
+          version="$(sed -nE "s/^[[:space:]]*private const string VERSION = '([0-9]+\.[0-9]+\.[0-9]+)';$/\1/p" src/Core/Devkit.php)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          if [ "$EVENT" = push ]; then
+            test "$GITHUB_REF_NAME" = "$tag"
+          fi
+          if gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo 'publish=false' >> "$GITHUB_OUTPUT"
+            echo 'Version already released; no publication.'
+            exit 0
+          fi
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$revision"
+          fi
+          for workflow in ci.yml code-quality.yml; do
+            result="$(gh api --method GET "repos/$GH_REPO/actions/workflows/$workflow/runs" \
+              -f branch=main -f event=push -f head_sha="$revision" -f per_page=10 \
+              --jq '.workflow_runs[0].conclusion // ""')"
+            if [ "$result" != success ]; then
+              echo 'publish=false' >> "$GITHUB_OUTPUT"
+              echo "Required $workflow has not passed for $revision; no publication."
+              exit 0
+            fi
+          done
+          mkdir -p build
+          awk -v version="$version" '
+            index($0, "## [" version "]") == 1 { printing = 1; next }
+            printing && /^## \[/ { exit }
+            printing && $0 != "---" { print }
+          ' CHANGELOG.md > build/release-notes.md
+          grep -q '[^[:space:]]' build/release-notes.md
+          printf 'version=%s\nrevision=%s\npublish=true\n' "$version" "$revision" >> "$GITHUB_OUTPUT"
+
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        if: steps.check.outputs.publish == 'true'
         with:
           php-version: '8.4'
           extensions: phar, zlib
           ini-values: phar.readonly=0
           tools: composer:v2
 
-      - name: Compile PHAR
+      - name: Build, verify and smoke-test exact PHAR
+        if: steps.check.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
         run: |
+          set -euo pipefail
           php -d phar.readonly=0 bin/build-phar.php
-          ls -lh build/kcode.phar
-
-      - name: Verify PHAR
-        run: |
-          php build/kcode.phar --version
+          actual="$(php build/kcode.phar --version | sed -E 's/\x1b\[[0-9;]*m//g')"
+          test "$actual" = "KaririCode Devkit $VERSION"
           php build/kcode.phar --help
-          echo "✓ PHAR verification passed"
-
-      - name: Self-test
-        run: |
-          php build/kcode.phar init
+          php build/kcode.phar --no-docker secret:scan --self-test
+          php build/kcode.phar --no-docker evidence self-test
+          php build/kcode.phar --no-docker init
           php build/kcode.phar migrate --dry-run
-          echo "✓ Self-test passed"
+          (cd build && sha256sum kcode.phar > kcode.phar.sha256)
 
-      # The release body is the tag's section of CHANGELOG.md, followed by
-      # installation notes. A tag without a CHANGELOG section fails here.
-      - name: Build release notes from CHANGELOG.md
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: steps.check.outputs.publish == 'true'
+        with:
+          name: verified-release
+          path: |
+            build/kcode.phar
+            build/kcode.phar.sha256
+            build/release-notes.md
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish immutable tag and verified assets
+    needs: candidate
+    if: needs.candidate.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verified-release
+          path: release
+
+      - name: Recheck revision and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.candidate.outputs.version }}
+          REVISION: ${{ needs.candidate.outputs.revision }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          awk -v version="$version" '
-            index($0, "## [" version "]") == 1 { printing = 1; next }
-            printing && /^## \[/ { exit }
-            printing && $0 != "---" { print }
-          ' CHANGELOG.md > release-notes.md
-          if ! grep -q '[^[:space:]]' release-notes.md; then
-            echo "CHANGELOG.md has no section for ${version}" >&2
-            exit 1
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          tag="v$VERSION"
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')" = "$REVISION"
+          (cd release && sha256sum -c kcode.phar.sha256)
+          refs="$(git ls-remote --tags "https://github.com/$GH_REPO.git" "refs/tags/$tag" "refs/tags/$tag^{}")"
+          flags=()
+          if [ -n "$refs" ]; then
+            target="$(printf '%s\n' "$refs" | tail -n1 | cut -f1)"
+            test "$target" = "$REVISION"
+            flags+=(--verify-tag)
           fi
-          cat >> release-notes.md <<EOF
+          if gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo 'Release already exists; not replacing.'
+            exit 0
+          fi
+          cat >> release/release-notes.md <<EOF
 
           ## Installation
 
-          Global PHAR (recommended):
-
-          \`\`\`bash
-          wget https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/kcode.phar
-          chmod +x kcode.phar
-          sudo mv kcode.phar /usr/local/bin/kcode
-          \`\`\`
-
-          Global Composer package: \`composer global require kariricode/devkit\`
-
-          ## Quick Start
-
-          \`\`\`bash
-          cd your-component
-          kcode quality      # provisions .kcode/ on the first run
-          kcode migrate      # legacy components: Docker files and QA require-dev entries
-          kcode up           # shared PHP container (.kcode/docker/)
-          \`\`\`
+          Download kcode.phar and kcode.phar.sha256 from this release.
+          Run sha256sum -c kcode.phar.sha256 before installing.
+          The PHAR provisions tools into .kcode/; commit devkit.lock for reproducibility.
+          Shared evidence commands require host Python 3.10+; distributed mutation is experimental.
           EOF
-          cat release-notes.md
+          gh release create "$tag" release/kcode.phar release/kcode.phar.sha256 \
+            --repo "$GH_REPO" --target "$REVISION" --title "KaririCode Devkit $tag" \
+            --notes-file release/release-notes.md "${flags[@]}"
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+  cleanup-merged-docs:
+    name: Remove already-merged documentation branch
+    needs: [candidate, publish]
+    if: needs.publish.result == 'success' && needs.candidate.outputs.version == '1.3.0'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          tag_name: ${{ github.ref_name }}
-          name: KaririCode Devkit ${{ github.ref_name }}
-          draft: false
-          prerelease: false
-          files: build/kcode.phar
-          body_path: release-notes.md
+          ref: main
+          fetch-depth: 0
+
+      - name: Delete only the reviewed merged ref with a lease
+        run: |
+          set -euo pipefail
+          branch=docs/devkit-handbook
+          expected=5ffb6353b5b2a44d2b39f34f5a3aea5f67a818ec
+          remote="$(git ls-remote --heads origin "refs/heads/$branch" | cut -f1)"
+          if [ -z "$remote" ]; then
+            echo 'Branch already absent.'
+            exit 0
+          fi
+          test "$remote" = "$expected"
+          git merge-base --is-ancestor "$expected" HEAD
+          git push --force-with-lease="refs/heads/$branch:$expected" origin ":refs/heads/$branch"

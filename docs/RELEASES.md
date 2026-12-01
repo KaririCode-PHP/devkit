@@ -2,7 +2,7 @@
 
 [Handbook](README.md) · [Building](BUILDING.md) · [Changelog](../CHANGELOG.md)
 
-Latest verified published release for this handbook: v1.2.2. Shared quality, evidence and measured mutation profiles are development features. A new tag is required before consumers migrate.
+Version 1.3.0 introduces shared quality, evidence and experimental measured mutation profiles. Verify the actual GitHub release before migrating; v1.2.2 is the preceding release. Existing version tags are immutable.
 
 ## Consumer verification
 
@@ -22,7 +22,7 @@ flowchart TD
     G --> H["Pin release in consumers"]
 ```
 
-The current [release workflow](../.github/workflows/release.yml) triggers on v* tag pushes, builds and smoke-tests the PHAR, extracts the matching changelog section and attaches the asset. It does not currently enforce version/tag equality or emit a separate checksum file; maintainers must verify both explicitly. Ensure development evidence self-tests pass. Example after approved version update (replace placeholders):
+The [release workflow](../.github/workflows/release.yml) accepts a v* tag push or completion of CI/Code Quality on main. It publishes a new version only when both workflows have succeeded for the exact current main SHA, the source version matches the target tag and a nonempty versioned changelog section exists. It builds and smoke-tests a read-only candidate, then publishes its PHAR and checksum from a separate write-permission job. Existing tags must identify the same commit and are never moved. A version that already has a release is not republished. Manual tagging remains possible after approval (replace placeholders):
 
 ```bash
 git tag -a vX.Y.Z -m "KaririCode DevKit vX.Y.Z" REVIEWED_COMMIT

@@ -10,7 +10,7 @@ KaririCode DevKit (`kcode`) provisions PHPUnit, PHPStan, Psalm, PHP-CS-Fixer, Re
 
 [Install](#installation) · [Quick start](#quick-start) · [Commands](#commands) · [Documentation](docs/README.md)
 
-> Release boundary: the latest published version verified for this guide is [v1.2.2](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.2.2). Shared quality commands, evidence and mutation orchestration are unreleased source features. A source build may still print 1.2.2; this does not establish release availability.
+> Version boundary: shared quality commands, evidence and experimental mutation orchestration are introduced in **1.3.0**. Verify that the [v1.3.0 release](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.3.0) and its checksum asset are published before installation. A source build's version is not proof of release availability.
 
 ## How it works
 
@@ -35,19 +35,20 @@ The PHAR is a lightweight launcher, not a bundle of PHPUnit or other QA binaries
 
 ## Installation
 
-PHP 8.4+, Composer 2.x and network access for initial installation. Docker with Compose v2 is optional. Python 3.10+ is needed only for the unreleased host evidence commands.
+PHP 8.4+, Composer 2.x and network access for initial installation. Docker with Compose v2 is optional. Python 3.10+ is needed only for host evidence commands.
 
-Linux / WSL2, pinned release with verified asset digest:
+Linux / WSL2, verify the published 1.3.0 release and checksum first:
 
 ```bash
 set -e
-curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.2.2/kcode.phar
-echo '11b889f49c9d11445dabac3ac8c725819cd5e33d30eee609db49691746423487  kcode.phar' | sha256sum -c -
+curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.3.0/kcode.phar
+curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.3.0/kcode.phar.sha256
+sha256sum -c kcode.phar.sha256
 sudo install -m 0755 kcode.phar /usr/local/bin/kcode
 kcode --version
 ```
 
-Alternatively: `composer global require kariricode/devkit:1.2.2` (add the global bin directory to PATH). See [Releases](docs/RELEASES.md) for upgrading safely.
+Alternatively: `composer global require kariricode/devkit:1.3.0` (add the global bin directory to PATH). See [Releases](docs/RELEASES.md) for upgrading safely.
 
 ## Quick start
 
@@ -94,7 +95,7 @@ Set root_configs to true to prefer committed root tool configs. See [Configurati
 
 The standard quality pipeline runs style, PHPStan, Psalm and PHPUnit. It does **not** implicitly run mutation testing, complexity, secret scanning, SBOM or certification. Compose those gates explicitly. [Full CLI reference](docs/CLI.md).
 
-## Shared quality and evidence (unreleased)
+## Shared quality and evidence (1.3.0+)
 
 ```mermaid
 flowchart LR
@@ -108,7 +109,7 @@ flowchart LR
     I --> A
 ```
 
-Development builds expose complexity, secret:scan, sbom, coverage:evidence and evidence. Experimental mutation orchestration compares independent partitions with the existing full-run reference. A passing diagnostic is not full acceptance.
+Version 1.3.0 introduces complexity, secret:scan, sbom, coverage:evidence and evidence. Experimental mutation orchestration compares independent partitions with the existing full-run reference. A passing diagnostic is not full acceptance.
 
 - [Shared quality and evidence](docs/EVIDENCE.md)
 - [Mutation testing](docs/MUTATION.md)

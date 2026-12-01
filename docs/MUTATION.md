@@ -15,7 +15,7 @@ The second command runs the configured population if no source/mutation filters 
 
 For Infection 0.35.10, conventional MSI counts test and static-analysis kills, errors, syntax errors and timeouts in the numerator; skipped and ignored mutants are excluded from the denominator. Covered MSI excludes uncovered mutants too. Strict scoring removes timeouts from the numerator. Track each status separately; do not average shard scores.
 
-## Distributed diagnostic (unreleased)
+## Distributed diagnostic (experimental, 1.3.0+)
 
 ```mermaid
 flowchart TD

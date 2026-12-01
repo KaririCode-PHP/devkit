@@ -22,7 +22,7 @@ Capture the exact command, exit status, PHP/tool versions, runtime mode and revi
 | No coverage | Check PCOV/Xdebug coverage support and actual report production. |
 | Docker unavailable | Check Compose v2, daemon access and bind mount; use host mode if appropriate. |
 | PHAR permission failure | Verify digest and permissions or invoke php kcode.phar. |
-| Evidence unknown command | Published v1.2.2 lacks unreleased evidence features. |
+| Evidence unknown command | v1.2.2 lacks evidence; verify availability of a 1.3.0+ release. |
 | Evidence rejects Docker | Use --no-docker and Python 3.10+. |
 | Evidence provenance mismatch | Regenerate inputs from exact revision/run; do not rewrite metadata. |
 | Infection appears stalled | Check logs, heartbeat, runner capacity and expensive tests; heartbeat is not a progress percentage. |
