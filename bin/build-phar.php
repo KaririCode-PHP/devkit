@@ -38,6 +38,18 @@ foreach ($it as $file) {
 }
 echo "  + src/: $added PHP files\n";
 
+// Bundle only the allowlisted quality resources, with no project-specific
+// baselines or generated artifacts.
+foreach (['complexity.php', 'secret-scan.php', 'sbom.php', 'coverage-evidence.php'] as $script) {
+    $relative = 'resources/quality/' . $script;
+    $contents = file_get_contents($root . '/' . $relative);
+    if ($contents === false) {
+        throw new RuntimeException('Missing quality resource: ' . $relative);
+    }
+    $phar[$relative] = $contents;
+}
+echo "  + resources/quality/: 4 scripts\n";
+
 // ── 2. Minimal PSR-4 autoloader (no Composer vendor/ needed) ─
 // The project has zero PHP production dependencies.
 // We generate a lean autoloader that maps KaririCode\Devkit → src/.
