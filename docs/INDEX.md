@@ -4,6 +4,10 @@ Documentation for the **kariricode/devkit** package — the unified quality tool
 
 ---
 
+## User handbook
+
+See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, evidence, mutation, adoption and troubleshooting.
+
 ## Architecture Decision Records
 
 | ADR | Title | Status |

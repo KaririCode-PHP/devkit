@@ -1,0 +1,53 @@
+# CLI reference
+
+[Handbook](README.md)
+
+```text
+kcode [--docker|--no-docker] command [options] [arguments]
+```
+
+Global flags before a literal -- override KCODE_DOCKER, then docker.enabled. --help and --version work without project context.
+
+| Command | Behavior / options |
+|---|---|
+| init | Provision; --config, --lock, --skip-install |
+| migrate | Preview --dry-run / --check; --keep-configs; -n / --no-interaction |
+| test | PHPUnit; --suite=Unit, --coverage, --filter |
+| analyse | PHPStan and Psalm |
+| cs:fix | Apply fixes; --check is read-only |
+| rector | Preview; --fix applies |
+| format | Apply style and Rector |
+| security | Composer audit |
+| quality | Style check, PHPStan, Psalm, PHPUnit |
+| run | Execute installed binary by name, forwarding arguments |
+| up | Start container; --build rebuilds |
+| down | Stop/remove containers; --volumes can remove data |
+| shell | Interactive shell |
+| exec | Execute container command |
+| ps | Container status |
+| logs | Container logs; --follow |
+| clean | Remove .kcode/build; --all purges .kcode |
+| complexity (unreleased) | Method budgets; source directory and optional baseline |
+| secret:scan (unreleased) | Credential patterns; --self-test |
+| sbom (unreleased) | CycloneDX 1.5 from Composer locks |
+| coverage:evidence (unreleased) | Trusted coverage PHP export |
+| evidence (unreleased) | Host Python diagnostics |
+
+```bash
+kcode test --suite=Unit
+kcode test --filter=testExample
+kcode run phpstan analyse --no-progress
+kcode run psalm --show-info=false
+kcode cs:fix --check
+kcode rector
+kcode security
+```
+
+Generic run requires a binary name, not a path; searches .kcode/vendor/bin then vendor/bin; returns 127 if missing. Add optional tools through devkit.php tools. Archive reports before cleaning. Review migration and formatting changes before committing.
+
+```mermaid
+flowchart LR
+    A["Prepare"] --> B["Style check"] --> C["PHPStan"] --> D["Psalm"] --> E["PHPUnit"] --> F["QualityReport"]
+```
+
+A standard pipeline pass is not mutation or release certification. See [Evidence](EVIDENCE.md) and [Docker](DOCKER.md).

@@ -46,6 +46,18 @@ Exit codes follow Unix conventions: `0` = success, `1` = tool failure, `127` = b
 | `logs` | Container logs (since 1.2.0) | docker compose | — |
 | `clean` | Remove build artifacts | None (filesystem only) | — |
 
+Development source also exposes the unreleased shared commands:
+
+| Command | Toolchain prepared |
+|---|---|
+| complexity | yes |
+| secret:scan | container only |
+| sbom | container only |
+| coverage:evidence | yes |
+| evidence | no; host Python only |
+
+See [evidence reference](../EVIDENCE.md) for argument contracts and release boundary.
+
 "Toolchain prepared" refers to §4.4.
 
 ### 3.2 Command-Specific Options

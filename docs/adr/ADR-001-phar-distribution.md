@@ -1,5 +1,7 @@
 # ADR-001: PHAR-Based Distribution Strategy
 
+> Historical decision: the bundling/Box approach below was superseded by the native lightweight PHAR builder and on-demand Composer provisioning. See [ADR-002](ADR-002-zero-dependencies.md), [ADR-008](ADR-008-on-demand-provisioning.md) and [current build guide](../BUILDING.md). The current PHAR contains no QA binaries and does not freeze their versions.
+
 **Status:** Accepted
 **Date:** 2025-02-28
 **Deciders:** Walmir Silva

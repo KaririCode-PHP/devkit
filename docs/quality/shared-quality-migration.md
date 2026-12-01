@@ -18,7 +18,7 @@ The shared commands do not change acceptance thresholds or mask failures.
 
 ## Second migration wave: evidence module
 
-The evidence module bundles eleven operations and twelve regression scripts.
+The initial evidence module bundled eleven analysis operations. Development source also includes experimental mutation orchestration and runtime profiling; see [evidence](../EVIDENCE.md) and [mutation](../MUTATION.md). These features are not in the published v1.2.2 release.
 These commands retain the existing Infection JSON/text and PHPUnit schemas
 and the KaririCode src/ layout. Python 3 is an optional host dependency; no
 ordinary PHP or Docker workflow implicitly needs it.
