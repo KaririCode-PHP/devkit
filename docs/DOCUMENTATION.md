@@ -439,6 +439,14 @@ dependencies are scoped to that example. Visual identity is provisional;
 full relative-link rewriting, localization, interactive graph layout,
 trusted acquisition and deployment remain separate tasks.
 
+## Interactive architecture presentation
+
+The Starlight reference preparation emits a standalone SVG architecture explorer
+from existing declaration and namespace reports. It retains unresolved references
+in tables, scopes visible nodes, exposes cycle membership and existing metrics,
+and optionally accepts a federation report matching the admitted artifact identities.
+This presentation does not compute new dependency claims or certify evidence.
+
 ## Further gates
 
 Planned, not implemented: executable example validation, API/contract

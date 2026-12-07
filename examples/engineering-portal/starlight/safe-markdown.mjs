@@ -13,7 +13,7 @@ export function safeMarkdown() {
         if (child.type === 'definition') return { type: 'text', value: '' };
         if (child.type === 'link') {
           const url = String(child.url ?? '');
-          if (!url.startsWith('#') && !/^https:\/\/[^\s\\]+$/i.test(url)
+          if (!/^\/architecture-explorer\/(?:#[a-zA-Z0-9_.%:-]+)?$/.test(url) && !url.startsWith('#') && !/^https:\/\/[^\s\\]+$/i.test(url)
             && !/^\/components\/[a-z0-9_.\/-]+\/?$/i.test(url)) {
             return { type: 'text', value: (child.children ?? []).map(c => c.value ?? '').join('') };
           }

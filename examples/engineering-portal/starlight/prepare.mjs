@@ -2,6 +2,7 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
+import { buildExplorer, explorerHtml } from './architecture-explorer.mjs';
 
 const routePattern = /^\/components\/[a-z0-9][a-z0-9_.-]*\/[a-z0-9][a-z0-9_.-]*\/[a-zA-Z0-9][a-zA-Z0-9_.-]*(?:\/(?:api|architecture|traceability|evidence|documents)(?:\/[a-f0-9]{64})?)?\/$/;
 const safe = path => typeof path === 'string' && routePattern.test(path) && !path.split('/').some(s => s === '.' || s === '..');
@@ -42,7 +43,7 @@ function render(page, pages) {
         + '\n## Members\n\n' + rows(['Name','Type','Status','Line'], list(content.members).map(m => [m.name,m.signature,m.status,m.line]));
       break;
     case 'architecture':
-      body = '## Declaration dependencies\n\n' + rows(['From','To','Relation','Status'], list(content.report?.edges).map(e => [e.from,e.to,e.relation,e.status]))
+      body = '[Open interactive architecture explorer](/architecture-explorer/#' + encodeURIComponent(route.package + '@' + route.version + ':declaration') + ')\n\n## Declaration dependencies\n\n' + rows(['From','To','Relation','Status'], list(content.report?.edges).map(e => [e.from,e.to,e.relation,e.status]))
         + '\n## Namespace metrics\n\n' + rows(['Namespace','In','Out','I','A','D'], list(content.report?.namespaces?.nodes).map(n => [n.name,n.incoming,n.outgoing,n.instability,n.abstractness,n.distance]))
         + '\n## Cycles\n\n' + list(content.report?.cycles).map(c => '- ' + text(list(c).join(' ↔ '))).join('\n');
       break;
@@ -93,11 +94,18 @@ export function prepare(bundles, preview = false) {
 async function main(args) {
   const preview = args[0] === '--preview';
   if (preview) args.shift();
-  if (!args.length) throw new Error('Usage: node prepare.mjs [--preview] BUNDLE...');
+  let federation = null;
+  if (args[0]?.startsWith('--federation=')) federation = JSON.parse(await readFile(args.shift().slice(13),'utf8'));
+  if (!args.length) throw new Error('Usage: node prepare.mjs [--preview] [--federation=FILE] BUNDLE...');
   const bundles = await Promise.all(args.map(async path => JSON.parse(await readFile(path,'utf8'))));
   const files = prepare(bundles,preview);
+  const explorer = explorerHtml(buildExplorer(bundles,federation,preview));
   const root = fileURLToPath(new URL('./src/content/docs/',import.meta.url));
   await mkdir(dirname(root), { recursive: true });
+  const explorerRoot = fileURLToPath(new URL('./public/architecture-explorer/',import.meta.url));
+  await mkdir(dirname(explorerRoot), { recursive: true });
+  await mkdir(explorerRoot);
+  await writeFile(resolve(explorerRoot,'index.html'),explorer,{flag:'wx'});
   await mkdir(root,{recursive:false}); // Fail if existing; never overwrite generated content.
   for (const [path,value] of files) {
     const target = resolve(root,path);

@@ -2,3 +2,4 @@ node_modules/
 .astro/
 dist/
 src/content/docs/
+public/architecture-explorer/
