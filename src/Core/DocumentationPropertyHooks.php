@@ -22,7 +22,7 @@ final class DocumentationPropertyHooks
 
         $tokens = array_values(array_filter(PhpToken::tokenize('<?php ' . $block), static fn (PhpToken $token): bool => ! $token->isIgnorable()));
         $hooks = [];
-        $start = 2;
+        $start = 1;
         $count = \count($tokens);
         while ($start < $count && ! $tokens[$start]->is(125)) {
             $header = $this->header($tokens, $start);
