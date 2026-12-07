@@ -9,6 +9,7 @@ use KaririCode\Devkit\Core\DocumentationDeclarationDetails;
 use KaririCode\Devkit\Core\DocumentationExamples;
 use KaririCode\Devkit\Core\DocumentationInventory;
 use KaririCode\Devkit\Core\DocumentationMembers;
+use KaririCode\Devkit\Core\DocumentationNamespaceResolver;
 use KaririCode\Devkit\Core\DocumentationParameters;
 use KaririCode\Devkit\Core\DocumentationRelationships;
 use KaririCode\Devkit\Core\DocumentationSymbols;
@@ -21,6 +22,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(DocumentationExamples::class)]
 #[CoversClass(DocumentationInventory::class)]
 #[CoversClass(DocumentationMembers::class)]
+#[CoversClass(DocumentationNamespaceResolver::class)]
 #[CoversClass(DocumentationParameters::class)]
 #[CoversClass(DocumentationRelationships::class)]
 #[CoversClass(DocumentationSymbols::class)]
@@ -74,7 +76,7 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $result = $this->kcode(['docs:extract']);
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
-        $this->assertSame('1.4', $report['schemaVersion']);
+        $this->assertSame('1.5', $report['schemaVersion']);
         $type = $report['symbols'][0];
         $this->assertSame(['final'], $type['modifiers']);
         $this->assertSame(["#[Example(['a', 'b'])]"], $type['attributes']);
@@ -244,6 +246,50 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $this->assertSame('string', $symbols[2]['relationships']['backingType']);
         $this->assertSame(['Contract'], $symbols[2]['relationships']['implements']);
         $this->assertSame(['Extra'], $symbols[2]['relationships']['traitUses'][0]['names']);
+    }
+
+    #[Test]
+    public function resolvesNamespaceImportsAndKeepsScopesIndependent(): void
+    {
+        file_put_contents($this->projectRoot . '/src/Imports.php', <<<'PHP'
+            <?php
+            namespace Demo {
+                use Vendor\Package\{Base as ParentType, Contract, function helper, const FLAG};
+                use Vendor\Tools as Tools, Vendor\Shared;
+                use function Other\ignored;
+                use const Other\IGNORED;
+                class Service extends parenttype implements Contract, Tools\Reader, namespace\Local, \GlobalContract
+                {
+                    use Shared;
+                    public function run(): void
+                    {
+                        $value = 1;
+                        $closure = function () use ($value) {};
+                    }
+                }
+                class Local extends helper {}
+            }
+            namespace Second {
+                class Service extends ParentType {}
+            }
+            namespace {
+                class GlobalService extends Base {}
+            }
+            PHP);
+
+        $result = $this->kcode(['docs:extract']);
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+        $symbols = $report['symbols'];
+        $this->assertSame(['Demo\\Service', 'Demo\\Local', 'Second\\Service', 'GlobalService'], array_column($symbols, 'name'));
+        $resolved = $symbols[0]['resolvedRelationships'];
+        $this->assertSame(['Vendor\\Package\\Base'], $resolved['extends']);
+        $this->assertSame(['Vendor\\Package\\Contract', 'Vendor\\Tools\\Reader', 'Demo\\Local', 'GlobalContract'], $resolved['implements']);
+        $this->assertSame([['Vendor\\Shared']], $resolved['traitUses']);
+        $this->assertSame(['Demo\\helper'], $symbols[1]['resolvedRelationships']['extends']);
+        $this->assertSame(['Second\\ParentType'], $symbols[2]['resolvedRelationships']['extends']);
+        $this->assertSame(['Base'], $symbols[3]['resolvedRelationships']['extends']);
+        $this->assertSame(['parenttype'], $symbols[0]['relationships']['extends']);
     }
 
     #[Test]

@@ -13,7 +13,8 @@ use RuntimeException;
  * @phpstan-import-type Method from DocumentationDeclarationDetails
  * @phpstan-import-type Member from DocumentationMembers
  * @phpstan-import-type Relationships from DocumentationRelationships
- * @phpstan-type Symbol array{name: string, kind: string, path: string, line: int, sha256: string, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool, methods: list<Method>, members: list<Member>, relationships: Relationships}
+ * @phpstan-import-type Resolved from DocumentationNamespaceResolver
+ * @phpstan-type Symbol array{name: string, kind: string, path: string, line: int, sha256: string, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool, methods: list<Method>, members: list<Member>, relationships: Relationships, resolvedRelationships: Resolved}
  */
 final readonly class DocumentationSymbols
 {
@@ -38,7 +39,7 @@ final readonly class DocumentationSymbols
             array_push($symbols, ...$this->declarations($bytes, $source));
         }
 
-        return ['schemaVersion' => '1.4', 'symbols' => $symbols];
+        return ['schemaVersion' => '1.5', 'symbols' => $symbols];
     }
 
     /**
@@ -51,13 +52,10 @@ final readonly class DocumentationSymbols
         $details = new DocumentationDeclarationDetails($tokens, $bytes);
         $members = new DocumentationMembers($tokens, $bytes);
         $relationships = new DocumentationRelationships($tokens, $bytes);
-        $namespace = '';
+        $resolver = new DocumentationNamespaceResolver($tokens);
+        $contexts = $resolver->contexts();
         $symbols = [];
         foreach ($tokens as $index => $token) {
-            if ($token->is(T_NAMESPACE)) {
-                $namespace = $this->namespaceName($tokens[$index + 1] ?? null);
-            }
-
             $kind = match ($token->id) {
                 T_CLASS => 'class',
                 T_INTERFACE => 'interface',
@@ -74,6 +72,9 @@ final readonly class DocumentationSymbols
                 continue;
             }
 
+            $context = $contexts[$index] ?? ['namespace' => '', 'imports' => []];
+            $namespace = $context['namespace'];
+            $declaredRelationships = $relationships->extract($nextIndex);
             $symbols[] = [
                 'name' => '' === $namespace ? $next->text : $namespace . '\\' . $next->text,
                 'kind' => $kind,
@@ -83,15 +84,11 @@ final readonly class DocumentationSymbols
                 ...$details->metadata($index),
                 'methods' => $details->methods($nextIndex),
                 'members' => $members->extract($nextIndex),
-                'relationships' => $relationships->extract($nextIndex),
+                'relationships' => $declaredRelationships,
+                'resolvedRelationships' => $resolver->relationships($declaredRelationships, $context),
             ];
         }
 
         return $symbols;
-    }
-
-    private function namespaceName(?PhpToken $token): string
-    {
-        return null !== $token && $token->is([T_STRING, T_NAME_QUALIFIED]) ? $token->text : '';
     }
 }

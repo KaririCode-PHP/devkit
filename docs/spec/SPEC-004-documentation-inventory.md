@@ -52,7 +52,10 @@ Engineering Portal. The repository remains authoritative.
   or inherited members are inferred.
   Schema 1.4 adds direct extends, implements, trait-use groups with raw
   adaptation blocks and source lines, and enum backing types. Names remain
-  lexical; alias resolution and transitive relationships are not inferred.
+  lexical; schema 1.5 adds a separate resolvedRelationships object for direct
+  class-like names using namespace and import aliases, including grouped imports.
+  Target existence, member types, trait adaptation semantics and transitive
+  relationships are not inferred.
 - docs:examples inventories closed PHP-labelled fences and inventoried PHP
   files under docs and examples, returning path, inclusive line span,
   extracted-byte hash and native tokenizer parse status.

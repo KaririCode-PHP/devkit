@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Core;
+
+use PhpToken;
+use RuntimeException;
+
+/**
+ * Resolve declared class-like names in their lexical namespace/import context.
+ *
+ * @phpstan-type Context array{namespace: string, imports: array<string, string>}
+ * @phpstan-import-type Relationships from DocumentationRelationships
+ * @phpstan-type Resolved array{extends: list<string>, implements: list<string>, traitUses: list<list<string>>}
+ */
+final readonly class DocumentationNamespaceResolver
+{
+    /** @param list<PhpToken> $tokens */
+    public function __construct(private array $tokens)
+    {
+    }
+
+    /** @return array<int, Context> */
+    public function contexts(): array
+    {
+        $namespace = '';
+        $imports = [];
+        $depth = 0;
+        $namespaceDepth = 0;
+        $contexts = [];
+        for ($i = 0, $count = \count($this->tokens); $i < $count; ++$i) {
+            $token = $this->tokens[$i];
+            if ($token->is(T_NAMESPACE) && 0 === $depth) {
+                [$namespace, $i, $namespaceDepth] = $this->namespaceDeclaration($i);
+                $depth = $namespaceDepth;
+                $imports = [];
+
+                continue;
+            }
+            if ($token->is(T_USE) && $depth === $namespaceDepth && ! ($this->tokens[$i + 1] ?? null)?->is(40)) {
+                [$aliases, $i] = $this->imports($i);
+                $imports = array_replace($imports, $aliases);
+
+                continue;
+            }
+            if ($token->is([T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM])) {
+                $contexts[$i] = ['namespace' => $namespace, 'imports' => $imports];
+            }
+            $depth += $this->braceChange($token);
+            if (1 === $namespaceDepth && 0 === $depth) {
+                $namespace = '';
+                $imports = [];
+                $namespaceDepth = 0;
+            }
+        }
+
+        return $contexts;
+    }
+
+    /** @param Context $context */
+    public function resolve(string $name, array $context): string
+    {
+        if (str_starts_with($name, '\\')) {
+            return ltrim($name, '\\');
+        }
+        if (str_starts_with(strtolower($name), 'namespace\\')) {
+            return $this->qualify(substr($name, 10), $context['namespace']);
+        }
+
+        $parts = explode('\\', $name, 2);
+        $alias = $context['imports'][strtolower($parts[0])] ?? null;
+        if (null !== $alias) {
+            return isset($parts[1]) ? $alias . '\\' . $parts[1] : $alias;
+        }
+
+        return $this->qualify($name, $context['namespace']);
+    }
+
+    /**
+     * @param Relationships $relationships
+     * @param Context $context
+     * @return Resolved
+     */
+    public function relationships(array $relationships, array $context): array
+    {
+        $resolve = fn (string $name): string => $this->resolve($name, $context);
+
+        return [
+            'extends' => array_map($resolve, $relationships['extends']),
+            'implements' => array_map($resolve, $relationships['implements']),
+            'traitUses' => array_map(static fn (array $use): array => array_map($resolve, $use['names']), $relationships['traitUses']),
+        ];
+    }
+
+    private function qualify(string $name, string $namespace): string
+    {
+        return '' === $namespace ? $name : $namespace . '\\' . $name;
+    }
+
+    /** @return array{string, int, int} */
+    private function namespaceDeclaration(int $index): array
+    {
+        $name = '';
+        for ($i = $index + 1, $count = \count($this->tokens); $i < $count; ++$i) {
+            $token = $this->tokens[$i];
+            if ($token->is([59, 123])) {
+                return [$name, $i, $token->is(123) ? 1 : 0];
+            }
+            if ($token->is([T_STRING, T_NAME_QUALIFIED])) {
+                $name = $token->text;
+            }
+        }
+
+        throw new RuntimeException('Unclosed namespace declaration.');
+    }
+
+    /** @return array{array<string, string>, int} */
+    private function imports(int $index): array
+    {
+        $aliases = [];
+        $prefix = '';
+        $kind = '';
+        $entry = [];
+        for ($i = $index + 1, $count = \count($this->tokens); $i < $count; ++$i) {
+            $token = $this->tokens[$i];
+            if ($token->is(T_DOC_COMMENT)) {
+                continue;
+            }
+            if ($token->is(123)) {
+                $prefix = implode('', $entry);
+                $entry = [];
+
+                continue;
+            }
+            if ($token->is([44, 59, 125])) {
+                $this->addImport($aliases, $prefix, $kind, $entry);
+                $entry = [];
+                if ($token->is(125)) {
+                    $prefix = '';
+                }
+                if ($token->is(59)) {
+                    return [$aliases, $i];
+                }
+
+                continue;
+            }
+            if ([] === $entry && '' === $prefix && $token->is([T_FUNCTION, T_CONST])) {
+                $kind = strtolower($token->text);
+
+                continue;
+            }
+            $entry[] = $token->is(T_AS) ? ' as ' : ($token->is([T_FUNCTION, T_CONST]) ? strtolower($token->text) . ' ' : $token->text);
+        }
+
+        throw new RuntimeException('Unclosed namespace import.');
+    }
+
+    /**
+     * @param array<string, string> $aliases
+     * @param list<string> $entry
+     */
+    private function addImport(array &$aliases, string $prefix, string $kind, array $entry): void
+    {
+        $text = implode('', $entry);
+        if ('' === $text || '' !== $kind || str_starts_with($text, 'function ') || str_starts_with($text, 'const ')) {
+            return;
+        }
+        $parts = explode(' as ', $text, 2);
+        $name = ltrim($prefix . $parts[0], '\\');
+        $segments = explode('\\', $name);
+        $alias = $parts[1] ?? end($segments);
+        $aliases[strtolower($alias)] = $name;
+    }
+
+    private function braceChange(PhpToken $token): int
+    {
+        return match (true) {
+            $token->is([123, T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES]) => 1,
+            $token->is(125) => -1,
+            default => 0,
+        };
+    }
+}

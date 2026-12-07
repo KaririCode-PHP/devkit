@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Extend `docs:extract` schema to 1.2 with structured parameter metadata, promotion modifiers, raw declared types and unevaluated defaults.
 - Extend `docs:extract` schema to 1.3 with directly declared properties, constants, enum cases and raw PHP 8.4 property hook blocks.
 - Extend `docs:extract` schema to 1.4 with direct inheritance, interface relationships, trait-use groups and enum backing types.
+- Extend `docs:extract` schema to 1.5 with namespace-aware direct relationship names, preserving original lexical names.
 
 ---
 
