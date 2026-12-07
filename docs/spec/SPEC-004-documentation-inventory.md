@@ -46,6 +46,10 @@ Engineering Portal. The repository remains authoritative.
   public support is inferred. Schema 1.2 adds structured parameter details:
   name, position, line, raw type, reference and variadic flags, default presence
   and raw expression, attributes, promotion and modifiers. No defaults are evaluated.
+  Schema 1.3 adds directly declared properties, class constants and enum cases,
+  with raw types, modifiers, attributes, PHPDoc, values and source declarations.
+  Property hook blocks are retained as raw source; no individual hook signatures
+  or inherited members are inferred.
 - docs:examples inventories closed PHP-labelled fences and inventoried PHP
   files under docs and examples, returning path, inclusive line span,
   extracted-byte hash and native tokenizer parse status.

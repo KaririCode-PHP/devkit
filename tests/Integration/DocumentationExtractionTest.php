@@ -8,6 +8,7 @@ use KaririCode\Devkit\Command\DocumentationExtractCommand;
 use KaririCode\Devkit\Core\DocumentationDeclarationDetails;
 use KaririCode\Devkit\Core\DocumentationExamples;
 use KaririCode\Devkit\Core\DocumentationInventory;
+use KaririCode\Devkit\Core\DocumentationMembers;
 use KaririCode\Devkit\Core\DocumentationParameters;
 use KaririCode\Devkit\Core\DocumentationSymbols;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
@@ -18,6 +19,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(DocumentationDeclarationDetails::class)]
 #[CoversClass(DocumentationExamples::class)]
 #[CoversClass(DocumentationInventory::class)]
+#[CoversClass(DocumentationMembers::class)]
 #[CoversClass(DocumentationParameters::class)]
 #[CoversClass(DocumentationSymbols::class)]
 final class DocumentationExtractionTest extends KcodeTestCase
@@ -70,7 +72,7 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $result = $this->kcode(['docs:extract']);
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
-        $this->assertSame('1.2', $report['schemaVersion']);
+        $this->assertSame('1.3', $report['schemaVersion']);
         $type = $report['symbols'][0];
         $this->assertSame(['final'], $type['modifiers']);
         $this->assertSame(["#[Example(['a', 'b'])]"], $type['attributes']);
@@ -137,6 +139,61 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $this->assertTrue($parameters[4]['variadic']);
         $this->assertFalse($parameters[4]['hasDefault']);
         $this->assertNull($parameters[4]['defaultExpression']);
+    }
+
+    #[Test]
+    public function extractsDirectMembersAndPreservesPropertyHooks(): void
+    {
+        file_put_contents($this->projectRoot . '/src/Members.php', <<<'PHP'
+            <?php
+            namespace Demo;
+            class Members
+            {
+                /** @internal */
+                #[Example([1, 2])]
+                public private(set) string $label = 'a';
+                protected static ?array $first = [1, 2], $second = null;
+                public const string ONE = 'one', TWO = 'two';
+                private const RAW = [1, 2];
+                public string $display {
+                    get => $this->label;
+                    set { $this->label = $value; }
+                }
+                public function method(int $parameter): void
+                {
+                    $local = 1;
+                    $nested = new class { public string $other; };
+                }
+            }
+            enum State: string
+            {
+                case Ready = 'ready';
+                case Busy = 'busy';
+                public function label(): string { return $this->value; }
+            }
+            PHP);
+
+        $result = $this->kcode(['docs:extract']);
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+        $members = $report['symbols'][0]['members'];
+        $this->assertSame(['label', 'first', 'second', 'ONE', 'TWO', 'RAW', 'display'], array_column($members, 'name'));
+        $this->assertSame(['public', 'private(set)'], $members[0]['modifiers']);
+        $this->assertSame(['#[Example([1, 2])]'], $members[0]['attributes']);
+        $this->assertTrue($members[0]['internal']);
+        $this->assertSame('string', $members[0]['type']);
+        $this->assertSame('?array', $members[2]['type']);
+        $this->assertSame('null', $members[2]['valueExpression']);
+        $this->assertSame('constant', $members[3]['kind']);
+        $this->assertSame('string', $members[4]['type']);
+        $this->assertSame("'two'", $members[4]['valueExpression']);
+        $this->assertNull($members[5]['type']);
+        $this->assertSame('[1, 2]', $members[5]['valueExpression']);
+        $this->assertStringContainsString('get => $this->label;', $members[6]['hooks']);
+        $this->assertStringContainsString('set { $this->label = $value; }', $members[6]['hooks']);
+        $this->assertSame(['Ready', 'Busy'], array_column($report['symbols'][1]['members'], 'name'));
+        $this->assertSame('enum-case', $report['symbols'][1]['members'][0]['kind']);
+        $this->assertSame("'ready'", $report['symbols'][1]['members'][0]['valueExpression']);
     }
 
     #[Test]
