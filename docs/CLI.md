@@ -71,3 +71,5 @@ Both run on the host and do not modify the existing quality pipeline.
 - `kcode docs:architecture`: declaration dependency graph, coupling and strongly connected components (JSON, host).
 
 `kcode docs:architecture [--forbid=SourceNamespace:TargetNamespace]` also reports namespace metrics and checks optional forbidden internal dependency prefixes.
+
+- `kcode docs:traceability [--require-manifest]`: verify explicit source/symbol links against the inventory; JSON, host, opt-in.

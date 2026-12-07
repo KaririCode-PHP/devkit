@@ -135,6 +135,8 @@ declare(strict_types=1);
 
     $app->register(new \KaririCode\Devkit\Command\DocumentationArchitectureCommand());
 
+    $app->register(new \KaririCode\Devkit\Command\DocumentationTraceabilityCommand());
+
     // ── Dispatch ──────────────────────────────────────────────────
 
     exit($app->run($options->arguments));

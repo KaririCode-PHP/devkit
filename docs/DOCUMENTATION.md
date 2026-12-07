@@ -265,6 +265,37 @@ siblings. Violations retain the original edge evidence. Without rules the
 command is diagnostic; with rules, violations return exit 1. External and
 ambiguous targets are not certified by this policy.
 
+## Explicit engineering traceability
+
+    kcode docs:traceability
+    kcode docs:traceability --require-manifest
+
+The optional docs/traceability.json manifest declares directional links.
+Each link has a relation (implements, specifies, decides, verifies, documents
+or supports), plus from and to endpoints containing kind (file or symbol)
+and id (an exact inventoried repository-relative path or a named PHP type).
+Symbol identity is case-insensitive. Example:
+
+    {
+      "schemaVersion": "1.0",
+      "links": [
+        {
+          "relation": "implements",
+          "from": {"kind": "symbol", "id": "App\\Service"},
+          "to": {"kind": "file", "id": "docs/spec/SPEC-001.md"}
+        }
+      ]
+    }
+
+The report includes specification, decision, evidence and test files,
+interface declarations, and resolved links with source path, hash, role
+and declaration line when applicable. Missing, ambiguous, identical or
+duplicate endpoints/links and invalid relation names are diagnosed.
+Missing manifests are informational unless --require-manifest is given.
+The manifest is hashed; relations are explicit author assertions, not
+proof of implementation, test success or contractual compliance. No
+evidence payload is executed or certified. No mandatory gate is changed.
+
 ## Further gates
 
 Planned, not implemented: executable example validation, API/contract

@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Add `docs:traceability` for explicit specification, decision, contract, test and evidence links with source hashes and unresolved-link diagnostics.
+
 - Add `docs:architecture` declaration and namespace dependency graphs, coupling, strongly connected components, bounded instability/abstractness metrics and opt-in namespace boundary rules.
 
 - Host-only `docs:discover` and `docs:verify` commands for deterministic documentation source inventories and minimum structural checks, with SHA-256 content hashes. These commands do not certify documentation accuracy or execute examples.

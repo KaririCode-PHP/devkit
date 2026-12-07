@@ -128,6 +128,21 @@ Engineering Portal. The repository remains authoritative.
   internal namespace-prefix dependency edges and return 1 on violations.
   Without rules the command remains diagnostic.
 
+## Explicit traceability
+
+- docs:traceability emits schemaVersion 1.0 inventory of specification,
+  decision, evidence and test files, interface declarations and resolved
+  explicit directional links from docs/traceability.json.
+- Manifest schemaVersion 1.0 has a links list; each link has a relation
+  (implements, specifies, decides, verifies, documents, supports) and
+  from/to endpoints {kind: file|symbol, id: string}. File IDs match the
+  inventory exactly; symbol IDs match unique named declarations without
+  regard to case. Resolved endpoints carry path, role, SHA-256 and nullable
+  declaration line. Missing/ambiguous endpoints, invalid relations, self
+  links and duplicate links fail the gate. A missing manifest is allowed
+  unless --require-manifest is supplied.
+- Link resolution does not prove the declared relation or evidence validity.
+
 ## Non-goals
 
 Release certification, full semantic Markdown analysis, example execution,
