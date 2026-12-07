@@ -17,6 +17,7 @@ top, tables for reference material), with the adaptations listed at the end.
 [Português](README.pt-br.md)        only when a translation exists
 
 ## Contents                         when the README passes 100 lines
+## Status                           unreleased code and placeholders
 ## Overview                         optional: the problem and the approach
 ## Features                         optional
 ## Requirements
@@ -46,8 +47,9 @@ top, tables for reference material), with the adaptations listed at the end.
 | Headings | Sentence case, no numbers, the standard names above as written. Component sections keep their own names. |
 | Contents | A list linking every H2, in READMEs longer than 100 lines. GitHub also shows an outline. |
 | Requirements | PHP, extensions and runtime packages, from `composer.json`. |
-| Installation | The `composer require` line. |
+| Installation | The `composer require` line; for a package that is not on Packagist, the `repositories` entry it needs first. |
 | Usage | The first example a reader can paste and run. |
+| Status | Code with no release yet says so, and may leave Usage out until its API settles. |
 | Errors | The exception classes and their codes. |
 | Conformance | The Spec version, the ARFA and ASVS levels, the ASVS requirement map in `SECURITY.md` and the quality document in `docs/quality/`. |
 | Development | The repository's Composer scripts; the tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`). |
@@ -55,7 +57,7 @@ top, tables for reference material), with the adaptations listed at the end.
 | Contributing | `CONTRIBUTING.md`, where to ask (issues), and that pull requests must pass the gates. |
 | License | The SPDX identifier linked to `LICENSE` and the holder named in it. |
 | Links | Relative for files in the repository; no link to a page that does not exist. |
-| Language | English (Spec §17). A translation is `README.pt-br.md`, same layout, headings translated. |
+| Language | English (Spec §17). A translation is `README.pt-br.md`, same layout, headings translated: Sumário, Situação, Visão geral, Recursos, Requisitos, Instalação, Uso, Arquitetura, Ecossistema, Erros, Conformidade, Atualização, Desenvolvimento, Documentação, Segurança, Contribuição, Histórico de mudanças, Licença. Each file links the other below the description. |
 
 A placeholder repository, one that holds no code yet, has the title, the
 tagline, a **Status** section saying what the name was reserved for and which

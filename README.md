@@ -1,18 +1,33 @@
-# KaririCode DevKit
+# KaririCode Devkit
 
-[![PHP 8.4+](https://img.shields.io/badge/PHP-8.4%2B-777BB4?logo=php)](https://www.php.net/)
 [![CI](https://github.com/KaririCode-PHP/devkit/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/devkit/actions/workflows/ci.yml)
-[![MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+[![Packagist](https://img.shields.io/packagist/v/kariricode/devkit)](https://packagist.org/packages/kariricode/devkit)
+[![PHP](https://img.shields.io/badge/PHP-%3E%3D8.4-777BB4)](composer.json)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**One PHP quality toolchain, one CLI, reproducible project-owned quality policies.**
+Provisions PHPUnit, PHPStan, Psalm, PHP-CS-Fixer and Rector into each project's .kcode/ and runs them through one CLI.
 
-KaririCode DevKit (`kcode`) provisions PHPUnit, PHPStan, Psalm, PHP-CS-Fixer, Rector and additional Composer tools into each project's isolated `.kcode/` directory. Run them on the host or in a generated PHP container. Avoid duplicating QA dependencies, tool configuration and Docker scaffolding across components.
-
-[Install](#installation) · [Quick start](#quick-start) · [Commands](#commands) · [Documentation](docs/README.md)
+The tools run on the host or in a generated PHP container, so components don't
+repeat QA dependencies, tool configuration or Docker scaffolding.
 
 > Version boundary: shared quality commands, evidence and experimental mutation orchestration are introduced in **1.3.0**. Verify that the [v1.3.0 release](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.3.0) and its checksum asset are published before installation. A source build's version is not proof of release availability.
 
-## How it works
+## Contents
+
+- [Overview](#overview)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Commands](#commands)
+- [Shared quality and evidence (1.3.0+)](#shared-quality-and-evidence-130)
+- [Development](#development)
+- [Documentation](#documentation)
+- [Security](#security)
+- [Contributing](#contributing)
+- [Changelog](#changelog)
+- [License](#license)
+
+## Overview
 
 ```mermaid
 flowchart LR
@@ -31,26 +46,28 @@ flowchart LR
     I --> R
 ```
 
-The PHAR is a lightweight launcher, not a bundle of PHPUnit or other QA binaries. Composer installs tools into .kcode/vendor. DevKit owns reusable mechanisms; consumers own tests, thresholds, baselines and release criteria.
+The PHAR is a lightweight launcher, not a bundle of PHPUnit or other QA binaries. Composer installs tools into .kcode/vendor. Devkit owns reusable mechanisms; consumers own tests, thresholds, baselines and release criteria.
 
-## Installation
+## Requirements
 
 PHP 8.4+, Composer 2.x and network access for initial installation. Docker with Compose v2 is optional. Python 3.10+ is needed only for host evidence commands.
 
-Linux / WSL2, verify the published 1.3.0 release and checksum first:
+## Installation
+
+Linux / WSL2, verify the published 1.3.1 release and checksum first:
 
 ```bash
 set -e
-curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.3.0/kcode.phar
-curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.3.0/kcode.phar.sha256
+curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.3.1/kcode.phar
+curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.3.1/kcode.phar.sha256
 sha256sum -c kcode.phar.sha256
 sudo install -m 0755 kcode.phar /usr/local/bin/kcode
 kcode --version
 ```
 
-Alternatively: `composer global require kariricode/devkit:1.3.0` (add the global bin directory to PATH). See [Releases](docs/RELEASES.md) for upgrading safely.
+Alternatively: `composer global require kariricode/devkit:1.3.1` (add the global bin directory to PATH). See [Releases](docs/RELEASES.md) for upgrading safely.
 
-## Quick start
+## Usage
 
 ```bash
 git clone https://github.com/KaririCode-PHP/dotenv.git
@@ -115,6 +132,20 @@ Version 1.3.0 introduces complexity, secret:scan, sbom, coverage:evidence and ev
 - [Mutation testing](docs/MUTATION.md)
 - [Consumer migration](docs/quality/shared-quality-migration.md)
 
+## Development
+
+```bash
+composer install
+php bin/kcode init
+php bin/kcode quality
+php -d phar.readonly=0 bin/build-phar.php
+php build/kcode.phar --help
+# Development builds with evidence support:
+php build/kcode.phar --no-docker evidence self-test
+```
+
+Use English Conventional Commits and validate the exact candidate before submitting a PR.
+
 ## Documentation
 
 | Guide | Purpose |
@@ -129,17 +160,24 @@ Version 1.3.0 introduces complexity, secret:scan, sbom, coverage:evidence and ev
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Diagnose failures |
 | [Building](docs/BUILDING.md) / [Releases](docs/RELEASES.md) | Artifact verification |
 | [Technical index](docs/INDEX.md) | Specifications and ADRs |
+| [README standard](docs/README-STANDARD.md) | The README layout of every KaririCode repository |
+
+## Security
+
+Report a vulnerability privately through
+[GitHub security advisories](https://github.com/KaririCode-PHP/devkit/security/advisories/new);
+please do not open a public issue.
 
 ## Contributing
 
-```bash
-composer install
-php bin/kcode init
-php bin/kcode quality
-php -d phar.readonly=0 bin/build-phar.php
-php build/kcode.phar --help
-# Development builds with evidence support:
-php build/kcode.phar --no-docker evidence self-test
-```
+Questions and bug reports go to
+[GitHub issues](https://github.com/KaririCode-PHP/devkit/issues); pull requests
+must pass the CI gates.
 
-Use English Conventional Commits and validate the exact candidate before submitting a PR. See [CHANGELOG](CHANGELOG.md) and [MIT License](LICENSE). Part of the [KaririCode Framework](https://kariricode.org).
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE) © Walmir Silva / KaririCode Framework
