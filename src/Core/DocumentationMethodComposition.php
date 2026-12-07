@@ -12,7 +12,7 @@ namespace KaririCode\Devkit\Core;
  * @phpstan-import-type Resolved from DocumentationNamespaceResolver
  * @phpstan-import-type Context from DocumentationNamespaceResolver
  * @phpstan-type Node array{name: string, kind: string, path: string, sha256: string, methods: list<Method>, relationships: Relationships, resolvedRelationships: Resolved, namespaceContext: Context}
- * @phpstan-type Entry array{name: string, declaredName: string, owner: string, path: string, sha256: string, line: int, visibility: string, abstract: bool, origin: string}
+ * @phpstan-type Entry array{name: string, declaredName: string, owner: string, path: string, sha256: string, line: int, visibility: string, abstract: bool, final: bool, origin: string}
  * @phpstan-type Diagnostic array{owner: string, target: string, reason: string}
  * @phpstan-type Result array{methods: array<string, Entry>, issues: list<Diagnostic>}
  * @phpstan-type Composition array{name: string, methods: list<Entry>, issues: list<Diagnostic>, complete: bool}
@@ -72,6 +72,12 @@ final class DocumentationMethodComposition
             }
         }
 
+        foreach (array_replace($traits, $own) as $method => $entry) {
+            if (isset($inherited[$method]) && $inherited[$method]['final']) {
+                $issues[] = $this->issue($name, $entry['name'], 'final-parent-override');
+            }
+        }
+
         // Do not advertise inherited or composed methods if any dependency
         // or composition rule in this scope is uncertain.
         return [
@@ -97,6 +103,7 @@ final class DocumentationMethodComposition
                 'line' => $method['line'],
                 'visibility' => $method['visibility'],
                 'abstract' => 'interface' === $node['kind'] || \in_array('abstract', $method['modifiers'], true),
+                'final' => \in_array('final', $method['modifiers'], true),
                 'origin' => 'declared',
             ];
         }

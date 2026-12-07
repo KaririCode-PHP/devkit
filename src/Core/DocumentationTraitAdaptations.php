@@ -9,7 +9,7 @@ use PhpToken;
 /**
  * Select methods from one trait-use group using explicit adaptations.
  *
- * @phpstan-type Entry array{name: string, declaredName: string, owner: string, path: string, sha256: string, line: int, visibility: string, abstract: bool, origin: string}
+ * @phpstan-type Entry array{name: string, declaredName: string, owner: string, path: string, sha256: string, line: int, visibility: string, abstract: bool, final: bool, origin: string}
  * @phpstan-import-type Context from DocumentationNamespaceResolver
  * @phpstan-type Candidates array<string, array<string, Entry>>
  * @phpstan-type Rule array{trait: ?string, method: string, operation: string, tail: string}
@@ -145,9 +145,19 @@ final readonly class DocumentationTraitAdaptations
             }
             $entry = $original[$trait][$method];
             $parts = explode(' ', $rule['tail']);
-            $visibility = strtolower($parts[0]);
-            if (\in_array($visibility, ['public', 'protected', 'private'], true)) {
-                $entry['visibility'] = $visibility;
+            $visibilityChanged = false;
+            $finalChanged = false;
+            while ([] !== $parts) {
+                $modifier = strtolower($parts[0]);
+                if (\in_array($modifier, ['public', 'protected', 'private'], true) && ! $visibilityChanged) {
+                    $entry['visibility'] = $modifier;
+                    $visibilityChanged = true;
+                } elseif ('final' === $modifier && ! $finalChanged) {
+                    $entry['final'] = true;
+                    $finalChanged = true;
+                } else {
+                    break;
+                }
                 array_shift($parts);
             }
             if ([] === $parts) {
@@ -159,7 +169,7 @@ final readonly class DocumentationTraitAdaptations
 
                 continue;
             }
-            if (1 !== \count($parts) || 'final' === strtolower($parts[0])) {
+            if (1 !== \count($parts) || \in_array(strtolower($parts[0]), ['final', 'public', 'protected', 'private'], true)) {
                 return false;
             }
             $alias = strtolower($parts[0]);

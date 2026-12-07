@@ -18,6 +18,8 @@ use RuntimeException;
  * @phpstan-import-type Resolutions from DocumentationTypeResolver
  * @phpstan-import-type Hierarchy from DocumentationHierarchy
  * @phpstan-import-type Composition from DocumentationMethodComposition
+ * @phpstan-import-type Report from DocumentationMemberComposition
+ * @phpstan-import-type Surface from DocumentationApiSurface
  * @phpstan-type Symbol array{name: string, kind: string, path: string, line: int, sha256: string, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool, methods: list<Method>, members: list<Member>, relationships: Relationships, resolvedRelationships: Resolved, typeResolutions: Resolutions, namespaceContext: Context}
  */
 final readonly class DocumentationSymbols
@@ -26,7 +28,7 @@ final readonly class DocumentationSymbols
     {
     }
 
-    /** @return array{schemaVersion: string, symbols: list<Symbol>, hierarchies: list<Hierarchy>, methodCompositions: list<Composition>} */
+    /** @return array{schemaVersion: string, symbols: list<Symbol>, hierarchies: list<Hierarchy>, methodCompositions: list<Composition>, memberCompositions: list<Report>, apiSurfaces: list<Surface>} */
     public function extract(string $root): array
     {
         $symbols = [];
@@ -60,7 +62,23 @@ final readonly class DocumentationSymbols
             'namespaceContext' => $symbol['namespaceContext'],
         ], $symbols));
 
-        return ['schemaVersion' => '1.9', 'symbols' => $symbols, 'hierarchies' => $hierarchies, 'methodCompositions' => $compositions];
+        $memberCompositions = new DocumentationMemberComposition()->build(array_map(static fn (array $symbol): array => [
+            'name' => $symbol['name'],
+            'kind' => $symbol['kind'],
+            'path' => $symbol['path'],
+            'sha256' => $symbol['sha256'],
+            'members' => $symbol['members'],
+            'resolvedRelationships' => $symbol['resolvedRelationships'],
+        ], $symbols));
+
+        return [
+            'schemaVersion' => '1.10',
+            'symbols' => $symbols,
+            'hierarchies' => $hierarchies,
+            'methodCompositions' => $compositions,
+            'memberCompositions' => $memberCompositions,
+            'apiSurfaces' => new DocumentationApiSurface()->build($symbols),
+        ];
     }
 
     /**

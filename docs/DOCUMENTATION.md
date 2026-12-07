@@ -70,7 +70,7 @@ Extraction uses PHP's native tokenizer with TOKEN_PARSE. The type inventory
 lists named classes, interfaces, traits and enums declared in inventoried
 src files, with namespace, location and file SHA-256. This is not a public
 API classification: internal and conditional declarations may appear.
-The extraction report is schemaVersion 1.9. Each type includes declared modifiers,
+The extraction report is schemaVersion 1.10. Each type includes declared modifiers,
 raw attribute groups, PHPDoc, an explicit @internal marker and directly declared
 methods. Each method includes visibility (default public), modifiers, attributes,
 PHPDoc, source line, raw signature from the function keyword, parameter-list text,
@@ -140,7 +140,7 @@ unqualified aliases with a unique original provider, and visibility-only
 changes on retained methods. Aliases may reference explicitly excluded
 methods. Trait names are resolved in the declaring namespace/import context,
 which is also emitted as namespaceContext. Unresolved targets, competing
-precedence rules, ambiguous aliases, final adaptations and alias collisions
+precedence rules, ambiguous aliases, unsupported adaptations and alias collisions
 are conservative diagnostics rather than guessed selections.
 
 Composition is deliberately conservative: unresolved or ambiguous parents
@@ -152,7 +152,23 @@ for an ambiguous root), not speculative inherited methods. Complete means
 the supported selection procedure had no reported issues, not PHP runtime
 validity, signature compatibility, visibility/final override certification
 or a complete API. Properties, constants, promoted properties and hooks
-are not composed; abstract requirements and final adaptations remain limited.
+are not composed by method selection; abstract requirements remain limited.
+Final method modifiers and supported final trait adaptations are retained;
+known overrides of final inherited methods produce diagnostics.
+
+The memberCompositions array selects direct properties and constants and
+non-private members of known parent classes, with case-sensitive member
+identity and source provenance. It falls back to direct members when
+traits, implemented/extended interfaces, ambiguous or external parents
+or cycles prevent reliable selection. It excludes synthesized promoted
+properties and does not check property/constant compatibility.
+
+The apiSurfaces array classifies directly declared types and members as
+explicit-api (an explicit @api marker), candidate (public but unmarked),
+internal or non-public. Type-level @internal excludes its members.
+Counts measure PHPDoc presence among explicit-api and candidate items,
+not documentation quality, completeness of the inherited API, or
+a release support guarantee. There is no mandatory threshold.
 
 This is a lexical declaration index, not a complete API contract: inherited and
 trait-imported members, runtime types and contractual support status are not inferred. Public

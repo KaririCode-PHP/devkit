@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Integration;
 
 use KaririCode\Devkit\Command\DocumentationExtractCommand;
+use KaririCode\Devkit\Core\DocumentationApiSurface;
 use KaririCode\Devkit\Core\DocumentationDeclarationDetails;
 use KaririCode\Devkit\Core\DocumentationExamples;
 use KaririCode\Devkit\Core\DocumentationHierarchy;
 use KaririCode\Devkit\Core\DocumentationInventory;
+use KaririCode\Devkit\Core\DocumentationMemberComposition;
 use KaririCode\Devkit\Core\DocumentationMembers;
 use KaririCode\Devkit\Core\DocumentationMethodComposition;
 use KaririCode\Devkit\Core\DocumentationNamespaceResolver;
@@ -22,10 +24,12 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationExtractCommand::class)]
+#[CoversClass(DocumentationApiSurface::class)]
 #[CoversClass(DocumentationDeclarationDetails::class)]
 #[CoversClass(DocumentationExamples::class)]
 #[CoversClass(DocumentationHierarchy::class)]
 #[CoversClass(DocumentationInventory::class)]
+#[CoversClass(DocumentationMemberComposition::class)]
 #[CoversClass(DocumentationMembers::class)]
 #[CoversClass(DocumentationMethodComposition::class)]
 #[CoversClass(DocumentationNamespaceResolver::class)]
@@ -84,7 +88,7 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $result = $this->kcode(['docs:extract']);
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
-        $this->assertSame('1.9', $report['schemaVersion']);
+        $this->assertSame('1.10', $report['schemaVersion']);
         $type = $report['symbols'][0];
         $this->assertSame(['final'], $type['modifiers']);
         $this->assertSame(["#[Example(['a', 'b'])]"], $type['attributes']);
@@ -380,7 +384,7 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $result = $this->kcode(['docs:extract']);
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
-        $this->assertSame('1.9', $report['schemaVersion']);
+        $this->assertSame('1.10', $report['schemaVersion']);
         $this->assertSame(array_column($report['symbols'], 'name'), array_column($report['hierarchies'], 'name'));
         $rows = array_column($report['hierarchies'], null, 'name');
         $child = $rows['Demo\\Child'];
@@ -446,9 +450,12 @@ final class DocumentationExtractionTest extends KcodeTestCase
                 use Work, Rival { work as alternate; }
                 public function own(): void {}
             }
-            class UnsupportedFinal {
+            class FinalTrait {
                 use Work { work as final; }
                 public function own(): void {}
+            }
+            class FinalOverride extends FinalTrait {
+                public function work(): void {}
             }
             class Unknown extends \Vendor\Base {
                 public function own(): void {}
@@ -482,12 +489,17 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $this->assertSame('inherited', $grandchild['work']['origin']);
         $overridden = array_column($rows['Demo\\OverrideTrait']['methods'], null, 'name');
         $this->assertSame('Demo\\OverrideTrait', $overridden['work']['owner']);
-        foreach (['Collision' => 'trait-method-collision', 'AmbiguousAlias' => 'trait-alias-unresolved', 'UnsupportedFinal' => 'trait-alias-unresolved', 'Unknown' => 'outside-inventory'] as $name => $reason) {
+        foreach (['Collision' => 'trait-method-collision', 'AmbiguousAlias' => 'trait-alias-unresolved', 'Unknown' => 'outside-inventory'] as $name => $reason) {
             $row = $rows['Demo\\' . $name];
             $this->assertFalse($row['complete']);
             $this->assertSame(['own'], array_column($row['methods'], 'name'));
             $this->assertSame($reason, $row['issues'][0]['reason']);
         }
+        $final = array_column($rows['Demo\\FinalTrait']['methods'], null, 'name');
+        $this->assertTrue($final['work']['final']);
+        $this->assertTrue($rows['Demo\\FinalTrait']['complete']);
+        $this->assertFalse($rows['Demo\\FinalOverride']['complete']);
+        $this->assertSame('final-parent-override', $rows['Demo\\FinalOverride']['issues'][0]['reason']);
         $adapted = array_column($rows['Demo\\Adapted']['methods'], null, 'name');
         $this->assertTrue($rows['Demo\\Adapted']['complete']);
         $this->assertSame('Demo\\Work', $adapted['work']['owner']);
@@ -500,6 +512,60 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $this->assertTrue($rows['Demo\\Contract']['methods'][0]['abstract']);
         $this->assertSame('Demo\\Root', $rows['Demo\\Contract']['methods'][0]['owner']);
         $this->assertSame('Demo\\Implementation', $rows['Demo\\Implementation']['methods'][0]['owner']);
+    }
+
+    #[Test]
+    public function inventoriesMemberCompositionAndDocumentedApiCandidates(): void
+    {
+        file_put_contents($this->projectRoot . '/src/Surface.php', <<<'PHP'
+            <?php
+            namespace Demo;
+            class Base {
+                public int $count = 0;
+                private int $secret = 0;
+                protected const int LIMIT = 1;
+            }
+            /** @api */
+            class Surface extends Base {
+                /** Count. */
+                public int $count = 1;
+                /** @internal */
+                public function hidden(): void {}
+                /** @api */
+                public function run(): void {}
+                public function missing(): void {}
+                protected function helper(): void {}
+            }
+            trait Shared { public int $value; }
+            class Uncertain { use Shared; public int $own; }
+            /** @internal */
+            class InternalType { /** @api */ public function run(): void {} }
+            PHP);
+
+        $result = $this->kcode(['docs:extract']);
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame('1.10', $report['schemaVersion']);
+        $members = array_column($report['memberCompositions'], null, 'name');
+        $surface = array_column($members['Demo\\Surface']['members'], null, 'name');
+        $this->assertTrue($members['Demo\\Surface']['complete']);
+        $this->assertSame('Demo\\Surface', $surface['count']['owner']);
+        $this->assertSame('Demo\\Base', $surface['LIMIT']['owner']);
+        $this->assertSame('inherited', $surface['LIMIT']['origin']);
+        $this->assertArrayNotHasKey('secret', $surface);
+        $this->assertFalse($members['Demo\\Uncertain']['complete']);
+        $this->assertSame(['own'], array_column($members['Demo\\Uncertain']['members'], 'name'));
+        $api = array_column($report['apiSurfaces'], null, 'name');
+        $items = array_column($api['Demo\\Surface']['items'], null, 'name');
+        $this->assertSame('explicit-api', $items['Demo\\Surface']['status']);
+        $this->assertSame('internal', $items['hidden']['status']);
+        $this->assertSame('explicit-api', $items['run']['status']);
+        $this->assertSame('candidate', $items['missing']['status']);
+        $this->assertSame('non-public', $items['helper']['status']);
+        $this->assertSame(4, $api['Demo\\Surface']['candidates']);
+        $this->assertSame(3, $api['Demo\\Surface']['documented']);
+        $this->assertSame(1, $api['Demo\\Surface']['undocumented']);
+        $this->assertSame(0, $api['Demo\\InternalType']['candidates']);
     }
 
     #[Test]

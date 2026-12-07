@@ -79,6 +79,12 @@ Engineering Portal. The repository remains authoritative.
   directive. Qualified aliases may reference excluded methods; unqualified
   aliases require a unique original provider. Unsupported or ambiguous rules
   retain the conservative direct-method-only fallback.
+  Schema 1.10 retains final method flags, supports final trait adaptations
+  and diagnoses known final parent overrides. It adds conservative direct
+  and parent property/constant selection and a direct API candidate inventory
+  with explicit @api/@internal markers and PHPDoc-presence counts.
+  Trait/interface property composition, promoted properties, abstract
+  requirement compatibility and contractual API certification are excluded.
 - docs:examples inventories closed PHP-labelled fences and inventoried PHP
   files under docs and examples, returning path, inclusive line span,
   extracted-byte hash and native tokenizer parse status.
