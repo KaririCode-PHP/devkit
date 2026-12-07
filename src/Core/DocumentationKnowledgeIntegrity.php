@@ -199,6 +199,17 @@ final class DocumentationKnowledgeIntegrity
 
                 continue;
             }
+            $targets = $owners[strtolower($row['to'])] ?? [];
+            $expected = match (\count($targets)) {
+                0 => 'outside-inventory',
+                1 => 'internal',
+                default => 'ambiguous',
+            };
+            if ($expected !== $row['status'] || 1 !== \count($owners[strtolower($row['from'])] ?? [])) {
+                $issues[] = 'Architectural reference status or owner mismatch.';
+
+                continue;
+            }
             $references[] = ['from' => $row['from'], 'to' => $row['to'], 'relation' => $row['relation'], 'status' => $row['status'], 'path' => $row['path'], 'line' => $row['line']];
         }
 

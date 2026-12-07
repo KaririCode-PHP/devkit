@@ -333,6 +333,11 @@ against the inspected commit (lightweight or annotated tags are accepted).
 Only the documented version-tag profile is accepted. It is not remote
 release verification, tag signing or publisher authentication.
 
+The [knowledge export envelope schema](schema/knowledge-export-1.0.schema.json)
+provides a JSON Schema 2020-12 profile for external consumers. It does not
+express digest recomputation, cross-section identity or all nested semantics;
+use the independent inspector for those implemented consistency checks.
+
 Independent inspection verifies the envelope profile, supported section
 versions, ordered manifest and digests, inventory/source identities,
 declaration and architectural reference rows, gate status, and declared
