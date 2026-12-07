@@ -50,6 +50,9 @@ Engineering Portal. The repository remains authoritative.
   with raw types, modifiers, attributes, PHPDoc, values and source declarations.
   Property hook blocks are retained as raw source; no individual hook signatures
   or inherited members are inferred.
+  Schema 1.4 adds direct extends, implements, trait-use groups with raw
+  adaptation blocks and source lines, and enum backing types. Names remain
+  lexical; alias resolution and transitive relationships are not inferred.
 - docs:examples inventories closed PHP-labelled fences and inventoried PHP
   files under docs and examples, returning path, inclusive line span,
   extracted-byte hash and native tokenizer parse status.

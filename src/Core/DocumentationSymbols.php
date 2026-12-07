@@ -12,7 +12,8 @@ use RuntimeException;
  *
  * @phpstan-import-type Method from DocumentationDeclarationDetails
  * @phpstan-import-type Member from DocumentationMembers
- * @phpstan-type Symbol array{name: string, kind: string, path: string, line: int, sha256: string, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool, methods: list<Method>, members: list<Member>}
+ * @phpstan-import-type Relationships from DocumentationRelationships
+ * @phpstan-type Symbol array{name: string, kind: string, path: string, line: int, sha256: string, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool, methods: list<Method>, members: list<Member>, relationships: Relationships}
  */
 final readonly class DocumentationSymbols
 {
@@ -37,7 +38,7 @@ final readonly class DocumentationSymbols
             array_push($symbols, ...$this->declarations($bytes, $source));
         }
 
-        return ['schemaVersion' => '1.3', 'symbols' => $symbols];
+        return ['schemaVersion' => '1.4', 'symbols' => $symbols];
     }
 
     /**
@@ -49,6 +50,7 @@ final readonly class DocumentationSymbols
         $tokens = array_values(array_filter(PhpToken::tokenize($bytes, TOKEN_PARSE), static fn (PhpToken $token): bool => ! $token->isIgnorable() || $token->is(T_DOC_COMMENT)));
         $details = new DocumentationDeclarationDetails($tokens, $bytes);
         $members = new DocumentationMembers($tokens, $bytes);
+        $relationships = new DocumentationRelationships($tokens, $bytes);
         $namespace = '';
         $symbols = [];
         foreach ($tokens as $index => $token) {
@@ -81,6 +83,7 @@ final readonly class DocumentationSymbols
                 ...$details->metadata($index),
                 'methods' => $details->methods($nextIndex),
                 'members' => $members->extract($nextIndex),
+                'relationships' => $relationships->extract($nextIndex),
             ];
         }
 

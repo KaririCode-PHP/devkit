@@ -10,6 +10,7 @@ use KaririCode\Devkit\Core\DocumentationExamples;
 use KaririCode\Devkit\Core\DocumentationInventory;
 use KaririCode\Devkit\Core\DocumentationMembers;
 use KaririCode\Devkit\Core\DocumentationParameters;
+use KaririCode\Devkit\Core\DocumentationRelationships;
 use KaririCode\Devkit\Core\DocumentationSymbols;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -21,6 +22,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(DocumentationInventory::class)]
 #[CoversClass(DocumentationMembers::class)]
 #[CoversClass(DocumentationParameters::class)]
+#[CoversClass(DocumentationRelationships::class)]
 #[CoversClass(DocumentationSymbols::class)]
 final class DocumentationExtractionTest extends KcodeTestCase
 {
@@ -72,7 +74,7 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $result = $this->kcode(['docs:extract']);
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
-        $this->assertSame('1.3', $report['schemaVersion']);
+        $this->assertSame('1.4', $report['schemaVersion']);
         $type = $report['symbols'][0];
         $this->assertSame(['final'], $type['modifiers']);
         $this->assertSame(["#[Example(['a', 'b'])]"], $type['attributes']);
@@ -194,6 +196,54 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $this->assertSame(['Ready', 'Busy'], array_column($report['symbols'][1]['members'], 'name'));
         $this->assertSame('enum-case', $report['symbols'][1]['members'][0]['kind']);
         $this->assertSame("'ready'", $report['symbols'][1]['members'][0]['valueExpression']);
+    }
+
+    #[Test]
+    public function extractsDeclaredRelationshipsWithoutResolvingAliases(): void
+    {
+        file_put_contents($this->projectRoot . '/src/Relationships.php', <<<'PHP'
+            <?php
+            namespace Demo;
+            use Vendor\ParentClass as Base;
+            interface Contract extends First, \Vendor\Second {}
+            class Service extends Base implements Contract, namespace\Other
+            {
+                use LocalTrait, \Vendor\Shared {
+                    LocalTrait::run insteadof \Vendor\Shared;
+                    \Vendor\Shared::run as protected alternate;
+                }
+                use Extra;
+                public function method(): void
+                {
+                    $a = 1;
+                    $x = function () use ($a) {};
+                    $obj = new class { use Hidden; };
+                }
+            }
+            enum State: string implements Contract
+            {
+                use Extra;
+                case Ready = 'ready';
+            }
+            PHP);
+
+        $result = $this->kcode(['docs:extract']);
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+        $symbols = $report['symbols'];
+        $this->assertSame(['First', '\\Vendor\\Second'], $symbols[0]['relationships']['extends']);
+        $relationships = $symbols[1]['relationships'];
+        $this->assertSame(['Base'], $relationships['extends']);
+        $this->assertSame(['Contract', 'namespace\\Other'], $relationships['implements']);
+        $this->assertCount(2, $relationships['traitUses']);
+        $this->assertSame(['LocalTrait', '\\Vendor\\Shared'], $relationships['traitUses'][0]['names']);
+        $this->assertStringContainsString('insteadof', $relationships['traitUses'][0]['adaptations']);
+        $this->assertStringContainsString('as protected alternate', $relationships['traitUses'][0]['adaptations']);
+        $this->assertSame(['Extra'], $relationships['traitUses'][1]['names']);
+        $this->assertNull($relationships['traitUses'][1]['adaptations']);
+        $this->assertSame('string', $symbols[2]['relationships']['backingType']);
+        $this->assertSame(['Contract'], $symbols[2]['relationships']['implements']);
+        $this->assertSame(['Extra'], $symbols[2]['relationships']['traitUses'][0]['names']);
     }
 
     #[Test]
