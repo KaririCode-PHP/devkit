@@ -199,6 +199,13 @@ Engineering Portal. The repository remains authoritative.
 - Source path/hash/line and known README locales are metadata only.
   Consumer rendering, source retrieval, localization and deployment are excluded.
 
+- docs:portal:content [--preview] FILE hydrates one admitted export against
+  the current checkout. Inventory equality is checked before/after;
+  Markdown content is hash-checked. Output schema 1.0 contains catalog,
+  pages, passed and issues; no pages on failure. Direct public non-internal
+  API members, structured architecture/traceability and evidence metadata
+  are projected. No execution or publication.
+
 ## Non-goals
 
 Release certification, full semantic Markdown analysis, example execution,

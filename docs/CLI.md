@@ -84,3 +84,5 @@ Both run on the host and do not modify the existing quality pipeline.
 - `kcode docs:evidence:verify [--strict]`: pinned evidence digest verification.
 
 - `kcode docs:portal [--preview] FILE...`: deterministic version-scoped portal route and search catalog from admitted knowledge artifacts. Default requires release admission.
+
+- `kcode docs:portal:content [--preview] FILE`: verify the local source inventory and hydrate portal page payloads; JSON, host.

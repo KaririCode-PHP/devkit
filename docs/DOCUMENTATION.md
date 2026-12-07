@@ -408,6 +408,27 @@ policy, and select the corresponding admitted artifact to render architecture,
 traceability and evidence views. Only the catalog's generated route paths
 may be used for routing; source paths are not output destinations.
 
+## Portal content hydration
+
+    kcode docs:portal:content --preview knowledge.json > pages.json
+    kcode docs:portal:content knowledge.json > pages.json
+
+The command hydrates one artifact against the current component checkout.
+The complete scoped inventory must match before and after hydration.
+Markdown bytes are checked against their recorded hashes; a mismatch
+suppresses the page collection and fails the command. Direct public API
+candidate and explicit API members are projected with signature/type,
+PHPDoc, classification and source line, excluding internal or non-public
+members. Non-method members expose their declared type, not hook bodies
+or initializer expressions. Architecture and traceability reports remain
+structured; evidence is metadata only. No source code or markup is executed.
+
+The output is a presentation-neutral bundle, not HTML or a published site.
+Build outside inventoried directories. Use a trusted immutable checkout
+and inspect content for disclosure before publication. The reference
+consumer under examples/engineering-portal illustrates an independent
+static build; it is not the final Astro/Starlight application.
+
 ## Further gates
 
 Planned, not implemented: executable example validation, API/contract

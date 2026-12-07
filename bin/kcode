@@ -147,6 +147,8 @@ declare(strict_types=1);
 
     $app->register(new \KaririCode\Devkit\Command\DocumentationPortalCommand());
 
+    $app->register(new \KaririCode\Devkit\Command\DocumentationPortalContentCommand());
+
     // ── Dispatch ──────────────────────────────────────────────────
 
     exit($app->run($options->arguments));
