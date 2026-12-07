@@ -379,6 +379,35 @@ Composer package dependency constraints.
 These strict checks are independently opt-in and not implicit publication
 admission requirements.
 
+## Portal catalog integration
+
+    kcode docs:portal component-a.json component-b.json > catalog.json
+    kcode docs:portal --preview knowledge.json > catalog.json
+
+The versioned catalog is a presentation-neutral input for the proposed
+Astro/Starlight engineering portal. By default each artifact must pass
+release publication admission. Preview explicitly permits passing
+unreleased exports. One artifact per package is accepted. Component
+routes are scoped by vendor, package and tag/revision/snapshot digest;
+document and API detail routes use hashed stable identities. The catalog
+includes overview, API, architecture, traceability and evidence navigation,
+a search index, inventoried Markdown source references and unique non-internal
+API type candidates. Candidate routes do not assert official API support.
+
+Markdown entries retain source path and hash, and API entries retain the
+declaration line. README and README.pt-br locale metadata uses the project's
+English canonical / Brazilian Portuguese translation convention; other
+documents have unknown locale. This is not translation coverage or automatic
+translation. Evidence contents and arbitrary implementation files are not
+projected into document routes.
+
+The catalog does not render Markdown, generate API member pages, fetch
+sources, deploy or create the portal. A trusted portal build must verify
+source bytes against hashes, escape all displayed values, apply disclosure
+policy, and select the corresponding admitted artifact to render architecture,
+traceability and evidence views. Only the catalog's generated route paths
+may be used for routing; source paths are not output destinations.
+
 ## Further gates
 
 Planned, not implemented: executable example validation, API/contract

@@ -82,3 +82,5 @@ Both run on the host and do not modify the existing quality pipeline.
 
 - `kcode docs:traceability:coverage [--strict]`: explicit specification/contract link coverage.
 - `kcode docs:evidence:verify [--strict]`: pinned evidence digest verification.
+
+- `kcode docs:portal [--preview] FILE...`: deterministic version-scoped portal route and search catalog from admitted knowledge artifacts. Default requires release admission.

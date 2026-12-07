@@ -186,6 +186,19 @@ Engineering Portal. The repository remains authoritative.
   SHA-256 digests against inventoried evidence files. Strict requires a
   manifest and at least one checked artifact. No evidence execution.
 
+## Portal catalog profile
+
+- docs:portal FILE... emits schemaVersion 1.0 components, routes, search,
+  passed and issues. Publication admission is mandatory unless --preview
+  is explicit. One admitted artifact per package, deterministic sorted routes.
+- Component identity includes package, tag/revision/snapshot digest and
+  artifact SHA-256. Routes are version-scoped; detail identities are hashes.
+- Document entries are inventoried Markdown overview/translation/document/
+  specification/decision files; API entries are uniquely named non-internal
+  explicit API or candidate declarations. Evidence files are not document routes.
+- Source path/hash/line and known README locales are metadata only.
+  Consumer rendering, source retrieval, localization and deployment are excluded.
+
 ## Non-goals
 
 Release certification, full semantic Markdown analysis, example execution,

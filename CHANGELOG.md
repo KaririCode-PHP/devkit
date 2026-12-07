@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Add `docs:portal` for release-admitted or explicit preview portal catalogs, version-scoped routes, source identities, API candidate navigation and search metadata.
+
 - Add namespace distance, federated component graph, explicit traceability coverage and pinned evidence integrity gates.
 
 - Add release-bound knowledge exports, independent integrity/admission checks and explicit multi-component federation with unique symbol ownership resolution.
