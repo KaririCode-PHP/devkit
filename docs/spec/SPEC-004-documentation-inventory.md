@@ -95,6 +95,16 @@ Engineering Portal. The repository remains authoritative.
 - Neither command executes PHP source. Parsed does not mean compiled or
   executed. Invalid examples are diagnostic, not a release gate.
 
+## Opt-in quality gates
+
+- docs:coverage emits candidate/documented/undocumented counts, a percentage
+  (null on empty scope) and missing declarations. Optional --min=0..100
+  compares the exact ratio; a positive threshold fails on empty scope.
+- docs:examples:verify fails on invalid tokenizer syntax; --require-complete
+  additionally fails on fragments. Neither command executes examples.
+- Both emit schemaVersion 1.0 JSON and exit 1 for gate issues; no default
+  quality pipeline changes.
+
 ## Non-goals
 
 Release certification, full semantic Markdown analysis, example execution,

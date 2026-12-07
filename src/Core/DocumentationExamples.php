@@ -91,7 +91,7 @@ final readonly class DocumentationExamples
 
     private function syntax(string $bytes): string
     {
-        if (! str_starts_with(ltrim($bytes), '<?php')) {
+        if (1 !== preg_match('~^\s*<\?php(?:\s|$)~i', $bytes)) {
             return 'fragment';
         }
 

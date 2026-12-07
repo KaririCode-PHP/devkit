@@ -190,6 +190,24 @@ fragment (no opening PHP tag). Token parsing does not establish full
 compilation or runtime success. The inventory reports invalid examples
 without failing the command. It does not execute or include source files.
 
+## Opt-in documentation quality gates
+
+    kcode docs:coverage
+    kcode docs:coverage --min=80
+    kcode docs:examples:verify
+    kcode docs:examples:verify --require-complete
+
+Coverage reports the aggregate direct API candidate PHPDoc-presence ratio,
+counts and missing declarations. Without a threshold it is diagnostic.
+A positive integer threshold fails on an empty candidate set or if the
+exact ratio is below the requested percentage; display rounding is not used
+for comparison. An empty candidate set has a null percentage.
+
+Example verification fails on invalid native tokenizer syntax. Fragments
+are informational unless --require-complete is given. Examples are never
+executed, and parsed does not mean fully compiled or runtime-correct.
+Both gates run on the host, emit deterministic JSON and remain opt-in.
+
 ## Further gates
 
 Planned, not implemented: executable example validation, API/contract

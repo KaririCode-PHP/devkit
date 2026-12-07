@@ -57,3 +57,10 @@ flowchart LR
 ```
 
 A standard pipeline pass is not mutation or release certification. See [Evidence](EVIDENCE.md) and [Docker](DOCKER.md).
+
+### Documentation quality gates (opt-in)
+
+- `kcode docs:coverage [--min=0..100]`: direct API candidate PHPDoc presence, JSON.
+- `kcode docs:examples:verify [--require-complete]`: tokenizer syntax gate, JSON, no example execution.
+
+Both run on the host and do not modify the existing quality pipeline.
