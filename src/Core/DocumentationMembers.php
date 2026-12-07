@@ -10,7 +10,8 @@ use RuntimeException;
 /**
  * Lexical inventory of directly declared non-method members.
  *
- * @phpstan-type Member array{kind: string, name: string, line: int, type: ?string, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool, hasValue: bool, valueExpression: ?string, declaration: string, hooks: ?string}
+ * @phpstan-import-type Hook from DocumentationPropertyHooks
+ * @phpstan-type Member array{kind: string, name: string, line: int, type: ?string, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool, hasValue: bool, valueExpression: ?string, declaration: string, hooks: ?string, hookDetails: list<Hook>}
  */
 final readonly class DocumentationMembers
 {
@@ -100,6 +101,7 @@ final readonly class DocumentationMembers
             $equals = $this->equals($segment);
             $last = $segment['end'];
 
+            $hooks = 'property' === $kind && $end > $delimiter ? $this->slice($delimiter, $end) : null;
             $members[] = [
                 'kind' => $kind,
                 'name' => 'property' === $kind ? substr($token->text, 1) : $token->text,
@@ -108,7 +110,8 @@ final readonly class DocumentationMembers
                 'hasValue' => null !== $equals,
                 'valueExpression' => null !== $equals ? $this->slice($equals + 1, $last) : null,
                 'declaration' => $this->slice($start, $end),
-                'hooks' => 'property' === $kind && $end > $delimiter ? $this->slice($delimiter, $end) : null,
+                'hooks' => $hooks,
+                'hookDetails' => new DocumentationPropertyHooks()->extract($hooks),
             ];
         }
 

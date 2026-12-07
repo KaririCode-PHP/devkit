@@ -15,6 +15,8 @@ use KaririCode\Devkit\Core\DocumentationMembers;
 use KaririCode\Devkit\Core\DocumentationMethodComposition;
 use KaririCode\Devkit\Core\DocumentationNamespaceResolver;
 use KaririCode\Devkit\Core\DocumentationParameters;
+use KaririCode\Devkit\Core\DocumentationPhpDoc;
+use KaririCode\Devkit\Core\DocumentationPropertyHooks;
 use KaririCode\Devkit\Core\DocumentationRelationships;
 use KaririCode\Devkit\Core\DocumentationSymbols;
 use KaririCode\Devkit\Core\DocumentationTraitAdaptations;
@@ -34,6 +36,8 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(DocumentationMethodComposition::class)]
 #[CoversClass(DocumentationNamespaceResolver::class)]
 #[CoversClass(DocumentationParameters::class)]
+#[CoversClass(DocumentationPhpDoc::class)]
+#[CoversClass(DocumentationPropertyHooks::class)]
 #[CoversClass(DocumentationRelationships::class)]
 #[CoversClass(DocumentationSymbols::class)]
 #[CoversClass(DocumentationTraitAdaptations::class)]
@@ -88,7 +92,7 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $result = $this->kcode(['docs:extract']);
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
-        $this->assertSame('1.10', $report['schemaVersion']);
+        $this->assertSame('1.11', $report['schemaVersion']);
         $type = $report['symbols'][0];
         $this->assertSame(['final'], $type['modifiers']);
         $this->assertSame(["#[Example(['a', 'b'])]"], $type['attributes']);
@@ -207,6 +211,10 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $this->assertSame('[1, 2]', $members[5]['valueExpression']);
         $this->assertStringContainsString('get => $this->label;', $members[6]['hooks']);
         $this->assertStringContainsString('set { $this->label = $value; }', $members[6]['hooks']);
+        $this->assertSame(['get', 'set'], array_column($members[6]['hookDetails'], 'kind'));
+        $this->assertSame(['expression', 'block'], array_column($members[6]['hookDetails'], 'bodyKind'));
+        $this->assertSame('get', $members[6]['hookDetails'][0]['signature']);
+        $this->assertSame([], $members[0]['hookDetails']);
         $this->assertSame(['Ready', 'Busy'], array_column($report['symbols'][1]['members'], 'name'));
         $this->assertSame('enum-case', $report['symbols'][1]['members'][0]['kind']);
         $this->assertSame("'ready'", $report['symbols'][1]['members'][0]['valueExpression']);
@@ -384,7 +392,7 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $result = $this->kcode(['docs:extract']);
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
-        $this->assertSame('1.10', $report['schemaVersion']);
+        $this->assertSame('1.11', $report['schemaVersion']);
         $this->assertSame(array_column($report['symbols'], 'name'), array_column($report['hierarchies'], 'name'));
         $rows = array_column($report['hierarchies'], null, 'name');
         $child = $rows['Demo\\Child'];
@@ -545,7 +553,7 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $result = $this->kcode(['docs:extract']);
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
-        $this->assertSame('1.10', $report['schemaVersion']);
+        $this->assertSame('1.11', $report['schemaVersion']);
         $members = array_column($report['memberCompositions'], null, 'name');
         $surface = array_column($members['Demo\\Surface']['members'], null, 'name');
         $this->assertTrue($members['Demo\\Surface']['complete']);
@@ -566,6 +574,59 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $this->assertSame(3, $api['Demo\\Surface']['documented']);
         $this->assertSame(1, $api['Demo\\Surface']['undocumented']);
         $this->assertSame(0, $api['Demo\\InternalType']['candidates']);
+    }
+
+    #[Test]
+    public function inventoriesPhpDocTagsAndOverrideDiagnostics(): void
+    {
+        file_put_contents($this->projectRoot . '/src/Diagnostics.php', <<<'PHP'
+            <?php
+            namespace Demo;
+            /** @template T */
+            class Base
+            {
+                public static function run(): void {}
+                public function __construct(int $value) {}
+            }
+            class Reduced extends Base
+            {
+                protected static function run(): void {}
+            }
+            class Changed extends Base
+            {
+                public function run(): void {}
+            }
+            class Constructor extends Base
+            {
+                public function __construct() {}
+            }
+            interface Contract
+            {
+                public string $label { get; set; }
+                /**
+                 * @param list<T> $items
+                 * @return array<string, T>
+                 * @throws \RuntimeException
+                 */
+                public function collect(array $items): array;
+            }
+            PHP);
+
+        $result = $this->kcode(['docs:extract']);
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+        $symbols = array_column($report['symbols'], null, 'name');
+        $this->assertSame([['name' => 'template', 'value' => 'T']], $symbols['Demo\\Base']['phpDocTags']['type']);
+        $tags = $symbols['Demo\\Contract']['phpDocTags']['methods'][0];
+        $this->assertSame(['param', 'return', 'throws'], array_column($tags, 'name'));
+        $this->assertSame(['list<T> $items', 'array<string, T>', '\\RuntimeException'], array_column($tags, 'value'));
+        $hooks = $symbols['Demo\\Contract']['members'][0]['hookDetails'];
+        $this->assertSame(['get', 'set'], array_column($hooks, 'kind'));
+        $this->assertSame(['abstract', 'abstract'], array_column($hooks, 'bodyKind'));
+        $compositions = array_column($report['methodCompositions'], null, 'name');
+        $this->assertSame('reduced-parent-visibility', $compositions['Demo\\Reduced']['issues'][0]['reason']);
+        $this->assertSame('changed-parent-static', $compositions['Demo\\Changed']['issues'][0]['reason']);
+        $this->assertTrue($compositions['Demo\\Constructor']['complete']);
     }
 
     #[Test]

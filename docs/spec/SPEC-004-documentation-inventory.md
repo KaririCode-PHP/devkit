@@ -85,6 +85,10 @@ Engineering Portal. The repository remains authoritative.
   with explicit @api/@internal markers and PHPDoc-presence counts.
   Trait/interface property composition, promoted properties, abstract
   requirement compatibility and contractual API certification are excluded.
+  Schema 1.11 adds individual property hook headers and body-form flags,
+  method static and reduced visibility override diagnostics, and line-oriented
+  PHPDoc tag inventories. Hook bodies and PHPDoc type expressions remain opaque;
+  full signature and abstract requirement compatibility are not certified.
 - docs:examples inventories closed PHP-labelled fences and inventoried PHP
   files under docs and examples, returning path, inclusive line span,
   extracted-byte hash and native tokenizer parse status.

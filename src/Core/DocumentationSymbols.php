@@ -20,7 +20,8 @@ use RuntimeException;
  * @phpstan-import-type Composition from DocumentationMethodComposition
  * @phpstan-import-type Report from DocumentationMemberComposition
  * @phpstan-import-type Surface from DocumentationApiSurface
- * @phpstan-type Symbol array{name: string, kind: string, path: string, line: int, sha256: string, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool, methods: list<Method>, members: list<Member>, relationships: Relationships, resolvedRelationships: Resolved, typeResolutions: Resolutions, namespaceContext: Context}
+ * @phpstan-import-type Tag from DocumentationPhpDoc
+ * @phpstan-type Symbol array{name: string, kind: string, path: string, line: int, sha256: string, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool, methods: list<Method>, members: list<Member>, relationships: Relationships, resolvedRelationships: Resolved, typeResolutions: Resolutions, namespaceContext: Context, phpDocTags: array{type: list<Tag>, methods: list<list<Tag>>, members: list<list<Tag>>}}
  */
 final readonly class DocumentationSymbols
 {
@@ -72,7 +73,7 @@ final readonly class DocumentationSymbols
         ], $symbols));
 
         return [
-            'schemaVersion' => '1.10',
+            'schemaVersion' => '1.11',
             'symbols' => $symbols,
             'hierarchies' => $hierarchies,
             'methodCompositions' => $compositions,
@@ -93,6 +94,7 @@ final readonly class DocumentationSymbols
         $relationships = new DocumentationRelationships($tokens, $bytes);
         $resolver = new DocumentationNamespaceResolver($tokens);
         $contexts = $resolver->contexts();
+        $docs = new DocumentationPhpDoc();
         $symbols = [];
         foreach ($tokens as $index => $token) {
             $kind = match ($token->id) {
@@ -119,19 +121,25 @@ final readonly class DocumentationSymbols
             $declaredMethods = $details->methods($nextIndex);
             $declaredMembers = $members->extract($nextIndex);
             $types = new DocumentationTypeResolver($resolver, $context, $name, $kind, $resolvedRelationships['extends'][0] ?? null);
+            $metadata = $details->metadata($index);
             $symbols[] = [
                 'name' => $name,
                 'kind' => $kind,
                 'path' => $source['path'],
                 'line' => $token->line,
                 'sha256' => $source['sha256'],
-                ...$details->metadata($index),
+                ...$metadata,
                 'methods' => $declaredMethods,
                 'members' => $declaredMembers,
                 'relationships' => $declaredRelationships,
                 'resolvedRelationships' => $resolvedRelationships,
                 'namespaceContext' => $context,
                 'typeResolutions' => $types->collect($declaredMethods, $declaredMembers),
+                'phpDocTags' => [
+                    'type' => $docs->tags($metadata['phpDoc']),
+                    'methods' => array_map(static fn (array $method): array => $docs->tags($method['phpDoc']), $declaredMethods),
+                    'members' => array_map(static fn (array $member): array => $docs->tags($member['phpDoc']), $declaredMembers),
+                ],
             ];
         }
 

@@ -70,7 +70,7 @@ Extraction uses PHP's native tokenizer with TOKEN_PARSE. The type inventory
 lists named classes, interfaces, traits and enums declared in inventoried
 src files, with namespace, location and file SHA-256. This is not a public
 API classification: internal and conditional declarations may appear.
-The extraction report is schemaVersion 1.10. Each type includes declared modifiers,
+The extraction report is schemaVersion 1.11. Each type includes declared modifiers,
 raw attribute groups, PHPDoc, an explicit @internal marker and directly declared
 methods. Each method includes visibility (default public), modifiers, attributes,
 PHPDoc, source line, raw signature from the function keyword, parameter-list text,
@@ -86,8 +86,9 @@ executed or resolved; explicit null differs from absence of a default.
 The members array lists directly declared properties, class constants and enum
 cases, including shared types in multi-member declarations, raw modifiers,
 attribute groups, PHPDoc, explicit internal markers, and unevaluated initializer
-or backing-value expressions. Property hook bodies are preserved as raw source
-text, not executed or individually classified. Promoted properties remain
+or backing-value expressions. Property hook bodies are preserved as raw source. Hook details identify get/set,
+raw headers, expression/block/abstract form, final and reference markers.
+The body is opaque; effective backing storage and hook compatibility are not inferred. Promoted properties remain
 represented by constructor parameters.
 
 The relationships object contains declared extends and implements name lists,
@@ -154,7 +155,9 @@ validity, signature compatibility, visibility/final override certification
 or a complete API. Properties, constants, promoted properties and hooks
 are not composed by method selection; abstract requirements remain limited.
 Final method modifiers and supported final trait adaptations are retained;
-known overrides of final inherited methods produce diagnostics.
+known overrides of final inherited methods, reduced visibility and changed static
+modifiers produce diagnostics (non-abstract parent constructors are exempt from
+the visibility/static checks). This is not signature compatibility analysis.
 
 The memberCompositions array selects direct properties and constants and
 non-private members of known parent classes, with case-sensitive member
@@ -169,6 +172,11 @@ internal or non-public. Type-level @internal excludes its members.
 Counts measure PHPDoc presence among explicit-api and candidate items,
 not documentation quality, completeness of the inherited API, or
 a release support guarantee. There is no mandatory threshold.
+
+The phpDocTags object inventories line-leading PHPDoc tags for types, methods
+and members, aligned to declaration order. Generic expressions and descriptions
+are retained as text; multiline continuations, type alias resolution and
+semantic PHPDoc interpretation are not performed.
 
 This is a lexical declaration index, not a complete API contract: inherited and
 trait-imported members, runtime types and contractual support status are not inferred. Public
