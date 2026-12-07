@@ -34,7 +34,7 @@ See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, eviden
 
 | Document | Description |
 |---|---|
-| [README Standard](README-STANDARD.md) | The README layout every KaririCode repository follows |
+| [README Standard](README-STANDARD.md) | The README layout and the GitHub About every KaririCode repository follows |
 
 ## Quick Navigation
 

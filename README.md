@@ -160,7 +160,7 @@ Use English Conventional Commits and validate the exact candidate before submitt
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Diagnose failures |
 | [Building](docs/BUILDING.md) / [Releases](docs/RELEASES.md) | Artifact verification |
 | [Technical index](docs/INDEX.md) | Specifications and ADRs |
-| [README standard](docs/README-STANDARD.md) | The README layout of every KaririCode repository |
+| [README standard](docs/README-STANDARD.md) | The README layout and the GitHub About of every KaririCode repository |
 
 ## Security
 

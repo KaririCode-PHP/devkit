@@ -63,6 +63,17 @@ A placeholder repository, one that holds no code yet, has the title, the
 tagline, a **Status** section saying what the name was reserved for and which
 packages cover that ground today, and the license.
 
+## GitHub About
+
+The About box of each repository repeats the README header, so the
+organization page, GitHub search and Packagist describe a package the same way.
+
+| Field | Rule |
+|---|---|
+| Description | The README tagline, verbatim. |
+| Website | The Packagist page (`https://packagist.org/packages/kariricode/<name>`) when the package is on Packagist. A project links the site it serves (the tutorial: kariricode.club). Otherwise empty. |
+| Topics | `kariricode` and `kariricode-framework` on every repository. Libraries add `php`, `php-library` and the PHP version of the `composer.json` constraint (`php84`); the devkit, the examples, the tutorial and the benchmark add `php` and the version when they declare one; placeholders add `placeholder`. Then the component's own topics, from the `composer.json` keywords: lowercase and hyphenated, without repeating the brand, the specs or the version, and a PSR topic (`psr-7`) only when the package implements or bridges that PSR. GitHub accepts at most 20. |
+
 ## Adaptations of Standard Readme
 
 - **Short description.** Standard Readme asks for the package manager's
