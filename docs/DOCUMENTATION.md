@@ -70,7 +70,7 @@ Extraction uses PHP's native tokenizer with TOKEN_PARSE. The type inventory
 lists named classes, interfaces, traits and enums declared in inventoried
 src files, with namespace, location and file SHA-256. This is not a public
 API classification: internal and conditional declarations may appear.
-The extraction report is schemaVersion 1.6. Each type includes declared modifiers,
+The extraction report is schemaVersion 1.7. Each type includes declared modifiers,
 raw attribute groups, PHPDoc, an explicit @internal marker and directly declared
 methods. Each method includes visibility (default public), modifiers, attributes,
 PHPDoc, source line, raw signature from the function keyword, parameter-list text,
@@ -100,7 +100,7 @@ and trait-use names using the declaration's namespace and class-like imports,
 including aliases, grouped imports and namespace-relative names. Function and
 constant imports are excluded. Trait-use groups retain their order. These names
 are lexical resolution results, not proof that targets exist or are compatible.
-Adaptation semantics and transitive relationships are not inferred. Consumers must not treat raw names as resolved graph identities.
+Adaptation semantics are not inferred. Consumers must not treat raw names as resolved graph identities.
 
 The typeResolutions object contains arrays aligned by index with methods and
 members, including each method's return type and parameter list. Each declared
@@ -113,6 +113,18 @@ target. Static and trait-dependent self/parent remain contextual with null
 targets. Complete indicates that all encountered atoms have targets, not
 type validity, existence, compatibility or runtime behavior. PHPDoc generic
 types, aliases inside PHPDoc and inherited types are not resolved.
+
+The hierarchies array is aligned with the symbols array. It records reachable
+classes, interfaces and traits in deterministic depth-first discovery order
+over the inventoried resolved relationships. PHP class-like name matching
+is case-insensitive; repeated paths are deduplicated, roots excluded from
+their own closure. Missing targets are reported as outside-inventory, not
+as invalid PHP. Duplicate declarations are ambiguous; incompatible target
+kinds and cyclic back edges are reported explicitly. Traversal stops at
+unresolved or invalid edges. Complete means no such issues were encountered,
+not that PHP inheritance rules have been certified. Trait reachability
+does not establish effective method composition or adaptation semantics.
+No external packages are loaded and no inherited member is synthesized.
 
 This is a lexical declaration index, not a complete API contract: inherited and
 trait-imported members, runtime types and contractual support status are not inferred. Public

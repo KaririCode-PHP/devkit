@@ -59,7 +59,13 @@ Engineering Portal. The repository remains authoritative.
   Builtins, class-like names and contextual atoms are distinguished; static
   and unresolved trait-dependent self/parent remain unbound. Complete means
   lexical atom resolution only. Target existence, PHPDoc types, adaptation
-  semantics and transitive relationships are not inferred.
+  semantics are not inferred.
+  Schema 1.7 adds a hierarchies array aligned with symbols, containing
+  deduplicated reachable classes, interfaces and traits in deterministic
+  depth-first order. Case-insensitive identity, missing inventory targets,
+  ambiguous declarations, target kind mismatches and cyclic back edges
+  are accounted for. Complete indicates absence of traversal issues only.
+  Effective inheritance and trait member composition are not synthesized.
 - docs:examples inventories closed PHP-labelled fences and inventoried PHP
   files under docs and examples, returning path, inclusive line span,
   extracted-byte hash and native tokenizer parse status.

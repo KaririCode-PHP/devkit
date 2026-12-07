@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Integration;
 use KaririCode\Devkit\Command\DocumentationExtractCommand;
 use KaririCode\Devkit\Core\DocumentationDeclarationDetails;
 use KaririCode\Devkit\Core\DocumentationExamples;
+use KaririCode\Devkit\Core\DocumentationHierarchy;
 use KaririCode\Devkit\Core\DocumentationInventory;
 use KaririCode\Devkit\Core\DocumentationMembers;
 use KaririCode\Devkit\Core\DocumentationNamespaceResolver;
@@ -21,6 +22,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(DocumentationExtractCommand::class)]
 #[CoversClass(DocumentationDeclarationDetails::class)]
 #[CoversClass(DocumentationExamples::class)]
+#[CoversClass(DocumentationHierarchy::class)]
 #[CoversClass(DocumentationInventory::class)]
 #[CoversClass(DocumentationMembers::class)]
 #[CoversClass(DocumentationNamespaceResolver::class)]
@@ -78,7 +80,7 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $result = $this->kcode(['docs:extract']);
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
-        $this->assertSame('1.6', $report['schemaVersion']);
+        $this->assertSame('1.7', $report['schemaVersion']);
         $type = $report['symbols'][0];
         $this->assertSame(['final'], $type['modifiers']);
         $this->assertSame(["#[Example(['a', 'b'])]"], $type['attributes']);
@@ -342,6 +344,55 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $trait = $report['symbols'][1]['typeResolutions']['methods'][0];
         $this->assertFalse($trait['parameters'][0]['complete']);
         $this->assertFalse($trait['returnType']['complete']);
+    }
+
+    #[Test]
+    public function resolvesTransitiveHierarchyWithoutAutoloading(): void
+    {
+        file_put_contents($this->projectRoot . '/src/Child.php', <<<'PHP'
+            <?php
+            namespace Demo;
+            class Child extends base implements Diamond { use Outer; }
+            class Missing extends \External\Base {}
+            interface LoopA extends LoopB {}
+            interface LoopB extends LoopA {}
+            class Mismatch extends Root {}
+            class Ambiguous extends Duplicate {}
+            PHP);
+        file_put_contents($this->projectRoot . '/src/Parents.php', <<<'PHP'
+            <?php
+            namespace Demo;
+            class Base implements Root { use Inner; }
+            interface Root {}
+            interface Diamond extends Left, Right {}
+            interface Left extends Root {}
+            interface Right extends ROOT {}
+            trait Outer { use Inner; }
+            trait Inner {}
+            class Duplicate {}
+            PHP);
+        file_put_contents($this->projectRoot . '/src/Other.php', '<?php namespace Demo; class DUPLICATE {}');
+
+        $result = $this->kcode(['docs:extract']);
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame('1.7', $report['schemaVersion']);
+        $this->assertSame(array_column($report['symbols'], 'name'), array_column($report['hierarchies'], 'name'));
+        $rows = array_column($report['hierarchies'], null, 'name');
+        $child = $rows['Demo\\Child'];
+        $this->assertSame(['Demo\\Base'], $child['ancestors']);
+        $this->assertSame(['Demo\\Root', 'Demo\\Diamond', 'Demo\\Left', 'Demo\\Right'], $child['interfaces']);
+        $this->assertSame(['Demo\\Inner', 'Demo\\Outer'], $child['traits']);
+        $this->assertTrue($child['complete']);
+        $this->assertSame([], $child['issues']);
+        $this->assertSame('outside-inventory', $rows['Demo\\Missing']['issues'][0]['reason']);
+        $this->assertFalse($rows['Demo\\Missing']['complete']);
+        $this->assertSame(['Demo\\LoopB'], $rows['Demo\\LoopA']['interfaces']);
+        $this->assertSame('cycle', $rows['Demo\\LoopA']['issues'][0]['reason']);
+        $this->assertSame('kind-mismatch', $rows['Demo\\Mismatch']['issues'][0]['reason']);
+        $this->assertSame('ambiguous', $rows['Demo\\Ambiguous']['issues'][0]['reason']);
+        $this->assertSame('ambiguous', $rows['Demo\\Duplicate']['issues'][0]['reason']);
+        $this->assertSame('ambiguous', $rows['Demo\\DUPLICATE']['issues'][0]['reason']);
     }
 
     #[Test]

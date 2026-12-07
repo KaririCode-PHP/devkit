@@ -15,6 +15,7 @@ use RuntimeException;
  * @phpstan-import-type Relationships from DocumentationRelationships
  * @phpstan-import-type Resolved from DocumentationNamespaceResolver
  * @phpstan-import-type Resolutions from DocumentationTypeResolver
+ * @phpstan-import-type Hierarchy from DocumentationHierarchy
  * @phpstan-type Symbol array{name: string, kind: string, path: string, line: int, sha256: string, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool, methods: list<Method>, members: list<Member>, relationships: Relationships, resolvedRelationships: Resolved, typeResolutions: Resolutions}
  */
 final readonly class DocumentationSymbols
@@ -23,7 +24,7 @@ final readonly class DocumentationSymbols
     {
     }
 
-    /** @return array{schemaVersion: string, symbols: list<Symbol>} */
+    /** @return array{schemaVersion: string, symbols: list<Symbol>, hierarchies: list<Hierarchy>} */
     public function extract(string $root): array
     {
         $symbols = [];
@@ -40,7 +41,13 @@ final readonly class DocumentationSymbols
             array_push($symbols, ...$this->declarations($bytes, $source));
         }
 
-        return ['schemaVersion' => '1.6', 'symbols' => $symbols];
+        $hierarchies = new DocumentationHierarchy()->build(array_map(static fn (array $symbol): array => [
+            'name' => $symbol['name'],
+            'kind' => $symbol['kind'],
+            'resolvedRelationships' => $symbol['resolvedRelationships'],
+        ], $symbols));
+
+        return ['schemaVersion' => '1.7', 'symbols' => $symbols, 'hierarchies' => $hierarchies];
     }
 
     /**
