@@ -1,0 +1,135 @@
+# README Standard
+
+Every repository of the KaririCode Framework opens with a README in the same
+layout, so a reader finds the same things in the same place in each of them.
+The layout follows the [Standard Readme specification][standard-readme],
+[GitHub's guidance on READMEs][github-readme] and KaririCode Specification
+V4.3.3 (§17: English prose; §26: consistent headings, an example near the
+top, tables for reference material), with the adaptations listed at the end.
+
+## Layout
+
+```
+# KaririCode <Name>                 title
+<badges>                            one per line
+<tagline>                           one sentence, at most 120 characters
+<long description>                  optional: a paragraph or two
+[Português](README.pt-br.md)        only when a translation exists
+
+## Contents                         when the README passes 100 lines
+## Overview                         optional: the problem and the approach
+## Features                         optional
+## Requirements
+## Installation
+## Usage
+## <topic sections>                 the component's own subjects, in reading order
+## Architecture                     optional
+## Ecosystem                        optional: where the package sits among the others
+## Errors                           when the package throws its own exceptions
+## Conformance                      libraries: Spec, ARFA and ASVS levels
+## Upgrading                        optional: migration from an earlier major
+## Development
+## Documentation                    when docs/ exists
+## Security
+## Contributing
+## Changelog                        when CHANGELOG.md exists
+## License                          always the last section
+```
+
+## Rules
+
+| Part | Rule |
+|---|---|
+| Title | `KaririCode` and the component's name: the words of a hyphenated package name (`circuit-breaker` → Circuit Breaker), the established spelling of a one-word name (DataFlow, EventLoop, GraphQL). The package name `kariricode/<name>` appears in Installation. Only the title is an H1. |
+| Badges | CI (the GitHub Actions badge of `ci.yml`), the Packagist version (published packages only), PHP (the `composer.json` constraint), the license, and the ARFA and ASVS levels declared in `extra.kariricode`. No badge carries a number that goes stale, such as tests, coverage or MSI: those live in the quality document. |
+| Tagline | One sentence, at most 120 characters, saying what the package does. The `composer.json` description may say more: Packagist searches it. |
+| Headings | Sentence case, no numbers, the standard names above as written. Component sections keep their own names. |
+| Contents | A list linking every H2, in READMEs longer than 100 lines. GitHub also shows an outline. |
+| Requirements | PHP, extensions and runtime packages, from `composer.json`. |
+| Installation | The `composer require` line. |
+| Usage | The first example a reader can paste and run. |
+| Errors | The exception classes and their codes. |
+| Conformance | The Spec version, the ARFA and ASVS levels, the ASVS requirement map in `SECURITY.md` and the quality document in `docs/quality/`. |
+| Development | The repository's Composer scripts; the tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`). |
+| Security | How to report a vulnerability (`SECURITY.md`). A component's own security behaviour also goes here. |
+| Contributing | `CONTRIBUTING.md`, where to ask (issues), and that pull requests must pass the gates. |
+| License | The SPDX identifier linked to `LICENSE` and the holder named in it. |
+| Links | Relative for files in the repository; no link to a page that does not exist. |
+| Language | English (Spec §17). A translation is `README.pt-br.md`, same layout, headings translated. |
+
+A placeholder repository, one that holds no code yet, has the title, the
+tagline, a **Status** section saying what the name was reserved for and which
+packages cover that ground today, and the license.
+
+## Adaptations of Standard Readme
+
+- **Short description.** Standard Readme asks for the package manager's
+  description, under 120 characters. Here the tagline is the short form and
+  `composer.json` keeps the longer text Packagist searches.
+- **Background.** Its place, before installation, is taken by Overview and
+  Features.
+- **Extra sections.** Architecture, Ecosystem, Errors, Conformance,
+  Upgrading, Development, Documentation, Security and Changelog are fixed
+  extra sections, in this order, between the component's sections and
+  Contributing.
+- **Installation.** Named Installation rather than Install.
+
+## Skeleton
+
+````markdown
+# KaririCode Example
+
+[![CI](https://github.com/KaririCode-PHP/example/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/example/actions/workflows/ci.yml)
+[![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+One sentence that says what the package does.
+
+## Requirements
+
+- PHP ^8.4
+
+## Installation
+
+```bash
+composer require kariricode/example
+```
+
+## Usage
+
+```php
+// the first example a reader can run
+```
+
+## Development
+
+```bash
+composer check
+```
+
+## Security
+
+Report vulnerabilities privately, as [SECURITY.md](SECURITY.md) describes.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE) © Walmir Silva
+````
+
+## References
+
+- [Standard Readme specification][standard-readme]
+- [GitHub Docs: About READMEs][github-readme]
+- KaririCode Specification V4.3.3, §17 (Documentation Philosophy) and §26
+  (Output Aesthetics)
+
+[standard-readme]: https://github.com/RichardLitt/standard-readme/blob/main/spec.md
+[github-readme]: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes

@@ -30,6 +30,12 @@ See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, eviden
 | [SPEC-002](spec/SPEC-002-cli-interface.md) | CLI Command Interface and Execution Pipeline | 1.2.1 |
 | [SPEC-003](spec/SPEC-003-tool-runner.md) | Tool Runner Abstraction and Process Execution | 1.2.1 |
 
+## Standards
+
+| Document | Description |
+|---|---|
+| [README Standard](README-STANDARD.md) | The README layout every KaririCode repository follows |
+
 ## Quick Navigation
 
 | Document | Description |
