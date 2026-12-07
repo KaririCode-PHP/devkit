@@ -13,6 +13,7 @@ use KaririCode\Devkit\Core\DocumentationNamespaceResolver;
 use KaririCode\Devkit\Core\DocumentationParameters;
 use KaririCode\Devkit\Core\DocumentationRelationships;
 use KaririCode\Devkit\Core\DocumentationSymbols;
+use KaririCode\Devkit\Core\DocumentationTypeResolver;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -26,6 +27,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(DocumentationParameters::class)]
 #[CoversClass(DocumentationRelationships::class)]
 #[CoversClass(DocumentationSymbols::class)]
+#[CoversClass(DocumentationTypeResolver::class)]
 final class DocumentationExtractionTest extends KcodeTestCase
 {
     #[Test]
@@ -76,7 +78,7 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $result = $this->kcode(['docs:extract']);
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
-        $this->assertSame('1.5', $report['schemaVersion']);
+        $this->assertSame('1.6', $report['schemaVersion']);
         $type = $report['symbols'][0];
         $this->assertSame(['final'], $type['modifiers']);
         $this->assertSame(["#[Example(['a', 'b'])]"], $type['attributes']);
@@ -290,6 +292,56 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $this->assertSame(['Second\\ParentType'], $symbols[2]['resolvedRelationships']['extends']);
         $this->assertSame(['Base'], $symbols[3]['resolvedRelationships']['extends']);
         $this->assertSame(['parenttype'], $symbols[0]['relationships']['extends']);
+    }
+
+    #[Test]
+    public function resolvesNativeMemberTypesAndRetainsContextualAtoms(): void
+    {
+        file_put_contents($this->projectRoot . '/src/NativeTypes.php', <<<'PHP'
+            <?php
+            namespace Demo;
+            use Vendor\{Reader as Read, Writer, Base};
+            class Service extends Base
+            {
+                public ?Read $reader = null;
+                public const string LABEL = 'service';
+                public $untyped;
+
+                public function run((Read&Writer)|null $input, \GlobalType $global, namespace\Local $local, $untyped): self {}
+                public function inherited(): parent {}
+                public function lateBound(): static {}
+                public function native(array|false $input, callable $callback): void {}
+            }
+            trait Shared
+            {
+                public function consume(self $value): parent {}
+            }
+            PHP);
+
+        $result = $this->kcode(['docs:extract']);
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+        $symbol = $report['symbols'][0];
+        $types = $symbol['typeResolutions'];
+        $this->assertSame('?Read', $symbol['members'][0]['type']);
+        $this->assertSame('?\\Vendor\\Reader', $types['members'][0]['expression']);
+        $this->assertSame('string', $types['members'][1]['expression']);
+        $this->assertNull($types['members'][2]);
+        $this->assertSame('(\\Vendor\\Reader&\\Vendor\\Writer)|null', $types['methods'][0]['parameters'][0]['expression']);
+        $this->assertSame('\\GlobalType', $types['methods'][0]['parameters'][1]['expression']);
+        $this->assertSame('\\Demo\\Local', $types['methods'][0]['parameters'][2]['expression']);
+        $this->assertNull($types['methods'][0]['parameters'][3]);
+        $this->assertSame('Demo\\Service', $types['methods'][0]['returnType']['atoms'][0]['target']);
+        $this->assertSame('Vendor\\Base', $types['methods'][1]['returnType']['atoms'][0]['target']);
+        $this->assertSame('contextual', $types['methods'][2]['returnType']['atoms'][0]['kind']);
+        $this->assertFalse($types['methods'][2]['returnType']['complete']);
+        $this->assertNull($types['methods'][2]['returnType']['atoms'][0]['target']);
+        $this->assertSame('array|false', $types['methods'][3]['parameters'][0]['expression']);
+        $this->assertSame('builtin', $types['methods'][3]['parameters'][1]['atoms'][0]['kind']);
+        $this->assertSame('void', $types['methods'][3]['returnType']['expression']);
+        $trait = $report['symbols'][1]['typeResolutions']['methods'][0];
+        $this->assertFalse($trait['parameters'][0]['complete']);
+        $this->assertFalse($trait['returnType']['complete']);
     }
 
     #[Test]

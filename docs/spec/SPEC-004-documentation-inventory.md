@@ -54,8 +54,12 @@ Engineering Portal. The repository remains authoritative.
   adaptation blocks and source lines, and enum backing types. Names remain
   lexical; schema 1.5 adds a separate resolvedRelationships object for direct
   class-like names using namespace and import aliases, including grouped imports.
-  Target existence, member types, trait adaptation semantics and transitive
-  relationships are not inferred.
+  Schema 1.6 adds native member type resolutions aligned by method, parameter
+  and member index, preserving original declarations and composition operators.
+  Builtins, class-like names and contextual atoms are distinguished; static
+  and unresolved trait-dependent self/parent remain unbound. Complete means
+  lexical atom resolution only. Target existence, PHPDoc types, adaptation
+  semantics and transitive relationships are not inferred.
 - docs:examples inventories closed PHP-labelled fences and inventoried PHP
   files under docs and examples, returning path, inclusive line span,
   extracted-byte hash and native tokenizer parse status.

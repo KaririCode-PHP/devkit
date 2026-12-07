@@ -14,7 +14,8 @@ use RuntimeException;
  * @phpstan-import-type Member from DocumentationMembers
  * @phpstan-import-type Relationships from DocumentationRelationships
  * @phpstan-import-type Resolved from DocumentationNamespaceResolver
- * @phpstan-type Symbol array{name: string, kind: string, path: string, line: int, sha256: string, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool, methods: list<Method>, members: list<Member>, relationships: Relationships, resolvedRelationships: Resolved}
+ * @phpstan-import-type Resolutions from DocumentationTypeResolver
+ * @phpstan-type Symbol array{name: string, kind: string, path: string, line: int, sha256: string, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool, methods: list<Method>, members: list<Member>, relationships: Relationships, resolvedRelationships: Resolved, typeResolutions: Resolutions}
  */
 final readonly class DocumentationSymbols
 {
@@ -39,7 +40,7 @@ final readonly class DocumentationSymbols
             array_push($symbols, ...$this->declarations($bytes, $source));
         }
 
-        return ['schemaVersion' => '1.5', 'symbols' => $symbols];
+        return ['schemaVersion' => '1.6', 'symbols' => $symbols];
     }
 
     /**
@@ -75,17 +76,23 @@ final readonly class DocumentationSymbols
             $context = $contexts[$index] ?? ['namespace' => '', 'imports' => []];
             $namespace = $context['namespace'];
             $declaredRelationships = $relationships->extract($nextIndex);
+            $name = '' === $namespace ? $next->text : $namespace . '\\' . $next->text;
+            $resolvedRelationships = $resolver->relationships($declaredRelationships, $context);
+            $declaredMethods = $details->methods($nextIndex);
+            $declaredMembers = $members->extract($nextIndex);
+            $types = new DocumentationTypeResolver($resolver, $context, $name, $kind, $resolvedRelationships['extends'][0] ?? null);
             $symbols[] = [
-                'name' => '' === $namespace ? $next->text : $namespace . '\\' . $next->text,
+                'name' => $name,
                 'kind' => $kind,
                 'path' => $source['path'],
                 'line' => $token->line,
                 'sha256' => $source['sha256'],
                 ...$details->metadata($index),
-                'methods' => $details->methods($nextIndex),
-                'members' => $members->extract($nextIndex),
+                'methods' => $declaredMethods,
+                'members' => $declaredMembers,
                 'relationships' => $declaredRelationships,
-                'resolvedRelationships' => $resolver->relationships($declaredRelationships, $context),
+                'resolvedRelationships' => $resolvedRelationships,
+                'typeResolutions' => $types->collect($declaredMethods, $declaredMembers),
             ];
         }
 

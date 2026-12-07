@@ -70,7 +70,7 @@ Extraction uses PHP's native tokenizer with TOKEN_PARSE. The type inventory
 lists named classes, interfaces, traits and enums declared in inventoried
 src files, with namespace, location and file SHA-256. This is not a public
 API classification: internal and conditional declarations may appear.
-The extraction report is schemaVersion 1.5. Each type includes declared modifiers,
+The extraction report is schemaVersion 1.6. Each type includes declared modifiers,
 raw attribute groups, PHPDoc, an explicit @internal marker and directly declared
 methods. Each method includes visibility (default public), modifiers, attributes,
 PHPDoc, source line, raw signature from the function keyword, parameter-list text,
@@ -100,11 +100,22 @@ and trait-use names using the declaration's namespace and class-like imports,
 including aliases, grouped imports and namespace-relative names. Function and
 constant imports are excluded. Trait-use groups retain their order. These names
 are lexical resolution results, not proof that targets exist or are compatible.
-Adaptation semantics, transitive relationships and member type resolution are
-not inferred. Consumers must not treat raw names as resolved graph identities.
+Adaptation semantics and transitive relationships are not inferred. Consumers must not treat raw names as resolved graph identities.
+
+The typeResolutions object contains arrays aligned by index with methods and
+members, including each method's return type and parameter list. Each declared
+native type contains a normalized expression, ordered atoms with raw spelling,
+kind and target, and a complete flag. Missing declarations are null. Builtin
+types remain builtin; class-like names use the namespace resolver. The
+nullable, union, intersection and DNF operators are retained. Self and parent
+are bound only where their declaring context provides a concrete lexical
+target. Static and trait-dependent self/parent remain contextual with null
+targets. Complete indicates that all encountered atoms have targets, not
+type validity, existence, compatibility or runtime behavior. PHPDoc generic
+types, aliases inside PHPDoc and inherited types are not resolved.
 
 This is a lexical declaration index, not a complete API contract: inherited and
-trait-imported members, resolved types and contractual support status are not inferred. Public
+trait-imported members, runtime types and contractual support status are not inferred. Public
 visibility alone does not establish an officially supported API.
 
 Example inventory lists closed top-level PHP-labelled Markdown fences and
