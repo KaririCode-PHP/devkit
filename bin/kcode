@@ -124,6 +124,9 @@ declare(strict_types=1);
     $app->register(new \KaririCode\Devkit\Command\DocumentationCheckCommand(false));
     $app->register(new \KaririCode\Devkit\Command\DocumentationCheckCommand(true));
 
+    $app->register(new \KaririCode\Devkit\Command\DocumentationExtractCommand(false));
+    $app->register(new \KaririCode\Devkit\Command\DocumentationExtractCommand(true));
+
     // ── Dispatch ──────────────────────────────────────────────────
 
     exit($app->run($options->arguments));

@@ -51,14 +51,16 @@ final readonly class DocumentationLint
         }
 
         foreach ($lines as $index => $line) {
-            if (1 === preg_match('~^ {0,3}(' . chr(96) . '{3,}|\\x7e{3,})(.*)$~', $line, $match)) {
+            if (1 === preg_match('~^ {0,3}(' . \chr(96) . '{3,}|\\x7e{3,})(.*)$~', $line, $match)) {
                 if ('' === $fence) {
                     $fence = $match[1];
+
                     continue;
                 }
                 if ($fence[0] === $match[1][0] && \strlen($match[1]) >= \strlen($fence) && '' === trim($match[2])) {
                     $fence = '';
                 }
+
                 continue;
             }
             if ('' !== $fence) {
@@ -86,7 +88,7 @@ final readonly class DocumentationLint
     {
         // Inline code, escaped syntax, complex destinations and HTML are not
         // interpreted by this limited checker; use a full parser at publication.
-        if (str_contains($line, chr(96)) || str_contains($line, '\\')) {
+        if (str_contains($line, \chr(96)) || str_contains($line, '\\')) {
             return [];
         }
         preg_match_all('~(?<!!)\[[^\[\]]+\]\(([^\s()<>]+)\)~', $line, $matches);

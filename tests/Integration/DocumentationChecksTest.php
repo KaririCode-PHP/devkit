@@ -24,7 +24,7 @@ final class DocumentationChecksTest extends KcodeTestCase
     {
         mkdir($this->projectRoot . '/docs', 0o700);
         file_put_contents($this->projectRoot . '/docs/guide.md', "# Guide\n");
-        $fence = str_repeat(chr(96), 3);
+        $fence = str_repeat(\chr(96), 3);
         file_put_contents($this->projectRoot . '/README.md', "# Demo\n[Guide](docs/guide.md)\n{$fence}md\n[Example](missing.md)\n{$fence}\n");
         $result = $this->kcode(['docs:lint']);
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);

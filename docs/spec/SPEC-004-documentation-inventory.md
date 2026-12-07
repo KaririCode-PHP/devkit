@@ -36,7 +36,17 @@ Engineering Portal. The repository remains authoritative.
 - Both checks return 1 when issues are present. Neither is implicitly
   enabled in existing gates.
 
+## Extraction
+
+- docs:extract lists named PHP class, interface, trait and enum declarations
+  with fully qualified name, kind, source location and file hash.
+- docs:examples inventories closed PHP-labelled fences and inventoried PHP
+  files under docs and examples, returning path, inclusive line span,
+  extracted-byte hash and native tokenizer parse status.
+- Neither command executes PHP source. Parsed does not mean compiled or
+  executed. Invalid examples are diagnostic, not a release gate.
+
 ## Non-goals
 
 Release certification, full semantic Markdown analysis, example execution,
-API extraction and evidence certification are separate future gates.
+full public API extraction and evidence certification are separate future gates.

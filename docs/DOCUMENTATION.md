@@ -59,6 +59,27 @@ conversions that alter bytes also fail by design. The gate does not attest
 other files, resolve release tags, certify source authenticity, or replace
 a pinned immutable checkout. Both commands emit JSON and fail on issues.
 
+## Source and example extraction
+
+```bash
+kcode docs:extract
+kcode docs:examples
+```
+
+Extraction uses PHP's native tokenizer with TOKEN_PARSE. The type inventory
+lists named classes, interfaces, traits and enums declared in inventoried
+src files, with namespace, location and file SHA-256. This is not a public
+API classification: internal and conditional declarations may appear.
+Methods, signatures, attributes and PHPDoc are not yet extracted.
+
+Example inventory lists closed top-level PHP-labelled Markdown fences and
+PHP files under docs and examples. Entries carry source path, inclusive
+line span and SHA-256 of the extracted bytes (fenced bodies joined by LF
+without a trailing delimiter). The syntax status is parsed, invalid or
+fragment (no opening PHP tag). Token parsing does not establish full
+compilation or runtime success. The inventory reports invalid examples
+without failing the command. It does not execute or include source files.
+
 ## Further gates
 
 Planned, not implemented: executable example validation, API/contract
