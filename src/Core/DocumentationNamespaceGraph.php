@@ -9,7 +9,7 @@ namespace KaririCode\Devkit\Core;
  *
  * @phpstan-import-type Node from DocumentationArchitecture
  * @phpstan-import-type Edge from DocumentationArchitecture
- * @phpstan-type Group array{name: string, declarations: int, classLike: int, abstract: int, incoming: int, outgoing: int, instability: ?float, abstractness: ?float}
+ * @phpstan-type Group array{name: string, declarations: int, classLike: int, abstract: int, incoming: int, outgoing: int, instability: ?float, abstractness: ?float, distance: ?float}
  * @phpstan-type Link array{from: string, to: string, references: int}
  * @phpstan-type Graph array{nodes: list<Group>, edges: list<Link>, cycles: list<list<string>>}
  */
@@ -62,12 +62,15 @@ final class DocumentationNamespaceGraph
             $in = \count($incoming[$key] ?? []);
             $out = \count($adjacency[$key] ?? []);
             $total = $in + $out;
+            $instability = 0 === $total ? null : (float) $out / (float) $total;
+            $abstractness = 0 === $group['classLike'] ? null : (float) $group['abstract'] / (float) $group['classLike'];
             $reports[] = [
                 ...$group,
                 'incoming' => $in,
                 'outgoing' => $out,
-                'instability' => 0 === $total ? null : round((float) $out / (float) $total, 4),
-                'abstractness' => 0 === $group['classLike'] ? null : round((float) $group['abstract'] / (float) $group['classLike'], 4),
+                'instability' => null === $instability ? null : round($instability, 4),
+                'abstractness' => null === $abstractness ? null : round($abstractness, 4),
+                'distance' => null === $instability || null === $abstractness ? null : round(abs($instability + $abstractness - 1.0), 4),
             ];
             $targets = $counts[$key] ?? [];
             ksort($targets, SORT_STRING);

@@ -79,3 +79,6 @@ Both run on the host and do not modify the existing quality pipeline.
 - `kcode docs:export --release=TAG`: verify local release tag and export with provenance.
 - `kcode docs:export:verify [--publication] FILE`: independent artifact admission checks.
 - `kcode docs:federate [--publication] FILE...`: build a cross-component index from admitted artifacts.
+
+- `kcode docs:traceability:coverage [--strict]`: explicit specification/contract link coverage.
+- `kcode docs:evidence:verify [--strict]`: pinned evidence digest verification.

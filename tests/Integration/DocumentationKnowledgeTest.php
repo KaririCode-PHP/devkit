@@ -40,6 +40,9 @@ final class DocumentationKnowledgeTest extends KcodeTestCase
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
         $this->assertCount(2, $report['components']);
+        $this->assertSame('1.1', $report['schemaVersion']);
+        $this->assertSame([['from' => 'kariricode/demo', 'to' => 'kariricode/contract', 'references' => 1]], $report['componentGraph']['edges']);
+        $this->assertSame([], $report['componentGraph']['cycles']);
         $this->assertSame('cross-component', $report['dependencies'][0]['status']);
         $this->assertSame('kariricode/contract', $report['dependencies'][0]['target']['package']);
         $this->assertSame(1, $this->kcode(['docs:federate', 'first.json', 'first.json'])['exitCode']);

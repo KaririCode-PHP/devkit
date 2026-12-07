@@ -173,6 +173,19 @@ Engineering Portal. The repository remains authoritative.
   No automatic retrieval, trusted-source authentication, full nested schema
   validation, cross-version resolution or publication side effects.
 
+## Engineering closure profile
+
+- Namespace distance is abs(abstractness + instability - 1), null when
+  either ratio is undefined; compute before rounding.
+- Federation schema 1.1 includes componentGraph nodes, distinct incoming and
+  outgoing component counts, reference edges and SCCs.
+- docs:traceability:coverage [--strict] counts explicit implementation/test
+  links to specifications and interfaces. Strict requires both links per
+  target and nonempty scope; this is not proof of semantic compliance.
+- docs:evidence:verify [--strict] checks docs/evidence-manifest.json pinned
+  SHA-256 digests against inventoried evidence files. Strict requires a
+  manifest and at least one checked artifact. No evidence execution.
+
 ## Non-goals
 
 Release certification, full semantic Markdown analysis, example execution,

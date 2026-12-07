@@ -354,6 +354,31 @@ components. Ambiguous and unresolved references remain explicit; no
 namespace-prefix guessing. These diagnostics are not automatic gate
 failures. Federation does not retrieve repositories or publish content.
 
+## Engineering closure checks
+
+    kcode docs:traceability:coverage --strict
+    kcode docs:evidence:verify --strict
+
+Traceability coverage counts specification files and interface declarations
+with explicit incoming implements links from a class or implementation file,
+and verifies links from test files. Strict mode requires both for each target
+and a nonempty scope. These links do not establish test execution or semantics.
+
+Evidence manifest docs/evidence-manifest.json has schemaVersion 1.0 and
+artifacts entries containing path and sha256. Only inventoried evidence files
+under docs/quality qualify. Strict mode requires a manifest and at least one
+checked artifact. Digest mismatches, duplicate or out-of-scope entries fail.
+The manifest pins bytes, not validity, authenticity or successful test runs.
+
+Namespace reports additionally include distance = |A + I - 1|, computed
+before rounding and null when either metric is undefined. Federation schema
+1.1 adds componentGraph with distinct neighbors, reference counts and SCCs
+over uniquely resolved cross-component declaration references. These are not
+Composer package dependency constraints.
+
+These strict checks are independently opt-in and not implicit publication
+admission requirements.
+
 ## Further gates
 
 Planned, not implemented: executable example validation, API/contract

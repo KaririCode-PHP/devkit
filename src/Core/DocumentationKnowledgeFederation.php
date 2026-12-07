@@ -48,6 +48,9 @@ final class DocumentationKnowledgeFederation
         }
 
         $dependencies = [];
+        $adjacency = [];
+        $incoming = [];
+        $counts = [];
         foreach ($references as $reference) {
             if ('outside-inventory' !== $reference['status']) {
                 continue;
@@ -61,14 +64,33 @@ final class DocumentationKnowledgeFederation
                 default => 'cross-component',
             };
             $dependencies[] = ['reference' => $reference, 'target' => $target, 'status' => $status];
+            if (null !== $target && $target['package'] !== $reference['package']) {
+                $from = $reference['package'];
+                $to = $target['package'];
+                $adjacency[$from][$to] = true;
+                $incoming[$to][$from] = true;
+                $counts[$from][$to] = ($counts[$from][$to] ?? 0) + 1;
+            }
+        }
+
+        $nodes = [];
+        $edges = [];
+        foreach (array_keys($components) as $package) {
+            $nodes[] = ['package' => $package, 'incoming' => \count($incoming[$package] ?? []), 'outgoing' => \count($adjacency[$package] ?? [])];
+            $targets = $counts[$package] ?? [];
+            ksort($targets, SORT_STRING);
+            foreach ($targets as $target => $count) {
+                $edges[] = ['from' => $package, 'to' => $target, 'references' => $count];
+            }
         }
 
         return [
-            'schemaVersion' => '1.0',
+            'schemaVersion' => '1.1',
             'publicationRequired' => $publication,
             'components' => array_values($components),
             'symbols' => $index,
             'dependencies' => $dependencies,
+            'componentGraph' => ['nodes' => $nodes, 'edges' => $edges, 'cycles' => new DocumentationDependencyCycles()->find(array_keys($components), $adjacency)],
             'passed' => [] === $issues && [] !== $components,
             'issues' => $issues,
         ];

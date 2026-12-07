@@ -94,6 +94,8 @@ final class DocumentationArchitectureTest extends KcodeTestCase
         $this->assertSame(3, $groups['Demo\\Domain']['declarations']);
         $this->assertSame(0.6667, $groups['Demo\\Domain']['abstractness']);
         $this->assertSame(0.5, $groups['Demo\\Domain']['instability']);
+        $this->assertSame(0.1667, $groups['Demo\\Domain']['distance']);
+        $this->assertNull($groups['Demo\\Isolated']['distance']);
         $this->assertSame(2, $groups['Demo\\Infrastructure']['incoming']);
         $this->assertNull($groups['Demo\\Isolated']['abstractness']);
         $this->assertNull($groups['Demo\\Isolated']['instability']);

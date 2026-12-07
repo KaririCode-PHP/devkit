@@ -209,7 +209,7 @@ final class DocumentationKnowledgeIntegrity
                 1 => 'internal',
                 default => 'ambiguous',
             };
-            if ($expected !== $row['status'] || 1 !== \count($owners[strtolower($row['from'])] ?? [])) {
+            if ($expected !== $row['status'] || 1 !== \count($owners[strtolower($row['from'])])) {
                 $issues[] = 'Architectural reference status or owner mismatch.';
 
                 continue;
