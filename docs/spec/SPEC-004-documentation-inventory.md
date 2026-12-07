@@ -105,6 +105,12 @@ Engineering Portal. The repository remains authoritative.
 - Both emit schemaVersion 1.0 JSON and exit 1 for gate issues; no default
   quality pipeline changes.
 
+- docs:references checks simple local Markdown anchors in a bounded ASCII ATX
+  profile, reports checked/skipped counts and missing anchors.
+- docs:quality aggregates structure, lint, references, coverage and example
+  verification with optional provenance, --min and --require-complete.
+  It returns 1 for any gate issue. No implicit pipeline integration.
+
 ## Non-goals
 
 Release certification, full semantic Markdown analysis, example execution,

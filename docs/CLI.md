@@ -64,3 +64,6 @@ A standard pipeline pass is not mutation or release certification. See [Evidence
 - `kcode docs:examples:verify [--require-complete]`: tokenizer syntax gate, JSON, no example execution.
 
 Both run on the host and do not modify the existing quality pipeline.
+
+- `kcode docs:references`: bounded local Markdown anchor check.
+- `kcode docs:quality [--min=0..100] [--require-complete] [--provenance]`: aggregate documentation gates.

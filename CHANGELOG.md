@@ -25,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Extend `docs:extract` schema to 1.10 with final trait flags, final override diagnostics, bounded property/constant selection and direct API candidate PHPDoc-presence counts.
 - Extend `docs:extract` schema to 1.11 with property hook headers, PHPDoc tag inventories and bounded visibility/static override diagnostics.
 - Add opt-in `docs:coverage` and `docs:examples:verify` gates with configurable thresholds and fragment policy.
+- Add bounded Markdown anchor checks and unified opt-in documentation quality policy.
 
 ---
 

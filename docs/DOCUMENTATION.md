@@ -208,6 +208,23 @@ are informational unless --require-complete is given. Examples are never
 executed, and parsed does not mean fully compiled or runtime-correct.
 Both gates run on the host, emit deterministic JSON and remain opt-in.
 
+## Unified policy and references
+
+    kcode docs:references
+    kcode docs:quality --min=80 --require-complete
+    kcode docs:quality --provenance
+
+Reference checking supports simple inline local fragments against inventoried
+Markdown documents with plain ASCII ATX headings, including duplicate heading
+suffixes. Complex heading markup, HTML, Setext-like lines, non-ASCII fragments
+and unavailable destinations are skipped, not certified. Existing lint checks
+local file existence. This is not a full Markdown parser or renderer.
+
+The opt-in quality command aggregates structure, lint, references, coverage
+and example syntax gates, and optionally Git provenance. Reports contain
+per-check details and a failed-check list. Operational errors abort; no
+existing mandatory pipeline is modified. A pass is bounded to the checks.
+
 ## Further gates
 
 Planned, not implemented: executable example validation, API/contract

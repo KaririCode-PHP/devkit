@@ -39,7 +39,7 @@ final readonly class DocumentationQuality
             }
         }
 
-        $percentage = 0 === $candidates ? null : 100.0 * $documented / $candidates;
+        $percentage = 0 === $candidates ? null : 100.0 * (float) $documented / (float) $candidates;
         $issues = [];
         if (null !== $minimum && $minimum > 0) {
             if (0 === $candidates) {
