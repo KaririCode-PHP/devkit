@@ -16,6 +16,7 @@ use RuntimeException;
  * @phpstan-import-type Resolved from DocumentationNamespaceResolver
  * @phpstan-import-type Resolutions from DocumentationTypeResolver
  * @phpstan-import-type Hierarchy from DocumentationHierarchy
+ * @phpstan-import-type Composition from DocumentationMethodComposition
  * @phpstan-type Symbol array{name: string, kind: string, path: string, line: int, sha256: string, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool, methods: list<Method>, members: list<Member>, relationships: Relationships, resolvedRelationships: Resolved, typeResolutions: Resolutions}
  */
 final readonly class DocumentationSymbols
@@ -24,7 +25,7 @@ final readonly class DocumentationSymbols
     {
     }
 
-    /** @return array{schemaVersion: string, symbols: list<Symbol>, hierarchies: list<Hierarchy>} */
+    /** @return array{schemaVersion: string, symbols: list<Symbol>, hierarchies: list<Hierarchy>, methodCompositions: list<Composition>} */
     public function extract(string $root): array
     {
         $symbols = [];
@@ -47,7 +48,17 @@ final readonly class DocumentationSymbols
             'resolvedRelationships' => $symbol['resolvedRelationships'],
         ], $symbols));
 
-        return ['schemaVersion' => '1.7', 'symbols' => $symbols, 'hierarchies' => $hierarchies];
+        $compositions = new DocumentationMethodComposition()->build(array_map(static fn (array $symbol): array => [
+            'name' => $symbol['name'],
+            'kind' => $symbol['kind'],
+            'path' => $symbol['path'],
+            'sha256' => $symbol['sha256'],
+            'methods' => $symbol['methods'],
+            'relationships' => $symbol['relationships'],
+            'resolvedRelationships' => $symbol['resolvedRelationships'],
+        ], $symbols));
+
+        return ['schemaVersion' => '1.8', 'symbols' => $symbols, 'hierarchies' => $hierarchies, 'methodCompositions' => $compositions];
     }
 
     /**

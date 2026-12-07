@@ -65,7 +65,14 @@ Engineering Portal. The repository remains authoritative.
   depth-first order. Case-insensitive identity, missing inventory targets,
   ambiguous declarations, target kind mismatches and cyclic back edges
   are accounted for. Complete indicates absence of traversal issues only.
-  Effective inheritance and trait member composition are not synthesized.
+  Schema 1.8 adds methodCompositions aligned with symbols, selecting known
+  directly declared, inherited and unadapted trait methods with source identity.
+  Own methods precede traits, which precede inherited methods; private parent
+  methods are excluded. Uncertain composition (including unsupported adaptations,
+  collisions, ambiguous interface declarations and abstract-trait interactions)
+  yields diagnostics and only direct methods, or none for ambiguous roots.
+  Complete is scoped selection, not PHP semantic validity. No property/constant
+  composition, signature compatibility or implemented-interface synthesis.
 - docs:examples inventories closed PHP-labelled fences and inventoried PHP
   files under docs and examples, returning path, inclusive line span,
   extracted-byte hash and native tokenizer parse status.

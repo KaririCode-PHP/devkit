@@ -70,7 +70,7 @@ Extraction uses PHP's native tokenizer with TOKEN_PARSE. The type inventory
 lists named classes, interfaces, traits and enums declared in inventoried
 src files, with namespace, location and file SHA-256. This is not a public
 API classification: internal and conditional declarations may appear.
-The extraction report is schemaVersion 1.7. Each type includes declared modifiers,
+The extraction report is schemaVersion 1.8. Each type includes declared modifiers,
 raw attribute groups, PHPDoc, an explicit @internal marker and directly declared
 methods. Each method includes visibility (default public), modifiers, attributes,
 PHPDoc, source line, raw signature from the function keyword, parameter-list text,
@@ -124,7 +124,26 @@ kinds and cyclic back edges are reported explicitly. Traversal stops at
 unresolved or invalid edges. Complete means no such issues were encountered,
 not that PHP inheritance rules have been certified. Trait reachability
 does not establish effective method composition or adaptation semantics.
-No external packages are loaded and no inherited member is synthesized.
+No external packages are loaded by hierarchy traversal.
+
+The methodCompositions array is aligned with symbols. It selects method
+declarations for known parent chains, interface extension and unadapted
+trait groups, using case-insensitive method identity, declared-over-trait-
+over-parent precedence and exclusion of private inherited methods.
+Each selected declaration retains its source owner, path, hash, line,
+visibility, abstract flag and origin relative to the requested type.
+Interface implementations are not synthesized from interface requirements.
+
+Composition is deliberately conservative: unresolved or ambiguous parents
+or traits, cycles, incompatible target kinds, raw trait adaptations,
+different trait declarations of the same method, ambiguous multiple
+interface declarations and abstract-trait/parent interactions report issues.
+An incomplete composition emits only directly declared methods (or none
+for an ambiguous root), not speculative inherited methods. Complete means
+the supported selection procedure had no reported issues, not PHP runtime
+validity, signature compatibility, visibility/final override certification
+or a complete API. Properties, constants, promoted properties, hooks and
+individual trait adaptations are not composed.
 
 This is a lexical declaration index, not a complete API contract: inherited and
 trait-imported members, runtime types and contractual support status are not inferred. Public

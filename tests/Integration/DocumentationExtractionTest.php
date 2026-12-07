@@ -10,6 +10,7 @@ use KaririCode\Devkit\Core\DocumentationExamples;
 use KaririCode\Devkit\Core\DocumentationHierarchy;
 use KaririCode\Devkit\Core\DocumentationInventory;
 use KaririCode\Devkit\Core\DocumentationMembers;
+use KaririCode\Devkit\Core\DocumentationMethodComposition;
 use KaririCode\Devkit\Core\DocumentationNamespaceResolver;
 use KaririCode\Devkit\Core\DocumentationParameters;
 use KaririCode\Devkit\Core\DocumentationRelationships;
@@ -25,6 +26,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(DocumentationHierarchy::class)]
 #[CoversClass(DocumentationInventory::class)]
 #[CoversClass(DocumentationMembers::class)]
+#[CoversClass(DocumentationMethodComposition::class)]
 #[CoversClass(DocumentationNamespaceResolver::class)]
 #[CoversClass(DocumentationParameters::class)]
 #[CoversClass(DocumentationRelationships::class)]
@@ -80,7 +82,7 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $result = $this->kcode(['docs:extract']);
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
-        $this->assertSame('1.7', $report['schemaVersion']);
+        $this->assertSame('1.8', $report['schemaVersion']);
         $type = $report['symbols'][0];
         $this->assertSame(['final'], $type['modifiers']);
         $this->assertSame(["#[Example(['a', 'b'])]"], $type['attributes']);
@@ -376,7 +378,7 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $result = $this->kcode(['docs:extract']);
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
-        $this->assertSame('1.7', $report['schemaVersion']);
+        $this->assertSame('1.8', $report['schemaVersion']);
         $this->assertSame(array_column($report['symbols'], 'name'), array_column($report['hierarchies'], 'name'));
         $rows = array_column($report['hierarchies'], null, 'name');
         $child = $rows['Demo\\Child'];
@@ -393,6 +395,87 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $this->assertSame('ambiguous', $rows['Demo\\Ambiguous']['issues'][0]['reason']);
         $this->assertSame('ambiguous', $rows['Demo\\Duplicate']['issues'][0]['reason']);
         $this->assertSame('ambiguous', $rows['Demo\\DUPLICATE']['issues'][0]['reason']);
+    }
+
+    #[Test]
+    public function composesKnownMethodsAndRejectsUncertainComposition(): void
+    {
+        file_put_contents($this->projectRoot . '/src/Composition.php', <<<'PHP'
+            <?php
+            namespace Demo;
+            class ParentType {
+                public function inherited(): void {}
+                public function work(): void {}
+                protected function keep(): void {}
+                private function secret(): void {}
+            }
+            trait Inner {
+                public function nested(): void {}
+            }
+            trait Work {
+                use Inner;
+                public function work(): void {}
+                private function localOnly(): void {}
+            }
+            trait Rival { public function work(): void {} }
+            class Child extends ParentType {
+                use Work;
+                public function KEEP(): void {}
+            }
+            class Grandchild extends Child {}
+            class OverrideTrait extends ParentType {
+                use Work;
+                public function work(): void {}
+            }
+            class Collision extends ParentType {
+                use Work, Rival;
+                public function own(): void {}
+            }
+            class Adapted {
+                use Work, Rival { Work::work insteadof Rival; }
+                public function own(): void {}
+            }
+            class Unknown extends \Vendor\Base {
+                public function own(): void {}
+            }
+            interface Root { public function required(): void; }
+            interface Contract extends Root {}
+            class Implementation implements Contract {
+                public function required(): void {}
+            }
+            PHP);
+
+        $result = $this->kcode(['docs:extract']);
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(array_column($report['symbols'], 'name'), array_column($report['methodCompositions'], 'name'));
+        $rows = array_column($report['methodCompositions'], null, 'name');
+        $child = $rows['Demo\\Child'];
+        $methods = array_column($child['methods'], null, 'name');
+        $this->assertTrue($child['complete']);
+        $this->assertSame('Demo\\ParentType', $methods['inherited']['owner']);
+        $this->assertSame('inherited', $methods['inherited']['origin']);
+        $this->assertSame('Demo\\Work', $methods['work']['owner']);
+        $this->assertSame('trait', $methods['work']['origin']);
+        $this->assertSame('Demo\\Inner', $methods['nested']['owner']);
+        $this->assertSame('Demo\\Child', $methods['KEEP']['owner']);
+        $this->assertSame('declared', $methods['KEEP']['origin']);
+        $this->assertArrayNotHasKey('secret', $methods);
+        $this->assertSame('private', $methods['localOnly']['visibility']);
+        $grandchild = array_column($rows['Demo\\Grandchild']['methods'], null, 'name');
+        $this->assertArrayNotHasKey('localOnly', $grandchild);
+        $this->assertSame('inherited', $grandchild['work']['origin']);
+        $overridden = array_column($rows['Demo\\OverrideTrait']['methods'], null, 'name');
+        $this->assertSame('Demo\\OverrideTrait', $overridden['work']['owner']);
+        foreach (['Collision' => 'trait-method-collision', 'Adapted' => 'trait-adaptation-unsupported', 'Unknown' => 'outside-inventory'] as $name => $reason) {
+            $row = $rows['Demo\\' . $name];
+            $this->assertFalse($row['complete']);
+            $this->assertSame(['own'], array_column($row['methods'], 'name'));
+            $this->assertSame($reason, $row['issues'][0]['reason']);
+        }
+        $this->assertTrue($rows['Demo\\Contract']['methods'][0]['abstract']);
+        $this->assertSame('Demo\\Root', $rows['Demo\\Contract']['methods'][0]['owner']);
+        $this->assertSame('Demo\\Implementation', $rows['Demo\\Implementation']['methods'][0]['owner']);
     }
 
     #[Test]
