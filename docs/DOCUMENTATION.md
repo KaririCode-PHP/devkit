@@ -225,6 +225,26 @@ and example syntax gates, and optionally Git provenance. Reports contain
 per-check details and a failed-check list. Operational errors abort; no
 existing mandatory pipeline is modified. A pass is bounded to the checks.
 
+## Declaration architecture graph
+
+    kcode docs:architecture
+
+The report inventories unique named declarations and evidence-bearing edges
+for extends, implements, trait use, native parameter/return and member types.
+Concrete contextual targets are included except self-type references. Builtins
+and unresolved contextual atoms are excluded. Edges identify source path,
+line, optional member and internal/outside-inventory/ambiguous target status.
+Duplicate case-insensitive declarations are listed separately and excluded
+as graph sources. Outside-inventory targets are not necessarily missing PHP
+classes.
+
+Node coupling counts distinct internal incoming/outgoing neighbors, distinct
+external targets and ambiguous targets. Cycles are strongly connected
+components of the internal declaration graph (including explicit self-loops),
+not necessarily invalid inheritance or runtime dependency cycles. The graph
+does not analyze method bodies, dynamic calls, PHPDoc types or package-level
+dependencies. The command is diagnostic, read-only and deterministic.
+
 ## Further gates
 
 Planned, not implemented: executable example validation, API/contract

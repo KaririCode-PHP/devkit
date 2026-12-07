@@ -133,6 +133,8 @@ declare(strict_types=1);
     $app->register(new \KaririCode\Devkit\Command\DocumentationPolicyCommand(true));
     $app->register(new \KaririCode\Devkit\Command\DocumentationPolicyCommand(false));
 
+    $app->register(new \KaririCode\Devkit\Command\DocumentationArchitectureCommand());
+
     // ── Dispatch ──────────────────────────────────────────────────
 
     exit($app->run($options->arguments));

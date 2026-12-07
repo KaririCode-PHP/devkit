@@ -111,6 +111,17 @@ Engineering Portal. The repository remains authoritative.
   verification with optional provenance, --min and --require-complete.
   It returns 1 for any gate issue. No implicit pipeline integration.
 
+## Declaration architecture
+
+- docs:architecture emits schemaVersion 1.0 nodes, evidence-bearing edges,
+  distinct internal fan-in/fan-out, external/ambiguous target counts and
+  strongly connected components representing cycles.
+- Edges are limited to declared relationships and resolved native type atoms.
+  Builtins, self-type references and unresolved contextual atoms are excluded.
+  Duplicate declarations are reported as ambiguous and excluded as sources.
+- The command is diagnostic and does not certify runtime dependencies,
+  architectural conformance or dependency package ownership.
+
 ## Non-goals
 
 Release certification, full semantic Markdown analysis, example execution,

@@ -67,3 +67,5 @@ Both run on the host and do not modify the existing quality pipeline.
 
 - `kcode docs:references`: bounded local Markdown anchor check.
 - `kcode docs:quality [--min=0..100] [--require-complete] [--provenance]`: aggregate documentation gates.
+
+- `kcode docs:architecture`: declaration dependency graph, coupling and strongly connected components (JSON, host).

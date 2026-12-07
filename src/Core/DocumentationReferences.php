@@ -58,7 +58,7 @@ final readonly class DocumentationReferences
                         continue;
                     }
                     $destination = '' === $file ? $path : $this->relative($path, rawurldecode($file));
-                    if (null === $destination || ! isset($anchors[$destination]) || null === $anchors[$destination]) {
+                    if (null === $destination || ! isset($anchors[$destination])) {
                         ++$skipped;
 
                         continue;
