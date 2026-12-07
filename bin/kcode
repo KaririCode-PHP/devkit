@@ -118,6 +118,9 @@ declare(strict_types=1);
     $app->register(new \KaririCode\Devkit\Command\LogsCommand());
     $app->register(new \KaririCode\Devkit\Command\CleanCommand());
 
+    $app->register(new \KaririCode\Devkit\Command\DocumentationCommand(false));
+    $app->register(new \KaririCode\Devkit\Command\DocumentationCommand(true));
+
     // ── Dispatch ──────────────────────────────────────────────────
 
     exit($app->run($options->arguments));
