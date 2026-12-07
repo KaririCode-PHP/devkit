@@ -1,0 +1,13 @@
+:root {
+  --sl-color-accent-low: #163d35;
+  --sl-color-accent: #25816d;
+  --sl-color-accent-high: #a3e2d3;
+  --sl-content-width: 58rem;
+}
+:root[data-theme='light'] {
+  --sl-color-accent-low: #d5eee6;
+  --sl-color-accent: #176855;
+  --sl-color-accent-high: #104b3e;
+}
+.sl-markdown-content table { font-size: .875rem; }
+.sl-markdown-content code { overflow-wrap: anywhere; }

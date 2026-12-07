@@ -429,6 +429,16 @@ and inspect content for disclosure before publication. The reference
 consumer under examples/engineering-portal illustrates an independent
 static build; it is not the final Astro/Starlight application.
 
+## Astro/Starlight presentation reference
+
+The separate example under examples/engineering-portal/starlight consumes
+trusted page bundles through generated Starlight Markdown collections.
+It includes version navigation, API and engineering tables, native search,
+source digest rechecks and a conservative Markdown AST policy. JavaScript
+dependencies are scoped to that example. Visual identity is provisional;
+full relative-link rewriting, localization, interactive graph layout,
+trusted acquisition and deployment remain separate tasks.
+
 ## Further gates
 
 Planned, not implemented: executable example validation, API/contract

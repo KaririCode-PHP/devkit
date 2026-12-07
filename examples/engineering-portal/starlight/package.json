@@ -1,0 +1,20 @@
+{
+  "name": "kariricode-engineering-portal-reference",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "prepare:docs": "node prepare.mjs",
+    "test": "node --test prepare.test.mjs",
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "astro": "7.4.13",
+    "@astrojs/starlight": "0.43.2",
+    "sharp": "0.35.6"
+  }
+}
