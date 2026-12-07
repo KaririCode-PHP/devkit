@@ -97,6 +97,7 @@ async function main(args) {
   const bundles = await Promise.all(args.map(async path => JSON.parse(await readFile(path,'utf8'))));
   const files = prepare(bundles,preview);
   const root = fileURLToPath(new URL('./src/content/docs/',import.meta.url));
+  await mkdir(dirname(root), { recursive: true });
   await mkdir(root,{recursive:false}); // Fail if existing; never overwrite generated content.
   for (const [path,value] of files) {
     const target = resolve(root,path);
