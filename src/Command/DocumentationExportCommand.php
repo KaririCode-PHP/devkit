@@ -27,15 +27,18 @@ final class DocumentationExportCommand extends AbstractCommand
     public function execute(Devkit $devkit, array $arguments): int
     {
         if (['--help'] === $arguments || ['-h'] === $arguments) {
-            $this->line('Usage: kcode docs:export [--provenance]');
+            $this->line('Usage: kcode docs:export [--provenance | --release=TAG]');
 
             return 0;
         }
-        if ([] !== $arguments && ['--provenance'] !== $arguments) {
-            throw new InvalidArgumentException('Expected --provenance or no arguments.');
+        $tag = null;
+        if (1 === \count($arguments) && str_starts_with($arguments[0], '--release=')) {
+            $tag = substr($arguments[0], 10);
+        } elseif ([] !== $arguments && ['--provenance'] !== $arguments) {
+            throw new InvalidArgumentException('Expected --provenance, --release=TAG or no arguments.');
         }
 
-        $report = new DocumentationKnowledgeExport()->build($devkit->context()->projectRoot, [] !== $arguments);
+        $report = new DocumentationKnowledgeExport()->build($devkit->context()->projectRoot, ['--provenance'] === $arguments, $tag);
         $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
         return true === $report['passed'] ? 0 : 1;

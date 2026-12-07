@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Tests\Integration;
+
+use KaririCode\Devkit\Command\DocumentationKnowledgeCommand;
+use KaririCode\Devkit\Core\DocumentationKnowledgeFederation;
+use KaririCode\Devkit\Core\DocumentationKnowledgeIntegrity;
+use KaririCode\Devkit\Core\DocumentationReleaseIdentity;
+use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
+
+#[CoversClass(DocumentationKnowledgeCommand::class)]
+#[CoversClass(DocumentationKnowledgeFederation::class)]
+#[CoversClass(DocumentationKnowledgeIntegrity::class)]
+#[CoversClass(DocumentationReleaseIdentity::class)]
+final class DocumentationKnowledgeTest extends KcodeTestCase
+{
+    #[Test]
+    public function verifiesAndFederatesExportsWithoutGuessingOwnership(): void
+    {
+        file_put_contents($this->projectRoot . '/README.md', "# Demo\n");
+        file_put_contents($this->projectRoot . '/LICENSE', 'MIT');
+        file_put_contents($this->projectRoot . '/src/Service.php', '<?php namespace Demo; class Service { public \Vendor\Contract $contract; }');
+        $first = $this->kcode(['docs:export']);
+        $this->assertSame(0, $first['exitCode'], $first['stdout'] . $first['stderr']);
+        file_put_contents($this->projectRoot . '/first.json', $first['stdout']);
+        $this->assertSame(0, $this->kcode(['docs:export:verify', 'first.json'])['exitCode']);
+        $this->assertSame(1, $this->kcode(['docs:export:verify', '--publication', 'first.json'])['exitCode']);
+
+        $this->writeComposerJson(['name' => 'kariricode/contract', 'require' => ['php' => '^8.4']]);
+        file_put_contents($this->projectRoot . '/src/Service.php', '<?php namespace Vendor; interface Contract {}');
+        $second = $this->kcode(['docs:export']);
+        $this->assertSame(0, $second['exitCode'], $second['stdout'] . $second['stderr']);
+        file_put_contents($this->projectRoot . '/second.json', $second['stdout']);
+        $result = $this->kcode(['docs:federate', 'first.json', 'second.json']);
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+        $this->assertCount(2, $report['components']);
+        $this->assertSame('cross-component', $report['dependencies'][0]['status']);
+        $this->assertSame('kariricode/contract', $report['dependencies'][0]['target']['package']);
+        $this->assertSame(1, $this->kcode(['docs:federate', 'first.json', 'first.json'])['exitCode']);
+        $tampered = json_decode($first['stdout'], true, 512, JSON_THROW_ON_ERROR);
+        $tampered['sections']['declarations']['symbols'][0]['name'] = 'Tampered';
+        file_put_contents($this->projectRoot . '/first.json', json_encode($tampered, JSON_THROW_ON_ERROR));
+        $this->assertSame(1, $this->kcode(['docs:export:verify', 'first.json'])['exitCode']);
+    }
+
+    #[Test]
+    public function bindsPublicationAdmissionToMatchingLocalReleaseTag(): void
+    {
+        $executor = new ProcessExecutor($this->projectRoot);
+        if (! $executor->execute('git', ['git', '--version'], false)->success) {
+            $this->markTestSkipped('Git unavailable.');
+        }
+        file_put_contents($this->projectRoot . '/README.md', "# Demo\n");
+        file_put_contents($this->projectRoot . '/LICENSE', 'MIT');
+        foreach ([
+            ['init'],
+            ['add', 'composer.json', 'README.md', 'LICENSE'],
+            ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-m', 'Fixture'],
+            ['tag', 'v1.2.3'],
+        ] as $arguments) {
+            $result = $executor->execute('git', ['git', ...$arguments], false);
+            $this->assertTrue($result->success, $result->stderr);
+        }
+        $result = $this->kcode(['docs:export', '--release=v1.2.3']);
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        file_put_contents($this->projectRoot . '/release.json', $result['stdout']);
+        $this->assertSame(0, $this->kcode(['docs:export:verify', '--publication', 'release.json'])['exitCode']);
+        $this->assertSame(0, $this->kcode(['docs:federate', '--publication', 'release.json'])['exitCode']);
+        $this->assertSame(1, $this->kcode(['docs:export', '--release=v9.9.9'])['exitCode']);
+    }
+}

@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Command;
+
+use InvalidArgumentException;
+use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\DocumentationKnowledgeFederation;
+use KaririCode\Devkit\Core\DocumentationKnowledgeIntegrity;
+use Override;
+use RuntimeException;
+
+final class DocumentationKnowledgeCommand extends AbstractCommand
+{
+    public function __construct(private readonly bool $federation)
+    {
+    }
+
+    #[Override]
+    public function name(): string
+    {
+        return $this->federation ? 'docs:federate' : 'docs:export:verify';
+    }
+
+    #[Override]
+    public function description(): string
+    {
+        return 'Inspect exported knowledge artifacts without executing source code (host, JSON)';
+    }
+
+    #[Override]
+    public function execute(Devkit $devkit, array $arguments): int
+    {
+        if (['--help'] === $arguments || ['-h'] === $arguments) {
+            $this->line('Usage: kcode ' . $this->name() . ' [--publication] FILE' . ($this->federation ? ' [FILE...]' : ''));
+
+            return 0;
+        }
+        $publication = '--publication' === ($arguments[0] ?? null);
+        if ($publication) {
+            array_shift($arguments);
+        }
+        if ([] === $arguments || (! $this->federation && 1 !== \count($arguments))) {
+            throw new InvalidArgumentException('Expected knowledge artifact file paths.');
+        }
+
+        $artifacts = [];
+        foreach ($arguments as $path) {
+            if (! is_file($path) || false === ($bytes = file_get_contents($path))) {
+                throw new RuntimeException('Cannot read knowledge artifact: ' . $path);
+            }
+            $artifacts[] = $bytes;
+        }
+        if ($this->federation) {
+            $report = new DocumentationKnowledgeFederation()->build($artifacts, $publication);
+            $passed = true === $report['passed'];
+        } else {
+            $report = new DocumentationKnowledgeIntegrity()->inspect($artifacts[0]);
+            $passed = $report['passed'] && (! $publication || $report['publicationEligible']);
+        }
+        $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+
+        return $passed ? 0 : 1;
+    }
+}

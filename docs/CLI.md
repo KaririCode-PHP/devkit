@@ -75,3 +75,7 @@ Both run on the host and do not modify the existing quality pipeline.
 - `kcode docs:traceability [--require-manifest]`: verify explicit source/symbol links against the inventory; JSON, host, opt-in.
 
 - `kcode docs:export [--provenance]`: versioned knowledge JSON with section digests and optional scoped Git provenance. Redirect output outside inventoried paths.
+
+- `kcode docs:export --release=TAG`: verify local release tag and export with provenance.
+- `kcode docs:export:verify [--publication] FILE`: independent artifact admission checks.
+- `kcode docs:federate [--publication] FILE...`: build a cross-component index from admitted artifacts.

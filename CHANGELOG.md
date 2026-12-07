@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Add release-bound knowledge exports, independent integrity/admission checks and explicit multi-component federation with unique symbol ownership resolution.
+
 - Add `docs:export` canonical knowledge envelope with independently versioned sections, deterministic content digests, gate diagnostics and optional Git provenance.
 
 - Add `docs:traceability` for explicit specification, decision, contract, test and evidence links with source hashes and unresolved-link diagnostics.

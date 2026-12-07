@@ -14,8 +14,9 @@ final readonly class DocumentationKnowledgeExport
     }
 
     /** @return array<string, mixed> */
-    public function build(string $root, bool $verifyProvenance = false): array
+    public function build(string $root, bool $verifyProvenance = false, ?string $releaseTag = null): array
     {
+        $verifyProvenance = $verifyProvenance || null !== $releaseTag;
         $inventory = $this->inventory->discover($root);
         $declarations = new DocumentationSymbols()->extract($root);
         $architecture = new DocumentationArchitecture()->build($declarations['symbols']);
@@ -53,6 +54,13 @@ final readonly class DocumentationKnowledgeExport
             $revision = $provenance['revision'];
             foreach ($provenance['issues'] as $message) {
                 $issues[] = 'provenance: ' . $message;
+            }
+            if (null !== $releaseTag) {
+                $release = new DocumentationReleaseIdentity()->verify($root, $releaseTag, $revision);
+                $sections['release'] = $release;
+                foreach ($release['issues'] as $message) {
+                    $issues[] = 'release: ' . $message;
+                }
             }
         }
 

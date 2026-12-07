@@ -321,6 +321,34 @@ The export contains source metadata and PHP declarations; review before
 publishing proprietary material. It does not certify a release tag,
 evidence validity, full PHP semantics or documentation correctness.
 
+## Knowledge integrity, release identity and federation
+
+    kcode docs:export --release=v1.2.3 > knowledge.json
+    kcode docs:export:verify knowledge.json
+    kcode docs:export:verify --publication knowledge.json
+    kcode docs:federate --publication first.json second.json
+
+Release export enables Git provenance and checks the exact local tag ref
+against the inspected commit (lightweight or annotated tags are accepted).
+Only the documented version-tag profile is accepted. It is not remote
+release verification, tag signing or publisher authentication.
+
+Independent inspection verifies the envelope profile, supported section
+versions, ordered manifest and digests, inventory/source identities,
+declaration and architectural reference rows, gate status, and declared
+revision/release consistency. It does not validate every nested semantic
+field. Publication admission additionally requires passing recorded gates,
+provenance and a matching recorded release identity. The portal must acquire
+artifacts from trusted producers and independently enforce its authorization
+and disclosure policies. Self-recomputed hashes do not prove authenticity.
+
+Federation accepts explicit local JSON artifacts, one admitted version per
+package. It builds a case-insensitive symbol ownership index and resolves
+outside-inventory architectural edges against unique declarations across
+components. Ambiguous and unresolved references remain explicit; no
+namespace-prefix guessing. These diagnostics are not automatic gate
+failures. Federation does not retrieve repositories or publish content.
+
 ## Further gates
 
 Planned, not implemented: executable example validation, API/contract

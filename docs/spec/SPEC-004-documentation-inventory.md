@@ -158,6 +158,21 @@ Engineering Portal. The repository remains authoritative.
   does not by itself establish successful provenance or release identity.
   No timestamps, signature, source execution or publication side effects.
 
+## Knowledge consumer and publication contract
+
+- docs:export --release=TAG implies provenance and includes release schema 1.0
+  with tag, revision and issues. The exact local refs/tags/TAG peeled commit
+  must equal the inspected revision. No remote or signature claim.
+- docs:export:verify FILE checks the supported envelope, section versions,
+  manifest digests, inventory identities, federation rows, gate statuses
+  and recorded revision/release consistency; --publication additionally
+  requires successful recorded provenance and release identity.
+- docs:federate FILE... admits one passing export per package, indexes
+  declarations and resolves outside-inventory edges against unique owners.
+  --publication applies the same admission profile to every artifact.
+  No automatic retrieval, trusted-source authentication, full nested schema
+  validation, cross-version resolution or publication side effects.
+
 ## Non-goals
 
 Release certification, full semantic Markdown analysis, example execution,

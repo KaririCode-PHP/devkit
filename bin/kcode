@@ -139,6 +139,9 @@ declare(strict_types=1);
 
     $app->register(new \KaririCode\Devkit\Command\DocumentationExportCommand());
 
+    $app->register(new \KaririCode\Devkit\Command\DocumentationKnowledgeCommand(false));
+    $app->register(new \KaririCode\Devkit\Command\DocumentationKnowledgeCommand(true));
+
     // ── Dispatch ──────────────────────────────────────────────────
 
     exit($app->run($options->arguments));
