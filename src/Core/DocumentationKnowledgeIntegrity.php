@@ -43,14 +43,18 @@ final class DocumentationKnowledgeIntegrity
         $sections = $data['sections'];
         $issues = $this->manifestIssues($sections, $data['manifest'], $data['sectionsSha256'] ?? null);
         $inventory = $sections['inventory'] ?? null;
-        if (! \is_array($inventory) || ! \is_array($inventory['package'] ?? null) || ! \is_array($inventory['sources'] ?? null) || ! array_is_list($inventory['sources'])) {
+        if (! \is_array($inventory) || ! \is_array($inventory['sources'] ?? null) || ! array_is_list($inventory['sources'])) {
             return $this->invalid('Invalid inventory section.');
         }
-        $package = $inventory['package']['name'] ?? null;
-        if (! \is_string($package) || 1 !== preg_match('~^[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*$~D', $package) || ! \is_string($inventory['package']['php'] ?? null)) {
+        $metadata = $inventory['package'] ?? null;
+        if (! \is_array($metadata)) {
+            return $this->invalid('Invalid package metadata.');
+        }
+        $package = $metadata['name'] ?? null;
+        if (! \is_string($package) || 1 !== preg_match('~^[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*$~D', $package) || ! \is_string($metadata['php'] ?? null)) {
             return $this->invalid('Invalid package identity.');
         }
-        if ($inventory['package'] !== ($data['package'] ?? null) || \count($inventory['sources']) !== ($data['sourceCount'] ?? null) || $this->digest($inventory) !== ($data['inventorySha256'] ?? null)) {
+        if ($metadata !== ($data['package'] ?? null) || \count($inventory['sources']) !== ($data['sourceCount'] ?? null) || $this->digest($inventory) !== ($data['inventorySha256'] ?? null)) {
             $issues[] = 'Inventory envelope mismatch.';
         }
 
@@ -70,12 +74,12 @@ final class DocumentationKnowledgeIntegrity
             if (! \is_array($provenance) || ! \is_string($revision) || 1 !== preg_match('/^[0-9a-f]{40}([0-9a-f]{24})?$/D', $revision) || $revision !== ($provenance['revision'] ?? null) || \count($sources) !== ($provenance['checked'] ?? null)) {
                 $issues[] = 'Invalid provenance identity.';
             }
-        } elseif (false !== $requested || null !== $revision || array_key_exists('provenance', $sections)) {
+        } elseif (false !== $requested || null !== $revision || \array_key_exists('provenance', $sections)) {
             $issues[] = 'Unexpected provenance state.';
         }
 
         $tag = null;
-        if (array_key_exists('release', $sections)) {
+        if (\array_key_exists('release', $sections)) {
             $release = $sections['release'];
             if (true !== $requested || ! \is_array($release) || ! \is_string($release['tag'] ?? null) || ! DocumentationReleaseIdentity::validTag($release['tag']) || $revision !== ($release['revision'] ?? null)) {
                 $issues[] = 'Invalid release identity.';
@@ -112,7 +116,7 @@ final class DocumentationKnowledgeIntegrity
         $issues = [];
         $expected = [];
         foreach (self::VERSIONS as $name => $version) {
-            if (! array_key_exists($name, $sections) && \in_array($name, ['provenance', 'release'], true)) {
+            if (! \array_key_exists($name, $sections) && \in_array($name, ['provenance', 'release'], true)) {
                 continue;
             }
             $section = $sections[$name] ?? null;
@@ -225,7 +229,7 @@ final class DocumentationKnowledgeIntegrity
     {
         $messages = [];
         foreach (['inventory', 'traceability', 'examples', 'lint', 'references', 'provenance', 'release'] as $name) {
-            if (! array_key_exists($name, $sections) && \in_array($name, ['provenance', 'release'], true)) {
+            if (! \array_key_exists($name, $sections) && \in_array($name, ['provenance', 'release'], true)) {
                 continue;
             }
             $section = $sections[$name] ?? null;
