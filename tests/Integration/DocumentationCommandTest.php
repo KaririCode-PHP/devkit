@@ -52,7 +52,7 @@ final class DocumentationCommandTest extends KcodeTestCase
     #[Test]
     public function inventoryRejectsSymbolicLinks(): void
     {
-        if (! function_exists('symlink') || ! @symlink($this->projectRoot . '/composer.json', $this->projectRoot . '/README.md')) {
+        if (! \function_exists('symlink') || ! @symlink($this->projectRoot . '/composer.json', $this->projectRoot . '/README.md')) {
             $this->markTestSkipped('Symbolic links are unavailable.');
         }
 

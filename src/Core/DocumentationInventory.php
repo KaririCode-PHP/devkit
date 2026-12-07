@@ -53,6 +53,21 @@ final class DocumentationInventory
         ];
     }
 
+    public function acceptsPath(string $path): bool
+    {
+        if (isset(self::ROOT_FILES[$path])) {
+            return true;
+        }
+
+        $parts = explode('/', $path);
+        $directory = $parts[0];
+        if (! isset(self::DIRECTORIES[$directory]) || \count($parts) < 2) {
+            return false;
+        }
+
+        return \in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::DIRECTORIES[$directory], true);
+    }
+
     /** @return array<string, array{path: string, role: string, sha256: string}> */
     private function collect(string $root): array
     {

@@ -41,7 +41,7 @@ final class DocumentationCommand extends AbstractCommand
             throw new InvalidArgumentException('Unexpected documentation command arguments.');
         }
 
-        $report = (new DocumentationInventory())->discover($devkit->context()->projectRoot);
+        $report = new DocumentationInventory()->discover($devkit->context()->projectRoot);
         $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
         return $this->verify && [] !== $report['issues'] ? 1 : 0;

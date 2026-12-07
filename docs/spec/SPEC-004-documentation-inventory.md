@@ -23,7 +23,20 @@ Engineering Portal. The repository remains authoritative.
 - Host execution; no new runtime dependency or toolchain provisioning.
 - No implicit integration into existing mandatory quality gates.
 
+## Independent checks
+
+- docs:lint validates fenced blocks, a single ATX H1 in root READMEs and
+  simple relative inline link destinations. It does not claim full Markdown
+  parsing or anchor validation.
+- docs:provenance binds the inventoried working-tree bytes to HEAD's
+  regular Git blobs, rejects missing tracked inventory paths and untracked
+  inventory sources, and emits the commit and object format. It requires
+  Git and the project at the repository root. It does not verify release
+  identity, signatures or the entire repository.
+- Both checks return 1 when issues are present. Neither is implicitly
+  enabled in existing gates.
+
 ## Non-goals
 
-Git commit verification, semantic Markdown analysis, example execution,
+Release certification, full semantic Markdown analysis, example execution,
 API extraction and evidence certification are separate future gates.

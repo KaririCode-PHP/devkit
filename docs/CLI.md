@@ -33,6 +33,8 @@ Global flags before a literal -- override KCODE_DOCKER, then docker.enabled. --h
 | coverage:evidence (1.3.0+) | Trusted coverage PHP export |
 | evidence (1.3.0+) | Host Python diagnostics |
 | docs:discover (unreleased) | Read-only documentation source inventory (JSON) |
+| docs:lint (unreleased) | Bounded Markdown and relative link checks (JSON) |
+| docs:provenance (unreleased) | Verify inventory bytes against Git HEAD (JSON) |
 | docs:verify (unreleased) | Minimum documentation structure gate (JSON); see [Documentation](DOCUMENTATION.md) |
 
 ```bash

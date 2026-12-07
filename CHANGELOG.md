@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Added
 
 - Host-only `docs:discover` and `docs:verify` commands for deterministic documentation source inventories and minimum structural checks, with SHA-256 content hashes. These commands do not certify documentation accuracy or execute examples.
+- Add independent `docs:lint` and `docs:provenance` gates for bounded Markdown checks and Git blob identity verification.
 
 ---
 
