@@ -43,7 +43,9 @@ Engineering Portal. The repository remains authoritative.
   adds declared modifiers, raw attributes, PHPDoc, explicit @internal marker
   and directly declared methods (visibility, signature, parameter-list text,
   return-type text and by-reference status). No inherited API or contractual
-  public support is inferred.
+  public support is inferred. Schema 1.2 adds structured parameter details:
+  name, position, line, raw type, reference and variadic flags, default presence
+  and raw expression, attributes, promotion and modifiers. No defaults are evaluated.
 - docs:examples inventories closed PHP-labelled fences and inventoried PHP
   files under docs and examples, returning path, inclusive line span,
   extracted-byte hash and native tokenizer parse status.

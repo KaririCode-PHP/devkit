@@ -8,6 +8,7 @@ use KaririCode\Devkit\Command\DocumentationExtractCommand;
 use KaririCode\Devkit\Core\DocumentationDeclarationDetails;
 use KaririCode\Devkit\Core\DocumentationExamples;
 use KaririCode\Devkit\Core\DocumentationInventory;
+use KaririCode\Devkit\Core\DocumentationParameters;
 use KaririCode\Devkit\Core\DocumentationSymbols;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -17,6 +18,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(DocumentationDeclarationDetails::class)]
 #[CoversClass(DocumentationExamples::class)]
 #[CoversClass(DocumentationInventory::class)]
+#[CoversClass(DocumentationParameters::class)]
 #[CoversClass(DocumentationSymbols::class)]
 final class DocumentationExtractionTest extends KcodeTestCase
 {
@@ -68,7 +70,7 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $result = $this->kcode(['docs:extract']);
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
-        $this->assertSame('1.1', $report['schemaVersion']);
+        $this->assertSame('1.2', $report['schemaVersion']);
         $type = $report['symbols'][0];
         $this->assertSame(['final'], $type['modifiers']);
         $this->assertSame(["#[Example(['a', 'b'])]"], $type['attributes']);
@@ -85,6 +87,56 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $this->assertTrue($methods[1]['returnsByReference']);
         $this->assertSame('public', $report['symbols'][1]['methods'][0]['visibility']);
         $this->assertSame('void', $report['symbols'][1]['methods'][0]['returnType']);
+    }
+
+    #[Test]
+    public function extractsParameterDetailsWithoutEvaluatingDefaults(): void
+    {
+        file_put_contents($this->projectRoot . '/src/Parameters.php', <<<'PHP'
+            <?php
+            namespace Demo;
+            final class Parameters
+            {
+                public function __construct(
+                    #[Example([1, 2])] public readonly string $name,
+                    public private(set) int $counter = 0,
+                ) {}
+
+                public function invoke(
+                    (A&B)|null $value,
+                    A&B &$reference,
+                    #[Example('x,y')] array $options = ['x' => [1, 2]],
+                    mixed $empty = null,
+                    string &...$rest,
+                ): void {}
+            }
+            PHP);
+
+        $result = $this->kcode(['docs:extract']);
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+        $methods = $report['symbols'][0]['methods'];
+        $promoted = $methods[0]['parameterDetails'];
+        $this->assertSame(['public', 'readonly'], $promoted[0]['modifiers']);
+        $this->assertSame(['#[Example([1, 2])]'], $promoted[0]['attributes']);
+        $this->assertTrue($promoted[0]['promoted']);
+        $this->assertSame(['public', 'private(set)'], $promoted[1]['modifiers']);
+        $this->assertSame('0', $promoted[1]['defaultExpression']);
+
+        $parameters = $methods[1]['parameterDetails'];
+        $this->assertSame(['value', 'reference', 'options', 'empty', 'rest'], array_column($parameters, 'name'));
+        $this->assertSame([0, 1, 2, 3, 4], array_column($parameters, 'position'));
+        $this->assertSame('(A&B)|null', $parameters[0]['type']);
+        $this->assertSame('A&B', $parameters[1]['type']);
+        $this->assertTrue($parameters[1]['byReference']);
+        $this->assertSame("['x' => [1, 2]]", $parameters[2]['defaultExpression']);
+        $this->assertSame(["#[Example('x,y')]"], $parameters[2]['attributes']);
+        $this->assertTrue($parameters[3]['hasDefault']);
+        $this->assertSame('null', $parameters[3]['defaultExpression']);
+        $this->assertTrue($parameters[4]['byReference']);
+        $this->assertTrue($parameters[4]['variadic']);
+        $this->assertFalse($parameters[4]['hasDefault']);
+        $this->assertNull($parameters[4]['defaultExpression']);
     }
 
     #[Test]

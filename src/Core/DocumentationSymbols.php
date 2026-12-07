@@ -36,7 +36,7 @@ final readonly class DocumentationSymbols
             array_push($symbols, ...$this->declarations($bytes, $source));
         }
 
-        return ['schemaVersion' => '1.1', 'symbols' => $symbols];
+        return ['schemaVersion' => '1.2', 'symbols' => $symbols];
     }
 
     /**

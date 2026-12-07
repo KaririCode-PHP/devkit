@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Add independent `docs:lint` and `docs:provenance` gates for bounded Markdown checks and Git blob identity verification.
 - Add `docs:extract` and `docs:examples` for named PHP declaration and example inventories, with source locations and hashes. Example parsing does not execute code.
 - Extend `docs:extract` schema to 1.1 with directly declared methods, visibility, raw signatures, attributes, PHPDoc and explicit internal markers.
+- Extend `docs:extract` schema to 1.2 with structured parameter metadata, promotion modifiers, raw declared types and unevaluated defaults.
 
 ---
 

@@ -10,8 +10,9 @@ use RuntimeException;
 /**
  * Declaration metadata and directly declared methods, without reflection or loading code.
  *
+ * @phpstan-import-type Parameter from DocumentationParameters
  * @phpstan-type Metadata array{modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool}
- * @phpstan-type Method array{name: string, line: int, visibility: string, signature: string, parameters: string, returnType: ?string, returnsByReference: bool, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool}
+ * @phpstan-type Method array{name: string, line: int, visibility: string, signature: string, parameters: string, parameterDetails: list<Parameter>, returnType: ?string, returnsByReference: bool, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool}
  */
 final readonly class DocumentationDeclarationDetails
 {
@@ -122,6 +123,7 @@ final readonly class DocumentationDeclarationDetails
             'visibility' => $visibility,
             'signature' => rtrim(substr($this->bytes, $this->tokens[$index]->pos, $this->tokens[$end]->pos - $this->tokens[$index]->pos)),
             'parameters' => substr($this->bytes, $this->tokens[$open]->pos + 1, $this->tokens[$close]->pos - $this->tokens[$open]->pos - 1),
+            'parameterDetails' => new DocumentationParameters($this->tokens, $this->bytes)->extract($open, $close),
             'returnType' => str_starts_with($return, ':') ? trim(substr($return, 1)) : null,
             'returnsByReference' => $byReference,
             ...$metadata,
