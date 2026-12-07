@@ -73,3 +73,5 @@ Both run on the host and do not modify the existing quality pipeline.
 `kcode docs:architecture [--forbid=SourceNamespace:TargetNamespace]` also reports namespace metrics and checks optional forbidden internal dependency prefixes.
 
 - `kcode docs:traceability [--require-manifest]`: verify explicit source/symbol links against the inventory; JSON, host, opt-in.
+
+- `kcode docs:export [--provenance]`: versioned knowledge JSON with section digests and optional scoped Git provenance. Redirect output outside inventoried paths.

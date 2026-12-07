@@ -296,6 +296,31 @@ The manifest is hashed; relations are explicit author assertions, not
 proof of implementation, test success or contractual compliance. No
 evidence payload is executed or certified. No mandatory gate is changed.
 
+## Canonical knowledge export
+
+    kcode docs:export > knowledge.json
+    kcode docs:export --provenance > knowledge.json
+
+Export schema 1.0 packages the inventory, declarations, architecture,
+traceability, example verification, lint and reference reports. Each
+section retains its own schemaVersion. The manifest lists section names,
+schema versions and SHA-256 digests of compact PHP JSON serialization
+(JSON_UNESCAPED_SLASHES, JSON_THROW_ON_ERROR), preserving key order.
+The envelope carries package metadata, inventory digest, combined
+sections digest, source count, optional Git revision and gate issues.
+Digests identify serialized content, not a signature or external trust.
+
+Without provenance the revision is null. With provenance, the scoped
+Git comparison is included and failures produce exit 1. Export also
+fails on inventory, traceability, example syntax, lint or reference
+issues, while preserving diagnostic JSON. Operational errors abort.
+A before/after inventory comparison rejects observed source changes;
+use an immutable checkout, since it is not an atomic filesystem snapshot.
+Write output outside inventoried paths to avoid self-reference.
+The export contains source metadata and PHP declarations; review before
+publishing proprietary material. It does not certify a release tag,
+evidence validity, full PHP semantics or documentation correctness.
+
 ## Further gates
 
 Planned, not implemented: executable example validation, API/contract

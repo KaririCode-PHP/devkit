@@ -143,6 +143,21 @@ Engineering Portal. The repository remains authoritative.
   unless --require-manifest is supplied.
 - Link resolution does not prove the declared relation or evidence validity.
 
+## Canonical knowledge interchange
+
+- docs:export emits schemaVersion 1.0 envelope with package, source count,
+  inventorySha256, sectionsSha256, ordered section manifest and section
+  reports. Each manifest entry has name, schemaVersion and sha256 of
+  compact PHP JSON with JSON_UNESCAPED_SLASHES and JSON_THROW_ON_ERROR.
+- Sections: inventory, declarations, architecture, traceability,
+  examples, lint, references; optional provenance with --provenance.
+- Gate issues are aggregated with section labels, passed is false and
+  exit 1 is returned. Operational errors abort. Before/after inventory
+  equality guards against observed mutation; immutable checkout required.
+- Git revision is null unless provenance is requested. A recorded revision
+  does not by itself establish successful provenance or release identity.
+  No timestamps, signature, source execution or publication side effects.
+
 ## Non-goals
 
 Release certification, full semantic Markdown analysis, example execution,
