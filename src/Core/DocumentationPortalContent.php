@@ -24,6 +24,7 @@ final readonly class DocumentationPortalContent
         $catalog = new DocumentationPortalCatalog()->build([$bytes], $publication);
         $issues = $catalog['issues'];
         $pages = [];
+        $assets = [];
         if ($catalog['passed']) {
             $data = json_decode($bytes, true, 512, JSON_THROW_ON_ERROR);
             if (! \is_array($data) || ! \is_array($data['sections'] ?? null)) {
@@ -37,6 +38,7 @@ final readonly class DocumentationPortalContent
                 foreach ($catalog['routes'] as $route) {
                     $pages[] = ['route' => $route, 'content' => $this->content($root, $route, $sections, $issues)];
                 }
+                $assets = new DocumentationPortalAssets()->hydrate($root, $inventory['sources'], $issues);
                 if ($inventory !== $this->inventory->discover($root)) {
                     $issues[] = 'Source inventory changed during portal hydration.';
                 }
@@ -47,6 +49,7 @@ final readonly class DocumentationPortalContent
             'schemaVersion' => '1.0',
             'catalog' => $catalog,
             'pages' => [] === $issues ? $pages : [],
+            'assets' => [] === $issues ? $assets : [],
             'passed' => $catalog['passed'] && [] === $issues,
             'issues' => $issues,
         ];

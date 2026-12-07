@@ -3,6 +3,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { buildExplorer, explorerHtml } from './architecture-explorer.mjs';
+import { createContentMap } from './content-experience.mjs';
 
 const routePattern = /^\/components\/[a-z0-9][a-z0-9_.-]*\/[a-z0-9][a-z0-9_.-]*\/[a-zA-Z0-9][a-zA-Z0-9_.-]*(?:\/(?:api|architecture|traceability|evidence|documents)(?:\/[a-f0-9]{64})?)?\/$/;
 const safe = path => typeof path === 'string' && routePattern.test(path) && !path.split('/').some(s => s === '.' || s === '..');
@@ -22,7 +23,7 @@ function rows(headers, records) {
     + records.map(row => '| ' + row.map(text).join(' | ') + ' |').join('\n') + '\n';
 }
 
-function render(page, pages) {
+function render(page, pages, contexts) {
   const { route, content } = page;
   const metadata = '**Component:** ' + text(route.package) + ' · **Version:** ' + text(route.version)
     + (route.locale ? ' · **Locale:** ' + text(route.locale) : '')
@@ -30,6 +31,8 @@ function render(page, pages) {
     + (route.sha256 ? '\n\n**SHA-256:** ' + text(route.sha256) : '') + '\n\n';
   const versions = pages.filter(p => p.route.package === route.package && p.route.kind === 'overview');
   const navigation = '**Versions:** ' + versions.map(p => '[' + text(p.route.version) + '](' + p.route.path + ')').join(' · ') + '\n\n';
+  const alternatives = contexts[route.path.slice(1,-1)+'.md']?.alternatives ?? [];
+  const languages = alternatives.length ? '**Translations:** ' + alternatives.map(a => '[' + text(a.locale) + '](' + a.path + ')').join(' · ') + '\n\n' : '';
   let body;
   switch (content.format) {
     case 'markdown':
@@ -59,10 +62,10 @@ function render(page, pages) {
       break;
     default: throw new Error('Unsupported content format');
   }
-  return frontmatter(route.title) + metadata + navigation + body + '\n';
+  return frontmatter(route.title) + metadata + navigation + languages + body + '\n';
 }
 
-export function prepare(bundles, preview = false) {
+export function prepare(bundles, preview = false, includeResources = false) {
   const pages = [];
   const paths = new Set();
   for (const bundle of bundles) {
@@ -85,10 +88,11 @@ export function prepare(bundles, preview = false) {
   }
   if (!pages.length) throw new Error('No admitted pages');
   pages.sort((a,b) => a.route.path < b.route.path ? -1 : a.route.path > b.route.path ? 1 : 0);
+  const resources = createContentMap(bundles,pages);
   const files = new Map([['index.md',frontmatter('KaririCode Engineering Portal') + 'Brazilian roots. Global engineering.\n\n## Components\n\n'
     + pages.filter(p => p.route.kind === 'overview').map(p => '- ' + link(p) + ' — ' + text(p.route.version)).join('\n') + '\n']]);
-  for (const page of pages) files.set(page.route.path.slice(1,-1) + '.md', render(page,pages));
-  return files;
+  for (const page of pages) files.set(page.route.path.slice(1,-1) + '.md', render(page,pages,resources.contexts));
+  return includeResources ? {files,resources} : files;
 }
 
 async function main(args) {
@@ -98,7 +102,7 @@ async function main(args) {
   if (args[0]?.startsWith('--federation=')) federation = JSON.parse(await readFile(args.shift().slice(13),'utf8'));
   if (!args.length) throw new Error('Usage: node prepare.mjs [--preview] [--federation=FILE] BUNDLE...');
   const bundles = await Promise.all(args.map(async path => JSON.parse(await readFile(path,'utf8'))));
-  const files = prepare(bundles,preview);
+  const {files,resources} = prepare(bundles,preview,true);
   const explorer = explorerHtml(buildExplorer(bundles,federation,preview));
   const root = fileURLToPath(new URL('./src/content/docs/',import.meta.url));
   await mkdir(dirname(root), { recursive: true });
@@ -106,6 +110,11 @@ async function main(args) {
   await mkdir(dirname(explorerRoot), { recursive: true });
   await mkdir(explorerRoot);
   await writeFile(resolve(explorerRoot,'index.html'),explorer,{flag:'wx'});
+  const assetRoot = fileURLToPath(new URL('./public/portal-assets/',import.meta.url));
+  await mkdir(assetRoot);
+  for (const [name,bytes] of resources.files) await writeFile(resolve(assetRoot,name),bytes,{flag:'wx'});
+  const mapPath = fileURLToPath(new URL('./generated-content-map.json',import.meta.url));
+  await writeFile(mapPath,JSON.stringify(resources.contexts),{flag:'wx'});
   await mkdir(root,{recursive:false}); // Fail if existing; never overwrite generated content.
   for (const [path,value] of files) {
     const target = resolve(root,path);

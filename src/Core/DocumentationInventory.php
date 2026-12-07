@@ -29,7 +29,7 @@ final class DocumentationInventory
     ];
 
     private const array DIRECTORIES = [
-        'docs' => ['md', 'adoc', 'rst', 'json', 'yaml', 'yml', 'php', 'csv', 'tsv', 'sh'],
+        'docs' => ['md', 'adoc', 'rst', 'json', 'yaml', 'yml', 'php', 'csv', 'tsv', 'sh', 'png', 'jpg', 'jpeg', 'webp'],
         'src' => ['php'],
         'tests' => ['php'],
         'examples' => ['php', 'md', 'json', 'yaml', 'yml'],
@@ -65,7 +65,12 @@ final class DocumentationInventory
             return false;
         }
 
-        return \in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::DIRECTORIES[$directory], true);
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        if (\in_array($extension, ['png', 'jpg', 'jpeg', 'webp'], true)) {
+            return str_starts_with($path, 'docs/assets/');
+        }
+
+        return \in_array($extension, self::DIRECTORIES[$directory], true);
     }
 
     /** @return array<string, array{path: string, role: string, sha256: string}> */
@@ -82,7 +87,9 @@ final class DocumentationInventory
 
         foreach (self::DIRECTORIES as $directory => $extensions) {
             foreach ($this->directoryFiles($root, $directory, $extensions) as $path) {
-                $sources[$path] = $this->source($root, $path, $this->role($path, $directory));
+                if ($this->acceptsPath($path)) {
+                    $sources[$path] = $this->source($root, $path, $this->role($path, $directory));
+                }
             }
         }
 
@@ -151,6 +158,7 @@ final class DocumentationInventory
             'adr' => 'decision',
             'spec' => 'specification',
             'quality' => 'evidence',
+            'assets' => \in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), ['png', 'jpg', 'jpeg', 'webp'], true) ? 'asset' : 'document',
             default => 'document',
         };
     }

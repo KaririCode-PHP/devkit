@@ -7,7 +7,7 @@
   },
   "scripts": {
     "prepare:docs": "node prepare.mjs",
-    "test": "node --test prepare.test.mjs architecture-explorer.test.mjs",
+    "test": "node --test *.test.mjs",
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview"

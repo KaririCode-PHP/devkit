@@ -447,6 +447,19 @@ in tables, scopes visible nodes, exposes cycle membership and existing metrics,
 and optionally accepts a federation report matching the admitted artifact identities.
 This presentation does not compute new dependency claims or certify evidence.
 
+## Design and content experience
+
+The portal supports explicit English and Brazilian Portuguese filename variants,
+source-relative links within one component/version, and verified raster assets
+under docs/assets (PNG, JPEG, WebP). The inventory includes these asset hashes;
+page bundles add an optional assets list with base64 bytes and extension.
+Hydration rejects digest/signature mismatches and enforces 2 MB per file and
+20 MB aggregate limits. This is an additive inventory scope and bundle field;
+regenerate previous exports when raster assets exist. No SVG or remote asset
+hydration. Starlight uses a generated source map and content-addressed files.
+Locale links do not translate text or certify translation coverage. Visual
+identity tokens are provisional; no official logo has been verified.
+
 ## Further gates
 
 Planned, not implemented: executable example validation, API/contract

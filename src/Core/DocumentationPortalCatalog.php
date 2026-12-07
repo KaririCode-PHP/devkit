@@ -104,7 +104,7 @@ final class DocumentationPortalCatalog
             $locale = match ($path) {
                 'README.md' => 'en',
                 'README.pt-br.md' => 'pt-BR',
-                default => null,
+                default => str_ends_with(strtolower($path), '.pt-br.md') ? 'pt-BR' : (str_ends_with(strtolower($path), '.en.md') ? 'en' : null),
             };
             $routes[] = $this->route($prefix . '/documents/' . hash('sha256', $path) . '/', $package, $version, $source['role'], $path, $path, $source['sha256'], null, $locale);
         }

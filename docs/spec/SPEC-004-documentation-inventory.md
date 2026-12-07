@@ -206,6 +206,14 @@ Engineering Portal. The repository remains authoritative.
   API members, structured architecture/traceability and evidence metadata
   are projected. No execution or publication.
 
+- Inventory additionally accepts PNG/JPG/JPEG/WebP under docs/assets with
+  asset role. Portal content schema 1.0 gains optional assets records
+  (path, sha256, extension, base64), bounded by per-file/aggregate size and
+  raster signature checks. Failure suppresses all pages/assets. No SVG.
+- Locale metadata recognizes explicit .en.md/.pt-br.md suffixes. The reference
+  presentation remaps relative references within one component/version using
+  verified sources. Translation and official branding remain separate.
+
 ## Non-goals
 
 Release certification, full semantic Markdown analysis, example execution,

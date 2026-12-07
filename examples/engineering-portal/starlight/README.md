@@ -27,3 +27,7 @@ npm run prepare:docs -- --federation=/tmp/federation.json /tmp/pages-a.json /tmp
 ~~~
 
 The federation must cover exactly the same admitted component artifact identities (package, digest, revision and tag). It is not recomputed by the renderer. Both generated directories must be absent in a fresh build; discard a partial output on failure. No claim of report authentication is made. Deployment must serve at the site root.
+
+## Design and content experience
+
+The official site uses the message “Trust, where skill meets purpose”. The token set is provisional; no verified logo is bundled. Source locales use README conventions and explicit .en.md / .pt-br.md suffixes, with links between unique variants of the same component/version. Other locale metadata is unknown; the UI remains English. Relative Markdown links (including reference definitions) are remapped only to admitted documents; unknown references become text. Raster images in docs/assets are carried as hash-checked base64 payloads and emitted under content-addressed /portal-assets/ paths. PNG, JPEG and WebP signatures are checked; SVG, HTML, remote images and arbitrary files are excluded. Signature checks are not full image decoding. Rebuild from a fresh checkout: generated-content-map.json and public/portal-assets must also be absent. The Astro build must still be validated in a network-enabled environment.
