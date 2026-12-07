@@ -14,10 +14,11 @@ use RuntimeException;
  * @phpstan-import-type Member from DocumentationMembers
  * @phpstan-import-type Relationships from DocumentationRelationships
  * @phpstan-import-type Resolved from DocumentationNamespaceResolver
+ * @phpstan-import-type Context from DocumentationNamespaceResolver
  * @phpstan-import-type Resolutions from DocumentationTypeResolver
  * @phpstan-import-type Hierarchy from DocumentationHierarchy
  * @phpstan-import-type Composition from DocumentationMethodComposition
- * @phpstan-type Symbol array{name: string, kind: string, path: string, line: int, sha256: string, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool, methods: list<Method>, members: list<Member>, relationships: Relationships, resolvedRelationships: Resolved, typeResolutions: Resolutions}
+ * @phpstan-type Symbol array{name: string, kind: string, path: string, line: int, sha256: string, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool, methods: list<Method>, members: list<Member>, relationships: Relationships, resolvedRelationships: Resolved, typeResolutions: Resolutions, namespaceContext: Context}
  */
 final readonly class DocumentationSymbols
 {
@@ -56,9 +57,10 @@ final readonly class DocumentationSymbols
             'methods' => $symbol['methods'],
             'relationships' => $symbol['relationships'],
             'resolvedRelationships' => $symbol['resolvedRelationships'],
+            'namespaceContext' => $symbol['namespaceContext'],
         ], $symbols));
 
-        return ['schemaVersion' => '1.8', 'symbols' => $symbols, 'hierarchies' => $hierarchies, 'methodCompositions' => $compositions];
+        return ['schemaVersion' => '1.9', 'symbols' => $symbols, 'hierarchies' => $hierarchies, 'methodCompositions' => $compositions];
     }
 
     /**
@@ -110,6 +112,7 @@ final readonly class DocumentationSymbols
                 'members' => $declaredMembers,
                 'relationships' => $declaredRelationships,
                 'resolvedRelationships' => $resolvedRelationships,
+                'namespaceContext' => $context,
                 'typeResolutions' => $types->collect($declaredMethods, $declaredMembers),
             ];
         }

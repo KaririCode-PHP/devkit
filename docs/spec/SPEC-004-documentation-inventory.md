@@ -73,6 +73,12 @@ Engineering Portal. The repository remains authoritative.
   yields diagnostics and only direct methods, or none for ambiguous roots.
   Complete is scoped selection, not PHP semantic validity. No property/constant
   composition, signature compatibility or implemented-interface synthesis.
+  Schema 1.9 adds namespaceContext and declaredName for method provenance,
+  with bounded trait precedence, alias and visibility adaptations. Qualified
+  insteadof supports one directive per method and multiple exclusions per
+  directive. Qualified aliases may reference excluded methods; unqualified
+  aliases require a unique original provider. Unsupported or ambiguous rules
+  retain the conservative direct-method-only fallback.
 - docs:examples inventories closed PHP-labelled fences and inventoried PHP
   files under docs and examples, returning path, inclusive line span,
   extracted-byte hash and native tokenizer parse status.

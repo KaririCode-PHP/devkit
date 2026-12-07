@@ -15,6 +15,7 @@ use KaririCode\Devkit\Core\DocumentationNamespaceResolver;
 use KaririCode\Devkit\Core\DocumentationParameters;
 use KaririCode\Devkit\Core\DocumentationRelationships;
 use KaririCode\Devkit\Core\DocumentationSymbols;
+use KaririCode\Devkit\Core\DocumentationTraitAdaptations;
 use KaririCode\Devkit\Core\DocumentationTypeResolver;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -31,6 +32,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(DocumentationParameters::class)]
 #[CoversClass(DocumentationRelationships::class)]
 #[CoversClass(DocumentationSymbols::class)]
+#[CoversClass(DocumentationTraitAdaptations::class)]
 #[CoversClass(DocumentationTypeResolver::class)]
 final class DocumentationExtractionTest extends KcodeTestCase
 {
@@ -82,7 +84,7 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $result = $this->kcode(['docs:extract']);
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
-        $this->assertSame('1.8', $report['schemaVersion']);
+        $this->assertSame('1.9', $report['schemaVersion']);
         $type = $report['symbols'][0];
         $this->assertSame(['final'], $type['modifiers']);
         $this->assertSame(["#[Example(['a', 'b'])]"], $type['attributes']);
@@ -378,7 +380,7 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $result = $this->kcode(['docs:extract']);
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
-        $this->assertSame('1.8', $report['schemaVersion']);
+        $this->assertSame('1.9', $report['schemaVersion']);
         $this->assertSame(array_column($report['symbols'], 'name'), array_column($report['hierarchies'], 'name'));
         $rows = array_column($report['hierarchies'], null, 'name');
         $child = $rows['Demo\\Child'];
@@ -432,7 +434,20 @@ final class DocumentationExtractionTest extends KcodeTestCase
                 public function own(): void {}
             }
             class Adapted {
-                use Work, Rival { Work::work insteadof Rival; }
+                use Work, Rival {
+                    Work::work insteadof Rival;
+                    Rival::work as protected alternate;
+                    Work::nested as private;
+                    Work::work as another;
+                }
+                public function own(): void {}
+            }
+            class AmbiguousAlias {
+                use Work, Rival { work as alternate; }
+                public function own(): void {}
+            }
+            class UnsupportedFinal {
+                use Work { work as final; }
                 public function own(): void {}
             }
             class Unknown extends \Vendor\Base {
@@ -467,12 +482,21 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $this->assertSame('inherited', $grandchild['work']['origin']);
         $overridden = array_column($rows['Demo\\OverrideTrait']['methods'], null, 'name');
         $this->assertSame('Demo\\OverrideTrait', $overridden['work']['owner']);
-        foreach (['Collision' => 'trait-method-collision', 'Adapted' => 'trait-adaptation-unsupported', 'Unknown' => 'outside-inventory'] as $name => $reason) {
+        foreach (['Collision' => 'trait-method-collision', 'AmbiguousAlias' => 'trait-alias-unresolved', 'UnsupportedFinal' => 'trait-alias-unresolved', 'Unknown' => 'outside-inventory'] as $name => $reason) {
             $row = $rows['Demo\\' . $name];
             $this->assertFalse($row['complete']);
             $this->assertSame(['own'], array_column($row['methods'], 'name'));
             $this->assertSame($reason, $row['issues'][0]['reason']);
         }
+        $adapted = array_column($rows['Demo\\Adapted']['methods'], null, 'name');
+        $this->assertTrue($rows['Demo\\Adapted']['complete']);
+        $this->assertSame('Demo\\Work', $adapted['work']['owner']);
+        $this->assertSame('Demo\\Rival', $adapted['alternate']['owner']);
+        $this->assertSame('work', $adapted['alternate']['declaredName']);
+        $this->assertSame('protected', $adapted['alternate']['visibility']);
+        $this->assertSame('private', $adapted['nested']['visibility']);
+        $this->assertSame('public', $adapted['another']['visibility']);
+        $this->assertSame('work', $adapted['another']['declaredName']);
         $this->assertTrue($rows['Demo\\Contract']['methods'][0]['abstract']);
         $this->assertSame('Demo\\Root', $rows['Demo\\Contract']['methods'][0]['owner']);
         $this->assertSame('Demo\\Implementation', $rows['Demo\\Implementation']['methods'][0]['owner']);

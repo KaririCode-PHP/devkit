@@ -10,8 +10,9 @@ namespace KaririCode\Devkit\Core;
  * @phpstan-import-type Method from DocumentationDeclarationDetails
  * @phpstan-import-type Relationships from DocumentationRelationships
  * @phpstan-import-type Resolved from DocumentationNamespaceResolver
- * @phpstan-type Node array{name: string, kind: string, path: string, sha256: string, methods: list<Method>, relationships: Relationships, resolvedRelationships: Resolved}
- * @phpstan-type Entry array{name: string, owner: string, path: string, sha256: string, line: int, visibility: string, abstract: bool, origin: string}
+ * @phpstan-import-type Context from DocumentationNamespaceResolver
+ * @phpstan-type Node array{name: string, kind: string, path: string, sha256: string, methods: list<Method>, relationships: Relationships, resolvedRelationships: Resolved, namespaceContext: Context}
+ * @phpstan-type Entry array{name: string, declaredName: string, owner: string, path: string, sha256: string, line: int, visibility: string, abstract: bool, origin: string}
  * @phpstan-type Diagnostic array{owner: string, target: string, reason: string}
  * @phpstan-type Result array{methods: array<string, Entry>, issues: list<Diagnostic>}
  * @phpstan-type Composition array{name: string, methods: list<Entry>, issues: list<Diagnostic>, complete: bool}
@@ -89,6 +90,7 @@ final class DocumentationMethodComposition
         foreach ($node['methods'] as $method) {
             $methods[strtolower($method['name'])] = [
                 'name' => $method['name'],
+                'declaredName' => $method['name'],
                 'owner' => $node['name'],
                 'path' => $node['path'],
                 'sha256' => $node['sha256'],
@@ -144,27 +146,29 @@ final class DocumentationMethodComposition
     private function traits(array $node, array $index, array $active, array $own, array &$issues): array
     {
         $methods = [];
+        $resolver = new DocumentationTraitAdaptations($node['namespaceContext']);
         foreach ($node['resolvedRelationships']['traitUses'] as $position => $group) {
-            if (null !== ($node['relationships']['traitUses'][$position]['adaptations'] ?? null)) {
-                $issues[] = $this->issue($node['name'], implode(', ', $group), 'trait-adaptation-unsupported');
-
-                continue;
-            }
+            $candidates = [];
             foreach ($group as $target) {
                 $result = $this->dependency($node['name'], $target, 'trait', $index, $active);
                 array_push($issues, ...$result['issues']);
-                foreach ($result['methods'] as $key => $entry) {
-                    if (isset($own[$key])) {
-                        continue;
-                    }
-                    $entry['origin'] = 'trait';
-                    if (isset($methods[$key]) && $methods[$key] !== $entry) {
-                        $issues[] = $this->issue($node['name'], $entry['name'], 'trait-method-collision');
+                $candidates[strtolower($target)] = $result['methods'];
+            }
+            $adaptations = $node['relationships']['traitUses'][$position]['adaptations'] ?? null;
+            $selection = $resolver->select($candidates, $adaptations, $own);
+            if (null !== $selection['reason']) {
+                $issues[] = $this->issue($node['name'], implode(', ', $group), $selection['reason']);
 
-                        continue;
-                    }
-                    $methods[$key] = $entry;
+                continue;
+            }
+
+            foreach ($selection['methods'] as $key => $entry) {
+                if (isset($methods[$key]) && $methods[$key] !== $entry) {
+                    $issues[] = $this->issue($node['name'], $entry['name'], 'trait-method-collision');
+
+                    continue;
                 }
+                $methods[$key] = $entry;
             }
         }
 

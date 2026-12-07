@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Extend `docs:extract` schema to 1.6 with native member type resolution, ordered type atoms and explicit contextual resolution boundaries.
 - Extend `docs:extract` schema to 1.7 with scoped transitive type hierarchies and diagnostic handling of cycles, ambiguity and external targets.
 - Extend `docs:extract` schema to 1.8 with conservative inherited and unadapted trait method selection, source provenance and explicit composition diagnostics.
+- Extend `docs:extract` schema to 1.9 with bounded trait precedence, aliases, visibility changes and original method identity.
 
 ---
 
