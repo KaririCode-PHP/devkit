@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Integration;
 
 use KaririCode\Devkit\Command\DocumentationExtractCommand;
+use KaririCode\Devkit\Core\DocumentationDeclarationDetails;
 use KaririCode\Devkit\Core\DocumentationExamples;
 use KaririCode\Devkit\Core\DocumentationInventory;
 use KaririCode\Devkit\Core\DocumentationSymbols;
@@ -13,6 +14,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationExtractCommand::class)]
+#[CoversClass(DocumentationDeclarationDetails::class)]
 #[CoversClass(DocumentationExamples::class)]
 #[CoversClass(DocumentationInventory::class)]
 #[CoversClass(DocumentationSymbols::class)]
@@ -31,6 +33,58 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
         $this->assertSame(['Demo\\Contract', 'Demo\\Service', 'Demo\\State', 'Demo\\Shared'], array_column($report['symbols'], 'name'));
         $this->assertSame(['interface', 'class', 'enum', 'trait'], array_column($report['symbols'], 'kind'));
+    }
+
+    #[Test]
+    public function extractsDeclaredMethodMetadataWithoutLoadingCode(): void
+    {
+        file_put_contents($this->projectRoot . '/src/Service.php', <<<'PHP'
+            <?php
+            namespace Demo;
+            /** Type documentation. */
+            #[Example(['a', 'b'])]
+            final class Service
+            {
+                /** Method documentation. */
+                #[Example([1, 2])]
+                public static function work(int $a, array $b = [1, 2]): ?string
+                {
+                    $nested = function (): void {};
+                    $object = new class { public function hidden(): void {} };
+                    $value = "{$a}";
+                    return null;
+                }
+                /** @internal */
+                protected function &reference(): mixed {}
+                private function secret(): void {}
+                public function match(): void {}
+            }
+            interface Contract
+            {
+                function run(): void;
+            }
+            PHP);
+
+        $result = $this->kcode(['docs:extract']);
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame('1.1', $report['schemaVersion']);
+        $type = $report['symbols'][0];
+        $this->assertSame(['final'], $type['modifiers']);
+        $this->assertSame(["#[Example(['a', 'b'])]"], $type['attributes']);
+        $this->assertSame('/** Type documentation. */', $type['phpDoc']);
+        $methods = $type['methods'];
+        $this->assertSame(['work', 'reference', 'secret', 'match'], array_column($methods, 'name'));
+        $this->assertSame(['public', 'protected', 'private', 'public'], array_column($methods, 'visibility'));
+        $this->assertSame(['public', 'static'], $methods[0]['modifiers']);
+        $this->assertSame(['#[Example([1, 2])]'], $methods[0]['attributes']);
+        $this->assertSame('/** Method documentation. */', $methods[0]['phpDoc']);
+        $this->assertSame('int $a, array $b = [1, 2]', $methods[0]['parameters']);
+        $this->assertSame('?string', $methods[0]['returnType']);
+        $this->assertTrue($methods[1]['internal']);
+        $this->assertTrue($methods[1]['returnsByReference']);
+        $this->assertSame('public', $report['symbols'][1]['methods'][0]['visibility']);
+        $this->assertSame('void', $report['symbols'][1]['methods'][0]['returnType']);
     }
 
     #[Test]

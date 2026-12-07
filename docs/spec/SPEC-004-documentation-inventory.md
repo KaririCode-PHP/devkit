@@ -39,7 +39,11 @@ Engineering Portal. The repository remains authoritative.
 ## Extraction
 
 - docs:extract lists named PHP class, interface, trait and enum declarations
-  with fully qualified name, kind, source location and file hash.
+  with fully qualified name, kind, source location and file hash. Schema 1.1
+  adds declared modifiers, raw attributes, PHPDoc, explicit @internal marker
+  and directly declared methods (visibility, signature, parameter-list text,
+  return-type text and by-reference status). No inherited API or contractual
+  public support is inferred.
 - docs:examples inventories closed PHP-labelled fences and inventoried PHP
   files under docs and examples, returning path, inclusive line span,
   extracted-byte hash and native tokenizer parse status.

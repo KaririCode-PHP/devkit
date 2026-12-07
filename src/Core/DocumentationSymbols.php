@@ -7,14 +7,19 @@ namespace KaririCode\Devkit\Core;
 use PhpToken;
 use RuntimeException;
 
-/** Named PHP declaration inventory; does not load application code. */
+/**
+ * Named PHP declaration inventory; does not load application code.
+ *
+ * @phpstan-import-type Method from DocumentationDeclarationDetails
+ * @phpstan-type Symbol array{name: string, kind: string, path: string, line: int, sha256: string, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool, methods: list<Method>}
+ */
 final readonly class DocumentationSymbols
 {
     public function __construct(private DocumentationInventory $inventory = new DocumentationInventory())
     {
     }
 
-    /** @return array{schemaVersion: string, symbols: list<array{name: string, kind: string, path: string, line: int, sha256: string}>} */
+    /** @return array{schemaVersion: string, symbols: list<Symbol>} */
     public function extract(string $root): array
     {
         $symbols = [];
@@ -31,16 +36,17 @@ final readonly class DocumentationSymbols
             array_push($symbols, ...$this->declarations($bytes, $source));
         }
 
-        return ['schemaVersion' => '1.0', 'symbols' => $symbols];
+        return ['schemaVersion' => '1.1', 'symbols' => $symbols];
     }
 
     /**
      * @param array{path: string, role: string, sha256: string} $source
-     * @return list<array{name: string, kind: string, path: string, line: int, sha256: string}>
+     * @return list<Symbol>
      */
     private function declarations(string $bytes, array $source): array
     {
-        $tokens = array_values(array_filter(PhpToken::tokenize($bytes, TOKEN_PARSE), static fn (PhpToken $token): bool => ! $token->isIgnorable()));
+        $tokens = array_values(array_filter(PhpToken::tokenize($bytes, TOKEN_PARSE), static fn (PhpToken $token): bool => ! $token->isIgnorable() || $token->is(T_DOC_COMMENT)));
+        $details = new DocumentationDeclarationDetails($tokens, $bytes);
         $namespace = '';
         $symbols = [];
         foreach ($tokens as $index => $token) {
@@ -55,7 +61,11 @@ final readonly class DocumentationSymbols
                 T_ENUM => 'enum',
                 default => null,
             };
-            $next = $tokens[$index + 1] ?? null;
+            $nextIndex = $index + 1;
+            while (isset($tokens[$nextIndex]) && $tokens[$nextIndex]->is(T_DOC_COMMENT)) {
+                ++$nextIndex;
+            }
+            $next = $tokens[$nextIndex] ?? null;
             if (null === $kind || null === $next || ! $next->is(T_STRING)) {
                 continue;
             }
@@ -66,6 +76,8 @@ final readonly class DocumentationSymbols
                 'path' => $source['path'],
                 'line' => $token->line,
                 'sha256' => $source['sha256'],
+                ...$details->metadata($index),
+                'methods' => $details->methods($nextIndex),
             ];
         }
 

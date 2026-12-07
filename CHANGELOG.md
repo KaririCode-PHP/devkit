@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Host-only `docs:discover` and `docs:verify` commands for deterministic documentation source inventories and minimum structural checks, with SHA-256 content hashes. These commands do not certify documentation accuracy or execute examples.
 - Add independent `docs:lint` and `docs:provenance` gates for bounded Markdown checks and Git blob identity verification.
 - Add `docs:extract` and `docs:examples` for named PHP declaration and example inventories, with source locations and hashes. Example parsing does not execute code.
+- Extend `docs:extract` schema to 1.1 with directly declared methods, visibility, raw signatures, attributes, PHPDoc and explicit internal markers.
 
 ---
 

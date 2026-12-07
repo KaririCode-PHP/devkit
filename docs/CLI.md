@@ -35,7 +35,7 @@ Global flags before a literal -- override KCODE_DOCKER, then docker.enabled. --h
 | docs:discover (unreleased) | Read-only documentation source inventory (JSON) |
 | docs:lint (unreleased) | Bounded Markdown and relative link checks (JSON) |
 | docs:provenance (unreleased) | Verify inventory bytes against Git HEAD (JSON) |
-| docs:extract (unreleased) | Named PHP type declaration inventory (JSON) |
+| docs:extract (unreleased) | Named PHP types and directly declared methods (JSON) |
 | docs:examples (unreleased) | PHP example inventory and parse status (JSON); no execution |
 | docs:verify (unreleased) | Minimum documentation structure gate (JSON); see [Documentation](DOCUMENTATION.md) |
 

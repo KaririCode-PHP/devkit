@@ -70,7 +70,17 @@ Extraction uses PHP's native tokenizer with TOKEN_PARSE. The type inventory
 lists named classes, interfaces, traits and enums declared in inventoried
 src files, with namespace, location and file SHA-256. This is not a public
 API classification: internal and conditional declarations may appear.
-Methods, signatures, attributes and PHPDoc are not yet extracted.
+The extraction report is schemaVersion 1.1. Each type includes declared modifiers,
+raw attribute groups, PHPDoc, an explicit @internal marker and directly declared
+methods. Each method includes visibility (default public), modifiers, attributes,
+PHPDoc, source line, raw signature from the function keyword, parameter-list text,
+return-type text and return-by-reference status. Nested closures and methods of
+anonymous classes are not attributed to the containing type.
+
+This is a lexical declaration index, not a complete API contract: inherited and
+trait-imported methods, properties, enum cases, resolved types, individual
+parameter metadata and contractual support status are not inferred. Public
+visibility alone does not establish an officially supported API.
 
 Example inventory lists closed top-level PHP-labelled Markdown fences and
 PHP files under docs and examples. Entries carry source path, inclusive

@@ -27,7 +27,7 @@ final class DocumentationExtractCommand extends AbstractCommand
     {
         return $this->examples
             ? 'Index PHP examples and parse status without execution (host, JSON)'
-            : 'Index named PHP type declarations without loading code (host, JSON)';
+            : 'Index named PHP types and declared methods without loading code (host, JSON)';
     }
 
     #[Override]
