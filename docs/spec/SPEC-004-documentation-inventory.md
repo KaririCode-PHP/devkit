@@ -122,6 +122,12 @@ Engineering Portal. The repository remains authoritative.
 - The command is diagnostic and does not certify runtime dependencies,
   architectural conformance or dependency package ownership.
 
+- Architecture schema 1.1 adds exact namespace aggregation, namespace SCCs,
+  distinct-neighbor instability and class/interface abstractness with null
+  undefined ratios. Optional repeated --forbid=Source:Target rules reject
+  internal namespace-prefix dependency edges and return 1 on violations.
+  Without rules the command remains diagnostic.
+
 ## Non-goals
 
 Release certification, full semantic Markdown analysis, example execution,

@@ -9,14 +9,15 @@ namespace KaririCode\Devkit\Core;
  *
  * @phpstan-import-type Symbol from DocumentationSymbols
  * @phpstan-import-type TypeResolution from DocumentationTypeResolver
+ * @phpstan-import-type Graph from DocumentationNamespaceGraph
  * @phpstan-type Edge array{from: string, to: string, relation: string, path: string, line: int, member: ?string, status: string}
- * @phpstan-type Node array{name: string, kind: string, path: string, line: int, sha256: string, incoming: int, outgoing: int, external: int, ambiguous: int}
+ * @phpstan-type Node array{name: string, kind: string, abstract: bool, path: string, line: int, sha256: string, incoming: int, outgoing: int, external: int, ambiguous: int}
  */
 final class DocumentationArchitecture
 {
     /**
      * @param list<Symbol> $symbols
-     * @return array{schemaVersion: string, nodes: list<Node>, edges: list<Edge>, cycles: list<list<string>>, ambiguous: list<string>}
+     * @return array{schemaVersion: string, nodes: list<Node>, edges: list<Edge>, cycles: list<list<string>>, ambiguous: list<string>, namespaces: Graph}
      */
     public function build(array $symbols): array
     {
@@ -69,6 +70,7 @@ final class DocumentationArchitecture
             $nodes[] = [
                 'name' => $symbol['name'],
                 'kind' => $symbol['kind'],
+                'abstract' => 'interface' === $symbol['kind'] || \in_array('abstract', $symbol['modifiers'], true),
                 'path' => $symbol['path'],
                 'line' => $symbol['line'],
                 'sha256' => $symbol['sha256'],
@@ -81,7 +83,7 @@ final class DocumentationArchitecture
 
         $cycles = new DocumentationDependencyCycles()->find(array_column($nodes, 'name'), $adjacency);
 
-        return ['schemaVersion' => '1.0', 'nodes' => $nodes, 'edges' => $edges, 'cycles' => $cycles, 'ambiguous' => $ambiguous];
+        return ['schemaVersion' => '1.1', 'nodes' => $nodes, 'edges' => $edges, 'cycles' => $cycles, 'ambiguous' => $ambiguous, 'namespaces' => new DocumentationNamespaceGraph()->build($nodes, $edges)];
     }
 
     /**

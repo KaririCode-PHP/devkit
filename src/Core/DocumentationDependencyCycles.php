@@ -43,7 +43,7 @@ final class DocumentationDependencyCycles
                 continue;
             }
             sort($component, SORT_STRING);
-            $cycles[] = array_map(static fn (string $member): string => $labels[$member], $component);
+            $cycles[] = array_map(static fn (string $member): string => $labels[strtolower($member)], $component);
         }
         usort($cycles, static fn (array $left, array $right): int => strcmp($left[0], $right[0]));
 

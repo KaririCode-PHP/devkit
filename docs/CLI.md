@@ -69,3 +69,5 @@ Both run on the host and do not modify the existing quality pipeline.
 - `kcode docs:quality [--min=0..100] [--require-complete] [--provenance]`: aggregate documentation gates.
 
 - `kcode docs:architecture`: declaration dependency graph, coupling and strongly connected components (JSON, host).
+
+`kcode docs:architecture [--forbid=SourceNamespace:TargetNamespace]` also reports namespace metrics and checks optional forbidden internal dependency prefixes.

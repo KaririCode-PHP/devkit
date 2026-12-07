@@ -6,14 +6,18 @@ namespace KaririCode\Devkit\Tests\Integration;
 
 use KaririCode\Devkit\Command\DocumentationArchitectureCommand;
 use KaririCode\Devkit\Core\DocumentationArchitecture;
+use KaririCode\Devkit\Core\DocumentationArchitectureBoundaries;
 use KaririCode\Devkit\Core\DocumentationDependencyCycles;
+use KaririCode\Devkit\Core\DocumentationNamespaceGraph;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationArchitectureCommand::class)]
 #[CoversClass(DocumentationArchitecture::class)]
+#[CoversClass(DocumentationArchitectureBoundaries::class)]
 #[CoversClass(DocumentationDependencyCycles::class)]
+#[CoversClass(DocumentationNamespaceGraph::class)]
 final class DocumentationArchitectureTest extends KcodeTestCase
 {
     #[Test]
@@ -59,5 +63,44 @@ final class DocumentationArchitectureTest extends KcodeTestCase
         $this->assertSame($result['stdout'], $this->kcode(['docs:architecture'])['stdout']);
         $this->assertSame('', $this->composerCalls());
         $this->assertSame('', $this->dockerCalls());
+    }
+
+    #[Test]
+    public function aggregatesNamespacesAndChecksExplicitBoundaries(): void
+    {
+        file_put_contents($this->projectRoot . '/src/Layers.php', <<<'PHP'
+            <?php
+            namespace Demo\Domain {
+                interface Contract {}
+                abstract class Base {}
+                class Model { public \Demo\Infrastructure\Store $store; }
+            }
+            namespace Demo\Infrastructure {
+                class Store implements \Demo\Domain\Contract {}
+            }
+            namespace Demo\DomainExtra {
+                class Unrelated { public \Demo\Infrastructure\Store $store; }
+            }
+            namespace Demo\Isolated {
+                trait Shared {}
+            }
+            PHP);
+
+        $result = $this->kcode(['docs:architecture', '--forbid=Demo\Domain:Demo\Infrastructure']);
+        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame('1.1', $report['schemaVersion']);
+        $groups = array_column($report['namespaces']['nodes'], null, 'name');
+        $this->assertSame(3, $groups['Demo\\Domain']['declarations']);
+        $this->assertSame(0.6667, $groups['Demo\\Domain']['abstractness']);
+        $this->assertSame(0.5, $groups['Demo\\Domain']['instability']);
+        $this->assertSame(2, $groups['Demo\\Infrastructure']['incoming']);
+        $this->assertNull($groups['Demo\\Isolated']['abstractness']);
+        $this->assertNull($groups['Demo\\Isolated']['instability']);
+        $this->assertSame([['Demo\\Domain', 'Demo\\Infrastructure']], $report['namespaces']['cycles']);
+        $this->assertCount(1, $report['boundaries']['violations']);
+        $this->assertSame('Demo\\Domain\\Model', $report['boundaries']['violations'][0]['edge']['from']);
+        $this->assertSame(0, $this->kcode(['docs:architecture'])['exitCode']);
+        $this->assertSame(1, $this->kcode(['docs:architecture', '--forbid=Invalid'])['exitCode']);
     }
 }

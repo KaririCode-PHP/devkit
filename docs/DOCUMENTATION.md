@@ -245,6 +245,26 @@ not necessarily invalid inheritance or runtime dependency cycles. The graph
 does not analyze method bodies, dynamic calls, PHPDoc types or package-level
 dependencies. The command is diagnostic, read-only and deterministic.
 
+## Namespace metrics and opt-in boundaries
+
+    kcode docs:architecture
+    kcode docs:architecture '--forbid=App\Domain:App\Infrastructure'
+
+Schema 1.1 aggregates internal declaration edges by exact namespace (case
+insensitive). Distinct neighboring namespaces define incoming/outgoing
+counts; reference occurrences are counted separately. Namespace instability
+is outgoing/(incoming+outgoing), null when isolated. Abstractness is the
+ratio of interfaces and abstract classes to all classes and interfaces;
+traits and enums are excluded, and an empty denominator yields null.
+These are scoped namespace metrics, not package-level Martin metrics.
+Namespace cycles exclude intra-namespace edges.
+
+Repeat --forbid to reject internal references from a namespace prefix to
+another prefix, including nested namespaces and excluding similarly named
+siblings. Violations retain the original edge evidence. Without rules the
+command is diagnostic; with rules, violations return exit 1. External and
+ambiguous targets are not certified by this policy.
+
 ## Further gates
 
 Planned, not implemented: executable example validation, API/contract
