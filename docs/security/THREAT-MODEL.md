@@ -16,3 +16,5 @@ Status: initial STRIDE-informed model; review required. Baseline 58558ac2cb517f1
 | Portal -> consumer | Proprietary evidence disclosure | Explicit publication admission, minimal projection, no automatic upload |
 
 Existing Docker mode is not a sandbox. Existing PHP configuration and project tools are trusted-code execution. Use the explicit startup refusal mode only with a trusted independent launcher and PHP runtime; it performs no scan. Do not execute normal DevKit project commands against untrusted repositories with credentials or privileged access. No sandbox or automatic trust inference is provided. Scan results are not proof of absence. Threats above are hypotheses and observed trust boundaries, not confirmed exploits.
+
+Initial mitigation candidate: bounded provider execution limits captured output, requests direct-child termination on timeout and uses explicit environment. Descendants, filesystem/network access, total memory/CPU, and provider trust remain unresolved. Do not use this primitive as a sandbox.

@@ -25,6 +25,7 @@ See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, eviden
 | [ADR-010](adr/ADR-010-consumer-independence.md) | Framework-independent adoption and quality profiles | Proposed |
 | [ADR-011](adr/ADR-011-security-architecture.md) | Security assurance and provider boundaries | Proposed |
 | [ADR-012](adr/ADR-012-startup-trust-boundary.md) | Explicit pre-autoload trust boundary | Proposed |
+| [ADR-013](adr/ADR-013-bounded-provider-execution.md) | Bounded provider execution | Proposed |
 
 ## Specifications
 
@@ -35,7 +36,8 @@ See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, eviden
 | [SPEC-003](spec/SPEC-003-tool-runner.md) | Tool Runner Abstraction and Process Execution | 1.2.1 |
 
 | [SPEC-004](spec/SPEC-004-documentation-inventory.md) | Documentation inventory | Existing |
-| [SPEC-005](spec/SPEC-005-security-foundation.md) | Security foundation and acceptance contracts | Draft 0.2 |
+| [SPEC-005](spec/SPEC-005-security-foundation.md) | Security foundation and acceptance contracts | Draft 0.3 |
+| [SPEC-006](spec/SPEC-006-bounded-provider-execution.md) | Bounded provider execution | Draft 0.1 |
 
 ## Security engineering
 

@@ -1,6 +1,6 @@
 # SPEC-005: Security foundation
 
-Version: draft 0.2. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
+Version: draft 0.3. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
 
 | ID | Requirement | Acceptance |
 |---|---|---|
@@ -24,3 +24,7 @@ Validation: PHP 8.4+, syntax lint, PHPUnit targeted integration and full suite, 
 ## F-05 startup admission contract
 
 Before Composer autoload, the independently trusted launcher MUST read only argv and KCODE_UNTRUSTED for this decision. Flag before the literal -- or environment value 1 selects refusal mode. Invalid environment values fail with 2. The exact security:doctor invocation (after stripping the flag) is informational and performs no project checks. In refusal mode any other invocation MUST return 2 without project discovery, executable configuration, provisioning, runner execution or Docker. Neither mode authenticates the launcher itself. The default remains legacy trusted execution. Tests must include a malicious-configuration sentinel, no Composer/Docker calls, no .kcode creation, source/PHAR parity and a trusted-mode regression. Full F-05 acceptance also requires review of future allowlisted operations.
+
+## F-07 bounded execution candidate
+
+The separate Linux host executor implements explicit child environment, a monotonic deadline, combined capture budget and operational outcomes for independently trusted providers. It is not integrated with existing commands. External cancellation, process-tree containment, OS memory/CPU limits and provider admission remain open. See [SPEC-006](SPEC-006-bounded-provider-execution.md).

@@ -19,3 +19,7 @@ Keep the zero-dependency PHP core and existing ToolRunner / ProcessExecutor boun
 Trust context must be established before config execution or provisioning. Untrusted mode may inspect declarative data only; active tools requiring project execution must be refused or explicitly isolated. The explicit startup refusal mode is an initial implementation candidate: it runs before autoload and admits only an informational doctor. Legacy execution remains trusted; declarative inspection and isolated active scans are not yet implemented. See [ADR-012](../adr/ADR-012-startup-trust-boundary.md). Generic adoption under ADR-010 is preserved.
 
 Public compatibility: legacy kcode security remains Composer audit, secret:scan and sbom remain available. Proposed namespaced commands are staged; no silent expansion of legacy behavior. See [ADR-011](../adr/ADR-011-security-architecture.md) and [SPEC-005](../spec/SPEC-005-security-foundation.md).
+
+## Bounded execution candidate
+
+A separate Linux-host Security/BoundedExecutor primitive is introduced for future providers, preserving the existing ProcessExecutor. It controls child environment, deadline and captured output, not total process resources or trust. No existing CLI command is routed to it yet. See [ADR-013](../adr/ADR-013-bounded-provider-execution.md).
