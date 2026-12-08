@@ -1,6 +1,6 @@
 # SPEC-005: Security foundation
 
-Version: draft 0.4. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
+Version: draft 0.5. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
 
 | ID | Requirement | Acceptance |
 |---|---|---|
@@ -32,3 +32,7 @@ The separate Linux host executor implements explicit child environment, a monoto
 ## F-08 pinned provider admission candidate
 
 An explicit digest verification gate precedes bounded execution in the new provider facade. It supports independently protected Linux installations only. Publisher authentication, race-resistant admission and provisioning remain open. See [SPEC-007](SPEC-007-provider-admission.md).
+
+## F-09 declarative configuration candidate
+
+Strict JSON parser and interchange schema are introduced for caller-trusted provider declarations. No checkout discovery or merging. Authenticated owner-policy loading and precedence remain open. See [SPEC-008](SPEC-008-security-configuration.md).

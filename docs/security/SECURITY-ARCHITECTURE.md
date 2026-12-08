@@ -27,3 +27,7 @@ A separate Linux-host Security/BoundedExecutor primitive is introduced for futur
 ## Pinned provider admission candidate
 
 Future adapters can use PinnedProviderExecutor to require explicit SHA-256 admission before BoundedExecutor. No legacy runner is migrated. This is a protected-installation integrity check, not publisher authentication or atomic verification/execution. See [ADR-014](../adr/ADR-014-pinned-provider-admission.md).
+
+## Declarative configuration candidate
+
+SecurityConfiguration parses caller-supplied JSON bytes into immutable provider declarations and required references. It never loads checkout PHP, discovers files or executes tools. Trusted loading and policy evaluation remain pending. See [ADR-015](../adr/ADR-015-declarative-security-configuration.md).

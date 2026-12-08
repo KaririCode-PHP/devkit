@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Security
 
+- Add strict immutable declarative security configuration and JSON Schema for caller-trusted provider pins and execution budgets. Reject duplicate keys and unknown fields; no automatic loading, merging or CLI integration.
+
 - Add explicit pinned executable integrity admission for future Linux security providers, with no PATH fallback or implicit installation; preserve separate operational results and legacy commands. Publisher authentication and secure provisioning remain pending.
 
 - Introduce a separate Linux host bounded provider execution primitive with explicit environment, monotonic deadline, combined output budget and operational outcomes. Existing CLI execution is unchanged; provider integration and OS-level resource containment remain pending.

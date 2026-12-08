@@ -27,6 +27,7 @@ See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, eviden
 | [ADR-012](adr/ADR-012-startup-trust-boundary.md) | Explicit pre-autoload trust boundary | Proposed |
 | [ADR-013](adr/ADR-013-bounded-provider-execution.md) | Bounded provider execution | Proposed |
 | [ADR-014](adr/ADR-014-pinned-provider-admission.md) | Pinned provider admission | Proposed |
+| [ADR-015](adr/ADR-015-declarative-security-configuration.md) | Declarative security configuration | Proposed |
 
 ## Specifications
 
@@ -37,9 +38,10 @@ See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, eviden
 | [SPEC-003](spec/SPEC-003-tool-runner.md) | Tool Runner Abstraction and Process Execution | 1.2.1 |
 
 | [SPEC-004](spec/SPEC-004-documentation-inventory.md) | Documentation inventory | Existing |
-| [SPEC-005](spec/SPEC-005-security-foundation.md) | Security foundation and acceptance contracts | Draft 0.4 |
+| [SPEC-005](spec/SPEC-005-security-foundation.md) | Security foundation and acceptance contracts | Draft 0.5 |
 | [SPEC-006](spec/SPEC-006-bounded-provider-execution.md) | Bounded provider execution | Draft 0.1 |
 | [SPEC-007](spec/SPEC-007-provider-admission.md) | Pinned provider admission and provisioning protocol | Draft 0.1 |
+| [SPEC-008](spec/SPEC-008-security-configuration.md) | Declarative security configuration | Draft 0.1 |
 
 ## Security engineering
 
