@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Security
 
+- Integrate the draft trusted-host security orchestrator and digest-anchored owner document loader. Add dependency-free orchestration regression and address CI-reported type and style diagnostics. No real scanner or untrusted execution support yet.
+
 - Add coordinated vulnerability disclosure policy and a dependency-free synthetic security integration preflight to the existing CI quality job. Operational disclosure setup, actual CI and full P0 closure remain pending.
 
 - Pin CI and Code Quality actions, restrict credentials and job permissions, bound CI runs, audit resolved toolchain dependencies, and strengthen release artifact admission with candidate-produced digests and repeated gate checks. Remove obsolete release-only documentation branch cleanup. Full CI and repository-policy verification remain pending.

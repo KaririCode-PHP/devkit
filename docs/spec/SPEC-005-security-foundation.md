@@ -1,6 +1,6 @@
 # SPEC-005: Security foundation
 
-Version: draft 0.10. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
+Version: draft 0.11. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
 
 | ID | Requirement | Acceptance |
 |---|---|---|
@@ -56,3 +56,7 @@ Pin action references, limit workflow permissions, bound jobs, audit resolved lo
 ## P0.14/P0.15 disclosure and regression candidates
 
 Publish a security policy and coordinated response process; private channel availability and maintainer staffing are unconfirmed. Add a dependency-free synthetic provider integration preflight. Full P0 closure remains subject to [SPEC-013](SPEC-013-security-regression-and-disclosure.md) and the [remaining acceptance gates](../security/SECURITY-REGRESSION.md).
+
+## P0 integration candidate
+
+See [SPEC-014](SPEC-014-security-orchestration.md) and [P0 closure](../security/P0-CLOSURE.md). Owner digest admission and a trusted host adapter orchestrator connect existing primitives. Closure remains conditional on the listed gates.

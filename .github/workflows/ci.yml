@@ -30,7 +30,9 @@ jobs:
           coverage: pcov
 
       - name: Security integration preflight
-        run: php tests/security-regression.php
+        run: |
+          php tests/security-regression.php
+          php tests/security-orchestrator.php
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins

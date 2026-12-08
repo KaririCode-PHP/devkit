@@ -29,3 +29,7 @@ Local validation: PHP 8.4.24, 24/24 checks passed using byte-identical copies of
 | Regression | Full PHPUnit, PHPStan, Psalm, style, PHAR and compatibility validation |
 
 Do not mark P0 complete or publish a security-certified release on this preflight alone. Record actual results, source revision and unresolved blockers. P1 integration requires a reviewed end-to-end provider contract, not only fixture success.
+
+## Orchestrator integration
+
+Run `php tests/security-orchestrator.php` in addition to the original preflight. Local 28/28 orchestration checks plus 24/24 original checks passed; see [P0 closure](P0-CLOSURE.md). Both scripts execute before Composer in the existing CI job.

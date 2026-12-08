@@ -44,7 +44,7 @@ final readonly class StartupTrust
 
         if (['security:doctor'] === $arguments) {
             $mode = $untrusted ? 'untrusted' : 'legacy-trusted';
-            fwrite(STDOUT, sprintf(
+            fwrite(STDOUT, \sprintf(
                 "Trust mode: %s\nProject execution: not performed\nSecurity checks: not performed\n",
                 $mode,
             ));

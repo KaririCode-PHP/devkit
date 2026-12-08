@@ -34,7 +34,10 @@ final readonly class SecurityPolicyEngine
         return ['passed' => [] === $reasons, 'reasons' => $reasons];
     }
 
-    /** @param array<string, bool> $seen @param list<string> $reasons */
+    /**
+     * @param array<string, bool> $seen
+     * @param list<string> $reasons
+     */
     private function inspect(ProviderScanReport $report, SecurityConfiguration $configuration, SecurityPolicy $policy, string $scope, array &$seen, array &$reasons): void
     {
         $id = $report->provider;

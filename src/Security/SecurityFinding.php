@@ -49,7 +49,7 @@ final readonly class SecurityFinding
             throw new InvalidArgumentException('Invalid finding origin.');
         }
         $subject = $input['subject'];
-        if (! \is_string($subject) || '' === $subject || strlen($subject) > 1024) {
+        if (! \is_string($subject) || '' === $subject || \strlen($subject) > 1024) {
             throw new InvalidArgumentException('Invalid finding subject.');
         }
         if ('source' === $input['subject_kind']) {

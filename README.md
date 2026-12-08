@@ -306,7 +306,8 @@ Use English Conventional Commits and validate the exact candidate before submitt
 
 Follow the [security policy](SECURITY.md) for private vulnerability reporting
 and coordinated disclosure. Do not open a public issue containing sensitive details.
-See the [security regression and acceptance gates](docs/security/SECURITY-REGRESSION.md).
+See the [security regression and acceptance gates](docs/security/SECURITY-REGRESSION.md)
+and [P0 engineering consolidation](docs/security/P0-CLOSURE.md).
 
 ## Contributing
 

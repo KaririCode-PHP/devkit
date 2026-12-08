@@ -94,12 +94,12 @@ final readonly class BoundedExecutor
                 return [ExecutionOutcome::IoError, null];
             }
             foreach ($read as $stream) {
-                $remaining = $limit - strlen($stdout) - strlen($stderr);
-                $chunk = fread($stream, min(8192, $remaining + 1));
+                $remaining = $limit - \strlen($stdout) - \strlen($stderr);
+                $chunk = fread($stream, max(1, min(8192, $remaining + 1)));
                 if (false === $chunk) {
                     return [ExecutionOutcome::IoError, null];
                 }
-                if (strlen($chunk) > $remaining) {
+                if (\strlen($chunk) > $remaining) {
                     return [ExecutionOutcome::OutputLimit, null];
                 }
                 if ($stream === $out) {

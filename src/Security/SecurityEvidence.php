@@ -71,7 +71,7 @@ final readonly class SecurityEvidence
             'reports' => array_map(static fn (string $record): mixed => json_decode($record, true, 16, JSON_THROW_ON_ERROR), $records),
             'decision' => $decision,
         ]);
-        if (strlen($bytes) > self::MAX_BYTES) {
+        if (\strlen($bytes) > self::MAX_BYTES) {
             throw new InvalidArgumentException('Evidence byte budget exceeded.');
         }
 
@@ -85,10 +85,11 @@ final readonly class SecurityEvidence
      */
     public static function verify(string $bytes, string $expectedDigest, SecurityConfiguration $configuration, SecurityPolicy $policy, string $revision, string $sourceDigest, bool $dirty, string $runId): array
     {
-        if (strlen($bytes) > self::MAX_BYTES || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $expectedDigest)
+        if (\strlen($bytes) > self::MAX_BYTES || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $expectedDigest)
             || ! hash_equals($expectedDigest, hash('sha256', $bytes))) {
             throw new InvalidArgumentException('Evidence integrity check failed.');
         }
+
         try {
             $document = json_decode($bytes, true, 16, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
@@ -136,7 +137,14 @@ final readonly class SecurityEvidence
             if (! \is_array($finding)) {
                 throw new InvalidArgumentException('Invalid evidence finding.');
             }
-            $findings[] = SecurityFinding::fromArray($finding);
+            $fields = [];
+            foreach ($finding as $key => $value) {
+                if (! \is_string($key)) {
+                    throw new InvalidArgumentException('Invalid evidence finding key.');
+                }
+                $fields[$key] = $value;
+            }
+            $findings[] = SecurityFinding::fromArray($fields);
         }
 
         return new ProviderScanReport($record['provider'], $record['version'], $record['sha256'], $record['scope'], $status, $findings);

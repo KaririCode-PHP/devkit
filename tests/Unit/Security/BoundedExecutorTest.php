@@ -39,6 +39,7 @@ final class BoundedExecutorTest extends TestCase
     {
         $previous = getenv('KCODE_TEST_CANARY');
         putenv('KCODE_TEST_CANARY=synthetic');
+
         try {
             $result = $this->runCode('echo getenv("KCODE_TEST_CANARY") === false ? "absent" : "present";');
             $this->assertSame('absent', $result->stdout);
@@ -72,7 +73,7 @@ final class BoundedExecutorTest extends TestCase
         }
         $result = $this->runCode('echo str_repeat("a",512); fwrite(STDERR,str_repeat("b",512));');
         $this->assertSame(ExecutionOutcome::Completed, $result->outcome);
-        $this->assertSame(1024, strlen($result->stdout . $result->stderr));
+        $this->assertSame(1024, \strlen($result->stdout . $result->stderr));
     }
 
     #[Test]
