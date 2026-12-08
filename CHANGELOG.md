@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Security
 
+- Add canonical security evidence, scope derived from declared source/run context and owner policy/configuration, and independent digest verification with policy recomputation. No authentication, trusted source measurement or CLI integration yet.
+
 - Add fail-closed policy evaluation over normalized reports, required providers, declared pins, scope consistency and an explicit severity threshold. Unknown severity and incomplete reports block. No scanner or CLI integration, trusted loading or exceptions yet.
 
 - Add immutable normalized security finding metadata, structural JSON Schema, deterministic provider-scoped fingerprints and exact-record normalization; preserve conflicting observations and keep policy decisions separate. Provider adapters and evidence integration remain pending.

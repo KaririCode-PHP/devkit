@@ -1,0 +1,150 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Tests\Unit\Security;
+
+use InvalidArgumentException;
+use KaririCode\Devkit\Security\ProviderScanReport;
+use KaririCode\Devkit\Security\ScanStatus;
+use KaririCode\Devkit\Security\SecurityConfiguration;
+use KaririCode\Devkit\Security\SecurityEvidence;
+use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\SecurityPolicy;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+#[CoversClass(SecurityEvidence::class)]
+final class SecurityEvidenceTest extends TestCase
+{
+    private function configuration(int $timeout = 1000): SecurityConfiguration
+    {
+        $entry = ['id' => 'audit', 'version' => '1.0', 'sha256' => str_repeat('a', 64), 'path' => '/opt/audit', 'timeout_ms' => $timeout, 'output_bytes' => 1024];
+
+        return SecurityConfiguration::fromJson(json_encode([
+            'schema_version' => '1.0', 'required' => ['audit'], 'providers' => [$entry, array_replace($entry, ['id' => 'optional'])],
+        ], JSON_THROW_ON_ERROR));
+    }
+
+    private function policy(string $threshold = 'high'): SecurityPolicy
+    {
+        return SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => $threshold]);
+    }
+
+    private function revision(): string
+    {
+        return str_repeat('a', 40);
+    }
+
+    private function source(): string
+    {
+        return str_repeat('b', 64);
+    }
+
+    private function runId(): string
+    {
+        return str_repeat('c', 32);
+    }
+
+    private function scope(): string
+    {
+        return SecurityEvidence::scope($this->configuration(), $this->policy(), $this->revision(), $this->source(), false, $this->runId());
+    }
+
+    /** @param list<SecurityFinding> $findings */
+    private function report(string $id = 'audit', ScanStatus $status = ScanStatus::Complete, array $findings = []): ProviderScanReport
+    {
+        return new ProviderScanReport($id, '1.0', str_repeat('a', 64), $this->scope(), $status, $findings);
+    }
+
+    private function finding(string $severity): SecurityFinding
+    {
+        return SecurityFinding::fromArray([
+            'schema_version' => '1.0', 'provider' => 'audit', 'provider_version' => '1.0',
+            'provider_sha256' => str_repeat('a', 64), 'rule' => 'rule', 'category' => 'sast',
+            'subject_kind' => 'source', 'subject' => 'src/File.php', 'line' => 1, 'occurrence' => 'case-1',
+            'severity' => $severity, 'confidence' => 'low', 'cwe' => null, 'cve' => null,
+            'cvss_tenths' => null, 'cvss_vector' => null,
+        ]);
+    }
+
+    /** @param list<ProviderScanReport> $reports */
+    private function create(array $reports): string
+    {
+        return SecurityEvidence::create($this->configuration(), $this->policy(), $this->revision(), $this->source(), false, $this->runId(), $reports);
+    }
+
+    /** @return array{passed: bool, reasons: list<string>} */
+    private function verify(string $bytes, ?string $digest = null): array
+    {
+        return SecurityEvidence::verify($bytes, $digest ?? hash('sha256', $bytes), $this->configuration(), $this->policy(), $this->revision(), $this->source(), false, $this->runId());
+    }
+
+    #[Test]
+    public function canonicalEvidenceIsDeterministicAndVerifiedDecisionIsRecomputed(): void
+    {
+        $a = $this->report(findings: [$this->finding('low'), $this->finding('medium')]);
+        $b = $this->report('optional');
+        $bytes = $this->create([$a, $b]);
+        $this->assertSame($bytes, $this->create([$b, $this->report(findings: array_reverse($a->findings))]));
+        $this->assertSame(['passed' => true, 'reasons' => []], $this->verify($bytes));
+        $this->assertSame(['passed' => false, 'reasons' => ['missing:audit']], $this->verify($this->create([])));
+        $this->assertFalse($this->verify($this->create([$this->report(status: ScanStatus::Timeout)]))['passed']);
+        $this->assertFalse($this->verify($this->create([$this->report(findings: [$this->finding('high')])]))['passed']);
+        $this->assertFalse($this->verify($this->create([$a, $a]))['passed']);
+    }
+
+    #[Test]
+    public function rejectsTamperingAndNoncanonicalBytesEvenWithNewDigest(): void
+    {
+        $bytes = $this->create([$this->report()]);
+        $this->assertRejected(fn () => $this->verify($bytes . ' ', hash('sha256', $bytes)));
+        foreach ([
+            $bytes . ' ', '{', 'null', str_replace('"dirty":false', '"dirty":false,"dirty":false', $bytes),
+            str_replace('"passed":true', '"passed":false', $bytes),
+            str_replace('"dirty":false', '"dirty":true', $bytes),
+            str_replace('"status":"complete"', '"status":"bad"', $bytes),
+        ] as $changed) {
+            $this->assertRejected(fn () => $this->verify($changed));
+        }
+    }
+
+    #[Test]
+    public function expectedContextPreventsReuseUnderDifferentRevisionPolicyOrRun(): void
+    {
+        $bytes = $this->create([$this->report()]);
+        $digest = hash('sha256', $bytes);
+        foreach ([
+            [$this->configuration(2000), $this->policy(), $this->revision(), $this->source(), false, $this->runId()],
+            [$this->configuration(), $this->policy('critical'), $this->revision(), $this->source(), false, $this->runId()],
+            [$this->configuration(), $this->policy(), str_repeat('d', 40), $this->source(), false, $this->runId()],
+            [$this->configuration(), $this->policy(), $this->revision(), str_repeat('d', 64), false, $this->runId()],
+            [$this->configuration(), $this->policy(), $this->revision(), $this->source(), true, $this->runId()],
+            [$this->configuration(), $this->policy(), $this->revision(), $this->source(), false, str_repeat('d', 32)],
+        ] as $context) {
+            $this->assertRejected(fn () => SecurityEvidence::verify($bytes, $digest, ...$context));
+        }
+    }
+
+    #[Test]
+    public function rejectsOversizedEvidenceAndFindingCounts(): void
+    {
+        $this->assertRejected(fn () => $this->verify(str_repeat(' ', 8_388_609)));
+        $this->assertRejected(fn () => $this->create(array_fill(0, 65, $this->report())));
+        $this->assertRejected(fn () => $this->create([
+            $this->report(findings: array_fill(0, 10_000, $this->finding('low'))),
+            $this->report(findings: [$this->finding('low')]),
+        ]));
+    }
+
+    private function assertRejected(callable $operation): void
+    {
+        try {
+            $operation();
+            $this->fail('Invalid evidence was admitted.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertNotSame('', $exception->getMessage());
+        }
+    }
+}

@@ -1,6 +1,6 @@
 # SPEC-005: Security foundation
 
-Version: draft 0.7. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
+Version: draft 0.8. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
 
 | ID | Requirement | Acceptance |
 |---|---|---|
@@ -44,3 +44,7 @@ SecurityFinding and FindingSet implement immutable metadata, deterministic ident
 ## F-06 policy evaluation candidate
 
 A pure policy evaluator now blocks missing required reports, non-complete status, unknown severity and mismatched scope or declared pin. Trusted adapter mapping and evidence-bound scope, exceptions and CLI integration remain open. See [SPEC-010](SPEC-010-security-policy-engine.md).
+
+## F-12 evidence integrity candidate
+
+SecurityEvidence generates a scope from caller-supplied revision/source/run context and normalized configuration and policy digests. Verification requires independently expected digest and context, reconstructs validated reports and recomputes the decision. Trusted measurement, authentication, replay prevention, richer provenance and CLI remain open. See [SPEC-011](SPEC-011-security-evidence.md).

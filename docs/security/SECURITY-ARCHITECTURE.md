@@ -39,3 +39,7 @@ SecurityFinding separates provider metadata and classification from operational 
 ## Policy evaluation candidate
 
 SecurityPolicyEngine consumes trusted adapter reports and owner configuration, evaluates completeness, declared pin and scope consistency and a severity threshold. Sorted reasons are distinct from execution outcomes. No CLI integration or evidence authentication is claimed. See [ADR-017](../adr/ADR-017-fail-closed-security-policy.md).
+
+## Evidence integrity candidate
+
+SecurityEvidence binds normalized reports and recomputed policy decisions to declared source/run context and owner policy/configuration. Its independent verification entrypoint requires expected digest and context. Authenticity and trusted source measurement are separate outstanding controls. See [ADR-018](../adr/ADR-018-security-evidence-integrity.md).

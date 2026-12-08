@@ -30,6 +30,7 @@ See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, eviden
 | [ADR-015](adr/ADR-015-declarative-security-configuration.md) | Declarative security configuration | Proposed |
 | [ADR-016](adr/ADR-016-normalized-security-findings.md) | Normalized security findings | Proposed |
 | [ADR-017](adr/ADR-017-fail-closed-security-policy.md) | Fail-closed security policy | Proposed |
+| [ADR-018](adr/ADR-018-security-evidence-integrity.md) | Canonical security evidence integrity | Proposed |
 
 ## Specifications
 
@@ -40,12 +41,13 @@ See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, eviden
 | [SPEC-003](spec/SPEC-003-tool-runner.md) | Tool Runner Abstraction and Process Execution | 1.2.1 |
 
 | [SPEC-004](spec/SPEC-004-documentation-inventory.md) | Documentation inventory | Existing |
-| [SPEC-005](spec/SPEC-005-security-foundation.md) | Security foundation and acceptance contracts | Draft 0.7 |
+| [SPEC-005](spec/SPEC-005-security-foundation.md) | Security foundation and acceptance contracts | Draft 0.8 |
 | [SPEC-006](spec/SPEC-006-bounded-provider-execution.md) | Bounded provider execution | Draft 0.1 |
 | [SPEC-007](spec/SPEC-007-provider-admission.md) | Pinned provider admission and provisioning protocol | Draft 0.1 |
 | [SPEC-008](spec/SPEC-008-security-configuration.md) | Declarative security configuration | Draft 0.1 |
 | [SPEC-009](spec/SPEC-009-security-finding.md) | Normalized security finding | Draft 0.1 |
 | [SPEC-010](spec/SPEC-010-security-policy-engine.md) | Security policy engine | Draft 0.1 |
+| [SPEC-011](spec/SPEC-011-security-evidence.md) | Canonical security evidence | Draft 0.1 |
 
 ## Security engineering
 
