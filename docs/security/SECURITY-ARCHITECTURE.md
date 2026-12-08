@@ -31,3 +31,7 @@ Future adapters can use PinnedProviderExecutor to require explicit SHA-256 admis
 ## Declarative configuration candidate
 
 SecurityConfiguration parses caller-supplied JSON bytes into immutable provider declarations and required references. It never loads checkout PHP, discovers files or executes tools. Trusted loading and policy evaluation remain pending. See [ADR-015](../adr/ADR-015-declarative-security-configuration.md).
+
+## Normalized finding candidate
+
+SecurityFinding separates provider metadata and classification from operational results and policy decisions; FindingSet removes identical canonical records only. No cross-provider correlation or proof of provenance. See [ADR-016](../adr/ADR-016-normalized-security-findings.md).

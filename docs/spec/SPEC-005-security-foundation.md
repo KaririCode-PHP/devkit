@@ -1,6 +1,6 @@
 # SPEC-005: Security foundation
 
-Version: draft 0.5. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
+Version: draft 0.6. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
 
 | ID | Requirement | Acceptance |
 |---|---|---|
@@ -36,3 +36,7 @@ An explicit digest verification gate precedes bounded execution in the new provi
 ## F-09 declarative configuration candidate
 
 Strict JSON parser and interchange schema are introduced for caller-trusted provider declarations. No checkout discovery or merging. Authenticated owner-policy loading and precedence remain open. See [SPEC-008](SPEC-008-security-configuration.md).
+
+## F-10 normalized finding candidate
+
+SecurityFinding and FindingSet implement immutable metadata, deterministic identity and conservative record normalization. Provider adapters, run context, evidence contracts, semantic classification and policy evaluation remain open. See [SPEC-009](SPEC-009-security-finding.md).
