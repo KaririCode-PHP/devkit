@@ -307,7 +307,9 @@ Use English Conventional Commits and validate the exact candidate before submitt
 Follow the [security policy](SECURITY.md) for private vulnerability reporting
 and coordinated disclosure. Do not open a public issue containing sensitive details.
 See the [security regression and acceptance gates](docs/security/SECURITY-REGRESSION.md)
-and [P0 engineering consolidation](docs/security/P0-CLOSURE.md).
+and [P0 essential foundation](docs/security/P0-CLOSURE.md).
+The new security foundation is a trusted-host API; real scanner integrations
+are the P1 priority. It is not a sandbox or an independent trust service.
 
 ## Contributing
 

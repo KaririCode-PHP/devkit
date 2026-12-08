@@ -28,17 +28,11 @@ jobs:
         with:
           php-version: '8.4'
           coverage: pcov
-          extensions: sodium
 
       - name: Security integration preflight
         run: |
           php tests/security-regression.php
           php tests/security-orchestrator.php
-          php tests/security-closure.php
-          php tests/security-authorization.php
-          php tests/security-isolation.php
-          php tests/security-git-snapshot.php
-          php tests/security-publisher.php
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins

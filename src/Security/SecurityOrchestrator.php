@@ -50,21 +50,6 @@ final readonly class SecurityOrchestrator
         return ['run_id' => $runId, 'evidence' => $bytes, 'sha256' => $digest, 'decision' => $decision];
     }
 
-    /**
-     * Run only on a protected exported source tree matching an independently trusted digest.
-     * @param list<SecurityProviderAdapter> $adapters
-     * @return array{run_id: string, evidence: string, sha256: string, decision: array{passed: bool, reasons: list<string>}}
-     */
-    public function runMeasured(SecurityConfiguration $configuration, SecurityPolicy $policy, string $directory, string $revision, string $expectedSourceDigest, bool $dirty, array $adapters): array
-    {
-        $measurement = new ProtectedSourceMeasurement();
-        $measurement->assertMatches($directory, $expectedSourceDigest);
-        $result = $this->run($configuration, $policy, $directory, $revision, $expectedSourceDigest, $dirty, $adapters);
-        $measurement->assertMatches($directory, $expectedSourceDigest);
-
-        return $result;
-    }
-
     /** @param array{version: string, path: string, sha256: string, timeout_ms: int, output_bytes: int} $pin */
     private function scan(string $id, array $pin, string $scope, string $directory, SecurityProviderAdapter $adapter): ProviderScanReport
     {
@@ -82,7 +67,7 @@ final readonly class SecurityOrchestrator
                 }
             }
             $result = $this->executor->execute($pin['path'], $pin['sha256'], $arguments, $directory, [], $pin['timeout_ms'], $pin['output_bytes']);
-            if ($result instanceof ExecutableAdmission || ExecutionOutcome::IsolationUnavailable === $result->outcome) {
+            if ($result instanceof ExecutableAdmission) {
                 $status = ScanStatus::Unavailable;
             } elseif (ExecutionOutcome::Timeout === $result->outcome) {
                 $status = ScanStatus::Timeout;

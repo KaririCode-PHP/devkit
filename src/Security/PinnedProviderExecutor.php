@@ -9,7 +9,7 @@ final readonly class PinnedProviderExecutor
 {
     public function __construct(
         private ExecutableVerifier $verifier = new ExecutableVerifier(),
-        private ProviderProcessExecutor $executor = new BoundedExecutor(),
+        private BoundedExecutor $executor = new BoundedExecutor(),
     ) {
     }
 

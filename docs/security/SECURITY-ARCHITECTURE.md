@@ -30,7 +30,7 @@ Future adapters can use PinnedProviderExecutor to require explicit SHA-256 admis
 
 ## Declarative configuration candidate
 
-SecurityConfiguration parses caller-supplied JSON bytes into immutable provider declarations and required references. It never loads checkout PHP, discovers files or executes tools. Trusted loading and policy evaluation remain pending. See [ADR-015](../adr/ADR-015-declarative-security-configuration.md).
+SecurityConfiguration parses caller-supplied JSON bytes into immutable provider declarations and required references. It never loads checkout PHP, discovers files or executes tools. TrustedPolicyLoader and SecurityPolicyEngine are available through the trusted-host orchestration API. See [ADR-015](../adr/ADR-015-declarative-security-configuration.md).
 
 ## Normalized finding candidate
 
@@ -42,4 +42,8 @@ SecurityPolicyEngine consumes trusted adapter reports and owner configuration, e
 
 ## Evidence integrity candidate
 
-SecurityEvidence binds normalized reports and recomputed policy decisions to declared source/run context and owner policy/configuration. Its independent verification entrypoint requires expected digest and context. Authenticity and trusted source measurement are separate outstanding controls. See [ADR-018](../adr/ADR-018-security-evidence-integrity.md).
+SecurityEvidence binds normalized reports and recomputed policy decisions to declared source/run context and owner policy/configuration. Its independent verification entrypoint requires expected digest and context. Authenticity and independent source measurement are outside the essential P0; callers supply trusted context and digests. See [ADR-018](../adr/ADR-018-security-evidence-integrity.md).
+
+## Essential foundation boundary
+
+The maintained path is trusted startup refusal, explicit owner configuration, pinned bounded execution with cancellation, normalized findings, fail-closed policy and canonical evidence. See [P0 closure](P0-CLOSURE.md). Keep the direct execution contract and integrate real scanners in P1; rely on established external isolation and upstream supply-chain verification when justified. No custom crypto trust infrastructure, cgroup backend or Git reconstruction engine is included.

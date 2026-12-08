@@ -10,15 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Security
 
-- Add explicit publisher-authenticated offline provisioning with domain-separated Ed25519 assertions over owner-approved artifact identity, version and architecture. Trusted publisher bindings are supplied independently; existing low-level APIs remain compatible.
-
-- Verify protected exported snapshots against raw SHA-1 or SHA-256 Git commit objects without invoking Git in production. Add Git-bound authorized execution and independent acceptance; protected acquisition and commit signer authentication remain caller obligations.
-
-- Add opt-in cgroup v2 resource-containment backend with explicit quota setup, cleanup and fail-closed admission; add cooperative cancellation and injection through the security orchestration pipeline. Positive kernel validation requires delegated infrastructure and is pending. No sandbox or signed isolation-mode guarantee.
-
-- Add owner-signed authorization binding approved source, policy, tool configuration and delegated evidence key, and integrate measured execution, signed evidence acceptance and local replay protection. Retain protected-host trust prerequisites; no Git or publisher attestation claim.
-
-- Add protected exported-source measurement and measured orchestration, explicit offline pinned executable installation, Ed25519 detached evidence signatures (optional ext-sodium) and local replay markers. Add a 30-check dependency-free closure preflight to existing CI. These APIs require independently protected host storage and trusted anchors; no sandbox or automatic publisher authentication.
+- Retain the essential trusted-host security foundation and add cooperative direct-child cancellation with four integration checks. Exclude unmerged experimental crypto, Git reconstruction, tool-store and cgroup infrastructure; prioritize real scanner adapters. No new dependencies or workflows.
 
 - Integrate the draft trusted-host security orchestrator and digest-anchored owner document loader. Add dependency-free orchestration regression and address CI-reported type and style diagnostics. No real scanner or untrusted execution support yet.
 

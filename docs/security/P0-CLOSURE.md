@@ -1,52 +1,34 @@
-# P0 engineering consolidation
+# P0 engineering closure — essential security foundation
 
-Status: integrated candidate, NOT accepted for merge or release solely on this evidence.
+Decision: the maintainer explicitly requested a narrower P0 and removal of unnecessary infrastructure. The accepted product boundary is a reusable, trusted-host foundation for scanner integrations, not a sandbox, key-management system, artifact distribution service or security certification. This supersedes the earlier expanded P0 closure plan. Acceptance of the revised scope requires green CI and Code Quality on the closing PR revision; no prior green run substitutes for this.
 
-Local PHP 8.4.24: existing preflight 24/24 and new orchestration preflight 28/28 passed in the same local source fixture. Production changes include explicit trusted adapter boundary and digest-anchored owner document loading. The orchestrator uses the production admission, execution, policy and evidence classes. Synthetic adapter only; no real scanner integration.
+## Retained scope and exit evidence
 
-Previous PR head 45d81c62bc5cc0e48a352b925cbe5f0c99c35975: GitHub CI run 48041815802 and Code Quality run 48041815895 failed. Security integration preflight, project dependency validation and Composer audits passed. CS Fixer identified six files; PHPStan identified four diagnostics (read length, mixed key decoding, finding key type, iterable docblock). PHPUnit and PHAR were skipped after style failure. This consolidation addresses the reported diagnostics without suppressing checks. New exact-revision CI results are required before acceptance.
-
-| Gate | Status |
+| Work package | Essential P0 deliverable |
 |---|---|
-| P0.1–2 threat/architecture | Documented; review pending |
-| P0.3–4 startup trust | Refusal candidate; full source/PHAR compatibility pending |
-| P0.5–6 process/resource controls | Linux direct-child bounded primitive; descendants, cancellation, OS quotas open |
-| P0.7–8 toolchain | Pin integrity candidate; publisher authentication, protected installation, race resistance and provisioning open |
-| P0.9 configuration | Anchored loader API; authenticated anchor distribution and schema parity open |
-| P0.10–11 findings/policy | Integrated pure contracts; real provider mappings, applicability and exceptions open |
-| P0.12 evidence | Orchestrated scope and canonical verification; trusted source measurement, signature and replay protection open |
-| P0.13 CI | Hardened workflows; actual final CI, branch protection and release handoff open |
-| P0.14 disclosure | Written policy; private channel and staffing unconfirmed |
-| P0.15 regression | 52 local integrated checks across two scripts; full suite, analysis and PHAR pending |
+| P0.1–2 | Threat model, architecture, contracts, and documented boundaries |
+| P0.3–4 | Early explicit untrusted-mode refusal before project autoload/configuration; diagnostic-only doctor; legacy trusted mode preserved |
+| P0.5–6 | Trusted Linux direct-child execution, explicit environment, timeout, combined output budget, cooperative cancellation; non-complete results discard output |
+| P0.7–8 | Independently supplied executable pin and protected installation prerequisite; no automatic download, substitute or provisioning in the new provider path |
+| P0.9 | Strict declarative configuration and policy with independent digest anchors; no untrusted override |
+| P0.10–11 | Normalized findings, conservative deduplication, required-provider fail-closed policy and reasons |
+| P0.12 | Canonical evidence bound to caller-supplied context, integrity verification and decision recomputation; no authenticity or independent source measurement claim |
+| P0.13 | Existing pinned CI/release actions, minimum permissions, audits and artifact digest gates |
+| P0.14 | Written responsible disclosure guidance; operational channel/staffing verification is a maintainer task |
+| P0.15 | Synthetic integration preflights plus full CI, PHPStan, Psalm, style, PHPUnit and PHAR gates on the closing revision |
 
-Do not silently reduce the acceptance criteria to close the milestone. P1 may implement real adapters on this draft API, but no production-ready security claim is supported. No merge or release until maintainers review the remaining gates.
+## Removed from the unmerged follow-up
 
-## Consolidation regression evidence
+The expanded PR #33 experiments are intentionally excluded from the maintained tree: custom Git object reconstruction, source tree hashing, local tool publication, owner and publisher signature protocols, custom signing and replay marker APIs, cgroup backend, executor interface introduced only for that backend, and their tests and specifications (SPEC-015 through SPEC-019). The prior commits remain available in the PR history; they are not shipped or required. No functionality already merged through PR #32 is removed. Keep the minimal direct-child cancellation improvement and four regression checks. No Sodium, cgroup, Docker or Git subprocess dependency is added by this change.
 
-The da05bce revision passed the dependency-free preflights and PHPStan in GitHub Actions (runs 48043586422 / 48043586499). Psalm reported two additional diagnostics; style reported two files. The follow-up changes address the reported redundant cast, non-empty pattern type and exact style diff. No gate was suppressed. In the local PHP 8.4.24 fixture the previous isolated suites and both preflights were rerun against the integrated sources: 12 bounded execution + 14 executable pin + 41 configuration + 43 findings + 65 policy + 51 evidence + 24 integration + 28 orchestration = 278 checks. This is not the repository-wide PHPUnit suite. Both preflights passed again after the follow-up corrections. Final exact-revision CI must still be inspected.
+## Verification
 
-## Follow-up after PR #32 merge
+The merged PR #32 head 41cdfc114886eea6ee8783dddc8e396935eb8fa1 passed [CI](https://github.com/KaririCode-PHP/devkit/actions/runs/48043812773) and [Code Quality](https://github.com/KaririCode-PHP/devkit/actions/runs/48043812821), including PHPUnit and PHAR. The removed experimental head 81c6d1f also passed its own CI; that is historical, not evidence of the reduced revision.
 
-PR #32 was merged; head 41cdfc114886eea6ee8783dddc8e396935eb8fa1 passed CI run 48043812773 and Code Quality run 48043812821, including the full PHPUnit and PHAR smoke gates for that revision. Main at follow-up start: 8fda9ef2b1b8da1499c775135675e409baa63692. This is historical evidence, not proof of the new revision.
+On PHP 8.4.24, local reduced-tree lint and both preflights passed: 24 foundation + 32 orchestration checks = 56. The new checks cover cancellation before spawn, cancellation during a running child, discarded output and required-provider failure. These are local integration checks, not the full PHPUnit suite. The existing CI runs the same two scripts before dependency installation; no additional workflow or lowered gate. Review the exact closing revision in [PR #33](https://github.com/KaririCode-PHP/devkit/pull/33) before merge. No release is implied.
 
-Follow-up implements measured protected source runs, explicit offline tool installation, Ed25519 detached signatures and local exclusive replay markers. See SPEC-015 for exact limitations. Three preflights executed locally with PHP 8.4.24: 24 + 28 + 30 = 82 checks passed. Full new-revision gates must pass. Remaining: process-tree isolation/cancellation/OS quotas, independently trusted Git identity and immutable snapshot, publisher/dependency authentication, key and anchor lifecycle, durable/distributed replay, real scanner/CLI integration, repository protections, private disclosure channel and host/Docker compatibility. The milestone remains open; the protected-host subset is not a general sandbox or security certification.
+## Next work and explicit exclusions
 
-PR #33 initial head 06e7f924 passed the new preflight, dependency validation, Composer audit and Psalm. PHPStan reported two diagnostics (decoded signature type and repeated filesystem measurement incorrectly inferred pure); style reported one test file. Follow-up adds a nonempty signature guard, declares the filesystem measurement impure for static analysis, and applies the exact style diff. All three local preflights passed again (82 checks). No gate suppressed. New head CI remains to be verified.
+P1 begins with Composer Audit integration, then toolchain lock, OSV, Psalm taint, Semgrep and Gitleaks, using existing mature tools and their documented output protocols. Deliver usable adapters, actionable findings and reporting before expanding infrastructure. P1 owns scanner-specific parsing, safe disclosure, schema parity, exceptions, real-provider regression and CLI integration. P2 owns supply-chain verification using upstream-standard mechanisms (e.g. Sigstore/SLSA when applicable); never invent a key lifecycle, signature format or installer without demonstrated need. Host isolation belongs to externally managed CI/containers/OS and advanced authorized testing (P3); not a requirement for P0. Operational repository protection and private disclosure channel availability remain maintainer responsibilities. Untrusted project execution, hostile-process containment, CPU/memory quotas, authenticated publisher identity, independent source measurement, and race-resistant admission are unsupported in this P0. Do not present them as implemented or turn absence of findings into a security certification.
 
-## Owner authorization and authenticated acceptance
-
-PR #33 head c585834 passed style and Psalm; PHPStan still rejected the repeated measurement condition. Replace both conditions with explicit assertMatches calls, retaining two fresh measurements. Introduce OwnerAuthorization and AuthorizedSecurityRun with separate owner and executor keys and protected single-consumption acceptance. Four local preflights passed: 24 + 28 + 30 + 18 = 100 checks (PHP 8.4.24, ext-sodium). New exact-revision CI remains pending. This narrows the authenticated-anchor gap; independent Git attestation, publisher trust, key lifecycle, process isolation, real provider/CLI integration and repository/disclosure setup remain open. See SPEC-016.
-
-## Process containment and resource controls candidate
-
-PR #33 head 0a673ee failed style in two authorization files; the exact reported formatting changes are included here. CgroupV2Executor and CgroupLimits add an explicit opt-in backend for a protected delegated Linux host; direct-child cancellation is added and the orchestrator rejects unavailable isolation. All five preflights passed locally, 114 checks (PHP 8.4.24). The five positive kernel checks were skipped: cgroup mount read-only, no delegated subtree. Full CI and real kernel acceptance remain pending. No sandbox, authenticated isolation selection, hostile-process containment or OS quota enforcement claim yet. See SPEC-017.
-
-PR #33 head 7ca910b passed the preflight, dependency validation, Composer security audit and PHPStan in GitHub Actions. Psalm reported two missing Override attributes and style reported a blank line. Follow-up applies those exact changes. All five local preflights rerun successfully (114 checks; five positive kernel checks still skipped). No gates suppressed. Final revision CI remains to be inspected.
-
-## Git snapshot identity
-
-PR #33 head 2d2ea9b passed CI run 48047353222 and Code Quality run 48047353213. This is historical evidence, not final validation of the new code or positive kernel containment. GitSnapshotVerifier reconstructs SHA-1/SHA-256 Git trees of a protected export from file bytes; executeGitSnapshot and acceptGitSnapshot connect the independent commit/tree check to owner authorization and signed evidence. 26 additional checks against actual Git fixture repositories; six local preflights passed 140 checks in PHP 8.4.24 / Git 2.47.3. Five positive cgroup checks skipped. New CI pending. Protected export acquisition, commit signer trust, SHA-1 limitations, backend attestation, publisher authentication and key lifecycle remain open. See SPEC-018.
-
-## Publisher-authenticated provisioning
-
-PR #33 head 0204471 passed CI run 48048640517 and Code Quality run 48048640540. This is historical evidence, not validation of the new revision. PublisherManifest and PublishedToolProvisioner add explicit Ed25519 publisher assertions over the owner-approved artifact identity and platform before protected offline installation. 18 additional local checks, seven preflights totaling 158 checks in PHP 8.4.24 with ext-sodium. Five positive cgroup tests skipped. Independent publisher key binding, mandatory authenticated admission, upstream attestations and key lifecycle remain open. No real vendor keys used. See SPEC-019.
+The revised P0 is a foundation acceptance, not an assertion that all future security features have been delivered.

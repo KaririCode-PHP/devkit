@@ -8,7 +8,7 @@ use Closure;
 use InvalidArgumentException;
 
 /** Host-only execution of independently trusted providers. Not a sandbox. */
-final readonly class BoundedExecutor implements ProviderProcessExecutor
+final readonly class BoundedExecutor
 {
     /** @param (Closure(): bool)|null $cancel */
     public function __construct(private ?Closure $cancel = null)
@@ -19,7 +19,6 @@ final readonly class BoundedExecutor implements ProviderProcessExecutor
      * @param non-empty-list<string> $command Absolute executable and arguments
      * @param array<string, string> $environment Explicit child environment; never inherited
      */
-    #[\Override]
     public function execute(array $command, string $directory, array $environment, int $timeoutMs, int $outputBytes): BoundedResult
     {
         if ($timeoutMs < 1 || $timeoutMs > 300_000 || $outputBytes < 1 || $outputBytes > 16_777_216) {

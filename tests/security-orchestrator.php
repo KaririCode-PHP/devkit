@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use KaririCode\Devkit\Security\BoundedExecutor;
 use KaririCode\Devkit\Security\BoundedResult;
+use KaririCode\Devkit\Security\ExecutionOutcome;
+use KaririCode\Devkit\Security\PinnedProviderExecutor;
 use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityFinding;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
@@ -116,5 +119,27 @@ spl_autoload_register(static function (string $class): void {
     $denied = $run([$fixture('echo "[]";')], $load($configurationBytes(str_repeat('0', 64))));
     $check(in_array('incomplete:fixture:unavailable', $denied['decision']['reasons'], true), 'wrong pin blocks');
     $reject(static fn () => SecurityEvidence::verify($clean['evidence'], $clean['sha256'], $config, $policy, $revision, $source, false, str_repeat('0', 32)), 'wrong run evidence rejected');
+    $marker = sys_get_temp_dir() . '/kcode-cancel-' . bin2hex(random_bytes(16));
+    $command = [$path, '-n', '-r', 'file_put_contents($argv[1], "ran"); echo "partial"; usleep(3000000);', '--', $marker];
+    $cancelled = new BoundedExecutor(static fn (): bool => true)->execute($command, __DIR__, [], 5000, 1024);
+    $check(ExecutionOutcome::Cancelled === $cancelled->outcome && ! is_file($marker), 'pre-spawn cancellation prevents execution');
+
+    try {
+        $cancel = static function () use ($marker): bool {
+            clearstatcache(true, $marker);
+
+            return is_file($marker);
+        };
+        $active = new BoundedExecutor($cancel)->execute($command, __DIR__, [], 5000, 1024);
+        $check(ExecutionOutcome::Cancelled === $active->outcome && is_file($marker), 'in-flight cancellation stops running child');
+        $check(null === $active->exitCode && '' === $active->stdout && '' === $active->stderr, 'cancelled output discarded');
+    } finally {
+        if (is_file($marker)) {
+            unlink($marker);
+        }
+    }
+    $cancelledOrchestrator = new SecurityOrchestrator(new PinnedProviderExecutor(executor: new BoundedExecutor(static fn (): bool => true)));
+    $cancelledRun = $cancelledOrchestrator->run($config, $policy, __DIR__, $revision, $source, false, [$fixture('echo "[]";')]);
+    $check(! $cancelledRun['decision']['passed'] && in_array('incomplete:fixture:error', $cancelledRun['decision']['reasons'], true), 'cancelled required provider blocks policy');
     fwrite(STDOUT, sprintf("Security orchestrator regression: %d checks passed (%s).\n", $checks, PHP_VERSION));
 })();
