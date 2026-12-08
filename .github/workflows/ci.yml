@@ -33,9 +33,13 @@ jobs:
         run: |
           php tests/security-regression.php
           php tests/security-orchestrator.php
+          php tests/security-composer.php
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins
+
+      - name: Composer provider real-tool test
+        run: php tests/security-composer-real.php "$(realpath "$(command -v composer)")"
 
       - name: Initialize devkit
         run: php bin/kcode init
@@ -79,6 +83,8 @@ jobs:
         run: |
           php build/kcode.phar --version
           php build/kcode.phar --help
+          php build/kcode.phar --no-docker security:sca --help
+          php tests/security-composer-real.php "$(realpath "$(command -v composer)")" build/kcode.phar
           php build/kcode.phar --untrusted security:doctor
           set +e
           php build/kcode.phar --untrusted --version

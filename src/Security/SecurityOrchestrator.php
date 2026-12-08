@@ -16,9 +16,10 @@ final readonly class SecurityOrchestrator
 
     /**
      * @param list<SecurityProviderAdapter> $adapters Independently trusted adapters
+     * @param array<string, string> $environment Explicit owner-supplied environment; never inherited
      * @return array{run_id: string, evidence: string, sha256: string, decision: array{passed: bool, reasons: list<string>}}
      */
-    public function run(SecurityConfiguration $configuration, SecurityPolicy $policy, string $directory, string $revision, string $sourceDigest, bool $dirty, array $adapters): array
+    public function run(SecurityConfiguration $configuration, SecurityPolicy $policy, string $directory, string $revision, string $sourceDigest, bool $dirty, array $adapters, array $environment = []): array
     {
         if ('Linux' !== PHP_OS_FAMILY || ! str_starts_with($directory, '/') || realpath($directory) !== $directory || ! is_dir($directory)
             || ! array_is_list($adapters) || \count($adapters) > 64) {
@@ -41,7 +42,7 @@ final readonly class SecurityOrchestrator
         $reports = [];
         foreach ($registered as $id => $adapter) {
             $pin = $configuration->providers[$id];
-            $reports[] = $this->scan($id, $pin, $scope, $directory, $adapter);
+            $reports[] = $this->scan($id, $pin, $scope, $directory, $adapter, $environment);
         }
         $bytes = SecurityEvidence::create($configuration, $policy, $revision, $sourceDigest, $dirty, $runId, $reports);
         $digest = hash('sha256', $bytes);
@@ -50,8 +51,11 @@ final readonly class SecurityOrchestrator
         return ['run_id' => $runId, 'evidence' => $bytes, 'sha256' => $digest, 'decision' => $decision];
     }
 
-    /** @param array{version: string, path: string, sha256: string, timeout_ms: int, output_bytes: int} $pin */
-    private function scan(string $id, array $pin, string $scope, string $directory, SecurityProviderAdapter $adapter): ProviderScanReport
+    /**
+     * @param array{version: string, path: string, sha256: string, timeout_ms: int, output_bytes: int} $pin
+     * @param array<string, string> $environment
+     */
+    private function scan(string $id, array $pin, string $scope, string $directory, SecurityProviderAdapter $adapter, array $environment): ProviderScanReport
     {
         $status = ScanStatus::Error;
         $findings = [];
@@ -66,7 +70,7 @@ final readonly class SecurityOrchestrator
                     throw new InvalidArgumentException('Invalid adapter argument.');
                 }
             }
-            $result = $this->executor->execute($pin['path'], $pin['sha256'], $arguments, $directory, [], $pin['timeout_ms'], $pin['output_bytes']);
+            $result = $this->executor->execute($pin['path'], $pin['sha256'], $arguments, $directory, $environment, $pin['timeout_ms'], $pin['output_bytes']);
             if ($result instanceof ExecutableAdmission) {
                 $status = ScanStatus::Unavailable;
             } elseif (ExecutionOutcome::Timeout === $result->outcome) {

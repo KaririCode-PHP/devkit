@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Security
 
+- Add `kcode security:sca` (P1.1): audit `composer.lock` with a pinned Composer executable through the trusted-host security orchestrator and print canonical evidence. Advisories and abandoned packages are findings (exit 1); an unavailable tool, a tool failure, missing advisory access or an unsupported report is an incomplete audit (exit 2), never a pass. Supports stable Composer 2.8.0 and newer 2.x, with the exit status checked per release. Refuses projects that set `config.audit` or `config.policy` or that disable packagist.org. Legacy `kcode security` is unchanged.
+
 - Retain the essential trusted-host security foundation and add cooperative direct-child cancellation with four integration checks. Exclude unmerged experimental crypto, Git reconstruction, tool-store and cgroup infrastructure; prioritize real scanner adapters. No new dependencies or workflows.
 
 - Integrate the draft trusted-host security orchestrator and digest-anchored owner document loader. Add dependency-free orchestration regression and address CI-reported type and style diagnostics. No real scanner or untrusted execution support yet.

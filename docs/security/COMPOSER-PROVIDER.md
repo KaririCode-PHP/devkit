@@ -1,0 +1,141 @@
+# P1.1 — Composer security provider
+
+`kcode security:sca` audits a project's `composer.lock` with a Composer executable you have approved, and
+prints the result as canonical security evidence. It reports known advisories and abandoned packages as
+findings. It is unreleased. The legacy `kcode security` command is unchanged.
+
+## Requirements
+
+- Linux, PHP 8.4 or newer, and a trusted project: Composer reads the project's `composer.json`.
+- A stable Composer 2.x release, 2.8.0 or newer, installed as a regular file that only its owner can
+  write. Give its canonical path (no symbolic link), its version and its SHA-256. Take the digest from a
+  source you trust, such as the `composer.phar.sha256sum` file published with the release.
+- A `php` launcher in the directory of the PHP binary that runs kcode. Composer's `#!/usr/bin/env php`
+  line resolves it there.
+- A dedicated Composer home: an existing directory without `config.json`, `auth.json` or
+  `composer.json`. Composer keeps its cache in it.
+- Network access to packagist.org, or to the repositories that publish advisories for the project.
+
+DevKit does not download, install or update Composer.
+
+## Usage
+
+```bash
+kcode --no-docker security:sca \
+  --composer=/usr/local/bin/composer \
+  --composer-version=2.11.3 \
+  --composer-sha256=04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec \
+  --composer-home=/var/lib/kcode/composer-home \
+  --revision="$(git rev-parse HEAD)" \
+  --source-sha256="$(sha256sum composer.lock | cut -d' ' -f1)" \
+  --state=clean
+```
+
+Every option is required and is given once. `--revision`, `--source-sha256` and `--state` (`clean` or
+`dirty`) describe the source the evidence is bound to. DevKit records them as given and does not measure
+them. `kcode security:sca --help` lists the options.
+
+| Exit | Meaning |
+|---|---|
+| 0 | The audit completed and reported no finding. |
+| 1 | The audit completed and reported at least one advisory or abandoned package. |
+| 2 | The audit is incomplete or was refused: tool not admitted, tool failure, no advisory access, unsupported report or invalid input. |
+
+On exit 0 or 1, and on exit 2 after the tool was started or refused admission, standard output holds
+the evidence JSON: the context, one `composer-audit` report with its status and findings, and the policy
+decision with its reasons. A refusal before the run prints no evidence. Messages on standard error are
+fixed text. Composer's own output, advisory titles and links are never printed or stored.
+
+Each finding names the package, the advisory identifier (`PKSA-…`) as its rule, the CVE when Composer
+gives one, and the severity Composer reports. A severity that is missing or not one of `low`, `medium`,
+`high`, `critical` is recorded as `unknown`. An abandoned package is a finding with the rule
+`composer-abandoned` and severity `unknown`. The command blocks on every finding, whatever its severity.
+
+## What the command refuses
+
+These cases exit 2 before Composer runs, because each one can hide findings:
+
+- `composer.json` sets `config.audit` or `config.policy` (ignored advisories, ignored severities,
+  ignored abandoned packages, disabled policies).
+- `composer.json` disables packagist.org. Real Composer 2.8.12 and 2.11.3 report a known-vulnerable lock
+  as clean, with exit 0 and no warning, when no repository provides advisories.
+- The Composer home holds global configuration or credentials.
+- The Composer version is outside the supported range, or kcode runs through its container.
+
+## How the report is read
+
+Composer runs as `composer audit --locked --format=json --abandoned=fail --no-plugins --no-scripts
+--no-interaction --no-ansi` in the project root. Its environment is exactly `PATH` (the directory of the
+PHP binary), `COMPOSER_HOME` and `COMPOSER_ROOT_VERSION=1.0.0`. Nothing is inherited, so no credential,
+proxy or `COMPOSER_*` override reaches it. `COMPOSER_ROOT_VERSION` stops Composer from calling git to
+guess the root version; without it a library with no `version` field gets a warning on standard error.
+
+The report is accepted only when all of this holds:
+
+- Standard error is empty, and the JSON has `advisories` and `abandoned`.
+- `ignored-advisories`, `unreachable-repositories`, `filter` and `cooldown` are absent or empty, and
+  there is no other section.
+- Every package name, advisory identifier and CVE is well formed.
+- The exit status is the one the declared Composer version gives for that report:
+
+| Composer | Exit status |
+|---|---|
+| 2.8.0 – 2.8.3 | Number of packages with advisories plus abandoned packages, capped at 255 |
+| 2.8.4 – 2.9.x | 1 for advisories, 2 for abandoned packages, 3 for both |
+| 2.10.0 and newer | 1 for any finding |
+
+A lock with no package makes Composer print `No packages - skipping audit.` with exit 0 and no report.
+The command accepts exactly that as a complete audit with no finding. Anything else is an incomplete
+audit, never a pass: a nonzero exit alone is not read as a vulnerability, and exit 0 alone is not read
+as clean.
+
+## Limitations
+
+- The audit covers the packages in `composer.lock`. The command does not check that the lock matches
+  `composer.json`.
+- Advisory coverage is what the project's repositories publish. A package from a repository without
+  advisory data has no findings, and the command cannot tell.
+- A match on a Composer 2.10+ filter list (for example the malware list) or cooldown list is reported as
+  an incomplete audit (exit 2), not as a finding.
+- Private repositories that need credentials are not supported: no credential is passed to Composer.
+- A Composer warning fails the audit. This includes a newer PHP deprecating something an older Composer
+  uses, and a future Composer release that adds a report section.
+- The executable is checked just before it runs. The check does not authenticate its publisher and does
+  not protect against a change between the check and the run. The process is not sandboxed.
+- Composer 2.7 and older are not supported: they have no `audit --abandoned` option.
+
+## Validation
+
+```bash
+php tests/security-composer.php                                   # adapter and pinned process, stand-in tool
+php bin/kcode test --filter='ComposerAuditAdapterTest|SecurityScaCommandTest'
+php tests/security-composer-real.php /path/to/composer            # real Composer, network
+php tests/security-composer-real.php /path/to/composer build/kcode.phar
+```
+
+The real-tool test copies the [reference locks](../../tests/Fixtures/composer-audit/README.md) into
+temporary projects and runs the command against them. It checks a clean lock, advisories with and
+without a CVE, an abandoned package, both together, a lock without packages, a library without a
+version, an unreachable advisory source, a malformed lock, a project that disables packagist.org and a
+wrong executable digest.
+
+Results on 2026-12-08, PHP 8.4.21 on Linux x86-64, executables verified against the digests published
+on getcomposer.org:
+
+| Composer | Real-tool test |
+|---|---|
+| 2.8.0, 2.8.3, 2.8.4, 2.8.12 | 14 of 14 checks pass |
+| 2.9.0, 2.9.8 | 14 of 14 checks pass |
+| 2.10.0, 2.10.3 | 14 of 14 checks pass |
+| 2.11.0, 2.11.3 | 14 of 14 checks pass |
+| 2.7.9 | Refused as unsupported |
+
+The same test passes through `build/kcode.phar` (Composer 2.11.3) and inside the `php:8.4-cli` image as
+root (PHP 8.4.27, Composer 2.8.12 and 2.11.3). On the same date, all 8,114 advisories published by
+packagist.org matched the package-name, identifier, CVE and severity formats the adapter requires.
+CI runs the real-tool test with the runner's Composer in the quality job, and again through the PHAR in
+the PHAR job.
+
+References: [Composer `audit`](https://getcomposer.org/doc/03-cli.md#audit),
+[Composer 2.8.4](https://getcomposer.org/changelog/2.8.4),
+[Composer 2.10.0](https://getcomposer.org/changelog/2.10.0).

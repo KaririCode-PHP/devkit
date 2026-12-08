@@ -19,6 +19,7 @@ Global flags before a literal -- override KCODE_DOCKER, then docker.enabled. --h
 | format | Apply style and Rector |
 | security | Composer audit |
 | security:doctor (unreleased) | Pre-autoload trust-mode diagnostic; no scans or project execution |
+| security:sca (unreleased) | Lock audit with a pinned Composer executable; evidence JSON; exit 0, 1 or 2 |
 | quality | Style check, PHPStan, Psalm, PHPUnit |
 | run | Execute installed binary by name, forwarding arguments |
 | up | Start container; --build rebuilds |
@@ -105,3 +106,18 @@ Both run on the host and do not modify the existing quality pipeline.
 - `kcode docs:portal [--preview] FILE...`: deterministic version-scoped portal route and search catalog from admitted knowledge artifacts. Default requires release admission.
 
 - `kcode docs:portal:content [--preview] FILE`: verify the local source inventory and hydrate portal page payloads; JSON, host.
+
+## Pinned Composer audit (unreleased)
+
+```bash
+kcode --no-docker security:sca \
+  --composer=/usr/local/bin/composer --composer-version=2.11.3 --composer-sha256=<sha256> \
+  --composer-home=/var/lib/kcode/composer-home \
+  --revision="$(git rev-parse HEAD)" --source-sha256="$(sha256sum composer.lock | cut -d' ' -f1)" --state=clean
+```
+
+Audits `composer.lock` with a Composer executable you approved (stable 2.x, 2.8.0 or newer) and prints
+canonical evidence JSON. Every option is required. Exit 0: complete, no finding. Exit 1: complete, with
+advisories or abandoned packages. Exit 2: incomplete or refused. It runs on a trusted Linux host only and
+needs a dedicated Composer home and access to the advisory source. Legacy `kcode security` is unchanged.
+See the [Composer security provider](security/COMPOSER-PROVIDER.md) for requirements, refusals and limits.

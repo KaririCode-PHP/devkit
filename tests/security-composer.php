@@ -1,0 +1,114 @@
+<?php
+
+declare(strict_types=1);
+
+/** Dependency-free preflight of the Composer provider. Stand-in executable only; see security-composer-real.php. */
+
+use KaririCode\Devkit\Security\BoundedResult;
+use KaririCode\Devkit\Security\ComposerAuditAdapter;
+use KaririCode\Devkit\Security\ExecutionOutcome;
+use KaririCode\Devkit\Security\SecurityConfiguration;
+use KaririCode\Devkit\Security\SecurityOrchestrator;
+use KaririCode\Devkit\Security\SecurityPolicy;
+
+spl_autoload_register(static function (string $class): void {
+    $prefix = 'KaririCode\\Devkit\\Security\\';
+    if (str_starts_with($class, $prefix)) {
+        require dirname(__DIR__) . '/src/Security/' . substr($class, strlen($prefix)) . '.php';
+    }
+});
+
+(static function (): void {
+    $checks = 0;
+    $check = static function (bool $condition, string $label) use (&$checks): void {
+        if (! $condition) {
+            throw new RuntimeException('Composer regression failed: ' . $label);
+        }
+        ++$checks;
+        fwrite(STDOUT, 'PASS ' . $label . PHP_EOL);
+    };
+    $clean = '{"advisories":[],"abandoned":[]}';
+    $vulnerable = '{"advisories":{"example/package":[{"advisoryId":"PKSA-test-1234-5678","packageName":"example/package","severity":"high","cve":"CVE-2025-12345","title":"secret-canary"}]},"abandoned":[]}';
+    $abandoned = '{"advisories":[],"abandoned":{"example/package":null}}';
+    $normalize = static fn (string $version, string $json, int $code = 0, string $stderr = ''): array => new ComposerAuditAdapter($version, str_repeat('a', 64))
+        ->normalize(new BoundedResult(ExecutionOutcome::Completed, $code, $json, $stderr));
+    $rejects = static function (callable $operation): bool {
+        try {
+            $operation();
+        } catch (InvalidArgumentException|JsonException) {
+            return true;
+        }
+
+        return false;
+    };
+
+    $check([] === $normalize('2.11.3', $clean), 'clean report');
+    $finding = $normalize('2.11.3', $vulnerable, 1)[0];
+    $check('high' === $finding->toArray()['severity'] && 'example/package' === $finding->toArray()['subject'], 'advisory normalized');
+    $check(! str_contains($finding->canonicalJson(), 'secret-canary'), 'raw advisory title omitted');
+    $check('unknown' === $normalize('2.11.3', str_replace('"high"', 'null', $vulnerable), 1)[0]->toArray()['severity'], 'unknown severity preserved');
+    $check('composer-abandoned' === $normalize('2.11.3', $abandoned, 1)[0]->toArray()['rule'], 'abandoned package reported');
+    $check([] === $normalize('2.11.3', '{"advisories":{},"abandoned":{},"filter":[],"cooldown":[]}'), 'empty optional sections');
+    $check([] === $normalize('2.11.3', '', 0, "No packages - skipping audit.\n"), 'lock without packages');
+    $check(1 === count($normalize('2.8.3', $abandoned, 1)) && $rejects(static fn () => $normalize('2.8.3', $abandoned, 2)), 'package-count exit up to 2.8.3');
+    $check(1 === count($normalize('2.9.8', $abandoned, 2)) && $rejects(static fn () => $normalize('2.9.8', $abandoned, 1)), 'bitmask exit from 2.8.4');
+    $check(1 === count($normalize('2.10.0', $abandoned, 1)) && $rejects(static fn () => $normalize('2.10.0', $abandoned, 2)), 'boolean exit from 2.10.0');
+    foreach (['2.7.9', '3.0.0', '2.10.0-RC1'] as $version) {
+        $check(! ComposerAuditAdapter::supports($version) && $rejects(static fn () => new ComposerAuditAdapter($version, str_repeat('a', 64))), 'unsupported version ' . $version);
+    }
+    $invalid = [
+        'failure status without findings' => [$clean, 1, ''],
+        'findings with success status' => [$vulnerable, 0, ''],
+        'missing sections' => ['{}', 0, ''],
+        'not JSON' => ['broken', 1, ''],
+        'warning on stderr' => [$clean, 0, 'network failure'],
+        'unknown exit status' => [$clean, 4, ''],
+        'ignored advisories' => [str_replace('"abandoned":[]', '"abandoned":[],"ignored-advisories":{"example/package":[]}', $clean), 0, ''],
+        'unreachable repositories' => ['{"advisories":[],"abandoned":[],"unreachable-repositories":["x"]}', 0, ''],
+        'advisory for another package' => [str_replace('example/package","severity', 'other/package","severity', $vulnerable), 1, ''],
+        'filter match' => ['{"advisories":[],"abandoned":[],"filter":{"x":[]}}', 1, ''],
+        'numeric package name' => ['{"advisories":[],"abandoned":{"123":null}}', 1, ''],
+    ];
+    foreach ($invalid as $label => [$json, $code, $stderr]) {
+        $check($rejects(static fn () => $normalize('2.11.3', $json, $code, $stderr)), 'rejected: ' . $label);
+    }
+
+    $root = sys_get_temp_dir() . '/kcode-composer-' . bin2hex(random_bytes(16));
+    if (! mkdir($root, 0o700)) {
+        throw new RuntimeException('Cannot create fixture directory.');
+    }
+    $root = (string) realpath($root);
+    $path = $root . '/composer';
+    $policy = SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => 'info']);
+    $run = static function (string $script, ?string $pin = null, int $timeoutMs = 5000) use ($root, $path, $policy): array {
+        file_put_contents($path, "#!/bin/sh\n" . $script . "\n");
+        chmod($path, 0o700);
+        $pin ??= (string) hash_file('sha256', $path);
+        $config = SecurityConfiguration::fromJson(json_encode(['schema_version' => '1.0', 'required' => ['composer-audit'], 'providers' => [['id' => 'composer-audit', 'version' => '2.11.3', 'path' => $path, 'sha256' => $pin, 'timeout_ms' => $timeoutMs, 'output_bytes' => 4096]]], JSON_THROW_ON_ERROR));
+
+        return new SecurityOrchestrator()->run($config, $policy, $root, str_repeat('a', 40), str_repeat('b', 64), false, [new ComposerAuditAdapter('2.11.3', $pin)], ['COMPOSER_HOME' => $root]);
+    };
+    $print = static fn (string $json, int $code): string => "printf '%s' " . escapeshellarg($json) . "\nexit " . $code;
+
+    try {
+        $check(true === $run($print($clean, 0))['decision']['passed'], 'pinned process: clean passes');
+        $blocked = $run($print($vulnerable, 1));
+        $check(false === $blocked['decision']['passed'] && str_starts_with($blocked['decision']['reasons'][0], 'blocking_finding:composer-audit:'), 'pinned process: advisory blocks');
+        $check(! str_contains($blocked['evidence'], 'secret-canary'), 'pinned process: evidence omits the title');
+        $check(['incomplete:composer-audit:error'] === $run($print('broken', 1))['decision']['reasons'], 'pinned process: malformed output is incomplete');
+        $check(['incomplete:composer-audit:error'] === $run($print('', 100))['decision']['reasons'], 'pinned process: tool failure is incomplete');
+        $check(['incomplete:composer-audit:unavailable'] === $run($print($clean, 0), str_repeat('0', 64))['decision']['reasons'], 'pinned process: wrong digest is unavailable');
+        $check(['incomplete:composer-audit:timeout'] === $run('exec sleep 5', null, 200)['decision']['reasons'], 'pinned process: timeout is incomplete');
+        $pin = (string) hash_file('sha256', $path);
+        unlink($path);
+        $config = SecurityConfiguration::fromJson(json_encode(['schema_version' => '1.0', 'required' => ['composer-audit'], 'providers' => [['id' => 'composer-audit', 'version' => '2.11.3', 'path' => $path, 'sha256' => $pin, 'timeout_ms' => 5000, 'output_bytes' => 4096]]], JSON_THROW_ON_ERROR));
+        $missing = new SecurityOrchestrator()->run($config, $policy, $root, str_repeat('a', 40), str_repeat('b', 64), false, [new ComposerAuditAdapter('2.11.3', $pin)]);
+        $check(['incomplete:composer-audit:unavailable'] === $missing['decision']['reasons'], 'pinned process: missing tool is unavailable');
+    } finally {
+        if (is_file($path)) {
+            unlink($path);
+        }
+        rmdir($root);
+    }
+    fwrite(STDOUT, sprintf("Composer security preflight: %d checks passed (%s).\n", $checks, PHP_VERSION));
+})();
