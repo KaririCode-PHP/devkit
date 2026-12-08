@@ -178,6 +178,39 @@ final class SecurityEvidenceTest extends TestCase
         }
     }
 
+    #[Test]
+    public function readsTheContextAnEvidenceDocumentDeclares(): void
+    {
+        $this->assertSame(
+            ['revision' => $this->revision(), 'source_sha256' => $this->source(), 'dirty' => false, 'run_id' => $this->runId()],
+            SecurityEvidence::declaredContext($this->create([$this->report()])),
+        );
+        $sha256 = SecurityEvidence::create($this->configuration(), $this->policy(), str_repeat('d', 64), $this->source(), true, $this->runId(), []);
+        $this->assertSame([str_repeat('d', 64), true], [SecurityEvidence::declaredContext($sha256)['revision'], SecurityEvidence::declaredContext($sha256)['dirty']]);
+    }
+
+    #[Test]
+    public function doesNotReadAContextThatIsMissingOrMalformed(): void
+    {
+        $record = json_decode($this->create([$this->report()]), true, 16, JSON_THROW_ON_ERROR);
+        $this->assertIsArray($record);
+        $context = $record['context'];
+        $this->assertIsArray($context);
+        foreach ([
+            str_repeat(' ', 8_388_609), '{', 'null', '[]', '{"context":"none"}',
+            json_encode(['context' => array_diff_key($context, ['revision' => true])], JSON_THROW_ON_ERROR),
+            json_encode(['context' => ['revision' => 'HEAD'] + $context], JSON_THROW_ON_ERROR),
+            json_encode(['context' => ['revision' => str_repeat('a', 41)] + $context], JSON_THROW_ON_ERROR),
+            json_encode(['context' => ['source_sha256' => str_repeat('b', 40)] + $context], JSON_THROW_ON_ERROR),
+            json_encode(['context' => ['dirty' => 'false'] + $context], JSON_THROW_ON_ERROR),
+            json_encode(['context' => ['dirty' => 0] + $context], JSON_THROW_ON_ERROR),
+            json_encode(['context' => ['run_id' => str_repeat('c', 31)] + $context], JSON_THROW_ON_ERROR),
+            json_encode(['context' => ['run_id' => 7] + $context], JSON_THROW_ON_ERROR),
+        ] as $document) {
+            $this->assertRejected(static fn () => SecurityEvidence::declaredContext($document));
+        }
+    }
+
     private function assertRejected(callable $operation): void
     {
         try {

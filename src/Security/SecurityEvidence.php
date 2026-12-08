@@ -136,6 +136,32 @@ final readonly class SecurityEvidence
         return $reports;
     }
 
+    /**
+     * The revision and state an evidence document says it was produced for. Like reports(), this is
+     * reading, not verification.
+     * @return array{revision: string, source_sha256: string, dirty: bool, run_id: string}
+     */
+    public static function declaredContext(string $bytes): array
+    {
+        try {
+            $document = \strlen($bytes) > self::MAX_BYTES ? null : json_decode($bytes, true, 16, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            $document = null;
+        }
+        $context = \is_array($document) ? $document['context'] ?? null : null;
+        $revision = \is_array($context) ? $context['revision'] ?? null : null;
+        $source = \is_array($context) ? $context['source_sha256'] ?? null : null;
+        $dirty = \is_array($context) ? $context['dirty'] ?? null : null;
+        $run = \is_array($context) ? $context['run_id'] ?? null : null;
+        if (! \is_string($revision) || 1 !== preg_match('/\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/', $revision)
+            || ! \is_string($source) || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $source)
+            || ! \is_bool($dirty) || ! \is_string($run) || 1 !== preg_match('/\A[0-9a-f]{32}\z/', $run)) {
+            throw new InvalidArgumentException('Invalid evidence context.');
+        }
+
+        return ['revision' => $revision, 'source_sha256' => $source, 'dirty' => $dirty, 'run_id' => $run];
+    }
+
     /** @param array<array-key, mixed> $record */
     private static function restoreReport(array $record): ProviderScanReport
     {

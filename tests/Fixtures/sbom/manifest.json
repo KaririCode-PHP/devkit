@@ -1,0 +1,15 @@
+{
+    "name": "fixture/shop",
+    "description": "Reference project for the SBOM dependency graph. Hand-written: no package here exists.",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.4",
+        "ext-json": "*",
+        "fixture/http": "^2.0",
+        "fixture/log-implementation": "^1.0"
+    },
+    "require-dev": {
+        "fixture/test-kit": "^1.0"
+    }
+}
