@@ -23,3 +23,7 @@ Public compatibility: legacy kcode security remains Composer audit, secret:scan 
 ## Bounded execution candidate
 
 A separate Linux-host Security/BoundedExecutor primitive is introduced for future providers, preserving the existing ProcessExecutor. It controls child environment, deadline and captured output, not total process resources or trust. No existing CLI command is routed to it yet. See [ADR-013](../adr/ADR-013-bounded-provider-execution.md).
+
+## Pinned provider admission candidate
+
+Future adapters can use PinnedProviderExecutor to require explicit SHA-256 admission before BoundedExecutor. No legacy runner is migrated. This is a protected-installation integrity check, not publisher authentication or atomic verification/execution. See [ADR-014](../adr/ADR-014-pinned-provider-admission.md).

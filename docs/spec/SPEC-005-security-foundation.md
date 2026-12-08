@@ -1,6 +1,6 @@
 # SPEC-005: Security foundation
 
-Version: draft 0.3. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
+Version: draft 0.4. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
 
 | ID | Requirement | Acceptance |
 |---|---|---|
@@ -28,3 +28,7 @@ Before Composer autoload, the independently trusted launcher MUST read only argv
 ## F-07 bounded execution candidate
 
 The separate Linux host executor implements explicit child environment, a monotonic deadline, combined capture budget and operational outcomes for independently trusted providers. It is not integrated with existing commands. External cancellation, process-tree containment, OS memory/CPU limits and provider admission remain open. See [SPEC-006](SPEC-006-bounded-provider-execution.md).
+
+## F-08 pinned provider admission candidate
+
+An explicit digest verification gate precedes bounded execution in the new provider facade. It supports independently protected Linux installations only. Publisher authentication, race-resistant admission and provisioning remain open. See [SPEC-007](SPEC-007-provider-admission.md).
