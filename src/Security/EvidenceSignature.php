@@ -35,7 +35,7 @@ final readonly class EvidenceSignature
             throw new InvalidArgumentException('Invalid Ed25519 verification input.');
         }
         $decoded = hex2bin($signature);
-        if (false === $decoded || ! sodium_crypto_sign_verify_detached($decoded, self::DOMAIN . $bytes, $publicKey)) {
+        if (false === $decoded || '' === $decoded || ! sodium_crypto_sign_verify_detached($decoded, self::DOMAIN . $bytes, $publicKey)) {
             throw new InvalidArgumentException('Evidence signature verification failed.');
         }
     }

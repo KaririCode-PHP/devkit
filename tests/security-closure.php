@@ -18,7 +18,7 @@ use KaririCode\Devkit\Security\SecurityProviderAdapter;
 spl_autoload_register(static function (string $class): void {
     $prefix = 'KaririCode\\Devkit\\Security\\';
     if (str_starts_with($class, $prefix)) {
-        require dirname(__DIR__) . '/src/Security/' . substr($class, \strlen($prefix)) . '.php';
+        require dirname(__DIR__) . '/src/Security/' . substr($class, strlen($prefix)) . '.php';
     }
 });
 
@@ -58,7 +58,7 @@ spl_autoload_register(static function (string $class): void {
         file_put_contents($tree . '/a.php', 'alpha');
         $measurement = new ProtectedSourceMeasurement();
         $digest = $measurement->measure($tree);
-        $check(64 === \strlen($digest) && $digest === $measurement->measure($tree), 'deterministic measurement');
+        $check(64 === strlen($digest) && $digest === $measurement->measure($tree), 'deterministic measurement');
         file_put_contents($tree . '/a.php', 'bravo');
         $check($digest !== $measurement->measure($tree), 'content change detected');
         file_put_contents($tree . '/a.php', 'alpha');
@@ -126,7 +126,7 @@ spl_autoload_register(static function (string $class): void {
         $public = sodium_crypto_sign_publickey($keys);
         $signature = EvidenceSignature::sign($run['evidence'], $secret);
         EvidenceSignature::verify($run['evidence'], $signature, $public);
-        $check(128 === \strlen($signature), 'Ed25519 signature verified');
+        $check(128 === strlen($signature), 'Ed25519 signature verified');
         $check($run['decision'] === SecurityEvidence::verify($run['evidence'], $run['sha256'], $config, $policy, $revision, $digest, false, $run['run_id']), 'signed evidence independently recomputed');
         $reject(static fn () => EvidenceSignature::verify($run['evidence'] . ' ', $signature, $public), 'tampered evidence rejected');
         $otherPublic = sodium_crypto_sign_publickey(sodium_crypto_sign_keypair());
@@ -157,7 +157,7 @@ spl_autoload_register(static function (string $class): void {
         $reject(static fn () => $installer->install($store, $artifact, $artifactPin), 'destination symlink rejected');
         $check(is_link($installed), 'existing destination not overwritten');
         $check([] === glob($store . '/.stage-*'), 'staging files removed');
-        fwrite(STDOUT, \sprintf("Security closure preflight: %d checks passed (%s).\n", $checks, PHP_VERSION));
+        fwrite(STDOUT, sprintf("Security closure preflight: %d checks passed (%s).\n", $checks, PHP_VERSION));
     } finally {
         $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
         foreach ($iterator as $file) {

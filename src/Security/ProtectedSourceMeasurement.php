@@ -14,6 +14,7 @@ final readonly class ProtectedSourceMeasurement
     private const int MAX_FILE_BYTES = 16_777_216;
     private const int MAX_TOTAL_BYTES = 268_435_456;
 
+    /** @phpstan-impure */
     public function measure(string $root): string
     {
         if ('Linux' !== PHP_OS_FAMILY || '/' === $root || ! str_starts_with($root, '/') || realpath($root) !== $root || ! is_dir($root)) {
