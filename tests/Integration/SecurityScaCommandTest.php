@@ -270,6 +270,54 @@ final class SecurityScaCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function auditsTheToolchainLockAsItsOwnProvider(): void
+    {
+        mkdir($this->projectRoot . '/.kcode');
+        file_put_contents($this->projectRoot . '/.kcode/composer.json', '{"name":"kariricode/devkit-tools"}');
+        file_put_contents($this->projectRoot . '/.kcode/composer.lock', '{"packages":[],"packages-dev":[]}');
+        $this->standIn(self::VULNERABLE, 1);
+        $result = $this->sca(['scope' => 'toolchain']);
+
+        $this->assertSame(1, $result['exitCode'], $result['stderr']);
+        $evidence = $this->evidence($result['stdout']);
+        $this->assertSame('composer-audit-toolchain', $evidence['reports'][0]['provider']);
+        $this->assertSame(['composer-audit-toolchain'], array_unique(array_column($evidence['reports'][0]['findings'], 'provider')));
+        $this->assertStringEndsWith('--no-ansi --working-dir=.kcode', (string) file_get_contents($this->home . '/arguments'));
+
+        $project = $this->sca(['scope' => 'project']);
+        $this->assertSame('composer-audit', $this->evidence($project['stdout'])['reports'][0]['provider']);
+        $this->assertStringEndsWith('--no-ansi', (string) file_get_contents($this->home . '/arguments'));
+    }
+
+    #[Test]
+    public function doesNotPassAToolchainAuditWithoutTheToolchainLock(): void
+    {
+        $missing = $this->sca(['scope' => 'toolchain']);
+        $this->assertSame(2, $missing['exitCode']);
+        $this->assertStringContainsString('The toolchain lock is missing', $missing['stderr']);
+        $this->assertSame('', $missing['stdout']);
+
+        mkdir($this->projectRoot . '/.kcode');
+        file_put_contents($this->projectRoot . '/.kcode/composer.json', '{"config":{"audit":{"ignore":["PKSA-x5pn-v2gj-rt1g"]}}}');
+        file_put_contents($this->projectRoot . '/.kcode/composer.lock', '{}');
+        $hidden = $this->sca(['scope' => 'toolchain']);
+        $this->assertSame(2, $hidden['exitCode']);
+        $this->assertStringContainsString('custom audit policies are not supported', $hidden['stderr']);
+        $this->assertFileDoesNotExist($this->home . '/environment');
+        $this->assertSame(0, $this->sca()['exitCode'], 'The project scope does not depend on the toolchain manifest.');
+    }
+
+    #[Test]
+    public function rejectsAnUnknownOrRepeatedScope(): void
+    {
+        foreach ([['--scope=tools'], ['--scope='], ['--scope=project', '--scope=toolchain']] as $scope) {
+            $result = $this->kcode(['security:sca', ...$this->arguments(), ...$scope]);
+            $this->assertSame(2, $result['exitCode']);
+            $this->assertStringContainsString('Invalid arguments', $result['stderr']);
+        }
+    }
+
+    #[Test]
     public function refusesToRunThroughTheContainer(): void
     {
         $result = $this->kcode(['--docker', 'security:sca', ...$this->arguments()]);
@@ -312,7 +360,7 @@ final class SecurityScaCommandTest extends KcodeTestCase
     private function standIn(string $stdout, int $exitCode, string $stderr = ''): void
     {
         file_put_contents($this->tool, \sprintf(
-            "#!/bin/sh\nprintf '%%s|%%s|%%s|%%s|%%s\\n' \"\$PATH\" \"\$COMPOSER_HOME\" \"\$COMPOSER_ROOT_VERSION\" \"\${KCODE_TEST_CANARY-unset}\" \"\${COMPOSER_AUTH-unset}\" > \"\$COMPOSER_HOME/environment\"\nprintf '%%s' %s\nprintf '%%s' %s >&2\nexit %d\n",
+            "#!/bin/sh\nprintf '%%s|%%s|%%s|%%s|%%s\\n' \"\$PATH\" \"\$COMPOSER_HOME\" \"\$COMPOSER_ROOT_VERSION\" \"\${KCODE_TEST_CANARY-unset}\" \"\${COMPOSER_AUTH-unset}\" > \"\$COMPOSER_HOME/environment\"\nprintf '%%s' \"\$*\" > \"\$COMPOSER_HOME/arguments\"\nprintf '%%s' %s\nprintf '%%s' %s >&2\nexit %d\n",
             escapeshellarg($stdout),
             escapeshellarg($stderr),
             $exitCode,

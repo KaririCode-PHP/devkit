@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 /**
  * Real-tool test of `kcode security:sca`: runs an actual Composer executable against the reference
- * locks in tests/Fixtures/composer-audit. Needs network access to packagist.org and `composer install`
- * in this repository. The pin is computed from the given executable, for this test only.
+ * locks in tests/Fixtures/composer-audit, as the project lock and as the toolchain lock in `.kcode/`.
+ * Needs network access to packagist.org and `composer install` in this repository. The pin is
+ * computed from the given executable, for this test only.
  *
  * Usage: php tests/security-composer-real.php <composer-executable> [<kcode-launcher>]
  * The launcher defaults to bin/kcode; pass build/kcode.phar to test the PHAR.
@@ -41,24 +42,33 @@ declare(strict_types=1);
 
     /**
      * @param array<string, mixed> $manifest Keys replaced in the fixture manifest
-     * @return array{exit: int, stderr: string, reasons: list<string>, status: ?string, findings: list<array<string, mixed>>, evidence: string}
+     * @param array{fixture: string, manifest?: array<string, mixed>}|null $toolchain Fixture written as the toolchain lock in `.kcode/`
+     * @return array{exit: int, stderr: string, reasons: list<string>, provider: ?string, status: ?string, findings: list<array<string, mixed>>, evidence: string}
      */
-    $audit = static function (string $fixture, array $manifest = [], ?string $lock = null, ?string $pin = null) use ($composer, $launcher, $version, $digest, $sandbox): array {
+    $audit = static function (string $fixture, array $manifest = [], ?string $lock = null, ?string $pin = null, ?array $toolchain = null, ?string $scope = null) use ($composer, $launcher, $version, $digest, $sandbox): array {
         $project = $sandbox . '/project-' . bin2hex(random_bytes(4));
         mkdir($project, 0o700);
-        $source = __DIR__ . '/Fixtures/composer-audit/' . $fixture;
-        // Decoded as objects so an empty "require" stays an object when written back.
-        $data = json_decode((string) file_get_contents($source . '/manifest.json'), false, 16, JSON_THROW_ON_ERROR);
-        foreach ($manifest as $key => $value) {
-            $data->{$key} = $value;
+        $write = static function (string $directory, string $fixture, array $manifest, ?string $lock): void {
+            $source = __DIR__ . '/Fixtures/composer-audit/' . $fixture;
+            // Decoded as objects so an empty "require" stays an object when written back.
+            $data = json_decode((string) file_get_contents($source . '/manifest.json'), false, 16, JSON_THROW_ON_ERROR);
+            foreach ($manifest as $key => $value) {
+                $data->{$key} = $value;
+            }
+            file_put_contents($directory . '/composer.json', json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+            file_put_contents($directory . '/composer.lock', $lock ?? (string) file_get_contents($source . '/lock.json'));
+        };
+        $write($project, $fixture, $manifest, $lock);
+        if (null !== $toolchain) {
+            mkdir($project . '/.kcode', 0o700);
+            $write($project . '/.kcode', $toolchain['fixture'], $toolchain['manifest'] ?? [], null);
         }
-        file_put_contents($project . '/composer.json', json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
-        file_put_contents($project . '/composer.lock', $lock ?? (string) file_get_contents($source . '/lock.json'));
         $command = [
             PHP_BINARY, $launcher, '--no-docker', 'security:sca',
             '--composer=' . $composer, '--composer-version=' . $version, '--composer-sha256=' . ($pin ?? $digest),
             '--composer-home=' . $sandbox . '/home', '--revision=' . str_repeat('a', 40),
             '--source-sha256=' . hash_file('sha256', $project . '/composer.lock'), '--state=dirty',
+            ...(null === $scope ? [] : ['--scope=' . $scope]),
         ];
         $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $project);
         if (! is_resource($process)) {
@@ -72,6 +82,7 @@ declare(strict_types=1);
         return [
             'exit' => $exit, 'stderr' => $stderr, 'evidence' => $stdout,
             'reasons' => $evidence['decision']['reasons'] ?? [],
+            'provider' => $evidence['reports'][0]['provider'] ?? null,
             'status' => $evidence['reports'][0]['status'] ?? null,
             'findings' => $evidence['reports'][0]['findings'] ?? [],
         ];
@@ -127,6 +138,31 @@ declare(strict_types=1);
 
         $wrongPin = $audit('clean', [], null, str_repeat('0', 64));
         $check(2 === $wrongPin['exit'] && ['incomplete:composer-audit:unavailable'] === $wrongPin['reasons'], 'wrong executable digest is unavailable');
+
+        // The toolchain lock in .kcode/ is its own provider: neither lock answers for the other.
+        $tools = $audit('clean', [], null, null, ['fixture' => 'vulnerable'], 'toolchain');
+        $check(1 === $tools['exit'] && 'composer-audit-toolchain' === $tools['provider'] && 'complete' === $tools['status']
+            && $has($tools['findings'], 'erusev/parsedown', 'PKSA-x5pn-v2gj-rt1g', 'CVE-2019-10905')
+            && $has($tools['findings'], 'paragonie/random_compat', 'PKSA-cncr-q695-v65g', null), 'vulnerable toolchain lock is reported by the toolchain provider');
+        $check(['composer-audit-toolchain'] === array_values(array_unique(array_column($tools['findings'], 'provider'))), 'toolchain findings carry the toolchain provider');
+
+        $projectOnly = $audit('clean', [], null, null, ['fixture' => 'vulnerable'], 'project');
+        $check(0 === $projectOnly['exit'] && 'composer-audit' === $projectOnly['provider'] && [] === $projectOnly['findings'], 'project audit does not report the toolchain lock');
+
+        $toolsClean = $audit('vulnerable', [], null, null, ['fixture' => 'clean'], 'toolchain');
+        $check(0 === $toolsClean['exit'] && 'composer-audit-toolchain' === $toolsClean['provider'] && [] === $toolsClean['findings'], 'toolchain audit does not report the project lock');
+
+        $toolsEmpty = $audit('clean', [], null, null, ['fixture' => 'empty'], 'toolchain');
+        $check(0 === $toolsEmpty['exit'] && 'complete' === $toolsEmpty['status'] && [] === $toolsEmpty['findings'], 'toolchain lock without packages passes');
+
+        $noTools = $audit('clean', [], null, null, null, 'toolchain');
+        $check(2 === $noTools['exit'] && '' === $noTools['evidence'], 'missing toolchain lock is refused, not clean');
+
+        $hidden = $audit('clean', [], null, null, ['fixture' => 'vulnerable', 'manifest' => ['config' => ['audit' => ['ignore' => ['PKSA-x5pn-v2gj-rt1g']]]]], 'toolchain');
+        $check(2 === $hidden['exit'] && '' === $hidden['evidence'], 'toolchain manifest with an audit policy is refused');
+
+        $toolsUnreachable = $audit('clean', [], null, null, ['fixture' => 'vulnerable', 'manifest' => ['repositories' => [['type' => 'composer', 'url' => 'https://127.0.0.1:9']]]], 'toolchain');
+        $check(2 === $toolsUnreachable['exit'] && ['incomplete:composer-audit-toolchain:error'] === $toolsUnreachable['reasons'] && [] === $toolsUnreachable['findings'], 'unreachable advisory source is incomplete for the toolchain too');
     } finally {
         exec('rm -rf ' . escapeshellarg($sandbox));
     }
