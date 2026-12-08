@@ -58,6 +58,7 @@ spl_autoload_register(static function (string $class): void {
     $result = new PinnedProviderExecutor(executor: $unavailable)->execute($path, $digest, array_slice($command, 1), __DIR__, [], 1000, 1024);
     $check($result instanceof BoundedResult && ExecutionOutcome::IsolationUnavailable === $result->outcome && ! is_file($marker), 'unavailable isolation never falls back');
     $check($result instanceof BoundedResult && null === $result->exitCode && '' === $result->stdout && '' === $result->stderr, 'unavailable isolation returns no evidence');
+
     try {
         $unavailable->execute($command, __DIR__, ['TEST' => 'value'], 1000, 1024);
         $check(false, 'unexpected environment admitted');

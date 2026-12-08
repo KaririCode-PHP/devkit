@@ -30,6 +30,7 @@ final readonly class CgroupV2Executor implements ProviderProcessExecutor
      * @param non-empty-list<string> $command
      * @param array<string, string> $environment
      */
+    #[\Override]
     public function execute(array $command, string $directory, array $environment, int $timeoutMs, int $outputBytes): BoundedResult
     {
         if ([] !== $environment || ! str_starts_with($command[0], '/')) {
