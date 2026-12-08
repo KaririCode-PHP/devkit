@@ -30,6 +30,24 @@ final class QualityScriptCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function secretScanOrdersFindingsAndEscapesDiagnosticPaths(): void
+    {
+        $fixture = 'AKIA' . str_repeat('B', 16);
+        file_put_contents($this->projectRoot . '/z.env', $fixture);
+        file_put_contents($this->projectRoot . "/a\nforged.env", $fixture);
+
+        $result = $this->kcode(['secret:scan']);
+        $this->assertSame(1, $result['exitCode']);
+        $this->assertStringContainsString('a\\nforged.env:1: AWS access key id', $result['stderr']);
+        $this->assertStringNotContainsString("a\nforged.env", $result['stderr']);
+        $this->assertStringNotContainsString($fixture, $result['stderr']);
+        $this->assertLessThan(
+            strpos($result['stderr'], 'z.env:1: AWS access key id'),
+            strpos($result['stderr'], 'a\\nforged.env:1: AWS access key id'),
+        );
+    }
+
+    #[Test]
     public function sbomPreservesRuntimeScopeAndDeduplicatesTheSamePackageVersion(): void
     {
         $runtime = ['name' => 'vendor/library', 'version' => 'v1.0.0', 'license' => ['MIT']];

@@ -1,0 +1,18 @@
+# Security engineering master roadmap
+
+Status: proposed, incremental. The initial foundation slice addresses diagnostic honesty and secret-scan hardening only. All other work remains open unless accepted with revision-bound evidence. No release number assigned until compatibility review.
+
+| Phase | Work packages | Exit gate |
+|---|---|---|
+| P0 Foundation | P0.1 threat model; P0.2 architecture/spec; P0.3 trust context; P0.4 trust separation; P0.5 process control; P0.6 resource limits; P0.7 executable provenance; P0.8 safe provisioning; P0.9 declarative configuration; P0.10 findings model; P0.11 policy; P0.12 evidence schema; P0.13 CI hardening; P0.14 disclosure; P0.15 security regression | Trust-before-execution proven; required failures not green; redaction; compatibility |
+| P1 Detection | P1.1 Composer; P1.2 toolchain lock; P1.3 OSV; P1.4 Psalm taint; P1.5 Semgrep; P1.6 Gitleaks; P1.7 PHP rules; P1.8 CWE; P1.9 dedup; P1.10 baselines; P1.11 expiring exceptions; P1.12 SARIF/JSON; P1.13 incremental gates; P1.14 PHP benchmark; P1.15 quality gates | Pinned providers, labeled fixtures, operational errors differentiated, measured corpus results |
+| P2 Supply chain | P2.1 SBOM graph; P2.2 scope; P2.3 licenses; P2.4 VEX; P2.5 integrity; P2.6 evidence manifest; P2.7 signing; P2.8 identity; P2.9 provenance; P2.10 SLSA assessment; P2.11 reproducible builds; P2.12 Scorecard; P2.13 zizmor; P2.14 admission; P2.15 post-publication verification | Tamper rejection and exact revision evidence |
+| P3 Advanced | P3.1 image scan; P3.2 Dockerfile; P3.3 IaC; P3.4 ZAP; P3.5 API tests; P3.6 properties; P3.7 fuzzing; P3.8 HTTP regression; P3.9 PHP config; P3.10 auth; P3.11 framework profiles; P3.12 regressions | Authorized isolated targets; no mandatory Docker; applicable controls only |
+| P4 Research | P4.1 CFG; P4.2 DFG; P4.3 call graph; P4.4 sources/sinks/sanitizers; P4.5 intra; P4.6 interprocedural; P4.7 aliases; P4.8 path; P4.9 context; P4.10 conservative inference; P4.11 rules; P4.12 differential tests; P4.13 benchmark; P4.14 performance; P4.15 report | Experimental until reproducible comparative evidence |
+| P5 Assurance | P5.1 orchestration; P5.2 capabilities; P5.3 profiles; P5.4 performance gates; P5.5 boundaries; P5.6 control mapping; P5.7 federation; P5.8 cross-component risk; P5.9 export; P5.10 portal projection; P5.11 release evidence; P5.12 provider extensions | Independent consumer validation; coherent evidence; no unsupported certification |
+
+Proposed profiles: Fast (secrets, SCA, incremental SAST with full fallback); Standard (full SAST, taint, SBOM); Strict (supply chain and applicable infrastructure checks); Research (authorized DAST/fuzzing and benchmarks). Active checks require explicit authorization independently of profile.
+
+Proposed commands: security:doctor, security:sast, security:taint, security:sca, security:secrets, security:ci, security:container, security:config, security:fuzz, security:dast, security:baseline, security:policy, security:report, supply-chain:sbom, supply-chain:provenance, supply-chain:verify, assurance:plan, assurance:run, assurance:verify. All proposed, not available until shipped. Preserve legacy commands.
+
+For each work package: specification and threat mapping, failing fixture, implementation, positive/negative/error tests, measured performance as applicable, reviewed evidence, documentation and acceptance. Keep a single focused PR per coherent slice; do not mark gates complete solely from scanner output. Prefer local tests and one consolidated CI run. Initial targets for controlled corpus precision 95%, recall 90%; recalibrate after baseline. 100% required-control execution or explicit failure, and 100% evidence revision binding for admitted releases.

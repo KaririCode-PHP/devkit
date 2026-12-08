@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Security
+
+- Clarify legacy Composer audit failures without incorrectly asserting that vulnerabilities were detected.
+- Harden the heuristic secret scanner against regex errors and control characters in diagnostic paths; stabilize finding order and expand regression fixtures.
+- Document the proposed evidence-driven security foundation, research protocol and assurance roadmap; advanced providers and security policies are not yet implemented.
+
 ### Changed
 
 - Introduce framework-independent adoption through explicit `auto_provision`, `devkit.php`, `devkit.lock` or `.kcode/`, plus independently selectable generic and KaririCode quality profiles. Keep legacy vendor-prefix behavior temporarily for compatibility. Generic defaults no longer exclude `src/Contract` or force a PHP 8.4 migration. Review existing external-project gates or explicitly select the historical profile.

@@ -1,0 +1,7 @@
+# Security policy and evidence
+
+Draft contract. Policy is declarative JSON, schema-versioned, with unknown keys rejected. Trusted owner policy must not be weakened by an untrusted checkout. Required controls fail closed on unavailable, timeout, malformed output, inconclusive or skipped execution. Not applicable requires an explicit applicability rule and evidence.
+
+Separate provider execution outcome (completed, error, timeout, skipped, unsupported) from policy decision (pass, fail, inconclusive, not applicable). Findings retain provider, rule, severity, confidence, location, CWE/CVE/CVSS when available, stable fingerprint, remediation and provenance. Unknown severity stays unknown; do not fabricate CVSS. Deduplicate only with documented equivalence. Exceptions require owner, rationale, scope, expiry and review; never suppress operational errors. Reports must redact credential values and restrict paths and disclosure.
+
+Evidence envelope: schema, exact source revision and dirty-state indication, policy digest, tool/rule/database versions and digests, run identity, applicability, execution outcomes, normalized findings, raw-report digest, decision and limitations. Distinguish deterministic normalized content digest from run-specific timestamps. Verify all digests independently; unsigned hashes are integrity checks, not authenticity. JSON and SARIF are proposed output adapters. No policy engine or schema implementation is claimed in this slice.

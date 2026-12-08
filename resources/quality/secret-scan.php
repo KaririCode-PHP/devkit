@@ -43,14 +43,23 @@ $scan = static function (string $root) use ($patterns): array {
         }
 
         foreach ($patterns as $label => $pattern) {
-            if (preg_match_all($pattern, $text, $matches, PREG_OFFSET_CAPTURE) > 0) {
+            $count = preg_match_all($pattern, $text, $matches, PREG_OFFSET_CAPTURE);
+            if ($count === false) {
+                throw new RuntimeException('Secret pattern evaluation failed: ' . $label);
+            }
+            if ($count > 0) {
                 foreach ($matches[0] as [, $offset]) {
                     $line = substr_count($text, "\n", 0, $offset) + 1;
-                    $findings[] = sprintf('%s:%d: %s', substr($file->getPathname(), strlen($root) + 1), $line, $label);
+                    $relative = substr($file->getPathname(), strlen($root) + 1);
+                    // Never allow terminal escape sequences or forged lines in diagnostics.
+                    $safePath = addcslashes($relative, "\x00..\x1f\x7f");
+                    $findings[] = sprintf('%s:%d: %s', $safePath, $line, $label);
                 }
             }
         }
     }
+
+    sort($findings, SORT_STRING);
 
     return $findings;
 };
