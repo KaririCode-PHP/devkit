@@ -24,3 +24,5 @@ Protected foundation follow-up: [SPEC-015](../spec/SPEC-015-protected-foundation
 Owner-authorized execution and evidence acceptance candidate: [SPEC-016](../spec/SPEC-016-owner-authorized-security-run.md). Owner-signed configuration/policy/source bindings and delegated evidence signer, measured execution and single-consumption acceptance are integrated for protected hosts only.
 
 Optional Linux cgroup v2 containment and cooperative cancellation candidate: [SPEC-017](../spec/SPEC-017-cgroup-resource-containment.md). Kernel acceptance, deployment protection and signed backend selection remain open.
+
+Protected Git snapshot identity candidate: [SPEC-018](../spec/SPEC-018-git-snapshot-verification.md). SHA-1/SHA-256 commit/tree verification in the authorized run and independent acceptance; no Git signature or immutable acquisition claim.

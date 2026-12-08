@@ -34,6 +34,29 @@ final readonly class AuthorizedSecurityRun
         return [...$result, 'signature' => $signature];
     }
 
+    /**
+     * @param list<SecurityProviderAdapter> $adapters
+     * @return array{run_id: string, evidence: string, sha256: string, decision: array{passed: bool, reasons: list<string>}, signature: string}
+     */
+    public function executeGitSnapshot(OwnerAuthorization $authorization, string $directory, string $commitBytes, array $adapters, string $evidenceSecretKey): array
+    {
+        $verifier = new GitSnapshotVerifier();
+        $verifier->assertMatches($directory, $authorization->revision, $commitBytes);
+        $result = $this->execute($authorization, $directory, $adapters, $evidenceSecretKey);
+        $verifier->assertMatches($directory, $authorization->revision, $commitBytes);
+
+        return $result;
+    }
+
+    /** @return array{passed: bool, reasons: list<string>} */
+    public function acceptGitSnapshot(OwnerAuthorization $authorization, string $directory, string $commitBytes, string $bytes, string $signature, string $expectedRunId, string $replayRoot): array
+    {
+        new GitSnapshotVerifier()->assertMatches($directory, $authorization->revision, $commitBytes);
+        new ProtectedSourceMeasurement()->assertMatches($directory, $authorization->sourceDigest);
+
+        return $this->accept($authorization, $bytes, $signature, $expectedRunId, $replayRoot);
+    }
+
     /** @return array{passed: bool, reasons: list<string>} */
     public function accept(OwnerAuthorization $authorization, string $bytes, string $signature, string $expectedRunId, string $replayRoot): array
     {

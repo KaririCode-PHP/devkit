@@ -41,3 +41,5 @@ Run `php tests/security-closure.php` with Linux PHP 8.4+ and ext-sodium. 30 loca
 Run `php tests/security-authorization.php` with Linux PHP 8.4+ and ext-sodium. The 18-check preflight covers owner and executor key separation, signed inputs, signature and context verification, replay and authentic failed results. All four preflights passed locally (100 checks); full CI remains necessary.
 
 Run `php tests/security-isolation.php` for 14 baseline checks. Five additional kernel checks require an explicitly delegated, dedicated KCODE_TEST_CGROUP_ROOT; absence prints SKIP. The local read-only cgroup mount prevented positive kernel testing. The five local preflights passed 114 checks; see [SPEC-017](../spec/SPEC-017-cgroup-resource-containment.md).
+
+Run `php tests/security-git-snapshot.php` on Linux with PHP 8.4+, ext-sodium and Git at /usr/bin/git supporting SHA-256 repositories. 26 additional checks compare the verifier with real Git fixtures. Six local preflights passed 140 checks; five positive cgroup checks remain skipped without delegation. See SPEC-018.
