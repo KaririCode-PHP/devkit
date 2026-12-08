@@ -1,6 +1,6 @@
 # Security engineering master roadmap — scope controlled
 
-Status: P0 accepted in the reduced scope (merged PR #33, commit 4e01e9a1b00b8dc6a2b3db2ee89716b3fa408fe9). P1–P5 are planned, not implemented or released by this document. This roadmap supersedes the earlier expansive lists of work packages. Existing independent quality, architecture, mutation, evidence and documentation capabilities remain intact.
+Status: P0 accepted in the reduced scope (merged PR #33, commit 4e01e9a1b00b8dc6a2b3db2ee89716b3fa408fe9). P1.1 is accepted. P1.2–P1.7 are implemented and validated locally; their acceptance waits for CI on the exact revision. P2–P5 are planned. Nothing here is released; the [status table](#status) holds the evidence. This roadmap supersedes the earlier expansive lists of work packages. Existing independent quality, architecture, mutation, evidence and documentation capabilities remain intact.
 
 ## Scope-control contract
 
@@ -17,7 +17,7 @@ Status: P0 accepted in the reduced scope (merged PR #33, commit 4e01e9a1b00b8dc6
 
 Goal: useful, actionable vulnerability findings through the existing orchestrator, not new infrastructure.
 
-- [ ] **P1.1 — Composer Audit.** Reuse the existing audit runner where feasible; normalize the documented machine-readable advisory output and operational failures. Preserve legacy `kcode security`. Acceptance: real pinned tool fixture, clean/vulnerable/invalid/unavailable cases, exit-code semantics and documented usable CLI path.
+- [x] **P1.1 — Composer Audit.** Reuse the existing audit runner where feasible; normalize the documented machine-readable advisory output and operational failures. Preserve legacy `kcode security`. Acceptance: real pinned tool fixture, clean/vulnerable/invalid/unavailable cases, exit-code semantics and documented usable CLI path.
 - [ ] **P1.2 — Toolchain dependency audit.** Reuse P1.1 for the existing resolved toolchain lock; report project versus tooling scope separately. Missing required lock is not a pass. Acceptance: distinguish scopes and missing/malformed locks without a second dependency engine.
 - [ ] **P1.3 — Psalm taint.** Integrate the existing Psalm tool's taint analysis and normalize source/sink findings. Acceptance: labeled vulnerable and safe PHP examples and failed-tool cases; report unsupported flows.
 - [ ] **P1.4 — Gitleaks.** Integrate a pinned external executable, redacted metadata only, with explicit scan scope. Acceptance: synthetic secret/nonsecret fixture, no raw secret in terminal or exported reports, nonzero/error differentiation.
@@ -81,12 +81,26 @@ Exit: one practical unified workflow, two reusable profiles, one evidence/export
 
 The required items above (including any explicit applicability/no-go conditions) are the only phase exit criteria. Record exact commit, tests actually executed, current limitations and whether an optional capability was deferred. The existing PHPUnit, PHPStan, Psalm, style, PHAR, dependency and security gates stay active. Never call untested infrastructure supported or a passing scan proof of security. Scope changes require explicit maintainer approval and a roadmap edit before implementation. No release is implied by a green PR.
 
-Next: P1.1 only. See [P0 closure](P0-CLOSURE.md), [architecture](SECURITY-ARCHITECTURE.md) and [regression](SECURITY-REGRESSION.md).
+Next: acceptance of P1.2–P1.7 on the merged revision, then P2.1. See [P0 closure](P0-CLOSURE.md), [architecture](SECURITY-ARCHITECTURE.md) and [regression](SECURITY-REGRESSION.md).
 
 ## Status
 
+A checkbox is ticked only after the acceptance criteria and the existing gates pass on the exact
+revision. "Validated locally" means the listed tests passed on the working tree of the pull request;
+it is not acceptance.
+
 | ID | Status | Evidence |
 |---|---|---|
-| P1.1 | Validated locally; acceptance pending CI on the exact revision | [Composer security provider](COMPOSER-PROVIDER.md): real Composer 2.8.0–2.11.3 on PHP 8.4.21, source and PHAR, 2026-12-08 |
+| P1.1 | Accepted | PR #35, merge commit `da81ca45d69c5c1aa9a7620f720856e97764325f`. CI run 48059394672 and Code Quality run 48059394565 on the PR revision `3221c0405922509b3f23ef54570d87fa6131cb67`; CI run 48059893664 and Code Quality run 48059893726 on the merge commit; all green. Real Composer 2.8.0–2.11.3 on PHP 8.4.21, source and PHAR, 2026-12-08. Limitations: [Composer security provider](COMPOSER-PROVIDER.md#limitations). |
+| P1.2 | Validated locally; acceptance pending CI on the exact revision | `security:sca --scope=toolchain` and the `composer-audit-toolchain` provider. 22 real-tool checks with each of ten Composer releases from 2.8.0 to 2.11.3, through the PHAR and inside `php:8.4-cli`. See [Composer security provider](COMPOSER-PROVIDER.md#project-and-toolchain-scope). |
+| P1.3 | Validated locally; acceptance pending CI on the exact revision | `psalm-taint` provider. Psalm 6.0.0 and 6.21.4; labeled vulnerable, safe and unsupported flows; refusals for unreliable source. See [Unified security scan](SECURITY-SCAN.md#psalm-taint-analysis-psalm-taint). |
+| P1.4 | Validated locally; acceptance pending CI on the exact revision | `gitleaks` provider. Gitleaks 8.25.0 and 8.30.1; synthetic secrets and lookalikes; no secret in any output. See [Unified security scan](SECURITY-SCAN.md#gitleaks-gitleaks). |
+| P1.5 | Validated locally; acceptance pending CI on the exact revision | `semgrep` provider with eight shipped rules. Semgrep 1.188.0; labeled positive and negative cases. See [Unified security scan](SECURITY-SCAN.md#semgrep-semgrep). |
+| P1.6 | Validated locally; acceptance pending CI on the exact revision | `kcode security:scan`: summary, evidence JSON and SARIF 2.1.0 validated against the official schema; exit codes 0, 1 and 2; `--only`; opt-in CI example. See [Unified security scan](SECURITY-SCAN.md). |
+| P1.7 | Validated locally; acceptance pending CI on the exact revision | Labeled corpus and 35-check real-tool regression through the source launcher and the PHAR; observed precision and recall, blind spots, versions and timings in [Security regression and acceptance](SECURITY-REGRESSION.md#p13-to-p17--unified-scan-and-detection-regression). The unified scan is host-only: the DevKit container is refused. |
 
-Every other item is pending. A checkbox is ticked only after its acceptance criteria and the existing gates pass on the exact revision.
+Optional installation: Gitleaks and Semgrep are not installed by DevKit. Psalm comes with the DevKit
+toolchain and Composer with the project. P1.C1 and P1.C2 are not implemented: no trigger was recorded
+and no approval was requested.
+
+Every item not listed is pending.

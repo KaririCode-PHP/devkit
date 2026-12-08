@@ -84,6 +84,7 @@ jobs:
           php build/kcode.phar --version
           php build/kcode.phar --help
           php build/kcode.phar --no-docker security:sca --help
+          php build/kcode.phar --no-docker security:scan --help
           php tests/security-composer-real.php "$(realpath "$(command -v composer)")" build/kcode.phar
           php build/kcode.phar --untrusted security:doctor
           set +e
@@ -96,3 +97,38 @@ jobs:
           php build/kcode.phar evidence self-test
           php build/kcode.phar init
           echo "✓ PHAR smoke test passed"
+
+      - name: Install pinned security scanners
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  ${RUNNER_TEMP}/gitleaks.tar.gz" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/gitleaks"
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/gitleaks" gitleaks
+          python3 -m venv "$RUNNER_TEMP/semgrep"
+          "$RUNNER_TEMP/semgrep/bin/pip" install --disable-pip-version-check --quiet --no-deps --require-hashes --requirement tests/semgrep-pip.lock
+
+      - name: Security scan real-tool regression
+        run: |
+          tools=(
+            "--composer=$(realpath "$(command -v composer)")"
+            "--psalm=$PWD/vendor/vimeo/psalm/psalm"
+            "--gitleaks=$RUNNER_TEMP/gitleaks/gitleaks"
+            "--semgrep=$RUNNER_TEMP/semgrep/bin/semgrep"
+          )
+          mkdir "$RUNNER_TEMP/scan-report"
+          php tests/security-scan-real.php "${tools[@]}" "--report=$RUNNER_TEMP/scan-report"
+          php tests/security-scan-real.php "${tools[@]}" --kcode=build/kcode.phar
+
+      - name: Validate evidence and SARIF against their schemas
+        env:
+          SARIF_SCHEMA_SHA256: c3b4bb2d6093897483348925aaa73af03b3e3f4bd4ca38cef26dcb4212a2682e
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/sarif-schema-2.1.0.json" \
+            https://raw.githubusercontent.com/oasis-tcs/sarif-spec/a560296ca8c921f3bdb8d4a8db57ab83dae968a7/sarif-2.1/schema/sarif-schema-2.1.0.json
+          echo "${SARIF_SCHEMA_SHA256}  ${RUNNER_TEMP}/sarif-schema-2.1.0.json" | sha256sum --check --strict
+          "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py docs/schema/security-evidence-1.0.schema.json "$RUNNER_TEMP"/scan-report/*-evidence.json
+          "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py "$RUNNER_TEMP/sarif-schema-2.1.0.json" "$RUNNER_TEMP"/scan-report/*.sarif
