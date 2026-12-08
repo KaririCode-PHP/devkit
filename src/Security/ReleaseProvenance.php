@@ -1,0 +1,241 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Security;
+
+use InvalidArgumentException;
+use JsonException;
+
+/**
+ * Verification of a GitHub artifact attestation (SLSA build provenance in a Sigstore bundle) with a pinned
+ * GitHub CLI. The CLI fetches the Sigstore trust roots and verifies the signature for the artifact and the
+ * repository; this class then compares the signing certificate the CLI reports with the source the caller
+ * expects. Nothing the CLI writes is repeated: a result is a fixed reason and validated certificate fields.
+ *
+ * @phpstan-type Expected array{repository: string, revision: string, ref: string, workflow: string}
+ * @phpstan-type Attested array{revision: string|null, ref: string|null, signer: string|null, run: string|null}
+ * @phpstan-type Result array{status: string, reason: string, attested: Attested|null}
+ */
+final readonly class ReleaseProvenance
+{
+    private const string ISSUER = 'https://token.actions.githubusercontent.com';
+    private const string PREDICATE = 'https://slsa.dev/provenance/v1';
+    private const string REF = '~\Arefs/[A-Za-z0-9._/+-]{1,200}\z~';
+    private const string SIGNER = '~\Ahttps://github\.com/[A-Za-z0-9._/-]{1,300}@refs/[A-Za-z0-9._/+-]{1,200}\z~';
+    private const string RUN = '~\Ahttps://github\.com/[A-Za-z0-9._-]{1,100}/[A-Za-z0-9._-]{1,100}/actions/runs/[0-9]{1,20}/attempts/[0-9]{1,6}\z~';
+
+    /** @param int<1, 300000> $timeoutMs Time limit of each of the two runs of the CLI */
+    public function __construct(
+        private PinnedProviderExecutor $executor = new PinnedProviderExecutor(),
+        private int $timeoutMs = 120_000,
+    ) {
+    }
+
+    /**
+     * @param string $tool GitHub CLI executable, admitted by its SHA-256 before each of its two runs
+     * @param string $artifact Canonical path of the artifact
+     * @param string $artifactDigest SHA-256 the caller computed; the attestation has to name these bytes
+     * @param string $bundle Bytes of the Sigstore bundle: one JSON document, or one for each line
+     * @param Expected $expected
+     * @return Result `passed`, `failed` when the attestation does not verify or names another source, `incomplete` when the check could not be made
+     */
+    public function verify(string $tool, string $toolDigest, string $artifact, string $artifactDigest, string $bundle, array $expected): array
+    {
+        if ('Linux' !== PHP_OS_FAMILY) {
+            return self::result('incomplete', 'unsupported-platform');
+        }
+        $workspace = Workspace::create('kcode-release-', ['home']);
+        if (null === $workspace) {
+            return self::result('incomplete', 'tool-error');
+        }
+
+        try {
+            return $this->check($tool, $toolDigest, $artifact, $artifactDigest, $bundle, $expected, $workspace);
+        } finally {
+            Workspace::remove($workspace);
+        }
+    }
+
+    /**
+     * @param Expected $expected
+     * @return Result
+     */
+    private function check(string $tool, string $toolDigest, string $artifact, string $artifactDigest, string $bundle, array $expected, string $workspace): array
+    {
+        // No inherited variable: no token, no configuration, no proxy. The CLI needs none of them for these two commands.
+        $environment = [
+            'PATH' => '/usr/bin:/bin', 'HOME' => $workspace . '/home', 'GH_TELEMETRY' => 'false',
+            'GH_NO_UPDATE_NOTIFIER' => '1', 'GH_NO_EXTENSION_UPDATE_NOTIFIER' => '1', 'GH_PROMPT_DISABLED' => '1', 'NO_COLOR' => '1',
+        ];
+        $fetched = $this->run($tool, $toolDigest, ['attestation', 'trusted-root'], $workspace, $environment);
+        if (\is_string($fetched)) {
+            return self::result('incomplete', $fetched);
+        }
+        $roots = $workspace . '/trusted_root.jsonl';
+        if (0 !== $fetched->exitCode || '' === $fetched->stdout || false === @file_put_contents($roots, $fetched->stdout)) {
+            return self::result('incomplete', 'trust-roots-unavailable');
+        }
+        // The CLI reads the bundle format from the file name: one document is `.json`, one for each line is `.jsonl`.
+        $copy = $workspace . (json_validate($bundle) ? '/bundle.json' : '/bundle.jsonl');
+        if (false === @file_put_contents($copy, $bundle)) {
+            return self::result('incomplete', 'tool-error');
+        }
+        // With the trust roots in a file this run reads local files only: when it fails, the attestation did not verify.
+        $verified = $this->run($tool, $toolDigest, [
+            'attestation', 'verify', $artifact, '--repo', $expected['repository'], '--bundle', $copy,
+            '--custom-trusted-root', $roots, '--deny-self-hosted-runners', '--format', 'json',
+        ], $workspace, $environment);
+        if (\is_string($verified)) {
+            return self::result('incomplete', $verified);
+        }
+        if (1 === $verified->exitCode) {
+            return self::result('failed', 'not-verified');
+        }
+        if (0 !== $verified->exitCode) {
+            return self::result('incomplete', 'tool-error');
+        }
+
+        try {
+            $attestations = self::attestations($verified->stdout);
+        } catch (InvalidArgumentException) {
+            return self::result('incomplete', 'unsupported-output');
+        }
+        $mismatch = null;
+        foreach ($attestations as $attestation) {
+            $reason = self::mismatch($attestation, $artifactDigest, $expected);
+            if (null === $reason) {
+                return self::result('passed', 'verified', self::attested($attestation['certificate']));
+            }
+            $mismatch ??= self::result('failed', $reason, self::attested($attestation['certificate']));
+        }
+
+        return $mismatch;
+    }
+
+    /**
+     * @param list<string> $arguments
+     * @param array<string, string> $environment
+     * @return BoundedResult|string A completed run, or the fixed reason there is none
+     */
+    private function run(string $tool, string $digest, array $arguments, string $workspace, array $environment): BoundedResult|string
+    {
+        $result = $this->executor->execute($tool, $digest, $arguments, $workspace, $environment, $this->timeoutMs, 4_194_304);
+        if ($result instanceof ExecutableAdmission) {
+            return 'tool-not-admitted';
+        }
+        if (ExecutionOutcome::Timeout === $result->outcome) {
+            return 'tool-timeout';
+        }
+
+        return ExecutionOutcome::Completed === $result->outcome ? $result : 'tool-error';
+    }
+
+    /**
+     * The verified attestations of `gh attestation verify --format json`: the fields of the signing
+     * certificate, and the predicate type and SHA-256 subjects of the statement.
+     * @return non-empty-list<array{certificate: array<string, string>, predicate: string, subjects: list<string>}>
+     */
+    private static function attestations(string $output): array
+    {
+        try {
+            $entries = json_decode($output, true, 64, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            throw new InvalidArgumentException('Invalid verification output.');
+        }
+        if (! \is_array($entries) || ! array_is_list($entries) || [] === $entries || \count($entries) > 64) {
+            throw new InvalidArgumentException('Invalid verification output.');
+        }
+        $attestations = [];
+        foreach ($entries as $entry) {
+            $result = \is_array($entry) ? $entry['verificationResult'] ?? null : null;
+            $signature = \is_array($result) ? $result['signature'] ?? null : null;
+            $certificate = \is_array($signature) ? $signature['certificate'] ?? null : null;
+            $statement = \is_array($result) ? $result['statement'] ?? null : null;
+            $predicate = \is_array($statement) ? $statement['predicateType'] ?? null : null;
+            $subjects = \is_array($statement) ? $statement['subject'] ?? null : null;
+            if (! \is_array($certificate) || ! \is_string($predicate) || ! \is_array($subjects) || \count($subjects) > 4096) {
+                throw new InvalidArgumentException('Invalid verified attestation.');
+            }
+            $fields = [];
+            foreach ($certificate as $name => $value) {
+                if (\is_string($name) && \is_string($value)) {
+                    $fields[$name] = $value;
+                }
+            }
+            $digests = [];
+            foreach ($subjects as $subject) {
+                $digest = \is_array($subject) && \is_array($subject['digest'] ?? null) ? $subject['digest']['sha256'] ?? null : null;
+                if (\is_string($digest)) {
+                    $digests[] = $digest;
+                }
+            }
+            $attestations[] = ['certificate' => $fields, 'predicate' => $predicate, 'subjects' => $digests];
+        }
+
+        return $attestations;
+    }
+
+    /**
+     * @param array{certificate: array<string, string>, predicate: string, subjects: list<string>} $attestation
+     * @param Expected $expected
+     * @return string|null The first expectation the verified attestation does not meet
+     */
+    private static function mismatch(array $attestation, string $artifactDigest, array $expected): ?string
+    {
+        $certificate = $attestation['certificate'];
+        // GitHub compares owner and repository names without regard to case; everything else is exact.
+        $repository = 'https://github.com/' . $expected['repository'];
+        $signer = $certificate['subjectAlternativeName'] ?? '';
+
+        return match (true) {
+            self::PREDICATE !== $attestation['predicate'] => 'predicate-mismatch',
+            ! \in_array($artifactDigest, $attestation['subjects'], true) => 'subject-mismatch',
+            self::ISSUER !== ($certificate['issuer'] ?? null) => 'issuer-mismatch',
+            0 !== strcasecmp($certificate['sourceRepositoryURI'] ?? '', $repository) => 'repository-mismatch',
+            $expected['revision'] !== ($certificate['sourceRepositoryDigest'] ?? null) => 'revision-mismatch',
+            $expected['ref'] !== ($certificate['sourceRepositoryRef'] ?? null) => 'ref-mismatch',
+            // The signer is the workflow file of the expected repository, ref and revision: no other workflow, no other version of it.
+            0 !== strncasecmp($signer, $repository, \strlen($repository))
+                || substr($signer, \strlen($repository)) !== '/' . $expected['workflow'] . '@' . $expected['ref']
+                || $expected['revision'] !== ($certificate['buildSignerDigest'] ?? null) => 'workflow-mismatch',
+            'github-hosted' !== ($certificate['runnerEnvironment'] ?? null) => 'runner-mismatch',
+            default => null,
+        };
+    }
+
+    /**
+     * What the verified certificate says, for the report; a value that is not of the expected form is left out.
+     * @param array<string, string> $certificate
+     * @return Attested
+     */
+    private static function attested(array $certificate): array
+    {
+        return [
+            'revision' => self::field($certificate, 'sourceRepositoryDigest', '/\A[0-9a-f]{40}\z/'),
+            'ref' => self::field($certificate, 'sourceRepositoryRef', self::REF),
+            'signer' => self::field($certificate, 'subjectAlternativeName', self::SIGNER),
+            'run' => self::field($certificate, 'runInvocationURI', self::RUN),
+        ];
+    }
+
+    /**
+     * @param array<string, string> $certificate
+     * @param non-empty-string $pattern
+     */
+    private static function field(array $certificate, string $name, string $pattern): ?string
+    {
+        $value = $certificate[$name] ?? '';
+
+        return 1 === preg_match($pattern, $value) ? $value : null;
+    }
+
+    /**
+     * @param Attested|null $attested
+     * @return Result
+     */
+    private static function result(string $status, string $reason, ?array $attested = null): array
+    {
+        return ['status' => $status, 'reason' => $reason, 'attested' => $attested];
+    }
+}

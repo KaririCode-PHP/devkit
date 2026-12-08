@@ -13,6 +13,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # GitHub CLI release that `kcode security:release` verifies artifact attestations with.
+  PINNED_GH_VERSION: 2.106.1
+  PINNED_GH_ARCHIVE_SHA256: 1bbab1a7006c882dcfb729ea48dd592958b0a681b38da26692018f941955266d
+  PINNED_GH_SHA256: d7c84653fee9e492ca7da25ba8619635e9d7b6d6d7ce3f1f0e0dea67bb61675c
+
 jobs:
   quality:
     name: Quality Pipeline
@@ -61,6 +67,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     needs: quality
+    outputs:
+      phar_sha256: ${{ steps.candidate.outputs.phar_sha256 }}
+      evidence_sha256: ${{ steps.candidate.outputs.evidence_sha256 }}
+      config_sha256: ${{ steps.candidate.outputs.config_sha256 }}
+      policy_sha256: ${{ steps.candidate.outputs.policy_sha256 }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -86,6 +97,7 @@ jobs:
           php build/kcode.phar --no-docker security:sca --help
           php build/kcode.phar --no-docker security:scan --help
           php build/kcode.phar security:dependencies --help
+          php build/kcode.phar security:release --help
           php tests/security-composer-real.php "$(realpath "$(command -v composer)")" build/kcode.phar
           php build/kcode.phar --untrusted security:doctor
           set +e
@@ -112,6 +124,16 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/semgrep"
           "$RUNNER_TEMP/semgrep/bin/pip" install --disable-pip-version-check --quiet --no-deps --require-hashes --requirement tests/semgrep-pip.lock
 
+      - name: Install pinned GitHub CLI
+        run: |
+          archive="gh_${PINNED_GH_VERSION}_linux_amd64"
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/$archive.tar.gz" \
+            "https://github.com/cli/cli/releases/download/v${PINNED_GH_VERSION}/$archive.tar.gz"
+          echo "${PINNED_GH_ARCHIVE_SHA256}  ${RUNNER_TEMP}/$archive.tar.gz" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/gh"
+          tar -xzf "$RUNNER_TEMP/$archive.tar.gz" -C "$RUNNER_TEMP/gh" --strip-components=2 "$archive/bin/gh"
+          echo "${PINNED_GH_SHA256}  ${RUNNER_TEMP}/gh/gh" | sha256sum --check --strict
+
       - name: Security scan real-tool regression
         run: |
           tools=(
@@ -134,7 +156,7 @@ jobs:
           "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py docs/schema/security-evidence-1.0.schema.json "$RUNNER_TEMP"/scan-report/*-evidence.json
           "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py "$RUNNER_TEMP/sarif-schema-2.1.0.json" "$RUNNER_TEMP"/scan-report/*.sarif
 
-      - name: Supply-chain inventory real-tool regression
+      - name: Supply-chain inventory and release admission real-tool regression
         env:
           CYCLONEDX_REVISION: c320fc0f0b46873864927d9d5684eea7ba439728
           CYCLONEDX_BOM_SHA256: 067f7824b08653839ea050ae9e09ca48375eadc2652b0e2a299476e7db90335b
@@ -149,8 +171,201 @@ jobs:
           echo "${CYCLONEDX_BOM_SHA256}  ${RUNNER_TEMP}/cyclonedx/bom-1.5.schema.json" | sha256sum --check --strict
           echo "${CYCLONEDX_SPDX_SHA256}  ${RUNNER_TEMP}/cyclonedx/spdx.schema.json" | sha256sum --check --strict
           echo "${CYCLONEDX_JSF_SHA256}  ${RUNNER_TEMP}/cyclonedx/jsf-0.82.schema.json" | sha256sum --check --strict
-          options=("--composer=$(realpath "$(command -v composer)")" "--spdx=$RUNNER_TEMP/cyclonedx/spdx.schema.json")
+          options=(
+            "--composer=$(realpath "$(command -v composer)")"
+            "--spdx=$RUNNER_TEMP/cyclonedx/spdx.schema.json"
+            "--gh=$RUNNER_TEMP/gh/gh"
+            "--archive=$RUNNER_TEMP/gh_${PINNED_GH_VERSION}_linux_amd64.tar.gz"
+          )
           php tests/supply-chain-real.php "${options[@]}" "--report=$RUNNER_TEMP/supply-chain-source"
           php tests/supply-chain-real.php "${options[@]}" "--report=$RUNNER_TEMP/supply-chain-phar" --kcode=build/kcode.phar
           "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py "$RUNNER_TEMP/cyclonedx/bom-1.5.schema.json" "$RUNNER_TEMP"/supply-chain-*/*.cdx.json
           "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py docs/schema/dependency-review-1.0.schema.json "$RUNNER_TEMP"/supply-chain-*/*-review.json
+          "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py docs/schema/release-admission-1.0.schema.json "$RUNNER_TEMP"/supply-chain-*/release-*-admission.json
+
+      # The candidate of this revision: the PHAR, its checksum, its SBOM and the evidence of its dependency
+      # audits. Nothing is published. The digests leave the job as outputs, apart from the files.
+      - name: Assemble the release candidate and its evidence
+        id: candidate
+        run: |
+          set -euo pipefail
+          if [ -n "$(git status --porcelain)" ]; then
+            echo 'The checkout has uncommitted changes; a candidate is assembled from a clean checkout only.'
+            exit 1
+          fi
+          candidate="$RUNNER_TEMP/candidate"
+          mkdir "$candidate"
+          cp build/kcode.phar "$candidate/kcode.phar"
+          (cd "$candidate" && sha256sum kcode.phar > kcode.phar.sha256)
+          php build/kcode.phar --no-docker sbom "$candidate/kcode.cdx.json"
+          digest() { sha256sum "$1" | cut -d' ' -f1; }
+          composer="$(realpath "$(command -v composer)")"
+          version="$(composer --version --no-ansi | sed -nE 's/^Composer version ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' | head -n1)"
+          jq --compact-output --null-input --arg path "$composer" --arg sha256 "$(digest "$composer")" --arg version "$version" '{
+            schema_version: "1.0",
+            required: ["composer-audit", "composer-audit-toolchain"],
+            providers: ["composer-audit", "composer-audit-toolchain"] | map({id: ., version: $version, path: $path, sha256: $sha256, timeout_ms: 240000, output_bytes: 8388608})
+          }' > "$candidate/security-config.json"
+          printf '%s' '{"minimum_blocking_severity":"high","schema_version":"1.0"}' > "$candidate/security-policy.json"
+          php build/kcode.phar --no-docker security:scan \
+            "--config=$candidate/security-config.json" "--config-sha256=$(digest "$candidate/security-config.json")" \
+            "--policy=$candidate/security-policy.json" "--policy-sha256=$(digest "$candidate/security-policy.json")" \
+            "--revision=$(git rev-parse HEAD)" "--source-sha256=$(git archive --format=tar HEAD | sha256sum | cut -d' ' -f1)" --state=clean \
+            "--json=$candidate/security-evidence.json"
+          {
+            echo "phar_sha256=$(digest "$candidate/kcode.phar")"
+            echo "evidence_sha256=$(digest "$candidate/security-evidence.json")"
+            echo "config_sha256=$(digest "$candidate/security-config.json")"
+            echo "policy_sha256=$(digest "$candidate/security-policy.json")"
+          } >> "$GITHUB_OUTPUT"
+
+      # Before any attestation exists the gate has to hold the candidate back for that reason alone.
+      - name: Release admission without an attestation is incomplete
+        env:
+          EVIDENCE_SHA256: ${{ steps.candidate.outputs.evidence_sha256 }}
+          CONFIG_SHA256: ${{ steps.candidate.outputs.config_sha256 }}
+          POLICY_SHA256: ${{ steps.candidate.outputs.policy_sha256 }}
+        run: |
+          set -euo pipefail
+          candidate="$RUNNER_TEMP/candidate"
+          status=0
+          php build/kcode.phar security:release \
+            "--artifact=$candidate/kcode.phar" "--checksum=$candidate/kcode.phar.sha256" "--provenance=$RUNNER_TEMP/no-attestation.json" \
+            "--gh=$RUNNER_TEMP/gh/gh" "--gh-sha256=$PINNED_GH_SHA256" \
+            "--repository=$GITHUB_REPOSITORY" "--revision=$GITHUB_SHA" "--ref=$GITHUB_REF" --workflow=.github/workflows/ci.yml \
+            "--sbom=$candidate/kcode.cdx.json" "--evidence=$candidate/security-evidence.json" "--evidence-sha256=$EVIDENCE_SHA256" \
+            "--config=$candidate/security-config.json" "--config-sha256=$CONFIG_SHA256" \
+            "--policy=$candidate/security-policy.json" "--policy-sha256=$POLICY_SHA256" \
+            "--json=$RUNNER_TEMP/unattested-admission.json" || status=$?
+          test "$status" -eq 2
+          test "$(jq --compact-output '[.controls[] | select(.status != "passed" and .status != "reported") | .id + ":" + .reason]' "$RUNNER_TEMP/unattested-admission.json")" = '["provenance:bundle-missing"]'
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: release-candidate
+          path: ${{ runner.temp }}/candidate/
+          if-no-files-found: error
+          retention-days: 7
+
+  # The two jobs below run for main only: a pull request is never attested. The first holds the token that
+  # may sign and runs no project code; the second runs the candidate with a read-only token.
+  attest-candidate:
+    name: Release Candidate Attestation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: build-phar
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      id-token: write
+      attestations: write
+
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-candidate
+          path: candidate
+
+      - name: Recheck the candidate digest
+        env:
+          PHAR_SHA256: ${{ needs.build-phar.outputs.phar_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$PHAR_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          test -f candidate/kcode.phar && test ! -L candidate/kcode.phar
+          test "$(sha256sum candidate/kcode.phar | cut -d' ' -f1)" = "$PHAR_SHA256"
+
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        id: attest
+        with:
+          subject-path: candidate/kcode.phar
+
+      - name: Keep the attestation bundle
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          mkdir attestation
+          cp "$BUNDLE" attestation/kcode.phar.sigstore.json
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: release-candidate-attestation
+          path: attestation/kcode.phar.sigstore.json
+          if-no-files-found: error
+          retention-days: 7
+
+  admit-candidate:
+    name: Release Candidate Admission
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [build-phar, attest-candidate]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          coverage: none
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-candidate
+          path: candidate
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-candidate-attestation
+          path: attestation
+
+      - name: Install pinned GitHub CLI
+        run: |
+          archive="gh_${PINNED_GH_VERSION}_linux_amd64"
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/$archive.tar.gz" \
+            "https://github.com/cli/cli/releases/download/v${PINNED_GH_VERSION}/$archive.tar.gz"
+          echo "${PINNED_GH_ARCHIVE_SHA256}  ${RUNNER_TEMP}/$archive.tar.gz" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/gh"
+          tar -xzf "$RUNNER_TEMP/$archive.tar.gz" -C "$RUNNER_TEMP/gh" --strip-components=2 "$archive/bin/gh"
+          echo "${PINNED_GH_SHA256}  ${RUNNER_TEMP}/gh/gh" | sha256sum --check --strict
+
+      # The attested candidate is admitted, and the same candidate is held back when its bytes change,
+      # when another revision is expected and when its evidence is missing.
+      - name: Release admission of the attested candidate
+        env:
+          EVIDENCE_SHA256: ${{ needs.build-phar.outputs.evidence_sha256 }}
+          CONFIG_SHA256: ${{ needs.build-phar.outputs.config_sha256 }}
+          POLICY_SHA256: ${{ needs.build-phar.outputs.policy_sha256 }}
+        run: |
+          set -euo pipefail
+          mkdir admission modified
+          cp candidate/kcode.phar modified/kcode.phar
+          printf '\n' >> modified/kcode.phar
+          gate() {
+            local expected="$1" report="admission/$2.json" artifact="$3" revision="$4" evidence="$5" status=0
+            php candidate/kcode.phar security:release \
+              "--artifact=$artifact" --checksum=candidate/kcode.phar.sha256 --provenance=attestation/kcode.phar.sigstore.json \
+              "--gh=$RUNNER_TEMP/gh/gh" "--gh-sha256=$PINNED_GH_SHA256" \
+              "--repository=$GITHUB_REPOSITORY" "--revision=$revision" "--ref=$GITHUB_REF" --workflow=.github/workflows/ci.yml \
+              --sbom=candidate/kcode.cdx.json "--evidence=$evidence" "--evidence-sha256=$EVIDENCE_SHA256" \
+              --config=candidate/security-config.json "--config-sha256=$CONFIG_SHA256" \
+              --policy=candidate/security-policy.json "--policy-sha256=$POLICY_SHA256" \
+              "--json=$report" || status=$?
+            test "$status" -eq "$expected"
+          }
+          held() { jq --compact-output '[.controls[] | select(.status != "passed" and .status != "reported") | .id + ":" + .reason]' "admission/$1.json"; }
+          gate 0 candidate candidate/kcode.phar "$GITHUB_SHA" candidate/security-evidence.json
+          test "$(jq --raw-output .result admission/candidate.json)" = admitted
+          gate 1 modified modified/kcode.phar "$GITHUB_SHA" candidate/security-evidence.json
+          test "$(held modified)" = '["artifact-integrity:sha256-mismatch","provenance:not-verified"]'
+          gate 2 other-revision candidate/kcode.phar 0000000000000000000000000000000000000000 candidate/security-evidence.json
+          test "$(held other-revision)" = '["provenance:revision-mismatch","security-scan:evidence-revision-mismatch"]'
+          gate 2 no-evidence candidate/kcode.phar "$GITHUB_SHA" candidate/no-evidence.json
+          test "$(held no-evidence)" = '["security-scan:evidence-missing"]'
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: release-candidate-admission
+          path: |
+            admission/
+            attestation/kcode.phar.sigstore.json
+          if-no-files-found: error
+          retention-days: 7

@@ -3,24 +3,28 @@
 declare(strict_types=1);
 
 /**
- * Real-tool regression of the dependency inventory and review (`kcode sbom`, `kcode security:dependencies`).
+ * Real-tool regression of the dependency inventory and review (`kcode sbom`, `kcode security:dependencies`)
+ * and of the release admission (`kcode security:release`).
  * It inventories the reference project of tests/Fixtures/sbom, a project whose locks hold packages with
  * known advisories (tests/Fixtures/composer-audit), audited by an actual Composer through
  * `kcode security:scan`, and this repository itself. Needs Linux, network access to packagist.org,
  * and `composer install` and `kcode init` in this repository.
  *
  * Usage: php tests/supply-chain-real.php --composer=<file> [--kcode=<launcher>] [--spdx=<spdx.schema.json>]
- *            [--report=<directory>]
+ *            [--gh=<file> --archive=<file>] [--report=<directory>]
  *
  * The launcher defaults to bin/kcode; pass build/kcode.phar to test the PHAR. With --spdx the license
  * identifiers `kcode sbom` knows are compared with the enumeration of that CycloneDX schema file. With
- * --report the SBOMs and the reviews are kept in that directory for schema validation.
+ * --gh and --archive the release admission is run with that GitHub CLI executable on the release archive
+ * tests/Fixtures/provenance describes, against the Sigstore trust roots: that needs network access to
+ * tuf-repo-cdn.sigstore.dev and tuf-repo.github.com, and no GitHub token. With --report the SBOMs, the
+ * reviews and the admission reports are kept in that directory for schema validation.
  */
 
 (static function (array $argv): void {
     $options = [];
     foreach (array_slice($argv, 1) as $argument) {
-        if (1 === preg_match('/\A--(composer|kcode|spdx|report)=(.+)\z/s', $argument, $match)) {
+        if (1 === preg_match('/\A--(composer|kcode|spdx|gh|archive|report)=(.+)\z/s', $argument, $match)) {
             $options[$match[1]] = $match[2];
         }
     }
@@ -28,9 +32,17 @@ declare(strict_types=1);
     $composer = realpath($options['composer'] ?? '');
     $launcher = realpath($options['kcode'] ?? $repository . '/bin/kcode');
     $spdx = isset($options['spdx']) ? realpath($options['spdx']) : null;
+    $gh = isset($options['gh']) ? realpath($options['gh']) : null;
+    $archive = isset($options['archive']) ? realpath($options['archive']) : null;
     $report = isset($options['report']) ? realpath($options['report']) : null;
-    if ('Linux' !== PHP_OS_FAMILY || in_array(false, [$composer, $launcher, $spdx, $report], true) || count($options) !== count($argv) - 1) {
-        fwrite(STDERR, "Usage: php tests/supply-chain-real.php --composer=<file> [--kcode=<launcher>] [--spdx=<spdx.schema.json>] [--report=<directory>] (Linux)\n");
+    if ('Linux' !== PHP_OS_FAMILY || in_array(false, [$composer, $launcher, $spdx, $gh, $archive, $report], true)
+        || (null === $gh) !== (null === $archive) || count($options) !== count($argv) - 1) {
+        fwrite(STDERR, "Usage: php tests/supply-chain-real.php --composer=<file> [--kcode=<launcher>] [--spdx=<spdx.schema.json>] [--gh=<file> --archive=<file>] [--report=<directory>] (Linux)\n");
+        exit(2);
+    }
+    // The attestation of tests/Fixtures/provenance names these bytes and no others.
+    if (null !== $archive && '1bbab1a7006c882dcfb729ea48dd592958b0a681b38da26692018f941955266d' !== hash_file('sha256', $archive)) {
+        fwrite(STDERR, "--archive must be gh_2.106.1_linux_amd64.tar.gz of the GitHub CLI v2.106.1 release.\n");
         exit(2);
     }
     $sandbox = sys_get_temp_dir() . '/kcode-supply-chain-real-' . bin2hex(random_bytes(8));
@@ -109,6 +121,7 @@ declare(strict_types=1);
 
     $started = hrtime(true);
     $version = '';
+    $tool = '';
 
     try {
         // 1. The reference project: every scope, license state and relationship the inventory distinguishes.
@@ -235,14 +248,180 @@ declare(strict_types=1);
             sort($listed, SORT_STRING);
             $check([] !== $known && $known === $listed, sprintf('kcode sbom knows the %d license identifiers of the CycloneDX schema, in its spelling', count($listed)));
         }
+
+        // 5. Release admission of an attested artifact: a release archive of the GitHub CLI and its public attestation.
+        if (null !== $gh && null !== $archive) {
+            $fixed = ['PATH' => '/usr/bin:/bin', 'HOME' => $sandbox . '/home', 'GH_TELEMETRY' => 'false', 'GH_NO_UPDATE_NOTIFIER' => '1'];
+            $process = proc_open([$gh, '--version'], [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, $sandbox, $fixed);
+            $banner = is_resource($process) ? (string) stream_get_contents($pipes[1]) : '';
+            if (! is_resource($process) || 0 !== proc_close($process) || 1 !== preg_match('/^gh version (\d+\.\d+\.\d+)\b/m', $banner, $match)) {
+                throw new RuntimeException('Cannot read the GitHub CLI version.');
+            }
+            $tool = ', GitHub CLI ' . $match[1];
+            $attested = '9171e63e7e6028db976bd064d9f65ce62c93d2ff';
+            $other = str_repeat('b', 40);
+            $bundle = __DIR__ . '/Fixtures/provenance/gh_2.106.1_linux_amd64.tar.gz.sigstore.json';
+            $name = 'gh_2.106.1_linux_amd64.tar.gz';
+            mkdir($sandbox . '/release/modified', 0o700, true);
+            copy($archive, $sandbox . '/release/' . $name);
+            file_put_contents($sandbox . '/release/checksums.txt', hash_file('sha256', $archive) . '  ' . $name . "\n");
+            copy($archive, $sandbox . '/release/modified/' . $name);
+            file_put_contents($sandbox . '/release/modified/' . $name, "\n", FILE_APPEND);
+            file_put_contents($sandbox . '/release/modified/checksums.txt', hash_file('sha256', $sandbox . '/release/modified/' . $name) . '  ' . $name . "\n");
+            file_put_contents($sandbox . '/release/lines.jsonl', str_repeat(trim((string) file_get_contents($bundle)) . "\n", 2));
+            $signed = json_decode((string) file_get_contents($bundle), false, 64, JSON_THROW_ON_ERROR);
+            $signature = (string) base64_decode($signed->dsseEnvelope->signatures[0]->sig, true);
+            $signature[intdiv(strlen($signature), 2)] = chr(ord($signature[intdiv(strlen($signature), 2)]) ^ 1);
+            $signed->dsseEnvelope->signatures[0]->sig = base64_encode($signature);
+            file_put_contents($sandbox . '/release/forged.json', json_encode($signed, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+            file_put_contents($sandbox . '/release/empty.json', '{}');
+
+            $candidate = $project('candidate', __DIR__ . '/Fixtures/composer-audit/clean/', __DIR__ . '/Fixtures/composer-audit/clean/');
+            $flawed = $project('flawed', __DIR__ . '/Fixtures/composer-audit/vulnerable/', __DIR__ . '/Fixtures/composer-audit/clean/');
+            $owner = [
+                'config' => $sandbox . '/configuration.json', 'config-sha256' => hash('sha256', $configuration),
+                'policy' => $sandbox . '/policy.json', 'policy-sha256' => hash('sha256', $policy),
+            ];
+            /** Scans a project as the given revision and returns the exit status; the evidence is written to the named file. */
+            $scan = static function (string $root, string $commit, string $evidence) use ($kcode, $owner): int {
+                $arguments = ['security:scan', '--revision=' . $commit, '--source-sha256=' . hash_file('sha256', $root . '/composer.lock'), '--state=clean', '--json=' . $evidence];
+                foreach ($owner as $option => $value) {
+                    $arguments[] = '--' . $option . '=' . $value;
+                }
+
+                return $kcode($root, $arguments)['exit'];
+            };
+            $check(
+                0 === $scan($candidate, $attested, $sandbox . '/release/evidence.json') && 0 === $scan($candidate, $other, $sandbox . '/release/other-evidence.json')
+                    && 1 === $scan($flawed, $attested, $sandbox . '/release/flawed-evidence.json')
+                    && 0 === $kcode($candidate, ['sbom', $out . '/candidate.cdx.json'])['exit'] && 0 === $kcode($flawed, ['sbom', $out . '/flawed.cdx.json'])['exit'],
+                sprintf('Composer %s audits two release candidates, one of them with findings that block, and both are inventoried', $version),
+            );
+            $valid = [
+                'artifact' => $sandbox . '/release/' . $name, 'checksum' => $sandbox . '/release/checksums.txt', 'provenance' => $bundle,
+                'gh' => $gh, 'gh-sha256' => hash_file('sha256', $gh),
+                'repository' => 'cli/cli', 'revision' => $attested, 'ref' => 'refs/heads/trunk', 'workflow' => '.github/workflows/deployment.yml',
+                'sbom' => $out . '/candidate.cdx.json', 'evidence' => $sandbox . '/release/evidence.json',
+                'evidence-sha256' => hash_file('sha256', $sandbox . '/release/evidence.json'),
+            ] + $owner;
+            $passed = [
+                'artifact-integrity' => 'passed sha256-match', 'provenance' => 'passed verified', 'security-scan' => 'passed no-blocking-findings',
+                'dependency-inventory' => 'passed complete', 'license-review' => 'reported all-identified',
+            ];
+            $printed = '';
+            /**
+             * Runs the release admission of the valid candidate with the given options changed.
+             * @param array<string, string> $changed
+             * @return array{exit: int, stdout: string, stderr: string, controls: array<string, string>, document: array<string, mixed>}
+             */
+            $release = static function (string $case, array $changed = []) use ($kcode, $decode, $sandbox, $out, $valid, &$printed): array {
+                $file = $out . '/release-' . $case . '-admission.json';
+                $arguments = ['security:release', '--json=' . $file];
+                foreach (array_replace($valid, $changed) as $option => $value) {
+                    $arguments[] = '--' . $option . '=' . $value;
+                }
+                $result = $kcode($sandbox, $arguments);
+                $document = is_file($file) ? $decode($file) : [];
+                $controls = [];
+                foreach ($document['controls'] ?? [] as $control) {
+                    $controls[$control['id']] = $control['status'] . ' ' . $control['reason'];
+                }
+                $printed .= $result['stdout'] . $result['stderr'] . (is_file($file) ? file_get_contents($file) : '');
+
+                return $result + ['controls' => $controls, 'document' => $document];
+            };
+            $workspaces = glob(sys_get_temp_dir() . '/kcode-release-*');
+
+            $result = $release('valid');
+            $check(
+                0 === $result['exit'] && '' === $result['stderr'] && $passed === $result['controls'] && 'admitted' === $result['document']['result']
+                    && [
+                        'revision' => $attested, 'ref' => 'refs/heads/trunk',
+                        'signer' => 'https://github.com/cli/cli/.github/workflows/deployment.yml@refs/heads/trunk',
+                        'run' => 'https://github.com/cli/cli/actions/runs/47232517994/attempts/1',
+                    ] === $result['document']['provenance']['attested']
+                    && str_contains($result['stdout'], "\nResult: admitted. Every control passed for this artifact and the expected source.\n"),
+                'an attested artifact with complete evidence of its revision is admitted, and the report names the signer and the run',
+            );
+            $result = $release('json-lines', ['provenance' => $sandbox . '/release/lines.jsonl']);
+            $check(0 === $result['exit'] && $passed === $result['controls'], 'a bundle file with one attestation for each line is read as well');
+
+            $result = $release('modified', ['artifact' => $sandbox . '/release/modified/' . $name]);
+            $check(
+                1 === $result['exit'] && array_replace($passed, ['artifact-integrity' => 'failed sha256-mismatch', 'provenance' => 'failed not-verified']) === $result['controls']
+                    && str_contains($result['stdout'], "\nResult: rejected. Every control was evaluated and at least one failed. Do not publish this artifact.\n")
+                    && str_contains($result['stdout'], "\n  artifact-integrity: The artifact is not the file the checksum was written for."),
+                'a modified artifact is rejected by its checksum and by its attestation, with advice for both',
+            );
+            $result = $release('modified-with-checksum', ['artifact' => $sandbox . '/release/modified/' . $name, 'checksum' => $sandbox . '/release/modified/checksums.txt']);
+            $check(
+                1 === $result['exit'] && array_replace($passed, ['provenance' => 'failed not-verified']) === $result['controls'] && null === $result['document']['provenance']['attested'],
+                'a modified artifact with a checksum written for it is still rejected: no attestation names its bytes',
+            );
+            $result = $release('other-repository', ['repository' => 'cli/go-gh']);
+            $check(1 === $result['exit'] && array_replace($passed, ['provenance' => 'failed not-verified']) === $result['controls'], 'an attestation of another repository is rejected');
+            $result = $release('other-workflow', ['workflow' => '.github/workflows/release.yml']);
+            $check(
+                1 === $result['exit'] && array_replace($passed, ['provenance' => 'failed workflow-mismatch']) === $result['controls']
+                    && 'https://github.com/cli/cli/.github/workflows/deployment.yml@refs/heads/trunk' === $result['document']['provenance']['attested']['signer'],
+                'an attestation signed by another workflow than the expected one is rejected, and the report names the actual signer',
+            );
+            $result = $release('other-revision', ['revision' => $other, 'evidence' => $sandbox . '/release/other-evidence.json', 'evidence-sha256' => hash_file('sha256', $sandbox . '/release/other-evidence.json')]);
+            $check(
+                1 === $result['exit'] && array_replace($passed, ['provenance' => 'failed revision-mismatch']) === $result['controls']
+                    && $attested === $result['document']['provenance']['attested']['revision']
+                    && str_contains($result['stdout'], "\n  provenance: The attestation was issued for another source revision than --revision."),
+                'an artifact attested for another revision than the expected one is rejected, with the attested revision in the report',
+            );
+            $result = $release('other-evidence', ['revision' => $other]);
+            $check(
+                2 === $result['exit'] && array_replace($passed, ['provenance' => 'failed revision-mismatch', 'security-scan' => 'incomplete evidence-revision-mismatch']) === $result['controls']
+                    && null === $result['document']['evidence'],
+                'evidence of another revision than the expected one does not count: the result is incomplete',
+            );
+            $result = $release('forged', ['provenance' => $sandbox . '/release/forged.json']);
+            $forged = 1 === $result['exit'] && array_replace($passed, ['provenance' => 'failed not-verified']) === $result['controls'];
+            $result = $release('no-bundle', ['provenance' => $sandbox . '/release/empty.json']);
+            $check(
+                $forged && 1 === $result['exit'] && array_replace($passed, ['provenance' => 'failed not-verified']) === $result['controls'],
+                'an attestation with a changed signature and a file that is no Sigstore bundle are rejected',
+            );
+            $result = $release('flawed', ['sbom' => $out . '/flawed.cdx.json', 'evidence' => $sandbox . '/release/flawed-evidence.json', 'evidence-sha256' => hash_file('sha256', $sandbox . '/release/flawed-evidence.json')]);
+            $check(
+                1 === $result['exit'] && array_replace($passed, ['security-scan' => 'failed blocking-findings']) === $result['controls']
+                    && $result['document']['evidence']['blocking'] > 0 && 2 === $result['document']['inventory']['scopes']['runtime']['packages_with_findings'],
+                sprintf('an attested artifact whose dependency audit holds %d blocking finding(s) is rejected', $result['document']['evidence']['blocking'] ?? 0),
+            );
+
+            $result = $release('missing', ['provenance' => $sandbox . '/release/absent.json', 'sbom' => $sandbox . '/release/absent.cdx.json', 'evidence' => $sandbox . '/release/absent-evidence.json']);
+            $check(
+                2 === $result['exit'] && 'incomplete' === $result['document']['result']
+                    && [
+                        'artifact-integrity' => 'passed sha256-match', 'provenance' => 'incomplete bundle-missing', 'security-scan' => 'incomplete evidence-missing',
+                        'dependency-inventory' => 'incomplete sbom-not-admitted', 'license-review' => 'incomplete sbom-not-admitted',
+                    ] === $result['controls']
+                    && str_contains($result['stdout'], "\nResult: incomplete. At least one control could not be evaluated. That is not an admission.\n\nWhat to do:\n  provenance: No attestation was read."),
+                'a candidate without attestation, evidence and SBOM is incomplete, never admitted, and each missing input is named',
+            );
+            $result = $release('other-tool', ['gh-sha256' => str_repeat('0', 64)]);
+            $check(
+                2 === $result['exit'] && array_replace($passed, ['provenance' => 'incomplete tool-not-admitted']) === $result['controls'],
+                'a GitHub CLI executable that is not the pinned one is not started',
+            );
+            $check(
+                '' !== $printed && 1 !== preg_match('/[^\x20-\x7E\n]/', $printed) && $workspaces === glob(sys_get_temp_dir() . '/kcode-release-*'),
+                'the summaries and reports are plain text, and no working directory of the GitHub CLI is left behind',
+            );
+        }
     } finally {
         exec('rm -rf ' . escapeshellarg($sandbox));
     }
     fwrite(STDOUT, sprintf(
-        "Supply-chain real-tool regression: %d checks passed (%s, Composer %s, PHP %s, %.1fs).\n",
+        "Supply-chain real-tool regression: %d checks passed (%s, Composer %s%s, PHP %s, %.1fs).\n",
         $checks,
         basename($launcher),
         $version,
+        $tool,
         PHP_VERSION,
         (hrtime(true) - $started) / 1e9,
     ));

@@ -130,9 +130,54 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # Holds the token that may sign and runs no project code: it attests the bytes the candidate job built.
+  attest:
+    name: Attest build provenance of the release candidate
+    needs: candidate
+    if: needs.candidate.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verified-release
+          path: release
+
+      - name: Recheck the candidate digest
+        env:
+          PHAR_SHA256: ${{ needs.candidate.outputs.phar_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$PHAR_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          test -f release/kcode.phar && test ! -L release/kcode.phar
+          test "$(sha256sum release/kcode.phar | cut -d' ' -f1)" = "$PHAR_SHA256"
+
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        id: attest
+        with:
+          subject-path: release/kcode.phar
+
+      - name: Keep the attestation bundle
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          mkdir attestation
+          cp "$BUNDLE" attestation/kcode.phar.sigstore.json
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: release-attestation
+          path: attestation/kcode.phar.sigstore.json
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
     name: Publish immutable tag and verified assets
-    needs: candidate
+    needs: [candidate, attest]
     if: needs.candidate.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -143,6 +188,11 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: verified-release
+          path: release
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-attestation
           path: release
 
       - name: Recheck revision and publish
@@ -161,12 +211,16 @@ jobs:
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')" = "$REVISION"
           [[ "$PHAR_SHA256" =~ ^[0-9a-f]{64}$ ]]
           [[ "$NOTES_SHA256" =~ ^[0-9a-f]{64}$ ]]
-          for file in kcode.phar kcode.phar.sha256 release-notes.md; do
+          for file in kcode.phar kcode.phar.sha256 kcode.phar.sigstore.json release-notes.md; do
             test -f "release/$file" && test ! -L "release/$file" || exit 1
           done
           printf '%s  kcode.phar\n' "$PHAR_SHA256" | cmp - release/kcode.phar.sha256
           test "$(sha256sum release/kcode.phar | cut -d' ' -f1)" = "$PHAR_SHA256"
           test "$(sha256sum release/release-notes.md | cut -d' ' -f1)" = "$NOTES_SHA256"
+          # Upstream verification, with no project code: these bytes are attested as a build of this
+          # revision by this workflow, on a GitHub-hosted runner.
+          gh attestation verify release/kcode.phar --repo "$GH_REPO" --bundle release/kcode.phar.sigstore.json \
+            --source-digest "$REVISION" --signer-workflow "$GH_REPO/.github/workflows/release.yml" --deny-self-hosted-runners
           for workflow in ci.yml code-quality.yml; do
             result="$(gh api --method GET "repos/$GH_REPO/actions/workflows/$workflow/runs" \
               -f branch=main -f event=push -f head_sha="$REVISION" -f per_page=10 \
@@ -190,10 +244,12 @@ jobs:
 
           Download kcode.phar and kcode.phar.sha256 from this release.
           Run sha256sum -c kcode.phar.sha256 before installing.
+          Verify the build provenance with the GitHub CLI:
+          gh attestation verify kcode.phar --repo $GH_REPO --signer-workflow $GH_REPO/.github/workflows/release.yml --source-digest $REVISION
           The PHAR provisions tools into .kcode/; commit devkit.lock for reproducibility.
           Shared evidence commands require host Python 3.10+; distributed mutation is experimental.
           EOF
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')" = "$REVISION"
-          gh release create "$tag" release/kcode.phar release/kcode.phar.sha256 \
+          gh release create "$tag" release/kcode.phar release/kcode.phar.sha256 release/kcode.phar.sigstore.json \
             --repo "$GH_REPO" --target "$REVISION" --title "KaririCode Devkit $tag" \
             --notes-file release/release-notes.md "${flags[@]}"

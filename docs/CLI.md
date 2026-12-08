@@ -22,6 +22,7 @@ Global flags before a literal -- override KCODE_DOCKER, then docker.enabled. --h
 | security:sca (unreleased) | Lock audit with a pinned Composer executable; --scope=project or toolchain; evidence JSON; exit 0, 1 or 2 |
 | security:scan (unreleased) | Configured security providers in one run; summary, evidence JSON, SARIF; exit 0, 1 or 2 |
 | security:dependencies (unreleased) | Dependency and license review by scope from an SBOM and scan evidence; summary and JSON; exit 0 or 2 |
+| security:release (unreleased) | Release admission of a built artifact: checksum, GitHub artifact attestation, scan evidence and SBOM; summary and JSON; exit 0, 1 or 2 |
 | quality | Style check, PHPStan, Psalm, PHPUnit |
 | run | Execute installed binary by name, forwarding arguments |
 | up | Start container; --build rebuilds |
@@ -160,3 +161,29 @@ is reported as such, never as acceptable. Exit 0: the review was produced. Exit 
 admitted or the evidence does not belong to the SBOM. The command runs no tool and does not decide
 whether findings block; `security:scan` does. See [supply chain](security/SUPPLY-CHAIN.md) for the
 document content and the limits.
+
+## Release admission (unreleased)
+
+```bash
+kcode security:release \
+  --artifact=kcode.phar --checksum=kcode.phar.sha256 --provenance=kcode.phar.sigstore.json \
+  --gh=/opt/gh/bin/gh --gh-sha256=<sha256> \
+  --repository=<owner>/<name> --revision="$(git rev-parse HEAD)" --ref=refs/heads/main \
+  --workflow=.github/workflows/ci.yml \
+  --sbom=sbom.cdx.json --evidence=evidence.json --evidence-sha256=<sha256> \
+  --config=/etc/kcode/security.json --config-sha256=<sha256> \
+  --policy=/etc/kcode/policy.json --policy-sha256=<sha256> [--json=<file>]
+```
+
+Decides whether a built artifact may be released as the build of an expected source revision. Five
+controls give one result: the artifact matches its `sha256sum` checksum; its GitHub artifact
+attestation verifies against the Sigstore trust roots and names the repository, revision, ref and
+workflow, on a GitHub-hosted runner; the `security:scan` evidence of that revision verifies, holds no
+blocking finding and holds the completed dependency audits; the SBOM has no unresolved requirement and
+agrees with the evidence; the licenses are reported. Exit 0: admitted. Exit 1: rejected, every control
+was evaluated and at least one failed. Exit 2: incomplete, a control could not be evaluated, or the
+input is invalid. The attestation is verified by a GitHub CLI pinned by path and SHA-256 (validated
+with 2.106.1); DevKit holds no key and no trust root, signs nothing, publishes nothing and uses no
+GitHub token. Linux host only, with HTTPS access to the Sigstore trust-root repositories. See
+[supply chain](security/SUPPLY-CHAIN.md#release-admission-kcode-securityrelease) for the controls, the
+reasons and the limits.
