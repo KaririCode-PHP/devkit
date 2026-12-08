@@ -6,24 +6,37 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   quality:
     name: Quality Pipeline
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
         with:
           php-version: '8.4'
           coverage: pcov
 
       - name: Install dependencies
-        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins
 
       - name: Initialize devkit
         run: php bin/kcode init
+
+      - name: Audit resolved toolchain dependencies
+        run: composer audit --locked --working-dir=.kcode --no-plugins --no-scripts --format=plain
 
       - name: Code style check
         run: php bin/kcode cs:fix --check
@@ -36,20 +49,23 @@ jobs:
 
   build-phar:
     name: PHAR Build Smoke Test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     needs: quality
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
         with:
           php-version: '8.4'
           extensions: phar, zlib
           ini-values: phar.readonly=0
 
       - name: Install dependencies
-        run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins
 
       - name: Compile PHAR
         run: php -d phar.readonly=0 bin/build-phar.php
@@ -58,6 +74,12 @@ jobs:
         run: |
           php build/kcode.phar --version
           php build/kcode.phar --help
+          php build/kcode.phar --untrusted security:doctor
+          set +e
+          php build/kcode.phar --untrusted --version
+          refusal=$?
+          set -e
+          test "$refusal" -eq 2
           php build/kcode.phar secret:scan --self-test
           python3 --version
           php build/kcode.phar evidence self-test

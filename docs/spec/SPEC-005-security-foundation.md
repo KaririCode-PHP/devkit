@@ -1,6 +1,6 @@
 # SPEC-005: Security foundation
 
-Version: draft 0.8. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
+Version: draft 0.9. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
 
 | ID | Requirement | Acceptance |
 |---|---|---|
@@ -48,3 +48,7 @@ A pure policy evaluator now blocks missing required reports, non-complete status
 ## F-12 evidence integrity candidate
 
 SecurityEvidence generates a scope from caller-supplied revision/source/run context and normalized configuration and policy digests. Verification requires independently expected digest and context, reconstructs validated reports and recomputes the decision. Trusted measurement, authentication, replay prevention, richer provenance and CLI remain open. See [SPEC-011](SPEC-011-security-evidence.md).
+
+## P0.13 CI security candidate
+
+Pin action references, limit workflow permissions, bound jobs, audit resolved locks and strengthen release handoff. Actual CI and repository policy verification remain outstanding. See [SPEC-012](SPEC-012-ci-security-hardening.md).

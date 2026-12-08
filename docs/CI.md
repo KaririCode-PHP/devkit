@@ -54,3 +54,7 @@ flowchart TD
 Preflight is not a substitute for CI. Preserve required gate names, enforce them in branch rules and promote only the exact reviewed commit. Optional diagnostics may run independently; compare with evidence from the same revision and toolchain. Never use filtered or historical results as full current acceptance.
 
 After verifying the v1.3.0 or later release, add explicit complexity, secret scan, SBOM and evidence steps as appropriate. Record commit, run attempt, configuration and digests; restrict artifact access and retention. See [Evidence](EVIDENCE.md).
+
+## DevKit's own CI hardening candidate (unreleased)
+
+See [ADR-019](adr/ADR-019-ci-security-hardening.md) and [SPEC-012](spec/SPEC-012-ci-security-hardening.md). The project workflows retain required names, use pinned actions, read-only CI permissions, nonpersistent credentials, bounded jobs and cancellation of superseded runs for the same event/ref. The explicit Composer installs disable plugins/scripts, and CI audits the resolved project and toolchain locks. Existing kcode init provisioning is not changed by these flags. Do not equate a generated lock with a committed reproducible toolchain. Release publishing compares the candidate job's expected artifact digests and rechecks main gates. No branch rules or organization settings were changed.

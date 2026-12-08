@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Security
 
+- Pin CI and Code Quality actions, restrict credentials and job permissions, bound CI runs, audit resolved toolchain dependencies, and strengthen release artifact admission with candidate-produced digests and repeated gate checks. Remove obsolete release-only documentation branch cleanup. Full CI and repository-policy verification remain pending.
+
 - Add canonical security evidence, scope derived from declared source/run context and owner policy/configuration, and independent digest verification with policy recomputation. No authentication, trusted source measurement or CLI integration yet.
 
 - Add fail-closed policy evaluation over normalized reports, required providers, declared pins, scope consistency and an explicit severity threshold. Unknown severity and incomplete reports block. No scanner or CLI integration, trusted loading or exceptions yet.

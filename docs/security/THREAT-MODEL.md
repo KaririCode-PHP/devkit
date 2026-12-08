@@ -20,3 +20,5 @@ Existing Docker mode is not a sandbox. Existing PHP configuration and project to
 Initial mitigation candidate: bounded provider execution limits captured output, requests direct-child termination on timeout and uses explicit environment. Descendants, filesystem/network access, total memory/CPU, and provider trust remain unresolved. Do not use this primitive as a sandbox.
 
 Pinned provider admission rejects mismatched bytes and unsafe path or file mode before bounded execution. The trusted digest source and protected installation are prerequisites. Directory ACLs, dependencies and verify-to-execute races remain open threats; no authentication of the publisher is claimed.
+
+CI hardening candidate: pinned actions, nonpersistent checkout credentials, explicit read-only CI tokens and release job separation reduce exposure. Release publisher compares candidate job-output digests and rechecks exact main gates. Upstream runtime dependencies, repository permissions, branch/ruleset configuration, release race windows and trust in maintainers remain open. See [SPEC-012](../spec/SPEC-012-ci-security-hardening.md).
