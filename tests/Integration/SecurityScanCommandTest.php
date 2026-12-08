@@ -1,0 +1,791 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Tests\Integration;
+
+use const JSON_THROW_ON_ERROR;
+use const JSON_UNESCAPED_SLASHES;
+
+use KaririCode\Devkit\Command\SecurityScanCommand;
+use KaririCode\Devkit\Security\SecurityConfiguration;
+use KaririCode\Devkit\Security\SecurityEvidence;
+use KaririCode\Devkit\Security\SecurityPolicy;
+use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+
+/**
+ * CLI contract of `security:scan` with stand-in executables in place of the tools.
+ * The real tools are exercised by tests/security-scan-real.php.
+ */
+#[CoversClass(SecurityScanCommand::class)]
+final class SecurityScanCommandTest extends KcodeTestCase
+{
+    private const array VERSIONS = [
+        'composer-audit' => '2.8.12', 'composer-audit-toolchain' => '2.8.12', 'gitleaks' => '8.30.1', 'psalm-taint' => '6.21.4', 'semgrep' => '1.188.0',
+    ];
+    private const string REVISION = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    private const string SOURCE = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+    private const string NO_ADVISORY = '{"advisories":[],"abandoned":[]}';
+    private const string ADVISORY = '{"advisories":{"erusev/parsedown":[{"advisoryId":"PKSA-x5pn-v2gj-rt1g","packageName":"erusev/parsedown","title":"title-canary","cve":"CVE-2019-10905","severity":"high"}]},"abandoned":[]}';
+    private const string LEAK = '[{"RuleID":"github-pat","Description":"description-canary","StartLine":2,"EndLine":2,"StartColumn":14,"EndColumn":53,"Match":"REDACTED","Secret":"REDACTED","File":"config/app.env","SymlinkFile":"","Commit":"","Entropy":4.9,"Fingerprint":"config/app.env:github-pat:2"}]';
+
+    /** Directory of the stand-in tools, their logs and the owner documents. */
+    private string $directory;
+
+    /** Temporary directory given to the command, so a workspace it leaves behind is seen. */
+    private string $temporary;
+
+    /** @var list<string>|null Required provider ids; every configured provider when null */
+    private ?array $required = null;
+
+    /** @var array<string, array<string, mixed>> Configuration fields that replace the defaults, by provider id */
+    private array $entries = [];
+
+    protected function setUp(): void
+    {
+        if ('Linux' !== PHP_OS_FAMILY) {
+            $this->markTestSkipped('The pinned provider path supports Linux only.');
+        }
+        parent::setUp();
+        $this->directory = \dirname($this->projectRoot) . '/scan';
+        $this->temporary = $this->directory . '/tmp';
+        mkdir($this->temporary, 0o700, true);
+        mkdir($this->directory . '/log', 0o700);
+        mkdir($this->directory . '/out', 0o700);
+        file_put_contents($this->directory . '/policy.json', self::policy('high'));
+
+        file_put_contents($this->projectRoot . '/src/Page.php', "<?php\n\ndeclare(strict_types=1);\n\necho 'page';\n");
+        file_put_contents($this->projectRoot . '/composer.lock', '{"packages":[],"packages-dev":[]}');
+        mkdir($this->projectRoot . '/vendor');
+        file_put_contents($this->projectRoot . '/vendor/autoload.php', "<?php\n");
+        mkdir($this->projectRoot . '/.kcode');
+        file_put_contents($this->projectRoot . '/.kcode/composer.json', '{"name":"kariricode/devkit-tools"}');
+        file_put_contents($this->projectRoot . '/.kcode/composer.lock', '{"packages":[],"packages-dev":[]}');
+
+        $this->tool('composer-audit', self::NO_ADVISORY);
+        $this->tool('composer-audit-toolchain', self::NO_ADVISORY);
+        $this->tool('gitleaks', '[]');
+        $this->tool('psalm-taint', '[]');
+        $this->tool('semgrep', self::semgrep([]));
+    }
+
+    #[Test]
+    public function printsItsUsageWithoutAProjectOrATool(): void
+    {
+        foreach (['--help', '-h'] as $flag) {
+            $result = $this->kcode(['security:scan', $flag], \dirname($this->projectRoot));
+
+            $this->assertSame(0, $result['exitCode']);
+            $this->assertStringContainsString('Usage: kcode [--no-docker] security:scan --config=<file>', $result['stdout']);
+            $this->assertStringContainsString('Exit codes: 0 every required provider completed and no finding blocks;', $result['stdout']);
+            $this->assertSame('', $result['stderr']);
+        }
+        $this->assertSame([], $this->started());
+    }
+
+    #[Test]
+    public function keepsTheEarlierSecurityCommandsNextToTheNewOne(): void
+    {
+        $listing = (string) preg_replace('/\x1b\[[0-9;]*m/', '', $this->kcode(['--help'])['stdout']);
+
+        foreach (['security', 'security:sca', 'security:scan', 'secret:scan', 'sbom'] as $command) {
+            $this->assertMatchesRegularExpression(\sprintf('/^  %s +[A-Z]/m', preg_quote($command, '/')), $listing);
+        }
+    }
+
+    #[Test]
+    public function passesWhenEveryProviderCompletesWithoutAFinding(): void
+    {
+        $json = $this->directory . '/out/evidence.json';
+        $sarif = $this->directory . '/out/scan.sarif';
+        file_put_contents($json, 'a report of an earlier run');
+        $result = $this->scan(['json' => $json, 'sarif' => $sarif]);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame('', $result['stderr']);
+        $this->assertStringStartsWith('Security scan of revision ' . self::REVISION . " (clean)\n", $result['stdout']);
+        foreach (self::VERSIONS as $id => $version) {
+            $this->assertMatchesRegularExpression(\sprintf('/^  %s +%s +complete +0 +0$/m', preg_quote($id, '/'), preg_quote($version, '/')), $result['stdout']);
+        }
+        $this->assertStringContainsString("\nResult: passed. Every required provider completed and no finding blocks.\n", $result['stdout']);
+        $this->assertStringNotContainsString('Notes:', $result['stdout']);
+        $this->assertSame(['composer-audit', 'composer-audit-toolchain', 'gitleaks', 'psalm-taint', 'semgrep'], $this->started());
+
+        $bytes = (string) file_get_contents($json);
+        $this->assertStringEndsWith('Evidence SHA-256: ' . hash('sha256', $bytes) . "\n", $result['stdout']);
+        $evidence = self::decode($bytes);
+        $this->assertSame(['passed' => true, 'reasons' => []], $evidence['decision']);
+        $this->assertSame(array_keys(self::VERSIONS), array_column($evidence['reports'], 'provider'));
+        $this->assertSame(['complete'], array_values(array_unique(array_column($evidence['reports'], 'status'))));
+        $this->assertSame([self::REVISION, self::SOURCE, false], [$evidence['context']['revision'], $evidence['context']['source_sha256'], $evidence['context']['dirty']]);
+        // The file holds the canonical bytes, so the owner can verify it with the documents the run was given.
+        $this->assertSame(['passed' => true, 'reasons' => []], SecurityEvidence::verify(
+            $bytes,
+            hash('sha256', $bytes),
+            SecurityConfiguration::fromJson((string) file_get_contents($this->directory . '/config.json')),
+            SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']),
+            self::REVISION,
+            self::SOURCE,
+            false,
+            $evidence['context']['run_id'],
+        ));
+
+        $document = self::decode((string) file_get_contents($sarif));
+        $this->assertSame('2.1.0', $document['version']);
+        $this->assertSame(array_keys(self::VERSIONS), array_map(static fn (array $run): string => $run['tool']['driver']['name'], $document['runs']));
+        foreach ($document['runs'] as $run) {
+            $this->assertSame([[], true, hash('sha256', $bytes)], [$run['results'], $run['invocations'][0]['executionSuccessful'], $run['properties']['evidenceSha256']]);
+        }
+        $this->assertSame(['evidence.json', 'scan.sarif'], $this->entries($this->directory . '/out'));
+    }
+
+    #[Test]
+    public function recordsUncommittedChangesInTheSummaryAndTheEvidence(): void
+    {
+        $json = $this->directory . '/out/evidence.json';
+        $result = $this->scan(['state' => 'dirty', 'json' => $json, 'revision' => str_repeat('c', 64)]);
+
+        $this->assertSame(0, $result['exitCode']);
+        $this->assertStringStartsWith('Security scan of revision ' . str_repeat('c', 64) . " (with uncommitted changes)\n", $result['stdout']);
+        $this->assertTrue(self::decode((string) file_get_contents($json))['context']['dirty']);
+    }
+
+    #[Test]
+    public function givesEveryToolAnExplicitEnvironmentAndRemovesItsWorkspace(): void
+    {
+        $result = $this->scan([], ['KCODE_TEST_CANARY' => 'inherited-canary', 'COMPOSER_AUTH' => 'inherited-canary']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $workspaces = [];
+        foreach (array_keys(self::VERSIONS) as $id) {
+            $this->assertSame(1, preg_match('~\A(/[^|:]+/kcode-scan-[0-9a-f]{16})/bin:/usr/bin:/bin\|(.*)\n\z~', $this->logged($id, 'environment'), $match), $id);
+            $workspaces[] = $match[1];
+            $this->assertSame(\sprintf('%1$s/home|%1$s/composer|1.0.0|unset|%2$s', $match[1], $this->projectRoot), $match[2], $id);
+            $this->assertSame("ready\n", $this->logged($id, 'workspace'), $id);
+        }
+        $this->assertSame([$this->temporary . '/' . basename($workspaces[0])], array_values(array_unique($workspaces)));
+        $this->assertSame([], $this->entries($this->temporary));
+    }
+
+    #[Test]
+    public function startsEveryToolWithTheArgumentsOfItsAdapter(): void
+    {
+        $this->scan();
+
+        $this->assertSame("audit\n--locked\n--format=json\n--abandoned=fail\n--no-plugins\n--no-scripts\n--no-interaction\n--no-ansi\n", $this->logged('composer-audit', 'arguments'));
+        $this->assertStringEndsWith("--no-ansi\n--working-dir=.kcode\n", $this->logged('composer-audit-toolchain', 'arguments'));
+        $this->assertMatchesRegularExpression('~\Adir\n.*--redact=100\n.*--ignore-gitleaks-allow\n--config=/[^\n]+/kcode-scan-[0-9a-f]{16}/gitleaks\.toml\n\.\n\z~s', $this->logged('gitleaks', 'arguments'));
+        $this->assertMatchesRegularExpression('~\A--taint-analysis\n--config=/[^\n]+/kcode-scan-[0-9a-f]{16}/psalm-taint\.xml\n--output-format=json\n--no-progress\n--no-cache\n\z~', $this->logged('psalm-taint', 'arguments'));
+        $this->assertMatchesRegularExpression('~\Ascan\n--json\n.*--disable-nosem\n.*--config=/[^\n]+/kcode-scan-[0-9a-f]{16}/semgrep-php\.yaml\nsrc/Page\.php\n\z~s', $this->logged('semgrep', 'arguments'));
+    }
+
+    #[Test]
+    public function failsWhenFindingsBlockAndExportsNormalizedFieldsOnly(): void
+    {
+        $this->tool('composer-audit', self::ADVISORY, 1);
+        $this->tool('gitleaks', self::LEAK, 3, "9:40AM WRN leaks found: 1\n");
+        $this->tool('psalm-taint', self::issue($this->projectRoot), 2);
+        $this->tool('semgrep', self::semgrep([self::match('HIGH')]), 1);
+        $json = $this->directory . '/out/evidence.json';
+        $sarif = $this->directory . '/out/scan.sarif';
+        $result = $this->scan(['json' => $json, 'sarif' => $sarif]);
+
+        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame('', $result['stderr']);
+        $this->assertStringContainsString(<<<'TEXT'
+            Findings: 4, of which 4 block
+              BLOCK  composer-audit: PKSA-x5pn-v2gj-rt1g in package erusev/parsedown (severity high, CVE-2019-10905)
+              BLOCK  gitleaks: github-pat in config/app.env:2 (severity unknown)
+              BLOCK  psalm-taint: TaintedHtml in src/Page.php:5 (severity unknown)
+              BLOCK  semgrep: kcode.php.eval-of-dynamic-code in src/Page.php:5 (severity high, CWE-95)
+
+            Result: failed. 4 finding(s) block.
+            TEXT, $result['stdout']);
+        $evidence = self::decode((string) file_get_contents($json));
+        $this->assertFalse($evidence['decision']['passed']);
+        $this->assertCount(4, $evidence['decision']['reasons']);
+        $this->assertSame([1, 0, 1, 1, 1], array_map(static fn (array $report): int => \count($report['findings']), $evidence['reports']));
+        $document = self::decode((string) file_get_contents($sarif));
+        $this->assertSame([1, 0, 1, 1, 1], array_map(static fn (array $run): int => \count($run['results']), $document['runs']));
+        $this->assertSame('composer.lock', $document['runs'][0]['results'][0]['locations'][0]['physicalLocation']['artifactLocation']['uri']);
+        $this->assertSame(['uri' => 'src/Page.php', 'uriBaseId' => '%SRCROOT%'], $document['runs'][4]['results'][0]['locations'][0]['physicalLocation']['artifactLocation']);
+
+        $exported = $result['stdout'] . file_get_contents($json) . file_get_contents($sarif);
+        $this->assertStringNotContainsString('canary', $exported);
+        $this->assertStringNotContainsString('REDACTED', $exported);
+    }
+
+    #[Test]
+    #[DataProvider('thresholds')]
+    public function appliesThePolicyThreshold(string $threshold, string $severity, int $expected, string $line): void
+    {
+        file_put_contents($this->directory . '/policy.json', self::policy($threshold));
+        $this->tool('semgrep', self::semgrep([self::match($severity)]), 1);
+        $result = $this->scan();
+
+        $this->assertSame($expected, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringContainsString(\sprintf('Policy: a finding of severity %s or higher blocks;', $threshold), $result['stdout']);
+        $this->assertStringContainsString($line, $result['stdout']);
+    }
+
+    /** @return iterable<string, array{string, string, int, string}> */
+    public static function thresholds(): iterable
+    {
+        yield 'high finding under a critical threshold' => ['critical', 'HIGH', 0, "  allow  semgrep: kcode.php.eval-of-dynamic-code in src/Page.php:5 (severity high, CWE-95)\n\nResult: passed."];
+        yield 'medium finding under a high threshold' => ['high', 'MEDIUM', 0, 'Findings: 1, of which 0 block'];
+        yield 'medium finding under a medium threshold' => ['medium', 'MEDIUM', 1, 'Result: failed. 1 finding(s) block.'];
+        yield 'info finding under an info threshold' => ['info', 'INFO', 1, '  BLOCK  semgrep: kcode.php.eval-of-dynamic-code in src/Page.php:5 (severity info, CWE-95)'];
+        yield 'ungraded finding under a critical threshold' => ['critical', 'EXPERIMENT', 1, '  BLOCK  semgrep: kcode.php.eval-of-dynamic-code in src/Page.php:5 (severity unknown, CWE-95)'];
+    }
+
+    #[Test]
+    #[DataProvider('failingTools')]
+    public function reportsAToolFailureAsIncompleteWithoutItsOutput(string $id, string $stdout, int $exitCode, string $stderr): void
+    {
+        $this->tool($id, $stdout, $exitCode, $stderr);
+        $json = $this->directory . '/out/evidence.json';
+        $sarif = $this->directory . '/out/scan.sarif';
+        $result = $this->scan(['json' => $json, 'sarif' => $sarif]);
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertMatchesRegularExpression(\sprintf('/^  %s +[0-9.]+ +error +- +-$/m', preg_quote($id, '/')), $result['stdout']);
+        $this->assertStringContainsString(\sprintf("Notes:\n  %s: the tool gave no admissible report: it failed, or its output was malformed, partial or over its limit.\n", $id), $result['stdout']);
+        $this->assertStringContainsString("\nResult: incomplete. 1 required or selected control(s) did not complete; 0 finding(s) block.\n", $result['stdout']);
+        $evidence = self::decode((string) file_get_contents($json));
+        $this->assertSame(['incomplete:' . $id . ':error'], $evidence['decision']['reasons']);
+        $this->assertStringNotContainsString('canary', $result['stdout'] . $result['stderr'] . file_get_contents($json) . file_get_contents($sarif));
+        $this->assertSame([], $this->entries($this->temporary));
+    }
+
+    /** @return iterable<string, array{string, string, int, string}> */
+    public static function failingTools(): iterable
+    {
+        yield 'Composer without network' => ['composer-audit', '', 100, 'curl error 7 stderr-canary'];
+        yield 'Composer report with a warning' => ['composer-audit-toolchain', self::NO_ADVISORY, 0, 'warning stderr-canary'];
+        yield 'Gitleaks failure' => ['gitleaks', '', 1, '9:40AM FTL stderr-canary'];
+        yield 'Gitleaks scan that skipped a file' => ['gitleaks', '[]', 0, "9:40AM WRN skipping file: permission denied path=stderr-canary\n"];
+        yield 'Gitleaks report that is not redacted' => ['gitleaks', str_replace('"Secret":"REDACTED"', '"Secret":"secret-canary"', self::LEAK), 3, "9:40AM WRN leaks found: 1\n"];
+        yield 'Psalm that could not analyse' => ['psalm-taint', 'Could not resolve config stdout-canary', 1, ''];
+        yield 'Psalm report with a diagnostic' => ['psalm-taint', '[]', 0, 'Warning: stderr-canary'];
+        yield 'Semgrep fatal error' => ['semgrep', '{"errors":[{"message":"error-canary"}]}', 2, ''];
+        yield 'Semgrep report cut short' => ['semgrep', '{"version":"1.188.0","results":[{"extra":{"lines":"lines-canary"', 1, ''];
+        yield 'Semgrep report of another release' => ['semgrep', str_replace('1.188.0', '1.187.0', self::semgrep([])), 0, ''];
+        yield 'Semgrep scan that skipped a source file' => ['semgrep', str_replace('"src/Page.php"', '"src/Other.php"', self::semgrep([])), 0, ''];
+        yield 'Semgrep scan with a target it could not parse' => ['semgrep', str_replace('"errors":[]', '"errors":[{"code":3,"message":"error-canary"}]', self::semgrep([])), 0, ''];
+    }
+
+    #[Test]
+    public function reportsAToolOverItsLimitsAsIncomplete(): void
+    {
+        $this->tool('semgrep', self::semgrep([]), 0, '', 'exec sleep 5');
+        $this->entries['semgrep'] = ['timeout_ms' => 300];
+        $slow = $this->scan();
+        $this->assertSame(2, $slow['exitCode'], $slow['stdout'] . $slow['stderr']);
+        $this->assertMatchesRegularExpression('/^  semgrep +1\.188\.0 +timeout +- +-$/m', $slow['stdout']);
+        $this->assertStringContainsString("  semgrep: the tool exceeded its configured time limit.\n", $slow['stdout']);
+
+        $this->tool('semgrep', self::semgrep([]));
+        $this->entries['semgrep'] = ['output_bytes' => 32];
+        $verbose = $this->scan();
+        $this->assertSame(2, $verbose['exitCode'], $verbose['stdout'] . $verbose['stderr']);
+        $this->assertMatchesRegularExpression('/^  semgrep +1\.188\.0 +error +- +-$/m', $verbose['stdout']);
+    }
+
+    #[Test]
+    public function reportsAnExecutableThatIsNotAdmittedAsIncomplete(): void
+    {
+        $this->entries['gitleaks'] = ['sha256' => str_repeat('0', 64)];
+        $result = $this->scan();
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertMatchesRegularExpression('/^  gitleaks +8\.30\.1 +unavailable +- +-$/m', $result['stdout']);
+        $this->assertStringContainsString("  gitleaks: the executable was not admitted: it is missing, not a canonical protected path, or its SHA-256 differs from the configuration.\n", $result['stdout']);
+        $this->assertNotContains('gitleaks', $this->started());
+
+        unlink($this->directory . '/gitleaks');
+        $this->entries = [];
+        $missing = $this->scan();
+        $this->assertSame(2, $missing['exitCode']);
+        $this->assertMatchesRegularExpression('/^  gitleaks +8\.30\.1 +unavailable +- +-$/m', $missing['stdout']);
+    }
+
+    #[Test]
+    public function keepsTheResultIncompleteWhenFindingsBlockNextToAFailure(): void
+    {
+        $this->tool('composer-audit', self::ADVISORY, 1);
+        $this->tool('psalm-taint', '', 1, 'stderr-canary');
+        $result = $this->scan();
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringContainsString("Findings: 1, of which 1 block\n", $result['stdout']);
+        $this->assertStringContainsString("\nResult: incomplete. 1 required or selected control(s) did not complete; 1 finding(s) block.\n", $result['stdout']);
+    }
+
+    /** @param array<string, string> $files Project files that make the provider refuse the scan */
+    #[Test]
+    #[DataProvider('refusals')]
+    public function doesNotStartAToolOnAProjectItsProviderRefuses(string $id, array $files, ?string $removed, string $note): void
+    {
+        foreach ($files as $file => $content) {
+            file_put_contents($this->projectRoot . '/' . $file, $content);
+        }
+        if (null !== $removed) {
+            unlink($this->projectRoot . '/' . $removed);
+        }
+        $result = $this->scan();
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertMatchesRegularExpression(\sprintf('/^  %s +[0-9.]+ +error +- +-$/m', preg_quote($id, '/')), $result['stdout']);
+        $this->assertStringContainsString(\sprintf("  %s: %s\n", $id, $note), $result['stdout']);
+        $this->assertNotContains($id, $this->started());
+    }
+
+    /** @return iterable<string, array{string, array<string, string>, ?string, string}> */
+    public static function refusals(): iterable
+    {
+        yield 'Gitleaks ignore file' => ['gitleaks', ['.gitleaksignore' => "config/app.env:github-pat:2\n"], null, 'The project has a .gitleaksignore, which Gitleaks cannot be told to disregard; ignored findings cannot be reported.'];
+        yield 'suppressed taint issue' => ['psalm-taint', ['src/Quiet.php' => "<?php\n/** @psalm-suppress TaintedHtml */\necho \$_GET['q'];\n"], null, 'The source suppresses Psalm taint issues with @psalm-suppress; suppressed findings cannot be reported.'];
+        yield 'source file with a syntax error' => ['psalm-taint', ['src/Broken.php' => "<?php\nfunction {\n"], null, 'A PHP file in the source directories has a syntax error; Psalm would skip it without notice.'];
+        yield 'dependencies not installed' => ['psalm-taint', [], 'vendor/autoload.php', 'Psalm needs the installed project dependencies: vendor/autoload.php is missing; run composer install first.'];
+        yield 'toolchain not installed' => ['composer-audit-toolchain', [], '.kcode/composer.lock', 'The toolchain lock is missing: .kcode/composer.json and .kcode/composer.lock are required; run kcode init first.'];
+        yield 'project without a lock' => ['composer-audit', [], 'composer.lock', 'A composer.json of at most 1 MiB and a composer.lock are required in the project root.'];
+        yield 'audit policy in the manifest' => ['composer-audit-toolchain', ['.kcode/composer.json' => '{"config":{"audit":{"ignore":["PKSA-x5pn-v2gj-rt1g"]}}}'], null, 'The audited composer.json sets config.audit or config.policy; custom audit policies are not supported.'];
+    }
+
+    #[Test]
+    public function refusesBothSourceScansWhenNoSourceFileIsFound(): void
+    {
+        unlink($this->projectRoot . '/src/Page.php');
+        $result = $this->scan();
+
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertStringContainsString("  psalm-taint: No PHP file was found in the declared source directories.\n", $result['stdout']);
+        $this->assertStringContainsString("  semgrep: No PHP file was found in the declared source directories.\n", $result['stdout']);
+        $this->assertSame(['composer-audit', 'composer-audit-toolchain', 'gitleaks'], $this->started());
+    }
+
+    #[Test]
+    public function leavesOutAnOptionalProviderThatIsNotInstalled(): void
+    {
+        $this->required = ['composer-audit', 'composer-audit-toolchain', 'gitleaks', 'psalm-taint'];
+        unlink($this->directory . '/semgrep');
+        $json = $this->directory . '/out/evidence.json';
+        $result = $this->scan(['json' => $json]);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertMatchesRegularExpression('/^  semgrep +1\.188\.0 +not run +- +-$/m', $result['stdout']);
+        $this->assertStringContainsString("Notes:\n  semgrep: optional provider not run: its configured executable is not installed.\n", $result['stdout']);
+        $this->assertStringContainsString("\nResult: passed. Every required provider completed and no finding blocks.\n", $result['stdout']);
+        $this->assertSame(['composer-audit', 'composer-audit-toolchain', 'gitleaks', 'psalm-taint'], array_column(self::decode((string) file_get_contents($json))['reports'], 'provider'));
+    }
+
+    #[Test]
+    public function holdsAnInstalledOptionalProviderToTheSameRules(): void
+    {
+        $this->required = ['composer-audit'];
+        $this->tool('semgrep', self::semgrep([self::match('HIGH')]), 1);
+        $blocking = $this->scan();
+        $this->assertSame(1, $blocking['exitCode'], $blocking['stdout'] . $blocking['stderr']);
+        $this->assertStringContainsString("\nResult: failed. 1 finding(s) block.\n", $blocking['stdout']);
+
+        $this->tool('semgrep', '', 2, 'stderr-canary');
+        $failing = $this->scan();
+        $this->assertSame(2, $failing['exitCode']);
+        $this->assertMatchesRegularExpression('/^  semgrep +1\.188\.0 +error +- +-$/m', $failing['stdout']);
+
+        // A broken link is an installation that went wrong, not a tool that was never installed.
+        unlink($this->directory . '/semgrep');
+        symlink($this->directory . '/missing', $this->directory . '/semgrep');
+        $broken = $this->scan();
+        $this->assertSame(2, $broken['exitCode']);
+        $this->assertMatchesRegularExpression('/^  semgrep +1\.188\.0 +unavailable +- +-$/m', $broken['stdout']);
+    }
+
+    #[Test]
+    public function runsTheSelectedProvidersOnlyAndCountsARequiredOneLeftOutAsMissing(): void
+    {
+        $json = $this->directory . '/out/evidence.json';
+        $result = $this->scan(['only' => 'gitleaks', 'json' => $json]);
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame(['gitleaks'], $this->started());
+        $this->assertMatchesRegularExpression('/^  gitleaks +8\.30\.1 +complete +0 +0$/m', $result['stdout']);
+        $this->assertMatchesRegularExpression('/^  semgrep +1\.188\.0 +not run +- +-$/m', $result['stdout']);
+        $this->assertSame(4, substr_count($result['stdout'], ': required provider left out by --only; the result is incomplete.'));
+        $this->assertStringContainsString("\nResult: incomplete. 4 required or selected control(s) did not complete; 0 finding(s) block.\n", $result['stdout']);
+        $this->assertSame(
+            ['missing:composer-audit', 'missing:composer-audit-toolchain', 'missing:psalm-taint', 'missing:semgrep'],
+            self::decode((string) file_get_contents($json))['decision']['reasons'],
+        );
+    }
+
+    #[Test]
+    public function passesASelectionThatHoldsEveryRequiredProvider(): void
+    {
+        $this->required = ['gitleaks', 'semgrep'];
+        $result = $this->scan(['only' => 'semgrep,gitleaks,semgrep']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame(['gitleaks', 'semgrep'], $this->started());
+        $this->assertSame(3, substr_count($result['stdout'], ': optional provider left out by --only.'));
+        $this->assertStringContainsString("\nResult: passed. Every required provider completed and no finding blocks.\n", $result['stdout']);
+    }
+
+    #[Test]
+    public function runsAnOptionalProviderThatIsSelectedEvenWhenItIsNotInstalled(): void
+    {
+        $this->required = ['gitleaks'];
+        unlink($this->directory . '/semgrep');
+        $result = $this->scan(['only' => 'gitleaks,semgrep']);
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertMatchesRegularExpression('/^  semgrep +1\.188\.0 +unavailable +- +-$/m', $result['stdout']);
+    }
+
+    #[Test]
+    public function refusesASelectionTheConfigurationDoesNotHold(): void
+    {
+        $this->required = ['gitleaks'];
+        $this->entries['semgrep'] = ['id' => 'psalm-taint-disabled'];
+        $result = $this->scan(['only' => 'gitleaks,sonar']);
+
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertSame('', $result['stdout']);
+        $this->assertStringContainsString('The configuration names a provider this command does not run. Supported: composer-audit, composer-audit-toolchain, gitleaks, psalm-taint, semgrep.', $result['stderr']);
+
+        $this->entries = [];
+        $unknown = $this->scan(['only' => 'gitleaks,sonar']);
+        $this->assertSame(2, $unknown['exitCode']);
+        $this->assertSame('', $unknown['stdout']);
+        $this->assertStringContainsString('--only names a provider the configuration does not hold.', $unknown['stderr']);
+        $this->assertSame([], $this->started());
+    }
+
+    #[Test]
+    #[DataProvider('unsupportedVersions')]
+    public function refusesAToolVersionItCannotInterpret(string $id, string $version, string $release): void
+    {
+        $this->entries[$id] = ['version' => $version];
+        $result = $this->scan();
+
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertSame('', $result['stdout']);
+        $this->assertStringContainsString(\sprintf('The configuration pins a version of %s this command does not support: %s is required.', $id, $release), $result['stderr']);
+        $this->assertSame([], $this->started());
+        $this->assertSame([], $this->entries($this->temporary));
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function unsupportedVersions(): iterable
+    {
+        yield 'Composer without --abandoned' => ['composer-audit', '2.7.9', 'Composer, a stable 2.x release from 2.8.0'];
+        yield 'Composer long-term line for the toolchain' => ['composer-audit-toolchain', '2.2.33', 'Composer, a stable 2.x release from 2.8.0'];
+        yield 'Gitleaks without several allowlists' => ['gitleaks', '8.24.3', 'Gitleaks, a stable 8.x release from 8.25.0'];
+        yield 'Psalm 5' => ['psalm-taint', '5.26.1', 'Psalm, a stable 6.x release'];
+        yield 'Semgrep before its minimum' => ['semgrep', '1.187.0', 'Semgrep, a stable 1.x release from 1.188.0'];
+        yield 'Semgrep pre-release' => ['semgrep', '1.189.0rc1', 'Semgrep, a stable 1.x release from 1.188.0'];
+    }
+
+    #[Test]
+    #[DataProvider('invalidArguments')]
+    public function rejectsArgumentsThatAreNotItsOptionsOnceEach(string $case): void
+    {
+        $this->configure();
+        $arguments = $this->arguments();
+        $arguments = match ($case) {
+            'none' => [],
+            'positional' => array_map(static fn (string $argument): string => substr($argument, (int) strpos($argument, '=') + 1), $arguments),
+            'missing' => \array_slice($arguments, 1),
+            'duplicate' => [...$arguments, $arguments[0]],
+            'unknown' => [...$arguments, '--baseline=known.json'],
+            'flag' => [...$arguments, '--json'],
+            'uppercase digest' => $this->arguments(['config-sha256' => str_repeat('A', 64)]),
+            'short revision' => $this->arguments(['revision' => 'abc123']),
+            'unknown state' => $this->arguments(['state' => 'unknown']),
+            'empty selection' => $this->arguments(['only' => '']),
+            'selection with an empty name' => $this->arguments(['only' => 'gitleaks,']),
+            'selection with an uppercase name' => $this->arguments(['only' => 'Gitleaks']),
+            'empty report file' => $this->arguments(['sarif' => '']),
+        };
+        $result = $this->kcode(['security:scan', ...$arguments]);
+
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertStringContainsString('Invalid arguments; see kcode security:scan --help.', $result['stderr']);
+        $this->assertSame('', $result['stdout']);
+        $this->assertSame([], $this->started());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function invalidArguments(): iterable
+    {
+        foreach ([
+            'none', 'positional', 'missing', 'duplicate', 'unknown', 'flag', 'uppercase digest', 'short revision', 'unknown state',
+            'empty selection', 'selection with an empty name', 'selection with an uppercase name', 'empty report file',
+        ] as $case) {
+            yield $case => [$case];
+        }
+    }
+
+    #[Test]
+    #[DataProvider('untrustedDocuments')]
+    public function refusesAConfigurationOrAPolicyItCannotAdmit(string $case): void
+    {
+        $this->configure();
+        $overrides = match ($case) {
+            'configuration digest of other bytes' => ['config-sha256' => str_repeat('0', 64)],
+            'policy digest of other bytes' => ['policy-sha256' => str_repeat('0', 64)],
+            'configuration file missing' => ['config' => $this->directory . '/missing.json'],
+            'configuration is a directory' => ['config' => $this->directory . '/out', 'config-sha256' => hash('sha256', '')],
+            'policy that is not canonical' => $this->document('policy', "{\n  \"minimum_blocking_severity\": \"high\",\n  \"schema_version\": \"1.0\"\n}\n"),
+            'policy with an unknown threshold' => $this->document('policy', '{"minimum_blocking_severity":"severe","schema_version":"1.0"}'),
+            'configuration without a required provider' => $this->document('config', '{"schema_version":"1.0","required":[],"providers":[]}'),
+            'configuration over the size limit' => $this->document('config', (string) file_get_contents($this->directory . '/config.json') . str_repeat(' ', 65_536)),
+        };
+        $result = $this->scan($overrides, [], false);
+
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertSame('', $result['stdout']);
+        $this->assertStringContainsString('The configuration or the policy was not admitted: each file must exist, hold at most 64 KiB, match its SHA-256 and follow its schema.', $result['stderr']);
+        $this->assertSame([], $this->started());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function untrustedDocuments(): iterable
+    {
+        foreach ([
+            'configuration digest of other bytes', 'policy digest of other bytes', 'configuration file missing', 'configuration is a directory',
+            'policy that is not canonical', 'policy with an unknown threshold', 'configuration without a required provider', 'configuration over the size limit',
+        ] as $case) {
+            yield $case => [$case];
+        }
+    }
+
+    #[Test]
+    public function refusesAReportFileItCannotReplaceBeforeAnyToolStarts(): void
+    {
+        $out = $this->directory . '/out';
+        symlink($out . '/target.json', $out . '/link.json');
+        foreach ([
+            [['json' => $out], '--json must name a file in an existing directory, not a directory or a symbolic link.'],
+            [['json' => $out . '/link.json'], '--json must name a file in an existing directory, not a directory or a symbolic link.'],
+            [['sarif' => $out . '/missing/scan.sarif'], '--sarif must name a file in an existing directory, not a directory or a symbolic link.'],
+            [['json' => $out . '/report', 'sarif' => $out . '/report'], '--json and --sarif must name different files.'],
+        ] as [$options, $message]) {
+            $result = $this->scan($options);
+
+            $this->assertSame(2, $result['exitCode']);
+            $this->assertSame('', $result['stdout']);
+            $this->assertStringContainsString($message, $result['stderr']);
+        }
+        $this->assertSame([], $this->started());
+        $this->assertSame(['link.json'], $this->entries($out));
+    }
+
+    #[Test]
+    public function saysSoWhenAReportFileCannotBeWritten(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('A read-only directory does not stop the superuser.');
+        }
+        chmod($this->directory . '/out', 0o500);
+        $result = $this->scan(['json' => $this->directory . '/out/evidence.json']);
+        chmod($this->directory . '/out', 0o700);
+
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertStringContainsString("\nResult: passed.", $result['stdout']);
+        $this->assertStringContainsString('A report file could not be written; the result above is not recorded.', $result['stderr']);
+        $this->assertStringNotContainsString('Warning', $result['stdout'] . $result['stderr']);
+        $this->assertSame([], $this->entries($this->directory . '/out'));
+    }
+
+    #[Test]
+    public function saysSoWhenItCannotPrepareTheRun(): void
+    {
+        $result = $this->scan([], ['TMPDIR' => $this->directory . '/missing']);
+
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertSame('', $result['stdout']);
+        $this->assertStringContainsString('The scan could not be run; verify the project root, the temporary directory and the supplied values.', $result['stderr']);
+        $this->assertStringNotContainsString('Warning', $result['stderr']);
+        $this->assertSame([], $this->started());
+    }
+
+    #[Test]
+    public function refusesToRunThroughTheContainer(): void
+    {
+        $this->configure();
+        $result = $this->kcode(['--docker', 'security:scan', ...$this->arguments()]);
+
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertStringContainsString('security:scan runs on the trusted host only; pass --no-docker.', $result['stderr']);
+        $this->assertSame([], $this->started());
+    }
+
+    #[Test]
+    public function requiresAComposerProject(): void
+    {
+        $this->configure();
+        $result = $this->kcode(['security:scan', ...$this->arguments()], \dirname($this->projectRoot));
+
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertStringContainsString('No Composer project found: run inside a directory tree that has composer.json.', $result['stderr']);
+        $this->assertSame([], $this->started());
+    }
+
+    /**
+     * @param array<string, string> $overrides
+     * @param array<string, string> $environment
+     * @return array{exitCode: int, stdout: string, stderr: string}
+     */
+    private function scan(array $overrides = [], array $environment = [], bool $configure = true): array
+    {
+        if ($configure) {
+            $this->configure();
+        }
+
+        return $this->kcode(['security:scan', ...$this->arguments($overrides)], null, $environment + ['TMPDIR' => $this->temporary]);
+    }
+
+    /**
+     * @param array<string, string> $overrides
+     * @return list<string>
+     */
+    private function arguments(array $overrides = []): array
+    {
+        $options = array_replace([
+            'config' => $this->directory . '/config.json',
+            'config-sha256' => (string) hash_file('sha256', $this->directory . '/config.json'),
+            'policy' => $this->directory . '/policy.json',
+            'policy-sha256' => (string) hash_file('sha256', $this->directory . '/policy.json'),
+            'revision' => self::REVISION,
+            'source-sha256' => self::SOURCE,
+            'state' => 'clean',
+        ], $overrides);
+
+        return array_map(static fn (string $name, string $value): string => "--{$name}={$value}", array_keys($options), array_values($options));
+    }
+
+    /** Writes the owner configuration for the stand-in tools as they are now. */
+    private function configure(): void
+    {
+        $providers = [];
+        foreach (self::VERSIONS as $id => $version) {
+            $path = $this->directory . '/' . $id;
+            $providers[] = array_replace([
+                'id' => $id, 'version' => $version, 'path' => $path,
+                'sha256' => is_file($path) ? (string) hash_file('sha256', $path) : str_repeat('0', 64),
+                'timeout_ms' => 20_000, 'output_bytes' => 1_048_576,
+            ], $this->entries[$id] ?? []);
+        }
+        file_put_contents($this->directory . '/config.json', json_encode(
+            ['schema_version' => '1.0', 'required' => $this->required ?? array_column($providers, 'id'), 'providers' => $providers],
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
+        ));
+    }
+
+    /**
+     * Another owner document with its own digest, in place of the one the run would be given.
+     * @return array<string, string>
+     */
+    private function document(string $name, string $bytes): array
+    {
+        $path = $this->directory . '/other-' . $name . '.json';
+        file_put_contents($path, $bytes);
+
+        return [$name => $path, $name . '-sha256' => hash('sha256', $bytes)];
+    }
+
+    /** A protected executable that records how it was started, then answers like the tool. */
+    private function tool(string $id, string $stdout, int $exitCode = 0, string $stderr = '', string $before = ':'): void
+    {
+        $path = $this->directory . '/' . $id;
+        file_put_contents($path, \sprintf(
+            <<<'SH'
+                #!/bin/sh
+                printf '%%s|%%s|%%s|%%s|%%s|%%s\n' "$PATH" "$HOME" "$COMPOSER_HOME" "$COMPOSER_ROOT_VERSION" "${KCODE_TEST_CANARY-unset}${COMPOSER_AUTH-}" "$PWD" > %1$s.environment
+                printf '%%s\n' "$@" > %1$s.arguments
+                [ -L "${PATH%%%%:*}/php" ] && [ -d "$HOME" ] && [ -d "$COMPOSER_HOME" ] && echo ready > %1$s.workspace
+                %5$s
+                printf '%%s' %2$s
+                printf '%%s' %3$s >&2
+                exit %4$d
+
+                SH,
+            escapeshellarg($this->directory . '/log/' . $id),
+            escapeshellarg($stdout),
+            escapeshellarg($stderr),
+            $exitCode,
+            $before,
+        ));
+        chmod($path, 0o700);
+    }
+
+    private function logged(string $id, string $record): string
+    {
+        return (string) file_get_contents($this->directory . '/log/' . $id . '.' . $record);
+    }
+
+    /** @return list<string> Providers whose stand-in was started, in byte order */
+    private function started(): array
+    {
+        $started = [];
+        foreach ($this->entries($this->directory . '/log') as $entry) {
+            if (str_ends_with($entry, '.environment')) {
+                $started[] = substr($entry, 0, -\strlen('.environment'));
+            }
+        }
+        sort($started, SORT_STRING);
+
+        return $started;
+    }
+
+    /** @return list<string> */
+    private function entries(string $directory): array
+    {
+        return array_values(array_diff((array) scandir($directory), ['.', '..']));
+    }
+
+    private static function policy(string $threshold): string
+    {
+        return json_encode(['minimum_blocking_severity' => $threshold, 'schema_version' => '1.0'], JSON_THROW_ON_ERROR);
+    }
+
+    /** @param list<array<string, mixed>> $results */
+    private static function semgrep(array $results): string
+    {
+        return json_encode(
+            ['version' => '1.188.0', 'results' => $results, 'errors' => [], 'paths' => ['scanned' => ['src/Page.php']], 'skipped_rules' => []],
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
+        );
+    }
+
+    /** @return array<string, mixed> */
+    private static function match(string $severity): array
+    {
+        return [
+            'check_id' => 'kcode.php.eval-of-dynamic-code', 'path' => 'src/Page.php',
+            'start' => ['line' => 5, 'col' => 1, 'offset' => 40], 'end' => ['line' => 5, 'col' => 12, 'offset' => 51],
+            'extra' => ['message' => 'message-canary', 'lines' => 'lines-canary', 'severity' => $severity, 'metadata' => ['cwe' => 'CWE-95: Eval Injection', 'confidence' => 'MEDIUM']],
+        ];
+    }
+
+    private static function issue(string $root): string
+    {
+        return json_encode([[
+            'severity' => 'error', 'line_from' => 5, 'line_to' => 5, 'type' => 'TaintedHtml', 'message' => 'message-canary',
+            'file_name' => 'src/Page.php', 'file_path' => $root . '/src/Page.php', 'snippet' => 'snippet-canary', 'selected_text' => 'selected-canary',
+            'from' => 40, 'to' => 51, 'snippet_from' => 35, 'snippet_to' => 52, 'column_from' => 6, 'column_to' => 12,
+            'shortcode' => 245, 'error_level' => -1, 'taint_trace' => [['label' => 'trace-canary']],
+        ]], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+    }
+
+    /** @return array<string, mixed> */
+    private static function decode(string $json): array
+    {
+        /** @var array<string, mixed> */
+        return json_decode($json, true, 32, JSON_THROW_ON_ERROR);
+    }
+}

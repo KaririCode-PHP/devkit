@@ -47,9 +47,10 @@ flowchart TB
 
 Current security capabilities are Composer dependency auditing, heuristic
 secret scanning, a Composer-derived CycloneDX SBOM and release checksum
-verification. The Security Foundation initiative is unreleased. Its first
-provider, a lock audit with a pinned Composer executable (`kcode security:sca`),
-is implemented; other providers, unified policies and signed provenance remain
+verification. The Security Foundation initiative is unreleased. Its detection
+phase is implemented: `kcode security:scan` runs pinned Composer, Psalm,
+Gitleaks and Semgrep executables under an owner policy and reports a summary,
+evidence JSON and SARIF. Supply-chain provenance and the later phases remain
 roadmap items.
 
 [Research and standards](docs/research/SECURITY-LITERATURE-REVIEW.md) ·
@@ -247,6 +248,7 @@ Set root_configs to true to prefer committed root tool configs. See [Configurati
 | Preview / apply refactoring | kcode rector / kcode rector --fix |
 | Dependency audit | kcode security |
 | Pinned lock audit with evidence (unreleased) | kcode security:sca --help |
+| Unified security scan (unreleased) | kcode security:scan --help |
 | Extra installed tool | kcode run infection --help |
 | Preview migration | kcode migrate --dry-run |
 | Clean generated reports | kcode clean |
@@ -311,9 +313,11 @@ Follow the [security policy](SECURITY.md) for private vulnerability reporting
 and coordinated disclosure. Do not open a public issue containing sensitive details.
 See the [security regression and acceptance gates](docs/security/SECURITY-REGRESSION.md)
 and [P0 essential foundation](docs/security/P0-CLOSURE.md).
-The new security foundation is a trusted-host API. Its first real scanner
-integration is the [Composer security provider](docs/security/COMPOSER-PROVIDER.md);
-the others are P1 work. It is not a sandbox or an independent trust service.
+The new security foundation runs on a trusted host. Its scanner integrations are
+the [Composer security provider](docs/security/COMPOSER-PROVIDER.md) and the
+[unified security scan](docs/security/SECURITY-SCAN.md) with Psalm taint analysis,
+Gitleaks and Semgrep. It is not a sandbox or an independent trust service, and a
+passing scan is not proof of security.
 
 ## Contributing
 

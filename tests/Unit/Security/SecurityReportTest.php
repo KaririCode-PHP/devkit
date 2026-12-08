@@ -1,0 +1,305 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Tests\Unit\Security;
+
+use KaririCode\Devkit\Security\ProviderScanReport;
+use KaririCode\Devkit\Security\ScanStatus;
+use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\SecurityPolicy;
+use KaririCode\Devkit\Security\SecurityReport;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+#[CoversClass(SecurityReport::class)]
+final class SecurityReportTest extends TestCase
+{
+    private const string REVISION = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    private const string SOURCE = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+    private const string DIGEST = 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+    private const string PIN = 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
+
+    /** @param list<string> $reasons */
+    #[Test]
+    #[DataProvider('decisions')]
+    public function namesTheOutcomeOfADecision(bool $passed, array $reasons, string $expected): void
+    {
+        $this->assertSame($expected, SecurityReport::outcome(['passed' => $passed, 'reasons' => $reasons]));
+    }
+
+    /** @return iterable<string, array{bool, list<string>, string}> */
+    public static function decisions(): iterable
+    {
+        yield 'nothing blocks' => [true, [], 'passed'];
+        yield 'findings block' => [false, ['blocking_finding:semgrep:' . self::PIN, 'blocking_finding:gitleaks:' . self::PIN], 'failed'];
+        yield 'a required provider is missing' => [false, ['missing:semgrep'], 'incomplete'];
+        yield 'a provider did not complete' => [false, ['incomplete:gitleaks:timeout'], 'incomplete'];
+        yield 'findings block and a provider did not complete' => [false, ['blocking_finding:semgrep:' . self::PIN, 'incomplete:gitleaks:error'], 'incomplete'];
+        yield 'a reason this class does not know' => [false, ['duplicate:semgrep'], 'incomplete'];
+    }
+
+    #[Test]
+    public function summarizesAScanThatPassed(): void
+    {
+        $summary = SecurityReport::summary(
+            [self::report('semgrep', '1.188.0'), self::report('composer-audit', '2.8.12')],
+            ['passed' => true, 'reasons' => []],
+            self::policy('high'),
+            ['semgrep' => '1.188.0', 'composer-audit' => '2.8.12'],
+            [],
+            self::REVISION,
+            false,
+            self::DIGEST,
+        );
+
+        $this->assertSame(<<<'TEXT'
+            Security scan of revision aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (clean)
+            Policy: a finding of severity high or higher blocks; a finding of unknown severity always blocks.
+
+              PROVIDER                   VERSION      STATUS       FINDINGS BLOCKING
+              composer-audit             2.8.12       complete            0        0
+              semgrep                    1.188.0      complete            0        0
+
+            Result: passed. Every required provider completed and no finding blocks.
+            Evidence SHA-256: cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+
+            TEXT, $summary);
+    }
+
+    #[Test]
+    public function listsBlockingFindingsFirstAndCountsThem(): void
+    {
+        $reports = [
+            self::report('semgrep', '1.188.0', ScanStatus::Complete, [
+                self::source('semgrep', 'kcode.php.weak-password-hash', 'src/B.php', 9, 'medium', 'CWE-916'),
+                self::source('semgrep', 'kcode.php.eval-of-dynamic-code', 'src/B.php', 4, 'high', 'CWE-95'),
+                self::source('semgrep', 'kcode.php.eval-of-dynamic-code', 'src/A.php', 30, 'high', 'CWE-95'),
+            ]),
+            self::report('gitleaks', '8.30.1', ScanStatus::Complete, [self::source('gitleaks', 'github-pat', 'config/app.env', 2, 'unknown', null, 'secret')]),
+            self::report('composer-audit', '2.8.12', ScanStatus::Complete, [
+                self::package('composer-audit', 'PKSA-1', 'acme/http@1.2.0', 'low', 'CVE-2024-12345'),
+                self::package('composer-audit', 'PKSA-2', 'acme/http@1.2.0', 'critical', null, 'CWE-79'),
+            ]),
+        ];
+        $decision = ['passed' => false, 'reasons' => ['blocking_finding:composer-audit:' . self::PIN, 'blocking_finding:gitleaks:' . self::PIN]];
+        $summary = SecurityReport::summary($reports, $decision, self::policy('high'), ['semgrep' => '1.188.0', 'gitleaks' => '8.30.1', 'composer-audit' => '2.8.12'], [], self::REVISION, true, self::DIGEST);
+
+        $this->assertStringContainsString("Security scan of revision aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (with uncommitted changes)\n", $summary);
+        $this->assertStringContainsString(<<<'TEXT'
+              composer-audit             2.8.12       complete            2        1
+              gitleaks                   8.30.1       complete            1        1
+              semgrep                    1.188.0      complete            3        2
+
+            Findings: 6, of which 4 block
+              BLOCK  composer-audit: PKSA-2 in package acme/http@1.2.0 (severity critical, CWE-79)
+              BLOCK  gitleaks: github-pat in config/app.env:2 (severity unknown)
+              BLOCK  semgrep: kcode.php.eval-of-dynamic-code in src/A.php:30 (severity high, CWE-95)
+              BLOCK  semgrep: kcode.php.eval-of-dynamic-code in src/B.php:4 (severity high, CWE-95)
+              allow  composer-audit: PKSA-1 in package acme/http@1.2.0 (severity low, CVE-2024-12345)
+              allow  semgrep: kcode.php.weak-password-hash in src/B.php:9 (severity medium, CWE-916)
+
+            Result: failed. 4 finding(s) block.
+            Evidence SHA-256: cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+
+            TEXT, $summary);
+    }
+
+    #[Test]
+    public function appliesThePolicyThresholdToEveryFinding(): void
+    {
+        $reports = [self::report('semgrep', '1.188.0', ScanStatus::Complete, [
+            self::source('semgrep', 'rule.info', 'src/A.php', 1, 'info', null),
+            self::source('semgrep', 'rule.unknown', 'src/A.php', 2, 'unknown', null),
+            self::source('semgrep', 'rule.high', 'src/A.php', 3, 'high', null),
+        ])];
+        $failed = ['passed' => false, 'reasons' => ['blocking_finding:semgrep:' . self::PIN]];
+
+        $strict = SecurityReport::summary($reports, $failed, self::policy('info'), ['semgrep' => '1.188.0'], [], self::REVISION, false, self::DIGEST);
+        $this->assertStringContainsString("Policy: a finding of severity info or higher blocks;", $strict);
+        $this->assertStringContainsString("Findings: 3, of which 3 block\n", $strict);
+        $this->assertStringNotContainsString('allow  ', $strict);
+
+        $lenient = SecurityReport::summary($reports, $failed, self::policy('critical'), ['semgrep' => '1.188.0'], [], self::REVISION, false, self::DIGEST);
+        $this->assertStringContainsString("Findings: 3, of which 1 block\n", $lenient);
+        $this->assertStringContainsString("  BLOCK  semgrep: rule.unknown in src/A.php:2 (severity unknown)\n  allow  semgrep: rule.info in src/A.php:1 (severity info)\n  allow  semgrep: rule.high in src/A.php:3 (severity high)\n", $lenient);
+        $this->assertStringContainsString("Result: failed. 1 finding(s) block.\n", $lenient);
+    }
+
+    #[Test]
+    public function showsProvidersThatDidNotCompleteWithTheirNote(): void
+    {
+        $reports = [
+            self::report('semgrep', '1.188.0', ScanStatus::Timeout),
+            self::report('psalm-taint', '6.21.4', ScanStatus::Error),
+            self::report('gitleaks', '8.30.1', ScanStatus::Unavailable),
+            self::report('composer-audit', '2.8.12', ScanStatus::Complete, [self::package('composer-audit', 'PKSA-2', 'acme/http@1.2.0', 'critical', null)]),
+        ];
+        $decision = ['passed' => false, 'reasons' => [
+            'blocking_finding:composer-audit:' . self::PIN, 'incomplete:gitleaks:unavailable', 'incomplete:psalm-taint:error', 'incomplete:semgrep:timeout', 'missing:composer-audit-toolchain',
+        ]];
+        $configured = ['semgrep' => '1.188.0', 'psalm-taint' => '6.21.4', 'gitleaks' => '8.30.1', 'composer-audit' => '2.8.12', 'composer-audit-toolchain' => '2.8.12'];
+        $notes = ['semgrep' => 'the scan exceeded its time limit.', 'composer-audit-toolchain' => 'required provider left out by --only; the result is incomplete.'];
+        $summary = SecurityReport::summary($reports, $decision, self::policy('high'), $configured, $notes, self::REVISION, false, self::DIGEST);
+
+        $this->assertStringContainsString(<<<'TEXT'
+              composer-audit             2.8.12       complete            1        1
+              composer-audit-toolchain   2.8.12       not run             -        -
+              gitleaks                   8.30.1       unavailable         -        -
+              psalm-taint                6.21.4       error               -        -
+              semgrep                    1.188.0      timeout             -        -
+
+            Findings: 1, of which 1 block
+              BLOCK  composer-audit: PKSA-2 in package acme/http@1.2.0 (severity critical)
+
+            Notes:
+              composer-audit-toolchain: required provider left out by --only; the result is incomplete.
+              semgrep: the scan exceeded its time limit.
+
+            Result: incomplete. 4 required or selected control(s) did not complete; 1 finding(s) block.
+            Evidence SHA-256: cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+
+            TEXT, $summary);
+    }
+
+    #[Test]
+    public function doesNotCountTheFindingsOfAReportThatDidNotComplete(): void
+    {
+        $reports = [self::report('semgrep', '1.188.0', ScanStatus::Inconclusive, [self::source('semgrep', 'rule.high', 'src/A.php', 3, 'high', null)])];
+        $summary = SecurityReport::summary($reports, ['passed' => false, 'reasons' => ['incomplete:semgrep:inconclusive']], self::policy('high'), ['semgrep' => '1.188.0'], [], self::REVISION, false, self::DIGEST);
+
+        $this->assertStringContainsString("  semgrep                    1.188.0      inconclusive        -        -\n", $summary);
+        $this->assertStringNotContainsString('Findings:', $summary);
+        $this->assertStringContainsString("Result: incomplete. 1 required or selected control(s) did not complete; 0 finding(s) block.\n", $summary);
+    }
+
+    #[Test]
+    public function listsAHundredFindingsAndPointsToTheReportsForTheRest(): void
+    {
+        $findings = [];
+        for ($line = 1; $line <= 103; ++$line) {
+            $findings[] = self::source('semgrep', 'rule.high', 'src/A.php', $line, 'high', null);
+        }
+        $summary = SecurityReport::summary([self::report('semgrep', '1.188.0', ScanStatus::Complete, $findings)], ['passed' => false, 'reasons' => ['blocking_finding:semgrep:' . self::PIN]], self::policy('high'), ['semgrep' => '1.188.0'], [], self::REVISION, false, self::DIGEST);
+
+        $this->assertSame(100, substr_count($summary, "  BLOCK  "));
+        $this->assertStringContainsString("  BLOCK  semgrep: rule.high in src/A.php:100 (severity high)\n  ... and 3 more, listed in the JSON and SARIF reports.\n", $summary);
+        $this->assertStringContainsString("Result: failed. 103 finding(s) block.\n", $summary);
+    }
+
+    #[Test]
+    public function rendersOneSarifRunPerProviderReport(): void
+    {
+        $first = self::source('semgrep', 'kcode.php.weak-password-hash', 'src/B.php', 9, 'medium', 'CWE-916');
+        $second = self::source('semgrep', 'kcode.php.eval-of-dynamic-code', 'src/B.php', 4, 'high', 'CWE-95');
+        $third = self::source('semgrep', 'kcode.php.eval-of-dynamic-code', 'src/A.php', 30, 'info', null);
+        $advisory = self::package('composer-audit', 'PKSA-1', 'acme/http@1.2.0', 'unknown', 'CVE-2024-12345', 'CWE-79', 75, 'CVSS:3.1/AV:N/AC:L');
+        $tool = self::package('composer-audit-toolchain', 'PKSA-9', 'acme/tool@3.0.0', 'low', null);
+        $sarif = SecurityReport::sarif([
+            self::report('semgrep', '1.188.0', ScanStatus::Complete, [$first, $second, $third]),
+            self::report('composer-audit', '2.8.12', ScanStatus::Complete, [$advisory]),
+            self::report('composer-audit-toolchain', '2.8.12', ScanStatus::Complete, [$tool]),
+            self::report('gitleaks', '8.30.1', ScanStatus::Timeout),
+        ], ['composer-audit' => 'composer.lock'], self::REVISION, self::SOURCE, true, self::DIGEST);
+
+        $this->assertStringEndsWith("}\n", $sarif);
+        $this->assertStringContainsString("\n    \"version\": \"2.1.0\",\n", $sarif);
+        $document = json_decode($sarif, true, 32, JSON_THROW_ON_ERROR);
+        $this->assertIsArray($document);
+        $this->assertSame(['$schema', 'version', 'runs'], array_keys($document));
+        $this->assertSame('https://json.schemastore.org/sarif-2.1.0.json', $document['$schema']);
+        $this->assertCount(4, $document['runs']);
+
+        $this->assertSame([
+            'tool' => ['driver' => ['name' => 'semgrep', 'version' => '1.188.0', 'rules' => [['id' => 'kcode.php.eval-of-dynamic-code'], ['id' => 'kcode.php.weak-password-hash']]]],
+            'invocations' => [['executionSuccessful' => true]],
+            'results' => [
+                [
+                    'ruleId' => 'kcode.php.weak-password-hash', 'ruleIndex' => 1, 'level' => 'warning',
+                    'message' => ['text' => 'semgrep: kcode.php.weak-password-hash in src/B.php:9 (severity medium, CWE-916).'],
+                    'locations' => [['physicalLocation' => ['artifactLocation' => ['uri' => 'src/B.php', 'uriBaseId' => '%SRCROOT%'], 'region' => ['startLine' => 9]]]],
+                    'partialFingerprints' => ['kcodeFinding/v1' => $first->fingerprint()],
+                    'properties' => ['category' => 'sast', 'severity' => 'medium', 'confidence' => 'medium', 'cwe' => 'CWE-916'],
+                ],
+                [
+                    'ruleId' => 'kcode.php.eval-of-dynamic-code', 'ruleIndex' => 0, 'level' => 'error',
+                    'message' => ['text' => 'semgrep: kcode.php.eval-of-dynamic-code in src/B.php:4 (severity high, CWE-95).'],
+                    'locations' => [['physicalLocation' => ['artifactLocation' => ['uri' => 'src/B.php', 'uriBaseId' => '%SRCROOT%'], 'region' => ['startLine' => 4]]]],
+                    'partialFingerprints' => ['kcodeFinding/v1' => $second->fingerprint()],
+                    'properties' => ['category' => 'sast', 'severity' => 'high', 'confidence' => 'medium', 'cwe' => 'CWE-95'],
+                ],
+                [
+                    'ruleId' => 'kcode.php.eval-of-dynamic-code', 'ruleIndex' => 0, 'level' => 'note',
+                    'message' => ['text' => 'semgrep: kcode.php.eval-of-dynamic-code in src/A.php:30 (severity info).'],
+                    'locations' => [['physicalLocation' => ['artifactLocation' => ['uri' => 'src/A.php', 'uriBaseId' => '%SRCROOT%'], 'region' => ['startLine' => 30]]]],
+                    'partialFingerprints' => ['kcodeFinding/v1' => $third->fingerprint()],
+                    'properties' => ['category' => 'sast', 'severity' => 'info', 'confidence' => 'medium'],
+                ],
+            ],
+            'properties' => ['status' => 'complete', 'providerSha256' => self::PIN, 'revision' => self::REVISION, 'sourceSha256' => self::SOURCE, 'dirty' => true, 'evidenceSha256' => self::DIGEST],
+        ], $document['runs'][0]);
+
+        $this->assertSame([[
+            'ruleId' => 'PKSA-1', 'ruleIndex' => 0, 'level' => 'error',
+            'message' => ['text' => 'composer-audit: PKSA-1 in package acme/http@1.2.0 (severity unknown, CWE-79, CVE-2024-12345).'],
+            'locations' => [[
+                'physicalLocation' => ['artifactLocation' => ['uri' => 'composer.lock', 'uriBaseId' => '%SRCROOT%']],
+                'logicalLocations' => [['name' => 'acme/http@1.2.0', 'kind' => 'package']],
+            ]],
+            'partialFingerprints' => ['kcodeFinding/v1' => $advisory->fingerprint()],
+            'properties' => ['category' => 'sca', 'severity' => 'unknown', 'confidence' => 'medium', 'cwe' => 'CWE-79', 'cve' => 'CVE-2024-12345', 'cvssTenths' => 75, 'cvssVector' => 'CVSS:3.1/AV:N/AC:L'],
+        ]], $document['runs'][1]['results']);
+
+        $this->assertSame([['logicalLocations' => [['name' => 'acme/tool@3.0.0', 'kind' => 'package']]]], $document['runs'][2]['results'][0]['locations']);
+        $this->assertSame('note', $document['runs'][2]['results'][0]['level']);
+
+        $this->assertSame([
+            'tool' => ['driver' => ['name' => 'gitleaks', 'version' => '8.30.1', 'rules' => []]],
+            'invocations' => [[
+                'executionSuccessful' => false,
+                'toolExecutionNotifications' => [['level' => 'error', 'message' => ['text' => 'The gitleaks scan did not complete (timeout); it reports no result.']]],
+            ]],
+            'results' => [],
+            'properties' => ['status' => 'timeout', 'providerSha256' => self::PIN, 'revision' => self::REVISION, 'sourceSha256' => self::SOURCE, 'dirty' => true, 'evidenceSha256' => self::DIGEST],
+        ], $document['runs'][3]);
+    }
+
+    #[Test]
+    public function rendersAScanWithoutReportsAsADocumentWithoutRuns(): void
+    {
+        $document = json_decode(SecurityReport::sarif([], [], self::REVISION, self::SOURCE, false, self::DIGEST), true, 8, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(['$schema' => 'https://json.schemastore.org/sarif-2.1.0.json', 'version' => '2.1.0', 'runs' => []], $document);
+    }
+
+    private static function policy(string $threshold): SecurityPolicy
+    {
+        return SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => $threshold]);
+    }
+
+    /** @param list<SecurityFinding> $findings */
+    private static function report(string $provider, string $version, ScanStatus $status = ScanStatus::Complete, array $findings = []): ProviderScanReport
+    {
+        return new ProviderScanReport($provider, $version, self::PIN, self::SOURCE, $status, $findings);
+    }
+
+    private static function source(string $provider, string $rule, string $file, int $line, string $severity, ?string $weakness, string $category = 'sast'): SecurityFinding
+    {
+        return SecurityFinding::fromArray([
+            'schema_version' => '1.0', 'provider' => $provider, 'provider_version' => '1.0', 'provider_sha256' => self::PIN, 'rule' => $rule,
+            'category' => $category, 'subject_kind' => 'source', 'subject' => $file, 'line' => $line, 'occurrence' => $line . ':1-' . $line . ':9',
+            'severity' => $severity, 'confidence' => 'medium', 'cwe' => $weakness, 'cve' => null, 'cvss_tenths' => null, 'cvss_vector' => null,
+        ]);
+    }
+
+    private static function package(string $provider, string $rule, string $package, string $severity, ?string $vulnerability, ?string $weakness = null, ?int $score = null, ?string $vector = null): SecurityFinding
+    {
+        return SecurityFinding::fromArray([
+            'schema_version' => '1.0', 'provider' => $provider, 'provider_version' => '1.0', 'provider_sha256' => self::PIN, 'rule' => $rule,
+            'category' => 'sca', 'subject_kind' => 'package', 'subject' => $package, 'line' => null, 'occurrence' => 'advisory',
+            'severity' => $severity, 'confidence' => 'medium', 'cwe' => $weakness, 'cve' => $vulnerability, 'cvss_tenths' => $score, 'cvss_vector' => $vector,
+        ]);
+    }
+}
