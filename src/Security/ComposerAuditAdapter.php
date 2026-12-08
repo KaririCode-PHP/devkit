@@ -10,8 +10,20 @@ use stdClass;
 /** Composer JSON audit protocol; never exports descriptions, URLs or raw output. */
 final readonly class ComposerAuditAdapter implements SecurityProviderAdapter
 {
+    /** Composer prints this on stderr, and no report, when the lock lists no package. */
+    private const string NO_PACKAGES = 'No packages - skipping audit.';
+
     public function __construct(private string $version, private string $sha256)
     {
+        if (! self::supports($version)) {
+            throw new InvalidArgumentException('Unsupported Composer version.');
+        }
+    }
+
+    /** Stable 2.x releases from 2.8.0, the first with `audit --abandoned`. */
+    public static function supports(string $version): bool
+    {
+        return 1 === preg_match('/\A2\.[0-9]{1,4}\.[0-9]{1,4}\z/', $version) && version_compare($version, '2.8.0', '>=');
     }
 
     #[\Override]
@@ -29,7 +41,13 @@ final readonly class ComposerAuditAdapter implements SecurityProviderAdapter
     #[\Override]
     public function normalize(BoundedResult $result): array
     {
-        if (ExecutionOutcome::Completed !== $result->outcome || ! \in_array($result->exitCode, [0, 1, 2, 3], true) || '' !== trim($result->stderr)) {
+        if (ExecutionOutcome::Completed !== $result->outcome || null === $result->exitCode) {
+            throw new InvalidArgumentException('Composer audit did not complete.');
+        }
+        if (0 === $result->exitCode && '' === $result->stdout && self::NO_PACKAGES === trim($result->stderr)) {
+            return [];
+        }
+        if ('' !== trim($result->stderr)) {
             throw new InvalidArgumentException('Composer audit did not produce an admissible result.');
         }
         $data = json_decode($result->stdout, false, 32, JSON_THROW_ON_ERROR);
@@ -42,11 +60,12 @@ final readonly class ComposerAuditAdapter implements SecurityProviderAdapter
             }
         }
         $findings = [];
-        foreach (self::map($data->advisories) as $package => $advisories) {
-            if (! \is_array($advisories) || [] === $advisories) {
+        $advisories = self::map($data->advisories);
+        foreach ($advisories as $package => $entries) {
+            if (! \is_array($entries) || [] === $entries) {
                 throw new InvalidArgumentException('Invalid Composer advisory list.');
             }
-            foreach ($advisories as $advisory) {
+            foreach ($entries as $advisory) {
                 if (! $advisory instanceof stdClass || ($advisory->packageName ?? null) !== $package || ! \is_string($advisory->advisoryId ?? null)) {
                     throw new InvalidArgumentException('Invalid Composer advisory identity.');
                 }
@@ -61,21 +80,34 @@ final readonly class ComposerAuditAdapter implements SecurityProviderAdapter
                 $findings[] = $this->finding($package, $advisory->advisoryId, $severity, $cve);
             }
         }
-        $advisoryCount = \count($findings);
-        foreach (self::map($data->abandoned) as $package => $replacement) {
+        $abandoned = self::map($data->abandoned);
+        foreach ($abandoned as $package => $replacement) {
             if (null !== $replacement && ! \is_string($replacement)) {
                 throw new InvalidArgumentException('Invalid abandoned package report.');
             }
             $findings[] = $this->finding($package, 'composer-abandoned', 'unknown', null);
         }
-        $abandoned = \count($findings) > $advisoryCount;
-        if ((0 === $result->exitCode && [] !== $findings) || (0 !== $result->exitCode && [] === $findings)
-            || (2 === $result->exitCode && (! $abandoned || 0 !== $advisoryCount))
-            || (3 === $result->exitCode && (! $abandoned || 0 === $advisoryCount))) {
+        if ($result->exitCode !== $this->expectedExit(\count($advisories), \count($abandoned))) {
             throw new InvalidArgumentException('Composer audit exit status contradicts its report.');
         }
 
         return FindingSet::normalize($findings);
+    }
+
+    /**
+     * Exit status Composer documents for a report, as observed on real 2.8.0–2.11.3 binaries:
+     * affected package count up to 2.8.3, a 1/2 bitmask from 2.8.4 and 0/1 from 2.10.0.
+     */
+    private function expectedExit(int $vulnerablePackages, int $abandonedPackages): int
+    {
+        if (version_compare($this->version, '2.10.0', '>=')) {
+            return 0 === $vulnerablePackages + $abandonedPackages ? 0 : 1;
+        }
+        if (version_compare($this->version, '2.8.4', '>=')) {
+            return (0 === $vulnerablePackages ? 0 : 1) | (0 === $abandonedPackages ? 0 : 2);
+        }
+
+        return min(255, $vulnerablePackages + $abandonedPackages);
     }
 
     private static function emptyMap(mixed $value): bool
@@ -93,8 +125,9 @@ final readonly class ComposerAuditAdapter implements SecurityProviderAdapter
             throw new InvalidArgumentException('Invalid Composer audit map.');
         }
         $map = [];
-        foreach ($value as $package => $entry) {
-            if (1 !== preg_match('~\A[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*\z~', $package)) {
+        // The array cast turns a numeric JSON object name into an integer key; reject it as a package name.
+        foreach ((array) $value as $package => $entry) {
+            if (! \is_string($package) || 1 !== preg_match('~\A[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*\z~', $package)) {
                 throw new InvalidArgumentException('Invalid Composer package name.');
             }
             $map[$package] = $entry;
