@@ -48,6 +48,21 @@ final class ProjectDetectorTest extends TestCase
     }
 
     #[Test]
+    public function detectRejectsAManifestThatIsNotValidJson(): void
+    {
+        foreach (['{"name": "kariricode/demo",', '', 'name = kariricode/demo', '"kariricode/demo"', 'null', '42'] as $manifest) {
+            file_put_contents($this->tmpDir . '/composer.json', $manifest);
+
+            try {
+                $this->detector->detect($this->tmpDir);
+                $this->fail('A manifest that is not valid JSON was accepted: ' . $manifest);
+            } catch (DevkitException $exception) {
+                $this->assertSame(\sprintf('The composer.json in "%s" is not valid JSON. Fix the file and run again.', $this->tmpDir), $exception->getMessage());
+            }
+        }
+    }
+
+    #[Test]
     public function detectReturnsProjectContext(): void
     {
         $this->writeComposer([

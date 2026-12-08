@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Core;
 use const DIRECTORY_SEPARATOR;
 use const JSON_THROW_ON_ERROR;
 
+use JsonException;
 use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\ValueObject\DockerSettings;
@@ -38,13 +39,15 @@ final class ProjectDetector
             throw DevkitException::projectNotDetected($workingDirectory);
         }
 
+        try {
+            $composer = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            throw DevkitException::invalidManifest($workingDirectory);
+        }
+        if (! \is_array($composer)) {
+            throw DevkitException::invalidManifest($workingDirectory);
+        }
         /** @var array<string, mixed> $composer */
-        $composer = json_decode(
-            $raw,
-            true,
-            512,
-            JSON_THROW_ON_ERROR,
-        );
 
         // Load overrides from project root devkit.php (not from .kcode/)
         $config = new DevkitConfig($workingDirectory);

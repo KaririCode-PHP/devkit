@@ -21,6 +21,14 @@ class DevkitException extends RuntimeException
         ));
     }
 
+    public static function invalidManifest(string $path): self
+    {
+        return new self(\sprintf(
+            'The composer.json in "%s" is not valid JSON. Fix the file and run again.',
+            $path,
+        ));
+    }
+
     public static function directoryNotWritable(string $path): self
     {
         return new self(\sprintf(

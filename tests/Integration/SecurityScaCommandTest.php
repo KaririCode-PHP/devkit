@@ -215,12 +215,18 @@ final class SecurityScaCommandTest extends KcodeTestCase
         $this->assertSame(2, $noLock['exitCode']);
         $this->assertStringContainsString('a composer.lock are required', $noLock['stderr']);
 
-        // Project detection, which every command shares, already stops on a manifest that is not JSON.
         file_put_contents($this->projectRoot . '/composer.lock', '{}');
         file_put_contents($this->projectRoot . '/composer.json', '[]');
         $notAnObject = $this->sca();
         $this->assertSame(2, $notAnObject['exitCode']);
         $this->assertStringContainsString('composer.json is not a valid JSON object.', $notAnObject['stderr']);
+
+        // Project detection, which every command shares, stops on a manifest that is not JSON.
+        file_put_contents($this->projectRoot . '/composer.json', '{"name": "kariricode/demo",');
+        $notJson = $this->sca();
+        $this->assertSame(2, $notJson['exitCode']);
+        $this->assertStringContainsString('No Composer project found: run inside a directory tree that has a valid composer.json.', $notJson['stderr']);
+        $this->assertStringNotContainsString('Exception', $notJson['stderr']);
 
         $outside = $this->kcode(['security:sca', ...$this->arguments()], \dirname($this->projectRoot));
         $this->assertSame(2, $outside['exitCode']);
