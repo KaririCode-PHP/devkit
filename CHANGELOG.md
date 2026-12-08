@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Security
 
+- Add opt-in pre-autoload untrusted refusal mode and informational security:doctor; no project checks are executed in that mode, and legacy trusted behavior remains the default.
+
 - Clarify legacy Composer audit failures without incorrectly asserting that vulnerabilities were detected.
 - Harden the heuristic secret scanner against regex errors and control characters in diagnostic paths; stabilize finding order and expand regression fixtures.
 - Document the proposed evidence-driven security foundation, research protocol and assurance roadmap; advanced providers and security policies are not yet implemented.

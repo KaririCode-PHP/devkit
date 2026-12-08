@@ -1,6 +1,6 @@
 # Security engineering master roadmap
 
-Status: proposed, incremental. The initial foundation slice addresses diagnostic honesty and secret-scan hardening only. All other work remains open unless accepted with revision-bound evidence. No release number assigned until compatibility review.
+Status: proposed, incremental. The initial foundation slice addresses diagnostic honesty and secret-scan hardening. The next candidate implements explicit pre-autoload command refusal (P0.3/P0.4 partial); safe declarative scanning, isolated execution, and full acceptance remain open. All other work remains open unless accepted with revision-bound evidence. No release number assigned until compatibility review.
 
 | Phase | Work packages | Exit gate |
 |---|---|---|
@@ -13,6 +13,6 @@ Status: proposed, incremental. The initial foundation slice addresses diagnostic
 
 Proposed profiles: Fast (secrets, SCA, incremental SAST with full fallback); Standard (full SAST, taint, SBOM); Strict (supply chain and applicable infrastructure checks); Research (authorized DAST/fuzzing and benchmarks). Active checks require explicit authorization independently of profile.
 
-Proposed commands: security:doctor, security:sast, security:taint, security:sca, security:secrets, security:ci, security:container, security:config, security:fuzz, security:dast, security:baseline, security:policy, security:report, supply-chain:sbom, supply-chain:provenance, supply-chain:verify, assurance:plan, assurance:run, assurance:verify. All proposed, not available until shipped. Preserve legacy commands.
+Proposed commands: security:doctor, security:sast, security:taint, security:sca, security:secrets, security:ci, security:container, security:config, security:fuzz, security:dast, security:baseline, security:policy, security:report, supply-chain:sbom, supply-chain:provenance, supply-chain:verify, assurance:plan, assurance:run, assurance:verify. All proposed except the unreleased informational security:doctor candidate; availability requires a published release. Preserve legacy commands.
 
 For each work package: specification and threat mapping, failing fixture, implementation, positive/negative/error tests, measured performance as applicable, reviewed evidence, documentation and acceptance. Keep a single focused PR per coherent slice; do not mark gates complete solely from scanner output. Prefer local tests and one consolidated CI run. Initial targets for controlled corpus precision 95%, recall 90%; recalibrate after baseline. 100% required-control execution or explicit failure, and 100% evidence revision binding for admitted releases.

@@ -1,6 +1,6 @@
 # SPEC-005: Security foundation
 
-Version: draft 0.1. Normative target requirements; only F-01 through F-04 are addressed by the initial code slice. Acceptance requires executed tests.
+Version: draft 0.2. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
 
 | ID | Requirement | Acceptance |
 |---|---|---|
@@ -17,6 +17,10 @@ Version: draft 0.1. Normative target requirements; only F-01 through F-04 are ad
 | F-11 | Preserve legacy host/Docker behavior for trusted projects. | Integration and PHAR regression |
 | F-12 | Evidence is revision-bound, redacted and tamper-evident. | Changed revision, secret, digest mismatch tests |
 
-Initial scope: existing scanner remains heuristic, size-limited, working-tree-only; skipped binary, large, symlink and excluded files are not certified. Existing audit remains governed by Composer policy. New trust context, providers, SARIF and policy engine are explicitly not implemented. No security certification or untrusted-execution guarantee.
+Initial scope: existing scanner remains heuristic, size-limited, working-tree-only; skipped binary, large, symlink and excluded files are not certified. Existing audit remains governed by Composer policy. The opt-in startup refusal gate is implemented as a candidate; safe declarative inspection, providers, SARIF and policy engine remain unimplemented. No security certification or untrusted-execution guarantee.
 
 Validation: PHP 8.4+, syntax lint, PHPUnit targeted integration and full suite, PHPStan/Psalm, style checks, PHAR build and self-test. Record tool versions, command output and revision; if unavailable, state that evidence is pending.
+
+## F-05 startup admission contract
+
+Before Composer autoload, the independently trusted launcher MUST read only argv and KCODE_UNTRUSTED for this decision. Flag before the literal -- or environment value 1 selects refusal mode. Invalid environment values fail with 2. The exact security:doctor invocation (after stripping the flag) is informational and performs no project checks. In refusal mode any other invocation MUST return 2 without project discovery, executable configuration, provisioning, runner execution or Docker. Neither mode authenticates the launcher itself. The default remains legacy trusted execution. Tests must include a malicious-configuration sentinel, no Composer/Docker calls, no .kcode creation, source/PHAR parity and a trusted-mode regression. Full F-05 acceptance also requires review of future allowlisted operations.
