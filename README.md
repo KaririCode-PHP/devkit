@@ -5,7 +5,7 @@
 [![PHP](https://img.shields.io/badge/PHP-%3E%3D8.4-777BB4)](composer.json)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-Provisions PHPUnit, PHPStan, Psalm, PHP-CS-Fixer and Rector into each project's .kcode/ and runs them through one CLI.
+Framework-independent PHP engineering toolchain. Provision PHPUnit, PHPStan, Psalm, PHP-CS-Fixer and Rector into each project's `.kcode/` and run them through one CLI, with source-driven documentation, architecture and evidence capabilities.
 
 The tools run on the host or in a generated PHP container, so components don't
 repeat QA dependencies, tool configuration or Docker scaffolding.
@@ -15,6 +15,8 @@ repeat QA dependencies, tool configuration or Docker scaffolding.
 ## Contents
 
 - [Overview](#overview)
+- [Independent consumers and policies](#independent-consumers-and-policies)
+- [Knowledge and documentation pipeline](#knowledge-and-documentation-pipeline)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)
@@ -48,6 +50,97 @@ flowchart LR
 
 The PHAR is a lightweight launcher, not a bundle of PHPUnit or other QA binaries. Composer installs tools into .kcode/vendor. Devkit owns reusable mechanisms; consumers own tests, thresholds, baselines and release criteria.
 
+## Independent consumers and policies
+
+DevKit is a standalone product. It is not a KaririCode Framework runtime
+dependency and does not require its packages, repository organization,
+documentation site, or namespace. Symfony and Laravel applications, independent
+Composer libraries and private PHP applications can adopt it using their own
+configuration. Framework-specific extensions and tool compatibility must be
+validated by the consuming project.
+
+```mermaid
+flowchart TD
+    subgraph Consumers["Independent PHP projects"]
+        A["Symfony application"]
+        B["Laravel application"]
+        C["Independent Composer library"]
+        D["KaririCode component"]
+    end
+    A --> E["kcode CLI"]
+    B --> E
+    C --> E
+    D --> E
+    E --> F["Project detection"]
+    F --> P{"Adopted project?"}
+    P -->|"No"| H["Explicit kcode init"]
+    H --> G["Project-owned configuration"]
+    P -->|"Yes"| G
+    G --> I["Generic or KaririCode quality profile"]
+    I --> J["Generated .kcode + pinned toolchain"]
+    J --> K["Host execution"]
+    J --> L["Optional Docker execution"]
+    K --> M["Reports and exit codes"]
+    L --> M
+    M --> N["Consumer-owned quality and release gates"]
+```
+
+**Source candidate behavior (Unreleased):** any project can adopt DevKit
+by committing `devkit.php`, committing `devkit.lock`, or running
+`kcode init`. An explicit `auto_provision` setting controls automatic
+installation; `KCODE_NO_PROVISION=1` still takes precedence.
+
+The generic profile uses PSR-12, includes all detected source directories
+without implicit contract exclusions, and does not force a PHP 8.4 migration.
+The optional KaririCode profile retains the existing stricter rules and
+exclusions. Existing `kariricode/*` projects retain their historical profile
+and provisioning behavior as a compatibility bridge; explicit settings take
+precedence for every vendor. New projects should select their profile explicitly.
+
+```php
+<?php
+return [
+    'quality_profile' => 'generic',
+    'auto_provision' => true,
+    'root_configs' => true,
+    'exclude_dirs' => [],
+];
+```
+
+The profile is a starting point, not a certification or framework integration.
+Review the actual test suites, PHP requirements, root configs and tool versions
+before replacing working gates. See [Configuration](docs/CONFIGURATION.md) and
+[ADR-010](docs/adr/ADR-010-consumer-independence.md).
+
+## Knowledge and documentation pipeline
+
+DevKit exports verified, versioned knowledge artifacts for any valid Composer
+package. The documentation commands are currently Unreleased. The project
+owner selects sources, disclosures, release tags and publication criteria;
+external consumers own acquisition, rendering, branding, hosting and deployment.
+
+```mermaid
+flowchart LR
+    S["Project source and Markdown"] --> I["Inventory and provenance"]
+    I --> E["Declarations and architecture"]
+    E --> T["Traceability and evidence identities"]
+    T --> X["docs:export"]
+    X --> V["docs:export:verify"]
+    V --> F["docs:federate"]
+    V --> P["docs:portal / content"]
+    F --> P
+    P --> A["Admitted page bundles"]
+    A --> K["KaririCode Engineering Portal"]
+    A --> U["Independent portals and CI consumers"]
+    K --> Q["Consumer publication policy"]
+    U --> R["Consumer publication policy"]
+```
+
+The KaririCode Engineering Portal is one downstream consumer, not an input to
+DevKit. Discovery of KaririCode repositories, public inventory and brand assets
+belong to the separate portal repository. A documentation export does not
+execute examples, certify runtime behavior or authorize public disclosure.
+
 ## Requirements
 
 PHP 8.4+, Composer 2.x and network access for initial installation. Docker with Compose v2 is optional. Python 3.10+ is needed only for host evidence commands.
@@ -70,10 +163,11 @@ Alternatively: `composer global require kariricode/devkit:1.3.1` (add the global
 ## Usage
 
 ```bash
-git clone https://github.com/KaririCode-PHP/dotenv.git
-cd dotenv
+cd /path/to/your-php-project
 composer install
-kcode init
+kcode init --config
+# Review devkit.php and keep existing intentional root configs.
+kcode init --lock
 kcode quality
 ```
 

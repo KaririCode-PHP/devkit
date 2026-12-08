@@ -8,6 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- Introduce framework-independent adoption through explicit `auto_provision`, `devkit.php`, `devkit.lock` or `.kcode/`, plus independently selectable generic and KaririCode quality profiles. Keep legacy vendor-prefix behavior temporarily for compatibility. Generic defaults no longer exclude `src/Contract` or force a PHP 8.4 migration. Review existing external-project gates or explicitly select the historical profile.
+- Document independent consumers and source-driven knowledge artifacts with Mermaid diagrams. Keep publication, branding and repository discovery downstream.
+
 ### Added
 
 - Add bounded raster asset hydration and source-scoped multilingual navigation and Markdown reference mapping in the portal reference.

@@ -18,7 +18,7 @@ Covers `ProjectLocator`, `ProjectDetector`, `DevkitConfig`, `ProjectContext` and
 | Term | Definition |
 |---|---|
 | **Project root** | Nearest directory, from the current directory upwards, containing `composer.json` (§4.0) |
-| **KaririCode component** | Project whose Composer name starts with `kariricode/`, or that has a `devkit.php` (§4.3.11) |
+| **Adopted project** | Any Composer project whose resolved auto-provision policy is enabled (§4.3.11) |
 | **Devkit directory** | `{project_root}/.kcode/` |
 | **Override file** | `devkit.php` (project root) — optional PHP file returning an associative array |
 | **ProjectContext** | Immutable snapshot containing all resolved configuration values |
@@ -134,15 +134,16 @@ Override rules are **merged** with ecosystem defaults via `array_merge()`. This 
 
 Override sets **replace** ecosystem defaults entirely (not merged). This is because set order matters and partial merging could produce invalid configurations.
 
-#### 4.3.11 KaririCode Component (since 1.2.0)
+#### 4.3.11 Adoption and quality policy (Unreleased)
 
 | Source | Value |
 |---|---|
-| `devkit.php` exists (even empty) | `true` |
-| `composer.json` → `name` starts with `kariricode/` (case-insensitive) | `true` |
+| Explicit `auto_provision` boolean | Configured value |
+| `devkit.php`, `devkit.lock` or `.kcode/` exists | `true` |
+| Legacy `kariricode/` package prefix | `true` (compatibility only) |
 | otherwise | `false` |
 
-Stored as `ProjectContext::$kaririCodeComponent`. Components are provisioned on demand (ADR-008).
+Stored as `ProjectContext::$autoProvision`. The historical `kaririCodeComponent` field remains for compatibility; new provisioning uses the resolved neutral policy. `KCODE_NO_PROVISION` disables preparation regardless of adoption. `quality_profile` is independent: `generic` by default for external projects, `kariricode` for legacy packages, explicit choice wins. Invalid profile names fail configuration validation.
 
 #### 4.3.12 Docker Settings (since 1.2.0)
 
@@ -201,7 +202,7 @@ $config->get('source_dirs', null);     // OK: null default bypasses type check
 
 ### 5.4 Opt-in Marker (since 1.2.0)
 
-`DevkitConfig::$exists` is `true` whenever `devkit.php` exists, even when it returns an empty array. It marks a project as a KaririCode component (§4.3.11).
+`DevkitConfig::$exists` is `true` whenever `devkit.php` exists, even when it returns an empty array. It marks any Composer project as adopted unless explicitly opted out (§4.3.11).
 
 ### 5.5 Unknown Keys
 
@@ -228,7 +229,9 @@ $ctx->relativize('/project/src')      // → 'src'
 
 `relativize()` strips the `$projectRoot` prefix. Paths not under the project root are returned unchanged.
 
-## 7. Ecosystem Defaults
+## 7. Quality Profiles
+
+The following CS-Fixer and Rector sets describe the historical `kariricode` profile. The `generic` profile uses PSR-12 and Rector CODE_QUALITY without a forced PHP 8.4 upgrade. Both accept project-owned overrides.
 
 ### 7.1 CS-Fixer Rules
 
@@ -251,5 +254,5 @@ SetList::EARLY_RETURN, SetList::TYPE_DECLARATION
 
 ### 7.3 Default Exclusions
 
-- Analysis excludes: `src/Contract` (interfaces are analyzed via implementors)
-- Coverage excludes: `src/Exception` (exception classes are trivial)
+- Analysis excludes: none in generic; `src/Contract` only in the KaririCode profile.
+- Coverage excludes: none unless explicitly configured.
