@@ -12,8 +12,52 @@ repeat QA dependencies, tool configuration or Docker scaffolding.
 
 > Version boundary: shared quality commands, evidence and experimental mutation orchestration are introduced in **1.3.0**. Verify that the [v1.3.0 release](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.3.0) and its checksum asset are published before installation. A source build's version is not proof of release availability.
 
+## Engineering assurance vision
+
+DevKit brings independent PHP engineering controls into a local-first,
+evidence-driven toolchain. The following diagram is the **target architecture**,
+not a claim that every engine is already implemented. Solid lines show the
+proposed integration model; individual capabilities have explicit maturity and
+acceptance criteria in the [roadmap](docs/security/SECURITY-ROADMAP.md).
+
+```mermaid
+flowchart TB
+    subgraph Pillars["Engineering Assurance · Target architecture"]
+        direction TB
+        Q["Quality<br/>Engineering"]
+        S["Security<br/>Engineering"]
+        C["Supply Chain<br/>Assurance"]
+        A["Architecture<br/>Assurance"]
+        K["Knowledge<br/>Engineering"]
+        P["Performance<br/>Engineering"]
+        G["Compliance<br/>Engineering"]
+    end
+    Q --- D["KaririCode DevKit<br/>Evidence-Driven Software Engineering"]
+    S --- D
+    C --- D
+    A --- D
+    K --- D
+    P --- D
+    G --- D
+    D --> E["Unified policy, evidence and traceability"]
+    E --> R["Local · Docker (optional) · CI/CD"]
+    classDef core fill:#274b40,stroke:#379577,color:#fff,stroke-width:2px
+    class D core
+```
+
+Current security capabilities are Composer dependency auditing, heuristic
+secret scanning, a Composer-derived CycloneDX SBOM and release checksum
+verification. The Security Foundation initiative is unreleased; advanced
+providers, unified policies and signed provenance remain roadmap items.
+
+[Research and standards](docs/research/SECURITY-LITERATURE-REVIEW.md) ·
+[Security architecture](docs/security/SECURITY-ARCHITECTURE.md) ·
+[Master roadmap](docs/security/SECURITY-ROADMAP.md) ·
+[Threat model](docs/security/THREAT-MODEL.md)
+
 ## Contents
 
+- [Engineering assurance vision](#engineering-assurance-vision)
 - [Overview](#overview)
 - [Independent consumers and policies](#independent-consumers-and-policies)
 - [Knowledge and documentation pipeline](#knowledge-and-documentation-pipeline)
@@ -253,6 +297,8 @@ Use English Conventional Commits and validate the exact candidate before submitt
 | [Adoption](docs/ADOPTION.md) | New and existing projects |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Diagnose failures |
 | [Building](docs/BUILDING.md) / [Releases](docs/RELEASES.md) | Artifact verification |
+| [Security roadmap](docs/security/SECURITY-ROADMAP.md) | Security engineering and assurance milestones |
+| [Security research](docs/research/SECURITY-LITERATURE-REVIEW.md) | Literature, standards and provider evaluation |
 | [Technical index](docs/INDEX.md) | Specifications and ADRs |
 | [README standard](docs/README-STANDARD.md) | The README layout and the GitHub About of every KaririCode repository |
 

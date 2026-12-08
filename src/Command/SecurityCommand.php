@@ -44,9 +44,9 @@ final class SecurityCommand extends AbstractCommand
         $this->line();
 
         if ($result->success) {
-            $this->info(\sprintf('No known vulnerabilities (%.2fs)', $result->elapsedSeconds));
+            $this->info(\sprintf('Composer audit passed under its configured policy (%.2fs)', $result->elapsedSeconds));
         } else {
-            $this->error(\sprintf('Vulnerabilities found (%.2fs)', $result->elapsedSeconds));
+            $this->error(\sprintf('Audit did not pass (findings or operational failure; %.2fs)', $result->elapsedSeconds));
         }
 
         return $result->exitCode;

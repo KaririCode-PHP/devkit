@@ -23,6 +23,7 @@ See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, eviden
 | [ADR-009](adr/ADR-009-root-config-precedence.md) | Root-Level Tool Configs Take Precedence (opt-in since 1.2.1) | Accepted, amended |
 
 | [ADR-010](adr/ADR-010-consumer-independence.md) | Framework-independent adoption and quality profiles | Proposed |
+| [ADR-011](adr/ADR-011-security-architecture.md) | Security assurance and provider boundaries | Proposed |
 
 ## Specifications
 
@@ -31,6 +32,20 @@ See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, eviden
 | [SPEC-001](spec/SPEC-001-project-detection.md) | Project Detection and Configuration Merging | 1.2.1 |
 | [SPEC-002](spec/SPEC-002-cli-interface.md) | CLI Command Interface and Execution Pipeline | 1.2.1 |
 | [SPEC-003](spec/SPEC-003-tool-runner.md) | Tool Runner Abstraction and Process Execution | 1.2.1 |
+
+| [SPEC-004](spec/SPEC-004-documentation-inventory.md) | Documentation inventory | Existing |
+| [SPEC-005](spec/SPEC-005-security-foundation.md) | Security foundation and acceptance contracts | Draft 0.1 |
+
+## Security engineering
+
+- [Literature and standards](research/SECURITY-LITERATURE-REVIEW.md)
+- [Tool evaluation](research/SECURITY-TOOL-BENCHMARK.md)
+- [PHP benchmark protocol](research/PHP-SECURITY-RESEARCH.md)
+- [Threat model](security/THREAT-MODEL.md)
+- [Architecture](security/SECURITY-ARCHITECTURE.md)
+- [Policy and evidence](security/SECURITY-POLICY.md)
+- [Supply chain](security/SUPPLY-CHAIN.md)
+- [Master roadmap](security/SECURITY-ROADMAP.md)
 
 ## Standards
 

@@ -1,0 +1,21 @@
+# Security architecture
+
+Status: proposed architecture; only the existing controls and explicitly listed foundation changes are implemented.
+
+```mermaid
+flowchart TD
+    CLI["CLI / existing commands"] --> O["Assurance orchestrator"]
+    O --> T["Trust context and execution plan"]
+    T --> P["Provider adapters"]
+    P --> N["Normalized findings + execution outcomes"]
+    N --> G["Policy evaluation"]
+    N --> E["Evidence and provenance"]
+    G --> E
+    E --> X["JSON / SARIF / CycloneDX / knowledge projection"]
+```
+
+Keep the zero-dependency PHP core and existing ToolRunner / ProcessExecutor boundaries. External tools are optional, version-pinned adapters; no mandatory SaaS, Docker, Kubernetes, portal or parser dependency. Separate tool execution from findings, policy decisions and evidence. Preserve original provider metadata and report unsupported features. Consumer owns policy; DevKit owns reusable mechanisms. Never elevate a diagnostic into a certification.
+
+Trust context must be established before config execution or provisioning. Untrusted mode may inspect declarative data only; active tools requiring project execution must be refused or explicitly isolated. Current execution is trusted mode and does not implement this boundary yet. Generic adoption under ADR-010 is preserved.
+
+Public compatibility: legacy kcode security remains Composer audit, secret:scan and sbom remain available. Proposed namespaced commands are staged; no silent expansion of legacy behavior. See [ADR-011](../adr/ADR-011-security-architecture.md) and [SPEC-005](../spec/SPEC-005-security-foundation.md).
