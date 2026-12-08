@@ -136,6 +136,32 @@ final class ProvisioningTest extends KcodeTestCase
     }
 
     #[Test]
+    public function externalLockEnablesTheSameProvisioningLifecycle(): void
+    {
+        $this->writeComposerJson(['name' => 'acme/library', 'require' => ['php' => '^8.4']]);
+        file_put_contents($this->projectRoot . '/devkit.lock', '{"pinned": true}');
+
+        $result = $this->kcode(['test']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringContainsString('Installing the toolchain', $result['stdout']);
+        $this->assertStringNotContainsString('src/Contract', (string) file_get_contents($this->projectRoot . '/.kcode/phpstan.neon'));
+        $this->assertStringNotContainsString('withPhpSets(php84: true)', (string) file_get_contents($this->projectRoot . '/.kcode/rector.php'));
+    }
+
+    #[Test]
+    public function explicitOptOutWinsEvenForAnExistingLegacyProject(): void
+    {
+        $this->kcode(['test']);
+        unlink($this->composerLog);
+        file_put_contents($this->projectRoot . '/devkit.php', "<?php return ['auto_provision' => false];");
+
+        $this->kcode(['test']);
+
+        $this->assertSame('', $this->composerCalls());
+    }
+
+    #[Test]
     public function provisioningCanBeDisabled(): void
     {
         $result = $this->kcode(['test'], environment: ['KCODE_NO_PROVISION' => '1']);

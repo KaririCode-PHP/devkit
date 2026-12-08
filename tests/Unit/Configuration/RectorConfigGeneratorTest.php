@@ -22,7 +22,7 @@ final class RectorConfigGeneratorTest extends TestCase
         $this->generator = new RectorConfigGenerator();
     }
 
-    private function makeContext(array $rectorSets = ['LevelSetList::UP_TO_PHP_84']): ProjectContext
+    private function makeContext(array $rectorSets = ['LevelSetList::UP_TO_PHP_84'], string $profile = 'kariricode'): ProjectContext
     {
         return new ProjectContext(
             projectRoot: '/project',
@@ -39,6 +39,7 @@ final class RectorConfigGeneratorTest extends TestCase
             csFixerRules: [],
             rectorSets: $rectorSets,
             toolVersions: [],
+            qualityProfile: $profile,
         );
     }
 
@@ -82,6 +83,14 @@ final class RectorConfigGeneratorTest extends TestCase
     {
         $output = $this->generator->generate($this->makeContext());
         $this->assertStringContainsString('withPhpSets(php84: true)', $output);
+    }
+
+    #[Test]
+    public function genericProfileDoesNotForcePhp84Upgrade(): void
+    {
+        $output = $this->generator->generate($this->makeContext(['SetList::CODE_QUALITY'], 'generic'));
+        $this->assertStringNotContainsString('withPhpSets(php84: true)', $output);
+        $this->assertStringContainsString('SetList::CODE_QUALITY', $output);
     }
 
     #[Test]
