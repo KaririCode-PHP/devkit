@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
+use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\GitleaksAdapter;
 use KaririCode\Devkit\Security\PsalmTaintAdapter;
 use KaririCode\Devkit\Security\ScanProvider;
@@ -194,8 +195,8 @@ final class SecurityScanCommand extends AbstractCommand
         }
         $versions = array_map(static fn (array $pin): string => $pin['version'], $configuration->providers);
         $this->line(rtrim(SecurityReport::summary($reports, $result['decision'], $policy, $versions, $notes, $options['revision'], 'dirty' === $options['state'], $result['sha256'])));
-        $written = (! isset($options['json']) || $this->write($options['json'], $result['evidence']))
-            && (! isset($options['sarif']) || $this->write($options['sarif'], SecurityReport::sarif($reports, $artifacts, $options['revision'], $options['source-sha256'], 'dirty' === $options['state'], $result['sha256'])));
+        $written = (! isset($options['json']) || DocumentFile::write($options['json'], $result['evidence']))
+            && (! isset($options['sarif']) || DocumentFile::write($options['sarif'], SecurityReport::sarif($reports, $artifacts, $options['revision'], $options['source-sha256'], 'dirty' === $options['state'], $result['sha256'])));
         if (! $written) {
             $this->error('A report file could not be written; the result above is not recorded.');
 
@@ -269,7 +270,7 @@ final class SecurityScanCommand extends AbstractCommand
     {
         foreach (['json', 'sarif'] as $name) {
             $path = $options[$name] ?? null;
-            if (null !== $path && (is_dir($path) || is_link($path) || ! is_dir(\dirname($path)))) {
+            if (null !== $path && ! DocumentFile::writable($path)) {
                 return \sprintf('--%s must name a file in an existing directory, not a directory or a symbolic link.', $name);
             }
         }
@@ -277,15 +278,10 @@ final class SecurityScanCommand extends AbstractCommand
         return isset($options['json'], $options['sarif']) && $options['json'] === $options['sarif'] ? '--json and --sarif must name different files.' : null;
     }
 
-    /** Bytes of an owner document; the loader checks their size and digest. */
+    /** Bytes of an owner document; the loader checks their digest and schema. */
     private function document(string $path): string
     {
-        $bytes = is_file($path) ? @file_get_contents($path, false, null, 0, 65_537) : false;
-        if (false === $bytes) {
-            throw new InvalidArgumentException('Unreadable owner document.');
-        }
-
-        return $bytes;
+        return DocumentFile::read($path, 65_536) ?? throw new InvalidArgumentException('Unreadable owner document.');
     }
 
     /** Private directories for this run; `php` on the tools' PATH is the PHP running this command. */
@@ -299,19 +295,6 @@ final class SecurityScanCommand extends AbstractCommand
         if (! @symlink(PHP_BINARY, $workspace . '/bin/php')) {
             throw new InvalidArgumentException('PHP runtime cannot be exposed to the tools.');
         }
-    }
-
-    /** Replaces the file in one step, so a reader never sees a partial report. */
-    private function write(string $path, string $bytes): bool
-    {
-        $temporary = $path . '.' . bin2hex(random_bytes(6)) . '.tmp';
-        if (false === @file_put_contents($temporary, $bytes) || ! @rename($temporary, $path)) {
-            @unlink($temporary);
-
-            return false;
-        }
-
-        return true;
     }
 
     private function remove(string $directory): void

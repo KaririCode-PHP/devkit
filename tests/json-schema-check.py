@@ -3,9 +3,10 @@
 
 Usage: python3 tests/json-schema-check.py <schema.json> <document.json> [<document.json> ...]
 
-Needs the `jsonschema` package (version 4.18 or newer). A relative `$ref` is read from the
-directory of the schema file; nothing is fetched from the network. Exit status: 0 when every
-document is valid, 1 when one is not, 2 on a usage or input error.
+Needs the `jsonschema` package (version 4.18 or newer). A `$ref` to another schema is read from
+the directory of the schema file, by file name or by the `$id` the sibling declares; nothing is
+fetched from the network. Exit status: 0 when every document is valid, 1 when one is not, 2 on a
+usage or input error.
 """
 
 import json
@@ -27,10 +28,14 @@ def main(arguments: list[str]) -> int:
     validator_class.check_schema(schema)
 
     def retrieve(uri: str) -> Resource:
-        if not uri.startswith(schema_path.parent.as_uri() + "/"):
+        # A schema that declares an `$id` refers to its siblings below that identifier, not below the file.
+        sibling = schema_path.parent / uri.rsplit("/", 1)[-1]
+        if not sibling.is_file():
             raise NoSuchResource(ref=uri)
-        sibling = pathlib.Path(uri[len("file://"):])
-        return Resource.from_contents(json.loads(sibling.read_text(encoding="utf-8")))
+        contents = json.loads(sibling.read_text(encoding="utf-8"))
+        if uri != sibling.as_uri() and contents.get("$id") != uri:
+            raise NoSuchResource(ref=uri)
+        return Resource.from_contents(contents)
 
     resource = Resource.from_contents(schema)
     registry = Registry(retrieve=retrieve).with_resource(schema_path.as_uri(), resource)

@@ -50,8 +50,10 @@ secret scanning, a Composer-derived CycloneDX SBOM and release checksum
 verification. The Security Foundation initiative is unreleased. Its detection
 phase is implemented: `kcode security:scan` runs pinned Composer, Psalm,
 Gitleaks and Semgrep executables under an owner policy and reports a summary,
-evidence JSON and SARIF. Supply-chain provenance and the later phases remain
-roadmap items.
+evidence JSON and SARIF. Of the supply-chain phase, the SBOM now states scopes
+and the dependency graph, and `kcode security:dependencies` reviews declared
+licenses and audit findings by scope. Release provenance and the later phases
+remain roadmap items.
 
 [Research and standards](docs/research/SECURITY-LITERATURE-REVIEW.md) ·
 [Security architecture](docs/security/SECURITY-ARCHITECTURE.md) ·

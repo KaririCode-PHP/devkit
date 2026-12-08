@@ -11,7 +11,7 @@
 | kcode sbom sbom.cdx.json | CycloneDX 1.5 from Composer locks |
 | kcode coverage:evidence coverage.php ROOT REVISION RUN_ID lines.json | Trusted PHPUnit coverage export |
 
-Complexity enforces the Spec V4.3.3 §13 limits: 10 cyclomatic decisions including the base path, 3 nesting levels and 4 parameters, with readonly promoted-constructor exemption. Explicit missing or stale baselines fail. Include nikic/php-parser in the toolchain. Coverage export needs phpunit/php-code-coverage and executes trusted PHP reports: never load an untrusted report. Secret scan is heuristic; SBOM does not prove vulnerability absence.
+Complexity enforces the Spec V4.3.3 §13 limits: 10 cyclomatic decisions including the base path, 3 nesting levels and 4 parameters, with readonly promoted-constructor exemption. Explicit missing or stale baselines fail. Include nikic/php-parser in the toolchain. Coverage export needs phpunit/php-code-coverage and executes trusted PHP reports: never load an untrusted report. Secret scan is heuristic; SBOM does not prove vulnerability absence. What the SBOM states and what it leaves out is described in [supply chain](security/SUPPLY-CHAIN.md).
 
 ```mermaid
 flowchart TD

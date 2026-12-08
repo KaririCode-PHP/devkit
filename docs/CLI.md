@@ -21,6 +21,7 @@ Global flags before a literal -- override KCODE_DOCKER, then docker.enabled. --h
 | security:doctor (unreleased) | Pre-autoload trust-mode diagnostic; no scans or project execution |
 | security:sca (unreleased) | Lock audit with a pinned Composer executable; --scope=project or toolchain; evidence JSON; exit 0, 1 or 2 |
 | security:scan (unreleased) | Configured security providers in one run; summary, evidence JSON, SARIF; exit 0, 1 or 2 |
+| security:dependencies (unreleased) | Dependency and license review by scope from an SBOM and scan evidence; summary and JSON; exit 0 or 2 |
 | quality | Style check, PHPStan, Psalm, PHPUnit |
 | run | Execute installed binary by name, forwarding arguments |
 | up | Start container; --build rebuilds |
@@ -32,7 +33,7 @@ Global flags before a literal -- override KCODE_DOCKER, then docker.enabled. --h
 | clean | Remove .kcode/build; --all purges .kcode |
 | complexity (1.3.0+) | Method budgets; source directory and optional baseline |
 | secret:scan (1.3.0+) | Credential patterns; --self-test |
-| sbom (1.3.0+) | CycloneDX 1.5 from Composer locks |
+| sbom (1.3.0+) | CycloneDX 1.5 from Composer locks; unreleased: dependency graph, scopes and unresolved requirements |
 | coverage:evidence (1.3.0+) | Trusted coverage PHP export |
 | evidence (1.3.0+) | Host Python diagnostics |
 | docs:discover (unreleased) | Read-only documentation source inventory (JSON) |
@@ -142,3 +143,20 @@ findings block. Exit 2: a provider is missing or did not complete, or the input 
 Semgrep are optional installs; DevKit installs no tool. It runs on a trusted Linux host only and is not
 part of `kcode quality`. Legacy `kcode security`, `kcode secret:scan` and `kcode sbom` are unchanged.
 See the [unified security scan](security/SECURITY-SCAN.md) for the documents, providers and limits.
+
+## Dependency inventory and review (unreleased)
+
+```bash
+COMPOSER_ROOT_VERSION=1.4.0 kcode sbom sbom.cdx.json
+kcode security:dependencies --sbom=sbom.cdx.json [--evidence=evidence.json] [--json=review.json]
+```
+
+`kcode sbom` writes a CycloneDX 1.5 document from the Composer locks: every locked package with its
+scope (runtime, development, toolchain), the dependency graph the locks resolve and the requirements
+no locked package satisfies. `kcode security:dependencies` reads that document and, optionally, the
+evidence JSON of `security:scan` or `security:sca`, and reviews the packages by scope: the licenses
+each one declares and the dependency-audit findings recorded for it. A missing or unidentified license
+is reported as such, never as acceptable. Exit 0: the review was produced. Exit 2: an input was not
+admitted or the evidence does not belong to the SBOM. The command runs no tool and does not decide
+whether findings block; `security:scan` does. See [supply chain](security/SUPPLY-CHAIN.md) for the
+document content and the limits.

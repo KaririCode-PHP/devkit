@@ -85,6 +85,7 @@ jobs:
           php build/kcode.phar --help
           php build/kcode.phar --no-docker security:sca --help
           php build/kcode.phar --no-docker security:scan --help
+          php build/kcode.phar security:dependencies --help
           php tests/security-composer-real.php "$(realpath "$(command -v composer)")" build/kcode.phar
           php build/kcode.phar --untrusted security:doctor
           set +e
@@ -132,3 +133,24 @@ jobs:
           echo "${SARIF_SCHEMA_SHA256}  ${RUNNER_TEMP}/sarif-schema-2.1.0.json" | sha256sum --check --strict
           "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py docs/schema/security-evidence-1.0.schema.json "$RUNNER_TEMP"/scan-report/*-evidence.json
           "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py "$RUNNER_TEMP/sarif-schema-2.1.0.json" "$RUNNER_TEMP"/scan-report/*.sarif
+
+      - name: Supply-chain inventory real-tool regression
+        env:
+          CYCLONEDX_REVISION: c320fc0f0b46873864927d9d5684eea7ba439728
+          CYCLONEDX_BOM_SHA256: 067f7824b08653839ea050ae9e09ca48375eadc2652b0e2a299476e7db90335b
+          CYCLONEDX_SPDX_SHA256: 4f6e2b05c05d26a4f2dc5879fbc2fca94b0a28db46289d0c51345621b71cfbfc
+          CYCLONEDX_JSF_SHA256: 8bae002c25e723db7ee1f26afde680ae1a2b1a8f6b4b4b0fd65dc3becb090aae
+        run: |
+          mkdir "$RUNNER_TEMP/cyclonedx" "$RUNNER_TEMP/supply-chain-source" "$RUNNER_TEMP/supply-chain-phar"
+          for file in bom-1.5.schema.json spdx.schema.json jsf-0.82.schema.json; do
+            curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/cyclonedx/$file" \
+              "https://raw.githubusercontent.com/CycloneDX/specification/${CYCLONEDX_REVISION}/schema/$file"
+          done
+          echo "${CYCLONEDX_BOM_SHA256}  ${RUNNER_TEMP}/cyclonedx/bom-1.5.schema.json" | sha256sum --check --strict
+          echo "${CYCLONEDX_SPDX_SHA256}  ${RUNNER_TEMP}/cyclonedx/spdx.schema.json" | sha256sum --check --strict
+          echo "${CYCLONEDX_JSF_SHA256}  ${RUNNER_TEMP}/cyclonedx/jsf-0.82.schema.json" | sha256sum --check --strict
+          options=("--composer=$(realpath "$(command -v composer)")" "--spdx=$RUNNER_TEMP/cyclonedx/spdx.schema.json")
+          php tests/supply-chain-real.php "${options[@]}" "--report=$RUNNER_TEMP/supply-chain-source"
+          php tests/supply-chain-real.php "${options[@]}" "--report=$RUNNER_TEMP/supply-chain-phar" --kcode=build/kcode.phar
+          "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py "$RUNNER_TEMP/cyclonedx/bom-1.5.schema.json" "$RUNNER_TEMP"/supply-chain-*/*.cdx.json
+          "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py docs/schema/dependency-review-1.0.schema.json "$RUNNER_TEMP"/supply-chain-*/*-review.json

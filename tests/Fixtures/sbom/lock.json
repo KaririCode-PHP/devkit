@@ -1,0 +1,196 @@
+{
+    "_readme": [
+        "Hand-written reference lock for the SBOM tests; Composer did not resolve it."
+    ],
+    "content-hash": "00000000000000000000000000000000",
+    "packages": [
+        {
+            "name": "fixture/http",
+            "version": "v2.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://example.invalid/fixture/http.git",
+                "reference": "c511c0ead877e1081a5af33d9ff94eb0366892ab"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://example.invalid/fixture/http/c511c0ead877e1081a5af33d9ff94eb0366892ab.zip",
+                "reference": "c511c0ead877e1081a5af33d9ff94eb0366892ab",
+                "shasum": "abababababababababababababababababababab"
+            },
+            "type": "library",
+            "require": {
+                "php": ">=8.1",
+                "ext-curl": "*",
+                "fixture/uri": "^1.0",
+                "fixture/legacy-uri": "^1.0",
+                "fixture/branch": "dev-feature/login",
+                "fixture/legacy": "^1.0"
+            },
+            "license": [
+                "MIT"
+            ]
+        },
+        {
+            "name": "fixture/uri",
+            "version": "1.4.2",
+            "source": {
+                "type": "git",
+                "url": "https://example.invalid/fixture/uri.git",
+                "reference": "b54916c6eb143ef8d7fb154a22c59122ef81bdcc"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://example.invalid/fixture/uri/b54916c6eb143ef8d7fb154a22c59122ef81bdcc.zip",
+                "reference": "b54916c6eb143ef8d7fb154a22c59122ef81bdcc",
+                "shasum": ""
+            },
+            "type": "library",
+            "require": {
+                "php": ">=8.1"
+            },
+            "replace": {
+                "fixture/legacy-uri": "self.version"
+            },
+            "license": [
+                "MIT",
+                "Apache-2.0"
+            ]
+        },
+        {
+            "name": "fixture/logger",
+            "version": "1.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://example.invalid/fixture/logger.git",
+                "reference": "e0f26b34faf13d76fd6cd8fc0ddb0363aec0c683"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://example.invalid/fixture/logger/e0f26b34faf13d76fd6cd8fc0ddb0363aec0c683.zip",
+                "reference": "e0f26b34faf13d76fd6cd8fc0ddb0363aec0c683",
+                "shasum": ""
+            },
+            "type": "library",
+            "require": {
+                "fixture/closed": "^3.0",
+                "fixture/missing": "^1.0"
+            },
+            "provide": {
+                "fixture/log-implementation": "1.0"
+            },
+            "license": [
+                "BSD-3-Clause"
+            ]
+        },
+        {
+            "name": "fixture/branch",
+            "version": "dev-feature/login",
+            "source": {
+                "type": "git",
+                "url": "https://example.invalid/fixture/branch.git",
+                "reference": "0c4e38d49e5b953a98e41cfa81de6950306ad777"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://example.invalid/fixture/branch/0c4e38d49e5b953a98e41cfa81de6950306ad777.zip",
+                "reference": "0c4e38d49e5b953a98e41cfa81de6950306ad777",
+                "shasum": ""
+            },
+            "type": "library"
+        },
+        {
+            "name": "fixture/closed",
+            "version": "3.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://example.invalid/fixture/closed.git",
+                "reference": "4cda9797c9a35636f1092b6feb9314cd2980250c"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://example.invalid/fixture/closed/4cda9797c9a35636f1092b6feb9314cd2980250c.zip",
+                "reference": "4cda9797c9a35636f1092b6feb9314cd2980250c",
+                "shasum": ""
+            },
+            "type": "library",
+            "license": [
+                "proprietary"
+            ]
+        },
+        {
+            "name": "Fixture/Legacy",
+            "version": "1.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://example.invalid/fixture/legacy.git",
+                "reference": "5fedf277523560c87d66650b2f0f4ecc6aa415b3"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://example.invalid/fixture/legacy/5fedf277523560c87d66650b2f0f4ecc6aa415b3.zip",
+                "reference": "5fedf277523560c87d66650b2f0f4ecc6aa415b3",
+                "shasum": ""
+            },
+            "type": "library",
+            "license": [
+                "mit"
+            ]
+        }
+    ],
+    "packages-dev": [
+        {
+            "name": "fixture/test-kit",
+            "version": "1.2.0",
+            "source": {
+                "type": "git",
+                "url": "https://example.invalid/fixture/test-kit.git",
+                "reference": "942526d74c1a5a51c4260b6c0cccdfddb61e469f"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://example.invalid/fixture/test-kit/942526d74c1a5a51c4260b6c0cccdfddb61e469f.zip",
+                "reference": "942526d74c1a5a51c4260b6c0cccdfddb61e469f",
+                "shasum": ""
+            },
+            "type": "library",
+            "require": {
+                "fixture/uri": "^1.0",
+                "fixture/assert": "^1.0"
+            },
+            "license": [
+                "MIT"
+            ]
+        },
+        {
+            "name": "fixture/assert",
+            "version": "1.0.1",
+            "source": {
+                "type": "git",
+                "url": "https://example.invalid/fixture/assert.git",
+                "reference": "50e1ecad3a1c2489582d17a8525e1a65484cd590"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://example.invalid/fixture/assert/50e1ecad3a1c2489582d17a8525e1a65484cd590.zip",
+                "reference": "50e1ecad3a1c2489582d17a8525e1a65484cd590",
+                "shasum": ""
+            },
+            "type": "library",
+            "license": [
+                "GPL-3.0-or-later"
+            ]
+        }
+    ],
+    "aliases": [],
+    "minimum-stability": "dev",
+    "stability-flags": [],
+    "prefer-stable": true,
+    "prefer-lowest": false,
+    "platform": {
+        "php": ">=8.4",
+        "ext-json": "*"
+    },
+    "platform-dev": [],
+    "plugin-api-version": "2.6.0"
+}

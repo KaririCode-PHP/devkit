@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Integration;
 use KaririCode\Devkit\Command\QualityScriptCommand;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(QualityScriptCommand::class)]
@@ -72,6 +73,229 @@ final class QualityScriptCommandTest extends KcodeTestCase
         $this->assertCount(2, $components);
         $this->assertSame(['required', 'excluded'], array_column($components, 'scope'));
         $this->assertSame(['pkg:composer/vendor/library@1.0.0', 'pkg:composer/vendor/tool@2.0.0'], array_column($components, 'bom-ref'));
+        // The package ships with the project and is also a tool; the tool is a development package and a tool.
+        $this->assertSame(
+            [
+                ['kariricode:devkit:scope=runtime', 'kariricode:devkit:scope=toolchain'],
+                ['kariricode:devkit:scope=development', 'kariricode:devkit:scope=toolchain', 'cdx:composer:package:isDevRequirement=true'],
+            ],
+            array_map(self::properties(...), $components),
+        );
+        // A toolchain lock without its manifest does not say which tools the project asks for.
+        $this->assertSame([['name' => 'kariricode:devkit:toolchain', 'value' => 'inventoried-without-manifest']], $this->metadata($document)['properties']);
+        $this->assertSame([['aggregate' => 'incomplete', 'dependencies' => ['pkg:composer/kariricode/demo@dev-main']]], $document['compositions']);
+        $this->assertStringContainsString('2 component(s) (1 runtime, 1 development, 2 toolchain), 0 dependency edge(s), 0 unresolved requirement(s)', $result['stdout']);
+        $this->assertStringEndsWith(", toolchain inventoried without manifest\n", $result['stdout']);
+    }
+
+    #[Test]
+    public function sbomDescribesTheGraphScopesAndIdentityOfTheReferenceProject(): void
+    {
+        $this->installReferenceProject();
+
+        $result = $this->kcode(['sbom', 'report.json'], environment: ['COMPOSER_ROOT_VERSION' => 'v2.0.0']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame(
+            "report.json: fixture/shop 2.0.0, 10 component(s) (6 runtime, 2 development, 3 toolchain), 12 dependency edge(s), 1 unresolved requirement(s)\n",
+            $result['stdout'],
+        );
+        $document = $this->sbom();
+        $shop = 'pkg:composer/fixture/shop@2.0.0';
+        $http = 'pkg:composer/fixture/http@2.1.0';
+        $uri = 'pkg:composer/fixture/uri@1.4.2';
+        $logger = 'pkg:composer/fixture/logger@1.0.0';
+        $branch = 'pkg:composer/fixture/branch@dev-feature%2Flogin';
+        $closed = 'pkg:composer/fixture/closed@3.0.0';
+        $legacy = 'pkg:composer/fixture/legacy@1.0.0';
+        $testKit = 'pkg:composer/fixture/test-kit@1.2.0';
+        $assert = 'pkg:composer/fixture/assert@1.0.1';
+        $analyser = 'pkg:composer/fixture/analyser@1.0.0';
+        $toolUri = 'pkg:composer/fixture/uri@2.0.0';
+
+        // Platform requirements are no components; a replaced name and a provided one lead to the package behind them.
+        $this->assertSame(
+            [
+                ['ref' => $shop, 'dependsOn' => [$analyser, $assert, $http, $logger, $testKit]],
+                ['ref' => $http, 'dependsOn' => [$branch, $legacy, $uri]],
+                ['ref' => $uri, 'dependsOn' => []],
+                ['ref' => $logger, 'dependsOn' => [$closed]],
+                ['ref' => $branch, 'dependsOn' => []],
+                ['ref' => $closed, 'dependsOn' => []],
+                ['ref' => $legacy, 'dependsOn' => []],
+                ['ref' => $testKit, 'dependsOn' => [$assert, $uri]],
+                ['ref' => $assert, 'dependsOn' => []],
+                ['ref' => $analyser, 'dependsOn' => [$toolUri]],
+                ['ref' => $toolUri, 'dependsOn' => []],
+            ],
+            $document['dependencies'],
+        );
+        // The requirement no locked package satisfies is named, and its component is declared incomplete.
+        $this->assertSame([['aggregate' => 'incomplete', 'dependencies' => [$logger]]], $document['compositions']);
+
+        $components = $document['components'];
+        $this->assertIsArray($components);
+        $this->assertSame([$http, $uri, $logger, $branch, $closed, $legacy, $testKit, $assert, $analyser, $toolUri], array_column($components, 'bom-ref'));
+        $this->assertSame(array_column($components, 'bom-ref'), array_column($components, 'purl'));
+        $this->assertSame(
+            ['required', 'required', 'required', 'required', 'required', 'required', 'excluded', 'excluded', 'excluded', 'excluded'],
+            array_column($components, 'scope'),
+        );
+        $this->assertSame(
+            ['2.1.0', '1.4.2', '1.0.0', 'dev-feature/login', '3.0.0', '1.0.0', '1.2.0', '1.0.1', '1.0.0', '2.0.0'],
+            array_column($components, 'version'),
+        );
+        // The lock spells this package "Fixture/Legacy"; only the package URL is lowercase.
+        $this->assertSame(['group' => 'Fixture', 'name' => 'Legacy'], array_intersect_key((array) $components[5], ['group' => true, 'name' => true]));
+
+        $reference = static fn (string $commit): array => ['cdx:composer:package:sourceReference=' . $commit, 'cdx:composer:package:distReference=' . $commit];
+        $this->assertSame(
+            [
+                ['kariricode:devkit:scope=runtime', ...$reference('c511c0ead877e1081a5af33d9ff94eb0366892ab')],
+                ['kariricode:devkit:scope=runtime', ...$reference('b54916c6eb143ef8d7fb154a22c59122ef81bdcc')],
+                ['kariricode:devkit:scope=runtime', 'kariricode:devkit:unresolvedRequirement=fixture/missing', ...$reference('e0f26b34faf13d76fd6cd8fc0ddb0363aec0c683')],
+                ['kariricode:devkit:scope=runtime', ...$reference('0c4e38d49e5b953a98e41cfa81de6950306ad777')],
+                ['kariricode:devkit:scope=runtime', ...$reference('4cda9797c9a35636f1092b6feb9314cd2980250c')],
+                ['kariricode:devkit:scope=runtime', ...$reference('5fedf277523560c87d66650b2f0f4ecc6aa415b3')],
+                ['kariricode:devkit:scope=development', 'cdx:composer:package:isDevRequirement=true', ...$reference('942526d74c1a5a51c4260b6c0cccdfddb61e469f')],
+                ['kariricode:devkit:scope=development', 'kariricode:devkit:scope=toolchain', 'cdx:composer:package:isDevRequirement=true', ...$reference('50e1ecad3a1c2489582d17a8525e1a65484cd590')],
+                ['kariricode:devkit:scope=toolchain', ...$reference('d076d801d6224bd3d9b7fd158f93d7694508e7f9')],
+                ['kariricode:devkit:scope=toolchain', ...$reference('9f67739b25d307b559921e835888d9560e879ee3')],
+            ],
+            array_map(self::properties(...), $components),
+        );
+
+        // A listed SPDX identifier is an id in the schema's spelling; any other declared license is a name; none is none.
+        $this->assertSame(
+            [
+                [['license' => ['id' => 'MIT']]],
+                [['license' => ['id' => 'MIT']], ['license' => ['id' => 'Apache-2.0']]],
+                [['license' => ['id' => 'BSD-3-Clause']]],
+                null,
+                [['license' => ['name' => 'proprietary']]],
+                [['license' => ['id' => 'MIT']]],
+                [['license' => ['id' => 'MIT']]],
+                [['license' => ['id' => 'GPL-3.0-or-later']]],
+                [['license' => ['id' => 'MIT']]],
+                [['license' => ['id' => 'MIT']]],
+            ],
+            array_map(static fn (mixed $component): mixed => \is_array($component) ? $component['licenses'] ?? null : false, $components),
+        );
+        $this->assertSame(
+            [[['alg' => 'SHA-1', 'content' => str_repeat('ab', 20)]], null, null, null, null, null, null, null, null, null],
+            array_map(static fn (mixed $component): mixed => \is_array($component) ? $component['hashes'] ?? null : false, $components),
+        );
+
+        $metadata = $this->metadata($document);
+        $this->assertSame(
+            ['type' => 'library', 'bom-ref' => $shop, 'group' => 'fixture', 'name' => 'shop', 'version' => '2.0.0', 'purl' => $shop, 'licenses' => [['license' => ['name' => 'proprietary']]]],
+            $metadata['component'],
+        );
+        $this->assertSame([['name' => 'kariricode:devkit:toolchain', 'value' => 'inventoried']], $metadata['properties']);
+    }
+
+    #[Test]
+    public function sbomSaysWhenTheToolchainIsNotInventoried(): void
+    {
+        $this->installReferenceProject(toolchain: false);
+
+        $result = $this->kcode(['sbom', 'report.json'], environment: ['COMPOSER_ROOT_VERSION' => '']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringEndsWith("8 component(s) (6 runtime, 2 development, 0 toolchain), 9 dependency edge(s), 1 unresolved requirement(s), toolchain not inventoried\n", $result['stdout']);
+        $document = $this->sbom();
+        $this->assertSame([['name' => 'kariricode:devkit:toolchain', 'value' => 'not-inventoried']], $this->metadata($document)['properties']);
+        // The project's own list is incomplete as well: the tools it is built with are unknown.
+        $this->assertSame(
+            [['aggregate' => 'incomplete', 'dependencies' => ['pkg:composer/fixture/logger@1.0.0', 'pkg:composer/fixture/shop@dev-main']]],
+            $document['compositions'],
+        );
+    }
+
+    #[Test]
+    public function sbomLinksARequirementTheProjectItselfSatisfiesAndNamesWhatNothingSatisfies(): void
+    {
+        $this->writeComposerJson([
+            'name' => 'Vendor/Suite',
+            'license' => ['MIT', 'not a license identifier'],
+            'require' => ['vendor/plugin' => '^1.0', 'vendor/absent' => '^1.0', 'php' => '^8.4', 'ext-json' => '*', 'lib-curl' => '*', 'composer-runtime-api' => '^2.2'],
+            'replace' => ['vendor/core' => 'self.version'],
+            'provide' => ['vendor/contract-implementation' => '1.0'],
+        ]);
+        mkdir($this->projectRoot . '/.kcode', 0o700);
+        file_put_contents($this->projectRoot . '/composer.lock', json_encode(['packages' => [
+            ['name' => 'vendor/plugin', 'version' => '1.0.0', 'require' => ['vendor/suite' => '*', 'vendor/core' => '*', 'vendor/contract-implementation' => '^1.0', 'vendor/plugin' => '*']],
+        ]], JSON_THROW_ON_ERROR));
+        file_put_contents($this->projectRoot . '/.kcode/composer.json', '{"require":{"vendor/tool":"^1.0"}}');
+        file_put_contents($this->projectRoot . '/.kcode/composer.lock', '{"packages":[],"packages-dev":[]}');
+
+        $result = $this->kcode(['sbom', 'report.json'], environment: ['COMPOSER_ROOT_VERSION' => '1.2.3']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $document = $this->sbom();
+        $suite = 'pkg:composer/vendor/suite@1.2.3';
+        $plugin = 'pkg:composer/vendor/plugin@1.0.0';
+        $this->assertSame([['ref' => $suite, 'dependsOn' => [$plugin]], ['ref' => $plugin, 'dependsOn' => [$suite]]], $document['dependencies']);
+        $this->assertSame([['aggregate' => 'incomplete', 'dependencies' => [$suite]]], $document['compositions']);
+        $this->assertSame(
+            [
+                'type' => 'library', 'bom-ref' => $suite, 'group' => 'Vendor', 'name' => 'Suite', 'version' => '1.2.3', 'purl' => $suite,
+                'licenses' => [['license' => ['id' => 'MIT']], ['license' => ['name' => 'not a license identifier']]],
+                'properties' => [
+                    ['name' => 'kariricode:devkit:unresolvedRequirement', 'value' => 'vendor/absent'],
+                    ['name' => 'kariricode:devkit:unresolvedRequirement', 'value' => 'vendor/tool'],
+                ],
+            ],
+            $this->metadata($document)['component'],
+        );
+        $this->assertStringContainsString('2 dependency edge(s), 2 unresolved requirement(s)', $result['stdout']);
+    }
+
+    #[Test]
+    public function sbomNamesAProjectWithoutAPackageNameAfterItsDirectory(): void
+    {
+        // Without a name the project still answers for what it replaces.
+        $this->writeComposerJson(['require' => ['vendor/library' => '^1.0'], 'replace' => ['vendor/old' => '*']]);
+        file_put_contents($this->projectRoot . '/composer.lock', '{"packages":[{"name":"vendor/library","version":"1.0.0","require":{"vendor/old":"*"}}],"packages-dev":[]}');
+
+        $result = $this->kcode(['sbom', 'report.json'], environment: ['COMPOSER_ROOT_VERSION' => '']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $document = $this->sbom();
+        $this->assertSame(['type' => 'library', 'bom-ref' => 'root', 'name' => 'project', 'version' => 'dev-main', 'licenses' => []], $this->metadata($document)['component']);
+        $this->assertSame(
+            [['ref' => 'root', 'dependsOn' => ['pkg:composer/vendor/library@1.0.0']], ['ref' => 'pkg:composer/vendor/library@1.0.0', 'dependsOn' => ['root']]],
+            $document['dependencies'],
+        );
+        $this->assertSame(
+            "report.json: project dev-main, 1 component(s) (1 runtime, 0 development, 0 toolchain), 2 dependency edge(s), 0 unresolved requirement(s), toolchain not inventoried\n",
+            $result['stdout'],
+        );
+    }
+
+    /** @param array<string, mixed> $package */
+    #[Test]
+    #[DataProvider('packagesWithoutIdentity')]
+    public function sbomRefusesALockedPackageItCannotIdentify(array $package): void
+    {
+        file_put_contents($this->projectRoot . '/composer.lock', json_encode(['packages' => [$package], 'packages-dev' => []], JSON_THROW_ON_ERROR));
+
+        $result = $this->kcode(['sbom', 'report.json']);
+
+        $this->assertNotSame(0, $result['exitCode']);
+        $this->assertStringContainsString('A locked package has no usable name or version.', $result['stdout'] . $result['stderr']);
+        $this->assertFileDoesNotExist($this->projectRoot . '/report.json');
+    }
+
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function packagesWithoutIdentity(): iterable
+    {
+        yield 'no version' => [['name' => 'vendor/library']];
+        yield 'empty version' => [['name' => 'vendor/library', 'version' => 'v']];
+        yield 'no name' => [['version' => '1.0.0']];
+        yield 'name without a vendor' => [['name' => 'library', 'version' => '1.0.0']];
+        yield 'name that would forge a package URL' => [['name' => 'vendor/library@9.9.9?x=', 'version' => '1.0.0']];
+        yield 'name that is not text' => [['name' => ['vendor/library'], 'version' => '1.0.0']];
     }
 
     #[Test]
@@ -109,5 +333,44 @@ final class QualityScriptCommandTest extends KcodeTestCase
         $result = $this->kcode(['complexity', 'src', 'baseline.json'], environment: $environment);
         $this->assertSame(1, $result['exitCode']);
         $this->assertStringContainsString('baseline accepts a parameters breach that no longer exists', $result['stderr']);
+    }
+
+    /** @return array<array-key, mixed> */
+    private function sbom(): array
+    {
+        $document = json_decode((string) file_get_contents($this->projectRoot . '/report.json'), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertIsArray($document);
+        $this->assertSame('CycloneDX', $document['bomFormat'] ?? null);
+        $this->assertSame('1.5', $document['specVersion'] ?? null);
+
+        return $document;
+    }
+
+    /**
+     * @param array<array-key, mixed> $document
+     * @return array<array-key, mixed>
+     */
+    private function metadata(array $document): array
+    {
+        $metadata = $document['metadata'] ?? null;
+        $this->assertIsArray($metadata);
+
+        return $metadata;
+    }
+
+    /**
+     * The properties of one component as "name=value", in document order.
+     * @return list<string>
+     */
+    private static function properties(mixed $component): array
+    {
+        $lines = [];
+        foreach (\is_array($component) && \is_array($component['properties'] ?? null) ? $component['properties'] : [] as $property) {
+            if (\is_array($property) && \is_string($property['name'] ?? null) && \is_string($property['value'] ?? null)) {
+                $lines[] = $property['name'] . '=' . $property['value'];
+            }
+        }
+
+        return $lines;
     }
 }

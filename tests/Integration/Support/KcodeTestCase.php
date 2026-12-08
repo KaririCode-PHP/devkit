@@ -135,6 +135,19 @@ abstract class KcodeTestCase extends TestCase
         );
     }
 
+    /** Installs the reference project of tests/Fixtures/sbom: a project lock and, unless left out, a toolchain lock. */
+    protected function installReferenceProject(bool $toolchain = true): void
+    {
+        $fixture = \dirname(__DIR__, 2) . '/Fixtures/sbom/';
+        copy($fixture . 'manifest.json', $this->projectRoot . '/composer.json');
+        copy($fixture . 'lock.json', $this->projectRoot . '/composer.lock');
+        if ($toolchain) {
+            mkdir($this->projectRoot . '/.kcode', 0o700);
+            copy($fixture . 'toolchain-manifest.json', $this->projectRoot . '/.kcode/composer.json');
+            copy($fixture . 'toolchain-lock.json', $this->projectRoot . '/.kcode/composer.lock');
+        }
+    }
+
     /** Stand-in docker: logs every call; `ps --quiet` prints an id only when marked running. */
     private function writeFakeDocker(): void
     {

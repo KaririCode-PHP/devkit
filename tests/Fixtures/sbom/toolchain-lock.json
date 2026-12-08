@@ -1,0 +1,81 @@
+{
+    "_readme": [
+        "Hand-written reference toolchain lock for the SBOM tests; Composer did not resolve it."
+    ],
+    "content-hash": "00000000000000000000000000000000",
+    "packages": [
+        {
+            "name": "fixture/analyser",
+            "version": "1.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://example.invalid/fixture/analyser.git",
+                "reference": "d076d801d6224bd3d9b7fd158f93d7694508e7f9"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://example.invalid/fixture/analyser/d076d801d6224bd3d9b7fd158f93d7694508e7f9.zip",
+                "reference": "d076d801d6224bd3d9b7fd158f93d7694508e7f9",
+                "shasum": ""
+            },
+            "type": "library",
+            "require": {
+                "php": ">=8.2",
+                "fixture/uri": "^2.0"
+            },
+            "license": [
+                "MIT"
+            ]
+        },
+        {
+            "name": "fixture/assert",
+            "version": "1.0.1",
+            "source": {
+                "type": "git",
+                "url": "https://example.invalid/fixture/assert.git",
+                "reference": "50e1ecad3a1c2489582d17a8525e1a65484cd590"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://example.invalid/fixture/assert/50e1ecad3a1c2489582d17a8525e1a65484cd590.zip",
+                "reference": "50e1ecad3a1c2489582d17a8525e1a65484cd590",
+                "shasum": ""
+            },
+            "type": "library",
+            "license": [
+                "GPL-3.0-or-later"
+            ]
+        },
+        {
+            "name": "fixture/uri",
+            "version": "2.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://example.invalid/fixture/uri.git",
+                "reference": "9f67739b25d307b559921e835888d9560e879ee3"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://example.invalid/fixture/uri/9f67739b25d307b559921e835888d9560e879ee3.zip",
+                "reference": "9f67739b25d307b559921e835888d9560e879ee3",
+                "shasum": ""
+            },
+            "type": "library",
+            "require": {
+                "php": ">=8.2"
+            },
+            "license": [
+                "MIT"
+            ]
+        }
+    ],
+    "packages-dev": [],
+    "aliases": [],
+    "minimum-stability": "stable",
+    "stability-flags": [],
+    "prefer-stable": true,
+    "prefer-lowest": false,
+    "platform": [],
+    "platform-dev": [],
+    "plugin-api-version": "2.6.0"
+}

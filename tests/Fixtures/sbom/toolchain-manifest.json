@@ -1,0 +1,8 @@
+{
+    "name": "kariricode/devkit-tools",
+    "description": "Reference toolchain manifest for the SBOM dependency graph.",
+    "require": {
+        "fixture/analyser": "^1.0",
+        "fixture/assert": "^1.0"
+    }
+}
