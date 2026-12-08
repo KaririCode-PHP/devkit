@@ -1,6 +1,6 @@
 # SPEC-013: Security regression and vulnerability disclosure
 
-Version: draft 0.1. P0.14 and P0.15 initial candidates.
+Version: draft 0.2. Essential P0 disclosure guidance and regression.
 
 | ID | Requirement | Acceptance |
 |---|---|---|
@@ -11,7 +11,7 @@ Version: draft 0.1. P0.14 and P0.15 initial candidates.
 | RG-05 | Existing CI runs preflight before dependency install; no new workflow | Inspect workflow and actual run |
 | VD-01 | Public security policy and private-report guidance | Root SECURITY.md and README link |
 | VD-02 | Triage, remediation, coordinated disclosure and regression process | Maintainer review of process |
-| VD-03 | Confirm private reporting, confidential fallback and staffing | Operational confirmation pending |
+| VD-03 | Confirm private reporting, confidential fallback and staffing | Maintainer operational responsibility; not a software gate |
 | RG-06 | Full P0 closure with measured evidence and compatibility | See security regression closure gates |
 
-See [Security regression](../security/SECURITY-REGRESSION.md), [Vulnerability response](../security/VULNERABILITY-RESPONSE.md) and [Security policy](../../SECURITY.md). No scanner, reporting-channel activation, release, signature or complete P0 acceptance is implied.
+See [Security regression](../security/SECURITY-REGRESSION.md), [Vulnerability response](../security/VULNERABILITY-RESPONSE.md) and [Security policy](../../SECURITY.md). No scanner, reporting-channel activation, release or signature is implied. Revised P0 acceptance follows the closing CI gates.

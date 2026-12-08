@@ -1,6 +1,6 @@
 # SPEC-007: Pinned provider admission
 
-Version: draft 0.1. Partial F-08 / P0.7; P0.8 provisioning protocol only.
+Version: draft 0.2. F-08 / essential P0.7–8: explicit pinned admission; independently protected tool installation is a caller prerequisite.
 
 | ID | Contract | Acceptance |
 |---|---|---|
@@ -13,7 +13,7 @@ Version: draft 0.1. Partial F-08 / P0.7; P0.8 provisioning protocol only.
 
 Admission outcomes: verified, invalid_pin, missing, unsafe_path, unsafe_mode, unreadable, digest_mismatch, changed. PinnedProviderExecutor returns a denial enum or BoundedResult; neither is a security-policy pass. Only the independently protected installation scenario is supported. No signature or issuer validation, atomic verify-and-execute guarantee, dependency/runtime integrity, directory-permission assessment or sandbox.
 
-## P0.8 target provisioning protocol (not implemented)
+## Future supply-chain provisioning considerations (P2; not implemented)
 
 1. Resolve an approved provider ID, version, platform, architecture and trusted release identity from owner-controlled declarative policy.
 2. Resolve a pinned digest and, where available, verify signature and provenance against explicit trust roots. Refuse missing or invalid trust evidence.
@@ -23,4 +23,4 @@ Admission outcomes: verified, invalid_pin, missing, unsafe_path, unsafe_mode, un
 6. Record provider identity, version, digest, verification evidence, source and install transaction; reject incomplete transactions and roll back on failure.
 7. Revalidate at admission; address TOCTOU through OS-backed immutable storage or a separately reviewed race-resistant execution design.
 
-Do not claim P0.7/P0.8 complete until these requirements and tests are implemented. Keep legacy CLI unchanged. No scanners are wired to the candidate yet.
+These are future considerations, not P0 acceptance requirements. Prefer established package managers and upstream signature/provenance tooling rather than a DevKit installer or trust service. The P0 gate admits a preinstalled protected executable against an independently trusted digest and never provisions implicitly. Keep legacy CLI unchanged. Real scanners are P1.

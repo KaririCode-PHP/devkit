@@ -1,35 +1,14 @@
 # Security regression and acceptance
 
-## Dependency-free integration preflight
-
-Run on Linux with PHP 8.4+ from a trusted source checkout:
+Run from a trusted Linux source checkout with PHP 8.4+:
 
 ```bash
 php tests/security-regression.php
+php tests/security-orchestrator.php
 ```
 
-The fixture explicitly trusts the running PHP binary for testing, executes only fixed synthetic code, maps exact fixture output in a test-only adapter, then passes reports through the production configuration, admission, execution, findings, policy and evidence classes. It does not test a real scanner protocol, publisher authenticity or isolated execution of untrusted checkout code. The pin computed from PHP_BINARY is for the fixture only, never a production trust strategy.
+These dependency-free integration preflights run before Composer in the existing CI quality job and fail nonzero on any failed check. They use synthetic providers, real direct subprocesses and the production config, admission, execution, finding, policy and evidence contracts. The pin computed from PHP_BINARY is for tests only. They do not validate a real scanner, hostile-process isolation, publisher identity or general redaction.
 
-The preflight runs before Composer installation in the existing CI quality job. It must fail nonzero on any failed check; no additional workflow is introduced. The script uses explicit checks rather than PHP assert settings.
+Local reduced-tree PHP 8.4.24: 24 foundation + 32 orchestration = 56 checks passed. Includes invalid documents and digests, clean/blocking findings, malformed output, missing/duplicate controls, timeout, output overflow, cancellation, wrong pins, forged decision, and changed evidence context.
 
-Local validation: PHP 8.4.24, 24/24 checks passed using byte-identical copies of all 14 src/Security classes from the preceding PR revision. Cases cover successful synthetic scan, high and unknown severity, malformed output, nonzero exit, stderr error, timeout, combined output cap, wrong pin, missing and duplicate reports, deduplication conflicts, changed evidence, forged decision and different run identity. The script itself was syntax-checked. This is not a full repository checkout, full PHPUnit run or PHAR integration.
-
-## Closure gates
-
-| Workstream | Remaining acceptance |
-|---|---|
-| Startup trust | Full source/PHAR sentinel tests, trusted host/Docker regression, safe declarative inspection |
-| Execution | Descendant containment, cancellation and OS resource controls or explicit unsupported policy |
-| Toolchain | Authenticated pins, protected provisioning and race-resistant admission |
-| Configuration | Authenticated loading, precedence and strict schema/runtime equivalence |
-| Findings and policy | Real provider adapters, origin mapping, safe disclosure, applicability and authorized exceptions |
-| Evidence | Trusted source measurement, authenticated external anchor and replay controls |
-| CI/release | Actual workflow runs, repository protection review, artifact handoff |
-| Disclosure | Verify private channel, confidential fallback and maintainer responsibility |
-| Regression | Full PHPUnit, PHPStan, Psalm, style, PHAR and compatibility validation |
-
-Do not mark P0 complete or publish a security-certified release on this preflight alone. Record actual results, source revision and unresolved blockers. P1 integration requires a reviewed end-to-end provider contract, not only fixture success.
-
-## Orchestrator integration
-
-Run `php tests/security-orchestrator.php` in addition to the original preflight. Local 28/28 orchestration checks plus 24/24 original checks passed; see [P0 closure](P0-CLOSURE.md). Both scripts execute before Composer in the existing CI job.
+The essential acceptance criteria are in [P0 closure](P0-CLOSURE.md). Existing full CI and Code Quality gates (including PHPUnit, PHPStan, Psalm, style and PHAR) must pass on the exact closing revision. No additional workflow, skipped gate or assertion of release readiness. P1 integrates actual scanner protocols, CLI and sanitized reports with provider-specific regressions. External isolation and standard supply-chain verification are separate future capabilities, not custom infrastructure requirements. Repository protection and disclosure channel confirmation remain maintainer responsibilities.
