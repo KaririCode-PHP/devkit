@@ -151,3 +151,72 @@ excluded directories, symbolic links, unsupported names and limits; `SemgrepAdap
 of them for the configuration provider) for the arguments, the two rule files and the report checks;
 `SecurityScanCommandTest` (84 tests, 11 of them for the configuration provider and the malformed
 manifest) for the command with a stand-in executable.
+
+## P3.2 — Container image scan
+
+```bash
+php tests/security-image-real.php --trivy=<file> --cache=<directory> [--kcode=build/kcode.phar] [--report=<directory>]
+```
+
+`kcode security:image` has its own regression, because it is a separate opt-in command with its own
+tool. It runs a real Trivy on the four fixtures of `tests/Fixtures/security-image`: three image archives
+the script builds from text files, without a container engine, and one public image pinned by digest,
+read from its registry. It needs network access to that registry and to the Trivy vulnerability
+database. The guide is [Opt-in advanced checks](ADVANCED-CHECKS.md#container-image-scan-kcode-securityimage).
+
+| Fixture | Expected | Observed with Trivy 0.71.1 and 0.77.0 |
+|---|---|---|
+| Synthetic image: Alpine 3.10.2 with `musl` 1.1.22-r2, PHPMailer 5.2.17 and one unpublished package | the scan fails; 11 labeled findings, among them the end of service life of the release; no finding on the unpublished package; evidence bound to the SHA-256 of the archive; image ID of the built image; no advisory text in the summary, the evidence or the SARIF report | as labeled |
+| Synthetic image whose only package is not a published one | the scan passes with no finding and names the inventory it checked | as expected |
+| Synthetic image without a package inventory | incomplete, exit 2, never clean | as expected |
+| File that is no image archive; archive that does not exist | incomplete without the message of the tool; refused before any scan | as expected |
+| Executable with another SHA-256; missing executable; release 0.69.4; executable of another release than declared | not started; unavailable; refused; incomplete | as expected |
+| Public image `alpine@sha256:72c42ed48c3a2db31b7dafe17d275b634664a708d901ec9fd57b1529280f01fb` | read from the registry; the scan fails; 29 labeled findings; evidence bound to the digest | as labeled |
+| References with a tag, without a digest and with a tag and a digest | refused before any scan | as expected |
+| Digest the registry does not hold; registry that cannot be reached | incomplete, exit 2 | as expected |
+
+Observed on these fixtures only: every labeled finding was reported (11 of 11 and 29 of 29) and the
+package labeled safe had none. The labels describe what the vulnerability database held on 2026-12-08
+for releases whose advisory lists are closed. A finding the fixtures do not label is counted and does
+not fail the regression; a labeled finding that is missing does. This is not a measure of detection in
+general.
+
+Validated on 2026-12-08 with PHP 8.4.21 on Linux x86-64: 28 of 28 checks with Trivy 0.71.1 and with
+Trivy 0.77.0, each through the source launcher and through the PHAR. One run took 7 seconds on the
+final working tree, with the database in the cache, and up to 47 seconds in earlier runs of the day,
+when the registry step alone took up to 27 seconds. From an empty cache the first run took 54 seconds,
+which includes the download of the database (145 MiB, 1.96 GB on disk). The evidence and SARIF files of the runs are valid against
+`docs/schema/security-evidence-1.0.schema.json` and the SARIF 2.1.0 schema.
+
+PHPUnit covers what needs no tool: `ImageSelectionTest` (32 tests) for the reference grammar and the
+measurement of an archive; `TrivyImageAdapterTest` (52 tests) for the arguments, the report checks, the
+normalization and the limits, with report shapes taken from the output of both releases;
+`SecurityImageCommandTest` (52 tests) for the command with a stand-in executable, among them the
+explicit environment, the empty private working directory, eleven kinds of tool failure and the reports
+that are too large to list.
+
+The existing PHAR job of CI runs the regression for both launchers with Trivy 0.77.0, downloaded from
+its release and verified by SHA-256, and validates the evidence and SARIF files against their schemas.
+Trivy 0.71.1 is validated locally only. The CI runs of the revision are recorded in the
+[roadmap status](SECURITY-ROADMAP.md#status) once they exist.
+
+### Measurements on public images
+
+Five public images were scanned once on 2026-12-08 with Trivy 0.77.0, to size the limits of the
+command. They are not fixtures: their vulnerability counts change with the database.
+
+| Image | Release | Vulnerabilities | Trivy report | `kcode security:image` |
+|---|---|---|---|---|
+| `php@sha256:150f2510d8d74a01a9dffa2fcaf1ec59050b9b8d6cf5c29ffa32b668f4fa0f01` (`php:8.4-cli`) | Debian 13.8 | 2,746 | 9,561,395 bytes | complete with `memory_limit=128M`; 282 findings block from `high` |
+| `wordpress@sha256:5514072bf6fadd563e98959724880fbc0afb99455a8644e878d373aabf7706d5` (`wordpress:latest`) | Debian 13.8 | 3,197 | 10,589,181 bytes | complete with `memory_limit=128M`; 454 block |
+| `python@sha256:80f8a540be36b8fb1251fea043e42ce01539c45232e5d7b032d79f9b0dcb3efc` (`python:3.13`) | Debian 13.8 | 4,321 | 14,494,866 bytes | complete with `memory_limit=128M`; 757 block |
+| `node@sha256:452a97b71465cc1dfb61eddf8e5f3b6f156bab7de21f37d25d8a61eaccc24844` (`node:22`) | Debian 12.15 | 5,182 | 19,873,925 bytes | complete with `memory_limit=128M`; 987 block. Incomplete with `memory_limit=64M`: more than can be listed |
+| `php@sha256:c9d7e608f73832673479770d66aacc8100011ec751d1905ff63fae3fe2e0ca6d` (`php:7.4-apache`) | Debian 11.5, end of service life | 15,273 | 81,285,235 bytes | incomplete: more than can be listed |
+
+- Trivy wrote 3.3 to 5.3 kB for each vulnerability. The report of `node:22` is larger than the 16 MiB
+  one bounded run may print, which is why Trivy writes its report to a file of the private directory.
+- Reading and decoding a report took 3.3 to 3.8 times its size in PHP memory; the command reserves five
+  times. With the default limit of 128 MiB a report of about 24 MiB is read.
+- The first scan of an image took 42 to 75 seconds, with the database already in the cache; a repeated
+  scan through `kcode` took 2.6 to 3.7 seconds, because Trivy keeps the analysis of a layer in its
+  cache. Trivy itself used 0.25 to 0.9 GiB of memory in these runs.

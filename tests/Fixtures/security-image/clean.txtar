@@ -1,0 +1,19 @@
+Synthetic image whose only package has no advisory: the name is not a published package.
+EXPECTED is the label list; every other entry is a file of the single image layer.
+-- EXPECTED --
+safe composer-vendor/kariricode-fixture/harmless@1.0.0
+-- app/vendor/composer/installed.json --
+{
+    "packages": [
+        {
+            "name": "kariricode-fixture/harmless",
+            "version": "1.0.0",
+            "version_normalized": "1.0.0.0",
+            "type": "library",
+            "license": ["MIT"],
+            "install-path": "../kariricode-fixture/harmless"
+        }
+    ],
+    "dev": false,
+    "dev-package-names": []
+}

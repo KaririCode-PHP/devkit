@@ -1,0 +1,5 @@
+Synthetic image without a package database or a language package inventory.
+-- EXPECTED --
+-- srv/www/index.html --
+<!doctype html>
+<title>fixture</title>

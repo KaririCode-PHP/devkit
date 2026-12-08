@@ -68,6 +68,7 @@ See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, eviden
 - [Security regression and acceptance](security/SECURITY-REGRESSION.md)
 - [Composer security provider](security/COMPOSER-PROVIDER.md)
 - [Unified security scan](security/SECURITY-SCAN.md)
+- [Opt-in advanced checks](security/ADVANCED-CHECKS.md)
 
 ## Standards
 

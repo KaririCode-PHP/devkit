@@ -146,6 +146,28 @@ Semgrep are optional installs; DevKit installs no tool. It runs on a trusted Lin
 part of `kcode quality`. Legacy `kcode security`, `kcode secret:scan` and `kcode sbom` are unchanged.
 See the [unified security scan](security/SECURITY-SCAN.md) for the documents, providers and limits.
 
+## Container image scan (unreleased)
+
+```bash
+kcode --no-docker security:image \
+  (--image=<repository>@sha256:<digest> | --archive=<file>) \
+  --trivy=/opt/trivy/trivy --trivy-version=0.77.0 --trivy-sha256=<sha256> \
+  --trivy-cache=/var/lib/kcode/trivy-cache \
+  --policy=/etc/kcode/policy.json --policy-sha256=<sha256> \
+  --revision="$(git rev-parse HEAD)" --state=clean [--json=<file>] [--sarif=<file>]
+```
+
+Scans one explicitly selected container image for known vulnerabilities with a Trivy executable pinned
+by path and SHA-256 (stable 0.x, 0.71.1 or newer) and applies the owner policy. The image is a registry
+reference pinned by digest, read from its registry without credentials, or an archive in the
+`docker save` format; no Docker, containerd or Podman is used, and a tag is refused. The evidence is
+bound to the image digest or to the SHA-256 of the archive. Exit 0: the scan completed and no finding
+blocks. Exit 1: the scan completed and findings block. Exit 2: the scan is incomplete, Trivy is
+unavailable or the input is invalid. The command is opt-in: no other command scans an image, DevKit
+installs no scanner, and a project without an image needs none. It runs on a trusted Linux host only.
+See [opt-in advanced checks](security/ADVANCED-CHECKS.md) for the requirements, the findings and the
+limits.
+
 ## Dependency inventory and review (unreleased)
 
 ```bash

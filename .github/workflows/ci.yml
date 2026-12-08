@@ -96,6 +96,7 @@ jobs:
           php build/kcode.phar --help
           php build/kcode.phar --no-docker security:sca --help
           php build/kcode.phar --no-docker security:scan --help
+          php build/kcode.phar --no-docker security:image --help
           php build/kcode.phar security:dependencies --help
           php build/kcode.phar security:release --help
           php tests/security-composer-real.php "$(realpath "$(command -v composer)")" build/kcode.phar
@@ -134,6 +135,19 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$archive.tar.gz" -C "$RUNNER_TEMP/gh" --strip-components=2 "$archive/bin/gh"
           echo "${PINNED_GH_SHA256}  ${RUNNER_TEMP}/gh/gh" | sha256sum --check --strict
 
+      - name: Install pinned Trivy
+        env:
+          TRIVY_VERSION: 0.77.0
+          TRIVY_ARCHIVE_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+          TRIVY_SHA256: ced1c210b96d6c27142c6d08b2abcd5a818cc3248c9d98deb23e8f93ed39ac37
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/trivy.tar.gz" \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_ARCHIVE_SHA256}  ${RUNNER_TEMP}/trivy.tar.gz" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/trivy" "$RUNNER_TEMP/trivy-cache"
+          tar -xzf "$RUNNER_TEMP/trivy.tar.gz" -C "$RUNNER_TEMP/trivy" trivy
+          echo "${TRIVY_SHA256}  ${RUNNER_TEMP}/trivy/trivy" | sha256sum --check --strict
+
       - name: Security scan real-tool regression
         run: |
           tools=(
@@ -146,6 +160,13 @@ jobs:
           php tests/security-scan-real.php "${tools[@]}" "--report=$RUNNER_TEMP/scan-report"
           php tests/security-scan-real.php "${tools[@]}" --kcode=build/kcode.phar
 
+      - name: Container image scan real-tool regression
+        run: |
+          tools=("--trivy=$RUNNER_TEMP/trivy/trivy" "--cache=$RUNNER_TEMP/trivy-cache")
+          mkdir "$RUNNER_TEMP/image-report"
+          php tests/security-image-real.php "${tools[@]}" "--report=$RUNNER_TEMP/image-report"
+          php tests/security-image-real.php "${tools[@]}" --kcode=build/kcode.phar
+
       - name: Validate evidence and SARIF against their schemas
         env:
           SARIF_SCHEMA_SHA256: c3b4bb2d6093897483348925aaa73af03b3e3f4bd4ca38cef26dcb4212a2682e
@@ -153,8 +174,8 @@ jobs:
           curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/sarif-schema-2.1.0.json" \
             https://raw.githubusercontent.com/oasis-tcs/sarif-spec/a560296ca8c921f3bdb8d4a8db57ab83dae968a7/sarif-2.1/schema/sarif-schema-2.1.0.json
           echo "${SARIF_SCHEMA_SHA256}  ${RUNNER_TEMP}/sarif-schema-2.1.0.json" | sha256sum --check --strict
-          "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py docs/schema/security-evidence-1.0.schema.json "$RUNNER_TEMP"/scan-report/*-evidence.json
-          "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py "$RUNNER_TEMP/sarif-schema-2.1.0.json" "$RUNNER_TEMP"/scan-report/*.sarif
+          "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py docs/schema/security-evidence-1.0.schema.json "$RUNNER_TEMP"/scan-report/*-evidence.json "$RUNNER_TEMP"/image-report/*-evidence.json
+          "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py "$RUNNER_TEMP/sarif-schema-2.1.0.json" "$RUNNER_TEMP"/scan-report/*.sarif "$RUNNER_TEMP"/image-report/*.sarif
 
       - name: Supply-chain inventory and release admission real-tool regression
         env:

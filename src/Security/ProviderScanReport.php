@@ -8,6 +8,9 @@ use InvalidArgumentException;
 
 final readonly class ProviderScanReport
 {
+    /** Most findings one provider report holds. */
+    public const int MAX_FINDINGS = 10_000;
+
     /** @var list<SecurityFinding> */
     public array $findings;
 
@@ -24,7 +27,7 @@ final readonly class ProviderScanReport
             || 1 !== preg_match('/\A[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}\z/', $version)
             || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $sha256)
             || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $scope)
-            || ! array_is_list($findings) || \count($findings) > 10_000) {
+            || ! array_is_list($findings) || \count($findings) > self::MAX_FINDINGS) {
             throw new InvalidArgumentException('Invalid provider report metadata.');
         }
         $copy = [];

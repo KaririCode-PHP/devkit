@@ -1,0 +1,47 @@
+Synthetic image with known vulnerable packages, for tests/security-image-real.php.
+EXPECTED is the label list; every other entry is a file of the single image layer.
+-- EXPECTED --
+vulnerable alpine/musl@1.1.22-r2 CVE-2019-14697
+vulnerable alpine/musl@1.1.22-r2 CVE-2020-28928
+vulnerable composer-vendor/phpmailer/phpmailer@v5.2.17 CVE-2016-10033
+vulnerable composer-vendor/phpmailer/phpmailer@v5.2.17 CVE-2016-10045
+vulnerable composer-vendor/phpmailer/phpmailer@v5.2.17 CVE-2017-5223
+vulnerable composer-vendor/phpmailer/phpmailer@v5.2.17 CVE-2017-11503
+vulnerable composer-vendor/phpmailer/phpmailer@v5.2.17 CVE-2018-19296
+vulnerable composer-vendor/phpmailer/phpmailer@v5.2.17 CVE-2020-13625
+vulnerable composer-vendor/phpmailer/phpmailer@v5.2.17 CVE-2021-3603
+vulnerable composer-vendor/phpmailer/phpmailer@v5.2.17 CVE-2021-34551
+vulnerable os/alpine@3.10.2 os-end-of-service-life
+safe composer-vendor/kariricode-fixture/harmless@1.0.0
+-- etc/alpine-release --
+3.10.2
+-- lib/apk/db/installed --
+P:musl
+V:1.1.22-r2
+A:x86_64
+L:MIT
+o:musl
+
+-- app/vendor/composer/installed.json --
+{
+    "packages": [
+        {
+            "name": "phpmailer/phpmailer",
+            "version": "v5.2.17",
+            "version_normalized": "5.2.17.0",
+            "type": "library",
+            "license": ["LGPL-2.1"],
+            "install-path": "../phpmailer/phpmailer"
+        },
+        {
+            "name": "kariricode-fixture/harmless",
+            "version": "1.0.0",
+            "version_normalized": "1.0.0.0",
+            "type": "library",
+            "license": ["MIT"],
+            "install-path": "../kariricode-fixture/harmless"
+        }
+    ],
+    "dev": false,
+    "dev-package-names": []
+}
