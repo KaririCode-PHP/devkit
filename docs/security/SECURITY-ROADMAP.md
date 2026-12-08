@@ -20,3 +20,5 @@ For each work package: specification and threat mapping, failing fixture, implem
 P0 consolidation: the integrated orchestration candidate and remaining acceptance gates are tracked in [P0-CLOSURE.md](P0-CLOSURE.md). No P0 closure or release is asserted.
 
 Protected foundation follow-up: [SPEC-015](../spec/SPEC-015-protected-foundation-controls.md) implements a bounded exported-tree measurement, measured orchestration, offline pinned artifact publication, detached Ed25519 evidence signatures and a local replay marker. The trust assumptions and outstanding controls remain explicit in [P0 closure](P0-CLOSURE.md).
+
+Owner-authorized execution and evidence acceptance candidate: [SPEC-016](../spec/SPEC-016-owner-authorized-security-run.md). Owner-signed configuration/policy/source bindings and delegated evidence signer, measured execution and single-consumption acceptance are integrated for protected hosts only.

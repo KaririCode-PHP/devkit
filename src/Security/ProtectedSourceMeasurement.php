@@ -28,6 +28,13 @@ final readonly class ProtectedSourceMeasurement
         return hash('sha256', "kcode-source-v1\n" . implode("\n", $records));
     }
 
+    public function assertMatches(string $root, string $expectedDigest): void
+    {
+        if (! hash_equals($expectedDigest, $this->measure($root))) {
+            throw new InvalidArgumentException('Source measurement does not match expected digest.');
+        }
+    }
+
     /** @param array<string, string> $records */
     private function walk(string $root, string $relative, int $depth, array &$records, int &$bytes): void
     {

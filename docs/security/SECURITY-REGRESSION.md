@@ -37,3 +37,5 @@ Run `php tests/security-orchestrator.php` in addition to the original preflight.
 ## Protected foundation controls
 
 Run `php tests/security-closure.php` with Linux PHP 8.4+ and ext-sodium. 30 local checks passed; includes file/mode changes, wrong expected measurement, changed scan source, signature and key mismatch, replay, wrong tool pin and unsafe destination. The two earlier preflights passed in the same execution sequence (82 total). This does not replace full CI. See SPEC-015.
+
+Run `php tests/security-authorization.php` with Linux PHP 8.4+ and ext-sodium. The 18-check preflight covers owner and executor key separation, signed inputs, signature and context verification, replay and authentic failed results. All four preflights passed locally (100 checks); full CI remains necessary.

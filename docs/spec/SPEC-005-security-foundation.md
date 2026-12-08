@@ -1,6 +1,6 @@
 # SPEC-005: Security foundation
 
-Version: draft 0.12. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
+Version: draft 0.13. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
 
 | ID | Requirement | Acceptance |
 |---|---|---|
@@ -64,3 +64,7 @@ See [SPEC-014](SPEC-014-security-orchestration.md) and [P0 closure](../security/
 ## Protected foundation follow-up
 
 See [SPEC-015](SPEC-015-protected-foundation-controls.md): measured protected source, offline pinned installation, detached signed evidence and local replay marker. Trust prerequisites and remaining acceptance remain explicit.
+
+## Owner-authorized measured execution
+
+[SPEC-016](SPEC-016-owner-authorized-security-run.md) binds approved source, policy, configuration and executor key to an independently trusted owner signature. A measured execution and evidence acceptance API composes verification, recomputation and single consumption. Operational trust roots and remaining P0 acceptance controls are not implied.

@@ -58,13 +58,9 @@ final readonly class SecurityOrchestrator
     public function runMeasured(SecurityConfiguration $configuration, SecurityPolicy $policy, string $directory, string $revision, string $expectedSourceDigest, bool $dirty, array $adapters): array
     {
         $measurement = new ProtectedSourceMeasurement();
-        if (! hash_equals($expectedSourceDigest, $measurement->measure($directory))) {
-            throw new InvalidArgumentException('Source measurement does not match expected digest.');
-        }
+        $measurement->assertMatches($directory, $expectedSourceDigest);
         $result = $this->run($configuration, $policy, $directory, $revision, $expectedSourceDigest, $dirty, $adapters);
-        if (! hash_equals($expectedSourceDigest, $measurement->measure($directory))) {
-            throw new InvalidArgumentException('Source measurement changed during scan.');
-        }
+        $measurement->assertMatches($directory, $expectedSourceDigest);
 
         return $result;
     }
