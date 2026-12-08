@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DevKit normalized security finding",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "provider",
+    "provider_version",
+    "provider_sha256",
+    "rule",
+    "category",
+    "subject_kind",
+    "subject",
+    "line",
+    "occurrence",
+    "severity",
+    "confidence",
+    "cwe",
+    "cve",
+    "cvss_tenths",
+    "cvss_vector"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "provider": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}$",
+      "maxLength": 128
+    },
+    "provider_version": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}$",
+      "maxLength": 128
+    },
+    "provider_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "rule": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}$",
+      "maxLength": 128
+    },
+    "category": {
+      "enum": [
+        "sast",
+        "sca",
+        "secret",
+        "configuration",
+        "infrastructure",
+        "other"
+      ]
+    },
+    "subject_kind": {
+      "enum": [
+        "source",
+        "package",
+        "control"
+      ]
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
+    },
+    "line": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "occurrence": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}$",
+      "maxLength": 128
+    },
+    "severity": {
+      "enum": [
+        "unknown",
+        "info",
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ]
+    },
+    "confidence": {
+      "enum": [
+        "unknown",
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "cwe": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^CWE-[1-9][0-9]{0,8}$"
+    },
+    "cve": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^CVE-[0-9]{4}-[0-9]{4,16}$"
+    },
+    "cvss_tenths": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 100
+    },
+    "cvss_vector": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^CVSS:(?:3\\.[01]|4\\.0)(?:/[A-Z]{1,4}:[A-Z0-9]{1,4}){1,40}$"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "subject_kind": {
+            "const": "source"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "subject": {
+            "pattern": "^(?:[A-Za-z0-9._+@-]+/)*[A-Za-z0-9._+@-]+$",
+            "not": {
+              "pattern": "(?:^|/)\\.{1,2}(?:/|$)"
+            }
+          },
+          "line": {
+            "type": "integer"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "subject": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@+~-]{0,1023}$"
+          },
+          "line": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cvss_tenths": {
+            "type": "integer"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cvss_vector": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

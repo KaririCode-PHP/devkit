@@ -24,6 +24,14 @@ See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, eviden
 
 | [ADR-010](adr/ADR-010-consumer-independence.md) | Framework-independent adoption and quality profiles | Proposed |
 | [ADR-011](adr/ADR-011-security-architecture.md) | Security assurance and provider boundaries | Proposed |
+| [ADR-012](adr/ADR-012-startup-trust-boundary.md) | Explicit pre-autoload trust boundary | Proposed |
+| [ADR-013](adr/ADR-013-bounded-provider-execution.md) | Bounded provider execution | Proposed |
+| [ADR-014](adr/ADR-014-pinned-provider-admission.md) | Pinned provider admission | Proposed |
+| [ADR-015](adr/ADR-015-declarative-security-configuration.md) | Declarative security configuration | Proposed |
+| [ADR-016](adr/ADR-016-normalized-security-findings.md) | Normalized security findings | Proposed |
+| [ADR-017](adr/ADR-017-fail-closed-security-policy.md) | Fail-closed security policy | Proposed |
+| [ADR-018](adr/ADR-018-security-evidence-integrity.md) | Canonical security evidence integrity | Proposed |
+| [ADR-019](adr/ADR-019-ci-security-hardening.md) | CI and release security hardening | Proposed |
 
 ## Specifications
 
@@ -34,7 +42,16 @@ See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, eviden
 | [SPEC-003](spec/SPEC-003-tool-runner.md) | Tool Runner Abstraction and Process Execution | 1.2.1 |
 
 | [SPEC-004](spec/SPEC-004-documentation-inventory.md) | Documentation inventory | Existing |
-| [SPEC-005](spec/SPEC-005-security-foundation.md) | Security foundation and acceptance contracts | Draft 0.1 |
+| [SPEC-005](spec/SPEC-005-security-foundation.md) | Security foundation and acceptance contracts | Draft 0.11 |
+| [SPEC-006](spec/SPEC-006-bounded-provider-execution.md) | Bounded provider execution | Draft 0.1 |
+| [SPEC-007](spec/SPEC-007-provider-admission.md) | Pinned provider admission and provisioning protocol | Draft 0.1 |
+| [SPEC-008](spec/SPEC-008-security-configuration.md) | Declarative security configuration | Draft 0.1 |
+| [SPEC-009](spec/SPEC-009-security-finding.md) | Normalized security finding | Draft 0.1 |
+| [SPEC-010](spec/SPEC-010-security-policy-engine.md) | Security policy engine | Draft 0.1 |
+| [SPEC-011](spec/SPEC-011-security-evidence.md) | Canonical security evidence | Draft 0.1 |
+| [SPEC-012](spec/SPEC-012-ci-security-hardening.md) | CI and release security hardening | Draft 0.1 |
+| [SPEC-013](spec/SPEC-013-security-regression-and-disclosure.md) | Security regression and vulnerability disclosure | Draft 0.1 |
+| [SPEC-014](spec/SPEC-014-security-orchestration.md) | Security foundation orchestration | Draft 0.1 |
 
 ## Security engineering
 
@@ -46,6 +63,9 @@ See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, eviden
 - [Policy and evidence](security/SECURITY-POLICY.md)
 - [Supply chain](security/SUPPLY-CHAIN.md)
 - [Master roadmap](security/SECURITY-ROADMAP.md)
+- [Security policy](../SECURITY.md)
+- [Vulnerability response](security/VULNERABILITY-RESPONSE.md)
+- [Security regression and acceptance](security/SECURITY-REGRESSION.md)
 
 ## Standards
 
@@ -65,3 +85,5 @@ See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, eviden
 | [ci.yml](../.github/workflows/ci.yml) | Quality pipeline on push/PR |
 | [code-quality.yml](../.github/workflows/code-quality.yml) | Security, PHPStan, CS-Fixer via kcode CLI |
 | [release.yml](../.github/workflows/release.yml) | Automated PHAR release on tag push |
+
+[P0 engineering consolidation](security/P0-CLOSURE.md)

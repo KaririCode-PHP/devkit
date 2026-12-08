@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Security;
+
+use InvalidArgumentException;
+
+final readonly class ProviderScanReport
+{
+    /** @var list<SecurityFinding> */
+    public array $findings;
+
+    /** @param list<SecurityFinding> $findings */
+    public function __construct(
+        public string $provider,
+        public string $version,
+        public string $sha256,
+        public string $scope,
+        public ScanStatus $status,
+        array $findings,
+    ) {
+        if (1 !== preg_match('/\A[a-z][a-z0-9-]{0,63}\z/', $provider)
+            || 1 !== preg_match('/\A[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}\z/', $version)
+            || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $sha256)
+            || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $scope)
+            || ! array_is_list($findings) || \count($findings) > 10_000) {
+            throw new InvalidArgumentException('Invalid provider report metadata.');
+        }
+        $copy = [];
+        foreach ($findings as $finding) {
+            if (! $finding instanceof SecurityFinding) {
+                throw new InvalidArgumentException('Invalid finding in provider report.');
+            }
+            $copy[] = $finding;
+        }
+        $this->findings = $copy;
+    }
+}

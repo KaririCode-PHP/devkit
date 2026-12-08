@@ -1,6 +1,6 @@
 # SPEC-005: Security foundation
 
-Version: draft 0.1. Normative target requirements; only F-01 through F-04 are addressed by the initial code slice. Acceptance requires executed tests.
+Version: draft 0.11. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
 
 | ID | Requirement | Acceptance |
 |---|---|---|
@@ -17,6 +17,46 @@ Version: draft 0.1. Normative target requirements; only F-01 through F-04 are ad
 | F-11 | Preserve legacy host/Docker behavior for trusted projects. | Integration and PHAR regression |
 | F-12 | Evidence is revision-bound, redacted and tamper-evident. | Changed revision, secret, digest mismatch tests |
 
-Initial scope: existing scanner remains heuristic, size-limited, working-tree-only; skipped binary, large, symlink and excluded files are not certified. Existing audit remains governed by Composer policy. New trust context, providers, SARIF and policy engine are explicitly not implemented. No security certification or untrusted-execution guarantee.
+Initial scope: existing scanner remains heuristic, size-limited, working-tree-only; skipped binary, large, symlink and excluded files are not certified. Existing audit remains governed by Composer policy. The opt-in startup refusal gate is implemented as a candidate; safe declarative inspection, providers, SARIF and CLI policy integration remain unimplemented. No security certification or untrusted-execution guarantee.
 
 Validation: PHP 8.4+, syntax lint, PHPUnit targeted integration and full suite, PHPStan/Psalm, style checks, PHAR build and self-test. Record tool versions, command output and revision; if unavailable, state that evidence is pending.
+
+## F-05 startup admission contract
+
+Before Composer autoload, the independently trusted launcher MUST read only argv and KCODE_UNTRUSTED for this decision. Flag before the literal -- or environment value 1 selects refusal mode. Invalid environment values fail with 2. The exact security:doctor invocation (after stripping the flag) is informational and performs no project checks. In refusal mode any other invocation MUST return 2 without project discovery, executable configuration, provisioning, runner execution or Docker. Neither mode authenticates the launcher itself. The default remains legacy trusted execution. Tests must include a malicious-configuration sentinel, no Composer/Docker calls, no .kcode creation, source/PHAR parity and a trusted-mode regression. Full F-05 acceptance also requires review of future allowlisted operations.
+
+## F-07 bounded execution candidate
+
+The separate Linux host executor implements explicit child environment, a monotonic deadline, combined capture budget and operational outcomes for independently trusted providers. It is not integrated with existing commands. External cancellation, process-tree containment, OS memory/CPU limits and provider admission remain open. See [SPEC-006](SPEC-006-bounded-provider-execution.md).
+
+## F-08 pinned provider admission candidate
+
+An explicit digest verification gate precedes bounded execution in the new provider facade. It supports independently protected Linux installations only. Publisher authentication, race-resistant admission and provisioning remain open. See [SPEC-007](SPEC-007-provider-admission.md).
+
+## F-09 declarative configuration candidate
+
+Strict JSON parser and interchange schema are introduced for caller-trusted provider declarations. No checkout discovery or merging. Authenticated owner-policy loading and precedence remain open. See [SPEC-008](SPEC-008-security-configuration.md).
+
+## F-10 normalized finding candidate
+
+SecurityFinding and FindingSet implement immutable metadata, deterministic identity and conservative record normalization. Provider adapters, run context, evidence contracts, semantic classification and policy evaluation remain open. See [SPEC-009](SPEC-009-security-finding.md).
+
+## F-06 policy evaluation candidate
+
+A pure policy evaluator now blocks missing required reports, non-complete status, unknown severity and mismatched scope or declared pin. Trusted adapter mapping and evidence-bound scope, exceptions and CLI integration remain open. See [SPEC-010](SPEC-010-security-policy-engine.md).
+
+## F-12 evidence integrity candidate
+
+SecurityEvidence generates a scope from caller-supplied revision/source/run context and normalized configuration and policy digests. Verification requires independently expected digest and context, reconstructs validated reports and recomputes the decision. Trusted measurement, authentication, replay prevention, richer provenance and CLI remain open. See [SPEC-011](SPEC-011-security-evidence.md).
+
+## P0.13 CI security candidate
+
+Pin action references, limit workflow permissions, bound jobs, audit resolved locks and strengthen release handoff. Actual CI and repository policy verification remain outstanding. See [SPEC-012](SPEC-012-ci-security-hardening.md).
+
+## P0.14/P0.15 disclosure and regression candidates
+
+Publish a security policy and coordinated response process; private channel availability and maintainer staffing are unconfirmed. Add a dependency-free synthetic provider integration preflight. Full P0 closure remains subject to [SPEC-013](SPEC-013-security-regression-and-disclosure.md) and the [remaining acceptance gates](../security/SECURITY-REGRESSION.md).
+
+## P0 integration candidate
+
+See [SPEC-014](SPEC-014-security-orchestration.md) and [P0 closure](../security/P0-CLOSURE.md). Owner digest admission and a trusted host adapter orchestrator connect existing primitives. Closure remains conditional on the listed gates.

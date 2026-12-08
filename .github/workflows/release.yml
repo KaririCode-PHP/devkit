@@ -9,9 +9,7 @@ on:
     types: [completed]
     branches: [main]
 
-permissions:
-  contents: read
-  actions: read
+permissions: {}
 
 concurrency:
   group: devkit-release
@@ -20,12 +18,18 @@ concurrency:
 jobs:
   candidate:
     name: Verify main revision and build release candidate
-    if: github.event_name == 'push' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
+    if: github.event_name == 'push' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
     outputs:
       publish: ${{ steps.check.outputs.publish }}
       version: ${{ steps.check.outputs.version }}
       revision: ${{ steps.check.outputs.revision }}
+      phar_sha256: ${{ steps.build.outputs.phar_sha256 }}
+      notes_sha256: ${{ steps.build.outputs.notes_sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -90,6 +94,7 @@ jobs:
           tools: composer:v2
 
       - name: Build, verify and smoke-test exact PHAR
+        id: build
         if: steps.check.outputs.publish == 'true'
         env:
           VERSION: ${{ steps.check.outputs.version }}
@@ -99,11 +104,20 @@ jobs:
           actual="$(php build/kcode.phar --version | sed -E 's/\x1b\[[0-9;]*m//g')"
           test "$actual" = "KaririCode Devkit $VERSION"
           php build/kcode.phar --help
+          php build/kcode.phar --untrusted security:doctor
+          set +e
+          php build/kcode.phar --untrusted --version
+          refusal=$?
+          set -e
+          test "$refusal" -eq 2
           php build/kcode.phar --no-docker secret:scan --self-test
           php build/kcode.phar --no-docker evidence self-test
           php build/kcode.phar --no-docker init
           php build/kcode.phar migrate --dry-run
           (cd build && sha256sum kcode.phar > kcode.phar.sha256)
+          printf 'phar_sha256=%s\nnotes_sha256=%s\n' \
+            "$(sha256sum build/kcode.phar | cut -d' ' -f1)" \
+            "$(sha256sum build/release-notes.md | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: steps.check.outputs.publish == 'true'
@@ -121,6 +135,7 @@ jobs:
     needs: candidate
     if: needs.candidate.outputs.publish == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
       actions: read
@@ -136,13 +151,28 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.candidate.outputs.version }}
           REVISION: ${{ needs.candidate.outputs.revision }}
+          PHAR_SHA256: ${{ needs.candidate.outputs.phar_sha256 }}
+          NOTES_SHA256: ${{ needs.candidate.outputs.notes_sha256 }}
         run: |
           set -euo pipefail
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
           tag="v$VERSION"
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')" = "$REVISION"
-          (cd release && sha256sum -c kcode.phar.sha256)
+          [[ "$PHAR_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$NOTES_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          for file in kcode.phar kcode.phar.sha256 release-notes.md; do
+            test -f "release/$file" && test ! -L "release/$file" || exit 1
+          done
+          printf '%s  kcode.phar\n' "$PHAR_SHA256" | cmp - release/kcode.phar.sha256
+          test "$(sha256sum release/kcode.phar | cut -d' ' -f1)" = "$PHAR_SHA256"
+          test "$(sha256sum release/release-notes.md | cut -d' ' -f1)" = "$NOTES_SHA256"
+          for workflow in ci.yml code-quality.yml; do
+            result="$(gh api --method GET "repos/$GH_REPO/actions/workflows/$workflow/runs" \
+              -f branch=main -f event=push -f head_sha="$REVISION" -f per_page=10 \
+              --jq '.workflow_runs[0].conclusion // ""')"
+            test "$result" = success
+          done
           refs="$(git ls-remote --tags "https://github.com/$GH_REPO.git" "refs/tags/$tag" "refs/tags/$tag^{}")"
           flags=()
           if [ -n "$refs" ]; then
@@ -163,33 +193,7 @@ jobs:
           The PHAR provisions tools into .kcode/; commit devkit.lock for reproducibility.
           Shared evidence commands require host Python 3.10+; distributed mutation is experimental.
           EOF
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')" = "$REVISION"
           gh release create "$tag" release/kcode.phar release/kcode.phar.sha256 \
             --repo "$GH_REPO" --target "$REVISION" --title "KaririCode Devkit $tag" \
             --notes-file release/release-notes.md "${flags[@]}"
-
-  cleanup-merged-docs:
-    name: Remove already-merged documentation branch
-    needs: [candidate, publish]
-    if: needs.publish.result == 'success' && needs.candidate.outputs.version == '1.3.0'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: main
-          fetch-depth: 0
-
-      - name: Delete only the reviewed merged ref with a lease
-        run: |
-          set -euo pipefail
-          branch=docs/devkit-handbook
-          expected=5ffb6353b5b2a44d2b39f34f5a3aea5f67a818ec
-          remote="$(git ls-remote --heads origin "refs/heads/$branch" | cut -f1)"
-          if [ -z "$remote" ]; then
-            echo 'Branch already absent.'
-            exit 0
-          fi
-          test "$remote" = "$expected"
-          git merge-base --is-ancestor "$expected" HEAD
-          git push --force-with-lease="refs/heads/$branch:$expected" origin ":refs/heads/$branch"

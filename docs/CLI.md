@@ -18,6 +18,7 @@ Global flags before a literal -- override KCODE_DOCKER, then docker.enabled. --h
 | rector | Preview; --fix applies |
 | format | Apply style and Rector |
 | security | Composer audit |
+| security:doctor (unreleased) | Pre-autoload trust-mode diagnostic; no scans or project execution |
 | quality | Style check, PHPStan, Psalm, PHPUnit |
 | run | Execute installed binary by name, forwarding arguments |
 | up | Start container; --build rebuilds |
@@ -57,6 +58,24 @@ flowchart LR
 ```
 
 A standard pipeline pass is not mutation or release certification. See [Evidence](EVIDENCE.md) and [Docker](DOCKER.md).
+
+### Explicit startup trust mode (unreleased)
+
+Use an independently verified launcher and trusted PHP runtime. The following
+invocations do not load the target project's Composer autoloader or devkit.php:
+
+```bash
+kcode --untrusted security:doctor
+KCODE_UNTRUSTED=1 kcode security:doctor
+```
+
+In untrusted mode every other command, including help, version, Docker and
+read-only-looking commands, is refused with exit 2. The exact doctor command
+reports mode, not scan results. No project is inspected. The flag is recognized
+before a literal --. Environment values are 0, 1 or empty/unset; invalid values
+are refused. Either opt-in is sufficient. Default execution remains legacy
+trusted mode; no automatic trust inference. KCODE_NO_PROVISION is not a trust
+boundary. Do not execute a launcher supplied by an untrusted checkout.
 
 ### Documentation quality gates (opt-in)
 

@@ -1,0 +1,120 @@
+<?php
+
+declare(strict_types=1);
+
+use KaririCode\Devkit\Security\BoundedResult;
+use KaririCode\Devkit\Security\SecurityEvidence;
+use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\SecurityOrchestrator;
+use KaririCode\Devkit\Security\SecurityProviderAdapter;
+use KaririCode\Devkit\Security\TrustedPolicyLoader;
+
+spl_autoload_register(static function (string $class): void {
+    $prefix = 'KaririCode\\Devkit\\Security\\';
+    if (str_starts_with($class, $prefix)) {
+        require dirname(__DIR__) . '/src/Security/' . substr($class, strlen($prefix)) . '.php';
+    }
+});
+
+(static function (): void {
+    $checks = 0;
+    $check = static function (bool $condition, string $label) use (&$checks): void {
+        if (! $condition) {
+            throw new RuntimeException('Orchestrator regression failed: ' . $label);
+        }
+        ++$checks;
+        fwrite(STDOUT, 'PASS ' . $label . PHP_EOL);
+    };
+    $reject = static function (callable $call, string $label) use ($check): void {
+        try {
+            $call();
+        } catch (InvalidArgumentException) {
+            $check(true, $label);
+
+            return;
+        }
+        $check(false, $label);
+    };
+    $path = realpath(PHP_BINARY);
+    if (false === $path || false === ($pin = hash_file('sha256', $path))) {
+        throw new RuntimeException('Cannot resolve fixture executable.');
+    }
+    $configurationBytes = static fn (string $digest, int $timeout = 5000, int $output = 4096): string => json_encode([
+        'schema_version' => '1.0', 'required' => ['fixture'], 'providers' => [[
+            'id' => 'fixture', 'version' => '1.0', 'path' => $path, 'sha256' => $digest,
+            'timeout_ms' => $timeout, 'output_bytes' => $output,
+        ]],
+    ], JSON_THROW_ON_ERROR);
+    $load = static fn (string $bytes) => TrustedPolicyLoader::configuration($bytes, hash('sha256', $bytes));
+    $bytes = $configurationBytes($pin);
+    $config = $load($bytes);
+    $policyBytes = '{"minimum_blocking_severity":"high","schema_version":"1.0"}';
+    $policy = TrustedPolicyLoader::policy($policyBytes, hash('sha256', $policyBytes));
+    $check('high' === $policy->minimumBlockingSeverity && ['fixture'] === $config->required, 'anchored owner documents admitted');
+    $reject(static fn () => TrustedPolicyLoader::configuration($bytes, str_repeat('0', 64)), 'configuration digest mismatch');
+    $reject(static fn () => TrustedPolicyLoader::policy($policyBytes, str_repeat('0', 64)), 'policy digest mismatch');
+    foreach ([$policyBytes . "\n", '{"minimum_blocking_severity":"low","minimum_blocking_severity":"high","schema_version":"1.0"}', '{"minimum_blocking_severity":"unknown","schema_version":"1.0"}', '{"minimum_blocking_severity":"high","schema_version":"1.0","allow":true}', '[]', str_repeat(' ', 65537)] as $i => $invalid) {
+        $reject(static fn () => TrustedPolicyLoader::policy($invalid, hash('sha256', $invalid)), 'invalid policy ' . $i);
+    }
+    $fixture = static fn (string $code, string $id = 'fixture', bool $wrongOrigin = false): SecurityProviderAdapter => new class ($code, $id, $pin, $wrongOrigin) implements SecurityProviderAdapter {
+        public int $normalized = 0;
+
+        public function __construct(private string $code, private string $provider, private string $pin, private bool $wrongOrigin)
+        {
+        }
+
+        public function id(): string
+        {
+            return $this->provider;
+        }
+
+        public function arguments(): array
+        {
+            return ['-n', '-r', $this->code];
+        }
+
+        public function normalize(BoundedResult $result): array
+        {
+            ++$this->normalized;
+            if (0 !== $result->exitCode || '' !== $result->stderr || ! in_array($result->stdout, ['[]', '["high"]'], true)) {
+                throw new RuntimeException('Synthetic invalid output.');
+            }
+            if ('[]' === $result->stdout) {
+                return [];
+            }
+
+            return [SecurityFinding::fromArray([
+                'schema_version' => '1.0', 'provider' => $this->wrongOrigin ? 'other' : $this->provider,
+                'provider_version' => '1.0', 'provider_sha256' => $this->pin, 'rule' => 'fixture-rule', 'category' => 'sast',
+                'subject_kind' => 'source', 'subject' => 'src/Fixture.php', 'line' => 1, 'occurrence' => 'case-1',
+                'severity' => 'high', 'confidence' => 'unknown', 'cwe' => null, 'cve' => null, 'cvss_tenths' => null, 'cvss_vector' => null,
+            ])];
+        }
+    };
+    $orchestrator = new SecurityOrchestrator();
+    $revision = str_repeat('a', 40);
+    $source = hash('sha256', 'synthetic source');
+    $run = static fn (array $adapters, $configuration = null): array => $orchestrator->run($configuration ?? $config, $policy, __DIR__, $revision, $source, false, $adapters);
+    $clean = $run([$fixture('echo "[]";')]);
+    $check(true === $clean['decision']['passed'], 'clean pipeline passes');
+    $check($clean['decision'] === SecurityEvidence::verify($clean['evidence'], $clean['sha256'], $config, $policy, $revision, $source, false, $clean['run_id']), 'returned evidence independently recomputes');
+    $check($clean['run_id'] !== $run([$fixture('echo "[]";')])['run_id'], 'fresh run identity');
+    $check(false === $run([])['decision']['passed'], 'missing required adapter blocks');
+    $reject(static fn () => $run([$fixture('echo "[]";', 'other')]), 'unregistered adapter rejected');
+    $reject(static fn () => $run([$fixture('echo "[]";'), $fixture('echo "[]";')]), 'duplicate adapter rejected');
+    foreach (['echo \'["high"]\';', 'echo "malformed";', 'echo "[]"; exit(1);', 'echo "[]"; fwrite(STDERR,"fixture-error");'] as $i => $code) {
+        $result = $run([$fixture($code)]);
+        $check(false === $result['decision']['passed'], 'blocking provider outcome ' . $i);
+        $check(! str_contains($result['evidence'], 'fixture-error'), 'raw stderr omitted ' . $i);
+    }
+    $result = $run([$fixture('echo \'["high"]\';', wrongOrigin: true)]);
+    $check(in_array('finding_origin_mismatch:fixture', $result['decision']['reasons'], true), 'finding origin mismatch blocks');
+    $timeout = $run([$fixture('usleep(2000000);')], $load($configurationBytes($pin, 100)));
+    $check(in_array('incomplete:fixture:timeout', $timeout['decision']['reasons'], true), 'timeout blocks');
+    $overflow = $run([$fixture('echo str_repeat("x",4097);')]);
+    $check(in_array('incomplete:fixture:error', $overflow['decision']['reasons'], true), 'overflow blocks');
+    $denied = $run([$fixture('echo "[]";')], $load($configurationBytes(str_repeat('0', 64))));
+    $check(in_array('incomplete:fixture:unavailable', $denied['decision']['reasons'], true), 'wrong pin blocks');
+    $reject(static fn () => SecurityEvidence::verify($clean['evidence'], $clean['sha256'], $config, $policy, $revision, $source, false, str_repeat('0', 32)), 'wrong run evidence rejected');
+    fwrite(STDOUT, sprintf("Security orchestrator regression: %d checks passed (%s).\n", $checks, PHP_VERSION));
+})();

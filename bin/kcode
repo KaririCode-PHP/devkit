@@ -10,6 +10,13 @@ declare(strict_types=1);
  */
 
 (static function (array $argv): void {
+    // Admission must precede Composer autoload and project detection.
+    require __DIR__ . '/../src/Core/StartupTrust.php';
+    $admission = \KaririCode\Devkit\Core\StartupTrust::intercept($argv, \getenv('KCODE_UNTRUSTED'));
+    if (null !== $admission) {
+        exit($admission);
+    }
+
     // Autoloader resolution: PHAR → project vendor → global
     $autoloaderPaths = [
         // Running from PHAR

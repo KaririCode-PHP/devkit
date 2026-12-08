@@ -15,4 +15,10 @@ Status: initial STRIDE-informed model; review required. Baseline 58558ac2cb517f1
 | CI -> release | Mutable Actions, overbroad token, artifact replacement | Pin actions, least privilege, exact revision, signed provenance verification |
 | Portal -> consumer | Proprietary evidence disclosure | Explicit publication admission, minimal projection, no automatic upload |
 
-Existing Docker mode is not a sandbox. Existing PHP configuration and project tools are trusted-code execution. Until the proposed trust context exists, do not run DevKit against untrusted repositories with credentials or privileged access. Scan results are not proof of absence. Threats above are hypotheses and observed trust boundaries, not confirmed exploits.
+Existing Docker mode is not a sandbox. Existing PHP configuration and project tools are trusted-code execution. Use the explicit startup refusal mode only with a trusted independent launcher and PHP runtime; it performs no scan. Do not execute normal DevKit project commands against untrusted repositories with credentials or privileged access. No sandbox or automatic trust inference is provided. Scan results are not proof of absence. Threats above are hypotheses and observed trust boundaries, not confirmed exploits.
+
+Initial mitigation candidate: bounded provider execution limits captured output, requests direct-child termination on timeout and uses explicit environment. Descendants, filesystem/network access, total memory/CPU, and provider trust remain unresolved. Do not use this primitive as a sandbox.
+
+Pinned provider admission rejects mismatched bytes and unsafe path or file mode before bounded execution. The trusted digest source and protected installation are prerequisites. Directory ACLs, dependencies and verify-to-execute races remain open threats; no authentication of the publisher is claimed.
+
+CI hardening candidate: pinned actions, nonpersistent checkout credentials, explicit read-only CI tokens and release job separation reduce exposure. Release publisher compares candidate job-output digests and rechecks exact main gates. Upstream runtime dependencies, repository permissions, branch/ruleset configuration, release race windows and trust in maintainers remain open. See [SPEC-012](../spec/SPEC-012-ci-security-hardening.md).

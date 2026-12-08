@@ -10,6 +10,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Security
 
+- Integrate the draft trusted-host security orchestrator and digest-anchored owner document loader. Add dependency-free orchestration regression and address CI-reported type and style diagnostics. No real scanner or untrusted execution support yet.
+
+- Add coordinated vulnerability disclosure policy and a dependency-free synthetic security integration preflight to the existing CI quality job. Operational disclosure setup, actual CI and full P0 closure remain pending.
+
+- Pin CI and Code Quality actions, restrict credentials and job permissions, bound CI runs, audit resolved toolchain dependencies, and strengthen release artifact admission with candidate-produced digests and repeated gate checks. Remove obsolete release-only documentation branch cleanup. Full CI and repository-policy verification remain pending.
+
+- Add canonical security evidence, scope derived from declared source/run context and owner policy/configuration, and independent digest verification with policy recomputation. No authentication, trusted source measurement or CLI integration yet.
+
+- Add fail-closed policy evaluation over normalized reports, required providers, declared pins, scope consistency and an explicit severity threshold. Unknown severity and incomplete reports block. No scanner or CLI integration, trusted loading or exceptions yet.
+
+- Add immutable normalized security finding metadata, structural JSON Schema, deterministic provider-scoped fingerprints and exact-record normalization; preserve conflicting observations and keep policy decisions separate. Provider adapters and evidence integration remain pending.
+
+- Add strict immutable declarative security configuration and JSON Schema for caller-trusted provider pins and execution budgets. Reject duplicate keys and unknown fields; no automatic loading, merging or CLI integration.
+
+- Add explicit pinned executable integrity admission for future Linux security providers, with no PATH fallback or implicit installation; preserve separate operational results and legacy commands. Publisher authentication and secure provisioning remain pending.
+
+- Introduce a separate Linux host bounded provider execution primitive with explicit environment, monotonic deadline, combined output budget and operational outcomes. Existing CLI execution is unchanged; provider integration and OS-level resource containment remain pending.
+
+- Add opt-in pre-autoload untrusted refusal mode and informational security:doctor; no project checks are executed in that mode, and legacy trusted behavior remains the default.
+
 - Clarify legacy Composer audit failures without incorrectly asserting that vulnerabilities were detected.
 - Harden the heuristic secret scanner against regex errors and control characters in diagnostic paths; stabilize finding order and expand regression fixtures.
 - Document the proposed evidence-driven security foundation, research protocol and assurance roadmap; advanced providers and security policies are not yet implemented.
