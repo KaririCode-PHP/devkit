@@ -247,15 +247,14 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The first job below holds the token that may sign and runs no project code; the second runs the
-  # candidate with a read-only token. TEMPORARY, for the validation run of this pull request: both also
-  # run for a pull request of this repository. The next commit restricts them to main.
+  # The two jobs below run for main only: a pull request is never attested. The first holds the token that
+  # may sign and runs no project code; the second runs the candidate with a read-only token.
   attest-candidate:
     name: Release Candidate Attestation
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     needs: build-phar
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       id-token: write
       attestations: write
@@ -300,7 +299,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     needs: [build-phar, attest-candidate]
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
     steps:
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
