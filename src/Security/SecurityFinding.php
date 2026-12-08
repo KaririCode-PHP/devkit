@@ -83,6 +83,7 @@ final readonly class SecurityFinding
         }
     }
 
+    /** @param non-empty-string $pattern */
     private static function matches(mixed $value, string $pattern): bool
     {
         return \is_string($value) && 1 === preg_match($pattern, $value);

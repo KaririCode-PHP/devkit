@@ -56,19 +56,23 @@ spl_autoload_register(static function (string $class): void {
     foreach ([$policyBytes . "\n", '{"minimum_blocking_severity":"low","minimum_blocking_severity":"high","schema_version":"1.0"}', '{"minimum_blocking_severity":"unknown","schema_version":"1.0"}', '{"minimum_blocking_severity":"high","schema_version":"1.0","allow":true}', '[]', str_repeat(' ', 65537)] as $i => $invalid) {
         $reject(static fn () => TrustedPolicyLoader::policy($invalid, hash('sha256', $invalid)), 'invalid policy ' . $i);
     }
-    $fixture = static fn (string $code, string $id = 'fixture', bool $wrongOrigin = false): SecurityProviderAdapter => new class($code, $id, $pin, $wrongOrigin) implements SecurityProviderAdapter {
+    $fixture = static fn (string $code, string $id = 'fixture', bool $wrongOrigin = false): SecurityProviderAdapter => new class ($code, $id, $pin, $wrongOrigin) implements SecurityProviderAdapter {
         public int $normalized = 0;
+
         public function __construct(private string $code, private string $provider, private string $pin, private bool $wrongOrigin)
         {
         }
+
         public function id(): string
         {
             return $this->provider;
         }
+
         public function arguments(): array
         {
             return ['-n', '-r', $this->code];
         }
+
         public function normalize(BoundedResult $result): array
         {
             ++$this->normalized;

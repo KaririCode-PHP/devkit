@@ -55,6 +55,7 @@ final readonly class SecurityOrchestrator
     {
         $status = ScanStatus::Error;
         $findings = [];
+
         try {
             $arguments = $adapter->arguments();
             if (! array_is_list($arguments)) {

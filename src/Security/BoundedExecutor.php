@@ -89,7 +89,7 @@ final readonly class BoundedExecutor
             }
             $write = null;
             $except = null;
-            $wait = (int) min(10_000, max(0, intdiv($deadline - hrtime(true), 1000)));
+            $wait = min(10_000, max(0, intdiv($deadline - hrtime(true), 1000)));
             if (false === @stream_select($read, $write, $except, 0, $wait)) {
                 return [ExecutionOutcome::IoError, null];
             }
