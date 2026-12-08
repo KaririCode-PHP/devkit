@@ -26,3 +26,5 @@ Owner-authorized execution and evidence acceptance candidate: [SPEC-016](../spec
 Optional Linux cgroup v2 containment and cooperative cancellation candidate: [SPEC-017](../spec/SPEC-017-cgroup-resource-containment.md). Kernel acceptance, deployment protection and signed backend selection remain open.
 
 Protected Git snapshot identity candidate: [SPEC-018](../spec/SPEC-018-git-snapshot-verification.md). SHA-1/SHA-256 commit/tree verification in the authorized run and independent acceptance; no Git signature or immutable acquisition claim.
+
+Publisher-authenticated provisioning candidate: [SPEC-019](../spec/SPEC-019-publisher-authentication.md). Explicit offline verification against a trusted publisher key and owner-pinned artifact; persistent registry, key lifecycle and mandatory admission remain open.

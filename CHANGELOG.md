@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Security
 
+- Add explicit publisher-authenticated offline provisioning with domain-separated Ed25519 assertions over owner-approved artifact identity, version and architecture. Trusted publisher bindings are supplied independently; existing low-level APIs remain compatible.
+
 - Verify protected exported snapshots against raw SHA-1 or SHA-256 Git commit objects without invoking Git in production. Add Git-bound authorized execution and independent acceptance; protected acquisition and commit signer authentication remain caller obligations.
 
 - Add opt-in cgroup v2 resource-containment backend with explicit quota setup, cleanup and fail-closed admission; add cooperative cancellation and injection through the security orchestration pipeline. Positive kernel validation requires delegated infrastructure and is pending. No sandbox or signed isolation-mode guarantee.

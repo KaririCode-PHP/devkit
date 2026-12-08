@@ -38,6 +38,7 @@ jobs:
           php tests/security-authorization.php
           php tests/security-isolation.php
           php tests/security-git-snapshot.php
+          php tests/security-publisher.php
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins

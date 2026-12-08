@@ -42,7 +42,7 @@ See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, eviden
 | [SPEC-003](spec/SPEC-003-tool-runner.md) | Tool Runner Abstraction and Process Execution | 1.2.1 |
 
 | [SPEC-004](spec/SPEC-004-documentation-inventory.md) | Documentation inventory | Existing |
-| [SPEC-005](spec/SPEC-005-security-foundation.md) | Security foundation and acceptance contracts | Draft 0.15 |
+| [SPEC-005](spec/SPEC-005-security-foundation.md) | Security foundation and acceptance contracts | Draft 0.16 |
 | [SPEC-006](spec/SPEC-006-bounded-provider-execution.md) | Bounded provider execution | Draft 0.1 |
 | [SPEC-007](spec/SPEC-007-provider-admission.md) | Pinned provider admission and provisioning protocol | Draft 0.1 |
 | [SPEC-008](spec/SPEC-008-security-configuration.md) | Declarative security configuration | Draft 0.1 |
@@ -56,6 +56,7 @@ See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, eviden
 | [SPEC-016](spec/SPEC-016-owner-authorized-security-run.md) | Owner-authorized security runs | Draft 0.1 |
 | [SPEC-017](spec/SPEC-017-cgroup-resource-containment.md) | Optional cgroup resource containment | Draft 0.1 |
 | [SPEC-018](spec/SPEC-018-git-snapshot-verification.md) | Git snapshot verification | Draft 0.1 |
+| [SPEC-019](spec/SPEC-019-publisher-authentication.md) | Publisher-authenticated offline provisioning | Draft 0.1 |
 
 ## Security engineering
 

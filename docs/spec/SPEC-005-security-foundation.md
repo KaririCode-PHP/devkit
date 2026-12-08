@@ -1,6 +1,6 @@
 # SPEC-005: Security foundation
 
-Version: draft 0.15. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
+Version: draft 0.16. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
 
 | ID | Requirement | Acceptance |
 |---|---|---|
@@ -76,3 +76,7 @@ See [SPEC-015](SPEC-015-protected-foundation-controls.md): measured protected so
 ## Git snapshot verification candidate
 
 [SPEC-018](SPEC-018-git-snapshot-verification.md) reconstructs the Git tree of a protected export and verifies raw commit identity before and after an authorized run, with independent acceptance. It does not attest upstream commit signatures, acquisition or immutable storage.
+
+## Publisher-authenticated provisioning candidate
+
+[SPEC-019](SPEC-019-publisher-authentication.md) defines explicit publisher-signed artifact identity verification before digest-pinned offline publication. Independently trusted publisher keys are caller supplied; mandatory admission, key lifecycle and upstream attestations remain open.

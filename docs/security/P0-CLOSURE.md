@@ -46,3 +46,7 @@ PR #33 head 7ca910b passed the preflight, dependency validation, Composer securi
 ## Git snapshot identity
 
 PR #33 head 2d2ea9b passed CI run 48047353222 and Code Quality run 48047353213. This is historical evidence, not final validation of the new code or positive kernel containment. GitSnapshotVerifier reconstructs SHA-1/SHA-256 Git trees of a protected export from file bytes; executeGitSnapshot and acceptGitSnapshot connect the independent commit/tree check to owner authorization and signed evidence. 26 additional checks against actual Git fixture repositories; six local preflights passed 140 checks in PHP 8.4.24 / Git 2.47.3. Five positive cgroup checks skipped. New CI pending. Protected export acquisition, commit signer trust, SHA-1 limitations, backend attestation, publisher authentication and key lifecycle remain open. See SPEC-018.
+
+## Publisher-authenticated provisioning
+
+PR #33 head 0204471 passed CI run 48048640517 and Code Quality run 48048640540. This is historical evidence, not validation of the new revision. PublisherManifest and PublishedToolProvisioner add explicit Ed25519 publisher assertions over the owner-approved artifact identity and platform before protected offline installation. 18 additional local checks, seven preflights totaling 158 checks in PHP 8.4.24 with ext-sodium. Five positive cgroup tests skipped. Independent publisher key binding, mandatory authenticated admission, upstream attestations and key lifecycle remain open. No real vendor keys used. See SPEC-019.

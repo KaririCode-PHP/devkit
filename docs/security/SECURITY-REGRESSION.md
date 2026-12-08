@@ -43,3 +43,5 @@ Run `php tests/security-authorization.php` with Linux PHP 8.4+ and ext-sodium. T
 Run `php tests/security-isolation.php` for 14 baseline checks. Five additional kernel checks require an explicitly delegated, dedicated KCODE_TEST_CGROUP_ROOT; absence prints SKIP. The local read-only cgroup mount prevented positive kernel testing. The five local preflights passed 114 checks; see [SPEC-017](../spec/SPEC-017-cgroup-resource-containment.md).
 
 Run `php tests/security-git-snapshot.php` on Linux with PHP 8.4+, ext-sodium and Git at /usr/bin/git supporting SHA-256 repositories. 26 additional checks compare the verifier with real Git fixtures. Six local preflights passed 140 checks; five positive cgroup checks remain skipped without delegation. See SPEC-018.
+
+Run `php tests/security-publisher.php` on Linux PHP 8.4+ with ext-sodium. 18 new checks cover publisher/key/provider/version/platform/digest substitution, signature validation, artifact tampering and authenticated offline provisioning. Seven local preflights passed 158 checks; five positive cgroup tests remain skipped. See SPEC-019.
