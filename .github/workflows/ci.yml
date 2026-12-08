@@ -29,6 +29,9 @@ jobs:
           php-version: '8.4'
           coverage: pcov
 
+      - name: Security integration preflight
+        run: php tests/security-regression.php
+
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins
 

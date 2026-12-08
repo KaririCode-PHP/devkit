@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Security
 
+- Add coordinated vulnerability disclosure policy and a dependency-free synthetic security integration preflight to the existing CI quality job. Operational disclosure setup, actual CI and full P0 closure remain pending.
+
 - Pin CI and Code Quality actions, restrict credentials and job permissions, bound CI runs, audit resolved toolchain dependencies, and strengthen release artifact admission with candidate-produced digests and repeated gate checks. Remove obsolete release-only documentation branch cleanup. Full CI and repository-policy verification remain pending.
 
 - Add canonical security evidence, scope derived from declared source/run context and owner policy/configuration, and independent digest verification with policy recomputation. No authentication, trusted source measurement or CLI integration yet.

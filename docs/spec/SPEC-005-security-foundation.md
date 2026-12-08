@@ -1,6 +1,6 @@
 # SPEC-005: Security foundation
 
-Version: draft 0.9. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
+Version: draft 0.10. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
 
 | ID | Requirement | Acceptance |
 |---|---|---|
@@ -52,3 +52,7 @@ SecurityEvidence generates a scope from caller-supplied revision/source/run cont
 ## P0.13 CI security candidate
 
 Pin action references, limit workflow permissions, bound jobs, audit resolved locks and strengthen release handoff. Actual CI and repository policy verification remain outstanding. See [SPEC-012](SPEC-012-ci-security-hardening.md).
+
+## P0.14/P0.15 disclosure and regression candidates
+
+Publish a security policy and coordinated response process; private channel availability and maintainer staffing are unconfirmed. Add a dependency-free synthetic provider integration preflight. Full P0 closure remains subject to [SPEC-013](SPEC-013-security-regression-and-disclosure.md) and the [remaining acceptance gates](../security/SECURITY-REGRESSION.md).

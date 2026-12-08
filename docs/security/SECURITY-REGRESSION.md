@@ -1,0 +1,31 @@
+# Security regression and acceptance
+
+## Dependency-free integration preflight
+
+Run on Linux with PHP 8.4+ from a trusted source checkout:
+
+```bash
+php tests/security-regression.php
+```
+
+The fixture explicitly trusts the running PHP binary for testing, executes only fixed synthetic code, maps exact fixture output in a test-only adapter, then passes reports through the production configuration, admission, execution, findings, policy and evidence classes. It does not test a real scanner protocol, publisher authenticity or isolated execution of untrusted checkout code. The pin computed from PHP_BINARY is for the fixture only, never a production trust strategy.
+
+The preflight runs before Composer installation in the existing CI quality job. It must fail nonzero on any failed check; no additional workflow is introduced. The script uses explicit checks rather than PHP assert settings.
+
+Local validation: PHP 8.4.24, 24/24 checks passed using byte-identical copies of all 14 src/Security classes from the preceding PR revision. Cases cover successful synthetic scan, high and unknown severity, malformed output, nonzero exit, stderr error, timeout, combined output cap, wrong pin, missing and duplicate reports, deduplication conflicts, changed evidence, forged decision and different run identity. The script itself was syntax-checked. This is not a full repository checkout, full PHPUnit run or PHAR integration.
+
+## Closure gates
+
+| Workstream | Remaining acceptance |
+|---|---|
+| Startup trust | Full source/PHAR sentinel tests, trusted host/Docker regression, safe declarative inspection |
+| Execution | Descendant containment, cancellation and OS resource controls or explicit unsupported policy |
+| Toolchain | Authenticated pins, protected provisioning and race-resistant admission |
+| Configuration | Authenticated loading, precedence and strict schema/runtime equivalence |
+| Findings and policy | Real provider adapters, origin mapping, safe disclosure, applicability and authorized exceptions |
+| Evidence | Trusted source measurement, authenticated external anchor and replay controls |
+| CI/release | Actual workflow runs, repository protection review, artifact handoff |
+| Disclosure | Verify private channel, confidential fallback and maintainer responsibility |
+| Regression | Full PHPUnit, PHPStan, Psalm, style, PHAR and compatibility validation |
+
+Do not mark P0 complete or publish a security-certified release on this preflight alone. Record actual results, source revision and unresolved blockers. P1 integration requires a reviewed end-to-end provider contract, not only fixture success.
