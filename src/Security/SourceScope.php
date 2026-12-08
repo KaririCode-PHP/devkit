@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Security;
+
+use FilesystemIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use SplFileInfo;
+use UnexpectedValueException;
+
+/**
+ * The files a source scanner must cover: every `*.php` file under the project's declared source directories.
+ * Symbolic links are not followed, so a linked file or directory is outside the scope.
+ */
+final readonly class SourceScope
+{
+    private const int MAX_FILES = 20_000;
+
+    /** @param list<string> $directories Source directories relative to the project root */
+    public function __construct(public string $root, public array $directories)
+    {
+    }
+
+    /** Fixed, printable reason the scope cannot be established; null when it can. */
+    public function refusal(): ?string
+    {
+        $found = $this->scan();
+
+        return \is_string($found) ? $found : null;
+    }
+
+    /** @return list<string> Paths relative to the project root, in byte order; empty when the scope is refused */
+    public function files(): array
+    {
+        $found = $this->scan();
+
+        return \is_array($found) ? $found : [];
+    }
+
+    /** @return list<string>|string */
+    private function scan(): array|string
+    {
+        if ([] === $this->directories) {
+            return 'The project declares no source directory.';
+        }
+        $files = [];
+        foreach ($this->directories as $directory) {
+            $path = $this->root . '/' . $directory;
+            // A name is also given to tools as an argument: it must not read as an option.
+            if (1 !== preg_match('~\A(?:[A-Za-z0-9._+@-]+/)*[A-Za-z0-9._+@-]+\z~', $directory) || str_starts_with($directory, '-')
+                || [] !== array_intersect(['.', '..'], explode('/', $directory))
+                || ! is_dir($path) || realpath($path) !== $path) {
+                return 'A declared source directory is missing, is a symbolic link or has an unsupported name.';
+            }
+
+            try {
+                /** @var iterable<SplFileInfo> $entries */
+                $entries = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS));
+                foreach ($entries as $entry) {
+                    if ($entry->isLink() || ! $entry->isFile() || 'php' !== $entry->getExtension()) {
+                        continue;
+                    }
+                    $files[substr($entry->getPathname(), \strlen($this->root) + 1)] = true;
+                    if (\count($files) > self::MAX_FILES) {
+                        return 'The declared source directories hold more than 20000 PHP files.';
+                    }
+                }
+            } catch (UnexpectedValueException) {
+                return 'A declared source directory cannot be read.';
+            }
+        }
+        if ([] === $files) {
+            return 'No PHP file was found in the declared source directories.';
+        }
+        $files = array_map(strval(...), array_keys($files));
+        sort($files, SORT_STRING);
+
+        return $files;
+    }
+}

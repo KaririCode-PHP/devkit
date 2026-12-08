@@ -1,8 +1,11 @@
-# P1.1 — Composer security provider
+# P1.1 and P1.2 — Composer security provider
 
-`kcode security:sca` audits a project's `composer.lock` with a Composer executable you have approved, and
-prints the result as canonical security evidence. It reports known advisories and abandoned packages as
-findings. It is unreleased. The legacy `kcode security` command is unchanged.
+`kcode security:sca` audits a Composer lock with a Composer executable you have approved, and prints the
+result as canonical security evidence. It reports known advisories and abandoned packages as findings.
+It audits the project lock (`composer.lock`, P1.1) or the DevKit toolchain lock (`.kcode/composer.lock`,
+P1.2). It is unreleased. The legacy `kcode security` command is unchanged.
+
+[`kcode security:scan`](SECURITY-SCAN.md) runs both audits together with the other providers.
 
 ## Requirements
 
@@ -31,9 +34,22 @@ kcode --no-docker security:sca \
   --state=clean
 ```
 
-Every option is required and is given once. `--revision`, `--source-sha256` and `--state` (`clean` or
-`dirty`) describe the source the evidence is bound to. DevKit records them as given and does not measure
-them. `kcode security:sca --help` lists the options.
+Every option above is required and is given once. `--revision`, `--source-sha256` and `--state` (`clean`
+or `dirty`) describe the source the evidence is bound to. DevKit records them as given and does not
+measure them. `kcode security:sca --help` lists the options.
+
+### Project and toolchain scope
+
+| `--scope` | Audited lock | Provider id in the evidence |
+|---|---|---|
+| `project` (default) | `composer.lock` | `composer-audit` |
+| `toolchain` | `.kcode/composer.lock`, written by `kcode init` | `composer-audit-toolchain` |
+
+The toolchain audit is the same Composer command with `--working-dir=.kcode`: there is no second
+dependency engine. The two scopes are separate providers, so a finding always states which lock it
+comes from, and neither audit answers for the other lock. The toolchain scope needs
+`.kcode/composer.json` and `.kcode/composer.lock`; when either is missing the command exits 2, because
+a missing lock is not a clean audit. The refusals below apply to the manifest of the audited scope.
 
 | Exit | Meaning |
 |---|---|
@@ -42,8 +58,8 @@ them. `kcode security:sca --help` lists the options.
 | 2 | The audit is incomplete or was refused: tool not admitted, tool failure, no advisory access, unsupported report or invalid input. |
 
 On exit 0 or 1, and on exit 2 after the tool was started or refused admission, standard output holds
-the evidence JSON: the context, one `composer-audit` report with its status and findings, and the policy
-decision with its reasons. A refusal before the run prints no evidence. Messages on standard error are
+the evidence JSON: the context, one report (`composer-audit` or `composer-audit-toolchain`) with its
+status and findings, and the policy decision with its reasons. A refusal before the run prints no evidence. Messages on standard error are
 fixed text. Composer's own output, advisory titles and links are never printed or stored.
 
 Each finding names the package, the advisory identifier (`PKSA-…`) as its rule, the CVE when Composer
@@ -65,7 +81,7 @@ These cases exit 2 before Composer runs, because each one can hide findings:
 ## How the report is read
 
 Composer runs as `composer audit --locked --format=json --abandoned=fail --no-plugins --no-scripts
---no-interaction --no-ansi` in the project root. Its environment is exactly `PATH` (the directory of the
+--no-interaction --no-ansi` in the project root, with `--working-dir=.kcode` for the toolchain scope. Its environment is exactly `PATH` (the directory of the
 PHP binary), `COMPOSER_HOME` and `COMPOSER_ROOT_VERSION=1.0.0`. Nothing is inherited, so no credential,
 proxy or `COMPOSER_*` override reaches it. `COMPOSER_ROOT_VERSION` stops Composer from calling git to
 guess the root version; without it a library with no `version` field gets a warning on standard error.
@@ -91,8 +107,8 @@ as clean.
 
 ## Limitations
 
-- The audit covers the packages in `composer.lock`. The command does not check that the lock matches
-  `composer.json`.
+- The audit covers the packages in the audited lock. The command does not check that the lock matches
+  its `composer.json`, or that `.kcode/vendor` holds what the toolchain lock states.
 - Advisory coverage is what the project's repositories publish. A package from a repository without
   advisory data has no findings, and the command cannot tell.
 - A match on a Composer 2.10+ filter list (for example the malware list) or cooldown list is reported as
@@ -114,20 +130,22 @@ php tests/security-composer-real.php /path/to/composer build/kcode.phar
 ```
 
 The real-tool test copies the [reference locks](../../tests/Fixtures/composer-audit/README.md) into
-temporary projects and runs the command against them. It checks a clean lock, advisories with and
-without a CVE, an abandoned package, both together, a lock without packages, a library without a
-version, an unreachable advisory source, a malformed lock, a project that disables packagist.org and a
-wrong executable digest.
+temporary projects and runs the command against them. For the project scope it checks a clean lock,
+advisories with and without a CVE, an abandoned package, both together, a lock without packages, a
+library without a version, an unreachable advisory source, a malformed lock, a project that disables
+packagist.org and a wrong executable digest. For the toolchain scope it checks a vulnerable toolchain
+lock next to a clean project lock and the reverse, a toolchain lock without packages, a missing
+toolchain lock, a toolchain manifest with an audit policy and an unreachable advisory source.
 
 Results on 2026-12-08, PHP 8.4.21 on Linux x86-64, executables verified against the digests published
 on getcomposer.org:
 
 | Composer | Real-tool test |
 |---|---|
-| 2.8.0, 2.8.3, 2.8.4, 2.8.12 | 14 of 14 checks pass |
-| 2.9.0, 2.9.8 | 14 of 14 checks pass |
-| 2.10.0, 2.10.3 | 14 of 14 checks pass |
-| 2.11.0, 2.11.3 | 14 of 14 checks pass |
+| 2.8.0, 2.8.3, 2.8.4, 2.8.12 | 22 of 22 checks pass |
+| 2.9.0, 2.9.8 | 22 of 22 checks pass |
+| 2.10.0, 2.10.3 | 22 of 22 checks pass |
+| 2.11.0, 2.11.3 | 22 of 22 checks pass |
 | 2.7.9 | Refused as unsupported |
 
 The same test passes through `build/kcode.phar` (Composer 2.11.3) and inside the `php:8.4-cli` image as

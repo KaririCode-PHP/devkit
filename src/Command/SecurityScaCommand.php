@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
-use JsonException;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
@@ -12,7 +11,6 @@ use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use Override;
-use stdClass;
 use Throwable;
 
 /** Messages are fixed text: nothing read from the project, the tool or an exception is printed. */
@@ -27,6 +25,8 @@ final class SecurityScaCommand extends AbstractCommand
         'source-sha256' => '/\A[0-9a-f]{64}\z/',
         'state' => '/\A(?:clean|dirty)\z/',
     ];
+
+    private const string SCOPE = '/\A(?:project|toolchain)\z/';
 
     private const array INCOMPLETE = [
         'unavailable' => 'The Composer executable was not admitted: it is missing, not a canonical protected path, or its SHA-256 differs.',
@@ -43,7 +43,7 @@ final class SecurityScaCommand extends AbstractCommand
     #[Override]
     public function description(): string
     {
-        return 'Audit the project lock with a pinned Composer executable (trusted Linux host)';
+        return 'Audit the project or toolchain lock with a pinned Composer executable (trusted Linux host)';
     }
 
     #[Override]
@@ -66,7 +66,7 @@ final class SecurityScaCommand extends AbstractCommand
             $root = $devkit->context()->projectRoot;
             $refusal = $devkit->executor()->isContainerized()
                 ? 'security:sca runs on the trusted host only; pass --no-docker.'
-                : $this->refusal($root, $options);
+                : $this->refusal($options);
         } catch (DevkitException) {
             $refusal = 'No Composer project found: run inside a directory tree that has composer.json.';
         }
@@ -75,11 +75,18 @@ final class SecurityScaCommand extends AbstractCommand
 
             return 2;
         }
+        $adapter = new ComposerAuditAdapter($options['composer-version'], $options['composer-sha256'], $root, 'toolchain' === $options['scope']);
+        $refusal = $adapter->refusal();
+        if (null !== $refusal) {
+            $this->error($refusal);
+
+            return 2;
+        }
 
         try {
             $configuration = SecurityConfiguration::fromJson(json_encode([
-                'schema_version' => '1.0', 'required' => ['composer-audit'], 'providers' => [[
-                    'id' => 'composer-audit', 'version' => $options['composer-version'], 'path' => $options['composer'],
+                'schema_version' => '1.0', 'required' => [$adapter->id()], 'providers' => [[
+                    'id' => $adapter->id(), 'version' => $options['composer-version'], 'path' => $options['composer'],
                     'sha256' => $options['composer-sha256'], 'timeout_ms' => 120_000, 'output_bytes' => 4_194_304,
                 ]],
             ], JSON_THROW_ON_ERROR));
@@ -91,7 +98,7 @@ final class SecurityScaCommand extends AbstractCommand
                 $options['revision'],
                 $options['source-sha256'],
                 'dirty' === $options['state'],
-                [new ComposerAuditAdapter($options['composer-version'], $options['composer-sha256'])],
+                [$adapter],
                 // Explicit child environment: the PHP runtime for the launcher, no git lookup of the root version.
                 ['PATH' => \dirname(PHP_BINARY), 'COMPOSER_HOME' => $options['composer-home'], 'COMPOSER_ROOT_VERSION' => '1.0.0'],
             );
@@ -115,7 +122,7 @@ final class SecurityScaCommand extends AbstractCommand
 
     /**
      * @param list<string> $arguments
-     * @return array<string, string>|null Every option exactly once, in its declared format
+     * @return array<string, string>|null Every required option exactly once, in its declared format; scope defaults to project
      */
     private function options(array $arguments): ?array
     {
@@ -125,17 +132,19 @@ final class SecurityScaCommand extends AbstractCommand
                 return null;
             }
             [, $key, $value] = $match;
-            if (! isset(self::OPTIONS[$key]) || isset($options[$key]) || 1 !== preg_match(self::OPTIONS[$key], $value)) {
+            $pattern = 'scope' === $key ? self::SCOPE : (self::OPTIONS[$key] ?? null);
+            if (null === $pattern || isset($options[$key]) || 1 !== preg_match($pattern, $value)) {
                 return null;
             }
             $options[$key] = $value;
         }
+        $options['scope'] ??= 'project';
 
-        return \count($options) === \count(self::OPTIONS) ? $options : null;
+        return \count($options) === \count(self::OPTIONS) + 1 ? $options : null;
     }
 
     /** @param array<string, string> $options */
-    private function refusal(string $root, array $options): ?string
+    private function refusal(array $options): ?string
     {
         if (! ComposerAuditAdapter::supports($options['composer-version'])) {
             return 'Unsupported Composer version: a stable 2.x release, 2.8.0 or newer, is required.';
@@ -149,46 +158,8 @@ final class SecurityScaCommand extends AbstractCommand
                 return 'The Composer home must not contain config.json, auth.json or composer.json.';
             }
         }
-        $manifest = @file_get_contents($root . '/composer.json', false, null, 0, 1_048_577);
-        if (false === $manifest || \strlen($manifest) > 1_048_576 || ! is_file($root . '/composer.lock')) {
-            return 'A composer.json of at most 1 MiB and a composer.lock are required in the project root.';
-        }
-
-        try {
-            $project = json_decode($manifest, false, 64, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            return 'composer.json is not a valid JSON object.';
-        }
-        if (! $project instanceof stdClass) {
-            return 'composer.json is not a valid JSON object.';
-        }
-        $config = $project->config ?? new stdClass();
-        if (! $config instanceof stdClass || property_exists($config, 'audit') || property_exists($config, 'policy')) {
-            return 'composer.json sets config.audit or config.policy; custom audit policies are not supported.';
-        }
-        if (self::disablesPackagist($project->repositories ?? null)) {
-            return 'composer.json disables packagist.org; advisory coverage cannot be established.';
-        }
 
         return null;
-    }
-
-    /** Composer accepts `"packagist.org": false` as a map entry or as a one-key list entry; `packagist` is the legacy name. */
-    private static function disablesPackagist(mixed $repositories): bool
-    {
-        if (! $repositories instanceof stdClass && ! \is_array($repositories)) {
-            return false;
-        }
-        foreach ((array) $repositories as $name => $repository) {
-            $entry = $repository instanceof stdClass ? (array) $repository : [$name => $repository];
-            foreach ($entry as $key => $value) {
-                if (false === $value && \in_array($key, ['packagist.org', 'packagist'], true)) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
     }
 
     private function help(): void
@@ -196,9 +167,14 @@ final class SecurityScaCommand extends AbstractCommand
         $this->line(<<<'TEXT'
             Usage: kcode [--no-docker] security:sca --composer=<path> --composer-version=<x.y.z> --composer-sha256=<sha256>
                      --composer-home=<dir> --revision=<commit> --source-sha256=<sha256> --state=<clean|dirty>
+                     [--scope=<project|toolchain>]
 
-            Audits composer.lock with an independently approved Composer executable and prints canonical evidence JSON.
-            Every option is required and is given once, as --name=value.
+            Audits a Composer lock with an independently approved Composer executable and prints canonical evidence JSON.
+            Every option except --scope is required. Each is given once, as --name=value.
+
+              --scope             project (default): composer.lock, reported by the composer-audit provider.
+                                  toolchain: .kcode/composer.lock, the resolved DevKit toolchain lock, reported
+                                  by the composer-audit-toolchain provider.
 
               --composer          Canonical absolute path of the Composer executable (no symbolic link).
               --composer-version  Its version: a stable 2.x release, 2.8.0 or newer.

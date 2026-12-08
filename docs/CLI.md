@@ -19,7 +19,8 @@ Global flags before a literal -- override KCODE_DOCKER, then docker.enabled. --h
 | format | Apply style and Rector |
 | security | Composer audit |
 | security:doctor (unreleased) | Pre-autoload trust-mode diagnostic; no scans or project execution |
-| security:sca (unreleased) | Lock audit with a pinned Composer executable; evidence JSON; exit 0, 1 or 2 |
+| security:sca (unreleased) | Lock audit with a pinned Composer executable; --scope=project or toolchain; evidence JSON; exit 0, 1 or 2 |
+| security:scan (unreleased) | Configured security providers in one run; summary, evidence JSON, SARIF; exit 0, 1 or 2 |
 | quality | Style check, PHPStan, Psalm, PHPUnit |
 | run | Execute installed binary by name, forwarding arguments |
 | up | Start container; --build rebuilds |
@@ -117,7 +118,27 @@ kcode --no-docker security:sca \
 ```
 
 Audits `composer.lock` with a Composer executable you approved (stable 2.x, 2.8.0 or newer) and prints
-canonical evidence JSON. Every option is required. Exit 0: complete, no finding. Exit 1: complete, with
-advisories or abandoned packages. Exit 2: incomplete or refused. It runs on a trusted Linux host only and
-needs a dedicated Composer home and access to the advisory source. Legacy `kcode security` is unchanged.
+canonical evidence JSON. Every option shown is required. `--scope=toolchain` audits `.kcode/composer.lock`
+instead, as a separate provider. Exit 0: complete, no finding. Exit 1: complete, with advisories or
+abandoned packages. Exit 2: incomplete or refused. It runs on a trusted Linux host only and needs a
+dedicated Composer home and access to the advisory source. Legacy `kcode security` is unchanged.
 See the [Composer security provider](security/COMPOSER-PROVIDER.md) for requirements, refusals and limits.
+
+## Unified security scan (unreleased)
+
+```bash
+kcode --no-docker security:scan \
+  --config=/etc/kcode/security.json --config-sha256=<sha256> \
+  --policy=/etc/kcode/policy.json --policy-sha256=<sha256> \
+  --revision="$(git rev-parse HEAD)" --source-sha256=<sha256> --state=clean \
+  [--only=<provider>[,<provider>...]] [--json=<file>] [--sarif=<file>]
+```
+
+Runs the providers an owner configuration names (`composer-audit`, `composer-audit-toolchain`,
+`psalm-taint`, `gitleaks`, `semgrep`), each with an executable pinned by path and SHA-256, and applies
+the owner policy. It prints a summary and can write canonical evidence JSON and SARIF 2.1.0. Exit 0:
+every required provider completed and no finding blocks. Exit 1: every selected provider completed and
+findings block. Exit 2: a provider is missing or did not complete, or the input is invalid. Gitleaks and
+Semgrep are optional installs; DevKit installs no tool. It runs on a trusted Linux host only and is not
+part of `kcode quality`. Legacy `kcode security`, `kcode secret:scan` and `kcode sbom` are unchanged.
+See the [unified security scan](security/SECURITY-SCAN.md) for the documents, providers and limits.

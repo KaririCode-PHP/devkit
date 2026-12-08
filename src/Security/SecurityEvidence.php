@@ -90,6 +90,27 @@ final readonly class SecurityEvidence
             throw new InvalidArgumentException('Evidence integrity check failed.');
         }
 
+        $reports = self::reports($bytes);
+        $canonical = self::create($configuration, $policy, $revision, $sourceDigest, $dirty, $runId, $reports);
+        // Exact canonical bytes reject duplicate keys, extra fields, forged decisions and context changes.
+        if (! hash_equals($canonical, $bytes)) {
+            throw new InvalidArgumentException('Evidence does not match recomputed canonical content.');
+        }
+
+        return new SecurityPolicyEngine()->evaluate($configuration, $policy, self::scope($configuration, $policy, $revision, $sourceDigest, $dirty, $runId), $reports);
+    }
+
+    /**
+     * The provider reports an evidence document records. Reading is not verification: evidence
+     * that did not come from this process goes through verify() first.
+     * @return list<ProviderScanReport>
+     */
+    public static function reports(string $bytes): array
+    {
+        if (\strlen($bytes) > self::MAX_BYTES) {
+            throw new InvalidArgumentException('Evidence byte budget exceeded.');
+        }
+
         try {
             $document = json_decode($bytes, true, 16, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
@@ -111,13 +132,8 @@ final readonly class SecurityEvidence
             }
             $reports[] = self::restoreReport($record);
         }
-        $canonical = self::create($configuration, $policy, $revision, $sourceDigest, $dirty, $runId, $reports);
-        // Exact canonical bytes reject duplicate keys, extra fields, forged decisions and context changes.
-        if (! hash_equals($canonical, $bytes)) {
-            throw new InvalidArgumentException('Evidence does not match recomputed canonical content.');
-        }
 
-        return new SecurityPolicyEngine()->evaluate($configuration, $policy, self::scope($configuration, $policy, $revision, $sourceDigest, $dirty, $runId), $reports);
+        return $reports;
     }
 
     /** @param array<array-key, mixed> $record */

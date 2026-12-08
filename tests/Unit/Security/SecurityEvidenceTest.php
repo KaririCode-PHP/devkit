@@ -138,6 +138,46 @@ final class SecurityEvidenceTest extends TestCase
         ]));
     }
 
+    #[Test]
+    public function readsBackTheReportsAnEvidenceDocumentRecords(): void
+    {
+        $bytes = $this->create([
+            $this->report('optional', ScanStatus::Timeout),
+            $this->report(findings: [$this->finding('medium'), $this->finding('low')]),
+        ]);
+        $reports = SecurityEvidence::reports($bytes);
+
+        $this->assertCount(2, $reports);
+        $this->assertSame(['audit', '1.0', str_repeat('a', 64), $this->scope(), ScanStatus::Complete], [$reports[0]->provider, $reports[0]->version, $reports[0]->sha256, $reports[0]->scope, $reports[0]->status]);
+        $this->assertSame(['low', 'medium'], array_map(static fn (SecurityFinding $finding): mixed => $finding->toArray()['severity'], $reports[0]->findings));
+        $this->assertSame(['optional', ScanStatus::Timeout, []], [$reports[1]->provider, $reports[1]->status, $reports[1]->findings]);
+        $this->assertSame($bytes, $this->create($reports));
+        $this->assertSame([], SecurityEvidence::reports($this->create([])));
+    }
+
+    #[Test]
+    public function doesNotReadReportsFromADocumentItCannotTrust(): void
+    {
+        $bytes = $this->create([$this->report(findings: [$this->finding('low')])]);
+        $record = json_decode($bytes, true, 16, JSON_THROW_ON_ERROR);
+        $this->assertIsArray($record);
+        $finding = $record['reports'][0]['findings'][0];
+        foreach ([
+            str_repeat(' ', 8_388_609), '{', 'null', '[]', '{"reports":"none"}', '{"reports":{"audit":{}}}', '{"reports":["audit"]}',
+            json_encode(['reports' => array_fill(0, 65, $record['reports'][0])], JSON_THROW_ON_ERROR),
+            json_encode(['reports' => [array_diff_key($record['reports'][0], ['findings' => true])]], JSON_THROW_ON_ERROR),
+            json_encode(['reports' => [['findings' => ['first' => $finding]] + $record['reports'][0]]], JSON_THROW_ON_ERROR),
+            json_encode(['reports' => [['findings' => ['low']] + $record['reports'][0]]], JSON_THROW_ON_ERROR),
+            json_encode(['reports' => [['findings' => [[0 => 'low']]] + $record['reports'][0]]], JSON_THROW_ON_ERROR),
+            json_encode(['reports' => [['findings' => [['severity' => 'severe'] + $finding]] + $record['reports'][0]]], JSON_THROW_ON_ERROR),
+            json_encode(['reports' => [['provider' => 7] + $record['reports'][0]]], JSON_THROW_ON_ERROR),
+            json_encode(['reports' => [['status' => 'bad'] + $record['reports'][0]]], JSON_THROW_ON_ERROR),
+            json_encode(['reports' => [['findings' => array_fill(0, 10_001, $finding)] + $record['reports'][0]]], JSON_THROW_ON_ERROR),
+        ] as $document) {
+            $this->assertRejected(static fn () => SecurityEvidence::reports($document));
+        }
+    }
+
     private function assertRejected(callable $operation): void
     {
         try {

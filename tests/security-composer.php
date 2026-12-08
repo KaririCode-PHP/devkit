@@ -30,7 +30,7 @@ spl_autoload_register(static function (string $class): void {
     $clean = '{"advisories":[],"abandoned":[]}';
     $vulnerable = '{"advisories":{"example/package":[{"advisoryId":"PKSA-test-1234-5678","packageName":"example/package","severity":"high","cve":"CVE-2025-12345","title":"secret-canary"}]},"abandoned":[]}';
     $abandoned = '{"advisories":[],"abandoned":{"example/package":null}}';
-    $normalize = static fn (string $version, string $json, int $code = 0, string $stderr = ''): array => new ComposerAuditAdapter($version, str_repeat('a', 64))
+    $normalize = static fn (string $version, string $json, int $code = 0, string $stderr = ''): array => new ComposerAuditAdapter($version, str_repeat('a', 64), __DIR__)
         ->normalize(new BoundedResult(ExecutionOutcome::Completed, $code, $json, $stderr));
     $rejects = static function (callable $operation): bool {
         try {
@@ -54,7 +54,7 @@ spl_autoload_register(static function (string $class): void {
     $check(1 === count($normalize('2.9.8', $abandoned, 2)) && $rejects(static fn () => $normalize('2.9.8', $abandoned, 1)), 'bitmask exit from 2.8.4');
     $check(1 === count($normalize('2.10.0', $abandoned, 1)) && $rejects(static fn () => $normalize('2.10.0', $abandoned, 2)), 'boolean exit from 2.10.0');
     foreach (['2.7.9', '3.0.0', '2.10.0-RC1'] as $version) {
-        $check(! ComposerAuditAdapter::supports($version) && $rejects(static fn () => new ComposerAuditAdapter($version, str_repeat('a', 64))), 'unsupported version ' . $version);
+        $check(! ComposerAuditAdapter::supports($version) && $rejects(static fn () => new ComposerAuditAdapter($version, str_repeat('a', 64), __DIR__)), 'unsupported version ' . $version);
     }
     $invalid = [
         'failure status without findings' => [$clean, 1, ''],
@@ -79,14 +79,17 @@ spl_autoload_register(static function (string $class): void {
     }
     $root = (string) realpath($root);
     $path = $root . '/composer';
+    file_put_contents($root . '/composer.json', '{}');
+    file_put_contents($root . '/composer.lock', '{}');
     $policy = SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => 'info']);
-    $run = static function (string $script, ?string $pin = null, int $timeoutMs = 5000) use ($root, $path, $policy): array {
+    $run = static function (string $script, ?string $pin = null, int $timeoutMs = 5000, bool $toolchain = false) use ($root, $path, $policy): array {
         file_put_contents($path, "#!/bin/sh\n" . $script . "\n");
         chmod($path, 0o700);
         $pin ??= (string) hash_file('sha256', $path);
-        $config = SecurityConfiguration::fromJson(json_encode(['schema_version' => '1.0', 'required' => ['composer-audit'], 'providers' => [['id' => 'composer-audit', 'version' => '2.11.3', 'path' => $path, 'sha256' => $pin, 'timeout_ms' => $timeoutMs, 'output_bytes' => 4096]]], JSON_THROW_ON_ERROR));
+        $adapter = new ComposerAuditAdapter('2.11.3', $pin, $root, $toolchain);
+        $config = SecurityConfiguration::fromJson(json_encode(['schema_version' => '1.0', 'required' => [$adapter->id()], 'providers' => [['id' => $adapter->id(), 'version' => '2.11.3', 'path' => $path, 'sha256' => $pin, 'timeout_ms' => $timeoutMs, 'output_bytes' => 4096]]], JSON_THROW_ON_ERROR));
 
-        return new SecurityOrchestrator()->run($config, $policy, $root, str_repeat('a', 40), str_repeat('b', 64), false, [new ComposerAuditAdapter('2.11.3', $pin)], ['COMPOSER_HOME' => $root]);
+        return new SecurityOrchestrator()->run($config, $policy, $root, str_repeat('a', 40), str_repeat('b', 64), false, [$adapter], ['COMPOSER_HOME' => $root]);
     };
     $print = static fn (string $json, int $code): string => "printf '%s' " . escapeshellarg($json) . "\nexit " . $code;
 
@@ -99,14 +102,29 @@ spl_autoload_register(static function (string $class): void {
         $check(['incomplete:composer-audit:error'] === $run($print('', 100))['decision']['reasons'], 'pinned process: tool failure is incomplete');
         $check(['incomplete:composer-audit:unavailable'] === $run($print($clean, 0), str_repeat('0', 64))['decision']['reasons'], 'pinned process: wrong digest is unavailable');
         $check(['incomplete:composer-audit:timeout'] === $run('exec sleep 5', null, 200)['decision']['reasons'], 'pinned process: timeout is incomplete');
+        $check(['incomplete:composer-audit-toolchain:error'] === $run($print($clean, 0), null, 5000, true)['decision']['reasons'], 'toolchain: missing lock is incomplete');
+        mkdir($root . '/.kcode', 0o700);
+        file_put_contents($root . '/.kcode/composer.json', '{}');
+        file_put_contents($root . '/.kcode/composer.lock', '{}');
+        $toolchain = $run('test "$*" = "audit --locked --format=json --abandoned=fail --no-plugins --no-scripts --no-interaction --no-ansi --working-dir=.kcode" || exit 9' . "\n" . $print($vulnerable, 1), null, 5000, true);
+        $check(str_starts_with($toolchain['decision']['reasons'][0] ?? '', 'blocking_finding:composer-audit-toolchain:') && str_contains($toolchain['evidence'], '"provider":"composer-audit-toolchain"'), 'toolchain: finding is attributed to its own provider');
+        file_put_contents($root . '/composer.json', '{"config":{"audit":{"ignore":["PKSA-test-1234-5678"]}}}');
+        $check(['incomplete:composer-audit:error'] === $run($print($clean, 0))['decision']['reasons'], 'pinned process: a manifest that can hide findings is incomplete');
+        $check(true === $run($print($clean, 0), null, 5000, true)['decision']['passed'], 'toolchain: unaffected by the project manifest');
+        file_put_contents($root . '/composer.json', '{}');
         $pin = (string) hash_file('sha256', $path);
         unlink($path);
         $config = SecurityConfiguration::fromJson(json_encode(['schema_version' => '1.0', 'required' => ['composer-audit'], 'providers' => [['id' => 'composer-audit', 'version' => '2.11.3', 'path' => $path, 'sha256' => $pin, 'timeout_ms' => 5000, 'output_bytes' => 4096]]], JSON_THROW_ON_ERROR));
-        $missing = new SecurityOrchestrator()->run($config, $policy, $root, str_repeat('a', 40), str_repeat('b', 64), false, [new ComposerAuditAdapter('2.11.3', $pin)]);
+        $missing = new SecurityOrchestrator()->run($config, $policy, $root, str_repeat('a', 40), str_repeat('b', 64), false, [new ComposerAuditAdapter('2.11.3', $pin, $root)]);
         $check(['incomplete:composer-audit:unavailable'] === $missing['decision']['reasons'], 'pinned process: missing tool is unavailable');
     } finally {
-        if (is_file($path)) {
-            unlink($path);
+        foreach (['/composer', '/composer.json', '/composer.lock', '/.kcode/composer.json', '/.kcode/composer.lock'] as $file) {
+            if (is_file($root . $file)) {
+                unlink($root . $file);
+            }
+        }
+        if (is_dir($root . '/.kcode')) {
+            rmdir($root . '/.kcode');
         }
         rmdir($root);
     }

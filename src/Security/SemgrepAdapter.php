@@ -1,0 +1,143 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Security;
+
+use InvalidArgumentException;
+use stdClass;
+
+/**
+ * Semgrep scan of the PHP files in the declared source directories with the rules shipped with the DevKit.
+ * Every file is named on the command line: Semgrep then scans it whatever a `.semgrepignore`, a `.gitignore`
+ * or its default ignore patterns say. Only rule, location and classification are kept: never the message
+ * or the matched code.
+ */
+final readonly class SemgrepAdapter implements ScanProvider
+{
+    public const string ID = 'semgrep';
+
+    /** Shipped rules; read through PHP so the file can live inside the PHAR. */
+    public const string RULES = __DIR__ . '/../../resources/security/semgrep-php.yaml';
+
+    /** Bytes of file names one run may receive, well under the Linux argument limit. */
+    private const int MAX_TARGET_BYTES = 1_000_000;
+
+    private const array SEVERITIES = [
+        'CRITICAL' => 'critical', 'HIGH' => 'high', 'ERROR' => 'high', 'MEDIUM' => 'medium',
+        'WARNING' => 'medium', 'LOW' => 'low', 'INFO' => 'info',
+    ];
+
+    /** @param string $workspace Private directory of this run; the rules are copied there for Semgrep to read */
+    public function __construct(private string $version, private string $sha256, private SourceScope $scope, private string $workspace)
+    {
+        if (! self::supports($version)) {
+            throw new InvalidArgumentException('Unsupported Semgrep version.');
+        }
+    }
+
+    /**
+     * Stable 1.x releases from 1.188.0, the release the rules and the report contract were validated with.
+     * An older parser does not read current PHP syntax: 1.100.0 stops at a typed class constant.
+     */
+    public static function supports(string $version): bool
+    {
+        return 1 === preg_match('/\A1\.[0-9]{1,4}\.[0-9]{1,4}\z/', $version) && version_compare($version, '1.188.0', '>=');
+    }
+
+    #[\Override]
+    public function id(): string
+    {
+        return self::ID;
+    }
+
+    #[\Override]
+    public function refusal(): ?string
+    {
+        $files = $this->scope->files();
+
+        return $this->scope->refusal() ?? (array_sum(array_map(strlen(...), $files)) + \count($files) > self::MAX_TARGET_BYTES
+            ? 'The declared source directories hold more PHP files than one Semgrep run can be given.'
+            : null);
+    }
+
+    #[\Override]
+    public function arguments(): array
+    {
+        $rules = $this->workspace . '/semgrep-php.yaml';
+        if (null !== $this->refusal() || ! @copy(self::RULES, $rules)) {
+            throw new InvalidArgumentException('The source cannot be scanned reliably.');
+        }
+
+        return [
+            'scan', '--json', '--quiet', '--error', '--metrics=off', '--disable-version-check', '--no-rewrite-rule-ids',
+            // No `nosemgrep` comment, ignore file or size limit may take a file or a finding out of the result.
+            '--disable-nosem', '--no-git-ignore', '--max-target-bytes=0', '--config=' . $rules, ...$this->scope->files(),
+        ];
+    }
+
+    #[\Override]
+    public function normalize(BoundedResult $result): array
+    {
+        // Semgrep exits 0 without findings and, with --error, 1 with findings; every other status is a failure.
+        if (ExecutionOutcome::Completed !== $result->outcome || ! \in_array($result->exitCode, [0, 1], true) || '' !== trim($result->stderr)) {
+            throw new InvalidArgumentException('Semgrep did not produce an admissible result.');
+        }
+        $report = json_decode($result->stdout, false, 64, JSON_THROW_ON_ERROR);
+        if (! $report instanceof stdClass || ($report->version ?? null) !== $this->version
+            || [] !== ($report->errors ?? null) || [] !== ($report->skipped_rules ?? [])
+            || ! \is_array($report->results ?? null) || ! array_is_list($report->results)
+            || ! ($report->paths ?? null) instanceof stdClass || ! \is_array($report->paths->scanned ?? null)) {
+            throw new InvalidArgumentException('Semgrep report is partial, failed or from another version.');
+        }
+        $scanned = [];
+        foreach ($report->paths->scanned as $path) {
+            if (! \is_string($path)) {
+                throw new InvalidArgumentException('Invalid Semgrep scanned path.');
+            }
+            $scanned[$path] = true;
+        }
+        $scope = array_flip($this->scope->files());
+        // Semgrep can drop a file without an error: every file in scope must be listed as scanned.
+        if ([] === $scope || [] !== array_diff_key($scope, $scanned) || (0 === $result->exitCode) !== ([] === $report->results)) {
+            throw new InvalidArgumentException('Semgrep did not scan every source file, or its exit status contradicts its report.');
+        }
+        $findings = [];
+        foreach ($report->results as $match) {
+            if (! $match instanceof stdClass || ! \is_string($match->check_id ?? null) || ! \is_string($match->path ?? null) || ! isset($scope[$match->path])
+                || ! ($match->start ?? null) instanceof stdClass || ! ($match->end ?? null) instanceof stdClass || ! ($match->extra ?? null) instanceof stdClass) {
+                throw new InvalidArgumentException('Unsupported Semgrep finding.');
+            }
+            $position = [];
+            foreach ([$match->start->line ?? null, $match->start->col ?? null, $match->end->line ?? null, $match->end->col ?? null] as $value) {
+                if (! \is_int($value) || $value < 1) {
+                    throw new InvalidArgumentException('Invalid Semgrep finding location.');
+                }
+                $position[] = $value;
+            }
+            $metadata = $match->extra->metadata ?? null;
+            $severity = $match->extra->severity ?? null;
+            $confidence = $metadata instanceof stdClass ? ($metadata->confidence ?? null) : null;
+            $findings[] = SecurityFinding::fromArray([
+                'schema_version' => '1.0', 'provider' => self::ID, 'provider_version' => $this->version,
+                'provider_sha256' => $this->sha256, 'category' => 'sast', 'subject_kind' => 'source',
+                'subject' => $match->path, 'line' => $position[0], 'rule' => $match->check_id,
+                'occurrence' => \sprintf('%d:%d-%d:%d', ...$position),
+                'severity' => \is_string($severity) ? (self::SEVERITIES[$severity] ?? 'unknown') : 'unknown',
+                'confidence' => \is_string($confidence) && \in_array($confidence, ['LOW', 'MEDIUM', 'HIGH'], true) ? strtolower($confidence) : 'unknown',
+                'cve' => null, 'cwe' => self::cwe($metadata instanceof stdClass ? ($metadata->cwe ?? null) : null),
+                'cvss_tenths' => null, 'cvss_vector' => null,
+            ]);
+        }
+
+        return FindingSet::normalize($findings);
+    }
+
+    /** Rules name a CWE as "CWE-89: title", alone or first in a list; anything else stays unclassified. */
+    private static function cwe(mixed $declared): ?string
+    {
+        $first = \is_array($declared) ? ($declared[0] ?? null) : $declared;
+
+        return \is_string($first) && 1 === preg_match('/\ACWE-[1-9][0-9]{0,8}(?![0-9])/', $first, $match) ? $match[0] : null;
+    }
+}

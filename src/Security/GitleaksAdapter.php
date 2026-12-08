@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Security;
+
+use InvalidArgumentException;
+use stdClass;
+
+/**
+ * Gitleaks scan of the files in the project directory: not of the Git history, archives or symbolic links.
+ * Only rule and location are kept: never the secret, the matched text or the rule description.
+ */
+final readonly class GitleaksAdapter implements ScanProvider
+{
+    public const string ID = 'gitleaks';
+
+    /** Exit status asked of Gitleaks for "secrets found"; it uses 1 for its own failures. */
+    private const int LEAKS = 3;
+
+    /** Default rules of the pinned release; paths are relative to the project root, where Gitleaks is started. */
+    private const string CONFIGURATION = <<<'TOML'
+        title = "KaririCode DevKit secret scan"
+
+        [extend]
+        useDefault = true
+
+        [[allowlists]]
+        description = "Installed dependencies and DevKit working files"
+        paths = ['''^vendor(?:/|$)''', '''^\.kcode(?:/|$)''']
+
+        TOML;
+
+    /** @param string $workspace Private directory of this run; the Gitleaks configuration is written there */
+    public function __construct(private string $version, private string $sha256, private string $root, private string $workspace)
+    {
+        if (! self::supports($version)) {
+            throw new InvalidArgumentException('Unsupported Gitleaks version.');
+        }
+    }
+
+    /** Stable 8.x releases from 8.25.0, the first to read several allowlists from a configuration. */
+    public static function supports(string $version): bool
+    {
+        return 1 === preg_match('/\A8\.[0-9]{1,4}\.[0-9]{1,4}\z/', $version) && version_compare($version, '8.25.0', '>=');
+    }
+
+    #[\Override]
+    public function id(): string
+    {
+        return self::ID;
+    }
+
+    /** Gitleaks always applies a `.gitleaksignore` found in the scanned directory; no option turns that off. */
+    #[\Override]
+    public function refusal(): ?string
+    {
+        $ignore = $this->root . '/.gitleaksignore';
+
+        return file_exists($ignore) || is_link($ignore)
+            ? 'The project has a .gitleaksignore, which Gitleaks cannot be told to disregard; ignored findings cannot be reported.'
+            : null;
+    }
+
+    #[\Override]
+    public function arguments(): array
+    {
+        $configuration = $this->workspace . '/gitleaks.toml';
+        if (null !== $this->refusal() || false === @file_put_contents($configuration, self::CONFIGURATION)) {
+            throw new InvalidArgumentException('The project cannot be scanned reliably.');
+        }
+
+        return [
+            'dir', '--no-banner', '--no-color', '--redact=100', '--report-format=json', '--report-path=-',
+            '--exit-code=' . self::LEAKS, '--log-level=warn', '--ignore-gitleaks-allow', '--config=' . $configuration, '.',
+        ];
+    }
+
+    #[\Override]
+    public function normalize(BoundedResult $result): array
+    {
+        if (ExecutionOutcome::Completed !== $result->outcome || ! \in_array($result->exitCode, [0, self::LEAKS], true)) {
+            throw new InvalidArgumentException('Gitleaks did not produce an admissible result.');
+        }
+        $leaks = json_decode($result->stdout, false, 16, JSON_THROW_ON_ERROR);
+        if (! \is_array($leaks) || ! array_is_list($leaks)) {
+            throw new InvalidArgumentException('Invalid Gitleaks report.');
+        }
+        // A skipped file or directory is only a warning to Gitleaks: anything but its own count makes the scan partial.
+        $expected = [] === $leaks ? '' : \sprintf('WRN leaks found: %d', \count($leaks));
+        $stderr = (string) preg_replace('/\A[0-9]{1,2}:[0-9]{2}[AP]M /', '', trim($result->stderr));
+        if ($stderr !== $expected || (0 === $result->exitCode) !== ([] === $leaks)) {
+            throw new InvalidArgumentException('Gitleaks exit status or log contradicts its report.');
+        }
+        $findings = [];
+        foreach ($leaks as $leak) {
+            if (! $leak instanceof stdClass || ! \is_string($leak->RuleID ?? null) || ! \is_string($leak->File ?? null)
+                || 'REDACTED' !== ($leak->Secret ?? null) || '' !== ($leak->SymlinkFile ?? '')) {
+                throw new InvalidArgumentException('Unsupported or unredacted Gitleaks finding.');
+            }
+            $position = [];
+            foreach (['StartLine', 'StartColumn', 'EndLine', 'EndColumn'] as $field) {
+                $value = $leak->{$field} ?? null;
+                if (! \is_int($value) || $value < 0) {
+                    throw new InvalidArgumentException('Invalid Gitleaks finding location.');
+                }
+                $position[] = $value;
+            }
+            $findings[] = SecurityFinding::fromArray([
+                'schema_version' => '1.0', 'provider' => self::ID, 'provider_version' => $this->version,
+                'provider_sha256' => $this->sha256, 'category' => 'secret', 'subject_kind' => 'source',
+                'subject' => $leak->File, 'line' => $position[0], 'rule' => $leak->RuleID,
+                'occurrence' => \sprintf('%d:%d-%d:%d', ...$position),
+                // Gitleaks grades no severity; unknown always blocks.
+                'severity' => 'unknown', 'confidence' => 'unknown', 'cve' => null, 'cwe' => null,
+                'cvss_tenths' => null, 'cvss_vector' => null,
+            ]);
+        }
+
+        return FindingSet::normalize($findings);
+    }
+}

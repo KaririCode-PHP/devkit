@@ -1,0 +1,164 @@
+# KaririCode DevKit — PHP security rules for Semgrep.
+#
+# A small set written for the DevKit; it does not copy the Semgrep registry.
+# Each rule matches one syntactic pattern inside a single file. The rules flag
+# insecure API use that a source-to-sink taint analysis does not report.
+# Rule identifiers are part of the finding identity: do not rename them.
+rules:
+  - id: kcode.php.tls-verification-disabled
+    languages: [php]
+    severity: HIGH
+    message: TLS certificate or host verification is disabled.
+    metadata:
+      cwe: "CWE-295: Improper Certificate Validation"
+      confidence: HIGH
+    pattern-either:
+      - pattern: curl_setopt($HANDLE, CURLOPT_SSL_VERIFYPEER, false)
+      - pattern: curl_setopt($HANDLE, CURLOPT_SSL_VERIFYPEER, 0)
+      - pattern: curl_setopt($HANDLE, CURLOPT_SSL_VERIFYHOST, false)
+      - pattern: curl_setopt($HANDLE, CURLOPT_SSL_VERIFYHOST, 0)
+      - pattern: "[..., CURLOPT_SSL_VERIFYPEER => false, ...]"
+      - pattern: "[..., CURLOPT_SSL_VERIFYPEER => 0, ...]"
+      - pattern: "[..., CURLOPT_SSL_VERIFYHOST => false, ...]"
+      - pattern: "[..., CURLOPT_SSL_VERIFYHOST => 0, ...]"
+      - pattern: "[..., 'verify_peer' => false, ...]"
+      - pattern: "[..., 'verify_peer_name' => false, ...]"
+      - pattern: $OPTIONS[CURLOPT_SSL_VERIFYPEER] = false
+      - pattern: $OPTIONS[CURLOPT_SSL_VERIFYPEER] = 0
+      - pattern: $OPTIONS[CURLOPT_SSL_VERIFYHOST] = false
+      - pattern: $OPTIONS[CURLOPT_SSL_VERIFYHOST] = 0
+
+  - id: kcode.php.unserialize-without-allowed-classes
+    languages: [php]
+    severity: MEDIUM
+    message: unserialize() receives a non-literal value and may instantiate any class; restrict allowed_classes.
+    metadata:
+      cwe: "CWE-502: Deserialization of Untrusted Data"
+      confidence: MEDIUM
+    pattern-either:
+      - patterns:
+          - pattern: unserialize($DATA)
+          - pattern-not: unserialize("...")
+      - pattern: unserialize($DATA, [..., 'allowed_classes' => true, ...])
+
+  - id: kcode.php.eval-of-dynamic-code
+    languages: [php]
+    severity: HIGH
+    message: eval() runs code that is not a literal string.
+    metadata:
+      cwe: "CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code"
+      confidence: MEDIUM
+    patterns:
+      - pattern: eval($CODE)
+      - pattern-not: eval("...")
+
+  - id: kcode.php.weak-password-hash
+    languages: [php]
+    severity: HIGH
+    message: A password is hashed with a fast digest; use password_hash().
+    metadata:
+      cwe: "CWE-916: Use of Password Hash With Insufficient Computational Effort"
+      confidence: MEDIUM
+    patterns:
+      - pattern-either:
+          - pattern: md5($PASSWORD, ...)
+          - pattern: sha1($PASSWORD, ...)
+          - pattern: hash("md5", $PASSWORD, ...)
+          - pattern: hash("sha1", $PASSWORD, ...)
+          - pattern: hash("sha256", $PASSWORD, ...)
+      - metavariable-regex:
+          metavariable: $PASSWORD
+          regex: (?i).*pass(word|wd)?.*
+
+  - id: kcode.php.predictable-token
+    languages: [php]
+    severity: MEDIUM
+    message: A token is derived from a predictable value; use random_bytes() or random_int().
+    metadata:
+      cwe: "CWE-338: Use of Cryptographically Weak Pseudo-Random Number Generator"
+      confidence: MEDIUM
+    pattern-either:
+      - pattern: md5(uniqid(...), ...)
+      - pattern: md5(rand(...), ...)
+      - pattern: md5(mt_rand(...), ...)
+      - pattern: md5(time(), ...)
+      - pattern: md5(microtime(...), ...)
+      - pattern: sha1(uniqid(...), ...)
+      - pattern: sha1(rand(...), ...)
+      - pattern: sha1(mt_rand(...), ...)
+      - pattern: sha1(time(), ...)
+      - pattern: sha1(microtime(...), ...)
+
+  - id: kcode.php.ecb-cipher-mode
+    languages: [php]
+    severity: MEDIUM
+    message: A block cipher is used in ECB mode, which reveals repeated plaintext blocks.
+    metadata:
+      cwe: "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: openssl_encrypt($DATA, "$CIPHER", ...)
+          - pattern: openssl_decrypt($DATA, "$CIPHER", ...)
+      - metavariable-regex:
+          metavariable: $CIPHER
+          regex: (?i).*-ecb
+
+  - id: kcode.php.xml-external-entities-enabled
+    languages: [php]
+    severity: HIGH
+    message: XML is parsed with external entity substitution or DTD loading enabled.
+    metadata:
+      cwe: "CWE-611: Improper Restriction of XML External Entity Reference"
+      confidence: MEDIUM
+    pattern-either:
+      - pattern: libxml_disable_entity_loader(false)
+      - patterns:
+          - pattern-either:
+              - pattern: simplexml_load_string($XML, $CLASS, $OPTIONS, ...)
+              - pattern: simplexml_load_file($XML, $CLASS, $OPTIONS, ...)
+              - pattern: $DOCUMENT->loadXML($XML, $OPTIONS)
+              - pattern: $DOCUMENT->load($XML, $OPTIONS)
+          - metavariable-regex:
+              metavariable: $OPTIONS
+              regex: .*\bLIBXML_(NOENT|DTDLOAD)\b.*
+
+  - id: kcode.php.sql-built-by-concatenation
+    languages: [php]
+    severity: MEDIUM
+    message: A SQL statement is built by concatenating or interpolating a value; bind the value instead.
+    metadata:
+      cwe: "CWE-89: Improper Neutralization of Special Elements used in an SQL Command"
+      confidence: LOW
+    # The statement is built in the call itself, or assigned to a variable earlier in the same block.
+    pattern-either:
+      - patterns:
+          - pattern-either: &sql-calls
+              - pattern: $CONNECTION->query($QUERY, ...)
+              - pattern: $CONNECTION->exec($QUERY, ...)
+              - pattern: $CONNECTION->prepare($QUERY, ...)
+              - pattern: mysqli_query($CONNECTION, $QUERY, ...)
+              - pattern: pg_query($CONNECTION, $QUERY, ...)
+          - metavariable-pattern:
+              metavariable: $QUERY
+              patterns: &built-statement
+                - pattern-either:
+                    - pattern: $SQL . $VALUE
+                    - pattern: "\"...{$VALUE}...\""
+                - pattern-not: "\"...\""
+                - pattern-not: $SQL . (int) $NUMBER
+                - pattern-not: $SQL . intval(...)
+          - metavariable-regex:
+              metavariable: $QUERY
+              regex: (?is).*\b(select|insert|update|delete|replace)\b.*
+      - patterns:
+          - pattern-either: *sql-calls
+          - pattern-inside: |
+              $QUERY = $STATEMENT;
+              ...
+          - metavariable-pattern:
+              metavariable: $STATEMENT
+              patterns: *built-statement
+          - metavariable-regex:
+              metavariable: $STATEMENT
+              regex: (?is).*\b(select|insert|update|delete|replace)\b.*

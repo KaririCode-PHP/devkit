@@ -5,15 +5,26 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 use InvalidArgumentException;
+use JsonException;
 use stdClass;
 
-/** Composer JSON audit protocol; never exports descriptions, URLs or raw output. */
-final readonly class ComposerAuditAdapter implements SecurityProviderAdapter
+/**
+ * Composer JSON audit protocol; never exports descriptions, URLs or raw output.
+ * The project lock and the DevKit toolchain lock are separate providers, so their findings never merge.
+ */
+final readonly class ComposerAuditAdapter implements ScanProvider
 {
+    public const string PROJECT = 'composer-audit';
+    public const string TOOLCHAIN = 'composer-audit-toolchain';
+
     /** Composer prints this on stderr, and no report, when the lock lists no package. */
     private const string NO_PACKAGES = 'No packages - skipping audit.';
 
-    public function __construct(private string $version, private string $sha256)
+    /**
+     * @param string $root Project root; Composer runs there
+     * @param bool $toolchain Audit `.kcode/composer.lock`, the resolved toolchain lock, instead of the project lock
+     */
+    public function __construct(private string $version, private string $sha256, private string $root, private bool $toolchain = false)
     {
         if (! self::supports($version)) {
             throw new InvalidArgumentException('Unsupported Composer version.');
@@ -29,13 +40,55 @@ final readonly class ComposerAuditAdapter implements SecurityProviderAdapter
     #[\Override]
     public function id(): string
     {
-        return 'composer-audit';
+        return $this->toolchain ? self::TOOLCHAIN : self::PROJECT;
+    }
+
+    /** The audited lock, relative to the project root. */
+    public function lock(): string
+    {
+        return $this->toolchain ? '.kcode/composer.lock' : 'composer.lock';
+    }
+
+    /** A manifest can make Composer report a vulnerable lock as clean, so such a manifest is refused. */
+    #[\Override]
+    public function refusal(): ?string
+    {
+        $directory = $this->toolchain ? $this->root . '/.kcode' : $this->root;
+        $manifest = @file_get_contents($directory . '/composer.json', false, null, 0, 1_048_577);
+        if (false === $manifest || \strlen($manifest) > 1_048_576 || ! is_file($directory . '/composer.lock')) {
+            return $this->toolchain
+                ? 'The toolchain lock is missing: .kcode/composer.json and .kcode/composer.lock are required; run kcode init first.'
+                : 'A composer.json of at most 1 MiB and a composer.lock are required in the project root.';
+        }
+
+        try {
+            $project = json_decode($manifest, false, 64, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            return 'The audited composer.json is not a valid JSON object.';
+        }
+        if (! $project instanceof stdClass) {
+            return 'The audited composer.json is not a valid JSON object.';
+        }
+        $config = $project->config ?? new stdClass();
+        if (! $config instanceof stdClass || property_exists($config, 'audit') || property_exists($config, 'policy')) {
+            return 'The audited composer.json sets config.audit or config.policy; custom audit policies are not supported.';
+        }
+        if (self::disablesPackagist($project->repositories ?? null)) {
+            return 'The audited composer.json disables packagist.org; advisory coverage cannot be established.';
+        }
+
+        return null;
     }
 
     #[\Override]
     public function arguments(): array
     {
-        return ['audit', '--locked', '--format=json', '--abandoned=fail', '--no-plugins', '--no-scripts', '--no-interaction', '--no-ansi'];
+        if (null !== $this->refusal()) {
+            throw new InvalidArgumentException('The Composer lock cannot be audited reliably.');
+        }
+        $arguments = ['audit', '--locked', '--format=json', '--abandoned=fail', '--no-plugins', '--no-scripts', '--no-interaction', '--no-ansi'];
+
+        return $this->toolchain ? [...$arguments, '--working-dir=.kcode'] : $arguments;
     }
 
     #[\Override]
@@ -108,6 +161,24 @@ final readonly class ComposerAuditAdapter implements SecurityProviderAdapter
         }
 
         return min(255, $vulnerablePackages + $abandonedPackages);
+    }
+
+    /** Composer accepts `"packagist.org": false` as a map entry or as a one-key list entry; `packagist` is the legacy name. */
+    private static function disablesPackagist(mixed $repositories): bool
+    {
+        if (! $repositories instanceof stdClass && ! \is_array($repositories)) {
+            return false;
+        }
+        foreach ((array) $repositories as $name => $repository) {
+            $entry = $repository instanceof stdClass ? (array) $repository : [$name => $repository];
+            foreach ($entry as $key => $value) {
+                if (false === $value && \in_array($key, ['packagist.org', 'packagist'], true)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private static function emptyMap(mixed $value): bool
