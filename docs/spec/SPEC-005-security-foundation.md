@@ -1,6 +1,6 @@
 # SPEC-005: Security foundation
 
-Version: draft 0.11. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
+Version: draft 0.12. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
 
 | ID | Requirement | Acceptance |
 |---|---|---|
@@ -60,3 +60,7 @@ Publish a security policy and coordinated response process; private channel avai
 ## P0 integration candidate
 
 See [SPEC-014](SPEC-014-security-orchestration.md) and [P0 closure](../security/P0-CLOSURE.md). Owner digest admission and a trusted host adapter orchestrator connect existing primitives. Closure remains conditional on the listed gates.
+
+## Protected foundation follow-up
+
+See [SPEC-015](SPEC-015-protected-foundation-controls.md): measured protected source, offline pinned installation, detached signed evidence and local replay marker. Trust prerequisites and remaining acceptance remain explicit.

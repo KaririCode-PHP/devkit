@@ -50,6 +50,25 @@ final readonly class SecurityOrchestrator
         return ['run_id' => $runId, 'evidence' => $bytes, 'sha256' => $digest, 'decision' => $decision];
     }
 
+    /**
+     * Run only on a protected exported source tree matching an independently trusted digest.
+     * @param list<SecurityProviderAdapter> $adapters
+     * @return array{run_id: string, evidence: string, sha256: string, decision: array{passed: bool, reasons: list<string>}}
+     */
+    public function runMeasured(SecurityConfiguration $configuration, SecurityPolicy $policy, string $directory, string $revision, string $expectedSourceDigest, bool $dirty, array $adapters): array
+    {
+        $measurement = new ProtectedSourceMeasurement();
+        if (! hash_equals($expectedSourceDigest, $measurement->measure($directory))) {
+            throw new InvalidArgumentException('Source measurement does not match expected digest.');
+        }
+        $result = $this->run($configuration, $policy, $directory, $revision, $expectedSourceDigest, $dirty, $adapters);
+        if (! hash_equals($expectedSourceDigest, $measurement->measure($directory))) {
+            throw new InvalidArgumentException('Source measurement changed during scan.');
+        }
+
+        return $result;
+    }
+
     /** @param array{version: string, path: string, sha256: string, timeout_ms: int, output_bytes: int} $pin */
     private function scan(string $id, array $pin, string $scope, string $directory, SecurityProviderAdapter $adapter): ProviderScanReport
     {

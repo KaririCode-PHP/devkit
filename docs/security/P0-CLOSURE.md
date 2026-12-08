@@ -24,3 +24,9 @@ Do not silently reduce the acceptance criteria to close the milestone. P1 may im
 ## Consolidation regression evidence
 
 The da05bce revision passed the dependency-free preflights and PHPStan in GitHub Actions (runs 48043586422 / 48043586499). Psalm reported two additional diagnostics; style reported two files. The follow-up changes address the reported redundant cast, non-empty pattern type and exact style diff. No gate was suppressed. In the local PHP 8.4.24 fixture the previous isolated suites and both preflights were rerun against the integrated sources: 12 bounded execution + 14 executable pin + 41 configuration + 43 findings + 65 policy + 51 evidence + 24 integration + 28 orchestration = 278 checks. This is not the repository-wide PHPUnit suite. Both preflights passed again after the follow-up corrections. Final exact-revision CI must still be inspected.
+
+## Follow-up after PR #32 merge
+
+PR #32 was merged; head 41cdfc114886eea6ee8783dddc8e396935eb8fa1 passed CI run 48043812773 and Code Quality run 48043812821, including the full PHPUnit and PHAR smoke gates for that revision. Main at follow-up start: 8fda9ef2b1b8da1499c775135675e409baa63692. This is historical evidence, not proof of the new revision.
+
+Follow-up implements measured protected source runs, explicit offline tool installation, Ed25519 detached signatures and local exclusive replay markers. See SPEC-015 for exact limitations. Three preflights executed locally with PHP 8.4.24: 24 + 28 + 30 = 82 checks passed. Full new-revision gates must pass. Remaining: process-tree isolation/cancellation/OS quotas, independently trusted Git identity and immutable snapshot, publisher/dependency authentication, key and anchor lifecycle, durable/distributed replay, real scanner/CLI integration, repository protections, private disclosure channel and host/Docker compatibility. The milestone remains open; the protected-host subset is not a general sandbox or security certification.

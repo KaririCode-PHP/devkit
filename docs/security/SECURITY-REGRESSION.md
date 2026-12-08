@@ -33,3 +33,7 @@ Do not mark P0 complete or publish a security-certified release on this prefligh
 ## Orchestrator integration
 
 Run `php tests/security-orchestrator.php` in addition to the original preflight. Local 28/28 orchestration checks plus 24/24 original checks passed; see [P0 closure](P0-CLOSURE.md). Both scripts execute before Composer in the existing CI job.
+
+## Protected foundation controls
+
+Run `php tests/security-closure.php` with Linux PHP 8.4+ and ext-sodium. 30 local checks passed; includes file/mode changes, wrong expected measurement, changed scan source, signature and key mismatch, replay, wrong tool pin and unsafe destination. The two earlier preflights passed in the same execution sequence (82 total). This does not replace full CI. See SPEC-015.
