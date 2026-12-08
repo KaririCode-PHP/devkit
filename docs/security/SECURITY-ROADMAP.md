@@ -83,4 +83,10 @@ The required items above (including any explicit applicability/no-go conditions)
 
 Next: P1.1 only. See [P0 closure](P0-CLOSURE.md), [architecture](SECURITY-ARCHITECTURE.md) and [regression](SECURITY-REGRESSION.md).
 
-P1.1 implementation candidate: [Composer Security Provider](COMPOSER-PROVIDER.md). Do not mark the checkbox complete until real-tool and exact-revision CI evidence passes.
+## Status
+
+| ID | Status | Evidence |
+|---|---|---|
+| P1.1 | Validated locally; acceptance pending CI on the exact revision | [Composer security provider](COMPOSER-PROVIDER.md): real Composer 2.8.0–2.11.3 on PHP 8.4.21, source and PHAR, 2026-12-08 |
+
+Every other item is pending. A checkbox is ticked only after its acceptance criteria and the existing gates pass on the exact revision.

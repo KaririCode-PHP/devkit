@@ -19,6 +19,7 @@ Global flags before a literal -- override KCODE_DOCKER, then docker.enabled. --h
 | format | Apply style and Rector |
 | security | Composer audit |
 | security:doctor (unreleased) | Pre-autoload trust-mode diagnostic; no scans or project execution |
+| security:sca (unreleased) | Lock audit with a pinned Composer executable; evidence JSON; exit 0, 1 or 2 |
 | quality | Style check, PHPStan, Psalm, PHPUnit |
 | run | Execute installed binary by name, forwarding arguments |
 | up | Start container; --build rebuilds |
@@ -106,6 +107,17 @@ Both run on the host and do not modify the existing quality pipeline.
 
 - `kcode docs:portal:content [--preview] FILE`: verify the local source inventory and hydrate portal page payloads; JSON, host.
 
-## P1.1 — Pinned Composer audit (unreleased)
+## Pinned Composer audit (unreleased)
 
-`kcode --no-docker security:sca <composer-path> <version> <sha256> <composer-home> <revision> <source-sha256> <clean|dirty>` runs Composer audit on the project's lock file via the trusted-host security orchestrator. Supply the canonical path to an independently approved executable, its version and independently trusted SHA-256, a dedicated protected Composer home without global config/auth/manifest, and independently measured revision/source context. The source identity is caller supplied, not measured by DevKit. The caller is responsible for trusted project/repository configuration and runtime; network advisory access is needed. Custom Composer audit/policy configuration, Docker and credentialed private repositories are not supported by this initial command. A Composer warning on stderr or unsupported/suppressed policy report fails closed; no raw diagnostics exported. Output is canonical evidence JSON. Exit 0 clean, 1 blocking findings (including abandoned packages), 2 incomplete/invalid. Legacy `kcode security` is unchanged. See the [P1.1 contract](security/COMPOSER-PROVIDER.md).
+```bash
+kcode --no-docker security:sca \
+  --composer=/usr/local/bin/composer --composer-version=2.11.3 --composer-sha256=<sha256> \
+  --composer-home=/var/lib/kcode/composer-home \
+  --revision="$(git rev-parse HEAD)" --source-sha256="$(sha256sum composer.lock | cut -d' ' -f1)" --state=clean
+```
+
+Audits `composer.lock` with a Composer executable you approved (stable 2.x, 2.8.0 or newer) and prints
+canonical evidence JSON. Every option is required. Exit 0: complete, no finding. Exit 1: complete, with
+advisories or abandoned packages. Exit 2: incomplete or refused. It runs on a trusted Linux host only and
+needs a dedicated Composer home and access to the advisory source. Legacy `kcode security` is unchanged.
+See the [Composer security provider](security/COMPOSER-PROVIDER.md) for requirements, refusals and limits.

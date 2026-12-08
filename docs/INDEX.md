@@ -66,6 +66,7 @@ See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, eviden
 - [Security policy](../SECURITY.md)
 - [Vulnerability response](security/VULNERABILITY-RESPONSE.md)
 - [Security regression and acceptance](security/SECURITY-REGRESSION.md)
+- [Composer security provider](security/COMPOSER-PROVIDER.md)
 
 ## Standards
 
