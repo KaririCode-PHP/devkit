@@ -25,8 +25,14 @@ final readonly class SecurityFinding
         self::validateIdentity($input);
         self::validateClassification($input);
 
-        /** @var array<string, string|int|null> $input */
-        return new self($input);
+        // Copy scalar values to detach any caller-owned PHP references.
+        $record = [];
+        foreach ($input as $key => $value) {
+            $record[$key] = $value;
+        }
+
+        /** @var array<string, string|int|null> $record */
+        return new self($record);
     }
 
     /** @param array<string, mixed> $input */

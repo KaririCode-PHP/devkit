@@ -4,7 +4,7 @@ Version: draft 0.1; partial P0.10 / F-10. [JSON Schema](../schema/security-findi
 
 | ID | Requirement | Acceptance |
 |---|---|---|
-| NF-01 | Exact fields, version 1.0, immutable record, explicit null for unavailable classifications | Unknown/missing fields, type and round-trip tests |
+| NF-01 | Exact fields, version 1.0, immutable record, explicit null for unavailable classifications | Unknown/missing fields, type, round-trip and caller-reference isolation tests |
 | NF-02 | Provider identity, declared version and SHA-256, rule, category, subject kind and occurrence token | Identity and classification fixtures |
 | NF-03 | Relative lexical source path with positive line; non-source subject with null line | Absolute paths, traversal, control characters and invalid lines rejected |
 | NF-04 | Severity unknown/info/low/medium/high/critical; confidence unknown/low/medium/high; optional CWE/CVE syntax | Invalid/unknown classification tests |

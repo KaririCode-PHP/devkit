@@ -48,6 +48,20 @@ final class SecurityFindingTest extends TestCase
     }
 
     #[Test]
+    public function callerOwnedReferencesCannotMutateAnAdmittedRecord(): void
+    {
+        $severity = 'high';
+        $input = $this->fixture();
+        $input['severity'] = &$severity;
+        $finding = SecurityFinding::fromArray($input);
+        $severity = 'critical';
+        $this->assertSame('high', $finding->toArray()['severity']);
+        $copy = $finding->toArray();
+        $copy['severity'] = 'low';
+        $this->assertSame('high', $finding->toArray()['severity']);
+    }
+
+    #[Test]
     public function retainsReportedClassificationWithoutInventingScores(): void
     {
         $finding = SecurityFinding::fromArray(array_replace($this->fixture(), [
