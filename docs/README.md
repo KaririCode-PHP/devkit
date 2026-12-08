@@ -7,6 +7,7 @@
 | First-time user | [Adoption](ADOPTION.md), [CLI](CLI.md), [Configuration](CONFIGURATION.md) |
 | Developer | [Docker](DOCKER.md), [Troubleshooting](TROUBLESHOOTING.md) |
 | CI maintainer | [CI](CI.md), [Evidence](EVIDENCE.md), [Mutation](MUTATION.md) |
+| Documentation maintainer | [Documentation sources and verification](DOCUMENTATION.md), [README standard](README-STANDARD.md) |
 | Contributor | [Architecture](ARCHITECTURE.md), [Specifications and ADRs](INDEX.md), [Building](BUILDING.md) |
 | Release maintainer | [Releases](RELEASES.md), [Consumer migration](quality/shared-quality-migration.md) |
 

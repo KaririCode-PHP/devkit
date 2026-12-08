@@ -1,0 +1,27 @@
+/* Provisional tokens: not an approved brand specification. */
+:root {
+  --kc-accent: #25816d;
+  --kc-accent-deep: #163d35;
+  --kc-accent-light: #a3e2d3;
+  --kc-surface: #101719;
+  --kc-surface-raised: #182427;
+  --kc-border: #536568;
+  --kc-radius: .5rem;
+  --kc-space: 1rem;
+  --sl-color-accent-low: var(--kc-accent-deep);
+  --sl-color-accent: var(--kc-accent);
+  --sl-color-accent-high: var(--kc-accent-light);
+  --sl-content-width: 58rem;
+}
+:root[data-theme='light'] {
+  --kc-accent: #176855;
+  --kc-accent-deep: #d5eee6;
+  --kc-accent-light: #104b3e;
+  --kc-surface: #fff;
+  --kc-surface-raised: #f4f8f6;
+  --kc-border: #62736e;
+}
+.sl-markdown-content table { font-size: .875rem; }
+.sl-markdown-content code { overflow-wrap: anywhere; }
+.sl-markdown-content img { max-width: 100%; height: auto; border-radius: var(--kc-radius); }
+:focus-visible { outline: 2px solid var(--sl-color-accent-high); outline-offset: 3px; }

@@ -118,6 +118,37 @@ declare(strict_types=1);
     $app->register(new \KaririCode\Devkit\Command\LogsCommand());
     $app->register(new \KaririCode\Devkit\Command\CleanCommand());
 
+    $app->register(new \KaririCode\Devkit\Command\DocumentationCommand(false));
+    $app->register(new \KaririCode\Devkit\Command\DocumentationCommand(true));
+
+    $app->register(new \KaririCode\Devkit\Command\DocumentationCheckCommand(false));
+    $app->register(new \KaririCode\Devkit\Command\DocumentationCheckCommand(true));
+
+    $app->register(new \KaririCode\Devkit\Command\DocumentationExtractCommand(false));
+    $app->register(new \KaririCode\Devkit\Command\DocumentationExtractCommand(true));
+
+    $app->register(new \KaririCode\Devkit\Command\DocumentationQualityCommand(false));
+    $app->register(new \KaririCode\Devkit\Command\DocumentationQualityCommand(true));
+
+    $app->register(new \KaririCode\Devkit\Command\DocumentationPolicyCommand(true));
+    $app->register(new \KaririCode\Devkit\Command\DocumentationPolicyCommand(false));
+
+    $app->register(new \KaririCode\Devkit\Command\DocumentationArchitectureCommand());
+
+    $app->register(new \KaririCode\Devkit\Command\DocumentationTraceabilityCommand());
+
+    $app->register(new \KaririCode\Devkit\Command\DocumentationExportCommand());
+
+    $app->register(new \KaririCode\Devkit\Command\DocumentationKnowledgeCommand(false));
+    $app->register(new \KaririCode\Devkit\Command\DocumentationKnowledgeCommand(true));
+
+    $app->register(new \KaririCode\Devkit\Command\DocumentationEngineeringCommand(false));
+    $app->register(new \KaririCode\Devkit\Command\DocumentationEngineeringCommand(true));
+
+    $app->register(new \KaririCode\Devkit\Command\DocumentationPortalCommand());
+
+    $app->register(new \KaririCode\Devkit\Command\DocumentationPortalContentCommand());
+
     // ── Dispatch ──────────────────────────────────────────────────
 
     exit($app->run($options->arguments));

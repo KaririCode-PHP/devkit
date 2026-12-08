@@ -32,6 +32,12 @@ Global flags before a literal -- override KCODE_DOCKER, then docker.enabled. --h
 | sbom (1.3.0+) | CycloneDX 1.5 from Composer locks |
 | coverage:evidence (1.3.0+) | Trusted coverage PHP export |
 | evidence (1.3.0+) | Host Python diagnostics |
+| docs:discover (unreleased) | Read-only documentation source inventory (JSON) |
+| docs:lint (unreleased) | Bounded Markdown and relative link checks (JSON) |
+| docs:provenance (unreleased) | Verify inventory bytes against Git HEAD (JSON) |
+| docs:extract (unreleased) | Named PHP types and directly declared methods (JSON) |
+| docs:examples (unreleased) | PHP example inventory and parse status (JSON); no execution |
+| docs:verify (unreleased) | Minimum documentation structure gate (JSON); see [Documentation](DOCUMENTATION.md) |
 
 ```bash
 kcode test --suite=Unit
@@ -51,3 +57,32 @@ flowchart LR
 ```
 
 A standard pipeline pass is not mutation or release certification. See [Evidence](EVIDENCE.md) and [Docker](DOCKER.md).
+
+### Documentation quality gates (opt-in)
+
+- `kcode docs:coverage [--min=0..100]`: direct API candidate PHPDoc presence, JSON.
+- `kcode docs:examples:verify [--require-complete]`: tokenizer syntax gate, JSON, no example execution.
+
+Both run on the host and do not modify the existing quality pipeline.
+
+- `kcode docs:references`: bounded local Markdown anchor check.
+- `kcode docs:quality [--min=0..100] [--require-complete] [--provenance]`: aggregate documentation gates.
+
+- `kcode docs:architecture`: declaration dependency graph, coupling and strongly connected components (JSON, host).
+
+`kcode docs:architecture [--forbid=SourceNamespace:TargetNamespace]` also reports namespace metrics and checks optional forbidden internal dependency prefixes.
+
+- `kcode docs:traceability [--require-manifest]`: verify explicit source/symbol links against the inventory; JSON, host, opt-in.
+
+- `kcode docs:export [--provenance]`: versioned knowledge JSON with section digests and optional scoped Git provenance. Redirect output outside inventoried paths.
+
+- `kcode docs:export --release=TAG`: verify local release tag and export with provenance.
+- `kcode docs:export:verify [--publication] FILE`: independent artifact admission checks.
+- `kcode docs:federate [--publication] FILE...`: build a cross-component index from admitted artifacts.
+
+- `kcode docs:traceability:coverage [--strict]`: explicit specification/contract link coverage.
+- `kcode docs:evidence:verify [--strict]`: pinned evidence digest verification.
+
+- `kcode docs:portal [--preview] FILE...`: deterministic version-scoped portal route and search catalog from admitted knowledge artifacts. Default requires release admission.
+
+- `kcode docs:portal:content [--preview] FILE`: verify the local source inventory and hydrate portal page payloads; JSON, host.

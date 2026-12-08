@@ -1,0 +1,466 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KaririCode Knowledge Export — envelope profile 1.0",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "package",
+    "revision",
+    "provenanceRequested",
+    "sourceCount",
+    "inventorySha256",
+    "sectionsSha256",
+    "manifest",
+    "sections",
+    "passed",
+    "issues"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "package": {
+      "$ref": "#/$defs/package"
+    },
+    "revision": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/revision"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "provenanceRequested": {
+      "type": "boolean"
+    },
+    "sourceCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "inventorySha256": {
+      "$ref": "#/$defs/hash"
+    },
+    "sectionsSha256": {
+      "$ref": "#/$defs/hash"
+    },
+    "manifest": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 9,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "schemaVersion",
+          "sha256"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "enum": [
+              "inventory",
+              "declarations",
+              "architecture",
+              "traceability",
+              "examples",
+              "lint",
+              "references",
+              "provenance",
+              "release"
+            ]
+          },
+          "schemaVersion": {
+            "type": "string"
+          },
+          "sha256": {
+            "$ref": "#/$defs/hash"
+          }
+        }
+      }
+    },
+    "sections": {
+      "type": "object",
+      "required": [
+        "inventory",
+        "declarations",
+        "architecture",
+        "traceability",
+        "examples",
+        "lint",
+        "references"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "inventory": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/gate"
+            },
+            {
+              "type": "object",
+              "required": [
+                "package",
+                "sources"
+              ],
+              "properties": {
+                "package": {
+                  "$ref": "#/$defs/package"
+                },
+                "sources": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/source"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "declarations": {
+          "type": "object",
+          "required": [
+            "schemaVersion",
+            "symbols",
+            "hierarchies",
+            "methodCompositions",
+            "memberCompositions",
+            "apiSurfaces"
+          ],
+          "properties": {
+            "schemaVersion": {
+              "const": "1.11"
+            },
+            "symbols": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/symbol"
+              }
+            },
+            "hierarchies": {
+              "type": "array"
+            },
+            "methodCompositions": {
+              "type": "array"
+            },
+            "memberCompositions": {
+              "type": "array"
+            },
+            "apiSurfaces": {
+              "type": "array"
+            }
+          }
+        },
+        "architecture": {
+          "type": "object",
+          "required": [
+            "schemaVersion",
+            "nodes",
+            "edges",
+            "cycles",
+            "ambiguous",
+            "namespaces"
+          ],
+          "properties": {
+            "schemaVersion": {
+              "const": "1.1"
+            },
+            "nodes": {
+              "type": "array"
+            },
+            "edges": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/edge"
+              }
+            },
+            "cycles": {
+              "type": "array"
+            },
+            "ambiguous": {
+              "type": "array"
+            },
+            "namespaces": {
+              "type": "object"
+            }
+          }
+        },
+        "traceability": {
+          "$ref": "#/$defs/gate"
+        },
+        "examples": {
+          "$ref": "#/$defs/gate"
+        },
+        "lint": {
+          "$ref": "#/$defs/gate"
+        },
+        "references": {
+          "$ref": "#/$defs/gate"
+        },
+        "provenance": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/gate"
+            },
+            {
+              "type": "object",
+              "required": [
+                "revision",
+                "checked",
+                "objectFormat"
+              ],
+              "properties": {
+                "revision": {
+                  "$ref": "#/$defs/revision"
+                },
+                "checked": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "objectFormat": {
+                  "enum": [
+                    "sha1",
+                    "sha256"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "release": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/gate"
+            },
+            {
+              "type": "object",
+              "required": [
+                "tag",
+                "revision"
+              ],
+              "properties": {
+                "tag": {
+                  "type": "string",
+                  "pattern": "^[vV]?(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[a-zA-Z0-9]+([.-][a-zA-Z0-9]+)*)?$"
+                },
+                "revision": {
+                  "$ref": "#/$defs/revision"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "passed": {
+      "type": "boolean"
+    },
+    "issues": {
+      "$ref": "#/$defs/issues"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "provenanceRequested": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "revision": {
+            "$ref": "#/$defs/revision"
+          },
+          "sections": {
+            "required": [
+              "provenance"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "revision": {
+            "type": "null"
+          },
+          "sections": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "provenance"
+                  ]
+                },
+                {
+                  "required": [
+                    "release"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "passed": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "issues": {
+            "maxItems": 0
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "issues": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "package": {
+      "type": "object",
+      "required": [
+        "name",
+        "php"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*$"
+        },
+        "php": {
+          "type": "string"
+        }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "issues"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "1.0"
+        },
+        "issues": {
+          "$ref": "#/$defs/issues"
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "path",
+        "role",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "type": "string"
+        },
+        "sha256": {
+          "$ref": "#/$defs/hash"
+        }
+      }
+    },
+    "symbol": {
+      "type": "object",
+      "required": [
+        "name",
+        "path",
+        "sha256",
+        "line"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": [
+        "from",
+        "to",
+        "relation",
+        "path",
+        "line",
+        "status"
+      ],
+      "properties": {
+        "from": {
+          "type": "string",
+          "minLength": 1
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1
+        },
+        "relation": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "status": {
+          "enum": [
+            "internal",
+            "outside-inventory",
+            "ambiguous"
+          ]
+        }
+      }
+    }
+  }
+}

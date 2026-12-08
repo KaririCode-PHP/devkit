@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Command;
+
+use InvalidArgumentException;
+use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\DocumentationTraceability;
+use Override;
+
+final class DocumentationTraceabilityCommand extends AbstractCommand
+{
+    #[Override]
+    public function name(): string
+    {
+        return 'docs:traceability';
+    }
+
+    #[Override]
+    public function description(): string
+    {
+        return 'Verify explicit documentation links and source identities (host, JSON)';
+    }
+
+    #[Override]
+    public function execute(Devkit $devkit, array $arguments): int
+    {
+        if (['--help'] === $arguments || ['-h'] === $arguments) {
+            $this->line('Usage: kcode docs:traceability [--require-manifest]');
+
+            return 0;
+        }
+        if ([] !== $arguments && ['--require-manifest'] !== $arguments) {
+            throw new InvalidArgumentException('Expected --require-manifest or no arguments.');
+        }
+
+        $report = new DocumentationTraceability()->build($devkit->context()->projectRoot, [] !== $arguments);
+        $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+
+        return [] === $report['issues'] ? 0 : 1;
+    }
+}

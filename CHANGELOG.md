@@ -8,6 +8,41 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Add bounded raster asset hydration and source-scoped multilingual navigation and Markdown reference mapping in the portal reference.
+
+- Add verified portal page hydration with Markdown bytes, public API member projection and engineering report views.
+
+- Add `docs:portal` for release-admitted or explicit preview portal catalogs, version-scoped routes, source identities, API candidate navigation and search metadata.
+
+- Add namespace distance, federated component graph, explicit traceability coverage and pinned evidence integrity gates.
+
+- Add release-bound knowledge exports, independent integrity/admission checks and explicit multi-component federation with unique symbol ownership resolution.
+
+- Add `docs:export` canonical knowledge envelope with independently versioned sections, deterministic content digests, gate diagnostics and optional Git provenance.
+
+- Add `docs:traceability` for explicit specification, decision, contract, test and evidence links with source hashes and unresolved-link diagnostics.
+
+- Add `docs:architecture` declaration and namespace dependency graphs, coupling, strongly connected components, bounded instability/abstractness metrics and opt-in namespace boundary rules.
+
+- Host-only `docs:discover` and `docs:verify` commands for deterministic documentation source inventories and minimum structural checks, with SHA-256 content hashes. These commands do not certify documentation accuracy or execute examples.
+- Add independent `docs:lint` and `docs:provenance` gates for bounded Markdown checks and Git blob identity verification.
+- Add `docs:extract` and `docs:examples` for named PHP declaration and example inventories, with source locations and hashes. Example parsing does not execute code.
+- Extend `docs:extract` schema to 1.1 with directly declared methods, visibility, raw signatures, attributes, PHPDoc and explicit internal markers.
+- Extend `docs:extract` schema to 1.2 with structured parameter metadata, promotion modifiers, raw declared types and unevaluated defaults.
+- Extend `docs:extract` schema to 1.3 with directly declared properties, constants, enum cases and raw PHP 8.4 property hook blocks.
+- Extend `docs:extract` schema to 1.4 with direct inheritance, interface relationships, trait-use groups and enum backing types.
+- Extend `docs:extract` schema to 1.5 with namespace-aware direct relationship names, preserving original lexical names.
+- Extend `docs:extract` schema to 1.6 with native member type resolution, ordered type atoms and explicit contextual resolution boundaries.
+- Extend `docs:extract` schema to 1.7 with scoped transitive type hierarchies and diagnostic handling of cycles, ambiguity and external targets.
+- Extend `docs:extract` schema to 1.8 with conservative inherited and unadapted trait method selection, source provenance and explicit composition diagnostics.
+- Extend `docs:extract` schema to 1.9 with bounded trait precedence, aliases, visibility changes and original method identity.
+- Extend `docs:extract` schema to 1.10 with final trait flags, final override diagnostics, bounded property/constant selection and direct API candidate PHPDoc-presence counts.
+- Extend `docs:extract` schema to 1.11 with property hook headers, PHPDoc tag inventories and bounded visibility/static override diagnostics.
+- Add opt-in `docs:coverage` and `docs:examples:verify` gates with configurable thresholds and fragment policy.
+- Add bounded Markdown anchor checks and unified opt-in documentation quality policy.
+
 ---
 
 ## [1.3.1] — 2026-12-01
@@ -220,3 +255,4 @@ First tagged release of the CLI toolchain. It combines the initial feature set (
 [1.1.2]: https://github.com/KaririCode-PHP/devkit/compare/v1.0.1...v1.1.2
 [1.0.1]: https://github.com/KaririCode-PHP/devkit/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/KaririCode-PHP/devkit/releases/tag/v1.0.0
+
