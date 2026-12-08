@@ -1,6 +1,6 @@
 {
     "name": "kariricode/devkit",
-    "description": "Zero-config PHP quality toolchain and container runtime for KaririCode Framework. One global `kcode` CLI provisions PHPUnit, PHPStan, PHP-CS-Fixer, Rector and Psalm into .kcode/ on demand and runs them on the host or in a generated PHP container — no require-dev entries, no per-component Docker files.",
+    "description": "Framework-independent PHP quality toolchain and container runtime for Composer projects. One global `kcode` CLI provisions PHPUnit, PHPStan, PHP-CS-Fixer, Rector and Psalm into .kcode/ on demand and runs them on the host or in a generated PHP container — no require-dev entries, no per-component Docker files.",
     "type": "library",
     "license": "MIT",
     "keywords": [

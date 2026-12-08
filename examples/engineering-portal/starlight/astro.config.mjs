@@ -10,7 +10,7 @@ export default defineConfig({
   markdown: { remarkPlugins: [[safeMarkdown, { contexts }]] },
   integrations: [
     starlight({
-      title: 'KaririCode Engineering Portal',
+      title: 'Engineering Knowledge Portal',
       description: 'Trust, where skill meets purpose. Source-driven engineering documentation.',
       customCss: ['./src/styles/portal.css'],
       sidebar: [{ label: 'Components', autogenerate: { directory: 'components' } }],

@@ -262,8 +262,7 @@ final class Devkit
     /**
      * Prepare everything a tool command needs, then return.
      *
-     * Inside a KaririCode component (or any project that already has
-     * `.kcode/`), this provisions the toolchain on demand:
+     * Inside an adopted PHP project, this provisions the toolchain on demand:
      *
      *   1. regenerate `.kcode/` configs when composer.json, devkit.php or the
      *      devkit version changed (or a generated file is missing);
@@ -289,7 +288,7 @@ final class Devkit
 
         if (! $this->shouldProvision($context)) {
             if (! is_dir($context->devkitDir) && ! $this->executor()->isContainerized()) {
-                $notify('No .kcode/ found — run "kcode init" (or commit a devkit.php to enable auto-provisioning).');
+                $notify('No .kcode/ found — run "kcode init" (or commit devkit.php or devkit.lock to enable auto-provisioning).');
             }
 
             return $this->prepareContainer();
@@ -462,7 +461,7 @@ final class Devkit
         return 0;
     }
 
-    /** KaririCode components and projects that already use .kcode/ are provisioned automatically. */
+    /** Adopted projects are provisioned automatically, regardless of vendor. */
     private function shouldProvision(ProjectContext $context): bool
     {
         $optOut = strtolower((string) getenv(self::NO_PROVISION_VARIABLE));
@@ -471,7 +470,7 @@ final class Devkit
             return false;
         }
 
-        return $context->kaririCodeComponent || is_dir($context->devkitDir);
+        return $context->autoProvision ?? ($context->kaririCodeComponent || is_dir($context->devkitDir));
     }
 
     private function hasMissingConfig(ProjectContext $context): bool

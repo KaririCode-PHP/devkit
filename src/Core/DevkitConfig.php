@@ -23,7 +23,9 @@ use KaririCode\Devkit\Exception\ConfigurationException;
  *
  * ```php
  * <?php return [
- *     'project_name'     => 'kariricode/parser',
+ *     'quality_profile'  => 'generic',          // generic or kariricode
+ *     'auto_provision'   => true,               // explicit adoption or opt-out
+ *     'project_name'     => 'example/library',
  *     'namespace'        => 'KaririCode\\Parser',
  *     'php_version'      => '8.4',
  *     'phpstan_level'    => 9,                // 0–9
@@ -33,8 +35,8 @@ use KaririCode\Devkit\Exception\ConfigurationException;
  *     'exclude_dirs'     => ['src/Contract'], // excluded from analysis
  *     'test_suites'      => ['Unit' => 'tests/Unit', 'Integration' => 'tests/Integration'],
  *     'coverage_exclude'  => ['src/Exception'],
- *     'cs_fixer_rules'   => [],               // MERGED with KaririCode defaults
- *     'rector_sets'      => [],               // REPLACES KaririCode defaults
+ *     'cs_fixer_rules'   => [],               // MERGED with selected profile defaults
+ *     'rector_sets'      => [],               // REPLACES selected profile defaults
  *     'tools'            => [                 // version constraints (optional)
  *         'phpunit'       => '^11.0',
  *         'phpstan'       => '^2.0',

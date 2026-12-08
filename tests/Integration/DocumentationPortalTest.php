@@ -29,7 +29,7 @@ final class DocumentationPortalTest extends KcodeTestCase
         $this->assertFalse($report['publicationRequired']);
         $this->assertTrue($report['passed']);
         $this->assertCount(1, $report['components']);
-        $this->assertStringStartsWith('/components/kariricode/demo/snapshot-', $report['components'][0]['route']);
+        $this->assertStringStartsWith('/components/example/library/snapshot-', $report['components'][0]['route']);
         $this->assertSame(array_column($report['routes'], 'path'), array_column($report['search'], 'path'));
         $kinds = array_column($report['routes'], 'kind');
         $this->assertContains('api-explicit-api', $kinds);
@@ -69,11 +69,12 @@ final class DocumentationPortalTest extends KcodeTestCase
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
         $this->assertTrue($report['publicationRequired']);
-        $this->assertSame('/components/kariricode/demo/v1.2.3/', $report['components'][0]['route']);
+        $this->assertSame('/components/example/library/v1.2.3/', $report['components'][0]['route']);
     }
 
     private function fixture(): void
     {
+        $this->writeComposerJson(['name' => 'example/library', 'require' => ['php' => '^8.4']]);
         mkdir($this->projectRoot . '/docs/spec', 0o700, true);
         mkdir($this->projectRoot . '/docs/quality', 0o700);
         file_put_contents($this->projectRoot . '/README.md', "# Demo\n");

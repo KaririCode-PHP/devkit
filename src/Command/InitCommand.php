@@ -136,22 +136,26 @@ final class InitCommand extends AbstractCommand
              *
              * This file customizes the devkit behavior for this project.
              * Only uncomment the keys you need to change — unset keys use
-             * auto-detected values from composer.json + KaririCode defaults.
+             * auto-detected values from composer.json + selected profile defaults.
              *
              * Merge semantics:
-             *   - cs_fixer_rules → MERGED with KaririCode defaults (your rules win on conflict)
-             *   - rector_sets    → REPLACES KaririCode defaults entirely
+             *   - cs_fixer_rules → MERGED with selected profile defaults (your rules win on conflict)
+             *   - rector_sets    → REPLACES selected profile defaults entirely
              *   - All others     → REPLACES the auto-detected value
              *
              * After editing, run: kcode init
              *
-             * @see https://github.com/kariricode/devkit
+             * @see https://github.com/KaririCode-PHP/devkit
              */
 
             return [
+                // ── Adoption and policy ──────────────────────────────────
+                // 'quality_profile' => 'generic', // or 'kariricode'; legacy default preserved
+                // 'auto_provision'  => true,      // false disables on-demand installation
+
                 // ── Project Identity ──────────────────────────────────────
-                // 'project_name'  => 'kariricode/my-component',
-                // 'namespace'     => 'KaririCode\\MyComponent',
+                // 'project_name'  => 'example/library',
+                // 'namespace'     => 'Example\\Library',
 
                 // ── PHP Version ───────────────────────────────────────────
                 // 'php_version'   => '8.4',
@@ -174,13 +178,13 @@ final class InitCommand extends AbstractCommand
                 // ── Coverage ──────────────────────────────────────────────
                 // 'coverage_exclude' => ['src/Exception'],
 
-                // ── Code Style (MERGED with KaririCode defaults) ──────────
+                // ── Code Style (MERGED with selected profile defaults) ──────────
                 // 'cs_fixer_rules' => [
                 //     'concat_space' => ['spacing' => 'one'],
                 //     'yoda_style'   => false,
                 // ],
 
-                // ── Rector (REPLACES KaririCode defaults) ─────────────────
+                // ── Rector (REPLACES selected profile defaults) ─────────────────
                 // 'rector_sets' => [
                 //     'LevelSetList::UP_TO_PHP_84',
                 //     'SetList::CODE_QUALITY',

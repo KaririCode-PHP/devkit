@@ -8,6 +8,7 @@ use FilesystemIterator;
 use KaririCode\Devkit\Core\DevkitConfig;
 use KaririCode\Devkit\Core\ProjectContext;
 use KaririCode\Devkit\Core\ProjectDetector;
+use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\ValueObject\DockerSettings;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -157,6 +158,78 @@ final class ProjectDetectorTest extends TestCase
         file_put_contents($this->tmpDir . '/devkit.php', '<?php return [];');
 
         $this->assertTrue($this->detector->detect($this->tmpDir)->kaririCodeComponent);
+    }
+
+    #[Test]
+    public function genericProfileIncludesContractsAndDoesNotForcePhp84Migration(): void
+    {
+        $this->writeComposer(['name' => 'acme/library', 'require' => ['php' => '^8.3']]);
+        file_put_contents($this->tmpDir . '/devkit.php', '<?php return [];');
+        $context = $this->detector->detect($this->tmpDir);
+
+        $this->assertSame('generic', $context->qualityProfile);
+        $this->assertTrue($context->autoProvision);
+        $this->assertSame([], $context->excludeDirs);
+        $this->assertSame(['@PSR12' => true], $context->csFixerRules);
+        $this->assertSame(['SetList::CODE_QUALITY'], $context->rectorSets);
+    }
+
+    #[Test]
+    public function explicitPolicyIsIndependentOfComposerVendor(): void
+    {
+        file_put_contents($this->tmpDir . '/devkit.php', "<?php return ['quality_profile' => 'generic', 'auto_provision' => false];");
+        $this->writeComposer(['name' => 'kariricode/example']);
+        $first = $this->detector->detect($this->tmpDir);
+        $this->writeComposer(['name' => 'acme/example']);
+        $second = $this->detector->detect($this->tmpDir);
+
+        $this->assertSame($first->csFixerRules, $second->csFixerRules);
+        $this->assertSame($first->rectorSets, $second->rectorSets);
+        $this->assertSame($first->excludeDirs, $second->excludeDirs);
+        $this->assertFalse($first->autoProvision);
+        $this->assertFalse($second->autoProvision);
+    }
+
+    #[Test]
+    public function externalProjectCanSelectHistoricalProfile(): void
+    {
+        $this->writeComposer(['name' => 'acme/library']);
+        file_put_contents($this->tmpDir . '/devkit.php', "<?php return ['quality_profile' => 'kariricode', 'exclude_dirs' => []];");
+        $context = $this->detector->detect($this->tmpDir);
+
+        $this->assertSame('kariricode', $context->qualityProfile);
+        $this->assertTrue($context->csFixerRules['@PHP84Migration']);
+        $this->assertSame([], $context->excludeDirs);
+        $this->assertContains('LevelSetList::UP_TO_PHP_84', $context->rectorSets);
+    }
+
+    #[Test]
+    public function committedLockAdoptsAnExternalProjectWithoutConfig(): void
+    {
+        $this->writeComposer(['name' => 'acme/library']);
+        file_put_contents($this->tmpDir . '/devkit.lock', '{}');
+
+        $this->assertTrue($this->detector->detect($this->tmpDir)->autoProvision);
+    }
+
+    #[Test]
+    public function legacyDefaultsRemainCompatible(): void
+    {
+        $this->writeComposer(['name' => 'kariricode/validator']);
+        $context = $this->detector->detect($this->tmpDir);
+
+        $this->assertTrue($context->autoProvision);
+        $this->assertSame('kariricode', $context->qualityProfile);
+        $this->assertSame(['src/Contract'], $context->excludeDirs);
+    }
+
+    #[Test]
+    public function invalidProfileIsRejected(): void
+    {
+        $this->writeComposer(['name' => 'acme/library']);
+        file_put_contents($this->tmpDir . '/devkit.php', "<?php return ['quality_profile' => 'unknown'];");
+        $this->expectException(ConfigurationException::class);
+        $this->detector->detect($this->tmpDir);
     }
 
     #[Test]

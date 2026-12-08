@@ -43,6 +43,8 @@ The project name, first PSR-4 namespace, existing source/test directories, first
 
 | Key | Type | Default | Merge strategy |
 |---|---|---|---|
+| `quality_profile` | `string` | `generic`; legacy `kariricode/*` retains `kariricode` | Replace |
+| `auto_provision` | `bool` | Adoption markers or legacy compatibility | Replace; environment opt-out wins |
 | `project_name` | `string` | From `composer.json` | Replace |
 | `namespace` | `string` | From PSR-4 autoload | Replace |
 | `php_version` | `string` | From `require.php` | Replace |
@@ -50,11 +52,11 @@ The project name, first PSR-4 namespace, existing source/test directories, first
 | `psalm_level` | `int` | `3` | Replace |
 | `source_dirs` | `list<string>` | From PSR-4 autoload | Replace |
 | `test_dirs` | `list<string>` | From PSR-4 autoload-dev | Replace |
-| `exclude_dirs` | `list<string>` | `['src/Contract']` | Replace |
+| `exclude_dirs` | `list<string>` | `[]` generic; `['src/Contract']` KaririCode profile | Replace |
 | `test_suites` | `array<string, string>` | Auto-detected | Replace |
 | `coverage_exclude` | `list<string>` | `[]` | Replace |
-| `cs_fixer_rules` | `array<string, mixed>` | KaririCode standard | **Merge** (your rules win) |
-| `rector_sets` | `list<string>` | KaririCode standard | Replace |
+| `cs_fixer_rules` | `array<string, mixed>` | Selected quality profile | **Merge** (your rules win) |
+| `rector_sets` | `list<string>` | Selected quality profile | Replace |
 | `tools` | `array<string, string>` | PHPUnit, PHPStan, PHP-CS-Fixer, Rector, Psalm | **Merge** (short names or package names) |
 | `root_configs` | `bool` | `false` | Replace — `true` makes committed root tool configs win |
 | `docker.enabled` | `bool` | `false` | Replace |
@@ -90,3 +92,7 @@ The project name, first PSR-4 namespace, existing source/test directories, first
 ## Safe dependency updates
 
 Use kcode init --lock and commit devkit.lock. Pinning the launcher does not pin the resolved tools. For deliberate upgrades, review constraints, back up the old lock, remove or regenerate it only as part of the reviewed update, resolve, run kcode init --lock and inspect the diff. Never discard a lock just to make CI pass. Also pin the project dependency graph, launcher digest and execution environment. See [CI](CI.md) and [Docker](DOCKER.md).
+
+## Independent quality profiles (Unreleased)
+
+The generic profile uses PSR-12, no default analysis exclusions, and Rector CODE_QUALITY without automatic PHP 8.4 migration. The optional `kariricode` profile preserves historical rules. Explicit `quality_profile` and `auto_provision` apply equally to every Composer vendor. Existing KaririCode packages keep legacy defaults until explicitly configured. A committed `devkit.lock` is an adoption marker; it does not select a quality profile. Explicit `auto_provision => false` disables on-demand provisioning even if `.kcode/` exists; explicit `kcode init` remains available. `KCODE_NO_PROVISION=1` overrides all adoption settings. Review generated configs before use; generic defaults changed from previous versions, and consumers can explicitly select the historical profile to preserve them.

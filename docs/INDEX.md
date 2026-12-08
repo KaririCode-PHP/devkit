@@ -1,6 +1,6 @@
 # KaririCode Devkit — Documentation Index
 
-Documentation for the **kariricode/devkit** package — the unified quality toolchain for the KaririCode Framework ecosystem.
+Documentation for the **kariricode/devkit** package — the framework-independent PHP engineering toolchain.
 
 ---
 
@@ -21,6 +21,8 @@ See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, eviden
 | [ADR-007](adr/ADR-007-container-runtime.md) | Container Runtime Generated into `.kcode/docker/` | Accepted |
 | [ADR-008](adr/ADR-008-on-demand-provisioning.md) | On-Demand Toolchain Provisioning for a Global `kcode` | Accepted |
 | [ADR-009](adr/ADR-009-root-config-precedence.md) | Root-Level Tool Configs Take Precedence (opt-in since 1.2.1) | Accepted, amended |
+
+| [ADR-010](adr/ADR-010-consumer-independence.md) | Framework-independent adoption and quality profiles | Proposed |
 
 ## Specifications
 

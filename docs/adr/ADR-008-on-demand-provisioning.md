@@ -69,3 +69,7 @@ Any Composer package can join the toolchain through `devkit.php` → `tools` (fo
 - ADR-004: Three-Tier Binary Resolution Strategy
 - ADR-005: Centralized `.kcode/` Directory Convention
 - KaririCode Spec V4.3.3 §32 (supply chain) — `devkit.lock` is the reproducibility mechanism for the toolchain
+
+## Amendment (Unreleased)
+
+ADR-010 introduces neutral adoption, explicit opt-out and independently selectable quality profiles while preserving the historical vendor-prefix behavior temporarily for existing projects. `devkit.lock` is also an adoption marker. New consumers should configure adoption and profiles explicitly.

@@ -60,7 +60,7 @@ sequenceDiagram
     D-->>U: report and exit
 ```
 
-Nearest ancestor composer.json establishes the root. KaririCode packages, projects with devkit.php, or an existing .kcode are eligible for automatic provisioning. Initialize a generic project explicitly first. A provision lock serializes preparation; relevant input changes invalidate generated state.
+Nearest ancestor composer.json establishes the root. Any project with devkit.php, devkit.lock or an existing .kcode is eligible for automatic provisioning; explicit auto_provision overrides eligibility and the environment opt-out wins. Legacy KaririCode package behavior remains only for compatibility. Quality profiles are selected independently of adoption. See ADR-010. A provision lock serializes preparation; relevant input changes invalidate generated state.
 
 ## Resolution
 

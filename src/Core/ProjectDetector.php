@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Core;
 use const DIRECTORY_SEPARATOR;
 use const JSON_THROW_ON_ERROR;
 
+use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\ValueObject\DockerSettings;
 
@@ -70,6 +71,23 @@ final class ProjectDetector
 
         $phpVersion = $config->get('php_version', $this->detectPhpVersion($composer));
 
+        // Legacy prefix detection is only a compatibility bridge.
+        $legacyComponent = str_starts_with(strtolower($projectName), self::LEGACY_VENDOR);
+        $profile = $config->get('quality_profile', $legacyComponent ? 'kariricode' : 'generic');
+
+        if (! \in_array($profile, ['generic', 'kariricode'], true)) {
+            throw ConfigurationException::invalidOverride('quality_profile', 'Expected generic or kariricode.');
+        }
+
+        $legacyProfile = 'kariricode' === $profile;
+        $autoProvision = $config->get(
+            'auto_provision',
+            $config->exists
+                || is_file($workingDirectory . DIRECTORY_SEPARATOR . ToolchainState::LOCK_FILE)
+                || is_dir($workingDirectory . DIRECTORY_SEPARATOR . '.kcode')
+                || $legacyComponent,
+        );
+
         return new ProjectContext(
             projectRoot: $workingDirectory,
             projectName: $config->get('project_name', $projectName),
@@ -79,15 +97,17 @@ final class ProjectDetector
             psalmLevel: $config->get('psalm_level', 3),
             sourceDirs: $sourceDirs,
             testDirs: $testDirs,
-            excludeDirs: $config->get('exclude_dirs', ['src/Contract']),
+            excludeDirs: $config->get('exclude_dirs', $legacyProfile ? ['src/Contract'] : []),
             testSuites: $config->get('test_suites', $this->detectTestSuites($workingDirectory, $testDirs)),
             coverageExclude: $config->get('coverage_exclude', []),
-            csFixerRules: array_merge(self::DEFAULT_CS_RULES, $config->get('cs_fixer_rules', [])),
-            rectorSets: $config->get('rector_sets', self::DEFAULT_RECTOR_SETS),
+            csFixerRules: array_merge($legacyProfile ? self::DEFAULT_CS_RULES : ['@PSR12' => true], $config->get('cs_fixer_rules', [])),
+            rectorSets: $config->get('rector_sets', $legacyProfile ? self::DEFAULT_RECTOR_SETS : ['SetList::CODE_QUALITY']),
             toolVersions: $config->toolVersions(),
-            kaririCodeComponent: $config->exists || str_starts_with(strtolower($projectName), self::KARIRICODE_VENDOR),
+            kaririCodeComponent: $config->exists || $legacyComponent,
             docker: DockerSettings::fromArray($config->get('docker', []), $phpVersion),
             rootConfigs: $config->get('root_configs', false),
+            autoProvision: $autoProvision,
+            qualityProfile: $profile,
         );
     }
 
@@ -180,7 +200,7 @@ final class ProjectDetector
 
     // ── KaririCode Defaults ───────────────────────────────────────
 
-    private const string KARIRICODE_VENDOR = 'kariricode/';
+    private const string LEGACY_VENDOR = 'kariricode/';
 
     private const array DEFAULT_CS_RULES = [
         '@PSR12' => true,

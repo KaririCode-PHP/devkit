@@ -22,6 +22,7 @@ final class DocumentationKnowledgeTest extends KcodeTestCase
     #[Test]
     public function verifiesAndFederatesExportsWithoutGuessingOwnership(): void
     {
+        $this->writeComposerJson(['name' => 'acme/service', 'require' => ['php' => '^8.4']]);
         file_put_contents($this->projectRoot . '/README.md', "# Demo\n");
         file_put_contents($this->projectRoot . '/LICENSE', 'MIT');
         file_put_contents($this->projectRoot . '/src/Service.php', '<?php namespace Demo; class Service { public \Vendor\Contract $contract; }');
@@ -31,7 +32,7 @@ final class DocumentationKnowledgeTest extends KcodeTestCase
         $this->assertSame(0, $this->kcode(['docs:export:verify', 'first.json'])['exitCode']);
         $this->assertSame(1, $this->kcode(['docs:export:verify', '--publication', 'first.json'])['exitCode']);
 
-        $this->writeComposerJson(['name' => 'kariricode/contract', 'require' => ['php' => '^8.4']]);
+        $this->writeComposerJson(['name' => 'vendor/contract', 'require' => ['php' => '^8.4']]);
         file_put_contents($this->projectRoot . '/src/Service.php', '<?php namespace Vendor; interface Contract {}');
         $second = $this->kcode(['docs:export']);
         $this->assertSame(0, $second['exitCode'], $second['stdout'] . $second['stderr']);
@@ -41,10 +42,10 @@ final class DocumentationKnowledgeTest extends KcodeTestCase
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
         $this->assertCount(2, $report['components']);
         $this->assertSame('1.1', $report['schemaVersion']);
-        $this->assertSame([['from' => 'kariricode/demo', 'to' => 'kariricode/contract', 'references' => 1]], $report['componentGraph']['edges']);
+        $this->assertSame([['from' => 'acme/service', 'to' => 'vendor/contract', 'references' => 1]], $report['componentGraph']['edges']);
         $this->assertSame([], $report['componentGraph']['cycles']);
         $this->assertSame('cross-component', $report['dependencies'][0]['status']);
-        $this->assertSame('kariricode/contract', $report['dependencies'][0]['target']['package']);
+        $this->assertSame('vendor/contract', $report['dependencies'][0]['target']['package']);
         $this->assertSame(1, $this->kcode(['docs:federate', 'first.json', 'first.json'])['exitCode']);
         $tampered = json_decode($first['stdout'], true, 512, JSON_THROW_ON_ERROR);
         $tampered['sections']['declarations']['symbols'][0]['name'] = 'Tampered';

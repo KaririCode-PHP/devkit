@@ -63,3 +63,7 @@ kcode migrate --keep-configs    # Keep root tool configs (Spec V4.3.3 §31)
 Do not remove application sidecars, fixtures or test-support libraries without checking consumers. --keep-configs keeps supported root tool configs, not every obsolete file. Reconcile composer.lock with a deliberate update, avoiding unrelated changes. Review scripts and autoloading.
 
 For the unreleased shared quality tools, follow [migration sequencing](quality/shared-quality-migration.md): replace working scripts only after a verified release and parity checks.
+
+## Independent adoption (Unreleased)
+
+Symfony, Laravel and other Composer projects use the same adoption mechanism. Review framework-specific test bootstraps, extensions, dependencies and root configs before replacing existing tools. Choose `quality_profile => 'generic'` for neutral defaults or `quality_profile => 'kariricode'` for the historical policy, and explicitly set `auto_provision` where needed. A committed `devkit.lock` enables provisioning on a fresh checkout. Do not assume that an application can drop its QA dependencies without compatibility tests.

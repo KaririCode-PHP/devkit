@@ -27,12 +27,14 @@ final readonly class ProjectContext
      * @param list<string>          $excludeDirs         Relative to project root
      * @param array<string, string> $testSuites          Suite name → relative dir
      * @param list<string>          $coverageExclude     Relative to project root
-     * @param array<string, mixed>  $csFixerRules        Merged with KaririCode defaults
+     * @param array<string, mixed>  $csFixerRules        Merged with selected profile defaults
      * @param list<string>          $rectorSets
      * @param array<string, string> $toolVersions        Tool name → version constraint
-     * @param bool                  $kaririCodeComponent `kariricode/*` package or project with devkit.php
+     * @param bool                  $kaririCodeComponent Legacy compatibility flag; prefer autoProvision
      * @param DockerSettings        $docker              Container runtime settings (`kcode up`, `--docker`)
      * @param bool                  $rootConfigs         Use committed root tool configs instead of the generated ones (since 1.2.1)
+     * @param ?bool                 $autoProvision      Resolved adoption policy; null preserves legacy callers
+     * @param string                $qualityProfile     Selected quality profile
      */
     public function __construct(
         public string $projectRoot,
@@ -52,6 +54,8 @@ final readonly class ProjectContext
         public bool $kaririCodeComponent = false,
         public DockerSettings $docker = new DockerSettings(),
         public bool $rootConfigs = false,
+        public ?bool $autoProvision = null,
+        public string $qualityProfile = 'kariricode',
     ) {
         $this->devkitDir = $projectRoot . DIRECTORY_SEPARATOR . '.kcode';
         $this->buildDir = $this->devkitDir . DIRECTORY_SEPARATOR . 'build';
