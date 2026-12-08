@@ -33,9 +33,26 @@ jobs:
         run: |
           php tests/security-regression.php
           php tests/security-orchestrator.php
+          php tests/security-composer.php
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins
+
+      - name: Composer provider real-tool smoke
+        run: |
+          composer_path="$(realpath "$(command -v composer)")"
+          composer_version="$(composer --version --no-ansi 2>/dev/null | awk 'NR == 1 {print $3}')"
+          composer_digest="$(sha256sum "$composer_path" | cut -d' ' -f1)"
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          mkdir "$fixture/home" "$fixture/project"
+          cp composer.lock "$fixture/project/"
+          php -r '$j=json_decode(file_get_contents("composer.json"),true,512,JSON_THROW_ON_ERROR); $j["version"]="1.0.0"; file_put_contents($argv[1],json_encode($j,JSON_THROW_ON_ERROR));' "$fixture/project/composer.json"
+          launcher="$PWD/bin/kcode"
+          revision="$(git rev-parse HEAD)"
+          source="$(sha256sum "$fixture/project/composer.lock" | cut -d' ' -f1)"
+          cd "$fixture/project"
+          php "$launcher" --no-docker security:sca "$composer_path" "$composer_version" "$composer_digest" "$fixture/home" "$revision" "$source" dirty
 
       - name: Initialize devkit
         run: php bin/kcode init
@@ -79,6 +96,7 @@ jobs:
         run: |
           php build/kcode.phar --version
           php build/kcode.phar --help
+          php build/kcode.phar --no-docker security:sca --help
           php build/kcode.phar --untrusted security:doctor
           set +e
           php build/kcode.phar --untrusted --version

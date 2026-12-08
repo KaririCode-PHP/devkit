@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Security
 
+- Add P1.1 Composer lock audit adapter through the pinned security orchestrator and explicit trusted-host `security:sca` CLI. Preserve legacy audit; normalize advisory/abandoned metadata and fail closed on incomplete or unsupported reports.
+
 - Retain the essential trusted-host security foundation and add cooperative direct-child cancellation with four integration checks. Exclude unmerged experimental crypto, Git reconstruction, tool-store and cgroup infrastructure; prioritize real scanner adapters. No new dependencies or workflows.
 
 - Integrate the draft trusted-host security orchestrator and digest-anchored owner document loader. Add dependency-free orchestration regression and address CI-reported type and style diagnostics. No real scanner or untrusted execution support yet.

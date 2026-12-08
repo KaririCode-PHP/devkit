@@ -105,3 +105,7 @@ Both run on the host and do not modify the existing quality pipeline.
 - `kcode docs:portal [--preview] FILE...`: deterministic version-scoped portal route and search catalog from admitted knowledge artifacts. Default requires release admission.
 
 - `kcode docs:portal:content [--preview] FILE`: verify the local source inventory and hydrate portal page payloads; JSON, host.
+
+## P1.1 — Pinned Composer audit (unreleased)
+
+`kcode --no-docker security:sca <composer-path> <version> <sha256> <composer-home> <revision> <source-sha256> <clean|dirty>` runs Composer audit on the project's lock file via the trusted-host security orchestrator. Supply the canonical path to an independently approved executable, its version and independently trusted SHA-256, a dedicated protected Composer home without global config/auth/manifest, and independently measured revision/source context. The source identity is caller supplied, not measured by DevKit. The caller is responsible for trusted project/repository configuration and runtime; network advisory access is needed. Custom Composer audit/policy configuration, Docker and credentialed private repositories are not supported by this initial command. A Composer warning on stderr or unsupported/suppressed policy report fails closed; no raw diagnostics exported. Output is canonical evidence JSON. Exit 0 clean, 1 blocking findings (including abandoned packages), 2 incomplete/invalid. Legacy `kcode security` is unchanged. See the [P1.1 contract](security/COMPOSER-PROVIDER.md).

@@ -82,3 +82,5 @@ Exit: one practical unified workflow, two reusable profiles, one evidence/export
 The required items above (including any explicit applicability/no-go conditions) are the only phase exit criteria. Record exact commit, tests actually executed, current limitations and whether an optional capability was deferred. The existing PHPUnit, PHPStan, Psalm, style, PHAR, dependency and security gates stay active. Never call untested infrastructure supported or a passing scan proof of security. Scope changes require explicit maintainer approval and a roadmap edit before implementation. No release is implied by a green PR.
 
 Next: P1.1 only. See [P0 closure](P0-CLOSURE.md), [architecture](SECURITY-ARCHITECTURE.md) and [regression](SECURITY-REGRESSION.md).
+
+P1.1 implementation candidate: [Composer Security Provider](COMPOSER-PROVIDER.md). Do not mark the checkbox complete until real-tool and exact-revision CI evidence passes.
