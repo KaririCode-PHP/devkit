@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Security
 
+- Add fail-closed policy evaluation over normalized reports, required providers, declared pins, scope consistency and an explicit severity threshold. Unknown severity and incomplete reports block. No scanner or CLI integration, trusted loading or exceptions yet.
+
 - Add immutable normalized security finding metadata, structural JSON Schema, deterministic provider-scoped fingerprints and exact-record normalization; preserve conflicting observations and keep policy decisions separate. Provider adapters and evidence integration remain pending.
 
 - Add strict immutable declarative security configuration and JSON Schema for caller-trusted provider pins and execution budgets. Reject duplicate keys and unknown fields; no automatic loading, merging or CLI integration.

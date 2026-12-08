@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Security;
+
+use InvalidArgumentException;
+
+final readonly class SecurityPolicy
+{
+    private const array RANK = ['info' => 0, 'low' => 1, 'medium' => 2, 'high' => 3, 'critical' => 4];
+
+    private function __construct(public string $minimumBlockingSeverity)
+    {
+    }
+
+    /** @param array<string, mixed> $input Already decoded owner-controlled data */
+    public static function fromArray(array $input): self
+    {
+        ksort($input, SORT_STRING);
+        if (['minimum_blocking_severity', 'schema_version'] !== array_keys($input)
+            || '1.0' !== $input['schema_version']
+            || ! \is_string($input['minimum_blocking_severity'])
+            || ! isset(self::RANK[$input['minimum_blocking_severity']])) {
+            throw new InvalidArgumentException('Invalid security policy.');
+        }
+
+        return new self($input['minimum_blocking_severity']);
+    }
+
+    public function blocks(string $severity): bool
+    {
+        return ! isset(self::RANK[$severity]) || self::RANK[$severity] >= self::RANK[$this->minimumBlockingSeverity];
+    }
+}

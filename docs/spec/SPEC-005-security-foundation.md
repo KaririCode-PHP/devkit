@@ -1,6 +1,6 @@
 # SPEC-005: Security foundation
 
-Version: draft 0.6. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
+Version: draft 0.7. F-01 through F-04 are addressed by the initial code slice; F-05 has an explicit CLI refusal candidate, not a general sandbox. Acceptance requires executed tests.
 
 | ID | Requirement | Acceptance |
 |---|---|---|
@@ -17,7 +17,7 @@ Version: draft 0.6. F-01 through F-04 are addressed by the initial code slice; F
 | F-11 | Preserve legacy host/Docker behavior for trusted projects. | Integration and PHAR regression |
 | F-12 | Evidence is revision-bound, redacted and tamper-evident. | Changed revision, secret, digest mismatch tests |
 
-Initial scope: existing scanner remains heuristic, size-limited, working-tree-only; skipped binary, large, symlink and excluded files are not certified. Existing audit remains governed by Composer policy. The opt-in startup refusal gate is implemented as a candidate; safe declarative inspection, providers, SARIF and policy engine remain unimplemented. No security certification or untrusted-execution guarantee.
+Initial scope: existing scanner remains heuristic, size-limited, working-tree-only; skipped binary, large, symlink and excluded files are not certified. Existing audit remains governed by Composer policy. The opt-in startup refusal gate is implemented as a candidate; safe declarative inspection, providers, SARIF and CLI policy integration remain unimplemented. No security certification or untrusted-execution guarantee.
 
 Validation: PHP 8.4+, syntax lint, PHPUnit targeted integration and full suite, PHPStan/Psalm, style checks, PHAR build and self-test. Record tool versions, command output and revision; if unavailable, state that evidence is pending.
 
@@ -40,3 +40,7 @@ Strict JSON parser and interchange schema are introduced for caller-trusted prov
 ## F-10 normalized finding candidate
 
 SecurityFinding and FindingSet implement immutable metadata, deterministic identity and conservative record normalization. Provider adapters, run context, evidence contracts, semantic classification and policy evaluation remain open. See [SPEC-009](SPEC-009-security-finding.md).
+
+## F-06 policy evaluation candidate
+
+A pure policy evaluator now blocks missing required reports, non-complete status, unknown severity and mismatched scope or declared pin. Trusted adapter mapping and evidence-bound scope, exceptions and CLI integration remain open. See [SPEC-010](SPEC-010-security-policy-engine.md).

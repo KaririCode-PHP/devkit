@@ -35,3 +35,7 @@ SecurityConfiguration parses caller-supplied JSON bytes into immutable provider 
 ## Normalized finding candidate
 
 SecurityFinding separates provider metadata and classification from operational results and policy decisions; FindingSet removes identical canonical records only. No cross-provider correlation or proof of provenance. See [ADR-016](../adr/ADR-016-normalized-security-findings.md).
+
+## Policy evaluation candidate
+
+SecurityPolicyEngine consumes trusted adapter reports and owner configuration, evaluates completeness, declared pin and scope consistency and a severity threshold. Sorted reasons are distinct from execution outcomes. No CLI integration or evidence authentication is claimed. See [ADR-017](../adr/ADR-017-fail-closed-security-policy.md).
