@@ -1,0 +1,672 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DevKit release admission",
+  "description": "Report of kcode security:release. A control that is passed or reported carries no remediation; any other control carries one.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "result",
+    "artifact",
+    "expected",
+    "controls",
+    "provenance",
+    "evidence",
+    "inventory"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "result": {
+      "enum": [
+        "admitted",
+        "rejected",
+        "incomplete"
+      ]
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "sha256",
+        "bytes"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,254}$",
+          "maxLength": 255
+        },
+        "sha256": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sha256"
+            }
+          ]
+        },
+        "bytes": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/count"
+            }
+          ]
+        }
+      }
+    },
+    "expected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "revision",
+        "ref",
+        "workflow"
+      ],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/[A-Za-z0-9._-]{1,100}$",
+          "maxLength": 140
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "ref": {
+          "type": "string",
+          "pattern": "^refs/(?:heads|tags|pull)/[A-Za-z0-9._/+-]{1,200}$",
+          "maxLength": 211
+        },
+        "workflow": {
+          "type": "string",
+          "pattern": "^\\.github/workflows/[A-Za-z0-9._-]{1,100}\\.ya?ml$",
+          "maxLength": 123
+        }
+      }
+    },
+    "controls": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "prefixItems": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "status",
+            "reason",
+            "remediation"
+          ],
+          "properties": {
+            "id": {
+              "const": "artifact-integrity"
+            },
+            "status": {
+              "enum": [
+                "passed",
+                "failed",
+                "incomplete"
+              ]
+            },
+            "reason": {
+              "enum": [
+                "sha256-match",
+                "sha256-mismatch",
+                "artifact-unreadable",
+                "checksum-not-admitted"
+              ]
+            },
+            "remediation": {
+              "$ref": "#/$defs/remediation"
+            }
+          },
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "passed",
+                  "reported"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "remediation": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "remediation": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "status",
+            "reason",
+            "remediation"
+          ],
+          "properties": {
+            "id": {
+              "const": "provenance"
+            },
+            "status": {
+              "enum": [
+                "passed",
+                "failed",
+                "incomplete"
+              ]
+            },
+            "reason": {
+              "enum": [
+                "verified",
+                "not-verified",
+                "predicate-mismatch",
+                "subject-mismatch",
+                "issuer-mismatch",
+                "repository-mismatch",
+                "revision-mismatch",
+                "ref-mismatch",
+                "workflow-mismatch",
+                "runner-mismatch",
+                "artifact-unreadable",
+                "bundle-missing",
+                "unsupported-platform",
+                "tool-not-admitted",
+                "tool-timeout",
+                "tool-error",
+                "trust-roots-unavailable",
+                "unsupported-output"
+              ]
+            },
+            "remediation": {
+              "$ref": "#/$defs/remediation"
+            }
+          },
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "passed",
+                  "reported"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "remediation": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "remediation": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "status",
+            "reason",
+            "remediation"
+          ],
+          "properties": {
+            "id": {
+              "const": "security-scan"
+            },
+            "status": {
+              "enum": [
+                "passed",
+                "failed",
+                "incomplete"
+              ]
+            },
+            "reason": {
+              "enum": [
+                "no-blocking-findings",
+                "blocking-findings",
+                "evidence-missing",
+                "owner-documents-not-admitted",
+                "evidence-digest-mismatch",
+                "evidence-revision-mismatch",
+                "evidence-uncommitted-changes",
+                "evidence-not-verified",
+                "scan-incomplete",
+                "audit-not-performed"
+              ]
+            },
+            "remediation": {
+              "$ref": "#/$defs/remediation"
+            }
+          },
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "passed",
+                  "reported"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "remediation": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "remediation": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "status",
+            "reason",
+            "remediation"
+          ],
+          "properties": {
+            "id": {
+              "const": "dependency-inventory"
+            },
+            "status": {
+              "enum": [
+                "passed",
+                "incomplete"
+              ]
+            },
+            "reason": {
+              "enum": [
+                "complete",
+                "sbom-not-admitted",
+                "unresolved-requirements",
+                "evidence-mismatch"
+              ]
+            },
+            "remediation": {
+              "$ref": "#/$defs/remediation"
+            }
+          },
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "passed",
+                  "reported"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "remediation": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "remediation": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "status",
+            "reason",
+            "remediation"
+          ],
+          "properties": {
+            "id": {
+              "const": "license-review"
+            },
+            "status": {
+              "enum": [
+                "reported",
+                "incomplete"
+              ]
+            },
+            "reason": {
+              "enum": [
+                "all-identified",
+                "not-all-identified",
+                "sbom-not-admitted"
+              ]
+            },
+            "remediation": {
+              "$ref": "#/$defs/remediation"
+            }
+          },
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "passed",
+                  "reported"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "remediation": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "remediation": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ],
+      "items": false
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tool_sha256",
+        "bundle_sha256",
+        "attested"
+      ],
+      "properties": {
+        "tool_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "bundle_sha256": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sha256"
+            }
+          ]
+        },
+        "attested": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "revision",
+                "ref",
+                "signer",
+                "run"
+              ],
+              "properties": {
+                "revision": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/revision"
+                    }
+                  ]
+                },
+                "ref": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^refs/[A-Za-z0-9._/+-]{1,200}$",
+                      "maxLength": 205
+                    }
+                  ]
+                },
+                "signer": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^https://github\\.com/[A-Za-z0-9._/-]{1,300}@refs/[A-Za-z0-9._/+-]{1,200}$",
+                      "maxLength": 525
+                    }
+                  ]
+                },
+                "run": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^https://github\\.com/[A-Za-z0-9._-]{1,100}/[A-Za-z0-9._-]{1,100}/actions/runs/[0-9]{1,20}/attempts/[0-9]{1,6}$",
+                      "maxLength": 265
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "evidence": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sha256",
+            "findings",
+            "blocking"
+          ],
+          "properties": {
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "findings": {
+              "$ref": "#/$defs/count"
+            },
+            "blocking": {
+              "$ref": "#/$defs/count"
+            }
+          }
+        }
+      ]
+    },
+    "inventory": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sbom_sha256",
+            "subject",
+            "toolchain",
+            "scopes",
+            "unresolved_requirements",
+            "unmatched_findings"
+          ],
+          "properties": {
+            "sbom_sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "subject": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "version"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[ -~]{1,201}$",
+                  "maxLength": 201
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^[!-~]{1,128}$",
+                  "maxLength": 128
+                }
+              }
+            },
+            "toolchain": {
+              "enum": [
+                "inventoried",
+                "inventoried-without-manifest",
+                "not-inventoried"
+              ]
+            },
+            "scopes": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "runtime",
+                "development",
+                "toolchain"
+              ],
+              "properties": {
+                "runtime": {
+                  "$ref": "#/$defs/scope"
+                },
+                "development": {
+                  "$ref": "#/$defs/scope"
+                },
+                "toolchain": {
+                  "$ref": "#/$defs/scope"
+                }
+              }
+            },
+            "unresolved_requirements": {
+              "$ref": "#/$defs/count"
+            },
+            "unmatched_findings": {
+              "$ref": "#/$defs/count"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "minLength": 40,
+      "maxLength": 40
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "remediation": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[ -~]{20,400}$",
+      "maxLength": 400
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "packages",
+        "license_identified",
+        "license_unidentified",
+        "license_missing",
+        "packages_with_findings",
+        "audit"
+      ],
+      "properties": {
+        "packages": {
+          "$ref": "#/$defs/count"
+        },
+        "license_identified": {
+          "$ref": "#/$defs/count"
+        },
+        "license_unidentified": {
+          "$ref": "#/$defs/count"
+        },
+        "license_missing": {
+          "$ref": "#/$defs/count"
+        },
+        "packages_with_findings": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/count"
+            }
+          ]
+        },
+        "audit": {
+          "enum": [
+            "not_assessed",
+            "complete",
+            "error",
+            "timeout",
+            "unavailable",
+            "skipped",
+            "inconclusive",
+            "not_applicable"
+          ]
+        }
+      }
+    }
+  }
+}

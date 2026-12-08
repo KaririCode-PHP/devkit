@@ -1,0 +1,388 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Tests\Unit\Security;
+
+use KaririCode\Devkit\Security\BoundedExecutor;
+use KaririCode\Devkit\Security\ExecutableVerifier;
+use KaririCode\Devkit\Security\PinnedProviderExecutor;
+use KaririCode\Devkit\Security\ReleaseProvenance;
+use KaririCode\Devkit\Security\Workspace;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The verification contract with a stand-in for the GitHub CLI that answers the two commands the class
+ * runs. What the real CLI verifies is covered by tests/release-admission-real.php.
+ */
+#[CoversClass(ReleaseProvenance::class)]
+#[CoversClass(Workspace::class)]
+final class ReleaseProvenanceTest extends TestCase
+{
+    private const string REVISION = 'eb14bc4cb0cf759a6d22870cbfe545a08c69852e';
+    private const string DIGEST = '5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef';
+    private const string REPOSITORY = 'https://github.com/KaririCode-PHP/devkit';
+    private const string SIGNER = self::REPOSITORY . '/.github/workflows/ci.yml@refs/heads/main';
+    private const string RUN = self::REPOSITORY . '/actions/runs/48110666323/attempts/1';
+    private const array EXPECTED = ['repository' => 'KaririCode-PHP/devkit', 'revision' => self::REVISION, 'ref' => 'refs/heads/main', 'workflow' => '.github/workflows/ci.yml'];
+    private const array ATTESTED = ['revision' => self::REVISION, 'ref' => 'refs/heads/main', 'signer' => self::SIGNER, 'run' => self::RUN];
+
+    private string $directory;
+    private string $tool;
+    private string $digest;
+
+    protected function setUp(): void
+    {
+        if ('Linux' !== PHP_OS_FAMILY) {
+            $this->markTestSkipped('Provenance verification supports Linux only.');
+        }
+        $this->directory = (string) Workspace::create('kcode-provenance-test-');
+        $this->assertDirectoryExists($this->directory);
+        $this->tool = $this->directory . '/gh';
+        // Arguments of `attestation verify`: $3 artifact, $5 repository, $7 bundle, $9 trust roots.
+        file_put_contents($this->tool, <<<'SH'
+            #!/bin/sh
+            here=$(dirname "$0")
+            printf '%s\n' "$*" >> "$here/calls"
+            env > "$here/environment"
+            pwd > "$here/directory"
+            echo 'the tool said this on stderr' >&2
+            case "$1 $2" in
+              'attestation trusted-root')
+                [ -f "$here/roots.status" ] && exit "$(cat "$here/roots.status")"
+                [ -f "$here/roots.empty" ] || echo '{"mediaType":"application/vnd.dev.sigstore.trustedroot+json;version=0.1"}'
+                ;;
+              'attestation verify')
+                [ -f "$here/slow" ] && sleep 5
+                cp "$7" "$here/$(basename "$7")"
+                cp "$9" "$here/roots"
+                [ -f "$here/verify.json" ] && cat "$here/verify.json"
+                [ -f "$here/verify.status" ] && exit "$(cat "$here/verify.status")"
+                ;;
+            esac
+            exit 0
+
+            SH);
+        chmod($this->tool, 0o700);
+        $this->digest = (string) hash_file('sha256', $this->tool);
+        $this->answer(self::attestation());
+    }
+
+    protected function tearDown(): void
+    {
+        if (isset($this->directory)) {
+            Workspace::remove($this->directory);
+        }
+    }
+
+    #[Test]
+    public function passesAnAttestationOfTheExpectedSourceAndReportsWhatItsCertificateSays(): void
+    {
+        $this->assertSame(['status' => 'passed', 'reason' => 'verified', 'attested' => self::ATTESTED], $this->verify());
+    }
+
+    #[Test]
+    public function runsTheToolTwiceWithFixedArgumentsAPrivateHomeAndNoInheritedVariable(): void
+    {
+        putenv('GH_TOKEN=not-for-the-tool');
+        putenv('KCODE_TEST_MARKER=inherited');
+
+        try {
+            $this->verify('{"mediaType":"bundle"}');
+        } finally {
+            putenv('GH_TOKEN');
+            putenv('KCODE_TEST_MARKER');
+        }
+        $workspace = trim((string) file_get_contents($this->directory . '/directory'));
+        $this->assertMatchesRegularExpression('~\A' . preg_quote(sys_get_temp_dir(), '~') . '/kcode-release-[0-9a-f]{16}\z~', $workspace);
+        $this->assertSame(
+            "attestation trusted-root\n"
+            . \sprintf("attestation verify %s/artifact --repo KaririCode-PHP/devkit --bundle %s/bundle.json --custom-trusted-root %s/trusted_root.jsonl --deny-self-hosted-runners --format json\n", $this->directory, $workspace, $workspace),
+            file_get_contents($this->directory . '/calls'),
+        );
+        $environment = [];
+        foreach (explode("\n", trim((string) file_get_contents($this->directory . '/environment'))) as $line) {
+            [$name, $value] = explode('=', $line, 2);
+            $environment[$name] = $value;
+        }
+        ksort($environment, SORT_STRING);
+        // A shell adds a few variables of its own; none of the caller's reaches the tool.
+        $this->assertSame(
+            [
+                'GH_NO_EXTENSION_UPDATE_NOTIFIER' => '1', 'GH_NO_UPDATE_NOTIFIER' => '1', 'GH_PROMPT_DISABLED' => '1', 'GH_TELEMETRY' => 'false',
+                'HOME' => $workspace . '/home', 'NO_COLOR' => '1', 'PATH' => '/usr/bin:/bin',
+            ],
+            array_diff_key($environment, ['PWD' => true, 'OLDPWD' => true, 'SHLVL' => true, '_' => true]),
+        );
+        $this->assertSame('{"mediaType":"bundle"}', file_get_contents($this->directory . '/bundle.json'));
+        $this->assertSame("{\"mediaType\":\"application/vnd.dev.sigstore.trustedroot+json;version=0.1\"}\n", file_get_contents($this->directory . '/roots'));
+    }
+
+    #[Test]
+    public function handsABundleOfSeveralLinesToTheToolAsJsonLines(): void
+    {
+        $this->verify("{\"line\":1}\n{\"line\":2}\n");
+
+        $this->assertSame("{\"line\":1}\n{\"line\":2}\n", file_get_contents($this->directory . '/bundle.jsonl'));
+        $this->assertFileDoesNotExist($this->directory . '/bundle.json');
+    }
+
+    #[Test]
+    public function leavesNoWorkingDirectoryBehind(): void
+    {
+        foreach ([null, 1] as $status) {
+            $this->answer(self::attestation(), $status);
+            $this->verify();
+
+            $this->assertDirectoryDoesNotExist(trim((string) file_get_contents($this->directory . '/directory')));
+        }
+    }
+
+    #[Test]
+    public function failsWhenTheToolDoesNotVerifyTheAttestation(): void
+    {
+        $this->answer('', 1);
+
+        $this->assertSame(['status' => 'failed', 'reason' => 'not-verified', 'attested' => null], $this->verify());
+    }
+
+    /**
+     * @param array<string, string|null> $certificate
+     * @param array<string, mixed> $statement
+     */
+    #[Test]
+    #[DataProvider('otherSources')]
+    public function failsWhenTheVerifiedAttestationNamesAnotherSource(string $reason, array $certificate, array $statement = []): void
+    {
+        $this->answer(self::attestation($certificate, $statement));
+
+        $result = $this->verify();
+
+        $this->assertSame(['failed', $reason], [$result['status'], $result['reason']]);
+        $this->assertIsArray($result['attested']);
+    }
+
+    /** @return iterable<string, array{0: string, 1: array<string, string|null>, 2?: array<string, mixed>}> */
+    public static function otherSources(): iterable
+    {
+        $other = str_repeat('1', 40);
+
+        yield 'another predicate type' => ['predicate-mismatch', [], ['predicateType' => 'https://cyclonedx.org/bom']];
+        yield 'other subjects' => ['subject-mismatch', [], ['subject' => [['name' => 'kcode.phar', 'digest' => ['sha256' => str_repeat('2', 64)]]]]];
+        yield 'a subject without a SHA-256' => ['subject-mismatch', [], ['subject' => [['name' => 'kcode.phar', 'digest' => ['sha512' => self::DIGEST]], 'kcode.phar']]];
+        yield 'another issuer' => ['issuer-mismatch', ['issuer' => 'https://gitlab.com']];
+        yield 'no issuer' => ['issuer-mismatch', ['issuer' => null]];
+        yield 'another repository' => ['repository-mismatch', ['sourceRepositoryURI' => 'https://github.com/KaririCode-PHP/devkit-fork']];
+        yield 'another revision' => ['revision-mismatch', ['sourceRepositoryDigest' => $other]];
+        yield 'another ref' => ['ref-mismatch', ['sourceRepositoryRef' => 'refs/heads/feature']];
+        yield 'another workflow' => ['workflow-mismatch', ['subjectAlternativeName' => self::REPOSITORY . '/.github/workflows/other.yml@refs/heads/main']];
+        yield 'a workflow of another repository' => ['workflow-mismatch', ['subjectAlternativeName' => 'https://github.com/KaririCode-PHP/shared/.github/workflows/ci.yml@refs/heads/main']];
+        yield 'a repository whose name only starts alike' => ['workflow-mismatch', ['subjectAlternativeName' => self::REPOSITORY . '-fork/.github/workflows/ci.yml@refs/heads/main']];
+        yield 'the workflow at another ref' => ['workflow-mismatch', ['subjectAlternativeName' => self::REPOSITORY . '/.github/workflows/ci.yml@refs/tags/v1']];
+        yield 'the workflow at another revision' => ['workflow-mismatch', ['buildSignerDigest' => $other]];
+        yield 'no signer' => ['workflow-mismatch', ['subjectAlternativeName' => null]];
+        yield 'a self-hosted runner' => ['runner-mismatch', ['runnerEnvironment' => 'self-hosted']];
+    }
+
+    #[Test]
+    public function comparesTheRepositoryNameWithoutRegardToCase(): void
+    {
+        $result = $this->verify(expected: ['repository' => 'kariricode-php/DEVKIT'] + self::EXPECTED);
+
+        $this->assertSame(['passed', 'verified'], [$result['status'], $result['reason']]);
+    }
+
+    #[Test]
+    public function passesWhenOneOfSeveralVerifiedAttestationsMatchesAndOtherwiseNamesTheFirstMismatch(): void
+    {
+        $other = self::entry(['sourceRepositoryRef' => 'refs/heads/feature']);
+        $third = self::entry(['runnerEnvironment' => 'self-hosted']);
+        $this->answer(json_encode([$other, self::entry(), $third], JSON_THROW_ON_ERROR));
+
+        $this->assertSame(['status' => 'passed', 'reason' => 'verified', 'attested' => self::ATTESTED], $this->verify());
+
+        $this->answer(json_encode([$third, $other], JSON_THROW_ON_ERROR));
+        $result = $this->verify();
+
+        $this->assertSame(['failed', 'runner-mismatch'], [$result['status'], $result['reason']]);
+    }
+
+    #[Test]
+    public function reportsOnlyCertificateFieldsOfTheExpectedForm(): void
+    {
+        $this->answer(self::attestation([
+            'sourceRepositoryDigest' => "\e[31m" . self::REVISION,
+            'sourceRepositoryRef' => "refs/heads/main\nResult: admitted",
+            'subjectAlternativeName' => self::SIGNER . ' and more',
+            'runInvocationURI' => 'https://example.org/actions/runs/1/attempts/1',
+        ]));
+
+        $result = $this->verify();
+
+        $this->assertSame('failed', $result['status']);
+        $this->assertSame(['revision' => null, 'ref' => null, 'signer' => null, 'run' => null], $result['attested']);
+    }
+
+    #[Test]
+    public function repeatsNothingTheToolWrote(): void
+    {
+        foreach ([[self::attestation(), null], ['the tool said this on stdout', 1], ['the tool said this on stdout', 0], ['the tool said this on stdout', 4]] as [$output, $status]) {
+            $this->answer($output, $status);
+
+            $this->assertStringNotContainsString('the tool said', json_encode($this->verify(), JSON_THROW_ON_ERROR));
+        }
+    }
+
+    #[Test]
+    public function isIncompleteWhenTheTrustRootsCannotBeFetched(): void
+    {
+        file_put_contents($this->directory . '/roots.status', '1');
+        $this->assertSame(['status' => 'incomplete', 'reason' => 'trust-roots-unavailable', 'attested' => null], $this->verify());
+        $this->assertSame("attestation trusted-root\n", file_get_contents($this->directory . '/calls'));
+
+        unlink($this->directory . '/roots.status');
+        touch($this->directory . '/roots.empty');
+        $this->assertSame(['status' => 'incomplete', 'reason' => 'trust-roots-unavailable', 'attested' => null], $this->verify());
+    }
+
+    #[Test]
+    public function isIncompleteWhenTheToolIsNotTheOneThatWasPinned(): void
+    {
+        $refused = ['status' => 'incomplete', 'reason' => 'tool-not-admitted', 'attested' => null];
+
+        $this->assertSame($refused, $this->verify(digest: str_repeat('0', 64)));
+        $this->assertSame($refused, $this->verify(tool: $this->directory . '/absent'));
+        symlink($this->tool, $this->directory . '/link');
+        $this->assertSame($refused, $this->verify(tool: $this->directory . '/link'));
+        chmod($this->tool, 0o722);
+        $this->assertSame($refused, $this->verify());
+        $this->assertFileDoesNotExist($this->directory . '/calls');
+    }
+
+    #[Test]
+    public function isIncompleteWhenTheToolExceedsItsTimeLimit(): void
+    {
+        touch($this->directory . '/slow');
+        $started = hrtime(true);
+
+        $result = $this->verify(provenance: new ReleaseProvenance(timeoutMs: 300));
+
+        $this->assertSame(['status' => 'incomplete', 'reason' => 'tool-timeout', 'attested' => null], $result);
+        $this->assertLessThan(4.0, (hrtime(true) - $started) / 1e9);
+    }
+
+    #[Test]
+    public function isIncompleteWhenTheToolEndsInAnyOtherWay(): void
+    {
+        $failed = ['status' => 'incomplete', 'reason' => 'tool-error', 'attested' => null];
+        foreach ([2, 4, 127] as $status) {
+            $this->answer(self::attestation(), $status);
+            $this->assertSame($failed, $this->verify());
+        }
+        $cancelled = new ReleaseProvenance(new PinnedProviderExecutor(new ExecutableVerifier(), new BoundedExecutor(static fn (): bool => true)));
+
+        $this->assertSame($failed, $this->verify(provenance: $cancelled));
+    }
+
+    #[Test]
+    #[DataProvider('unreadableOutput')]
+    public function isIncompleteWhenTheToolReportsAVerificationItCannotRead(string $output): void
+    {
+        $this->answer($output);
+
+        $this->assertSame(['status' => 'incomplete', 'reason' => 'unsupported-output', 'attested' => null], $this->verify());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function unreadableOutput(): iterable
+    {
+        $entry = self::entry();
+        $encode = static fn (mixed $value): string => json_encode($value, JSON_THROW_ON_ERROR);
+
+        yield 'nothing' => [''];
+        yield 'text' => ['Loaded digest sha256:5f70 for file://artifact'];
+        yield 'no attestation' => ['[]'];
+        yield 'an object' => [$encode(['verificationResult' => $entry['verificationResult']])];
+        yield 'an entry that is no object' => ['[1]'];
+        yield 'no verification result' => [$encode([['attestation' => []]])];
+        yield 'no certificate' => [$encode([['verificationResult' => ['signature' => [], 'statement' => $entry['verificationResult']['statement']]]])];
+        yield 'no statement' => [$encode([['verificationResult' => ['signature' => $entry['verificationResult']['signature']]]])];
+        yield 'no predicate type' => [$encode([['verificationResult' => ['statement' => ['subject' => []]] + $entry['verificationResult']]])];
+        yield 'no subject list' => [$encode([['verificationResult' => ['statement' => ['predicateType' => 'https://slsa.dev/provenance/v1', 'subject' => 'kcode.phar']] + $entry['verificationResult']]])];
+        yield 'more attestations than one artifact has' => [$encode(array_fill(0, 65, $entry))];
+    }
+
+    /**
+     * @param array<string, string> $expected
+     * @return array{status: string, reason: string, attested: array<string, string|null>|null}
+     */
+    private function verify(string $bundle = '{}', ?string $tool = null, ?string $digest = null, array $expected = self::EXPECTED, ?ReleaseProvenance $provenance = null): array
+    {
+        @unlink($this->directory . '/calls');
+        $expected = [
+            'repository' => $expected['repository'] ?? '', 'revision' => $expected['revision'] ?? '',
+            'ref' => $expected['ref'] ?? '', 'workflow' => $expected['workflow'] ?? '',
+        ];
+
+        return ($provenance ?? new ReleaseProvenance())->verify($tool ?? $this->tool, $digest ?? $this->digest, $this->directory . '/artifact', self::DIGEST, $bundle, $expected);
+    }
+
+    /** What the stand-in prints for `attestation verify`, and the status it ends with. */
+    private function answer(string $output, ?int $status = null): void
+    {
+        file_put_contents($this->directory . '/verify.json', $output);
+        @unlink($this->directory . '/verify.status');
+        if (null !== $status) {
+            file_put_contents($this->directory . '/verify.status', (string) $status);
+        }
+    }
+
+    /**
+     * @param array<string, string|null> $certificate Fields that differ from the expected source; null leaves one out
+     * @param array<string, mixed> $statement
+     */
+    private static function attestation(array $certificate = [], array $statement = []): string
+    {
+        return json_encode([self::entry($certificate, $statement)], JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * One entry of `gh attestation verify --format json`, with the fields GitHub CLI 2.106.1 writes.
+     * @param array<string, string|null> $certificate
+     * @param array<string, mixed> $statement
+     * @return array{attestation: array<string, mixed>, verificationResult: array{signature: array<string, mixed>, statement: array<string, mixed>}}
+     */
+    private static function entry(array $certificate = [], array $statement = []): array
+    {
+        return [
+            'attestation' => ['bundle' => ['mediaType' => 'application/vnd.dev.sigstore.bundle.v0.3+json'], 'bundle_url' => '', 'initiator' => ''],
+            'verificationResult' => [
+                'mediaType' => 'application/vnd.dev.sigstore.verificationresult+json;version=0.1',
+                'signature' => ['certificate' => array_filter(array_replace([
+                    'certificateIssuer' => 'CN=sigstore-intermediate,O=sigstore.dev',
+                    'subjectAlternativeName' => self::SIGNER,
+                    'issuer' => 'https://token.actions.githubusercontent.com',
+                    'githubWorkflowTrigger' => 'push',
+                    'buildSignerURI' => self::SIGNER,
+                    'buildSignerDigest' => self::REVISION,
+                    'runnerEnvironment' => 'github-hosted',
+                    'sourceRepositoryURI' => self::REPOSITORY,
+                    'sourceRepositoryDigest' => self::REVISION,
+                    'sourceRepositoryRef' => 'refs/heads/main',
+                    'runInvocationURI' => self::RUN,
+                    'sourceRepositoryVisibilityAtSigning' => 'public',
+                ], $certificate), static fn (?string $value): bool => null !== $value)],
+                'verifiedTimestamps' => [['type' => 'Tlog', 'uri' => 'https://rekor.sigstore.dev', 'timestamp' => '2026-12-08T12:00:00Z']],
+                'statement' => array_replace([
+                    '_type' => 'https://in-toto.io/Statement/v1',
+                    'subject' => [['name' => 'other.phar', 'digest' => ['sha256' => str_repeat('3', 64)]], ['name' => 'kcode.phar', 'digest' => ['sha256' => self::DIGEST]]],
+                    'predicateType' => 'https://slsa.dev/provenance/v1',
+                    'predicate' => ['buildDefinition' => ['buildType' => 'https://actions.github.io/buildtypes/workflow/v1']],
+                ], $statement),
+            ],
+        ];
+    }
+}

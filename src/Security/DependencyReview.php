@@ -154,20 +154,8 @@ final readonly class DependencyReview
                 ? 'Findings: no evidence was given, so no finding is known. That is not a clean result.'
                 : \sprintf('Findings: evidence of revision %s (%s), SHA-256 %s.', $this->evidence['revision'], $this->evidence['dirty'] ? 'with uncommitted changes' : 'clean', $this->evidence['sha256']),
             '',
-            \sprintf('  %-12s %8s %12s %13s %10s %13s  %s', 'SCOPE', 'PACKAGES', 'SPDX LICENSE', 'OTHER LICENSE', 'NO LICENSE', 'WITH FINDINGS', 'DEPENDENCY AUDIT'),
+            ...$this->scopeTable(),
         ];
-        foreach ($this->scopes as $scope => $summary) {
-            $lines[] = \sprintf(
-                '  %-12s %8d %12d %13d %10d %13s  %s',
-                $scope,
-                $summary['packages'],
-                $summary['license_identified'],
-                $summary['license_unidentified'],
-                $summary['license_missing'],
-                $summary['packages_with_findings'] ?? '-',
-                str_replace('_', ' ', $summary['audit']),
-            );
-        }
 
         $declared = [];
         $unlicensed = [];
@@ -212,6 +200,26 @@ final readonly class DependencyReview
             . ([] === $unlicensed ? '.' : \sprintf(': %d package(s) have no identified license.', \count($unlicensed)));
 
         return implode("\n", $lines) . "\n";
+    }
+
+    /** @return list<string> A header and one line for each scope: packages, license states, packages with findings, audit state */
+    public function scopeTable(): array
+    {
+        $lines = [\sprintf('  %-12s %8s %12s %13s %10s %13s  %s', 'SCOPE', 'PACKAGES', 'SPDX LICENSE', 'OTHER LICENSE', 'NO LICENSE', 'WITH FINDINGS', 'DEPENDENCY AUDIT')];
+        foreach ($this->scopes as $scope => $summary) {
+            $lines[] = \sprintf(
+                '  %-12s %8d %12d %13d %10d %13s  %s',
+                $scope,
+                $summary['packages'],
+                $summary['license_identified'],
+                $summary['license_unidentified'],
+                $summary['license_missing'],
+                $summary['packages_with_findings'] ?? '-',
+                str_replace('_', ' ', $summary['audit']),
+            );
+        }
+
+        return $lines;
     }
 
     /**

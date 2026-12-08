@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
-use FilesystemIterator;
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\DevkitException;
@@ -22,12 +21,9 @@ use KaririCode\Devkit\Security\SecurityReport;
 use KaririCode\Devkit\Security\SemgrepAdapter;
 use KaririCode\Devkit\Security\SourceScope;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
+use KaririCode\Devkit\Security\Workspace;
 use Override;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
-use SplFileInfo;
 use Throwable;
-use UnexpectedValueException;
 
 /**
  * One run of the configured security providers, with a readable summary, canonical evidence JSON and SARIF.
@@ -133,7 +129,7 @@ final class SecurityScanCommand extends AbstractCommand
 
             return 2;
         } finally {
-            $this->remove($workspace);
+            Workspace::remove($workspace);
         }
     }
 
@@ -295,27 +291,6 @@ final class SecurityScanCommand extends AbstractCommand
         if (! @symlink(PHP_BINARY, $workspace . '/bin/php')) {
             throw new InvalidArgumentException('PHP runtime cannot be exposed to the tools.');
         }
-    }
-
-    private function remove(string $directory): void
-    {
-        if (! is_dir($directory) || is_link($directory)) {
-            return;
-        }
-
-        try {
-            $entries = new RecursiveIteratorIterator(
-                new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
-                RecursiveIteratorIterator::CHILD_FIRST,
-            );
-            foreach ($entries as $entry) {
-                /** @var SplFileInfo $entry */
-                $entry->isDir() && ! $entry->isLink() ? @rmdir($entry->getPathname()) : @unlink($entry->getPathname());
-            }
-        } catch (UnexpectedValueException) {
-            // A directory a tool left unreadable stays behind; it holds working files of the tools, no report.
-        }
-        @rmdir($directory);
     }
 
     private function help(): void
