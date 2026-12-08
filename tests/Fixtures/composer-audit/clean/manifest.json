@@ -1,0 +1,7 @@
+{
+    "name": "kcode-fixture/clean",
+    "description": "Reference lock for the Composer provider real-tool test.",
+    "type": "project",
+    "license": "MIT",
+    "require": {"psr/log": "3.0.2"}
+}

@@ -1,0 +1,7 @@
+{
+    "name": "kcode-fixture/abandoned",
+    "description": "Reference lock for the Composer provider real-tool test.",
+    "type": "project",
+    "license": "MIT",
+    "require": {"fzaninotto/faker": "v1.9.2"}
+}

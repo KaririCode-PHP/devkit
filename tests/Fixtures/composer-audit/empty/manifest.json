@@ -1,0 +1,7 @@
+{
+    "name": "kcode-fixture/empty",
+    "description": "Reference lock for the Composer provider real-tool test.",
+    "type": "project",
+    "license": "MIT",
+    "require": {}
+}

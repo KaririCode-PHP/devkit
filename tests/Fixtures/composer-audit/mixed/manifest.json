@@ -1,0 +1,7 @@
+{
+    "name": "kcode-fixture/mixed",
+    "description": "Reference lock for the Composer provider real-tool test.",
+    "type": "project",
+    "license": "MIT",
+    "require": {"erusev/parsedown": "1.6.4","fzaninotto/faker": "v1.9.2"}
+}
