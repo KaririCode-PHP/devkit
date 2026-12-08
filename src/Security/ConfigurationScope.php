@@ -1,0 +1,112 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Security;
+
+use FilesystemIterator;
+use RecursiveCallbackFilterIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use SplFileInfo;
+use UnexpectedValueException;
+
+/**
+ * The files a configuration scanner must cover: the root `composer.json`, the GitHub Actions workflows,
+ * and every Dockerfile and PHP ini file of the project. Installed dependencies, DevKit working files and
+ * Git data are left out. Symbolic links are not followed, so a linked file or directory is outside the scope.
+ * The files are listed once, when the scope is created: a tool is given the list its report is checked against.
+ */
+final readonly class ConfigurationScope
+{
+    private const int MAX_FILES = 20_000;
+
+    /** Directory names left out wherever they appear. */
+    private const array EXCLUDED = ['vendor', 'node_modules', '.git', '.kcode'];
+
+    /**
+     * Which files are configuration, by their path relative to the project root. The rules shipped in
+     * resources/security/semgrep-config.yaml select the same names: a file listed here that no rule reads
+     * would make the scan incomplete.
+     */
+    private const array SELECTED = [
+        '~\Acomposer\.json\z~',
+        '~\A\.github/workflows/[^/]+\.ya?ml\z~',
+        '~(?:\A|/)(?:Dockerfile|Containerfile)(?:\.[^/]+)?\z~',
+        '~(?:\A|/)(?:dockerfile|[^/]+\.[Dd]ockerfile)\z~',
+        '~(?:\A|/)[^/]+\.ini\z~',
+    ];
+
+    /** @var list<string>|string The files, or the reason the scope is refused */
+    private array|string $found;
+
+    /** @param string $root Canonical path of the project root */
+    public function __construct(string $root)
+    {
+        $this->found = self::scan($root);
+    }
+
+    /** Fixed, printable reason the scope cannot be established; null when it can. */
+    public function refusal(): ?string
+    {
+        return \is_string($this->found) ? $this->found : null;
+    }
+
+    /** @return list<string> Paths relative to the project root, in byte order; empty when the scope is refused */
+    public function files(): array
+    {
+        return \is_array($this->found) ? $this->found : [];
+    }
+
+    /** @return list<string>|string */
+    private static function scan(string $root): array|string
+    {
+        if (! is_dir($root) || realpath($root) !== $root) {
+            return 'The project root is missing or is not a canonical directory.';
+        }
+        $files = [];
+
+        try {
+            $tree = new RecursiveCallbackFilterIterator(
+                new RecursiveDirectoryIterator($root, FilesystemIterator::CURRENT_AS_FILEINFO | FilesystemIterator::SKIP_DOTS),
+                static fn (mixed $entry): bool => $entry instanceof SplFileInfo && ! $entry->isLink()
+                    && ! ($entry->isDir() && \in_array($entry->getFilename(), self::EXCLUDED, true)),
+            );
+            /** @var iterable<SplFileInfo> $entries */
+            $entries = new RecursiveIteratorIterator($tree);
+            foreach ($entries as $entry) {
+                $path = substr($entry->getPathname(), \strlen($root) + 1);
+                if (! $entry->isFile() || ! self::selects($path)) {
+                    continue;
+                }
+                // A name is given to the tool as an argument and kept as the subject of a finding.
+                if (1 !== preg_match('~\A(?:[A-Za-z0-9._+@-]+/)*[A-Za-z0-9._+@-]+\z~', $path) || str_starts_with($path, '-')) {
+                    return 'A configuration file has a name outside the characters A-Z a-z 0-9 . _ + @ - or starts with a hyphen.';
+                }
+                $files[] = $path;
+                if (\count($files) > self::MAX_FILES) {
+                    return 'The project holds more than 20000 configuration files.';
+                }
+            }
+        } catch (UnexpectedValueException) {
+            return 'A project directory cannot be read.';
+        }
+        if ([] === $files) {
+            return 'No configuration file was found in the project.';
+        }
+        sort($files, SORT_STRING);
+
+        return $files;
+    }
+
+    private static function selects(string $path): bool
+    {
+        foreach (self::SELECTED as $pattern) {
+            if (1 === preg_match($pattern, $path)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

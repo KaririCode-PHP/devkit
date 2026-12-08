@@ -8,7 +8,9 @@ use InvalidArgumentException;
 use stdClass;
 
 /**
- * Semgrep scan of the PHP files in the declared source directories with the rules shipped with the DevKit.
+ * Semgrep scan with the rules shipped with the DevKit. The scope decides the provider: the PHP files of the
+ * declared source directories are scanned as `semgrep` with the PHP rules, the configuration files of the
+ * project as `semgrep-config` with the configuration rules.
  * Every file is named on the command line: Semgrep then scans it whatever a `.semgrepignore`, a `.gitignore`
  * or its default ignore patterns say. Only rule, location and classification are kept: never the message
  * or the matched code.
@@ -16,9 +18,11 @@ use stdClass;
 final readonly class SemgrepAdapter implements ScanProvider
 {
     public const string ID = 'semgrep';
+    public const string CONFIGURATION = 'semgrep-config';
 
-    /** Shipped rules; read through PHP so the file can live inside the PHAR. */
+    /** Shipped rules; read through PHP so the files can live inside the PHAR. */
     public const string RULES = __DIR__ . '/../../resources/security/semgrep-php.yaml';
+    public const string CONFIGURATION_RULES = __DIR__ . '/../../resources/security/semgrep-config.yaml';
 
     /** Bytes of file names one run may receive, well under the Linux argument limit. */
     private const int MAX_TARGET_BYTES = 1_000_000;
@@ -29,7 +33,7 @@ final readonly class SemgrepAdapter implements ScanProvider
     ];
 
     /** @param string $workspace Private directory of this run; the rules are copied there for Semgrep to read */
-    public function __construct(private string $version, private string $sha256, private SourceScope $scope, private string $workspace)
+    public function __construct(private string $version, private string $sha256, private SourceScope|ConfigurationScope $scope, private string $workspace)
     {
         if (! self::supports($version)) {
             throw new InvalidArgumentException('Unsupported Semgrep version.');
@@ -48,31 +52,39 @@ final readonly class SemgrepAdapter implements ScanProvider
     #[\Override]
     public function id(): string
     {
-        return self::ID;
+        return $this->scope instanceof ConfigurationScope ? self::CONFIGURATION : self::ID;
     }
 
     #[\Override]
     public function refusal(): ?string
     {
+        $refusal = $this->scope->refusal();
         $files = $this->scope->files();
+        if (null !== $refusal || array_sum(array_map(strlen(...), $files)) + \count($files) <= self::MAX_TARGET_BYTES) {
+            return $refusal;
+        }
 
-        return $this->scope->refusal() ?? (array_sum(array_map(strlen(...), $files)) + \count($files) > self::MAX_TARGET_BYTES
-            ? 'The declared source directories hold more PHP files than one Semgrep run can be given.'
-            : null);
+        return $this->scope instanceof ConfigurationScope
+            ? 'The project holds more configuration files than one Semgrep run can be given.'
+            : 'The declared source directories hold more PHP files than one Semgrep run can be given.';
     }
 
     #[\Override]
     public function arguments(): array
     {
-        $rules = $this->workspace . '/semgrep-php.yaml';
-        if (null !== $this->refusal() || ! @copy(self::RULES, $rules)) {
-            throw new InvalidArgumentException('The source cannot be scanned reliably.');
+        $shipped = $this->scope instanceof ConfigurationScope ? self::CONFIGURATION_RULES : self::RULES;
+        $rules = $this->workspace . '/' . basename($shipped);
+        if (null !== $this->refusal() || ! @copy($shipped, $rules)) {
+            throw new InvalidArgumentException('The scope cannot be scanned reliably.');
         }
 
         return [
             'scan', '--json', '--quiet', '--error', '--metrics=off', '--disable-version-check', '--no-rewrite-rule-ids',
             // No `nosemgrep` comment, ignore file or size limit may take a file or a finding out of the result.
-            '--disable-nosem', '--no-git-ignore', '--max-target-bytes=0', '--config=' . $rules, ...$this->scope->files(),
+            '--disable-nosem', '--no-git-ignore', '--max-target-bytes=0',
+            // A configuration file is known by its name, not by an extension: each rule states the names it reads.
+            ...($this->scope instanceof ConfigurationScope ? ['--scan-unknown-extensions'] : []),
+            '--config=' . $rules, ...$this->scope->files(),
         ];
     }
 
@@ -100,7 +112,7 @@ final readonly class SemgrepAdapter implements ScanProvider
         $scope = array_flip($this->scope->files());
         // Semgrep can drop a file without an error: every file in scope must be listed as scanned.
         if ([] === $scope || [] !== array_diff_key($scope, $scanned) || (0 === $result->exitCode) !== ([] === $report->results)) {
-            throw new InvalidArgumentException('Semgrep did not scan every source file, or its exit status contradicts its report.');
+            throw new InvalidArgumentException('Semgrep did not scan every file in scope, or its exit status contradicts its report.');
         }
         $findings = [];
         foreach ($report->results as $match) {
@@ -119,8 +131,8 @@ final readonly class SemgrepAdapter implements ScanProvider
             $severity = $match->extra->severity ?? null;
             $confidence = $metadata instanceof stdClass ? ($metadata->confidence ?? null) : null;
             $findings[] = SecurityFinding::fromArray([
-                'schema_version' => '1.0', 'provider' => self::ID, 'provider_version' => $this->version,
-                'provider_sha256' => $this->sha256, 'category' => 'sast', 'subject_kind' => 'source',
+                'schema_version' => '1.0', 'provider' => $this->id(), 'provider_version' => $this->version,
+                'provider_sha256' => $this->sha256, 'category' => $this->scope instanceof ConfigurationScope ? 'configuration' : 'sast', 'subject_kind' => 'source',
                 'subject' => $match->path, 'line' => $position[0], 'rule' => $match->check_id,
                 'occurrence' => \sprintf('%d:%d-%d:%d', ...$position),
                 'severity' => \is_string($severity) ? (self::SEVERITIES[$severity] ?? 'unknown') : 'unknown',

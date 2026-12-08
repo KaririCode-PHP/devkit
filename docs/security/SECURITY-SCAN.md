@@ -1,4 +1,4 @@
-# P1.3–P1.6 — Unified security scan
+# P1.3–P1.6 and P3.1 — Unified security scan
 
 `kcode security:scan` runs the security providers an owner configuration names, applies the owner
 policy and reports one result: a readable summary, canonical evidence JSON and SARIF 2.1.0. It is
@@ -16,7 +16,8 @@ the files it names; a passing scan is not proof that the project is secure.
 | `composer-audit-toolchain` | Composer | `.kcode/composer.lock` | stable 2.x from 2.8.0 | 2.8.12 and 2.11.3; ten releases from 2.8.0 through `security:sca` |
 | `psalm-taint` | Psalm taint analysis | PHP files of the source directories | stable 6.x | 6.0.0 and 6.21.4 |
 | `gitleaks` | Gitleaks | Project files outside `vendor/` and `.kcode/` | stable 8.x from 8.25.0 | 8.25.0 and 8.30.1 |
-| `semgrep` | Semgrep with the eight rules shipped with DevKit | PHP files of the source directories | stable 1.x from 1.188.0 | 1.188.0 |
+| `semgrep` | Semgrep with the eight PHP rules shipped with DevKit | PHP files of the source directories | stable 1.x from 1.188.0 | 1.188.0 |
+| `semgrep-config` | Semgrep with the twelve configuration rules shipped with DevKit | `composer.json`, GitHub Actions workflows, Dockerfiles and PHP ini files of the project | stable 1.x from 1.188.0 | 1.188.0 |
 
 A release in the accepted range that is not listed as validated is accepted but untested: its report
 is still checked strictly, so a changed format ends as an incomplete scan, not as a wrong result.
@@ -32,6 +33,7 @@ Installation is the owner's task:
 - **Gitleaks** and **Semgrep** are optional installs. Gitleaks is one static binary from its release
   page. Semgrep is a Python package; install a pinned release into its own virtual environment. This
   repository's CI installs Semgrep 1.188.0 from `tests/semgrep-pip.lock` with `pip --require-hashes`.
+  One installation serves both Semgrep providers: each is configured with the same path and SHA-256.
 
 ## Requirements
 
@@ -62,14 +64,16 @@ Configuration ([schema](../schema/security-configuration-1.0.schema.json)):
     {"id": "composer-audit-toolchain", "version": "2.11.3", "path": "/usr/local/bin/composer", "sha256": "<sha256>", "timeout_ms": 120000, "output_bytes": 4194304},
     {"id": "gitleaks", "version": "8.30.1", "path": "/opt/gitleaks/gitleaks", "sha256": "<sha256>", "timeout_ms": 120000, "output_bytes": 4194304},
     {"id": "psalm-taint", "version": "6.21.4", "path": "/srv/app/.kcode/vendor/vimeo/psalm/psalm", "sha256": "<sha256>", "timeout_ms": 300000, "output_bytes": 16777216},
-    {"id": "semgrep", "version": "1.188.0", "path": "/opt/semgrep/bin/semgrep", "sha256": "<sha256>", "timeout_ms": 300000, "output_bytes": 16777216}
+    {"id": "semgrep", "version": "1.188.0", "path": "/opt/semgrep/bin/semgrep", "sha256": "<sha256>", "timeout_ms": 300000, "output_bytes": 16777216},
+    {"id": "semgrep-config", "version": "1.188.0", "path": "/opt/semgrep/bin/semgrep", "sha256": "<sha256>", "timeout_ms": 300000, "output_bytes": 16777216}
   ]
 }
 ```
 
 `required` lists the providers that must complete. A provider that is configured but not required is
 optional. `timeout_ms` is at most 300000 and `output_bytes` at most 16777216. The configuration may
-hold a subset of the five providers; any other provider id is refused.
+hold a subset of the six providers; any other provider id is refused. The example requires the five
+detection providers and leaves the configuration rules optional.
 
 Policy ([schema](../schema/security-policy-1.0.schema.json)): the lowest severity that blocks, as these
 exact bytes with no space and no final newline. A finding of unknown severity always blocks.
@@ -239,6 +243,73 @@ more than 1,000,000 bytes. The scan is an `error` when Semgrep reports a version
 one, any error (including a file it could not parse), a skipped rule, or a scanned-file list that
 misses a source file.
 
+### Semgrep configuration rules (`semgrep-config`)
+
+The same Semgrep executable, configured as a second provider, checks configuration files with twelve
+rules shipped with DevKit. It runs as the `semgrep` provider does, with its own rules file and with
+`--scan-unknown-extensions`, because a file such as `Dockerfile.prod` is known by its name and not by
+an extension. Every file it reads is named on the command line:
+
+| Files, relative to the project root | Rules |
+|---|---|
+| `composer.json` in the root | Composer |
+| `.github/workflows/*.yml` and `*.yaml` | GitHub Actions |
+| `Dockerfile`, `Dockerfile.*`, `dockerfile`, `*.dockerfile`, `*.Dockerfile`, `Containerfile` and `Containerfile.*` in any directory | Dockerfile |
+| `*.ini` in any directory | PHP ini |
+
+Directories named `vendor`, `node_modules`, `.git` and `.kcode` are left out wherever they are, and
+symbolic links are not followed. Every project has a `composer.json`, so the provider applies to every
+project. It needs no Docker, no container engine and no network access.
+
+| Rule | Reports | Severity | CWE |
+|---|---|---|---|
+| `kcode.config.github-actions.untrusted-context-in-run` | A `run` step that expands, inside the shell command, a value an outside contributor controls: the title, body, branch or label of a pull request, issue and comment text, a commit message or author, a page name. Pass the value through `env:` and use the shell variable. | high | CWE-78 |
+| `kcode.config.github-actions.pull-request-target-checkout` | A workflow triggered by `pull_request_target` whose `actions/checkout` step takes the head of the pull request: that code then runs with the token and the secrets of the base repository. Use `pull_request`, or do not check out and run the head. | high | CWE-829 |
+| `kcode.config.github-actions.action-not-pinned` | An action or reusable workflow of another owner referenced by a tag or a branch. Reference the full commit SHA. | medium | CWE-829 |
+| `kcode.config.github-actions.write-all-permissions` | `permissions: write-all` on a workflow or a job. Grant the scopes the job needs. | medium | CWE-250 |
+| `kcode.config.dockerfile.remote-script-piped-to-interpreter` | A `RUN` instruction that pipes a `curl` or `wget` download into a shell or into `php`. Download to a file, check its digest, then run it. | high | CWE-494 |
+| `kcode.config.dockerfile.base-image-untagged-or-latest` | A `FROM` image without tag and digest, or with the tag `latest`. Name a version, or a digest. | medium | CWE-829 |
+| `kcode.config.dockerfile.last-user-is-root` | A last `USER` instruction that sets `root` or `0`. End with an unprivileged user. | medium | CWE-250 |
+| `kcode.config.php-ini.allow-url-include-enabled` | `allow_url_include` switched on. | high | CWE-98 |
+| `kcode.config.php-ini.session-id-in-url` | `session.use_only_cookies` switched off, or `session.use_trans_sid` switched on. | medium | CWE-384 |
+| `kcode.config.php-ini.display-errors-enabled` | `display_errors` switched on, also as `stdout` or `stderr`. Expected in a development ini file, hence low. | low | CWE-209 |
+| `kcode.config.composer.insecure-transport` | `"secure-http": false` or `"disable-tls": true` in the root `composer.json`. | high | CWE-319 |
+| `kcode.config.composer.all-plugins-allowed` | `"allow-plugins": true` in the root `composer.json`. List the plugins the project trusts. | medium | CWE-829 |
+
+A finding has the category `configuration` and points to the file and to the line where the match
+starts: the `run`, `uses` or `permissions` key, the `FROM`, `RUN` or `USER` instruction, the directive,
+the manifest key. Rule ids are stable.
+
+The rules were written for DevKit; none is copied from the Semgrep registry. None repeats another
+provider: a secret in a configuration file is left to `gitleaks`, a vulnerable package to the Composer
+providers and PHP source to `psalm-taint` and `semgrep`.
+
+The provider refuses the project when a configuration file has a name with a character outside
+`A-Z a-z 0-9 . _ + @ -` or a path that starts with a hyphen, when a directory cannot be read, and when
+the project holds more than 20,000 configuration files or more than 1,000,000 bytes of their names.
+The scan is an `error` when Semgrep cannot read a workflow as YAML or a Dockerfile as a whole, and when
+its report does not list every named file as scanned. An ini file has no such state: it is read line by
+line, whatever else it holds. A `composer.json` that is not valid JSON stops `kcode` before any
+provider runs.
+
+Not covered:
+
+- CI systems other than GitHub Actions, Docker Compose files, Kubernetes manifests, web server
+  configuration, `.env` files, `.htaccess` and PHP-FPM pool files.
+- In a workflow: the `script` input of an action such as `actions/github-script`; an untrusted value
+  that reaches the shell through an output or an environment file; an action GitHub publishes
+  (`actions/*`, `github/*`) and a container image (`docker://`), which may be referenced by a tag.
+- In a Dockerfile: an image named by a build argument; a download whose address holds `&`, `;` or `|`;
+  a script that is downloaded and run in separate steps; a Dockerfile without any `USER` instruction,
+  where the user of the base image applies.
+- In an ini file: a value taken from the environment (`${VAR}`), and settings made with `ini_set()` or
+  on the command line. Every `*.ini` file is read, so an application ini file that uses the name of a
+  PHP directive is reported too.
+- A `composer.json` other than the one in the project root.
+
+The comparison expression `${{ github.event.pull_request.head.label != 'main' }}` in a `run` step is
+reported although it expands to `true` or `false`: the rule reads names, not types.
+
 ## How the tools are run
 
 Each tool is started directly, without a shell, in the project root, with a time limit and an output
@@ -297,8 +368,13 @@ Semgrep.
 - **Semgrep rules.** They are syntactic and read one file at a time: a value built in another
   function or file is not followed. The labeled false alarms and misses are in the
   [regression corpus](../../tests/Fixtures/security-corpus/README.md).
-- **Scope.** Psalm and Semgrep scan the source directories only, not tests, scripts or templates
-  outside them.
+- **Configuration rules.** They read one file at a time and know the twelve patterns listed
+  above: a clean result says that none of them was found, not that the configuration is safe. There
+  is no exception list: a project that keeps a deliberately unsafe Dockerfile or workflow under one
+  of the scanned names gets its findings on every run. The labeled false alarm and misses are in the
+  [regression corpus](../../tests/Fixtures/security-corpus/README.md).
+- **Scope.** `psalm-taint` and `semgrep` scan the source directories only, not tests, scripts or
+  templates outside them. `semgrep-config` reads the configuration files named above and nothing else.
 - **Pins.** The SHA-256 covers one file per tool, checked just before it starts. It does not
   authenticate the publisher, does not cover the libraries behind a launcher, and does not protect
   against a change between the check and the start. The tools are not sandboxed.
@@ -311,7 +387,7 @@ Semgrep.
 ## Validation
 
 ```bash
-php bin/kcode test --filter='SecurityScanCommandTest|SecurityReportTest|PsalmTaintAdapterTest|GitleaksAdapterTest|SemgrepAdapterTest|SourceScopeTest'
+php bin/kcode test --filter='SecurityScanCommandTest|SecurityReportTest|PsalmTaintAdapterTest|GitleaksAdapterTest|SemgrepAdapterTest|SourceScopeTest|ConfigurationScopeTest'
 php tests/security-scan-real.php --composer=<file> --psalm=<file> --gitleaks=<file> --semgrep=<file>
 php tests/security-scan-real.php --composer=<file> --psalm=<file> --gitleaks=<file> --semgrep=<file> --kcode=build/kcode.phar
 ```

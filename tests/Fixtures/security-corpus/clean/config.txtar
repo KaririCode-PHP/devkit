@@ -1,0 +1,108 @@
+Configuration files of the clean corpus project, in txtar form: a line `-- <path> --` starts a file.
+A comment `corpus: safe semgrep-config=none` labels the line that follows it.
+-- .github/workflows/ci.yml --
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      # corpus: safe semgrep-config=none
+      - uses: actions/checkout@v4
+      # corpus: safe semgrep-config=none
+      - uses: shivammathur/setup-php@accd6127cb78bee3e8082180cb391013d204ef9f
+        with:
+          php-version: '8.4'
+      # corpus: safe semgrep-config=none
+      - uses: ./.github/actions/prepare
+      - name: Greet the author
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        # corpus: safe semgrep-config=none
+        run: echo "Thanks for $TITLE"
+      - name: Say which commit
+        # corpus: safe semgrep-config=none
+        run: echo "Building ${{ github.sha }} of pull request ${{ github.event.pull_request.number }} on ${{ runner.os }}"
+  deploy:
+    # corpus: safe semgrep-config=none
+    uses: ./.github/workflows/deploy.yml
+    # corpus: safe semgrep-config=none
+    permissions:
+      contents: write
+-- .github/workflows/label.yaml --
+name: Label
+
+on:
+  pull_request_target:
+
+permissions:
+  pull-requests: write
+
+jobs:
+  label:
+    runs-on: ubuntu-24.04
+    steps:
+      # The base revision is checked out: no ref is given.
+      # corpus: safe semgrep-config=none
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: ./bin/label "${{ github.event.pull_request.number }}"
+-- Dockerfile --
+# corpus: safe semgrep-config=none
+FROM composer:2.8.12 AS vendor
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install --no-dev
+
+# corpus: safe semgrep-config=none
+FROM php:8.4-cli@sha256:9c5e2a1f0b7d4c3e8a6f5d2b1c0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e AS runtime
+# corpus: safe semgrep-config=none
+RUN curl -fsSL -o /tmp/install.sh https://example.test/install.sh \
+    && echo "0b0f1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b  /tmp/install.sh" | sha256sum --check --strict \
+    && sh /tmp/install.sh
+# corpus: safe semgrep-config=none
+RUN curl -fsSL https://example.test/archive.tar.gz | tar -xz -C /opt
+COPY --from=vendor /app/vendor /app/vendor
+# corpus: safe semgrep-config=none
+USER root
+RUN install -d -o www-data /var/app
+USER www-data
+
+# corpus: safe semgrep-config=none
+FROM runtime
+CMD ["php", "-S", "0.0.0.0:8080"]
+-- docker/php/worker.dockerfile --
+ARG PHP_VERSION=8.4
+# corpus: safe semgrep-config=none
+FROM php:${PHP_VERSION}-cli
+# corpus: safe semgrep-config=none
+FROM scratch AS export
+-- docker/php/conf.d/app.ini --
+[PHP]
+; corpus: safe semgrep-config=none
+allow_url_include = Off
+; corpus: safe semgrep-config=none
+display_errors = Off
+; A directive in a comment is not set.
+; corpus: safe semgrep-config=none
+;display_errors = On
+log_errors = On
+
+[Session]
+; corpus: safe semgrep-config=none
+session.use_only_cookies = 1
+; corpus: safe semgrep-config=none
+session.use_trans_sid = 0
+session.use_strict_mode = 1
+-- config/services.ini --
+; An ini file of the application, not of PHP.
+[error_page]
+; corpus: safe semgrep-config=none
+display_errors_page = on

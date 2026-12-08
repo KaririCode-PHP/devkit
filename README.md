@@ -55,7 +55,9 @@ SBOM states scopes and the dependency graph,
 `kcode security:dependencies` reviews declared licenses and audit findings by
 scope, and `kcode security:release` decides the release admission of a built
 artifact from its checksum, its GitHub artifact attestation, the scan evidence
-and the SBOM. The later phases remain roadmap items.
+and the SBOM. Of the advanced phase, configuration checks are implemented: the
+scan can also read `composer.json`, GitHub Actions workflows, Dockerfiles and
+PHP ini files with Semgrep. The later phases remain roadmap items.
 
 [Research and standards](docs/research/SECURITY-LITERATURE-REVIEW.md) ·
 [Security architecture](docs/security/SECURITY-ARCHITECTURE.md) ·

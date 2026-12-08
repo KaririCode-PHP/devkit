@@ -31,7 +31,7 @@ show real-tool compatibility; the real-tool results per Composer release are in 
 ## P1.3 to P1.7 — Unified scan and detection regression
 
 ```bash
-php bin/kcode test --filter='SecurityScanCommandTest|SecurityReportTest|PsalmTaintAdapterTest|GitleaksAdapterTest|SemgrepAdapterTest|SourceScopeTest'
+php bin/kcode test --filter='SecurityScanCommandTest|SecurityReportTest|PsalmTaintAdapterTest|GitleaksAdapterTest|SemgrepAdapterTest|SourceScopeTest|ConfigurationScopeTest'
 php tests/security-scan-real.php --composer=<file> --psalm=<file> --gitleaks=<file> --semgrep=<file> [--kcode=build/kcode.phar] [--report=<directory>]
 python3 tests/json-schema-check.py <schema.json> <document.json>...
 ```
@@ -40,17 +40,19 @@ The PHPUnit classes cover the adapters, the report rendering and the command con
 executables. `tests/security-scan-real.php` runs [`kcode security:scan`](SECURITY-SCAN.md) with the
 real tools on the [labeled corpus](../../tests/Fixtures/security-corpus/README.md) and the reference
 locks. It needs Linux, `composer install`, `git` and network access to packagist.org, and it computes
-the pins from the executables it is given. Its 35 checks cover:
+the pins from the executables it is given. Its 45 checks cover:
 
-- the vulnerable project: exit 1, five complete providers, Psalm and Semgrep findings equal to the
-  labels line by line, exactly the planted secrets, project and toolchain advisories kept apart, no
-  secret and no tool message in the summary, the evidence or the SARIF report;
+- the vulnerable project: exit 1, six complete providers, Psalm and Semgrep findings equal to the
+  labels line by line in the PHP sources and in the configuration files, exactly the planted secrets,
+  project and toolchain advisories kept apart, no secret and no tool message in the summary, the
+  evidence or the SARIF report;
 - the clean project: exit 0 and no finding on any labeled safe line or credential lookalike;
 - the policy threshold, each provider alone with `--only`, and an optional provider that is not installed;
 - incomplete scans that must not pass: wrong executable digest, `.gitleaksignore`, unreadable
   directory, syntax error, `@psalm-suppress`, missing `vendor/autoload.php`, missing toolchain lock;
 - suppression that must not work: `gitleaks:allow`, `nosemgrep`, `.semgrepignore`, `.gitignore` and
-  Semgrep's default ignore patterns inside a Git repository.
+  Semgrep's default ignore patterns inside a Git repository;
+- the configuration provider: see [P3.1](#p31--configuration-checks).
 
 With `--report` the script keeps the evidence and SARIF files of the two full runs.
 `tests/json-schema-check.py` validates them against the evidence schema of this repository and the
@@ -70,6 +72,7 @@ and not an estimate of accuracy on other code.
 | `gitleaks` | 5 | 0 | 2 | 7 | 1.00 | 0.71 |
 | `psalm-taint` | 21 | 4 | 7 | 10 | 0.84 | 0.75 |
 | `semgrep` | 37 | 2 | 5 | 28 | 0.95 | 0.88 |
+| `semgrep-config` | 26 | 1 | 3 | 26 | 0.96 | 0.90 |
 
 Known blind spots and false alarms, each a labeled case that the regression pins:
 
@@ -78,24 +81,27 @@ Known blind spots and false alarms, each a labeled case that the regression pins
 | `gitleaks` | Low-entropy password; token split across two string literals | none in the corpus |
 | `psalm-taint` | `$_SERVER` header; `php://input`; value read back from the database; request object without taint annotations; argument passed to a closure; `mail()` headers; flow masked by a shorter flow into the same sink | Value validated by a regular expression before `exec()`; `urlencode()` in a header; `unserialize()` with `allowed_classes` set to false; `json_encode()` with the HEX flags |
 | `semgrep` | TLS verification switched off through a property; MD5 of a PIN (the rule keys on names such as `password`); one-time code taken straight from `rand()`; XML parser options held in a variable; SQL built with `sprintf()` | Column name taken from an allow-list; SHA-256 of a file whose variable name holds `password` |
+| `semgrep-config` | Untrusted context in the `script` input of an action; download piped into a shell from an address that holds `&`; ini value taken from the environment | Comparison expression over an untrusted context in a `run` step |
 
 ### Execution time
 
 Wall-clock seconds of one `kcode security:scan` in one run of the regression through the source
-launcher, with the versions above. The corpus projects hold three to six PHP source files.
+launcher, with the versions above. The corpus projects hold three to six PHP source files and seven
+to nine configuration files.
 
 | Run | Seconds |
 |---|---|
-| All five providers, vulnerable project | 7.1 |
-| All five providers, clean project | 8.1 |
-| `composer-audit` alone | 1.0 |
-| `composer-audit-toolchain` alone | 0.9 |
-| `gitleaks` alone | 0.7 |
-| `psalm-taint` alone | 2.4 |
-| `semgrep` alone | 2.7 |
+| All six providers, vulnerable project | 9.3 |
+| All six providers, clean project | 9.9 |
+| `composer-audit` alone | 1.3 |
+| `composer-audit-toolchain` alone | 1.0 |
+| `gitleaks` alone | 0.6 |
+| `psalm-taint` alone | 2.2 |
+| `semgrep` alone | 2.5 |
+| `semgrep-config` alone | 2.6 |
 
-That run of the whole regression took 42.2 seconds; ten runs on the same machine, through the source
-launcher and the PHAR and with the tool versions of the next table, took between 38.2 and 45.3 seconds. The providers run one after another,
+That run of the whole regression took 63.2 seconds; the six runs of the first five rows of the next
+table, on the same machine, took between 55.9 and 64.9 seconds. The providers run one after another,
 and the Composer times include the request to packagist.org. These figures say nothing about a large
 project.
 
@@ -103,11 +109,11 @@ project.
 
 | Environment | Result |
 |---|---|
-| Source launcher (`bin/kcode`), host | 35 of 35 checks |
-| PHAR (`build/kcode.phar`), host | 35 of 35 checks |
-| Gitleaks 8.25.0 in place of 8.30.1 | 35 of 35 checks, same table |
-| Psalm 6.0.0 in place of 6.21.4 | 35 of 35 checks, same table |
-| Composer 2.11.3 in place of 2.8.12 | 35 of 35 checks, same table |
+| Source launcher (`bin/kcode`), host | 45 of 45 checks |
+| PHAR (`build/kcode.phar`), host | 45 of 45 checks |
+| Gitleaks 8.25.0 in place of 8.30.1 | 45 of 45 checks, same table |
+| Psalm 6.0.0 in place of 6.21.4 | 45 of 45 checks, same table |
+| Composer 2.11.3 in place of 2.8.12, source launcher and PHAR | 45 of 45 checks, same table |
 | Semgrep 1.100.0 | Not supported: its parser stops at a typed class constant, and the scan ends as `error` |
 | DevKit container (`--docker`) | Not supported: the command refuses to run through the container |
 | PHP 8.4.27 with Xdebug 3.5.3 and OPcache loaded, in an image built from `php:8.4-cli` | Composer provider: 22 of 22 checks. Psalm provider alone: `complete` without findings on a clean sample project and with both taint findings on a tainted one |
@@ -116,3 +122,32 @@ project.
 CI runs the regression in the existing PHAR job for the source launcher and the PHAR, with Gitleaks
 8.30.1 verified by SHA-256 and Semgrep 1.188.0 installed from `tests/semgrep-pip.lock` with
 `pip --require-hashes`, and then validates the evidence and SARIF files against their schemas.
+
+The local runs of 2026-12-08 for the 45-check regression were made in a private mount namespace whose
+`resolv.conf` named another resolver, because two resolvers of the machine dropped queries that day
+and the Composer providers then ended as `error`. Nothing else differed from a plain run.
+
+## P3.1 — Configuration checks
+
+The `semgrep-config` provider is part of the regression above and runs with the same real Semgrep.
+Ten of the 45 checks are about configuration files. The fixtures are the three `config.txtar`
+archives of the [corpus](../../tests/Fixtures/security-corpus/README.md#configuration-files) and the
+`composer.json` the regression writes for each project.
+
+| Fixture | Expected | Observed with Semgrep 1.188.0 |
+|---|---|---|
+| Unsafe configuration of the vulnerable project | 26 labeled lines reported with their rule, 1 labeled false alarm, 3 labeled misses, 2 labeled lines not reported | as labeled |
+| Safe configuration of the clean project | none of 24 labeled lines reported | as labeled |
+| Unsafe Dockerfiles and ini files under `vendor/`, `.kcode/`, `node_modules/` and `.git/` | not read | not reported |
+| Dockerfiles named `dockerfile`, `app.Dockerfile` and `Containerfile.ci` | read by the Dockerfile rules | one finding each, reported without blocking under a `high` policy |
+| Workflow that is not YAML; Dockerfile Semgrep parses in part | provider `error`, result incomplete, exit 2 | as expected |
+| `composer.json` cut short | refused before any provider runs, exit 2, no exception text | as expected |
+| Ini file with unreadable lines and one unsafe directive | still read line by line | the directive is reported, exit 1 |
+| `composer.json` with `"disable-tls": true` | reported and blocking | as expected |
+| Dockerfile in a directory whose name holds a space | provider `error` with the reason, exit 2 | as expected |
+
+PHPUnit covers what needs no tool: `ConfigurationScopeTest` (15 tests) for the file selection, the
+excluded directories, symbolic links, unsupported names and limits; `SemgrepAdapterTest` (54 tests, 10
+of them for the configuration provider) for the arguments, the two rule files and the report checks;
+`SecurityScanCommandTest` (84 tests, 11 of them for the configuration provider and the malformed
+manifest) for the command with a stand-in executable.

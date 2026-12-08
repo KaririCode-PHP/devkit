@@ -137,7 +137,8 @@ kcode --no-docker security:scan \
 ```
 
 Runs the providers an owner configuration names (`composer-audit`, `composer-audit-toolchain`,
-`psalm-taint`, `gitleaks`, `semgrep`), each with an executable pinned by path and SHA-256, and applies
+`psalm-taint`, `gitleaks`, `semgrep`, and `semgrep-config` for `composer.json`, GitHub Actions
+workflows, Dockerfiles and PHP ini files), each with an executable pinned by path and SHA-256, and applies
 the owner policy. It prints a summary and can write canonical evidence JSON and SARIF 2.1.0. Exit 0:
 every required provider completed and no finding blocks. Exit 1: every selected provider completed and
 findings block. Exit 2: a provider is missing or did not complete, or the input is invalid. Gitleaks and

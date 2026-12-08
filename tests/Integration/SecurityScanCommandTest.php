@@ -44,6 +44,9 @@ final class SecurityScanCommandTest extends KcodeTestCase
     /** @var array<string, array<string, mixed>> Configuration fields that replace the defaults, by provider id */
     private array $entries = [];
 
+    /** @var array<string, string> Version by configured provider id */
+    private array $configured = self::VERSIONS;
+
     protected function setUp(): void
     {
         if ('Linux' !== PHP_OS_FAMILY) {
@@ -81,6 +84,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
             $this->assertSame(0, $result['exitCode']);
             $this->assertStringContainsString('Usage: kcode [--no-docker] security:scan --config=<file>', $result['stdout']);
             $this->assertStringContainsString('Exit codes: 0 every required provider completed and no finding blocks;', $result['stdout']);
+            $this->assertStringContainsString('semgrep-config (composer.json, GitHub Actions workflows, Dockerfiles', $result['stdout']);
             $this->assertSame('', $result['stderr']);
         }
         $this->assertSame([], $this->started());
@@ -368,6 +372,120 @@ final class SecurityScanCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function runsTheConfigurationScanOnTheConfigurationFilesOfTheProject(): void
+    {
+        $this->configurationScan(self::semgrep([], ['.github/workflows/ci.yml', 'Dockerfile', 'composer.json', 'docker/php/php.ini']), 0, [
+            '.github/workflows/ci.yml' => "on: push\n", 'Dockerfile' => "FROM php:8.4-cli\n", 'docker/php/php.ini' => "display_errors = Off\n",
+            // Outside the scope: dependencies, DevKit working files and files that are not configuration by name.
+            'vendor/acme/tool/Dockerfile' => "FROM php\n", '.kcode/php.ini' => "display_errors = On\n", 'docs/pipeline.yml' => "on: push\n",
+        ]);
+        $json = $this->directory . '/out/evidence.json';
+        $result = $this->scan(['json' => $json]);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertMatchesRegularExpression('/^  semgrep-config +1\.188\.0 +complete +0 +0$/m', $result['stdout']);
+        $this->assertSame(['composer-audit', 'composer-audit-toolchain', 'gitleaks', 'psalm-taint', 'semgrep', 'semgrep-config'], $this->started());
+        $this->assertMatchesRegularExpression(
+            '~\Ascan\n--json\n.*--disable-nosem\n--no-git-ignore\n--max-target-bytes=0\n--scan-unknown-extensions\n--config=/[^\n]+/kcode-scan-[0-9a-f]{16}/semgrep-config\.yaml\n\.github/workflows/ci\.yml\nDockerfile\ncomposer\.json\ndocker/php/php\.ini\n\z~s',
+            $this->logged('semgrep-config', 'arguments'),
+        );
+        $this->assertStringNotContainsString('--scan-unknown-extensions', $this->logged('semgrep', 'arguments'));
+        $this->assertSame(['passed' => true, 'reasons' => []], self::decode((string) file_get_contents($json))['decision']);
+    }
+
+    #[Test]
+    public function runsTheConfigurationScanAsTheOnlyConfiguredProvider(): void
+    {
+        $this->configurationScan(self::semgrep([], ['composer.json']));
+        $this->configured = ['semgrep-config' => '1.188.0'];
+        $result = $this->scan();
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame(['semgrep-config'], $this->started());
+        $this->assertStringContainsString("\nResult: passed. Every required provider completed and no finding blocks.\n", $result['stdout']);
+    }
+
+    #[Test]
+    public function reportsConfigurationFindingsUnderTheirOwnProvider(): void
+    {
+        $this->configurationScan(self::semgrep([
+            self::configurationMatch('kcode.config.dockerfile.remote-script-piped-to-interpreter', 'Dockerfile', 3, 'HIGH', 'CWE-494'),
+            self::configurationMatch('kcode.config.composer.all-plugins-allowed', 'composer.json', 1, 'MEDIUM', 'CWE-829'),
+        ], ['Dockerfile', 'composer.json']), 1, ['Dockerfile' => "FROM php:8.4-cli\n\nRUN curl -fsSL https://example.test/install.sh | sh\n"]);
+        $json = $this->directory . '/out/evidence.json';
+        $sarif = $this->directory . '/out/scan.sarif';
+        $result = $this->scan(['json' => $json, 'sarif' => $sarif]);
+
+        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame('', $result['stderr']);
+        $this->assertMatchesRegularExpression('/^  semgrep-config +1\.188\.0 +complete +2 +1$/m', $result['stdout']);
+        $this->assertStringContainsString(<<<'TEXT'
+            Findings: 2, of which 1 block
+              BLOCK  semgrep-config: kcode.config.dockerfile.remote-script-piped-to-interpreter in Dockerfile:3 (severity high, CWE-494)
+              allow  semgrep-config: kcode.config.composer.all-plugins-allowed in composer.json:1 (severity medium, CWE-829)
+
+            Result: failed. 1 finding(s) block.
+            TEXT, $result['stdout']);
+        $reports = array_column(self::decode((string) file_get_contents($json))['reports'], null, 'provider');
+        $this->assertSame([], $reports['semgrep']['findings']);
+        $this->assertSame(
+            [['configuration', 'source', 'Dockerfile', 3, 'semgrep-config'], ['configuration', 'source', 'composer.json', 1, 'semgrep-config']],
+            array_map(static fn (array $finding): array => [$finding['category'], $finding['subject_kind'], $finding['subject'], $finding['line'], $finding['provider']], $reports['semgrep-config']['findings']),
+        );
+        $run = self::decode((string) file_get_contents($sarif))['runs'][5];
+        $this->assertSame('semgrep-config', $run['tool']['driver']['name']);
+        $this->assertSame(['error', 'warning'], array_column($run['results'], 'level'));
+        $this->assertSame(['uri' => 'Dockerfile', 'uriBaseId' => '%SRCROOT%'], $run['results'][0]['locations'][0]['physicalLocation']['artifactLocation']);
+        $this->assertStringNotContainsString('canary', $result['stdout'] . file_get_contents($json) . file_get_contents($sarif));
+    }
+
+    #[Test]
+    public function countsAConfigurationFileSemgrepDidNotReadAsIncomplete(): void
+    {
+        $unparsed = str_replace('"errors":[]', '"errors":[{"code":3,"level":"warn","type":"Other syntax error","message":"error-canary","path":".github/workflows/ci.yml"}]', self::semgrep([], ['.github/workflows/ci.yml', 'composer.json']));
+        $this->configurationScan($unparsed, 0, ['.github/workflows/ci.yml' => "on: [push\n"]);
+        $json = $this->directory . '/out/evidence.json';
+        $result = $this->scan(['json' => $json]);
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertMatchesRegularExpression('/^  semgrep-config +1\.188\.0 +error +- +-$/m', $result['stdout']);
+        $this->assertStringContainsString("Notes:\n  semgrep-config: the tool gave no admissible report: it failed, or its output was malformed, partial or over its limit.\n", $result['stdout']);
+        $this->assertSame(['incomplete:semgrep-config:error'], self::decode((string) file_get_contents($json))['decision']['reasons']);
+        $this->assertStringNotContainsString('canary', $result['stdout'] . $result['stderr'] . file_get_contents($json));
+
+        // A Dockerfile the report does not list as scanned: no rule read it, so nothing is known about it.
+        $this->configurationScan(self::semgrep([], ['.github/workflows/ci.yml', 'composer.json']), 0, ['.github/workflows/ci.yml' => "on: push\n", 'Dockerfile' => "FROM php\n"]);
+        $skipped = $this->scan(['json' => $json]);
+        $this->assertSame(2, $skipped['exitCode'], $skipped['stdout'] . $skipped['stderr']);
+        $this->assertSame(['incomplete:semgrep-config:error'], self::decode((string) file_get_contents($json))['decision']['reasons']);
+    }
+
+    #[Test]
+    public function doesNotStartTheConfigurationScanOnAFileNameItCannotReport(): void
+    {
+        $this->configurationScan(self::semgrep([], ['composer.json']), 0, ['docker files/Dockerfile' => "FROM php:8.4-cli\n"]);
+        $result = $this->scan();
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertMatchesRegularExpression('/^  semgrep-config +1\.188\.0 +error +- +-$/m', $result['stdout']);
+        $this->assertStringContainsString("  semgrep-config: A configuration file has a name outside the characters A-Z a-z 0-9 . _ + @ - or starts with a hyphen.\n", $result['stdout']);
+        $this->assertNotContains('semgrep-config', $this->started());
+        $this->assertContains('semgrep', $this->started());
+    }
+
+    #[Test]
+    public function refusesAConfigurationScanVersionItCannotInterpret(): void
+    {
+        $this->configurationScan(self::semgrep([], ['composer.json']));
+        $this->configured['semgrep-config'] = '1.187.0';
+        $result = $this->scan();
+
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertStringContainsString('The configuration pins a version of semgrep-config this command does not support: Semgrep, a stable 1.x release from 1.188.0 is required.', $result['stderr']);
+        $this->assertSame([], $this->started());
+    }
+
+    #[Test]
     public function leavesOutAnOptionalProviderThatIsNotInstalled(): void
     {
         $this->required = ['composer-audit', 'composer-audit-toolchain', 'gitleaks', 'psalm-taint'];
@@ -454,7 +572,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
 
         $this->assertSame(2, $result['exitCode']);
         $this->assertSame('', $result['stdout']);
-        $this->assertStringContainsString('The configuration names a provider this command does not run. Supported: composer-audit, composer-audit-toolchain, gitleaks, psalm-taint, semgrep.', $result['stderr']);
+        $this->assertStringContainsString('The configuration names a provider this command does not run. Supported: composer-audit, composer-audit-toolchain, gitleaks, psalm-taint, semgrep, semgrep-config.', $result['stderr']);
 
         $this->entries = [];
         $unknown = $this->scan(['only' => 'gitleaks,sonar']);
@@ -631,8 +749,33 @@ final class SecurityScanCommandTest extends KcodeTestCase
         $result = $this->kcode(['security:scan', ...$this->arguments()], \dirname($this->projectRoot));
 
         $this->assertSame(2, $result['exitCode']);
-        $this->assertStringContainsString('No Composer project found: run inside a directory tree that has composer.json.', $result['stderr']);
+        $this->assertStringContainsString('No Composer project found: run inside a directory tree that has a valid composer.json.', $result['stderr']);
         $this->assertSame([], $this->started());
+    }
+
+    #[Test]
+    #[DataProvider('unusableManifests')]
+    public function refusesAProjectWhoseManifestIsNotValidJson(string $manifest): void
+    {
+        $this->configurationScan(self::semgrep([], ['composer.json']));
+        file_put_contents($this->projectRoot . '/composer.json', $manifest);
+        $result = $this->scan();
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame('', $result['stdout']);
+        $this->assertStringContainsString('No Composer project found: run inside a directory tree that has a valid composer.json.', $result['stderr']);
+        $this->assertStringNotContainsString('Exception', $result['stderr']);
+        $this->assertSame([], $this->started());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function unusableManifests(): iterable
+    {
+        yield 'cut short' => ['{"name": "kariricode/demo", "config": {"secure-http": false,'];
+        yield 'empty file' => [''];
+        yield 'text' => ['name = kariricode/demo'];
+        yield 'a string' => ['"kariricode/demo"'];
+        yield 'null' => ['null'];
     }
 
     /**
@@ -672,7 +815,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
     private function configure(): void
     {
         $providers = [];
-        foreach (self::VERSIONS as $id => $version) {
+        foreach ($this->configured as $id => $version) {
             $path = $this->directory . '/' . $id;
             $providers[] = array_replace([
                 'id' => $id, 'version' => $version, 'path' => $path,
@@ -753,13 +896,42 @@ final class SecurityScanCommandTest extends KcodeTestCase
         return json_encode(['minimum_blocking_severity' => $threshold, 'schema_version' => '1.0'], JSON_THROW_ON_ERROR);
     }
 
-    /** @param list<array<string, mixed>> $results */
-    private static function semgrep(array $results): string
+    /**
+     * @param list<array<string, mixed>> $results
+     * @param list<string> $scanned
+     */
+    private static function semgrep(array $results, array $scanned = ['src/Page.php']): string
     {
         return json_encode(
-            ['version' => '1.188.0', 'results' => $results, 'errors' => [], 'paths' => ['scanned' => ['src/Page.php']], 'skipped_rules' => []],
+            ['version' => '1.188.0', 'results' => $results, 'errors' => [], 'paths' => ['scanned' => $scanned], 'skipped_rules' => []],
             JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
         );
+    }
+
+    /**
+     * Adds the configuration scan to the configured providers, with a stand-in Semgrep that gives this report.
+     * @param array<string, string> $files Configuration files the project gains
+     */
+    private function configurationScan(string $report, int $exitCode = 0, array $files = []): void
+    {
+        foreach ($files as $file => $content) {
+            if (! is_dir(\dirname($this->projectRoot . '/' . $file))) {
+                mkdir(\dirname($this->projectRoot . '/' . $file), 0o700, true);
+            }
+            file_put_contents($this->projectRoot . '/' . $file, $content);
+        }
+        $this->configured = self::VERSIONS + ['semgrep-config' => '1.188.0'];
+        $this->tool('semgrep-config', $report, $exitCode);
+    }
+
+    /** @return array<string, mixed> */
+    private static function configurationMatch(string $rule, string $path, int $line, string $severity, string $weakness): array
+    {
+        return [
+            'check_id' => $rule, 'path' => $path,
+            'start' => ['line' => $line, 'col' => 1, 'offset' => 40], 'end' => ['line' => $line, 'col' => 12, 'offset' => 51],
+            'extra' => ['message' => 'message-canary', 'lines' => 'lines-canary', 'severity' => $severity, 'metadata' => ['cwe' => $weakness . ': title-canary', 'confidence' => 'HIGH']],
+        ];
     }
 
     /** @return array<string, mixed> */

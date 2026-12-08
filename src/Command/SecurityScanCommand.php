@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
+use KaririCode\Devkit\Security\ConfigurationScope;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\GitleaksAdapter;
 use KaririCode\Devkit\Security\PsalmTaintAdapter;
@@ -57,6 +58,7 @@ final class SecurityScanCommand extends AbstractCommand
         GitleaksAdapter::ID => 'Gitleaks, a stable 8.x release from 8.25.0',
         PsalmTaintAdapter::ID => 'Psalm, a stable 6.x release',
         SemgrepAdapter::ID => 'Semgrep, a stable 1.x release from 1.188.0',
+        SemgrepAdapter::CONFIGURATION => 'Semgrep, a stable 1.x release from 1.188.0',
     ];
 
     private const array INCOMPLETE = [
@@ -96,7 +98,7 @@ final class SecurityScanCommand extends AbstractCommand
             $context = $devkit->context();
             $refusal = $devkit->executor()->isContainerized() ? 'security:scan runs on the trusted host only; pass --no-docker.' : $this->unwritable($options);
         } catch (DevkitException) {
-            $this->error('No Composer project found: run inside a directory tree that has composer.json.');
+            $this->error('No Composer project found: run inside a directory tree that has a valid composer.json.');
 
             return 2;
         }
@@ -214,6 +216,7 @@ final class SecurityScanCommand extends AbstractCommand
             GitleaksAdapter::ID => new GitleaksAdapter($version, $sha256, $root, $workspace),
             PsalmTaintAdapter::ID => new PsalmTaintAdapter($version, $sha256, $scope, $workspace),
             SemgrepAdapter::ID => new SemgrepAdapter($version, $sha256, $scope, $workspace),
+            SemgrepAdapter::CONFIGURATION => new SemgrepAdapter($version, $sha256, new ConfigurationScope($root), $workspace),
             default => throw new InvalidArgumentException('Unsupported provider.'),
         };
     }
@@ -319,8 +322,9 @@ final class SecurityScanCommand extends AbstractCommand
 
             Providers: composer-audit (composer.lock), composer-audit-toolchain (.kcode/composer.lock),
             psalm-taint and semgrep (PHP files of the declared source directories), gitleaks (project files
-            outside vendor/ and .kcode/). A configured provider that is not required is left out when its
-            executable is not installed; installed, it has to complete like a required one.
+            outside vendor/ and .kcode/), semgrep-config (composer.json, GitHub Actions workflows, Dockerfiles
+            and PHP ini files of the project). A configured provider that is not required is left out when
+            its executable is not installed; installed, it has to complete like a required one.
 
             Exit codes: 0 every required provider completed and no finding blocks; 1 every selected provider
             completed and findings block; 2 a provider is missing or did not complete, or the input is invalid.

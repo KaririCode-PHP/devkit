@@ -1,0 +1,219 @@
+# KaririCode DevKit — configuration security rules for Semgrep.
+#
+# A small set written for the DevKit; it does not copy the Semgrep registry.
+# Each rule names the files it reads (`paths.include`), relative to the project
+# root: GitHub Actions workflows, Dockerfiles, PHP ini files and composer.json.
+# The DevKit names every such file to Semgrep (ConfigurationScope): a file kind
+# added here must be added there, and the other way round.
+# Rule identifiers are part of the finding identity: do not rename them.
+rules:
+  - id: kcode.config.github-actions.untrusted-context-in-run
+    languages: [yaml]
+    severity: HIGH
+    message: A run step expands a GitHub context that an outside contributor controls inside the shell command.
+    metadata:
+      cwe: "CWE-78: Improper Neutralization of Special Elements used in an OS Command"
+      confidence: HIGH
+    paths:
+      include: ["/.github/workflows/*.yml", "/.github/workflows/*.yaml"]
+    patterns:
+      - pattern: "run: $SCRIPT"
+      - metavariable-regex:
+          metavariable: $SCRIPT
+          # The contexts GitHub documents as untrusted input, anywhere inside one expression.
+          regex: '(?s).*\$\{\{((?!\}\}).)*\bgithub\.(head_ref|event\.(issue\.(title|body)|pull_request\.(title|body|head\.(ref|label|repo\.default_branch))|comment\.body|review\.body|review_comment\.body|discussion\.(title|body)|pages(\.\*|\[\d+\])\.page_name|(commits(\.\*|\[\d+\])|head_commit)\.(message|author\.(name|email))|workflow_run\.(head_branch|head_commit\.message)))\b((?!\}\}).)*\}\}.*'
+
+  - id: kcode.config.github-actions.pull-request-target-checkout
+    languages: [yaml]
+    severity: HIGH
+    message: A workflow triggered by pull_request_target checks out the code of the pull request.
+    metadata:
+      cwe: "CWE-829: Inclusion of Functionality from Untrusted Control Sphere"
+      confidence: MEDIUM
+    paths:
+      include: ["/.github/workflows/*.yml", "/.github/workflows/*.yaml"]
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              on: pull_request_target
+              ...
+          - pattern-inside: |
+              on: [..., pull_request_target, ...]
+              ...
+          - pattern-inside: |
+              on:
+                ...
+                pull_request_target: ...
+                ...
+              ...
+      - pattern: |
+          uses: "$ACTION"
+          ...
+          with:
+            ...
+            ref: $REF
+            ...
+      - metavariable-regex:
+          metavariable: $ACTION
+          regex: '^actions/checkout@.*$'
+      - metavariable-regex:
+          metavariable: $REF
+          regex: '.*(github\.(head_ref|event\.pull_request\.head\.(sha|ref))|refs/pull/).*'
+
+  - id: kcode.config.github-actions.action-not-pinned
+    languages: [yaml]
+    severity: MEDIUM
+    message: An action or reusable workflow of another owner is referenced by a tag or a branch, which that owner can move.
+    metadata:
+      cwe: "CWE-829: Inclusion of Functionality from Untrusted Control Sphere"
+      confidence: HIGH
+    paths:
+      include: ["/.github/workflows/*.yml", "/.github/workflows/*.yaml"]
+    patterns:
+      - pattern: "uses: $USES"
+      - metavariable-regex:
+          metavariable: $USES
+          # Not checked: a local action, a container image, and the actions GitHub publishes itself.
+          regex: '^(?!\./)(?!docker://)(?!actions/)(?!github/)[^@]+(@(?![0-9a-f]{40}$).*)?$'
+
+  - id: kcode.config.github-actions.write-all-permissions
+    languages: [yaml]
+    severity: MEDIUM
+    message: The workflow or job grants its token every write permission.
+    metadata:
+      cwe: "CWE-250: Execution with Unnecessary Privileges"
+      confidence: HIGH
+    paths:
+      include: ["/.github/workflows/*.yml", "/.github/workflows/*.yaml"]
+    pattern: "permissions: write-all"
+
+  - id: kcode.config.dockerfile.remote-script-piped-to-interpreter
+    languages: [dockerfile]
+    severity: HIGH
+    message: A RUN instruction downloads a script and pipes it into a shell or into PHP without checking it.
+    metadata:
+      cwe: "CWE-494: Download of Code Without Integrity Check"
+      confidence: MEDIUM
+    paths:
+      include: ["Dockerfile", "Dockerfile.*", "dockerfile", "*.dockerfile", "*.Dockerfile", "Containerfile", "Containerfile.*"]
+    pattern-regex: '(?mi)^[ \t]*RUN\b(?:[^\n\\]|\\.|\\\n)*\b(?:curl|wget)\b(?:[^\n\\|;&]|\\.|\\\n)*\|[ \t]*(?:sudo[ \t]+)?(?:(?:ba|z|da)?sh|php)\b'
+
+  - id: kcode.config.dockerfile.base-image-untagged-or-latest
+    languages: [dockerfile]
+    severity: MEDIUM
+    message: A base image has no tag and no digest, or uses the tag latest, so the build does not say which image it starts from.
+    metadata:
+      cwe: "CWE-829: Inclusion of Functionality from Untrusted Control Sphere"
+      confidence: HIGH
+    paths:
+      include: ["Dockerfile", "Dockerfile.*", "dockerfile", "*.dockerfile", "*.Dockerfile", "Containerfile", "Containerfile.*"]
+    pattern-either:
+      - pattern: FROM $IMAGE:latest
+      - pattern: FROM $IMAGE:latest AS $NAME
+      - patterns:
+          - pattern-either:
+              - pattern: FROM $IMAGE
+              - pattern: FROM $IMAGE AS $NAME
+          - pattern-not: FROM $IMAGE:$TAG
+          - pattern-not: FROM $IMAGE@$DIGEST
+          - pattern-not: FROM $IMAGE:$TAG AS $NAME
+          - pattern-not: FROM $IMAGE@$DIGEST AS $NAME
+          - pattern-not: FROM scratch
+          - pattern-not: FROM scratch AS $NAME
+          # A name an earlier stage defines is that stage, not an image.
+          - pattern-not-inside: |
+              FROM $BASE AS $IMAGE
+              ...
+              FROM $IMAGE
+          - pattern-not-inside: |
+              FROM $BASE AS $IMAGE
+              ...
+              FROM $IMAGE AS $NAME
+          - pattern-not-inside: |
+              FROM $BASE:$T AS $IMAGE
+              ...
+              FROM $IMAGE
+          - pattern-not-inside: |
+              FROM $BASE:$T AS $IMAGE
+              ...
+              FROM $IMAGE AS $NAME
+          - pattern-not-inside: |
+              FROM $BASE@$D AS $IMAGE
+              ...
+              FROM $IMAGE
+          - pattern-not-inside: |
+              FROM $BASE@$D AS $IMAGE
+              ...
+              FROM $IMAGE AS $NAME
+          # An image named by a build argument may carry its tag in the value.
+          - metavariable-regex:
+              metavariable: $IMAGE
+              regex: '^[^$]+$'
+
+  - id: kcode.config.dockerfile.last-user-is-root
+    languages: [dockerfile]
+    severity: MEDIUM
+    message: The last USER instruction of the final stage sets root, so the container starts as root.
+    metadata:
+      cwe: "CWE-250: Execution with Unnecessary Privileges"
+      confidence: MEDIUM
+    paths:
+      include: ["Dockerfile", "Dockerfile.*", "dockerfile", "*.dockerfile", "*.Dockerfile", "Containerfile", "Containerfile.*"]
+    pattern-regex: '(?mi)^[ \t]*USER[ \t]+(?:root|0)(?::\S*)?[ \t]*$(?![\s\S]*^[ \t]*(?:USER|FROM)[ \t])'
+
+  - id: kcode.config.php-ini.allow-url-include-enabled
+    languages: [generic]
+    severity: HIGH
+    message: allow_url_include lets include and require load code from a URL.
+    metadata:
+      cwe: "CWE-98: Improper Control of Filename for Include/Require Statement in PHP Program"
+      confidence: HIGH
+    paths:
+      include: ["*.ini"]
+    pattern-regex: '(?mi)^[ \t]*allow_url_include[ \t]*=[ \t]*["'']?(?:on|1|true|yes)["'']?[ \t]*(?:;.*)?$'
+
+  - id: kcode.config.php-ini.session-id-in-url
+    languages: [generic]
+    severity: MEDIUM
+    message: The session identifier is accepted from the URL or written into it.
+    metadata:
+      cwe: "CWE-384: Session Fixation"
+      confidence: HIGH
+    paths:
+      include: ["*.ini"]
+    pattern-regex: '(?mi)^[ \t]*(?:session\.use_only_cookies[ \t]*=[ \t]*["'']?(?:off|0|false|no)["'']?|session\.use_trans_sid[ \t]*=[ \t]*["'']?(?:on|1|true|yes)["'']?)[ \t]*(?:;.*)?$'
+
+  - id: kcode.config.php-ini.display-errors-enabled
+    languages: [generic]
+    severity: LOW
+    message: display_errors sends error details to whoever receives the output of the script.
+    metadata:
+      cwe: "CWE-209: Generation of Error Message Containing Sensitive Information"
+      confidence: MEDIUM
+    paths:
+      include: ["*.ini"]
+    pattern-regex: '(?mi)^[ \t]*display_errors[ \t]*=[ \t]*["'']?(?:on|1|true|yes|stdout|stderr)["'']?[ \t]*(?:;.*)?$'
+
+  - id: kcode.config.composer.insecure-transport
+    languages: [json]
+    severity: HIGH
+    message: Composer may download packages over plain HTTP or without TLS.
+    metadata:
+      cwe: "CWE-319: Cleartext Transmission of Sensitive Information"
+      confidence: HIGH
+    paths:
+      include: ["/composer.json"]
+    pattern-either:
+      - pattern: '"secure-http": false'
+      - pattern: '"disable-tls": true'
+
+  - id: kcode.config.composer.all-plugins-allowed
+    languages: [json]
+    severity: MEDIUM
+    message: Every Composer plugin of every dependency may run code during install and update.
+    metadata:
+      cwe: "CWE-829: Inclusion of Functionality from Untrusted Control Sphere"
+      confidence: HIGH
+    paths:
+      include: ["/composer.json"]
+    pattern: '"allow-plugins": true'

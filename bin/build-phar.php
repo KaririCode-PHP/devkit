@@ -50,13 +50,16 @@ foreach (['complexity.php', 'secret-scan.php', 'sbom.php', 'coverage-evidence.ph
 }
 echo "  + resources/quality/: 4 scripts\n";
 
-// Rules the Semgrep provider hands to the external tool.
-$rules = file_get_contents($root . '/resources/security/semgrep-php.yaml');
-if ($rules === false) {
-    throw new RuntimeException('Missing security resource: resources/security/semgrep-php.yaml');
+// Rules the Semgrep providers hand to the external tool.
+foreach (['semgrep-php.yaml', 'semgrep-config.yaml'] as $ruleset) {
+    $relative = 'resources/security/' . $ruleset;
+    $rules = file_get_contents($root . '/' . $relative);
+    if ($rules === false) {
+        throw new RuntimeException('Missing security resource: ' . $relative);
+    }
+    $phar[$relative] = $rules;
 }
-$phar['resources/security/semgrep-php.yaml'] = $rules;
-echo "  + resources/security/: 1 ruleset\n";
+echo "  + resources/security/: 2 rulesets\n";
 
 $evidenceFiles = glob($root . '/resources/evidence/*.py');
 if ($evidenceFiles === false || $evidenceFiles === []) {
