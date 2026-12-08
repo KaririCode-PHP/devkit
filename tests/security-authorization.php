@@ -74,7 +74,7 @@ spl_autoload_register(static function (string $class): void {
         $reject(static fn () => OwnerAuthorization::verify($revision, $source, $configuration, $policy, $signerPublic, $signature, sodium_crypto_sign_publickey(sodium_crypto_sign_keypair())), 'wrong owner key denied');
         $reject(static fn () => OwnerAuthorization::verify($revision, $source, $configuration, $policy, $ownerPublic, $signature, $ownerPublic), 'owner and signer keys must differ');
         $reject(static fn () => OwnerAuthorization::verify($revision, $source, $configuration, $policy, sodium_crypto_sign_publickey(sodium_crypto_sign_keypair()), $signature, $ownerPublic), 'signer substitution denied');
-        $adapter = new class implements SecurityProviderAdapter {
+        $adapter = new class () implements SecurityProviderAdapter {
             public function id(): string
             {
                 return 'fixture';

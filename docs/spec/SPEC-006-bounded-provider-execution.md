@@ -18,3 +18,5 @@ Outcome values: completed, spawn_error, timeout, output_limit, io_error. An inva
 Scope: trusted launcher/runtime and independently trusted provider only; Linux host. Not safe for arbitrary executable input. No inherited environment does not imply isolation from filesystem, network, process or OS resources. No total memory/CPU or hard deadline guarantee. No external cancellation, descendant-tree containment, Docker support or integration with legacy commands.
 
 Validation: targeted subprocess tests, PHPUnit integration, static analysis, style, PHAR regression and provider admission tests. Record revision and exact artifacts. Full P0.5/P0.6 closure requires the outstanding controls and integration, not just this primitive.
+
+Follow-up: direct-child cancellation and an explicit optional cgroup v2 backend are described in [SPEC-017](SPEC-017-cgroup-resource-containment.md). New outcomes: cancelled, isolation_unavailable, containment_error. The original direct-child scope remains restricted. Positive kernel containment and quotas are not yet accepted.

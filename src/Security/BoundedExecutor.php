@@ -4,11 +4,17 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
+use Closure;
 use InvalidArgumentException;
 
 /** Host-only execution of independently trusted providers. Not a sandbox. */
-final readonly class BoundedExecutor
+final readonly class BoundedExecutor implements ProviderProcessExecutor
 {
+    /** @param (Closure(): bool)|null $cancel */
+    public function __construct(private ?Closure $cancel = null)
+    {
+    }
+
     /**
      * @param non-empty-list<string> $command Absolute executable and arguments
      * @param array<string, string> $environment Explicit child environment; never inherited
@@ -23,6 +29,10 @@ final readonly class BoundedExecutor
         }
         if (! is_file($command[0]) || ! is_executable($command[0])) {
             return new BoundedResult(ExecutionOutcome::SpawnError, null, '', '');
+        }
+
+        if (null !== $this->cancel && ($this->cancel)()) {
+            return new BoundedResult(ExecutionOutcome::Cancelled, null, '', '');
         }
 
         $deadline = hrtime(true) + $timeoutMs * 1_000_000;
@@ -44,7 +54,9 @@ final readonly class BoundedExecutor
         } finally {
             if (ExecutionOutcome::Completed !== $outcome) {
                 // SIGKILL is limited to the direct child. No descendant-tree guarantee.
-                proc_terminate($process, 9);
+                if (proc_get_status($process)['running']) {
+                    proc_terminate($process, 9);
+                }
             }
             fclose($pipes[1]);
             fclose($pipes[2]);
@@ -66,6 +78,9 @@ final readonly class BoundedExecutor
     private function collect($process, $out, $err, int $deadline, int $limit, string &$stdout, string &$stderr): array
     {
         while (true) {
+            if (null !== $this->cancel && ($this->cancel)()) {
+                return [ExecutionOutcome::Cancelled, null];
+            }
             if (hrtime(true) >= $deadline) {
                 return [ExecutionOutcome::Timeout, null];
             }

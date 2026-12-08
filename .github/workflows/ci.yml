@@ -36,6 +36,7 @@ jobs:
           php tests/security-orchestrator.php
           php tests/security-closure.php
           php tests/security-authorization.php
+          php tests/security-isolation.php
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins

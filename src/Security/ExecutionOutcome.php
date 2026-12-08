@@ -11,4 +11,7 @@ enum ExecutionOutcome: string
     case Timeout = 'timeout';
     case OutputLimit = 'output_limit';
     case IoError = 'io_error';
+    case Cancelled = 'cancelled';
+    case IsolationUnavailable = 'isolation_unavailable';
+    case ContainmentError = 'containment_error';
 }

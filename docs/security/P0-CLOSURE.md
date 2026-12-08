@@ -36,3 +36,7 @@ PR #33 initial head 06e7f924 passed the new preflight, dependency validation, Co
 ## Owner authorization and authenticated acceptance
 
 PR #33 head c585834 passed style and Psalm; PHPStan still rejected the repeated measurement condition. Replace both conditions with explicit assertMatches calls, retaining two fresh measurements. Introduce OwnerAuthorization and AuthorizedSecurityRun with separate owner and executor keys and protected single-consumption acceptance. Four local preflights passed: 24 + 28 + 30 + 18 = 100 checks (PHP 8.4.24, ext-sodium). New exact-revision CI remains pending. This narrows the authenticated-anchor gap; independent Git attestation, publisher trust, key lifecycle, process isolation, real provider/CLI integration and repository/disclosure setup remain open. See SPEC-016.
+
+## Process containment and resource controls candidate
+
+PR #33 head 0a673ee failed style in two authorization files; the exact reported formatting changes are included here. CgroupV2Executor and CgroupLimits add an explicit opt-in backend for a protected delegated Linux host; direct-child cancellation is added and the orchestrator rejects unavailable isolation. All five preflights passed locally, 114 checks (PHP 8.4.24). The five positive kernel checks were skipped: cgroup mount read-only, no delegated subtree. Full CI and real kernel acceptance remain pending. No sandbox, authenticated isolation selection, hostile-process containment or OS quota enforcement claim yet. See SPEC-017.

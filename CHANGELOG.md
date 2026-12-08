@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Security
 
+- Add opt-in cgroup v2 resource-containment backend with explicit quota setup, cleanup and fail-closed admission; add cooperative cancellation and injection through the security orchestration pipeline. Positive kernel validation requires delegated infrastructure and is pending. No sandbox or signed isolation-mode guarantee.
+
 - Add owner-signed authorization binding approved source, policy, tool configuration and delegated evidence key, and integrate measured execution, signed evidence acceptance and local replay protection. Retain protected-host trust prerequisites; no Git or publisher attestation claim.
 
 - Add protected exported-source measurement and measured orchestration, explicit offline pinned executable installation, Ed25519 detached evidence signatures (optional ext-sodium) and local replay markers. Add a 30-check dependency-free closure preflight to existing CI. These APIs require independently protected host storage and trusted anchors; no sandbox or automatic publisher authentication.

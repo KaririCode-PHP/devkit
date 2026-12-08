@@ -82,7 +82,7 @@ final readonly class SecurityOrchestrator
                 }
             }
             $result = $this->executor->execute($pin['path'], $pin['sha256'], $arguments, $directory, [], $pin['timeout_ms'], $pin['output_bytes']);
-            if ($result instanceof ExecutableAdmission) {
+            if ($result instanceof ExecutableAdmission || ExecutionOutcome::IsolationUnavailable === $result->outcome) {
                 $status = ScanStatus::Unavailable;
             } elseif (ExecutionOutcome::Timeout === $result->outcome) {
                 $status = ScanStatus::Timeout;
