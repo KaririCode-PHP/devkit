@@ -93,8 +93,8 @@ final readonly class ComposerAuditAdapter implements SecurityProviderAdapter
             throw new InvalidArgumentException('Invalid Composer audit map.');
         }
         $map = [];
-        foreach (get_object_vars($value) as $package => $entry) {
-            if (! \is_string($package) || 1 !== preg_match('~\A[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*\z~', $package)) {
+        foreach ($value as $package => $entry) {
+            if (1 !== preg_match('~\A[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*\z~', $package)) {
                 throw new InvalidArgumentException('Invalid Composer package name.');
             }
             $map[$package] = $entry;
