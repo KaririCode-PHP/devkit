@@ -117,6 +117,8 @@ declare(strict_types=1);
     $app->register(new \KaririCode\Devkit\Command\SecurityDependenciesCommand());
     $app->register(new \KaririCode\Devkit\Command\SecurityReleaseCommand());
     $app->register(new \KaririCode\Devkit\Command\QualityCommand());
+    // The controls of a run are children of this launcher: the PHAR when it runs from one, this file otherwise.
+    $app->register(new \KaririCode\Devkit\Command\AssureCommand(\extension_loaded('phar') && '' !== \Phar::running(false) ? \Phar::running(false) : __FILE__));
     $app->register(new \KaririCode\Devkit\Command\FormatCommand());
     $app->register(new \KaririCode\Devkit\Command\RunCommand());
     foreach (['complexity', 'secret:scan', 'sbom', 'coverage:evidence'] as $qualityCommand) {
