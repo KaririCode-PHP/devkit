@@ -63,9 +63,9 @@ and the opt-in `kcode security:dast` attacks one explicitly authorized
 application on the loopback interface with a pinned ZAP release. The research
 phase measured an experimental check built on KaririCode Parser against the
 Psalm and Semgrep results and ended with a no-go decision: the check is not
-part of the product. The last phase is implemented too: `kcode assure` runs the checks a profile
-selects, each of them an existing command, as one decision, and can export a
-versioned summary with the reports of its controls.
+part of the product. The last phase is implemented too: `kcode assure` runs
+the checks a profile selects, each of them an existing command, as one
+decision, and can export a versioned summary with the reports of its controls.
 
 [Research and standards](docs/research/SECURITY-LITERATURE-REVIEW.md) ·
 [Security architecture](docs/security/SECURITY-ARCHITECTURE.md) ·
