@@ -2,9 +2,9 @@
 
 [Handbook](README.md) · [Mutation guide](MUTATION.md) · [Evidence](EVIDENCE.md)
 
-This experimental protocol is introduced in 1.3.0. It is not available in v1.2.2. Publication does not establish equivalence or authorize replacement of full gates.
+This protocol is experimental. It does not establish that a distributed run is equivalent to a full run, and it does not authorize replacing a full gate.
 
-The host-only `kcode evidence mutation-orchestrator` command targets the pinned Infection 0.35.10 detailed report format. Run from a clean project checkout with an initialized, locked kcode toolchain and no preexisting build/infection directory. Use Python 3.10+.
+The host-only `kcode evidence mutation-orchestrator` command reads the detailed report format of Infection 0.35.10. Run it from a clean project checkout, with an initialized and locked toolchain and no `build/infection` directory left from an earlier run, and with Python 3.10 or later.
 
 - `plan plan.json --shards 4` enumerates the actual configured Infection source set and partitions it deterministically by file bytes. Supply `--weights weights.json` with positive integer historical costs keyed by every source path to improve balance.
 - `run plan.json results/baseline --mode full --threads 2` records a complete baseline.
@@ -13,7 +13,7 @@ The host-only `kcode evidence mutation-orchestrator` command targets the pinned 
 - `aggregate plan.json results comparison.json` checks provenance, detailed report counts, normalized mutation fingerprints and global weighted scores. It reports strict-timeout metrics separately. Skipped mutants lack detailed JSON identities, so any skipped outcome prevents a claim of full identity parity. A matching fingerprint multiset is evidence, not proof of unique Infection IDs.
 - `changed --base origin/main` provides a diagnostic changed-file run after the base is fetched.
 
-All experiments preserve the project's original mutators, timeouts, test selection and configured thresholds. Shard-local exit codes are recorded, not interpreted as global acceptance. The aggregate reports the 90% Parser comparison threshold for this pilot; consumers must retain their own mandatory gate. A failed baseline, missing report, mismatched population, or changed execution outcomes must be investigated before replacing any gate. No dry-run, skipped initial tests or cross-run coverage reuse is used. File size is only a proxy; compare observed shard runtimes before tuning weights. Timing excludes runner queue/provisioning and aggregate overhead. The full CI gate remains mandatory.
+All experiments preserve the project's original mutators, timeouts, test selection and configured thresholds. Shard-local exit codes are recorded, not interpreted as global acceptance. The aggregate reports whether both the MSI and the covered MSI reach 90%, the threshold of the first experiment, on KaririCode Parser; a project keeps its own mandatory gate. A failed baseline, missing report, mismatched population, or changed execution outcomes must be investigated before replacing any gate. No dry-run, skipped initial tests or cross-run coverage reuse is used. File size is only a proxy; compare observed shard runtimes before tuning weights. Timing excludes runner queue/provisioning and aggregate overhead. The full CI gate remains mandatory.
 
 ## Nonblocking aggregation
 
@@ -21,7 +21,7 @@ All experiments preserve the project's original mutators, timeouts, test selecti
 
 ## Measured mutation cost and population reconciliation
 
-For Infection 0.35.10, `run --trace` enables a temporary root configuration containing only an extra debugEvents log. It retains the original configuration, mutators, timeouts and test selection. `record-reference --trace` consumes a trace from an existing full run. `aggregate-shards --trace --history-output runtime-profile.json` validates each compact trace against the report and combines generated, evaluated and completed native IDs, including skipped mutants. The reference comparison reports missing/extra IDs, normalized population multisets and exact status transitions. Native hashes depend on checkout path; normalized attribute keys preserve multiplicity. `plan --runtime-history runtime-profile.json` uses measured process seconds plus a small dispatch-cost floor and median source density for new files. Raw traces contain process output and are not published by this adapter. Trace collection overhead and timing variance must be measured before adoption. No certification substitution is authorized.
+For Infection 0.35.10, `run --trace` enables a temporary root configuration containing only an extra debugEvents log. It retains the original configuration, mutators, timeouts and test selection. `record-reference --trace` consumes a trace from an existing full run. `aggregate-shards --trace --history-output runtime-profile.json` validates each compact trace against the report and combines generated, evaluated and completed native IDs, including skipped mutants. The reference comparison reports missing/extra IDs, normalized population multisets and exact status transitions. Native hashes depend on checkout path; normalized attribute keys preserve multiplicity. `plan --runtime-history runtime-profile.json` uses measured process seconds plus a small dispatch-cost floor and median source density for new files. Raw traces contain process output, and the adapter publishes none. Measure the overhead of trace collection and the timing variance before adopting it. A traced run does not replace certification.
 
 ## Same-run traced reference recipe
 
@@ -49,7 +49,7 @@ kcode --no-docker evidence mutation-orchestrator record-reference build/infectio
 exit "$status"
 ```
 
-On each independent shard runner, invoke run --mode shard --threads 2 --index INDEX --trace with that runner's own index and a unique output directory. Transfer only the required output artifacts. The full-run reference needs reference.json, mutations.json and runtime-profile.json. Keep raw events.jsonl restricted: it includes process command lines and output.
+On each independent shard runner, invoke `run --mode shard --threads 2 --index INDEX --trace` with that runner's own index and a unique output directory. Transfer only the required output artifacts. The full-run reference needs `reference.json`, `mutations.json` and `runtime-profile.json`. Keep the raw `events.jsonl` restricted: it includes process command lines and output.
 
 After collecting all partitions, aggregate immediately without waiting for the reference. When the mandatory reference arrives, run the comparison again without rerunning Infection:
 
@@ -62,7 +62,7 @@ kcode --no-docker evidence mutation-orchestrator aggregate-shards \
   --trace --history-output runtime-profile.json
 ```
 
-Here reference is the directory containing the full-run reference artifacts. An incomplete or inconsistent manifest/profile must fail reconciliation. A valid diagnostic with differing outcomes is still a diagnostic, not acceptance.
+Here `reference` is the directory that holds the full-run reference artifacts. An incomplete or inconsistent manifest or profile fails the reconciliation. A valid diagnostic with differing outcomes is still a diagnostic, not acceptance.
 
 ## Interpreting performance
 
@@ -70,6 +70,6 @@ Compare elapsed execution time, maximum shard duration, aggregate worker time, p
 
 The measured runtime profile is a scheduling input for the next plan, not proof that the next run has identical mutants. Keep a file-size fallback when history is absent and validate each new source list. A long-lived process timeout is not necessarily an infinite loop; inspect actual status transitions and relevant tests. Do not claim that profiling has removed timeouts or that sharding is certified until real experiments establish those results.
 
-### Streaming population counts (1.3.1)
+## Streaming population counts
 
-Infection 0.35.10 uses `IterableCounter::UNKNOWN_COUNT = 0` when a generator is not buffered before execution. This initial event does not assert that zero mutants exist. Accept only an integer zero sentinel or an exact positive final count. Final generation, evaluation and completion identities and all detailed report counters must still reconcile; missing records are never accepted. A real traced smoke test is required before consumers enable the diagnostic.
+Since Devkit 1.3.1, the adapter accepts the unknown initial count of a streamed generation. Infection 0.35.10 uses `IterableCounter::UNKNOWN_COUNT = 0` when a generator is not buffered before execution. This initial event does not assert that zero mutants exist. Accept only an integer zero sentinel or an exact positive final count. Final generation, evaluation and completion identities and all detailed report counters must still reconcile; missing records are never accepted. A real traced smoke test is required before consumers enable the diagnostic.

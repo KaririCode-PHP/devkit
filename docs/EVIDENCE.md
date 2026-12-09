@@ -1,17 +1,35 @@
 # Shared quality checks and evidence
 
-[Handbook](README.md) · [Mutation](MUTATION.md)
+[Handbook](README.md) · [Mutation testing](MUTATION.md) · [CLI](CLI.md#shared-checks-and-evidence)
 
-> Introduced in 1.3.0; unavailable in v1.2.2. Verify the release before migrating required gates. Mutation orchestration remains experimental.
+These commands are checks a project runs as gates of its own; `kcode quality`
+runs none of them.
 
 | Command | Responsibility |
 |---|---|
-| kcode complexity src baseline.json | Method budgets and optional consumer-owned baseline |
-| kcode secret:scan / --self-test | Heuristic secret patterns and scanner tests |
-| kcode sbom sbom.cdx.json | CycloneDX 1.5 from Composer locks |
-| kcode coverage:evidence coverage.php ROOT REVISION RUN_ID lines.json | Trusted PHPUnit coverage export |
+| `kcode complexity [source-dir [baseline.json]]` | Complexity budgets of methods and classes, with an optional baseline the project owns |
+| `kcode secret:scan [--self-test]` | Heuristic credential patterns; `--self-test` checks that a planted key is found |
+| `kcode sbom [output]` | CycloneDX 1.5 document from the Composer locks |
+| `kcode coverage:evidence <coverage.php> <repository> <revision> <run-id> <output.json>` | Line-coverage evidence from a trusted PHPUnit coverage report |
 
-Complexity enforces the Spec V4.3.3 §13 limits: 10 cyclomatic decisions including the base path, 3 nesting levels and 4 parameters, with readonly promoted-constructor exemption. Explicit missing or stale baselines fail. Include nikic/php-parser in the toolchain. Coverage export needs phpunit/php-code-coverage and executes trusted PHP reports: never load an untrusted report. Secret scan is heuristic; SBOM does not prove vulnerability absence. What the SBOM states and what it leaves out is described in [supply chain](security/SUPPLY-CHAIN.md).
+`kcode complexity` applies the budgets of KaririCode Specification V4.3.3 §13
+to every method under the source directory, `src` by default: at most 10
+cyclomatic decisions including the base path (a `match` counts once), 3
+nesting levels and 4 parameters. The constructor of a readonly class whose
+parameters are all promoted is exempt from the parameter budget, and a class
+with more than 10 public methods is reported without failing. A baseline lists
+the accepted breaches, each with its reason, and can only shrink: a breach it
+does not list fails, and so does an entry that no longer breaches. A baseline
+that cannot be read fails too. The check parses the code with
+nikic/php-parser, which the default toolchain installs.
+
+`kcode coverage:evidence` loads the PHP coverage report PHPUnit wrote, and
+loading it executes it: give it only a report that your own trusted run
+produced. `kcode secret:scan` is heuristic, and an SBOM does not prove that no
+vulnerability is present. [Supply-chain assurance](security/SUPPLY-CHAIN.md)
+describes what the SBOM states and what it leaves out.
+
+## Evidence analysis
 
 ```mermaid
 flowchart TD
@@ -28,29 +46,40 @@ flowchart TD
     L --> O
 ```
 
-Evidence commands require host Python 3.10+. Initialize the toolchain and use kcode --no-docker evidence. Scripts are allowlisted and materialized in a temporary workspace; process status is preserved.
+`kcode evidence` runs Python scripts on the host and needs Python 3.10 or
+later. It refuses to run in the container: when Docker mode is on, pass
+`--no-docker`. The scripts are allowlisted and written to a fresh temporary
+directory for each run, and the command ends with the exit status of the
+script.
 
 | Operation | Positional arguments and options |
 |---|---|
-| inventory | archive revision run_id output [--priority-map file] |
-| execution-audit | archive revision run_id output |
-| duration-profile | junit output --revision REV --run-id RUN [--threshold seconds] |
-| correlation | inventory profile coverage revision run_id output |
-| validate | inventory profile coverage correlation output |
-| hotspots | profile correlation output |
-| baseline-regression | before_inventory after_inventory before_summary after_summary before_metadata after_metadata output [--axis baseline/timeout/concurrency] |
-| review-queue | inventory correlation validation output |
-| verify-manifest | bundle |
-| skip-audit | inventory profile correlation validation output --timeout seconds |
-| coverage-overlap | profile coverage output |
-| mutation-orchestrator | [Detailed protocol](mutation-orchestration.md) |
-| self-test | No additional arguments |
+| `inventory` | `archive revision run_id output [--priority-map file]` |
+| `execution-audit` | `archive revision run_id output` |
+| `duration-profile` | `junit output --revision REV --run-id RUN [--threshold seconds]` |
+| `correlation` | `inventory profile coverage revision run_id output` |
+| `validate` | `inventory profile coverage correlation output` |
+| `hotspots` | `profile correlation output` |
+| `baseline-regression` | `before_inventory after_inventory before_summary after_summary before_metadata after_metadata output [--axis baseline/timeout/concurrency]` |
+| `review-queue` | `inventory correlation validation output` |
+| `verify-manifest` | `bundle` |
+| `skip-audit` | `inventory profile correlation validation output --timeout seconds` |
+| `coverage-overlap` | `profile coverage output` |
+| `mutation-orchestrator` | See the [experimental protocol](mutation-orchestration.md) |
+| `self-test` | No arguments: runs the tests of the scripts |
 
-Use each operation's --help. The inventory ZIP contains mutations.json, summary.json and infection.log at its root. Use compatible report schemas, not arbitrary files. Most legacy analysis operations assume src/ paths. The optional priority map matches the longest consumer-owned source prefix.
+`kcode --no-docker evidence <operation> --help` describes an operation. The
+inventory archive is a ZIP with `mutations.json`, `summary.json` and
+`infection.log` at its root; the operations read those report formats, not
+arbitrary files. Most operations assume source paths under `src/`. The
+optional priority map assigns a priority by the longest matching source
+prefix, which the project defines.
 
-## Example analysis session
+### Example analysis session
 
-Assumes an initialized project with unit,integration suites, coverage driver, configured Infection report paths and a project-defined composer mutation command.
+The session assumes an initialized project with `unit` and `integration` test
+suites, a coverage driver, Infection configured to write its reports to
+`build/infection` and a `mutation` Composer script that runs Infection.
 
 ```bash
 set -e
@@ -70,14 +99,18 @@ kcode --no-docker evidence validate build/evidence/inventory.csv build/evidence/
 kcode --no-docker evidence review-queue build/evidence/inventory.csv build/evidence/correlation.json build/evidence/validation.json build/evidence/review-queue.json
 ```
 
-Preserve revision and run identity across inputs. If the full mutation gate fails, preserve its nonzero exit and collect diagnostics separately. An error, timeout or skipped mutant is not an assertion kill. Correlation does not prove causality or equivalence. See [consumer migration](quality/shared-quality-migration.md).
+Keep the same revision and run identity across the inputs. When the full
+mutation gate fails, keep its non-zero exit and collect the diagnostics
+separately. An error, a timeout or a skipped mutant is not a kill by an
+assertion, and a correlation proves neither causality nor equivalence. See
+[consumer migration](quality/shared-quality-migration.md).
 
 ## Assurance summary (unreleased)
 
 `kcode assure --evidence=<directory>` records one [assurance run](CLI.md#unified-assurance-run-unreleased)
 in an existing directory: the summary `assurance.json`
 ([schema](schema/assurance-summary-1.0.schema.json), version 1.0) and the reports the controls of the
-run write. It is a local export for CI and for any consumer that reads JSON, such as a portal. DevKit
+run write. It is a local export for CI and for any consumer that reads JSON, such as a portal. Devkit
 publishes nothing and starts no service.
 
 | File | Written by | Content |
@@ -98,7 +131,7 @@ other file of the directory.
 | `context` | The declared `revision`, `source_sha256` and `dirty` state |
 | `profile`, `policy` | The profile, the controls that were selected (`id`, `category`, `command`, `required`, and `origin`: `profile` or `project`) and the controls the project removed |
 | `results` | For each control, in the order of the policy: `status`, `reason`, `exit_code`, `duration_ms` and `evidence`, the reports it left with their SHA-256 and size |
-| `tools` | The DevKit version and the PHP version of the launcher, the `execution` (`host` or `docker`), the SHA-256 of the toolchain lock and the tools the toolchain manifest requires, at their locked versions. With `docker`, the tool commands ran with the PHP of the container, which is not recorded |
+| `tools` | The Devkit version and the PHP version of the launcher, the `execution` (`host` or `docker`), the SHA-256 of the toolchain lock and the tools the toolchain manifest requires, at their locked versions. With `docker`, the tool commands ran with the PHP of the container, which is not recorded |
 | `decision` | The `outcome` (`passed`, `failed` or `incomplete`) and its `reasons`: `control_failed:`, `control_error:`, `required_control_unavailable:` or `control_not_run:` followed by the control |
 | `limitations` | Three fixed sentences, repeated under [what the summary establishes](#what-the-summary-establishes) |
 
@@ -122,7 +155,7 @@ kcode assure --verify=<directory> --sha256=<digest the run printed> \
 Verification needs no project and runs no tool. The consumer supplies the digest and the source it
 expects, obtained apart from the directory, and the command checks that:
 
-- `assurance.json` is the file `--sha256` names and is a summary this DevKit release writes, in its
+- `assurance.json` is the file `--sha256` names and is a summary this Devkit release writes, in its
   exact form;
 - it was produced for the given revision, source digest and state;
 - its decision follows from the results it records;
@@ -142,7 +175,7 @@ ends with exit 2 and one reason, and nothing is established about the source.
 |---|---|
 | `summary-missing` | The directory holds no `assurance.json` of at most 1 MiB. |
 | `summary-digest-mismatch` | `assurance.json` is not the file `--sha256` names. |
-| `summary-not-admitted` | `assurance.json` is not a summary this DevKit release writes. |
+| `summary-not-admitted` | `assurance.json` is not a summary this Devkit release writes. |
 | `context-mismatch` | The summary was produced for another revision, source digest or state. |
 | `decision-inconsistent` | The recorded decision does not follow from the recorded results. |
 | `evidence-missing` | A report the summary names is not in the directory. |

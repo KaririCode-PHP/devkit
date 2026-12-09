@@ -4,18 +4,18 @@
 
 ## Full gate
 
-Infection modifies production code and runs covering tests. Install a compatible pinned Infection version in devkit.php tools, provision and configure infection.json5. The project owns the source scope, mutators, suites, timeout and thresholds.
+Infection changes the production code and runs the tests that cover each change. Add a pinned, compatible Infection version to `tools` in `devkit.php`, let `kcode` provision it, and configure `infection.json5`. The project owns the source scope, the mutators, the suites, the timeout and the thresholds.
 
 ```bash
 kcode run infection --help
 kcode run infection --only-covering-test-cases --no-progress --show-mutations=0
 ```
 
-The second command runs the configured population if no source/mutation filters are configured. Verify its exit and reports. Use --with-timeouts for strict scoring when supported; archive report paths before a second run.
+Without source or mutation filters, the second command runs the whole configured population. Check its exit status and its reports. Use `--with-timeouts` for strict scoring when the Infection version supports it, and archive the report paths before a second run.
 
-For Infection 0.35.10, conventional MSI counts test and static-analysis kills, errors, syntax errors and timeouts in the numerator; skipped and ignored mutants are excluded from the denominator. Covered MSI excludes uncovered mutants too. Strict scoring removes timeouts from the numerator. Track each status separately; do not average shard scores.
+For Infection 0.35.10, the conventional MSI counts kills by tests and by static analysis, errors, syntax errors and timeouts in the numerator, and excludes skipped and ignored mutants from the denominator. The covered MSI also excludes uncovered mutants. Strict scoring removes timeouts from the numerator. Track each status separately, and do not average the scores of shards.
 
-## Distributed diagnostic (experimental, 1.3.0+)
+## Distributed diagnostic (experimental)
 
 ```mermaid
 flowchart TD
@@ -32,7 +32,7 @@ flowchart TD
     D --> H
 ```
 
-The experimental adapter targets Infection 0.35.10. Use clean checkouts, matching locks, identical revision/run identity and fresh build/infection directories. The current protocol uses two workers per shard and a 90% diagnostic threshold; consumer policy is independent. The adapter does not skip initial tests.
+The experimental adapter targets Infection 0.35.10. Use clean checkouts, matching locks, the same revision and run identity, and a fresh `build/infection` directory for each run. The protocol uses two workers per shard and a diagnostic threshold of 90% for both the MSI and the covered MSI; the project keeps its own policy. The adapter does not skip the initial test run.
 
 ```bash
 kcode --no-docker evidence mutation-orchestrator plan plan.json --shards 4
@@ -44,9 +44,9 @@ kcode --no-docker evidence mutation-orchestrator aggregate-shards plan.json resu
 kcode --no-docker evidence mutation-orchestrator plan next-plan.json --shards 4 --runtime-history runtime-profile.json
 ```
 
-The optional debugEvents trace records generated, evaluated and completed mutant IDs, statuses and measured process durations, including skipped outcomes. Native hashes depend on absolute checkout paths; normalized attribute keys preserve multiplicity. Trace overhead must be measured. The first traced run produces history; only later runs can use it to balance costs. Historical scheduling is not certification.
+The optional trace, an Infection `debugEvents` log, records the generated, evaluated and completed mutant IDs, their statuses and the measured process durations, skipped outcomes included. Native hashes depend on the absolute checkout path, while normalized attribute keys preserve multiplicity. Measure the overhead of the trace. The first traced run produces the history, and only later runs can use it to balance costs; a schedule built from history certifies nothing.
 
-To reuse an existing full run, record its reference in the original checkout with the actual duration and exit, using --trace when it captured events. Add --reference to aggregation. See [protocol](mutation-orchestration.md) for full arguments.
+To reuse an existing full run, record it as the reference in its original checkout, with its actual duration and exit status, and add `--trace` when it captured events. Then pass `--reference` to the aggregation. The [protocol](mutation-orchestration.md) lists every argument.
 
 | Measure | Interpretation |
 |---|---|
@@ -54,8 +54,8 @@ To reuse an existing full run, record its reference in the original checkout wit
 | Sum of shard durations | Runner consumption |
 | Native IDs / normalized multiplicities | Population comparison; review differences |
 | Status transitions | Investigate errors, timeouts, skips and real nontermination |
-| Global MSI pass | Diagnostic, not a replacement for required full gate |
+| Global MSI pass | Diagnostic, not a replacement for the required full gate |
 
-Compare one axis at a time on the same revision, toolchain and comparable runners. Retain all outcomes; never reduce scope or change thresholds just to increase MSI. Use the changed operation with a fetched comparison base for fast local feedback only. Keep full acceptance until independently reviewed parity and repeatable performance are established.
+Compare one axis at a time, on the same revision and toolchain and on comparable runners. Keep every outcome, and never reduce the scope or change a threshold only to raise the MSI. The `changed` operation, run against a fetched comparison base, gives fast local feedback only. Keep the full gate until an independent review establishes parity and the performance is repeatable.
 
-For streamed generation, use DevKit 1.3.1 or later: Infection may declare an unknown initial count (zero). The final population and outcome checks remain mandatory even when the initial count is unknown.
+For streamed generation, use Devkit 1.3.1 or later: Infection may declare an unknown initial count, reported as zero. The final population and outcome checks still apply when the initial count is unknown.
