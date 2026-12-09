@@ -1,9 +1,11 @@
-# P3.2 and P3.3 — Opt-in advanced checks
+# Opt-in advanced checks
+
+[Handbook](../README.md) · [Unified security scan](SECURITY-SCAN.md) · [CLI](../CLI.md#container-image-scan-unreleased)
 
 This guide covers the checks that are never part of an ordinary run and that only an explicit command
-starts: the container image scan (`kcode security:image`, P3.2) and the
+starts: the container image scan (`kcode security:image`) and the
 [authorized application scan](#authorized-application-scan-kcode-securitydast)
-(`kcode security:dast`, P3.3). Both are unreleased.
+(`kcode security:dast`). Both commands are unreleased: they exist only on the `main` branch.
 
 ## Container image scan (`kcode security:image`)
 
@@ -31,18 +33,18 @@ without an advisory and a misconfiguration are not reported.
 
 | Project | What applies |
 |---|---|
-| Builds and deploys no container image | Nothing. No DevKit command needs Docker, a container daemon, a registry or Trivy, and none looks for them. |
+| Builds and deploys no container image | Nothing. No Devkit command needs Docker, a container daemon, a registry or Trivy, and none looks for them. |
 | Publishes an image to a registry that can be read anonymously | `--image=<repository>@sha256:<digest>`. The image is read from its registry, without credentials and without a container engine. |
-| Builds an image locally, or keeps it in a private registry | Save the image to a file with a tool you already use, for example `docker save --output app.tar app:candidate`, and pass `--archive=<file>`. DevKit starts no such tool and holds no registry credential. |
+| Builds an image locally, or keeps it in a private registry | Save the image to a file with a tool you already use, for example `docker save --output app.tar app:candidate`, and pass `--archive=<file>`. Devkit starts no such tool and holds no registry credential. |
 | Image without a package inventory Trivy can read, for example one that holds only static files | Not applicable. The scan ends as incomplete, because nothing was checked; it is never reported as clean. |
 | Kubernetes manifests, Helm charts, secrets inside an image, image configuration | Out of scope. Dockerfiles are covered by the [`semgrep-config` provider](SECURITY-SCAN.md#semgrep-configuration-rules-semgrep-config) of the unified scan. |
 
 ### Requirements
 
 - A trusted Linux host with PHP 8.4 or newer, inside a Composer project. The command refuses to run in
-  the DevKit container.
+  the Devkit container.
 - A Trivy executable: a stable 0.x release, 0.71.1 or newer, given by its canonical path and its
-  SHA-256. DevKit does not install or download Trivy. Validated with 0.71.1 and 0.77.0 on Linux x86-64.
+  SHA-256. Devkit does not install or download Trivy. Validated with 0.71.1 and 0.77.0 on Linux x86-64.
 - A cache directory that only its owner can write, given by its canonical path. Trivy keeps its
   vulnerability database there: a download of 145 MiB that takes 1.96 GB on disk (measured on
   2026-12-08). The database decides what is reported, which is why a directory that others can write
@@ -170,23 +172,23 @@ The roadmap asks for one mature external scanner. Trivy (Aqua Security, Apache-2
 | Requirement | Finding |
 |---|---|
 | No Docker, daemon or registry of its own | One static executable. `--image-src=remote` reads a registry directly; `--input` reads an archive. Neither needs a container engine. |
-| Image identity | The JSON report holds the image ID and the registry digests, which DevKit compares with the selected digest. |
+| Image identity | The JSON report holds the image ID and the registry digests, which Devkit compares with the selected digest. |
 | PHP projects | Reads operating system package databases and language inventories, among them `vendor/composer/installed.json`. |
-| Pinned and verifiable | Release archives carry checksums and a GitHub artifact attestation. DevKit pins the executable by SHA-256 and compares the release named in each report with the declared one. |
-| Vulnerability data | Downloaded by Trivy from public mirrors, without an account. DevKit keeps no vulnerability database of its own. |
+| Pinned and verifiable | Release archives carry checksums and a GitHub artifact attestation. Devkit pins the executable by SHA-256 and compares the release named in each report with the declared one. |
+| Vulnerability data | Downloaded by Trivy from public mirrors, without an account. Devkit keeps no vulnerability database of its own. |
 
 Security history that shaped the integration:
 
 - **CVE-2026-33634** (GHSA-69fq-xp46-6x23, March 2026): release 0.69.4 and the Docker Hub images
   0.69.5 and 0.69.6 were published by an attacker, and tags of the `trivy-action` and `setup-trivy`
-  GitHub Actions were replaced. DevKit therefore downloads nothing, uses neither the actions nor the
+  GitHub Actions were replaced. Devkit therefore downloads nothing, uses neither the actions nor the
   container image, and starts only an executable whose SHA-256 the owner declared.
 - **CVE-2026-55092** (GHSA-mcj4-mphf-j9ff): path traversal through a crafted database artifact when
   the database repository is overridden, fixed in 0.71.1. That is the oldest supported release, which
-  also leaves out 0.69.4 to 0.69.6. DevKit passes no database repository, and no `TRIVY_*` variable or
+  also leaves out 0.69.4 to 0.69.6. Devkit passes no database repository, and no `TRIVY_*` variable or
   configuration file reaches Trivy.
 - **CVE-2026-63328**: path traversal in the plugin manager, fixed in 0.72.0. The supported releases
-  0.71.1 and 0.71.2 are affected; DevKit never starts the plugin manager and gives Trivy an empty
+  0.71.1 and 0.71.2 are affected; Devkit never starts the plugin manager and gives Trivy an empty
   private home directory.
 - **CVE-2026-54448**: archive expansion in the Helm misconfiguration scanner, fixed in 0.71.0. Only the
   vulnerability scanner is started.
@@ -296,13 +298,13 @@ Read this before the first run:
 - **Scan a disposable copy only.** The scan submits every form it finds, so it creates, changes and
   deletes whatever the application lets an anonymous visitor create, change and delete. Use test data
   and no real credential.
-- **Isolate the application yourself.** DevKit starts neither the application nor any isolation, and
+- **Isolate the application yourself.** Devkit starts neither the application nor any isolation, and
   it is not a sandbox. An application under attack may call other systems on its own: send mail, call
   an API, fetch an address it was given. Run it where it reaches nothing that matters, for example in
   a container or a network namespace without a route to other networks.
 - **Know what answers at the port.** A loopback port can be a tunnel, a port forward or a published
   container port that leads to another system. The authorization is the statement of the owner that
-  whatever answers there may be attacked; DevKit cannot check it.
+  whatever answers there may be attacked; Devkit cannot check it.
 
 A scan that finds nothing does not prove that the application is safe: only what an anonymous crawl
 reaches is attacked, with the rules ZAP ships.
@@ -311,7 +313,7 @@ reaches is attacked, with the rules ZAP ships.
 
 | Project | What applies |
 |---|---|
-| Library, command-line tool or anything else without an HTTP interface | Nothing. No DevKit command needs ZAP or Java, and none looks for them. |
+| Library, command-line tool or anything else without an HTTP interface | Nothing. No Devkit command needs ZAP or Java, and none looks for them. |
 | Web application or HTTP API that can be started on the loopback interface of the host with test data | `--target=http://127.0.0.1:<port>`. Start the application yourself, the way its own tests do. |
 | Application that needs TLS, a host name, a path prefix or a port below 1024 | Start a copy over plain HTTP on a loopback port from 1024. Nothing else is accepted. |
 | Staging and production systems, and any other machine | Refused: an address outside the loopback network `127.0.0.0/8` cannot be given. |
@@ -320,10 +322,10 @@ reaches is attacked, with the rules ZAP ships.
 ### Requirements of the active scan
 
 - A trusted Linux host with PHP 8.4 or newer, inside a Composer project. The command refuses to run in
-  the DevKit container.
+  the Devkit container.
 - An extracted ZAP release: a stable 2.x release, 2.17.1 or newer, whose launcher `zap.sh` is given by
   its canonical path and its SHA-256. The installation directory, its `lib` and `plugin` directories
-  and `zap-<version>.jar` must be writable by their owner only. DevKit does not install or download
+  and `zap-<version>.jar` must be writable by their owner only. Devkit does not install or download
   ZAP. Validated with 2.17.1 on Linux x86-64.
 - Java 17 or newer, which ZAP 2.17 requires: `java` in `/usr/bin` or `/bin`, or the installation named
   by `--java-home`. Validated with OpenJDK 17.
@@ -381,7 +383,7 @@ Each option is given once, as `--name=value`.
 | `--authorization`, `--authorization-sha256` | The authorization and its SHA-256, from a channel the scanned project cannot change. The target must be one of its origins. |
 | `--zap`, `--zap-version`, `--zap-sha256` | The launcher `zap.sh`, its release and its SHA-256. A launcher with another SHA-256 is not started. |
 | `--policy`, `--policy-sha256` | The owner policy and its SHA-256, from a channel the scanned project cannot change. |
-| `--revision`, `--state` | The project revision the scan is recorded for (40 or 64 lowercase hexadecimal characters) and whether it had uncommitted changes (`clean` or `dirty`). The caller declares both; they are not measured, and DevKit does not know which revision the running application was built from. |
+| `--revision`, `--state` | The project revision the scan is recorded for (40 or 64 lowercase hexadecimal characters) and whether it had uncommitted changes (`clean` or `dirty`). The caller declares both; they are not measured, and Devkit does not know which revision the running application was built from. |
 | `--java-home` | Canonical path of the Java installation that runs ZAP. Without it, `java` is taken from `/usr/bin` or `/bin`. |
 | `--max-seconds` | Time ZAP is given, from 1 to 300 seconds; 300 when omitted. A scan that is not done by then is stopped and is incomplete. |
 | `--json` | Write the canonical evidence JSON to this file. |
@@ -442,7 +444,7 @@ A scan that did not complete is never a pass:
 |---|---|---|
 | `unavailable` | The launcher is missing, is not a canonical protected path or has another SHA-256. | Install the approved release and pass its values. |
 | `timeout` | ZAP ran for longer than `--max-seconds`. It was stopped, and the application received part of the scan. There is no partial result. | Scan a smaller application, or give the scan its full 300 seconds. |
-| `error` | ZAP failed or its report was not admitted: nothing answers at the target, Java is missing or older than 17, the temporary directory is full, the plan ended with an error or a warning, the report is missing, names another release, holds no site or holds a field DevKit does not know. | Check the application, Java, the free space and the declared release. The message of ZAP is not repeated. |
+| `error` | ZAP failed or its report was not admitted: nothing answers at the target, Java is missing or older than 17, the temporary directory is full, the plan ended with an error or a warning, the report is missing, names another release, holds no site or holds a field Devkit does not know. | Check the application, Java, the free space and the declared release. The message of ZAP is not repeated. |
 | `error`, with the note "ZAP reported a site or a request outside the authorized target" | The report names another site than the target, or a request outside it. The result is discarded, because something else may have been scanned. | Check what the application links and redirects to, and that no other process uses the proxy ZAP opens while it scans. |
 | `error`, with the note "ZAP reported more than can be listed" | The report holds more than 8 MiB or 10,000 findings, reading it does not fit the PHP memory limit, or a request path with its input name takes more than 1,024 characters. | Scan a smaller copy of the application, or raise the limit with `php -d memory_limit=<size>`. |
 
@@ -482,7 +484,7 @@ tool was evaluated.
 | Listening sockets | ZAP always opens a proxy, on `localhost:8080` unless told otherwise, and ends when that port is taken; its receiver of out-of-band callbacks listens on every interface by default. Both can be moved to a chosen loopback address and port, and the API can be switched off. |
 | Files outside its directory | Java reads neither `HOME` nor `TMPDIR`: until `user.home` and `java.io.tmpdir` were set, ZAP wrote preference files below the home directory of the user and the JVM a directory below `/tmp`. |
 | Machine-readable result | The `traditional-json` report lists each alert with its reference, risk, confidence and CWE and the requests it was raised for, and names the release that wrote it. |
-| Pinned and verifiable | Release files have published SHA-256 digests and no signed attestation. DevKit pins the launcher by SHA-256 and compares the release named in each report with the declared one. |
+| Pinned and verifiable | Release files have published SHA-256 digests and no signed attestation. Devkit pins the launcher by SHA-256 and compares the release named in each report with the declared one. |
 | No browser needed | One rule of the default policy, DOM XSS (40026), drives a browser. It is switched off: a browser makes requests of its own and outlives a stopped scan. |
 
 A 3.x release is refused until it is validated: the report is checked field by field.
@@ -495,7 +497,7 @@ zap.sh -cmd -silent -dir <private directory>/zap -host 127.0.0.1 -port <free loo
   -config oast.callback.remoteaddr=127.0.0.1 -autorun <private directory>/plan.yaml
 ```
 
-The plan DevKit writes has one context and five jobs. It is written as one line of JSON, which is also
+The plan Devkit writes has one context and five jobs. It is written as one line of JSON, which is also
 YAML, and is equivalent to:
 
 ```yaml
@@ -550,7 +552,7 @@ jobs:
 - While it scans, ZAP keeps a proxy open on a loopback port, and any process of the host can send
   requests through it. Such a request appears in the report as another site, and the result is
   discarded.
-- The pin covers `zap.sh` only: not the program file, the add-ons or Java. DevKit checks that the
+- The pin covers `zap.sh` only: not the program file, the add-ons or Java. Devkit checks that the
   installation directory, `lib`, `plugin` and `zap-<version>.jar` are writable by their owner only; it
   does not check each file, and it does not authenticate the publisher.
 - The severities are the risk grades of ZAP, and its alerts include false alarms: on the fixture with
