@@ -33,20 +33,20 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 
 | Spec | Title | Status |
 |---|---|---|
-| [SPEC-001](spec/SPEC-001-project-detection.md) | Project Detection and Configuration Merging | Normative, version 1.2.1 |
-| [SPEC-002](spec/SPEC-002-cli-interface.md) | CLI Command Interface and Execution Pipeline | Normative, version 1.2.1 |
-| [SPEC-003](spec/SPEC-003-tool-runner.md) | Tool Runner Abstraction and Process Execution | Normative, version 1.2.1 |
-| [SPEC-004](spec/SPEC-004-documentation-inventory.md) | Documentation source inventory | Proposed |
-| [SPEC-005](spec/SPEC-005-security-foundation.md) | Security foundation | 1.0 scope revision |
-| [SPEC-006](spec/SPEC-006-bounded-provider-execution.md) | Bounded provider execution | Draft 0.2 |
-| [SPEC-007](spec/SPEC-007-provider-admission.md) | Pinned provider admission | Draft 0.2 |
-| [SPEC-008](spec/SPEC-008-security-configuration.md) | Declarative security configuration | Draft 0.1 |
-| [SPEC-009](spec/SPEC-009-security-finding.md) | Normalized security finding | Draft 0.1 |
-| [SPEC-010](spec/SPEC-010-security-policy-engine.md) | Security policy engine | Draft 0.1 |
-| [SPEC-011](spec/SPEC-011-security-evidence.md) | Canonical security evidence | Draft 0.1 |
-| [SPEC-012](spec/SPEC-012-ci-security-hardening.md) | CI and release security hardening | Draft 0.1 |
+| [SPEC-001](spec/SPEC-001-project-detection.md) | Project Detection and Configuration Merging | Normative, version 1.3.1 |
+| [SPEC-002](spec/SPEC-002-cli-interface.md) | CLI Command Interface and Execution Pipeline | Normative, version 1.3.1 |
+| [SPEC-003](spec/SPEC-003-tool-runner.md) | Tool Runner Abstraction and Process Execution | Normative, version 1.3.1 |
+| [SPEC-004](spec/SPEC-004-documentation-inventory.md) | Documentation source inventory | Normative, unreleased |
+| [SPEC-005](spec/SPEC-005-security-foundation.md) | Security foundation | Normative, unreleased |
+| [SPEC-006](spec/SPEC-006-bounded-provider-execution.md) | Bounded provider execution | Normative, unreleased |
+| [SPEC-007](spec/SPEC-007-provider-admission.md) | Pinned provider admission | Normative, unreleased |
+| [SPEC-008](spec/SPEC-008-security-configuration.md) | Declarative security configuration | Normative, unreleased |
+| [SPEC-009](spec/SPEC-009-security-finding.md) | Normalized security finding | Normative, unreleased |
+| [SPEC-010](spec/SPEC-010-security-policy-engine.md) | Security policy engine | Normative, unreleased |
+| [SPEC-011](spec/SPEC-011-security-evidence.md) | Canonical security evidence | Normative, unreleased |
+| [SPEC-012](spec/SPEC-012-ci-security-hardening.md) | CI and release security hardening | Normative |
 | [SPEC-013](spec/SPEC-013-security-regression-and-disclosure.md) | Security regression and vulnerability disclosure | Draft 0.2 |
-| [SPEC-014](spec/SPEC-014-security-orchestration.md) | Security foundation orchestration | Draft 0.1 |
+| [SPEC-014](spec/SPEC-014-security-orchestration.md) | Security foundation orchestration | Normative, unreleased |
 
 The JSON Schemas of the exported documents are in [schema](schema/).
 

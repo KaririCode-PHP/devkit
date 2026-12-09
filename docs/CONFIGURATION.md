@@ -73,7 +73,7 @@ Composer name and changes a default by its short name (`phpunit`, `phpstan`,
 | `psalm_level` | `int` | `3` | Replace |
 | `source_dirs` | `list<string>` | From PSR-4 autoload | Replace |
 | `test_dirs` | `list<string>` | From PSR-4 autoload-dev | Replace |
-| `exclude_dirs` | `list<string>` | From the quality profile | Replace |
+| `exclude_dirs` | `list<string>` | From the quality profile; PHPStan applies it, the other tools do not | Replace |
 | `test_suites` | `array<string, string>` | Detected | Replace |
 | `coverage_exclude` | `list<string>` | `[]` | Replace |
 | `cs_fixer_rules` | `array<string, mixed>` | From the quality profile | Merge: your rules win |

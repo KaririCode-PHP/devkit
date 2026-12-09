@@ -1,6 +1,8 @@
 # SPEC-004: Documentation source inventory
 
+**Version:** 1.0
 **Status:** Normative (unreleased)
+**Date:** 2026-12-07
 
 ## Purpose
 

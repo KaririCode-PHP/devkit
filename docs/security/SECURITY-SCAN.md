@@ -158,7 +158,8 @@ and exception text are never printed or stored.
 `--json` writes the canonical evidence of the run
 ([schema](../schema/security-evidence-1.0.schema.json)): the context, one report per provider that
 ran, with its status and findings, and the policy decision with its reasons. `Evidence SHA-256` in the
-summary is the SHA-256 of that file. The evidence is not signed: its digest has to reach the consumer
+summary is the SHA-256 of that file. Inside it, `configuration_sha256` and `policy_sha256` are digests of the
+normalized owner documents, not the digests given on the command line. The evidence is not signed: its digest has to reach the consumer
 through a channel that can be trusted.
 
 ### SARIF

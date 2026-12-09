@@ -1,51 +1,52 @@
 # SPEC-001: Project Detection and Configuration Merging
 
-**Version:** 1.2.1
+**Version:** 1.3.1
 **Status:** Normative
-**Date:** 2025-02-28 (revised 2026-11-26)
+**Date:** 2025-02-28 (revised 2026-12-09)
 **Author:** Walmir Silva
 
 ## 1. Purpose
 
-This specification defines how the devkit detects project structure, loads configuration overrides, and produces the `ProjectContext` snapshot consumed by all generators and runners.
+This specification defines how KaririCode Devkit detects project structure, loads configuration overrides, and produces the `ProjectContext` snapshot consumed by all generators and runners.
 
 ## 2. Scope
 
-Covers `ProjectLocator`, `ProjectDetector`, `DevkitConfig`, `ProjectContext` and `DockerSettings`. Does not cover config file generation (see SPEC-003) or tool execution (see SPEC-002).
+Covers `ProjectLocator`, `ProjectDetector`, `DevkitConfig`, `ProjectContext` and `DockerSettings`. Does not cover config file generation (see [ADR-003](../adr/ADR-003-config-generation.md)), the command interface (see [SPEC-002](SPEC-002-cli-interface.md)) or tool execution (see [SPEC-003](SPEC-003-tool-runner.md)).
 
 ## 3. Terminology
 
 | Term | Definition |
 |---|---|
 | **Project root** | Nearest directory, from the current directory upwards, containing `composer.json` (§4.0) |
-| **Adopted project** | Any Composer project whose resolved auto-provision policy is enabled (§4.3.11) |
+| **KaririCode component** | Project whose Composer name starts with `kariricode/`, or that has a `devkit.php` (§4.3.11) |
+| **Adopted project** (unreleased) | Composer project whose resolved auto-provision policy is enabled (§4.3.11) |
 | **Devkit directory** | `{project_root}/.kcode/` |
 | **Override file** | `devkit.php` (project root) — optional PHP file returning an associative array |
 | **ProjectContext** | Immutable snapshot containing all resolved configuration values |
 
-## 4. Detection Pipeline
+## 4. Detection pipeline
 
-### 4.0 Project Root Location (since 1.2.0)
+### 4.0 Project root location (since 1.2.0)
 
-```
+```php
 ProjectLocator::locate(string $startDirectory): string
 ```
 
 Walks up from `$startDirectory` to the nearest directory that contains `composer.json`, so a global `kcode` works from any subdirectory. A start directory inside `.kcode/` is first moved to the directory that owns `.kcode/`, because `.kcode/composer.json` is the generated toolchain manifest. Throws `DevkitException::projectNotDetected()` when the filesystem root is reached. `Devkit::context()` always detects from the located root.
 
-### 4.1 Entry Point
+### 4.1 Entry point
 
-```
+```php
 ProjectDetector::detect(string $workingDirectory): ProjectContext
 ```
 
 **Precondition:** `$workingDirectory` must be an absolute path.
 
-**Throws:** `DevkitException::projectNotDetected()` when `composer.json` is absent.
+**Throws:** `DevkitException::projectNotDetected()` when `composer.json` is absent or cannot be read. A `composer.json` that is not valid JSON, or that does not decode to an array, throws `DevkitException::invalidManifest()` (unreleased); up to 1.3.1 the `JsonException` of the decoder propagated.
 
-### 4.2 Detection Sequence
+### 4.2 Detection sequence
 
-```
+```text
 1. Parse composer.json (JSON decode with JSON_THROW_ON_ERROR)
 2. Load `devkit.php` from project root via DevkitConfig
 3. For each configuration key:
@@ -55,9 +56,9 @@ ProjectDetector::detect(string $workingDirectory): ProjectContext
 4. Construct ProjectContext (immutable)
 ```
 
-### 4.3 Detection Rules
+### 4.3 Detection rules
 
-#### 4.3.1 Project Name
+#### 4.3.1 Project name
 
 | Priority | Source | Example |
 |---|---|---|
@@ -75,7 +76,7 @@ ProjectDetector::detect(string $workingDirectory): ProjectContext
 
 The trailing backslash from PSR-4 keys is stripped via `rtrim($ns, '\\')`.
 
-#### 4.3.3 PHP Version
+#### 4.3.3 PHP version
 
 | Priority | Source | Example |
 |---|---|---|
@@ -83,25 +84,25 @@ The trailing backslash from PSR-4 keys is stripped via `rtrim($ns, '\\')`.
 | 2 | First `\d+\.\d+` match in `require.php` | `">=8.4"` → `"8.4"` |
 | 3 | Literal `"8.4"` | — |
 
-#### 4.3.4 Source Directories
+#### 4.3.4 Source directories
 
 | Priority | Source | Result |
 |---|---|---|
-| 1 | `devkit.php → source_dirs` | Absolute paths from override |
+| 1 | `devkit.php → source_dirs` | The override as written; relative paths are relative to the project root |
 | 2 | `autoload.psr-4` values | Absolute paths for existing directories |
 | 3 | Fallback: `['src']` if directory exists | Single-element list |
 
-#### 4.3.5 Test Directories
+#### 4.3.5 Test directories
 
 | Priority | Source | Result |
 |---|---|---|
-| 1 | `devkit.php → test_dirs` | Absolute paths from override |
+| 1 | `devkit.php → test_dirs` | The override as written; relative paths are relative to the project root |
 | 2 | `autoload-dev.psr-4` values | Absolute paths for existing directories |
 | 3 | Fallback: `['tests']` if directory exists | Single-element list |
 
 **Important:** Source and test fallbacks use distinct default directories (`src` vs `tests`) to prevent misidentification.
 
-#### 4.3.6 Test Suites
+#### 4.3.6 Test suites
 
 | Priority | Source |
 |---|---|
@@ -112,40 +113,47 @@ Auto-detection scans for standard suite names in order: `Unit`, `Integration`, `
 
 If no standard subdirectories exist, a single `Default` suite is registered pointing to the first test directory.
 
-#### 4.3.7 PHPStan Level
+#### 4.3.7 PHPStan level
 
 | Priority | Source | Default |
 |---|---|---|
 | 1 | `devkit.php → phpstan_level` | — |
-| 2 | Ecosystem default | `9` (maximum) |
+| 2 | Ecosystem default | `9` |
 
-#### 4.3.8 Psalm Level
+#### 4.3.8 Psalm level
 
 | Priority | Source | Default |
 |---|---|---|
 | 1 | `devkit.php → psalm_level` | — |
 | 2 | Ecosystem default | `3` |
 
-#### 4.3.9 CS-Fixer Rules
+#### 4.3.9 CS-Fixer rules
 
 Override rules are **merged** with ecosystem defaults via `array_merge()`. This means override keys replace defaults with the same key, and new keys are added.
 
-#### 4.3.10 Rector Sets
+#### 4.3.10 Rector sets
 
 Override sets **replace** ecosystem defaults entirely (not merged). This is because set order matters and partial merging could produce invalid configurations.
 
-#### 4.3.11 Adoption and quality policy (Unreleased)
+#### 4.3.11 KaririCode component (since 1.2.0)
 
 | Source | Value |
 |---|---|
-| Explicit `auto_provision` boolean | Configured value |
-| `devkit.php`, `devkit.lock` or `.kcode/` exists | `true` |
-| Legacy `kariricode/` package prefix | `true` (compatibility only) |
+| `devkit.php` exists (even empty) | `true` |
+| `composer.json` → `name` starts with `kariricode/` (case-insensitive) | `true` |
 | otherwise | `false` |
 
-Stored as `ProjectContext::$autoProvision`. The historical `kaririCodeComponent` field remains for compatibility; new provisioning uses the resolved neutral policy. `KCODE_NO_PROVISION` disables preparation regardless of adoption. `quality_profile` is independent: `generic` by default for external projects, `kariricode` for legacy packages, explicit choice wins. Invalid profile names fail configuration validation.
+Stored as `ProjectContext::$kaririCodeComponent`. Components are provisioned on demand ([ADR-008](../adr/ADR-008-on-demand-provisioning.md)).
 
-#### 4.3.12 Docker Settings (since 1.2.0)
+Adoption policy (unreleased): the detector also resolves `ProjectContext::$autoProvision`, and on-demand provisioning reads that value instead of `$kaririCodeComponent` (SPEC-002 §4.4, [ADR-010](../adr/ADR-010-consumer-independence.md)).
+
+| Priority | Source | Value |
+|---|---|---|
+| 1 | `devkit.php → auto_provision` (bool) | The configured value |
+| 2 | `devkit.php`, `devkit.lock` or `.kcode/` exists, or the Composer name starts with `kariricode/` | `true` |
+| 3 | otherwise | `false` |
+
+#### 4.3.12 Docker settings (since 1.2.0)
 
 `devkit.php` → `docker` is parsed into a `DockerSettings` value object. Every key is optional and type-checked; errors name the key as `docker.<key>`.
 
@@ -162,13 +170,21 @@ Stored as `ProjectContext::$autoProvision`. The historical `kaririCodeComponent`
 | `services` | array<string, string\|array> | `[]` — sidecars: image name or Compose service |
 | `service` | array<string, mixed> | `[]` — raw Compose keys merged into the php service (maps merge, lists append, scalars replace) |
 
-#### 4.3.13 Root Configs Opt-in (since 1.2.1)
+#### 4.3.13 Root configs opt-in (since 1.2.1)
 
 `devkit.php` → `root_configs` (bool, default `false`) is stored as `ProjectContext::$rootConfigs`. When `true`, runners use committed root tool configs (SPEC-003 §4.5); otherwise the generated `.kcode/` configs.
 
-## 5. DevkitConfig
+#### 4.3.14 Quality profile and assurance settings (unreleased)
 
-### 5.1 File Location
+`devkit.php` → `quality_profile` selects the defaults of §7.4. Its values are `generic` and `kariricode`; any other value throws `ConfigurationException::invalidOverride()`. Without the key, a project whose Composer name starts with `kariricode/` gets `kariricode` and every other project gets `generic`. It is stored as `ProjectContext::$qualityProfile`.
+
+`devkit.php` → `assurance` (array, default `[]`) is stored as written in `ProjectContext::$assurance`. `AssurancePlan` validates it when `kcode assure` runs.
+
+[Configuration](../CONFIGURATION.md) describes `quality_profile`, `auto_provision` and `assurance` for users.
+
+## 5. `DevkitConfig`
+
+### 5.1 File location
 
 The `devkit.php` file lives at the **project root** (not inside `.kcode/`). This separation ensures:
 
@@ -177,7 +193,7 @@ The `devkit.php` file lives at the **project root** (not inside `.kcode/`). This
 
 Scaffold with `kcode init --config`.
 
-### 5.2 File Format
+### 5.2 File format
 
 ```php
 <?php return [
@@ -188,7 +204,7 @@ Scaffold with `kcode init --config`.
 
 The file must return an associative array. Non-array returns throw `ConfigurationException::invalidOverride()`.
 
-### 5.3 Type Safety
+### 5.3 Type safety
 
 `DevkitConfig::get()` enforces type consistency between the override value and the default:
 
@@ -200,23 +216,23 @@ $config->get('source_dirs', null);     // OK: null default bypasses type check
 
 **Rationale for null bypass:** `null` defaults indicate "detect from composer.json if not overridden." The override type is validated implicitly by the consuming code.
 
-### 5.4 Opt-in Marker (since 1.2.0)
+### 5.4 Opt-in marker (since 1.2.0)
 
-`DevkitConfig::$exists` is `true` whenever `devkit.php` exists, even when it returns an empty array. It marks any Composer project as adopted unless explicitly opted out (§4.3.11).
+`DevkitConfig::$exists` is `true` whenever `devkit.php` exists, even when it returns an empty array. It marks a project as a KaririCode component (§4.3.11). On `main` (unreleased) it also marks the project as adopted, unless `auto_provision` is `false`.
 
-### 5.5 Unknown Keys
+### 5.5 Unknown keys
 
-Unknown keys in `devkit.php` are silently ignored. This provides forward-compatibility — a newer devkit version can introduce keys without breaking older config files.
+Unknown keys in `devkit.php` are silently ignored. This provides forward-compatibility — a newer Devkit version can introduce keys without breaking older config files. Entries inside `assurance` (unreleased) are the exception: `kcode assure` rejects an unknown one.
 
-## 6. ProjectContext
+## 6. `ProjectContext`
 
 ### 6.1 Invariants
 
-- All directory paths in `$sourceDirs` and `$testDirs` are absolute.
+- Detected directory paths in `$sourceDirs` and `$testDirs` are absolute. A `source_dirs` or `test_dirs` override is stored as written (§4.3.4, §4.3.5); consumers read both through `relativeSourceDirs()` and `relativeTestDirs()` (§6.2).
 - `$devkitDir` and `$buildDir` are derived deterministically from `$projectRoot`.
 - The object is `final readonly` — no mutation after construction.
 
-### 6.2 Path Utilities
+### 6.2 Path utilities
 
 ```php
 $ctx->configPath('phpstan.neon')      // → /project/.kcode/phpstan.neon
@@ -229,13 +245,13 @@ $ctx->relativize('/project/src')      // → 'src'
 
 `relativize()` strips the `$projectRoot` prefix. Paths not under the project root are returned unchanged.
 
-## 7. Quality Profiles
+## 7. Ecosystem defaults
 
-The following CS-Fixer and Rector sets describe the historical `kariricode` profile. The `generic` profile uses PSR-12 and Rector CODE_QUALITY without a forced PHP 8.4 upgrade. Both accept project-owned overrides.
+Up to 1.3.1 these are the defaults of every project. On `main` (unreleased) they are the defaults of the `kariricode` quality profile only (§7.4).
 
-### 7.1 CS-Fixer Rules
+### 7.1 CS-Fixer rules
 
-```
+```text
 @PSR12, @PHP84Migration, array_syntax (short), ordered_imports (alpha),
 no_unused_imports, trailing_comma_in_multiline, phpdoc_scalar,
 unary_operator_spaces, binary_operator_spaces, blank_line_before_statement,
@@ -245,14 +261,27 @@ native_function_invocation (@compiler_optimized, namespaced),
 not_operator_with_successor_space
 ```
 
-### 7.2 Rector Sets
+### 7.2 Rector sets
 
-```
+```text
 LevelSetList::UP_TO_PHP_84, SetList::CODE_QUALITY, SetList::DEAD_CODE,
 SetList::EARLY_RETURN, SetList::TYPE_DECLARATION
 ```
 
-### 7.3 Default Exclusions
+### 7.3 Default exclusions
 
-- Analysis excludes: none in generic; `src/Contract` only in the KaririCode profile.
-- Coverage excludes: none unless explicitly configured.
+- Analysis excludes (`exclude_dirs`): `src/Contract` (interfaces are analyzed via implementors). Only the generated PHPStan configuration applies them; since 1.2.2 it marks each path as optional, so a project without that directory is still analyzed.
+- Coverage excludes (`coverage_exclude`): none.
+
+### 7.4 Quality profiles (unreleased)
+
+`quality_profile` (§4.3.14) selects one of two sets of defaults. Overrides apply to both in the same way (§4.3.9, §4.3.10).
+
+| Default | `kariricode` | `generic` |
+|---|---|---|
+| CS-Fixer rules | §7.1 | `@PSR12` |
+| Rector sets | §7.2 | `SetList::CODE_QUALITY` |
+| Analysis excludes | `src/Contract` | none |
+| Coverage excludes | none | none |
+
+The generated `rector.php` calls `withPhpSets(php84: true)` for the `kariricode` profile only, so the `generic` profile does not force an upgrade to PHP 8.4.
