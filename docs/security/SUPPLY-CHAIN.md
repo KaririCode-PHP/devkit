@@ -373,7 +373,7 @@ source launcher and the PHAR. The CI runs of the accepted revision are in the
 
 ## Release artifacts
 
-A release carries the PHAR and its SHA-256 checksum. The [release workflow](../../.github/workflows/release.yml)
+A release carries the PHAR and, from 1.3.0 on, its SHA-256 checksum. The [release workflow](../../.github/workflows/release.yml)
 publishes only after CI and Code Quality succeeded for the exact main revision, and the publishing job
 compares the PHAR and release-note digests the candidate job produced
 ([SPEC-012](../spec/SPEC-012-ci-security-hardening.md)). The checksum verifies bytes against a digest

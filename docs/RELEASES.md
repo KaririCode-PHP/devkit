@@ -2,15 +2,15 @@
 
 [Handbook](README.md) · [Building](BUILDING.md) · [Changelog](../CHANGELOG.md)
 
-Version 1.3.0 introduces shared quality, evidence and experimental measured mutation profiles. Verify the actual GitHub release before migrating; v1.2.2 is the preceding release. Existing version tags are immutable.
+The latest release is 1.3.1 (2026-12-01). Shared quality checks, evidence analysis and the experimental measured mutation profiles exist since 1.3.0; the changelog lists what each release holds. Existing version tags are immutable.
 
 ## Consumer verification
 
-Choose an explicit tag at [GitHub Releases](https://github.com/KaririCode-PHP/devkit/releases), obtain a trusted asset SHA-256, verify before installing, check version and help, initialize with compatible committed locks, and compare gates before deleting old scripts.
+Choose an explicit tag at [GitHub Releases](https://github.com/KaririCode-PHP/devkit/releases), obtain a trusted asset SHA-256, verify before installing, check version and help, initialize with compatible committed locks, and compare gates before deleting old scripts. The [README](../README.md#installation) holds the installation commands for the latest release.
 
-v1.2.2 kcode.phar SHA-256: `11b889f49c9d11445dabac3ac8c725819cd5e33d30eee609db49691746423487`. Do not reuse it for another build.
+Releases 1.3.0 and 1.3.1 carry the PHAR and its checksum file `kcode.phar.sha256`. The workflow that published the earlier releases attached the PHAR only; the SHA-256 of the v1.2.2 `kcode.phar` is `11b889f49c9d11445dabac3ac8c725819cd5e33d30eee609db49691746423487`. Do not reuse a digest for another build.
 
-Releases up to v1.3.1 carry the PHAR and its checksum only. Later releases also carry `kcode.phar.sigstore.json`, the GitHub artifact attestation (SLSA build provenance) of the PHAR. Verify it with a GitHub CLI that has the `attestation` command; the trust roots are the ones Sigstore and GitHub publish:
+Releases up to v1.3.1 carry no attestation. The release workflow on `main` also attests the PHAR and publishes the bundle `kcode.phar.sigstore.json`, the GitHub artifact attestation (SLSA build provenance) of the PHAR; that path has published no release yet. For a release that carries the bundle, verify it with a GitHub CLI that has the `attestation` command; the trust roots are the ones Sigstore and GitHub publish:
 
 ```bash
 sha256sum -c kcode.phar.sha256
@@ -27,16 +27,16 @@ flowchart TD
     B --> C["CI and PHAR smoke"]
     C --> D{"Approved?"}
     D -->|No| A
-    D -->|Yes| E["Tag reviewed commit"]
+    D -->|Yes| E["Merge to main (a manual tag is optional)"]
     E --> F["Release workflow builds asset"]
     F --> G["Verify version, digest and consumer smoke"]
     G --> H["Pin release in consumers"]
 ```
 
-The [release workflow](../.github/workflows/release.yml) accepts a v* tag push or completion of CI/Code Quality on main. It publishes a new version only when both workflows have succeeded for the exact current main SHA, the source version matches the target tag and a nonempty versioned changelog section exists. It builds and smoke-tests a read-only candidate, attests that PHAR in a job that runs no project code, and then publishes the PHAR, its checksum and the attestation bundle from a separate write-permission job that first verifies the attestation with `gh attestation verify`. The attestation steps run only when a release is published and have not run yet. Existing tags must identify the same commit and are never moved. A version that already has a release is not republished. Manual tagging remains possible after approval (replace placeholders):
+The [release workflow](../.github/workflows/release.yml) accepts a `v*` tag push or completion of CI/Code Quality on main. It publishes a new version only when both workflows have succeeded for the exact current main SHA, the source version matches the target tag and a nonempty versioned changelog section exists. It builds and smoke-tests a candidate in a job with a read-only token, attests that PHAR in a job that runs no project code, and then publishes the PHAR, its checksum and the attestation bundle from a separate write-permission job. Before it publishes, that job compares the PHAR and the release notes with the digests the candidate job produced, verifies the attestation with `gh attestation verify` and rechecks both workflows and the head of main. The attestation steps run only when a release is published and have not run yet. Existing tags must identify the same commit and are never moved. A version that already has a release is not republished. Manual tagging remains possible after approval; the tag must be `v` followed by the source version and point to the current main commit (replace placeholders):
 
 ```bash
-git tag -a vX.Y.Z -m "KaririCode DevKit vX.Y.Z" REVIEWED_COMMIT
+git tag -a vX.Y.Z -m "KaririCode Devkit vX.Y.Z" REVIEWED_COMMIT
 git push origin refs/tags/vX.Y.Z
 ```
 
