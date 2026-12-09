@@ -8,7 +8,7 @@ Security fixes target the latest stable release and the current development bran
 
 Do not open a public issue containing vulnerability details, credentials, exploit material or affected customer data.
 
-Use [private vulnerability reporting](https://github.com/KaririCode-PHP/devkit/security/advisories/new) if enabled. If the private form is unavailable, contact a repository maintainer privately through an independently verified channel and request a confidential reporting route before transmitting details. Never post sensitive information publicly to obtain a response. Availability and staffing of the private channel must be confirmed by maintainers before treating this policy as operational.
+Report it through GitHub's [private vulnerability reporting](https://github.com/KaririCode-PHP/devkit/security/advisories/new), enabled for this repository since 2026-12-09. If that form is unavailable to you, contact a repository maintainer privately through an independently verified channel and request a confidential reporting route before transmitting details. Never post sensitive information publicly to obtain a response. The maintainers have not confirmed the staffing of the channel.
 
 Include affected version or commit, affected component, impact, reproduction in an authorized isolated environment, prerequisites and any suggested remediation. Redact credentials, personal data and unrelated system details. Do not send live secrets or test systems without authorization.
 
