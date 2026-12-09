@@ -79,8 +79,9 @@ tests, thresholds, baselines and release criteria.
 Devkit brings independent engineering controls into one local-first,
 evidence-driven toolchain. The diagram is the target architecture, not a claim
 that every pillar is implemented: the table below it lists what each pillar
-holds. A dashed pillar belongs to the vision only. Devkit has no capability for
-it, and the [roadmap](docs/security/SECURITY-ROADMAP.md) holds no item for it.
+holds. A dashed pillar belongs to the vision only: Devkit has no capability for
+it, and the [roadmap](docs/security/SECURITY-ROADMAP.md), which is closed, plans
+none.
 
 ```mermaid
 flowchart TB
@@ -187,7 +188,7 @@ kcode down
 ```
 
 Commit `devkit.php` and `devkit.lock`. `.kcode/` is generated: `kcode init`
-adds it to `.gitignore` and recreates it at any time. The tools read the
+adds it to `.gitignore` and can recreate it at any time. The tools read the
 generated configuration unless `root_configs` is `true` in `devkit.php`, which
 gives a tool config committed at the project root precedence. See
 [Configuration](docs/CONFIGURATION.md).
@@ -358,9 +359,10 @@ php build/kcode.phar --help
 php build/kcode.phar --no-docker evidence self-test
 ```
 
-`composer.json` and the `Makefile` wrap the same steps (`composer
-kcode:quality`, `composer build`, `make help`). [Building](docs/BUILDING.md)
-describes the PHAR build, and [CI](docs/CI.md) the gates a pull request passes.
+The Composer scripts and the `Makefile` wrap the same steps:
+`composer kcode:quality`, `composer build` and `make help` are examples.
+[Building](docs/BUILDING.md) describes the PHAR build, and [CI](docs/CI.md)
+the gates a pull request passes.
 
 ## Documentation
 
