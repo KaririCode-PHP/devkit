@@ -1,11 +1,13 @@
-# P1.3–P1.6 and P3.1 — Unified security scan
+# Unified security scan
+
+[Handbook](../README.md) · [Policy and evidence](SECURITY-POLICY.md) · [CLI](../CLI.md#unified-security-scan-unreleased)
 
 `kcode security:scan` runs the security providers an owner configuration names, applies the owner
-policy and reports one result: a readable summary, canonical evidence JSON and SARIF 2.1.0. It is
-unreleased. The legacy `kcode security`, `kcode secret:scan` and `kcode sbom` commands are unchanged,
-and so is [`kcode security:sca`](COMPOSER-PROVIDER.md).
+policy and reports one result: a readable summary, canonical evidence JSON and SARIF 2.1.0. The
+command is unreleased: it exists only on the `main` branch. It does not replace `kcode security`,
+`kcode secret:scan`, `kcode sbom` or [`kcode security:sca`](COMPOSER-PROVIDER.md).
 
-DevKit does not download, install or update any of the tools. A scan reports what the tools find on
+Devkit does not download, install or update any of the tools. A scan reports what the tools find on
 the files it names; a passing scan is not proof that the project is secure.
 
 ## Providers
@@ -16,8 +18,8 @@ the files it names; a passing scan is not proof that the project is secure.
 | `composer-audit-toolchain` | Composer | `.kcode/composer.lock` | stable 2.x from 2.8.0 | 2.8.12 and 2.11.3; ten releases from 2.8.0 through `security:sca` |
 | `psalm-taint` | Psalm taint analysis | PHP files of the source directories | stable 6.x | 6.0.0 and 6.21.4 |
 | `gitleaks` | Gitleaks | Project files outside `vendor/` and `.kcode/` | stable 8.x from 8.25.0 | 8.25.0 and 8.30.1 |
-| `semgrep` | Semgrep with the eight PHP rules shipped with DevKit | PHP files of the source directories | stable 1.x from 1.188.0 | 1.188.0 |
-| `semgrep-config` | Semgrep with the twelve configuration rules shipped with DevKit | `composer.json`, GitHub Actions workflows, Dockerfiles and PHP ini files of the project | stable 1.x from 1.188.0 | 1.188.0 |
+| `semgrep` | Semgrep with the eight PHP rules shipped with Devkit | PHP files of the source directories | stable 1.x from 1.188.0 | 1.188.0 |
+| `semgrep-config` | Semgrep with the twelve configuration rules shipped with Devkit | `composer.json`, GitHub Actions workflows, Dockerfiles and PHP ini files of the project | stable 1.x from 1.188.0 | 1.188.0 |
 
 A release in the accepted range that is not listed as validated is accepted but untested: its report
 is still checked strictly, so a changed format ends as an incomplete scan, not as a wrong result.
@@ -29,7 +31,7 @@ directories of `composer.json`.
 Installation is the owner's task:
 
 - **Composer** is the executable the project already uses.
-- **Psalm** is part of the DevKit toolchain: `kcode init` installs it at `.kcode/vendor/vimeo/psalm/psalm`.
+- **Psalm** is part of the Devkit toolchain: `kcode init` installs it at `.kcode/vendor/vimeo/psalm/psalm`.
 - **Gitleaks** and **Semgrep** are optional installs. Gitleaks is one static binary from its release
   page. Semgrep is a Python package; install a pinned release into its own virtual environment. This
   repository's CI installs Semgrep 1.188.0 from `tests/semgrep-pip.lock` with `pip --require-hashes`.
@@ -95,7 +97,7 @@ kcode --no-docker security:scan \
 ```
 
 The first seven options are required. `--revision`, `--source-sha256` and `--state` (`clean` or
-`dirty`) describe the source the evidence is bound to; DevKit records them as given and does not
+`dirty`) describe the source the evidence is bound to; Devkit records them as given and does not
 measure them. Each option is given once, as `--name=value`. `kcode security:scan --help` lists them.
 
 | Option | Effect |
@@ -220,7 +222,7 @@ secret is redacted by Gitleaks itself, and a report with an unredacted secret is
 
 Semgrep runs as `semgrep scan --json --quiet --error --metrics=off --disable-version-check
 --no-rewrite-rule-ids --disable-nosem --no-git-ignore --max-target-bytes=0 --config=<rules> <files>`
-in the project root, with the rules shipped with DevKit and nothing else: no registry, no metrics, no
+in the project root, with the rules shipped with Devkit and nothing else: no registry, no metrics, no
 version check. Every PHP file of the source directories is named on the command line, so a
 `.semgrepignore`, a `.gitignore` and Semgrep's default ignore patterns (`tests/`, `vendor/`, …) do not
 apply. A `nosemgrep` comment does not hide a finding.
@@ -246,7 +248,7 @@ misses a source file.
 ### Semgrep configuration rules (`semgrep-config`)
 
 The same Semgrep executable, configured as a second provider, checks configuration files with twelve
-rules shipped with DevKit. It runs as the `semgrep` provider does, with its own rules file and with
+rules shipped with Devkit. It runs as the `semgrep` provider does, with its own rules file and with
 `--scan-unknown-extensions`, because a file such as `Dockerfile.prod` is known by its name and not by
 an extension. Every file it reads is named on the command line:
 
@@ -280,7 +282,7 @@ A finding has the category `configuration` and points to the file and to the lin
 starts: the `run`, `uses` or `permissions` key, the `FROM`, `RUN` or `USER` instruction, the directive,
 the manifest key. Rule ids are stable.
 
-The rules were written for DevKit; none is copied from the Semgrep registry. None repeats another
+The rules were written for Devkit; none is copied from the Semgrep registry. None repeats another
 provider: a secret in a configuration file is left to `gitleaks`, a vulnerable package to the Composer
 providers and PHP source to `psalm-taint` and `semgrep`.
 
@@ -314,7 +316,7 @@ reported although it expands to `true` or `false`: the rule reads names, not typ
 
 Each tool is started directly, without a shell, in the project root, with a time limit and an output
 limit. Its environment is exactly `PATH` (a private directory that holds `php`, the PHP that runs
-kcode, then `/usr/bin:/bin`), `HOME` and `COMPOSER_HOME` (private directories) and
+`kcode`, then `/usr/bin:/bin`), `HOME` and `COMPOSER_HOME` (private directories) and
 `COMPOSER_ROOT_VERSION=1.0.0`. Nothing is inherited, so no credential, token or proxy setting reaches a
 tool. The private directories live in a workspace under the system temporary directory, readable by
 the user only, and are removed when the command ends.
@@ -362,7 +364,7 @@ Semgrep.
   function or method sink is not reported when a shorter path with the same taint already reaches
   that sink, so fixing one finding can reveal another. `@psalm-taint-escape` annotations in the
   source are trusted. No framework plugin is loaded. On the probes of the
-  [P4 research](../research/PHP-SECURITY-RESEARCH.md#p41--baseline-and-gap), Psalm 6.21.4 also misses
+  [PHP security research](../research/PHP-SECURITY-RESEARCH.md#p41--baseline-and-gap), Psalm 6.21.4 also misses
   what a `foreach` by reference writes into its array, a reference bound on one of two branches, a
   value written through a by-reference parameter, and a variable or a property named at run time.
 - **Secrets.** Detection is what the default Gitleaks rules match: a low-entropy password and a
@@ -385,7 +387,7 @@ Semgrep.
   Semgrep, whose report states its version. For Composer the label selects how the exit status is read.
 - **Environment.** No proxy setting is passed on, so behind a mandatory proxy the Composer providers
   end as `error`.
-- **Container.** The command does not run through the DevKit container.
+- **Container.** The command does not run through the Devkit container.
 
 ## Validation
 
