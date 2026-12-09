@@ -1,5 +1,16 @@
 # Security regression and acceptance
 
+This document records the regressions of the KaririCode Devkit security roadmap, phase by phase: what
+each script checks, the tools and environments it passed with, and what was measured. The regression
+of the supply-chain commands (P2) is recorded in [Supply-chain assurance](SUPPLY-CHAIN.md#validation)
+and the research experiment (P4) in the
+[research record](../research/PHP-SECURITY-RESEARCH.md#p4--semantic-security-research). The acceptance
+of each item, with its revision and CI runs, is in the [roadmap status](SECURITY-ROADMAP.md#status).
+The commands these regressions were written for (`kcode security:sca`, `security:scan`,
+`security:image`, `security:dast` and `assure`) are on `main` only and in no release.
+
+## P0 — Integration preflights
+
 Run from a trusted Linux source checkout with PHP 8.4+:
 
 ```bash
@@ -7,11 +18,25 @@ php tests/security-regression.php
 php tests/security-orchestrator.php
 ```
 
-These dependency-free integration preflights run before Composer in the existing CI quality job and fail nonzero on any failed check. They use synthetic providers, real direct subprocesses and the production config, admission, execution, finding, policy and evidence contracts. The pin computed from PHP_BINARY is for tests only. They do not validate a real scanner, hostile-process isolation, publisher identity or general redaction.
+These dependency-free integration preflights run before Composer in the existing CI quality job and
+fail nonzero on any failed check. They use synthetic providers, real direct subprocesses and the
+production config, admission, execution, finding, policy and evidence contracts. The pin computed from
+`PHP_BINARY` is for tests only. They do not validate a real scanner, hostile-process isolation,
+publisher identity or general redaction.
 
-Local reduced-tree PHP 8.4.24: 24 foundation + 32 orchestration = 56 checks passed. Includes invalid documents and digests, clean/blocking findings, malformed output, missing/duplicate controls, timeout, output overflow, cancellation, wrong pins, forged decision, and changed evidence context.
+On the reduced tree that closed P0, both scripts passed locally with PHP 8.4.24: 24 foundation checks
+and 32 orchestration checks, 56 in all. The checks include invalid documents and digests, clean and
+blocking findings, malformed output, missing and duplicate controls, timeout, output overflow,
+cancellation, wrong pins, a forged decision and a changed evidence context.
 
-The essential acceptance criteria are in [P0 closure](P0-CLOSURE.md). Existing full CI and Code Quality gates (including PHPUnit, PHPStan, Psalm, style and PHAR) must pass on the exact closing revision. No additional workflow, skipped gate or assertion of release readiness. P1 integrates actual scanner protocols, CLI and sanitized reports with provider-specific regressions. External isolation and standard supply-chain verification are separate future capabilities, not custom infrastructure requirements. Repository protection and disclosure channel confirmation remain maintainer responsibilities.
+P0 was accepted in the reduced scope that [P0 closure](P0-CLOSURE.md) records, after the existing CI
+and Code Quality workflows (PHPUnit, PHPStan, Psalm, style and PHAR among them) passed on its closing
+revision; no workflow was added, no gate was lowered and no release is implied. P1 integrated the
+actual scanner protocols, the CLI and sanitized reports, with a regression for each provider: the
+sections below record them. Of the two capabilities P0 left to later work, supply-chain verification
+exists as `kcode security:release` (P2.3 and P2.4, unreleased), and isolation is still external: the
+tools are not sandboxed, and Devkit starts no isolation for an active scan. Repository protection and
+the confirmation of the disclosure channel remain maintainer responsibilities.
 
 ## P1.1 and P1.2 — Composer provider
 
@@ -86,8 +111,8 @@ Known blind spots and false alarms, each a labeled case that the regression pins
 ### Execution time
 
 Wall-clock seconds of one `kcode security:scan` in one run of the regression through the source
-launcher, with the versions above. The corpus projects hold three to six PHP source files and seven
-to nine configuration files.
+launcher on 2026-12-08, with the versions above. The corpus projects hold three to six PHP source
+files and seven to nine configuration files.
 
 | Run | Seconds |
 |---|---|
@@ -115,7 +140,7 @@ project.
 | Psalm 6.0.0 in place of 6.21.4 | 45 of 45 checks, same table |
 | Composer 2.11.3 in place of 2.8.12, source launcher and PHAR | 45 of 45 checks, same table |
 | Semgrep 1.100.0 | Not supported: its parser stops at a typed class constant, and the scan ends as `error` |
-| DevKit container (`--docker`) | Not supported: the command refuses to run through the container |
+| Devkit container (`--docker`) | Not supported: the command refuses to run through the container |
 | PHP 8.4.27 with Xdebug 3.5.3 and OPcache loaded, in an image built from `php:8.4-cli` | Composer provider: 22 of 22 checks. Psalm provider alone: `complete` without findings on a clean sample project and with both taint findings on a tainted one |
 | Inside a container image, as its host | Not validated for the unified scan as a whole: Gitleaks and Semgrep were not run there. The Composer provider passes in `php:8.4-cli`, and the row above covers Psalm |
 
@@ -185,8 +210,9 @@ Validated on 2026-12-08 with PHP 8.4.21 on Linux x86-64: 28 of 28 checks with Tr
 Trivy 0.77.0, each through the source launcher and through the PHAR. One run took 7 seconds on the
 final working tree, with the database in the cache, and up to 47 seconds in earlier runs of the day,
 when the registry step alone took up to 27 seconds. From an empty cache the first run took 54 seconds,
-which includes the download of the database (145 MiB, 1.96 GB on disk). The evidence and SARIF files of the runs are valid against
-`docs/schema/security-evidence-1.0.schema.json` and the SARIF 2.1.0 schema.
+which includes the download of the database (145 MiB, 1.96 GB on disk). The evidence and SARIF files
+of the runs are valid against `docs/schema/security-evidence-1.0.schema.json` and the SARIF 2.1.0
+schema.
 
 PHPUnit covers what needs no tool: `ImageSelectionTest` (32 tests) for the reference grammar and the
 measurement of an archive; `TrivyImageAdapterTest` (52 tests) for the arguments, the report checks, the
@@ -259,18 +285,18 @@ in general.
 
 Validated on 2026-12-09 with PHP 8.4.21, OpenJDK 17.0.21 and ZAP 2.17.1 on Linux x86-64: 30 of 30
 checks through the source launcher and through the PHAR, and once more through the source launcher
-with an installation extracted the way the CI step extracts it. The evidence, SARIF and authorization files of the runs are
-valid against `docs/schema/security-evidence-1.0.schema.json`, the SARIF 2.1.0 schema and
-`docs/schema/active-scan-authorization-1.0.schema.json` (`jsonschema` 4.25.1).
+with an installation extracted the way the CI step extracts it. The evidence, SARIF and authorization
+files of the runs are valid against `docs/schema/security-evidence-1.0.schema.json`, the SARIF 2.1.0
+schema and `docs/schema/active-scan-authorization-1.0.schema.json` (`jsonschema` 4.25.1).
 
 | Run on the final working tree | Application with weaknesses | Safe application | Stopped scan | Target that does not answer | Whole run |
 |---|---|---|---|---|---|
 | Source launcher | 22.4 s | 20.7 s | 5.2 s | 14.6 s | 64 s |
 | PHAR | 20.9 s | 20.3 s | 5.1 s | 14.6 s | 62 s |
 
-In earlier runs of the two days a scan took 20 to 26 seconds. A scan opened 1,575 connections to the
-application with weaknesses and 1,816 to 1,835 to the safe one, which has one more form field. The
-private directory of a run held 185 MB after a scan.
+In earlier runs of 2026-12-08 and 2026-12-09 a scan took 20 to 26 seconds. A scan opened 1,575
+connections to the application with weaknesses and 1,816 to 1,835 to the safe one, which has one more
+form field. The private directory of a run held 185 MB after a scan.
 
 PHPUnit covers what needs no tool: `LoopbackTargetTest` (36 tests) for the target grammar and for what
 belongs to an origin; `ActiveScanAuthorizationTest` (27 tests) for the authorization document, its
@@ -321,11 +347,11 @@ control, missing tools, missing scan inputs, refused settings and arguments, the
 directory, every refusal of the verification and the container mode.
 
 `tests/assurance-consumer-real.php` is the consumer acceptance. It writes the two reference projects
-of `tests/Fixtures/consumers` into a temporary directory and takes each one through DevKit as its
+of `tests/Fixtures/consumers` into a temporary directory and takes each one through Devkit as its
 owner would, with the real tools. It needs Linux, Git, a `composer` on the `PATH` and network access
 to packagist.org and GitHub, for packages and advisories; `--docker` also needs Docker with Compose
 v2. It changes nothing outside its temporary directory, apart from the Composer cache and, with
-`--docker`, the DevKit image when it has to be built; it removes its containers and an image it built.
+`--docker`, the Devkit image when it has to be built; it removes its containers and an image it built.
 
 | Reference project | Content |
 |---|---|
@@ -358,15 +384,15 @@ With `--docker` there are three more checks for each project: the container star
 profile passes through it with `execution` recorded as `docker`, and that summary verifies on the
 host.
 
-### Environments
+### Environments of the consumer acceptance
 
 | Environment | Result |
 |---|---|
 | Source launcher (`bin/kcode`), host, both projects | 50 of 50 checks |
-| PHAR (`build/kcode.phar`), host and DevKit container (`--docker`), both projects | 56 of 56 checks |
+| PHAR (`build/kcode.phar`), host and Devkit container (`--docker`), both projects | 56 of 56 checks |
 
 Versions of the runs of 2026-12-09 on Linux x86-64: PHP 8.4.21 and Composer 2.8.12 on the host,
-PHP 8.4.28 and Composer 2.11.3 in the DevKit container, Git 2.43.0, Docker 29.0.0 with Compose
+PHP 8.4.28 and Composer 2.11.3 in the Devkit container, Git 2.43.0, Docker 29.0.0 with Compose
 v2.40.3. Toolchain as `kcode init` resolved it: PHP-CS-Fixer 3.95.33, PHPStan 2.4.0, Psalm 6.21.4
 and PHPUnit 12.5.48. The application resolved `symfony/config` 7.4.24,
 `symfony/dependency-injection` 7.4.25, `symfony/framework-bundle` 7.4.24, `symfony/http-foundation`
@@ -382,9 +408,10 @@ credential and no setting of the machine took part. Nothing else differed from a
 
 The script times three ways to run the same controls of a profile: the earlier commands one by one,
 one `kcode assure` run, and one `kcode assure --evidence` run for a declared source without the
-security scan. Each way was repeated 5 times in alternating order. The table gives the medians
-and, in parentheses, the difference to the commands one by one. The last column is the launcher
-process alone (`kcode assure --plan`): the unified run starts one more of them than the commands.
+security scan. In the runs of 2026-12-09 each way was repeated 5 times in alternating order. The
+table gives the medians and, in parentheses, the difference to the commands one by one. The last
+column is the launcher process alone (`kcode assure --plan`): the unified run starts one more of
+them than the commands.
 
 | Project | Profile | Launcher, execution | Commands one by one | Unified run | Unified run with its summary | Launcher alone |
 |---|---|---|---|---|---|---|
@@ -394,10 +421,10 @@ process alone (`kcode assure --plan`): the unified run starts one more of them t
 | Symfony application | `standard` | Source launcher, host | 3.94 s | 3.90 s (-0.03 s) | 3.96 s (+0.03 s) | 54 ms |
 | Library | `fast` | PHAR, host | 2.48 s | 2.49 s (+0.01 s) | 2.54 s (+0.06 s) | 47 ms |
 | Library | `standard` | PHAR, host | 2.66 s | 2.69 s (+0.03 s) | 2.71 s (+0.04 s) | 44 ms |
-| Library | `standard` | PHAR, DevKit container | 3.25 s | 3.45 s (+0.20 s) | 3.40 s (+0.15 s) | 50 ms |
+| Library | `standard` | PHAR, Devkit container | 3.25 s | 3.45 s (+0.20 s) | 3.40 s (+0.15 s) | 50 ms |
 | Symfony application | `fast` | PHAR, host | 2.70 s | 2.75 s (+0.05 s) | 2.75 s (+0.05 s) | 64 ms |
 | Symfony application | `standard` | PHAR, host | 4.04 s | 4.04 s (+0.00 s) | 3.95 s (-0.08 s) | 56 ms |
-| Symfony application | `standard` | PHAR, DevKit container | 5.07 s | 5.22 s (+0.14 s) | 5.02 s (-0.06 s) | 52 ms |
+| Symfony application | `standard` | PHAR, Devkit container | 5.07 s | 5.22 s (+0.14 s) | 5.02 s (-0.06 s) | 52 ms |
 
 Over the 10 rows the unified run differs from the commands one by one by -0.03 s to +0.20 s, with a
 median of +0.04 s, and the run with its summary by -0.08 s to +0.15 s, with a median of +0.04 s. The
@@ -409,7 +436,7 @@ series of the same day, timed in the same way, had a wider spread in the `standa
 application, from -0.40 s to +0.90 s. That profile is the only one here whose dependency audit sends
 a request to packagist.org on every run, so its times also depend on the network.
 
-The first use of the container runtime is not in the table. Building the DevKit image and installing
+The first use of the container runtime is not in the table. Building the Devkit image and installing
 the toolchain inside it took 11 min 9 s once, on 2026-12-09.
 
 ### Not covered
