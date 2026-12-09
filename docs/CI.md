@@ -55,11 +55,10 @@ Preflight is not a substitute for CI. Preserve required gate names, enforce them
 
 Releases from 1.3.0 on also have `kcode complexity`, `kcode secret:scan`, `kcode sbom`, `kcode coverage:evidence` and `kcode evidence`. `kcode quality` runs none of them: add them as explicit steps where the project needs them. Record commit, run attempt, configuration and digests; restrict artifact access and retention. See [Evidence](EVIDENCE.md).
 
-## Unified assurance run in CI (unreleased)
+## Unified assurance run in CI
 
-[`kcode assure`](CLI.md#unified-assurance-run-unreleased) is in no release, so the pinned launcher of
-the baseline above does not have it: it needs a PHAR [built from source](BUILDING.md). With such a
-launcher, one step runs the controls of a profile and records the result. It follows
+[`kcode assure`](CLI.md#unified-assurance-run) needs release 1.4.0 or later, so pin that release
+in the baseline above. With such a launcher, one step runs the controls of a profile and records the result. It follows
 `kcode --no-docker init` and takes the place of `kcode --no-docker quality` and of the audit of the
 project dependencies: the `dependencies` control is `kcode security`, which runs `composer audit` on
 the installed packages. Keep the audit of `.kcode/composer.lock`, or give the run the owner documents
@@ -85,7 +84,7 @@ The step fails when the run does: exit 1 for findings, exit 2 for an incomplete 
 expose `steps.assure.outputs.sha256` as a job output so that the digest travels apart from the files.
 A later job, or whoever receives the directory, checks it with
 `kcode assure --verify=<directory> --sha256=<digest>` and the source it expects; that needs no
-checkout and runs no tool. The [assurance summary](EVIDENCE.md#assurance-summary-unreleased) describes
+checkout and runs no tool. The [assurance summary](EVIDENCE.md#assurance-summary) describes
 the files, the checks and what they do not establish. Declare `--state=clean` for a clean checkout
 only. The run is not a release gate: the admission of a built artifact stays with
 `kcode security:release`.

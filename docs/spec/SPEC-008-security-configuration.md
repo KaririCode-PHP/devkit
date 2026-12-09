@@ -1,7 +1,7 @@
 # SPEC-008: Declarative security configuration
 
 **Version:** 1.0
-**Status:** Normative (unreleased)
+**Status:** Normative
 **Date:** 2026-12-08
 
 ## 1. Purpose
@@ -10,7 +10,7 @@ This specification defines the configuration document in which the owner declare
 
 ## 2. Scope
 
-Covers `SecurityConfiguration` in `src/Security/` and the [JSON Schema](../schema/security-configuration-1.0.schema.json) of the document. Both are on `main` and in no release (unreleased).
+Covers `SecurityConfiguration` in `src/Security/` and the [JSON Schema](../schema/security-configuration-1.0.schema.json) of the document. Both exist since 1.4.0.
 
 `SecurityConfiguration::fromJson()` takes bytes, not a path. The caller bounds the file read and authenticates the source of the document: `TrustedPolicyLoader::configuration()` admits the bytes only against a SHA-256 the owner supplies ([SPEC-014](SPEC-014-security-orchestration.md)), and `kcode security:scan` and `kcode security:release` take the file and that digest as `--config` and `--config-sha256`. A manifest of an untrusted project must not be used as owner policy.
 

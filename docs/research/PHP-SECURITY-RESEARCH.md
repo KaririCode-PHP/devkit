@@ -9,7 +9,7 @@ part only. The measurements that exist are the
 unified scan on its labeled corpus, and the P4 record, on its own probes only. Both give figures per
 detector, not per CWE, and without uncertainty intervals; the repository records no independent
 review of the cases, no held-out set and no evaluation of PSAbench. The unified scan,
-`kcode security:scan`, is unreleased.
+`kcode security:scan`, was released in 1.4.0.
 
 ## Benchmark protocol
 

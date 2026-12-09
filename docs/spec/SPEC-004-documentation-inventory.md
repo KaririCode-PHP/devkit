@@ -1,7 +1,7 @@
 # SPEC-004: Documentation source inventory
 
 **Version:** 1.0
-**Status:** Normative (unreleased)
+**Status:** Normative
 **Date:** 2026-12-07
 
 ## Purpose
@@ -43,7 +43,7 @@ exist only on the `main` branch.
 ## Extraction
 
 The current extraction schema is 1.11. Each schema version below added fields
-to the one before it; all of them are unreleased.
+to the one before it; 1.4.0 is the first release with any of them.
 
 - `docs:extract` lists named PHP class, interface, trait and enum declarations
   with fully qualified name, kind, source location and file hash. Schema 1.1

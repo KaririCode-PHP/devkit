@@ -1,6 +1,6 @@
 # Security provider evaluation
 
-Status: candidate matrix of 2026-12-08, written before the security roadmap of KaririCode Devkit was implemented; it holds no measured result. The "Outcome" column was added afterwards: it says what `main` holds for each candidate and links to the record. The integrated commands are unreleased. A provider is admitted only after a version-pinned integration, license review, positive/negative fixtures, error handling and reproducible measurements.
+Status: candidate matrix of 2026-12-08, written before the security roadmap of KaririCode Devkit was implemented; it holds no measured result. The "Outcome" column was added afterwards: it says what `main` holds for each candidate and links to the record. The integrated commands were released in 1.4.0. A provider is admitted only after a version-pinned integration, license review, positive/negative fixtures, error handling and reproducible measurements.
 
 | Candidate | Scope | Upstream reference | Initial assessment | Outcome |
 |---|---|---|---|---|

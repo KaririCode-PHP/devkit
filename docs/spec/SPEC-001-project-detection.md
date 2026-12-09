@@ -1,6 +1,6 @@
 # SPEC-001: Project Detection and Configuration Merging
 
-**Version:** 1.3.1
+**Version:** 1.4.0
 **Status:** Normative
 **Date:** 2025-02-28 (revised 2026-12-09)
 **Author:** Walmir Silva
@@ -19,7 +19,7 @@ Covers `ProjectLocator`, `ProjectDetector`, `DevkitConfig`, `ProjectContext` and
 |---|---|
 | **Project root** | Nearest directory, from the current directory upwards, containing `composer.json` (§4.0) |
 | **KaririCode component** | Project whose Composer name starts with `kariricode/`, or that has a `devkit.php` (§4.3.11) |
-| **Adopted project** (unreleased) | Composer project whose resolved auto-provision policy is enabled (§4.3.11) |
+| **Adopted project** (since 1.4.0) | Composer project whose resolved auto-provision policy is enabled (§4.3.11) |
 | **Devkit directory** | `{project_root}/.kcode/` |
 | **Override file** | `devkit.php` (project root) — optional PHP file returning an associative array |
 | **ProjectContext** | Immutable snapshot containing all resolved configuration values |
@@ -42,7 +42,7 @@ ProjectDetector::detect(string $workingDirectory): ProjectContext
 
 **Precondition:** `$workingDirectory` must be an absolute path.
 
-**Throws:** `DevkitException::projectNotDetected()` when `composer.json` is absent or cannot be read. A `composer.json` that is not valid JSON, or that does not decode to an array, throws `DevkitException::invalidManifest()` (unreleased); up to 1.3.1 the `JsonException` of the decoder propagated.
+**Throws:** `DevkitException::projectNotDetected()` when `composer.json` is absent or cannot be read. A `composer.json` that is not valid JSON, or that does not decode to an array, throws `DevkitException::invalidManifest()` (since 1.4.0); up to 1.3.1 the `JsonException` of the decoder propagated.
 
 ### 4.2 Detection sequence
 
@@ -145,7 +145,7 @@ Override sets **replace** ecosystem defaults entirely (not merged). This is beca
 
 Stored as `ProjectContext::$kaririCodeComponent`. Components are provisioned on demand ([ADR-008](../adr/ADR-008-on-demand-provisioning.md)).
 
-Adoption policy (unreleased): the detector also resolves `ProjectContext::$autoProvision`, and on-demand provisioning reads that value instead of `$kaririCodeComponent` (SPEC-002 §4.4, [ADR-010](../adr/ADR-010-consumer-independence.md)).
+Adoption policy (since 1.4.0): the detector also resolves `ProjectContext::$autoProvision`, and on-demand provisioning reads that value instead of `$kaririCodeComponent` (SPEC-002 §4.4, [ADR-010](../adr/ADR-010-consumer-independence.md)).
 
 | Priority | Source | Value |
 |---|---|---|
@@ -174,7 +174,7 @@ Adoption policy (unreleased): the detector also resolves `ProjectContext::$autoP
 
 `devkit.php` → `root_configs` (bool, default `false`) is stored as `ProjectContext::$rootConfigs`. When `true`, runners use committed root tool configs (SPEC-003 §4.5); otherwise the generated `.kcode/` configs.
 
-#### 4.3.14 Quality profile and assurance settings (unreleased)
+#### 4.3.14 Quality profile and assurance settings
 
 `devkit.php` → `quality_profile` selects the defaults of §7.4. Its values are `generic` and `kariricode`; any other value throws `ConfigurationException::invalidOverride()`. Without the key, a project whose Composer name starts with `kariricode/` gets `kariricode` and every other project gets `generic`. It is stored as `ProjectContext::$qualityProfile`.
 
@@ -218,11 +218,11 @@ $config->get('source_dirs', null);     // OK: null default bypasses type check
 
 ### 5.4 Opt-in marker (since 1.2.0)
 
-`DevkitConfig::$exists` is `true` whenever `devkit.php` exists, even when it returns an empty array. It marks a project as a KaririCode component (§4.3.11). On `main` (unreleased) it also marks the project as adopted, unless `auto_provision` is `false`.
+`DevkitConfig::$exists` is `true` whenever `devkit.php` exists, even when it returns an empty array. It marks a project as a KaririCode component (§4.3.11). Since 1.4.0 it also marks the project as adopted, unless `auto_provision` is `false`.
 
 ### 5.5 Unknown keys
 
-Unknown keys in `devkit.php` are silently ignored. This provides forward-compatibility — a newer Devkit version can introduce keys without breaking older config files. Entries inside `assurance` (unreleased) are the exception: `kcode assure` rejects an unknown one.
+Unknown keys in `devkit.php` are silently ignored. This provides forward-compatibility — a newer Devkit version can introduce keys without breaking older config files. Entries inside `assurance` (since 1.4.0) are the exception: `kcode assure` rejects an unknown one.
 
 ## 6. `ProjectContext`
 
@@ -247,7 +247,7 @@ $ctx->relativize('/project/src')      // → 'src'
 
 ## 7. Ecosystem defaults
 
-Up to 1.3.1 these are the defaults of every project. On `main` (unreleased) they are the defaults of the `kariricode` quality profile only (§7.4).
+Up to 1.3.1 these are the defaults of every project. Since 1.4.0 they are the defaults of the `kariricode` quality profile only (§7.4).
 
 ### 7.1 CS-Fixer rules
 
@@ -273,7 +273,7 @@ SetList::EARLY_RETURN, SetList::TYPE_DECLARATION
 - Analysis excludes (`exclude_dirs`): `src/Contract` (interfaces are analyzed via implementors). Only the generated PHPStan configuration applies them; since 1.2.2 it marks each path as optional, so a project without that directory is still analyzed.
 - Coverage excludes (`coverage_exclude`): none.
 
-### 7.4 Quality profiles (unreleased)
+### 7.4 Quality profiles
 
 `quality_profile` (§4.3.14) selects one of two sets of defaults. Overrides apply to both in the same way (§4.3.9, §4.3.10).
 

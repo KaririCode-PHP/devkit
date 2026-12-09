@@ -15,7 +15,6 @@ Composer project and requires no KaririCode Framework package.
 
 ## Contents
 
-- [Status](#status)
 - [Overview](#overview)
 - [Requirements](#requirements)
 - [Installation](#installation)
@@ -30,25 +29,6 @@ Composer project and requires no KaririCode Framework package.
 - [Contributing](#contributing)
 - [Changelog](#changelog)
 - [License](#license)
-
-## Status
-
-The latest release is
-[1.3.1](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.3.1). The
-`main` branch also holds work that no release contains yet, marked
-"(unreleased)" throughout the documentation:
-
-- `kcode assure`, which runs the selected controls as one decision;
-- the security commands `security:sca`, `security:scan`, `security:image`,
-  `security:dast`, `security:dependencies` and `security:release`;
-- the `docs:*` documentation commands;
-- the `quality_profile` and `auto_provision` settings and the `--untrusted`
-  startup mode.
-
-A build from `main` reports version 1.3.1 as well, so the version number does
-not tell whether a command is available: `kcode --help` lists the commands of
-the build in use. The [changelog](CHANGELOG.md#unreleased) lists every
-unreleased change.
 
 ## Overview
 
@@ -110,17 +90,17 @@ flowchart TB
     class P,G vision
 ```
 
-| Pillar | Released | Unreleased |
-|---|---|---|
-| Quality | `quality`, `cs:fix`, `analyse`, `test`, `rector`, `complexity`; mutation testing with `run infection` and `evidence` | None |
-| Security | `security`, `secret:scan` | `security:sca`, `security:scan`, `security:image`, `security:dast` |
-| Supply chain | `sbom`, the release checksum | `security:dependencies`, `security:release` |
-| Architecture | None | `docs:architecture` |
-| Knowledge | None | The other `docs:*` commands |
-| Performance | None | None |
-| Compliance | None | None |
+| Pillar | Commands |
+|---|---|
+| Quality | `quality`, `cs:fix`, `analyse`, `test`, `rector`, `complexity`; mutation testing with `run infection` and `evidence` |
+| Security | `security`, `secret:scan`, `security:sca`, `security:scan`, `security:image`, `security:dast` |
+| Supply chain | `sbom`, `security:dependencies`, `security:release`; the checksum and attestation of each release |
+| Architecture | `docs:architecture` |
+| Knowledge | The other `docs:*` commands |
+| Performance | None |
+| Compliance | None |
 
-`kcode assure` (unreleased) is the unified decision of the diagram: it runs
+`kcode assure` is the unified decision of the diagram: it runs
 the controls a profile selects, each of them one of the commands above, and can
 export a versioned summary with their reports.
 
@@ -137,8 +117,9 @@ export a versioned summary with their reports.
 - Docker with Compose v2, only for the container mode
 - Python 3.10 or later on the host, only for `kcode evidence`
 
-The unreleased security commands also need a trusted Linux host and the pinned
-executables their guides name; Devkit does not install them.
+The security scans (`security:sca`, `security:scan`, `security:image`,
+`security:dast`) and the release admission also need a trusted Linux host and
+the pinned executables their guides name; Devkit does not install them.
 
 ## Installation
 
@@ -146,8 +127,8 @@ Download the release PHAR and its checksum, and install the PHAR only when the
 checksum matches (Linux and WSL2):
 
 ```bash
-curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.3.1/kcode.phar
-curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.3.1/kcode.phar.sha256
+curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.4.0/kcode.phar
+curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.4.0/kcode.phar.sha256
 sha256sum -c kcode.phar.sha256 && sudo install -m 0755 kcode.phar /usr/local/bin/kcode
 kcode --version
 ```
@@ -155,7 +136,7 @@ kcode --version
 Or install it with Composer, and add Composer's global bin directory to `PATH`:
 
 ```bash
-composer global require kariricode/devkit:1.3.1
+composer global require kariricode/devkit:1.4.0
 ```
 
 [Releases](docs/RELEASES.md) describes the verification in detail and how to
@@ -209,20 +190,19 @@ gives a tool config committed at the project root precedence. See
 | Secret scan | `kcode secret:scan` |
 | Complexity budgets | `kcode complexity` |
 | CycloneDX SBOM | `kcode sbom` |
-| Selected controls as one decision (unreleased) | `kcode assure --plan`, `kcode assure` |
-| Pinned lock audit with evidence (unreleased) | `kcode security:sca --help` |
-| Unified security scan (unreleased) | `kcode security:scan --help` |
-| Container image scan, opt-in (unreleased) | `kcode security:image --help` |
-| Authorized application scan, opt-in (unreleased) | `kcode security:dast --help` |
-| Dependency review by scope (unreleased) | `kcode security:dependencies --help` |
-| Release admission (unreleased) | `kcode security:release --help` |
+| Selected controls as one decision | `kcode assure --plan`, `kcode assure` |
+| Pinned lock audit with evidence | `kcode security:sca --help` |
+| Unified security scan | `kcode security:scan --help` |
+| Container image scan, opt-in | `kcode security:image --help` |
+| Authorized application scan, opt-in | `kcode security:dast --help` |
+| Dependency review by scope | `kcode security:dependencies --help` |
+| Release admission | `kcode security:release --help` |
 | Preview a migration | `kcode migrate --dry-run` |
 | Remove generated reports | `kcode clean` |
 
 `kcode quality` runs the style check, PHPStan, Psalm and PHPUnit, and nothing
 else. Mutation testing, complexity budgets, secret scanning and the SBOM are
-separate commands, to run as gates of their own; `kcode assure` (unreleased)
-can select the first three as controls. `kcode --help` lists every command,
+separate commands, to run as gates of their own; `kcode assure` can select the first three as controls. `kcode --help` lists every command,
 and the [CLI reference](docs/CLI.md) describes them.
 
 ## Independent consumers and policies
@@ -263,7 +243,7 @@ A project adopts Devkit by running `kcode init` or by committing `devkit.php`.
 In an adopted project, a command installs the toolchain when it is missing;
 `KCODE_NO_PROVISION=1` turns that off.
 
-The quality profile and the provisioning setting are unreleased:
+Two settings, added in 1.4.0, make the policy explicit:
 
 - `quality_profile` selects the rule set. `generic` applies PSR-12 and Rector's
   code-quality set to every detected source directory, and forces no PHP 8.4
@@ -273,7 +253,7 @@ The quality profile and the provisioning setting are unreleased:
 - `auto_provision` decides the automatic installation explicitly. Without it, a
   committed `devkit.lock` also marks a project as adopted.
 
-Release 1.3.1 applies the `kariricode` rules to every project.
+Up to 1.3.1, every project received the `kariricode` rules.
 
 ```php
 <?php
@@ -294,7 +274,7 @@ versions before replacing gates that already work. See
 
 ## Knowledge and documentation pipeline
 
-The `docs:*` commands (unreleased) export verified, versioned knowledge
+The `docs:*` commands export verified, versioned knowledge
 artifacts for any valid Composer package. The project owner selects the
 sources, the disclosures, the release tags and the publication criteria; a
 downstream consumer owns acquisition, rendering, branding, hosting and
@@ -390,7 +370,7 @@ keep sensitive details out of public issues.
 
 `kcode` loads the project's Composer autoloader and `devkit.php`, and its tools
 execute the project's code: run it only on a project and a host you trust. The
-unreleased security commands keep that boundary. They run on a trusted Linux
+security commands keep that boundary. They run on a trusted Linux
 host, with pinned executables that Devkit does not install, and they are not a
 sandbox or an independent trust service. A passing scan is not proof of
 security.

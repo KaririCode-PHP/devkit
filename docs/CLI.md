@@ -16,7 +16,7 @@ prints its version; neither reads the project. A command marked
 |---|---|
 | `--docker` | Run the command's tools in the generated PHP container. |
 | `--no-docker` | Run them on the host, even when `devkit.php` enables Docker. |
-| `--untrusted` (unreleased) | Start in untrusted mode: see [startup trust mode](#startup-trust-mode-unreleased). |
+| `--untrusted` | Start in untrusted mode: see [startup trust mode](#startup-trust-mode). |
 | `-h`, `--help` | List the commands. |
 | `-V`, `--version` | Print the version. |
 
@@ -85,7 +85,7 @@ readiness: see [Evidence](EVIDENCE.md) and [Mutation testing](MUTATION.md).
 |---|---|
 | `complexity [source-dir [baseline.json]]` | Check the complexity budgets of methods and classes; exit 1 on a hard violation. |
 | `secret:scan` | Scan the project files for credential patterns; `--self-test` checks that a planted key is found. |
-| `sbom [output]` | Write a CycloneDX 1.5 document from the Composer locks. On `main` (unreleased) it also records scopes, the dependency graph and unresolved requirements. |
+| `sbom [output]` | Write a CycloneDX 1.5 document from the Composer locks. Since 1.4.0 it also records scopes, the dependency graph and unresolved requirements. |
 | `coverage:evidence <coverage.php> <repository> <revision> <run-id> <output.json>` | Export trusted PHPUnit line-coverage evidence. |
 | `evidence <operation>` | Analyze mutation and coverage evidence with host Python; without an operation it lists them. |
 
@@ -96,16 +96,16 @@ readiness: see [Evidence](EVIDENCE.md) and [Mutation testing](MUTATION.md).
 | Command | Behavior |
 |---|---|
 | `security` | `composer audit` of the project. |
-| `security:doctor` (unreleased) | Report the startup trust mode; reads no project and runs no check. `--help` does not list it. |
-| `security:sca` (unreleased) | [Pinned Composer audit](#pinned-composer-audit-unreleased) of a lock. |
-| `security:scan` (unreleased) | [Unified security scan](#unified-security-scan-unreleased) with the configured providers. |
-| `security:image` (unreleased) | [Container image scan](#container-image-scan-unreleased), opt-in. |
-| `security:dast` (unreleased) | [Authorized application scan](#authorized-application-scan-unreleased), opt-in. |
-| `security:dependencies` (unreleased) | [Dependency review](#dependency-inventory-and-review-unreleased) by scope. |
-| `security:release` (unreleased) | [Release admission](#release-admission-unreleased) of a built artifact. |
-| `assure` (unreleased) | [Unified assurance run](#unified-assurance-run-unreleased) of the controls a profile selects. |
+| `security:doctor` | Report the startup trust mode; reads no project and runs no check. `--help` does not list it. |
+| `security:sca` | [Pinned Composer audit](#pinned-composer-audit) of a lock. |
+| `security:scan` | [Unified security scan](#unified-security-scan) with the configured providers. |
+| `security:image` | [Container image scan](#container-image-scan), opt-in. |
+| `security:dast` | [Authorized application scan](#authorized-application-scan), opt-in. |
+| `security:dependencies` | [Dependency review](#dependency-inventory-and-review) by scope. |
+| `security:release` | [Release admission](#release-admission) of a built artifact. |
+| `assure` | [Unified assurance run](#unified-assurance-run) of the controls a profile selects. |
 
-## Startup trust mode (unreleased)
+## Startup trust mode
 
 By default `kcode` loads the project's Composer autoloader and `devkit.php`,
 so it executes code from the checkout. Untrusted mode refuses that. Use it with
@@ -126,7 +126,7 @@ accepts `1`, `0` or an empty value, and any other value is refused with exit
 never infers the mode on its own. `KCODE_NO_PROVISION` is not a trust boundary.
 Never execute a launcher supplied by the untrusted checkout itself.
 
-## Documentation commands (unreleased)
+## Documentation commands
 
 The `docs:*` commands run on the host, print JSON and are not part of
 `kcode quality`. [Documentation sources and verification](DOCUMENTATION.md)
@@ -157,7 +157,7 @@ describes their inputs, outputs and exit statuses.
 Redirect the output of `docs:export` to a path outside the inventoried
 sources.
 
-## Pinned Composer audit (unreleased)
+## Pinned Composer audit
 
 ```bash
 kcode --no-docker security:sca \
@@ -173,7 +173,7 @@ abandoned packages. Exit 2: incomplete or refused. It runs on a trusted Linux ho
 dedicated Composer home and access to the advisory source. It does not replace `kcode security`.
 See the [Composer security provider](security/COMPOSER-PROVIDER.md) for requirements, refusals and limits.
 
-## Unified security scan (unreleased)
+## Unified security scan
 
 ```bash
 kcode --no-docker security:scan \
@@ -193,7 +193,7 @@ Semgrep are optional installs; Devkit installs no tool. It runs on a trusted Lin
 part of `kcode quality`. It does not replace `kcode security`, `kcode secret:scan` or `kcode sbom`.
 See the [unified security scan](security/SECURITY-SCAN.md) for the documents, providers and limits.
 
-## Container image scan (unreleased)
+## Container image scan
 
 ```bash
 kcode --no-docker security:image \
@@ -215,7 +215,7 @@ installs no scanner, and a project without an image needs none. It runs on a tru
 See [opt-in advanced checks](security/ADVANCED-CHECKS.md) for the requirements, the findings and the
 limits.
 
-## Authorized application scan (unreleased)
+## Authorized application scan
 
 ```bash
 kcode --no-docker security:dast --target=http://127.0.0.1:<port> \
@@ -241,7 +241,7 @@ trusted Linux host only. See
 [opt-in advanced checks](security/ADVANCED-CHECKS.md#authorized-application-scan-kcode-securitydast)
 for the risks, the requirements, the findings and the limits.
 
-## Dependency inventory and review (unreleased)
+## Dependency inventory and review
 
 ```bash
 COMPOSER_ROOT_VERSION=1.4.0 kcode sbom sbom.cdx.json
@@ -258,7 +258,7 @@ admitted or the evidence does not belong to the SBOM. The command runs no tool a
 whether findings block; `security:scan` does. See [supply chain](security/SUPPLY-CHAIN.md) for the
 document content and the limits.
 
-## Release admission (unreleased)
+## Release admission
 
 ```bash
 kcode security:release \
@@ -284,7 +284,7 @@ GitHub token. Linux host only, with HTTPS access to the Sigstore trust-root repo
 [supply chain](security/SUPPLY-CHAIN.md#release-admission-kcode-securityrelease) for the controls, the
 reasons and the limits.
 
-## Unified assurance run (unreleased)
+## Unified assurance run
 
 ```bash
 kcode assure --plan
@@ -319,7 +319,7 @@ would run, with their commands, and runs nothing. Options are given once, as `--
 
 There are two profiles, `fast` and `standard`; without `--profile` the run uses the one `devkit.php`
 names, or `standard`. A project adds, changes or removes controls per profile in `devkit.php`: see
-[assurance profiles](CONFIGURATION.md#assurance-profiles-unreleased). The controls run in the order
+[assurance profiles](CONFIGURATION.md#assurance-profiles). The controls run in the order
 of the table, and each one runs even when an earlier one failed. No profile and no project setting
 makes `assure` start `security:image` or `security:dast`.
 
@@ -347,6 +347,6 @@ With `--docker`, each tool command runs through the container as it does on its 
 
 `--evidence` writes `assurance.json` and the reports of the controls into an existing directory, and
 `--verify` checks such a directory against a digest and a source obtained apart from it: see the
-[assurance summary](EVIDENCE.md#assurance-summary-unreleased). The
-[adoption guide](ADOPTION.md#unified-assurance-workflow-unreleased) holds the procedure, the required
+[assurance summary](EVIDENCE.md#assurance-summary). The
+[adoption guide](ADOPTION.md#unified-assurance-workflow) holds the procedure, the required
 and optional tools and the limits.

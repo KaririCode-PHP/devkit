@@ -105,9 +105,9 @@ separately. An error, a timeout or a skipped mutant is not a kill by an
 assertion, and a correlation proves neither causality nor equivalence. See
 [consumer migration](quality/shared-quality-migration.md).
 
-## Assurance summary (unreleased)
+## Assurance summary
 
-`kcode assure --evidence=<directory>` records one [assurance run](CLI.md#unified-assurance-run-unreleased)
+`kcode assure --evidence=<directory>` records one [assurance run](CLI.md#unified-assurance-run)
 in an existing directory: the summary `assurance.json`
 ([schema](schema/assurance-summary-1.0.schema.json), version 1.0) and the reports the controls of the
 run write. It is a local export for CI and for any consumer that reads JSON, such as a portal. Devkit

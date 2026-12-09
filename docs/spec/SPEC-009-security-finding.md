@@ -1,7 +1,7 @@
 # SPEC-009: Normalized security finding
 
 **Version:** 1.0
-**Status:** Normative (unreleased)
+**Status:** Normative
 **Date:** 2026-12-08
 
 ## 1. Purpose
@@ -10,7 +10,7 @@ This specification defines the record in which KaririCode Devkit holds one findi
 
 ## 2. Scope
 
-Covers `SecurityFinding` and `FindingSet` in `src/Security/` and the [JSON Schema](../schema/security-finding-1.0.schema.json) of the record. They are on `main` and in no release (unreleased).
+Covers `SecurityFinding` and `FindingSet` in `src/Security/` and the [JSON Schema](../schema/security-finding-1.0.schema.json) of the record. They exist since 1.4.0.
 
 The record holds normalized metadata only. It contains no scanner, no policy and no evidence: adapters produce findings ([SPEC-014](SPEC-014-security-orchestration.md)), the policy engine judges them ([SPEC-010](SPEC-010-security-policy-engine.md)) and the evidence envelope carries them ([SPEC-011](SPEC-011-security-evidence.md)).
 

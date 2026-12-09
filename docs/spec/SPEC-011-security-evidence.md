@@ -1,7 +1,7 @@
 # SPEC-011: Canonical security evidence
 
 **Version:** 1.0
-**Status:** Normative (unreleased)
+**Status:** Normative
 **Date:** 2026-12-08
 
 ## 1. Purpose
@@ -10,7 +10,7 @@ This specification defines the evidence document of one security run of KaririCo
 
 ## 2. Scope
 
-Covers `SecurityEvidence` in `src/Security/` and the structural [JSON Schema](../schema/security-evidence-1.0.schema.json) of the envelope. Both are on `main` and in no release (unreleased).
+Covers `SecurityEvidence` in `src/Security/` and the structural [JSON Schema](../schema/security-evidence-1.0.schema.json) of the envelope. Both exist since 1.4.0.
 
 The evidence is canonical bytes that are checked against a digest. It is not a signature.
 

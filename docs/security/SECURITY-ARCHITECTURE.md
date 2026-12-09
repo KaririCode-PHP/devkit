@@ -2,9 +2,8 @@
 
 [Handbook](../README.md) · [Threat model](THREAT-MODEL.md) · [Policy and evidence](SECURITY-POLICY.md)
 
-The security commands described here are unreleased: they exist only on the
-`main` branch. Release 1.3.1 has `kcode security` (Composer audit),
-`kcode secret:scan` and `kcode sbom`.
+The security commands described here exist since 1.4.0. Earlier releases have
+`kcode security` (Composer audit), `kcode secret:scan` and `kcode sbom`.
 
 ```mermaid
 flowchart TD
@@ -32,7 +31,7 @@ mechanisms; a diagnostic is never presented as a certification.
 
 `kcode` runs on a trusted host and, by default, loads the project's Composer
 autoloader and `devkit.php`. The
-[startup trust mode](../CLI.md#startup-trust-mode-unreleased) refuses that
+[startup trust mode](../CLI.md#startup-trust-mode) refuses that
 before the autoloader loads and admits only `security:doctor`, which runs no
 check: an untrusted checkout cannot be scanned. The security commands read the
 owner's documents (configuration, policy, authorization) from paths given on
@@ -68,8 +67,8 @@ includes no custom cryptographic trust infrastructure, cgroup backend or Git
 reconstruction engine.
 
 The security commands are added beside `kcode security` and
-`kcode secret:scan`, which keep their behavior. `kcode sbom` also records
-scopes, the dependency graph and unresolved requirements on `main`: see
+`kcode secret:scan`, which keep their behavior. Since 1.4.0, `kcode sbom` also
+records scopes, the dependency graph and unresolved requirements: see
 [supply-chain assurance](SUPPLY-CHAIN.md). See
 [ADR-011](../adr/ADR-011-security-architecture.md) and
 [SPEC-005](../spec/SPEC-005-security-foundation.md).

@@ -1,7 +1,7 @@
 # SPEC-007: Pinned provider admission
 
 **Version:** 1.0
-**Status:** Normative (unreleased)
+**Status:** Normative
 **Date:** 2026-12-08
 
 ## 1. Purpose
@@ -10,7 +10,7 @@ This specification defines the check that admits the executable of a security pr
 
 ## 2. Scope
 
-Covers `ExecutableVerifier`, `ExecutableAdmission` and `PinnedProviderExecutor` in `src/Security/`. They are on `main` and in no release (unreleased).
+Covers `ExecutableVerifier`, `ExecutableAdmission` and `PinnedProviderExecutor` in `src/Security/`. They exist since 1.4.0.
 
 Admission is explicit and pinned. An installation of the tool that is protected independently is a prerequisite the caller meets: Devkit installs no provider (§7). The orchestrator of [SPEC-014](SPEC-014-security-orchestration.md) starts every provider through this check, and `kcode security:release` admits the GitHub CLI the same way ([Supply-chain assurance](../security/SUPPLY-CHAIN.md)).
 

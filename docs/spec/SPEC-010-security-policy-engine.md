@@ -1,7 +1,7 @@
 # SPEC-010: Security policy engine
 
 **Version:** 1.0
-**Status:** Normative (unreleased)
+**Status:** Normative
 **Date:** 2026-12-08
 
 ## 1. Purpose
@@ -10,7 +10,7 @@ This specification defines the security policy of KaririCode Devkit and the eval
 
 ## 2. Scope
 
-Covers `SecurityPolicy`, `SecurityPolicyEngine`, `ProviderScanReport` and `ScanStatus` in `src/Security/` and the structural [JSON Schema](../schema/security-policy-1.0.schema.json) of the policy. They are on `main` and in no release (unreleased).
+Covers `SecurityPolicy`, `SecurityPolicyEngine`, `ProviderScanReport` and `ScanStatus` in `src/Security/` and the structural [JSON Schema](../schema/security-policy-1.0.schema.json) of the policy. They exist since 1.4.0.
 
 The engine evaluates normalized reports that trusted adapters supply, not the raw output of a process. It contains no scanner and no parser of tool output.
 

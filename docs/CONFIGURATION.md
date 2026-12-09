@@ -64,8 +64,8 @@ Composer name and changes a default by its short name (`phpunit`, `phpstan`,
 
 | Key | Type | Default | Merge strategy |
 |---|---|---|---|
-| `quality_profile` (unreleased) | `string` | `kariricode` for a `kariricode/*` package, `generic` otherwise | Replace |
-| `auto_provision` (unreleased) | `bool` | `true` when the project is adopted | Replace; `KCODE_NO_PROVISION` wins |
+| `quality_profile` | `string` | `kariricode` for a `kariricode/*` package, `generic` otherwise | Replace |
+| `auto_provision` | `bool` | `true` when the project is adopted | Replace; `KCODE_NO_PROVISION` wins |
 | `project_name` | `string` | From `composer.json` | Replace |
 | `namespace` | `string` | From PSR-4 autoload | Replace |
 | `php_version` | `string` | From `require.php` | Replace |
@@ -90,8 +90,8 @@ Composer name and changes a default by its short name (`phpunit`, `phpstan`,
 | `docker.ports` | `list<string>` | `[]` | Replace |
 | `docker.services` | `array<string, string\|array>` | `[]` | Replace |
 | `docker.service` | `array<string, mixed>` | `[]` | Maps merge, lists append, scalars replace |
-| `assurance.profile` (unreleased) | `string` | `standard` | Replace; the profile `kcode assure` runs without `--profile` |
-| `assurance.profiles` (unreleased) | `array<string, array<string, bool\|array>>` | `[]` | Per profile and control: `true` adds, `false` removes, an array sets `required` and `arguments` |
+| `assurance.profile` | `string` | `standard` | Replace; the profile `kcode assure` runs without `--profile` |
+| `assurance.profiles` | `array<string, array<string, bool\|array>>` | `[]` | Per profile and control: `true` adds, `false` removes, an array sets `required` and `arguments` |
 
 ## Environment variables
 
@@ -99,7 +99,7 @@ Composer name and changes a default by its short name (`phpunit`, `phpstan`,
 |---|---|
 | `KCODE_DOCKER` | `1`, `true`, `yes` or `on` makes `--docker` the default; `0`, `false`, `no` or `off` makes it `--no-docker` |
 | `KCODE_NO_PROVISION` | `1`, `true`, `yes` or `on` turns off on-demand provisioning of the toolchain; in container mode `kcode` still generates the missing container files and starts the container |
-| `KCODE_UNTRUSTED` (unreleased) | `1` starts the [untrusted mode](CLI.md#startup-trust-mode-unreleased) |
+| `KCODE_UNTRUSTED` | `1` starts the [untrusted mode](CLI.md#startup-trust-mode) |
 | `KCODE_DOCKER_BINARY` | Container CLI, `docker` by default |
 | `COMPOSER_BINARY` | Composer executable on the host; otherwise `composer` on `PATH` and the usual install paths |
 | `XDEBUG_MODE`, `XDEBUG_CONFIG`, `XDEBUG_SESSION` | Forwarded into the container for each command |
@@ -125,7 +125,7 @@ change and inspect the diff. Never discard a lock only to make CI pass. A
 reproducible gate also pins the project's own dependency graph, the launcher
 digest and the execution environment: see [CI](CI.md) and [Docker](DOCKER.md).
 
-## Quality profiles (unreleased)
+## Quality profiles
 
 `quality_profile` selects the default rules:
 
@@ -136,8 +136,8 @@ digest and the execution environment: see [CI](CI.md) and [Docker](DOCKER.md).
 | `exclude_dirs` | None | `src/Contract` |
 
 A `kariricode/*` package defaults to `kariricode` and every other project to
-`generic`; an explicit setting applies to any vendor. Release 1.3.1 applies
-the `kariricode` defaults to every project, so a project that relies on them
+`generic`; an explicit setting applies to any vendor. Up to 1.3.1, every
+project received the `kariricode` defaults, so a project that relies on them
 keeps them by setting `'quality_profile' => 'kariricode'`. `cs_fixer_rules`
 merges into the rules of the profile; `rector_sets` and `exclude_dirs` replace
 its values. The full rule lists are in `src/Core/ProjectDetector.php`.
@@ -150,9 +150,9 @@ committed `devkit.lock` marks adoption only; it does not select a profile.
 still installs the toolchain. `KCODE_NO_PROVISION` wins over every setting.
 Review the generated configuration after changing either setting.
 
-## Assurance profiles (unreleased)
+## Assurance profiles
 
-[`kcode assure`](CLI.md#unified-assurance-run-unreleased) has two profiles, `fast` and `standard`.
+[`kcode assure`](CLI.md#unified-assurance-run) has two profiles, `fast` and `standard`.
 They are fixed defaults, and the project changes them under `assurance` in `devkit.php`. There is no
 third profile: a stricter or a custom selection is expressed here.
 
@@ -184,7 +184,7 @@ return [
 | `'<control>' => ['required' => false]` | Makes the control optional: it is shown, and it may be unavailable without changing the result. `true` makes an optional control of the profile required. |
 | `'<control>' => ['arguments' => [...]]` | Appends up to 32 arguments to the command of the control. Each one is a string of 1 to 1024 characters without control characters. |
 
-The controls are the ten of the [CLI reference](CLI.md#unified-assurance-run-unreleased). The example
+The controls are the ten of the [CLI reference](CLI.md#unified-assurance-run). The example
 gives the `standard` profile `style`, `static-analysis`, `tests` limited to one suite, `secrets` and a
 required `security-scan`, with `mutation` as an optional control and without the dependency audit.
 `kcode assure --plan` prints the effective plan: every control with its command, whether it is

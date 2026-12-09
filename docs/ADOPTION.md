@@ -61,13 +61,13 @@ Do not remove application sidecars, fixtures or test-support libraries without c
 
 For the shared quality tools introduced in 1.3.0, follow the [release sequencing](quality/shared-quality-migration.md#release-sequencing) of the consumer migration: replace working scripts only after parity checks with a pinned, verified release.
 
-## Independent adoption (unreleased)
+## Independent adoption
 
-Symfony, Laravel and other Composer projects use the same adoption mechanism. Review framework-specific test bootstraps, extensions, dependencies and root configs before replacing existing tools. Choose `'quality_profile' => 'generic'` for neutral defaults or `'quality_profile' => 'kariricode'` for the historical policy, and explicitly set `auto_provision` where needed: [quality profiles](CONFIGURATION.md#quality-profiles-unreleased) describes what each setting changes. A committed `devkit.lock` enables provisioning on a fresh checkout. Do not assume that an application can drop its QA dependencies without compatibility tests.
+Symfony, Laravel and other Composer projects use the same adoption mechanism. Review framework-specific test bootstraps, extensions, dependencies and root configs before replacing existing tools. Choose `'quality_profile' => 'generic'` for neutral defaults or `'quality_profile' => 'kariricode'` for the historical policy, and explicitly set `auto_provision` where needed: [quality profiles](CONFIGURATION.md#quality-profiles) describes what each setting changes. A committed `devkit.lock` enables provisioning on a fresh checkout. Do not assume that an application can drop its QA dependencies without compatibility tests.
 
-## Unified assurance workflow (unreleased)
+## Unified assurance workflow
 
-[`kcode assure`](CLI.md#unified-assurance-run-unreleased) runs the checks a project already runs with
+[`kcode assure`](CLI.md#unified-assurance-run) runs the checks a project already runs with
 Devkit and gives one result. It needs no configuration of its own: when `kcode cs:fix --check`,
 `kcode analyse`, `kcode test` and `kcode security` pass with the default toolchain installed, the
 `standard` profile passes.
@@ -77,10 +77,10 @@ Devkit and gives one result. It needs no configuration of its own: when `kcode c
 2. Run the four commands above once on their own and fix what they report.
 3. Read the plan with `kcode assure --plan` and `kcode assure --profile=fast --plan`. When the project
    needs other controls or arguments, set them under `assurance` in `devkit.php` and commit that file:
-   see [assurance profiles](CONFIGURATION.md#assurance-profiles-unreleased).
+   see [assurance profiles](CONFIGURATION.md#assurance-profiles).
 4. Use `kcode assure --profile=fast` while working and `kcode assure` before a push.
 5. In CI, run it with `--evidence` for the commit under test and keep the directory and the printed
-   digest: see [CI](CI.md#unified-assurance-run-in-ci-unreleased).
+   digest: see [CI](CI.md#unified-assurance-run-in-ci).
 6. Optionally give the run the owner documents of the [security scan](security/SECURITY-SCAN.md)
    with the four `--security` options, together with the declared source (`--revision`,
    `--source-sha256`, `--state`). The `security-scan` control then runs instead of being shown as

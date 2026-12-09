@@ -1,11 +1,11 @@
 # Composer security provider
 
-[Handbook](../README.md) · [Unified security scan](SECURITY-SCAN.md) · [CLI](../CLI.md#pinned-composer-audit-unreleased)
+[Handbook](../README.md) · [Unified security scan](SECURITY-SCAN.md) · [CLI](../CLI.md#pinned-composer-audit)
 
 `kcode security:sca` audits a Composer lock with a Composer executable you have approved, and prints the
 result as canonical security evidence. It reports known advisories and abandoned packages as findings.
 It audits the project lock (`composer.lock`) or the Devkit toolchain lock (`.kcode/composer.lock`). The
-command is unreleased: it exists only on the `main` branch. It does not replace `kcode security`.
+command exists since 1.4.0. It does not replace `kcode security`.
 
 [`kcode security:scan`](SECURITY-SCAN.md) runs both audits together with the other providers.
 
