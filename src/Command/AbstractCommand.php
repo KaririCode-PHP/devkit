@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
+use const JSON_PRETTY_PRINT;
+use const JSON_THROW_ON_ERROR;
+use const JSON_UNESCAPED_SLASHES;
+use const JSON_UNESCAPED_UNICODE;
+
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\ValueObject\ToolResult;
 
 use const PHP_EOL;
 use const STDERR;
@@ -48,6 +54,15 @@ abstract class AbstractCommand
         return $this->requiresToolchain();
     }
 
+    /**
+     * Whether the command prints its result as one JSON document on standard output when given `--json`.
+     * Application then sends its own messages, and the output of provisioning, to standard error.
+     */
+    public function supportsJson(): bool
+    {
+        return false;
+    }
+
     // ── Output Helpers ────────────────────────────────────────────
 
     protected function info(string $message): void
@@ -68,6 +83,19 @@ abstract class AbstractCommand
     protected function line(string $message = ''): void
     {
         fwrite(STDOUT, $message . PHP_EOL);
+    }
+
+    /**
+     * Print the JSON report of the tools a command ran, and return the exit code of the command.
+     *
+     * @param list<ToolResult> $results The tools that ran, in the order of the run
+     * @param list<string> $skipped The tools that are not installed
+     */
+    protected function printToolReport(string $command, int $exitCode, array $results, array $skipped = []): int
+    {
+        fwrite(STDOUT, json_encode(ToolReport::document($command, $exitCode, $results, $skipped), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) . PHP_EOL);
+
+        return $exitCode;
     }
 
     protected function banner(string $title): void

@@ -33,20 +33,33 @@ final class RectorCommand extends AbstractCommand
     }
 
     #[Override]
+    public function supportsJson(): bool
+    {
+        return true;
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
         $apply = $this->hasFlag($arguments, '--fix', '--apply');
+        $json = $this->hasFlag($arguments, '--json');
         $mode = $apply ? 'applying' : 'previewing';
 
-        $this->banner("KaririCode Devkit — Rector ({$mode})");
+        if (! $json) {
+            $this->banner("KaririCode Devkit — Rector ({$mode})");
+        }
 
-        $passthrough = $this->passthrough($arguments, ['--fix', '--apply']);
+        $passthrough = $this->passthrough($arguments, ['--fix', '--apply', '--json']);
 
         // RectorRunner defaults to --dry-run (preview only).
         // RectorApplyRunner runs without --dry-run (applies changes).
         $result = $apply
             ? $devkit->run('rector-apply', $passthrough)
             : $devkit->run('rector', $passthrough);
+
+        if ($json) {
+            return $this->printToolReport($this->name(), $result->exitCode, [$result]);
+        }
 
         $this->line($result->output());
         $this->line();

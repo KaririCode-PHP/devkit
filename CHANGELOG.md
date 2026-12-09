@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- `kcode --help --json` lists the global options and every command as one JSON document, and `quality`, `test`, `analyse`, `cs:fix` and `rector` accept `--json` to print one JSON report: for each tool, its status, exit code, duration and output without terminal colour codes. Standard output then carries the document only, and provisioning writes to standard error. The exit codes do not change. See [ADR-020](docs/adr/ADR-020-agent-integration.md).
+
 ---
 
 ## [1.4.0] — 2026-12-09

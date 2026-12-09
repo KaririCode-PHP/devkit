@@ -30,10 +30,21 @@ use const STDOUT;
  */
 final readonly class ProcessExecutor
 {
+    /**
+     * @param bool $attachedOutputToStderr Send the standard output of attached commands to standard error, so that
+     *                                     the standard output of kcode carries nothing but a JSON document
+     */
     public function __construct(
         private string $workingDirectory,
         private ?ContainerRuntime $container = null,
+        private bool $attachedOutputToStderr = false,
     ) {
+    }
+
+    /** The same executor, with the standard output of attached commands sent to standard error. */
+    public function withAttachedOutputOnStderr(): self
+    {
+        return new self($this->workingDirectory, $this->container, true);
     }
 
     public function workingDirectory(): string
@@ -110,7 +121,7 @@ final readonly class ProcessExecutor
     {
         $command = $this->prepare($command, $inContainer, $interactive && stream_isatty(STDIN));
 
-        $process = proc_open($command, [0 => STDIN, 1 => STDOUT, 2 => STDERR], $pipes, $this->workingDirectory);
+        $process = proc_open($command, [0 => STDIN, 1 => $this->attachedOutputToStderr ? STDERR : STDOUT, 2 => STDERR], $pipes, $this->workingDirectory);
 
         if (! \is_resource($process)) {
             return 127;

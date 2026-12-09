@@ -199,6 +199,7 @@ gives a tool config committed at the project root precedence. See
 | Release admission | `kcode security:release --help` |
 | Preview a migration | `kcode migrate --dry-run` |
 | Remove generated reports | `kcode clean` |
+| Commands and results as JSON, for tools and agents (unreleased) | `kcode --help --json`, `kcode quality --json` |
 
 `kcode quality` runs the style check, PHPStan, Psalm and PHPUnit, and nothing
 else. Mutation testing, complexity budgets, secret scanning and the SBOM are

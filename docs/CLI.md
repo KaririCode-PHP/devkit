@@ -17,7 +17,7 @@ prints its version; neither reads the project. A command marked
 | `--docker` | Run the command's tools in the generated PHP container. |
 | `--no-docker` | Run them on the host, even when `devkit.php` enables Docker. |
 | `--untrusted` | Start in untrusted mode: see [startup trust mode](#startup-trust-mode). |
-| `-h`, `--help` | List the commands. |
+| `-h`, `--help` | List the commands; with `--json` (unreleased), as one [JSON document](#json-output-unreleased). |
 | `-V`, `--version` | Print the version. |
 
 The command-line flag takes precedence over the `KCODE_DOCKER` environment
@@ -50,6 +50,9 @@ kcode run psalm --show-info=false
 kcode cs:fix --check
 kcode rector
 ```
+
+`quality`, `test`, `analyse`, `cs:fix` and `rector` also accept `--json` (unreleased), which prints a
+[JSON report](#json-output-unreleased) instead of the human output.
 
 `kcode run` takes a binary name, not a path. It looks in `.kcode/vendor/bin/`
 first and then in the project's `vendor/bin/`, and exits with 127 when neither
@@ -104,6 +107,32 @@ readiness: see [Evidence](EVIDENCE.md) and [Mutation testing](MUTATION.md).
 | `security:dependencies` | [Dependency review](#dependency-inventory-and-review) by scope. |
 | `security:release` | [Release admission](#release-admission) of a built artifact. |
 | `assure` | [Unified assurance run](#unified-assurance-run) of the controls a profile selects. |
+
+## JSON output (unreleased)
+
+`kcode --help --json` prints the command list as one JSON document: `schema_version`, `name`,
+`version`, the global `options` and, for each command, its `name`, `description`, whether it prepares
+the `toolchain` or the `container`, and whether it supports `json` output. It reads no project.
+
+`quality`, `test`, `analyse`, `cs:fix` and `rector` accept `--json`. They then print one JSON document
+and nothing else on standard output: their own messages, and the output of an installation of the
+toolchain, go to standard error. The exit code is the one the command returns without the flag, and
+the other arguments go to the tools as before. When the toolchain cannot be prepared, no document is
+printed.
+
+```bash
+kcode quality --json > quality.json
+kcode test --json --filter=testExample
+```
+
+| Field | Content |
+|---|---|
+| `schema_version` | `1.0` |
+| `command` | The command that ran |
+| `passed` | `true` when the exit code is 0 |
+| `exit_code` | The exit code of the command |
+| `total_seconds` | The time the tools took |
+| `tools` | One entry per tool, in the order of the run, then the tools that are not installed: `tool`, `status` (`passed`, `failed` or `skipped`), `exit_code` (`null` when skipped), `seconds` and `output`, the standard output and error of the tool without terminal colour codes |
 
 ## Startup trust mode
 
