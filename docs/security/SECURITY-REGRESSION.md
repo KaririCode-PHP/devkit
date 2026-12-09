@@ -198,7 +198,7 @@ that are too large to list.
 The existing PHAR job of CI runs the regression for both launchers with Trivy 0.77.0, downloaded from
 its release and verified by SHA-256, and validates the evidence and SARIF files against their schemas.
 Trivy 0.71.1 is validated locally only. The CI runs of the revision are recorded in the
-[roadmap status](SECURITY-ROADMAP.md#status) once they exist.
+[roadmap status](SECURITY-ROADMAP.md#status).
 
 ### Measurements on public images
 
@@ -303,4 +303,4 @@ were set, the same check found preference files of ZAP below `~/.java` and a `hs
 The existing PHAR job of CI runs the regression for both launchers with ZAP 2.17.1, downloaded from its
 release and verified by SHA-256, with the Java 17 of the runner, and validates the evidence, SARIF and
 authorization files against their schemas. The CI runs of the revision are recorded in the
-[roadmap status](SECURITY-ROADMAP.md#status) once they exist.
+[roadmap status](SECURITY-ROADMAP.md#status).
