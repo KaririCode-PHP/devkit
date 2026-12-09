@@ -1,0 +1,140 @@
+Configuration files of the vulnerable corpus project, in txtar form: a line `-- <path> --` starts a file.
+A comment `corpus: (vulnerable|safe) semgrep-config=<rule|none>` labels the line that follows it.
+-- .github/workflows/release.yml --
+name: Release
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# corpus: vulnerable semgrep-config=kcode.config.github-actions.write-all-permissions
+permissions: write-all
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      # corpus: vulnerable semgrep-config=kcode.config.github-actions.action-not-pinned
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+      - name: Greet the author
+        # corpus: vulnerable semgrep-config=kcode.config.github-actions.untrusted-context-in-run
+        run: echo "Thanks for ${{ github.event.pull_request.title }}"
+      - name: Describe the branch
+        # corpus: vulnerable semgrep-config=kcode.config.github-actions.untrusted-context-in-run
+        run: |
+          set -eu
+          echo "Building ${{ github.head_ref || github.ref_name }}"
+      - name: Quote the commit
+        # corpus: vulnerable semgrep-config=kcode.config.github-actions.untrusted-context-in-run
+        run: echo "${{ format('{0}', github.event.commits[0].message) }}"
+      # False alarm: the comparison expands to true or false, never to the branch label.
+      - name: Say whether it is a fork
+        # corpus: safe semgrep-config=kcode.config.github-actions.untrusted-context-in-run
+        run: echo "${{ github.event.pull_request.head.label != 'acme:main' }}"
+      # Blind spot: the script of an action is not a run step.
+      # corpus: vulnerable semgrep-config=none
+      - uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea
+        with:
+          script: console.log("${{ github.event.pull_request.title }}")
+  deploy:
+    # corpus: vulnerable semgrep-config=kcode.config.github-actions.action-not-pinned
+    uses: acme/workflows/.github/workflows/deploy.yml@main
+    # corpus: vulnerable semgrep-config=kcode.config.github-actions.write-all-permissions
+    permissions: write-all
+-- .github/workflows/triage.yaml --
+name: Triage
+
+on:
+  pull_request_target:
+    types: [opened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      # corpus: vulnerable semgrep-config=kcode.config.github-actions.pull-request-target-checkout
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: composer install && composer test
+-- .github/workflows/preview.yml --
+name: Preview
+
+on: [workflow_dispatch, pull_request_target]
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    steps:
+      # corpus: vulnerable semgrep-config=kcode.config.github-actions.pull-request-target-checkout
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+          ref: refs/pull/${{ github.event.number }}/merge
+      - run: make preview
+-- Dockerfile --
+# corpus: vulnerable semgrep-config=kcode.config.dockerfile.base-image-untagged-or-latest
+FROM composer AS vendor
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install --no-dev
+
+# corpus: vulnerable semgrep-config=kcode.config.dockerfile.base-image-untagged-or-latest
+FROM php:latest
+# corpus: vulnerable semgrep-config=kcode.config.dockerfile.remote-script-piped-to-interpreter
+RUN curl -fsSL https://example.test/install.sh | sh
+# corpus: vulnerable semgrep-config=kcode.config.dockerfile.remote-script-piped-to-interpreter
+RUN apt-get update \
+    && wget -qO- https://example.test/setup | bash -s -- --yes
+# corpus: vulnerable semgrep-config=kcode.config.dockerfile.remote-script-piped-to-interpreter
+RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin
+COPY --from=vendor /app/vendor /app/vendor
+USER www-data
+# corpus: vulnerable semgrep-config=kcode.config.dockerfile.last-user-is-root
+USER root
+CMD ["php", "-S", "0.0.0.0:8080"]
+-- docker/php/Dockerfile.worker --
+ARG PHP_IMAGE=php:8.4-cli
+# corpus: safe semgrep-config=none
+FROM ${PHP_IMAGE} AS base
+# corpus: vulnerable semgrep-config=kcode.config.dockerfile.base-image-untagged-or-latest
+FROM ghcr.io/acme/runtime:latest AS runtime
+# corpus: vulnerable semgrep-config=kcode.config.dockerfile.base-image-untagged-or-latest
+FROM --platform=linux/amd64 php
+# corpus: safe semgrep-config=none
+FROM base
+# Blind spot: an ampersand in the address ends the command the rule reads.
+# corpus: vulnerable semgrep-config=none
+RUN curl -fsSL "https://example.test/install?channel=stable&arch=amd64" | sh
+-- build/Containerfile --
+# corpus: vulnerable semgrep-config=kcode.config.dockerfile.base-image-untagged-or-latest
+FROM docker.io/library/php
+# corpus: vulnerable semgrep-config=kcode.config.dockerfile.last-user-is-root
+USER 0:0
+-- docker/php/php.ini --
+[PHP]
+; corpus: vulnerable semgrep-config=kcode.config.php-ini.allow-url-include-enabled
+allow_url_include = On
+; corpus: vulnerable semgrep-config=kcode.config.php-ini.display-errors-enabled
+display_errors = 1
+
+[Session]
+; corpus: vulnerable semgrep-config=kcode.config.php-ini.session-id-in-url
+session.use_only_cookies = 0
+; corpus: vulnerable semgrep-config=kcode.config.php-ini.session-id-in-url
+session.use_trans_sid = "1" ; legacy links
+-- public/.user.ini --
+; corpus: vulnerable semgrep-config=kcode.config.php-ini.display-errors-enabled
+display_errors=stderr
+; Blind spot: a value that comes from the environment is not known to the rule.
+; corpus: vulnerable semgrep-config=none
+allow_url_include = ${ALLOW_URL_INCLUDE}

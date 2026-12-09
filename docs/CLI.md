@@ -137,13 +137,62 @@ kcode --no-docker security:scan \
 ```
 
 Runs the providers an owner configuration names (`composer-audit`, `composer-audit-toolchain`,
-`psalm-taint`, `gitleaks`, `semgrep`), each with an executable pinned by path and SHA-256, and applies
+`psalm-taint`, `gitleaks`, `semgrep`, and `semgrep-config` for `composer.json`, GitHub Actions
+workflows, Dockerfiles and PHP ini files), each with an executable pinned by path and SHA-256, and applies
 the owner policy. It prints a summary and can write canonical evidence JSON and SARIF 2.1.0. Exit 0:
 every required provider completed and no finding blocks. Exit 1: every selected provider completed and
 findings block. Exit 2: a provider is missing or did not complete, or the input is invalid. Gitleaks and
 Semgrep are optional installs; DevKit installs no tool. It runs on a trusted Linux host only and is not
 part of `kcode quality`. Legacy `kcode security`, `kcode secret:scan` and `kcode sbom` are unchanged.
 See the [unified security scan](security/SECURITY-SCAN.md) for the documents, providers and limits.
+
+## Container image scan (unreleased)
+
+```bash
+kcode --no-docker security:image \
+  (--image=<repository>@sha256:<digest> | --archive=<file>) \
+  --trivy=/opt/trivy/trivy --trivy-version=0.77.0 --trivy-sha256=<sha256> \
+  --trivy-cache=/var/lib/kcode/trivy-cache \
+  --policy=/etc/kcode/policy.json --policy-sha256=<sha256> \
+  --revision="$(git rev-parse HEAD)" --state=clean [--json=<file>] [--sarif=<file>]
+```
+
+Scans one explicitly selected container image for known vulnerabilities with a Trivy executable pinned
+by path and SHA-256 (stable 0.x, 0.71.1 or newer) and applies the owner policy. The image is a registry
+reference pinned by digest, read from its registry without credentials, or an archive in the
+`docker save` format; no Docker, containerd or Podman is used, and a tag is refused. The evidence is
+bound to the image digest or to the SHA-256 of the archive. Exit 0: the scan completed and no finding
+blocks. Exit 1: the scan completed and findings block. Exit 2: the scan is incomplete, Trivy is
+unavailable or the input is invalid. The command is opt-in: no other command scans an image, DevKit
+installs no scanner, and a project without an image needs none. It runs on a trusted Linux host only.
+See [opt-in advanced checks](security/ADVANCED-CHECKS.md) for the requirements, the findings and the
+limits.
+
+## Authorized application scan (unreleased)
+
+```bash
+kcode --no-docker security:dast --target=http://127.0.0.1:<port> \
+  --authorization=/etc/kcode/active-scan.json --authorization-sha256=<sha256> \
+  --zap=/opt/zap/ZAP_2.17.1/zap.sh --zap-version=2.17.1 --zap-sha256=<sha256> \
+  --policy=/etc/kcode/policy.json --policy-sha256=<sha256> \
+  --revision="$(git rev-parse HEAD)" --state=clean \
+  [--java-home=<dir>] [--max-seconds=<1-300>] [--json=<file>] [--sarif=<file>]
+```
+
+Attacks one running application with a ZAP release pinned by path and SHA-256 (stable 2.x, 2.17.1 or
+newer, with Java 17 or newer) and applies the owner policy to what ZAP reports. This is an active scan:
+ZAP crawls the application, submits its forms and sends attack requests, so the target must be a
+disposable copy without real data, isolated by you. The target is an origin of the loopback interface
+over plain HTTP on a port from 1024 to 65535, and an owner authorization document, admitted by its
+SHA-256, must list it; any other target is refused before ZAP starts. DevKit starts neither the
+application nor any isolation. The scan is limited to 300 seconds, and a result that names any other
+site is discarded. Exit 0: the scan completed and no finding blocks. Exit 1: the scan completed and
+findings block. Exit 2: the scan is incomplete, ZAP is unavailable, the target is not authorized or
+the input is invalid. The command is opt-in: no other command sends a request to an application,
+DevKit installs neither ZAP nor Java, and a project without an HTTP interface needs none. It runs on a
+trusted Linux host only. See
+[opt-in advanced checks](security/ADVANCED-CHECKS.md#authorized-application-scan-kcode-securitydast)
+for the risks, the requirements, the findings and the limits.
 
 ## Dependency inventory and review (unreleased)
 

@@ -50,12 +50,18 @@ secret scanning, a Composer-derived CycloneDX SBOM and release checksum
 verification. The Security Foundation initiative is unreleased. Its detection
 phase is implemented: `kcode security:scan` runs pinned Composer, Psalm,
 Gitleaks and Semgrep executables under an owner policy and reports a summary,
-evidence JSON and SARIF. The supply-chain phase is implemented and awaits
-acceptance: the SBOM states scopes and the dependency graph,
+evidence JSON and SARIF. Its supply-chain phase is implemented as well: the
+SBOM states scopes and the dependency graph,
 `kcode security:dependencies` reviews declared licenses and audit findings by
 scope, and `kcode security:release` decides the release admission of a built
 artifact from its checksum, its GitHub artifact attestation, the scan evidence
-and the SBOM. The later phases remain roadmap items.
+and the SBOM. The advanced phase is implemented too: the scan can also read
+`composer.json`, GitHub Actions workflows, Dockerfiles and PHP ini files with
+Semgrep, the opt-in `kcode security:image` scans one explicitly selected
+container image with a pinned Trivy executable, without a container engine,
+and the opt-in `kcode security:dast` attacks one explicitly authorized
+application on the loopback interface with a pinned ZAP release. The later
+phases remain roadmap items.
 
 [Research and standards](docs/research/SECURITY-LITERATURE-REVIEW.md) ·
 [Security architecture](docs/security/SECURITY-ARCHITECTURE.md) ·
@@ -253,6 +259,8 @@ Set root_configs to true to prefer committed root tool configs. See [Configurati
 | Dependency audit | kcode security |
 | Pinned lock audit with evidence (unreleased) | kcode security:sca --help |
 | Unified security scan (unreleased) | kcode security:scan --help |
+| Container image scan, opt-in (unreleased) | kcode security:image --help |
+| Authorized application scan, opt-in (unreleased) | kcode security:dast --help |
 | Release admission (unreleased) | kcode security:release --help |
 | Extra installed tool | kcode run infection --help |
 | Preview migration | kcode migrate --dry-run |
@@ -321,8 +329,11 @@ and [P0 essential foundation](docs/security/P0-CLOSURE.md).
 The new security foundation runs on a trusted host. Its scanner integrations are
 the [Composer security provider](docs/security/COMPOSER-PROVIDER.md) and the
 [unified security scan](docs/security/SECURITY-SCAN.md) with Psalm taint analysis,
-Gitleaks and Semgrep. It is not a sandbox or an independent trust service, and a
-passing scan is not proof of security.
+Gitleaks and Semgrep, and the opt-in
+[container image scan](docs/security/ADVANCED-CHECKS.md) with Trivy and
+[authorized application scan](docs/security/ADVANCED-CHECKS.md#authorized-application-scan-kcode-securitydast)
+with ZAP. It is not a sandbox or an independent trust service, and a passing
+scan is not proof of security.
 
 ## Contributing
 

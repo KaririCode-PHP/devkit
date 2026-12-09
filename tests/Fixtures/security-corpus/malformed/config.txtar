@@ -1,0 +1,16 @@
+Malformed configuration files, in txtar form: a line `-- <path> --` starts a file. The regression adds
+one of them at a time to the clean corpus project.
+-- .github/workflows/broken.yml --
+name: Broken
+on: [push
+jobs:
+  build: {runs-on: ubuntu-24.04
+-- Dockerfile.broken --
+FROM php:8.4-cli
+RUN [ "unterminated
+COPY
+-- composer.json --
+{"name": "corpus/broken", "config": {"secure-http": false,
+-- docker/php/garbled.ini --
+%%% not an ini file {{{
+allow_url_include = On

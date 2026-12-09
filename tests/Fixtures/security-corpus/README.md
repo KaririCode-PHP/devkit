@@ -1,9 +1,9 @@
 # Security detection corpus
 
-Labeled PHP cases for `tests/security-scan-real.php`, the real-tool regression of `kcode security:scan`.
-The corpus is bounded on purpose: it holds the patterns the providers are documented to support, their
-known false alarms and their known blind spots. It is not a benchmark, and the precision and recall
-measured on it say nothing about other code.
+Labeled PHP and configuration cases for `tests/security-scan-real.php`, the real-tool regression of
+`kcode security:scan`. The corpus is bounded on purpose: it holds the patterns the providers are
+documented to support, their known false alarms and their known blind spots. It is not a benchmark,
+and the precision and recall measured on it say nothing about other code.
 
 Files are stored as `.phps` so style fixers, autoloaders and scanners of this repository do not read
 them. The regression copies them to `src/*.php` in a temporary project, together with the
@@ -41,6 +41,40 @@ rule therefore shows up as a failed check, not as a silently different measureme
 | `clean/src/Escaped.phps` | 9 | Safe counterparts of the taint cases: prepared statements, casts, escaping, allow-lists. |
 | `clean/src/Sound.phps` | 25 | Safe counterparts of the Semgrep cases. |
 
+## Configuration files
+
+The configuration cases of a project are one `config.txtar` file: a line `-- <path> --` starts a file,
+and the lines up to the next such line are its content. Stored this way, no tool reads them as a
+Dockerfile, a workflow or an ini file of this repository. The regression writes each file to its path
+in the temporary project.
+
+A label is a comment on a line of its own and describes the line that follows it. Comments start with
+`#` in workflows and Dockerfiles and with `;` in ini files:
+
+```dockerfile
+# corpus: vulnerable semgrep-config=kcode.config.dockerfile.base-image-untagged-or-latest
+FROM php:latest
+```
+
+The four outcomes are counted as in the table above. `composer.json` has no comments: the regression
+writes it with `config.secure-http` and `config.allow-plugins` set unsafely in the vulnerable project
+and safely in the clean one, and labels those two lines itself.
+
+| File in the archive | Labeled lines | Purpose |
+|---|---|---|
+| `vulnerable/config.txtar`: `.github/workflows/release.yml` | 9 | Untrusted context in three `run` steps, an unpinned action and an unpinned reusable workflow, `write-all` on the workflow and on a job; one false alarm (a comparison expression) and one miss (the `script` input of an action). |
+| `vulnerable/config.txtar`: `.github/workflows/triage.yaml`, `preview.yml` | 2 | `pull_request_target` as a mapping and as a list entry, with a checkout of the head commit and of the merge ref. |
+| `vulnerable/config.txtar`: `Dockerfile`, `docker/php/Dockerfile.worker`, `build/Containerfile` | 13 | Base images without tag or with `latest` (also with `--platform` and with a registry host), downloads piped into `sh`, `bash` and `php`, a last `USER` that is root; a stage name and a build argument that must not be reported; one miss (an address with `&`). |
+| `vulnerable/config.txtar`: `docker/php/php.ini`, `public/.user.ini` | 6 | The three ini rules with `On`, `1`, a quoted value, a trailing comment and `stderr`; one miss (a value taken from the environment). |
+| `clean/config.txtar`: `.github/workflows/ci.yml`, `label.yaml` | 8 | Pinned and local actions, a value passed through `env:`, trusted contexts, scoped permissions, a `pull_request_target` workflow that checks out the base. |
+| `clean/config.txtar`: `Dockerfile`, `docker/php/worker.dockerfile` | 8 | Tagged and digest-pinned images, a stage reference, `scratch`, a verified download, a download piped into `tar`, a `USER root` that is not the last. |
+| `clean/config.txtar`: `docker/php/conf.d/app.ini`, `config/services.ini` | 6 | Safe values, a directive in a comment, and an application ini file with a similar key. |
+| `malformed/config.txtar` | none | A workflow that is not YAML, a Dockerfile Semgrep parses in part, a `composer.json` cut short and an ini file with unreadable lines. The regression adds one at a time to the clean project. |
+
+The vulnerable project also holds unsafe Dockerfiles and ini files under `vendor/`, `.kcode/`,
+`node_modules/` and `.git/`. They are outside the configuration scope, carry no label, and would fail
+the comparison if they were reported.
+
 ## Secrets and dependencies
 
 Secret-shaped values are not stored in this repository. The regression derives them at run time from
@@ -65,4 +99,7 @@ clean project.
 
 Add a case only for a pattern a provider is documented to support, a false alarm or a blind spot worth
 recording. Give the line a label for every detector that reports it, run the regression, and update
-the measured table in [SECURITY-REGRESSION.md](../../../docs/security/SECURITY-REGRESSION.md).
+the measured table in [SECURITY-REGRESSION.md](../../../docs/security/SECURITY-REGRESSION.md). A new
+kind of configuration file needs a rule that reads it and an entry in the configuration scope
+(`src/Security/ConfigurationScope.php`): a file the scope names and no rule reads makes the scan
+incomplete.

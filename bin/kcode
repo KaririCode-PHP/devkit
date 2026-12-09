@@ -112,6 +112,8 @@ declare(strict_types=1);
     $app->register(new \KaririCode\Devkit\Command\SecurityCommand());
     $app->register(new \KaririCode\Devkit\Command\SecurityScaCommand());
     $app->register(new \KaririCode\Devkit\Command\SecurityScanCommand());
+    $app->register(new \KaririCode\Devkit\Command\SecurityImageCommand());
+    $app->register(new \KaririCode\Devkit\Command\SecurityDastCommand());
     $app->register(new \KaririCode\Devkit\Command\SecurityDependenciesCommand());
     $app->register(new \KaririCode\Devkit\Command\SecurityReleaseCommand());
     $app->register(new \KaririCode\Devkit\Command\QualityCommand());

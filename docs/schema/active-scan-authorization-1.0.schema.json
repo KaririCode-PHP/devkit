@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DevKit active scan authorization",
+  "description": "Origins the owner of an application allows kcode security:dast to attack. The document is admitted only as canonical JSON: the two keys in this order, the origins in ascending byte order, no space or line break and no escaped slash.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "authorized_targets",
+    "schema_version"
+  ],
+  "properties": {
+    "authorized_targets": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "description": "Origin of an application on the IPv4 loopback interface, with a port from 1024 to 65535 and no path.",
+        "pattern": "^http://127(\\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}:(102[4-9]|10[3-9][0-9]|1[1-9][0-9]{2}|[2-9][0-9]{3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$"
+      }
+    },
+    "schema_version": {
+      "const": "1.0"
+    }
+  }
+}

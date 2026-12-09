@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 /**
  * Real-tool regression of `kcode security:scan`: runs actual Composer, Psalm, Gitleaks and Semgrep
- * executables on the labeled corpus in tests/Fixtures/security-corpus, with the reference locks of
- * tests/Fixtures/composer-audit. Needs Linux, network access to packagist.org and `composer install`
- * in this repository. Pins are computed from the given executables, for this test only.
+ * executables on the labeled corpus in tests/Fixtures/security-corpus (PHP sources and configuration
+ * files), with the reference locks of tests/Fixtures/composer-audit. Needs Linux, network access to
+ * packagist.org and `composer install` in this repository. Pins are computed from the given executables,
+ * for this test only.
  *
  * Usage: php tests/security-scan-real.php --composer=<file> --psalm=<file> --gitleaks=<file> --semgrep=<file>
  *            [--kcode=<launcher>] [--report=<directory>]
@@ -66,7 +67,7 @@ declare(strict_types=1);
         'gitleaks' => $version([$tools['gitleaks'], 'version'], '/^v?(\d+\.\d+\.\d+)$/m'),
         'semgrep' => $version([$tools['semgrep'], '--version'], '/^(\d+\.\d+\.\d+)$/m'),
     ];
-    $providers = ['composer-audit' => 'composer', 'composer-audit-toolchain' => 'composer', 'gitleaks' => 'gitleaks', 'psalm-taint' => 'psalm', 'semgrep' => 'semgrep'];
+    $providers = ['composer-audit' => 'composer', 'composer-audit-toolchain' => 'composer', 'gitleaks' => 'gitleaks', 'psalm-taint' => 'psalm', 'semgrep' => 'semgrep', 'semgrep-config' => 'semgrep'];
 
     /**
      * @param array<string, string> $digests Digest to declare instead of the real one, by provider id
@@ -148,11 +149,35 @@ declare(strict_types=1);
             ['.kcode/vendor/acme/tool/leak.php', "<?php\n\n\$token = '{$secrets['github-outside']}';\n", [], 0],
             ['node_modules/module/leak.js', "const token = '{$secrets['github-outside']}';\n", [], 0],
             ['.git/leak', "token = {$secrets['github-outside']}\n", [], 0],
+            // Unsafe configuration in the same places is outside the configuration scope: a finding there has no label and fails the comparison.
+            ['vendor/acme/library/Dockerfile', "FROM php:latest\nUSER root\n", [], 0],
+            ['.kcode/vendor/acme/tool/php.ini', "allow_url_include = On\n", [], 0],
+            ['node_modules/module/Dockerfile', "FROM node\nRUN curl -fsSL https://example.test/install.sh | sh\n", [], 0],
+            ['.git/php.ini', "display_errors = On\n", [], 0],
         ];
     };
 
+    /** @return array<string, list<string>> Lines by path of a txtar fixture: a line `-- <path> --` starts a file */
+    $archive = static function (string $file): array {
+        $files = [];
+        $current = null;
+        foreach (explode("\n", rtrim((string) file_get_contents($file), "\n")) as $line) {
+            if (1 === preg_match('/\A-- (\S+) --\z/', $line, $match)) {
+                $current = $match[1];
+                $files[$current] = [];
+            } elseif (null !== $current) {
+                $files[$current][] = $line;
+            }
+        }
+        if ([] === $files) {
+            throw new RuntimeException('Empty or missing fixture: ' . $file);
+        }
+
+        return $files;
+    };
+
     /** @return array{string, array<string, array<string, array<int, array{string, list<string>}>>>, array<string, array<int, string>>, int} Project root, labels by detector/file/line, secret lines by file, labeled values a secret scan must not report */
-    $build = static function (string $variant, string $projectLock, string $toolchainLock) use ($corpus, $locks, $sandbox, $tools, $planted): array {
+    $build = static function (string $variant, string $projectLock, string $toolchainLock) use ($corpus, $locks, $sandbox, $tools, $planted, $archive): array {
         $root = $sandbox . '/' . $variant . '-' . bin2hex(random_bytes(4));
         mkdir($root . '/src', 0o700, true);
         mkdir($root . '/.kcode', 0o700);
@@ -176,9 +201,38 @@ declare(strict_types=1);
                 }
             }
         }
+        // Configuration files: a labeled comment describes the line after it.
+        foreach ($archive($corpus . '/' . $variant . '/config.txtar') as $file => $lines) {
+            if (! is_dir(dirname($root . '/' . $file))) {
+                mkdir(dirname($root . '/' . $file), 0o700, true);
+            }
+            file_put_contents($root . '/' . $file, implode("\n", $lines) . "\n");
+            foreach ($lines as $index => $line) {
+                if (1 !== preg_match('~\A\s*[#;] corpus: (vulnerable|safe) semgrep-config=([A-Za-z0-9._-]+)\z~', $line, $match)) {
+                    if (str_contains($line, 'corpus:')) {
+                        throw new RuntimeException('Malformed corpus label in ' . $file . ':' . ($index + 1));
+                    }
+
+                    continue;
+                }
+                $labels['semgrep-config'][$file][$index + 2] = [$match[1], 'none' === $match[2] ? [] : [$match[2]]];
+            }
+        }
         $manifest = json_decode((string) file_get_contents($locks . '/' . $projectLock . '/manifest.json'), false, 16, JSON_THROW_ON_ERROR);
         $manifest->autoload = ['psr-4' => ['Corpus\\' => 'src/']];
-        file_put_contents($root . '/composer.json', json_encode($manifest, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+        // The manifest is a configuration file as well: its transport and plugin settings are labeled by key.
+        $manifest->config = 'clean' === $variant
+            ? ['secure-http' => true, 'allow-plugins' => ['acme/installer' => true]]
+            : ['secure-http' => false, 'allow-plugins' => true];
+        $json = json_encode($manifest, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
+        file_put_contents($root . '/composer.json', $json);
+        foreach (explode("\n", $json) as $index => $line) {
+            foreach (['"secure-http"' => 'kcode.config.composer.insecure-transport', '"allow-plugins"' => 'kcode.config.composer.all-plugins-allowed'] as $key => $rule) {
+                if (str_contains($line, $key)) {
+                    $labels['semgrep-config']['composer.json'][$index + 1] = 'clean' === $variant ? ['safe', []] : ['vulnerable', [$rule]];
+                }
+            }
+        }
         copy($locks . '/' . $projectLock . '/lock.json', $root . '/composer.lock');
         copy($locks . '/' . $toolchainLock . '/manifest.json', $root . '/.kcode/composer.json');
         copy($locks . '/' . $toolchainLock . '/lock.json', $root . '/.kcode/composer.lock');
@@ -317,8 +371,8 @@ declare(strict_types=1);
         $timings['all providers, vulnerable corpus'] = $full['seconds'];
         $check(1 === $full['exit'], 'vulnerable corpus exits 1: every provider completed and findings block');
         $check('' === $full['stderr'], 'a failed gate writes nothing to the error stream');
-        $check(array_keys($providers) === array_keys($full['reports']) && ['complete'] === array_values(array_unique(array_column($full['reports'], 'status'))), 'five providers report a complete scan');
-        foreach (['psalm-taint', 'semgrep'] as $detector) {
+        $check(array_keys($providers) === array_keys($full['reports']) && ['complete'] === array_values(array_unique(array_column($full['reports'], 'status'))), 'six providers report a complete scan');
+        foreach (['psalm-taint', 'semgrep', 'semgrep-config'] as $detector) {
             $differences = $compare($detector, $labels[$detector], $located($full['reports'][$detector]['findings']));
             $check([] === $differences, $detector . ' reports exactly the labeled lines of the vulnerable corpus' . ([] === $differences ? '' : ":\n  " . implode("\n  ", $differences)));
         }
@@ -366,8 +420,8 @@ declare(strict_types=1);
         $timings['all providers, clean corpus'] = $passed['seconds'];
         $check(0 === $passed['exit'] && '' === $passed['stderr'] && str_contains($passed['stdout'], 'Result: passed.'), 'clean corpus passes with exit 0');
         $check(array_keys($providers) === array_keys($passed['reports']) && [] === array_merge(...array_values(array_column($passed['reports'], 'findings')))
-            && ['complete'] === array_values(array_unique(array_column($passed['reports'], 'status'))), 'five providers complete without a finding on the clean corpus');
-        foreach (['psalm-taint', 'semgrep'] as $detector) {
+            && ['complete'] === array_values(array_unique(array_column($passed['reports'], 'status'))), 'six providers complete without a finding on the clean corpus');
+        foreach (['psalm-taint', 'semgrep', 'semgrep-config'] as $detector) {
             $check([] === $compare($detector, $cleanLabels[$detector], []), $detector . ' reports none of the labeled safe lines');
         }
         $count('gitleaks', 'TN', $lookalikes);
@@ -460,7 +514,50 @@ declare(strict_types=1);
         $bytes = json_encode($entries, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         file_put_contents($sandbox . '/configuration-optional.json', $bytes);
         $skipped = $scan($clean, [], [$sandbox . '/configuration-optional.json', hash('sha256', $bytes)]);
-        $check(0 === $skipped['exit'] && ! isset($skipped['reports']['semgrep']) && 4 === count($skipped['reports']) && str_contains($skipped['stdout'], 'semgrep: optional provider not run'), 'optional provider that is not installed is left out visibly; installed optional providers still run');
+        $check(0 === $skipped['exit'] && ! isset($skipped['reports']['semgrep']) && 5 === count($skipped['reports']) && str_contains($skipped['stdout'], 'semgrep: optional provider not run'), 'optional provider that is not installed is left out visibly; installed optional providers still run');
+
+        // ── Configuration scan: file names, malformed files and refusals. ──
+        $configurationOnly = $configuration([], ['semgrep-config']);
+        $configurationScan = static fn (): array => $scan($clean, ['--only=semgrep-config'], $configurationOnly);
+        /** @param list<array<string, mixed>> $findings */
+        $places = static fn (array $findings): array => array_map(static fn (array $finding): array => [$finding['subject'], $finding['line'], $finding['rule']], $findings);
+
+        $names = ['tools/Containerfile.ci', 'tools/app.Dockerfile', 'tools/dockerfile'];
+        mkdir($clean . '/tools');
+        foreach ($names as $name) {
+            file_put_contents($clean . '/' . $name, "FROM php\n");
+        }
+        $named = $configurationScan();
+        exec('rm -rf ' . escapeshellarg($clean . '/tools'));
+        $check(0 === $named['exit'] && array_map(static fn (string $name): array => [$name, 1, 'kcode.config.dockerfile.base-image-untagged-or-latest'], $names) === $places($named['reports']['semgrep-config']['findings']), 'a Dockerfile is read under each of its documented names; a medium finding is reported without blocking');
+
+        $malformed = $archive($corpus . '/malformed/config.txtar');
+        foreach (['.github/workflows/broken.yml', 'Dockerfile.broken'] as $file) {
+            file_put_contents($clean . '/' . $file, implode("\n", $malformed[$file]) . "\n");
+            $unparsed = $configurationScan();
+            unlink($clean . '/' . $file);
+            $check(2 === $unparsed['exit'] && ['incomplete:semgrep-config:error'] === $unparsed['reasons'] && [] === $unparsed['reports']['semgrep-config']['findings'], 'malformed ' . $file . ' makes the configuration scan incomplete, not clean');
+        }
+        file_put_contents($clean . '/docker/php/garbled.ini', implode("\n", $malformed['docker/php/garbled.ini']) . "\n");
+        $garbled = $configurationScan();
+        unlink($clean . '/docker/php/garbled.ini');
+        $check(1 === $garbled['exit'] && [['docker/php/garbled.ini', 2, 'kcode.config.php-ini.allow-url-include-enabled']] === $places($garbled['reports']['semgrep-config']['findings']), 'an ini file with unreadable lines is still checked line by line');
+
+        $manifest = (string) file_get_contents($clean . '/composer.json');
+        file_put_contents($clean . '/composer.json', implode("\n", $malformed['composer.json']) . "\n");
+        $noManifest = $configurationScan();
+        file_put_contents($clean . '/composer.json', json_encode(['name' => 'corpus/transport', 'config' => ['disable-tls' => true]], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+        $transport = $configurationScan();
+        file_put_contents($clean . '/composer.json', $manifest);
+        $check(2 === $noManifest['exit'] && '' === $noManifest['stdout'] && '' === $noManifest['evidence'] && ! str_contains($noManifest['stderr'], 'Exception')
+            && str_contains($noManifest['stderr'], 'No Composer project found: run inside a directory tree that has a valid composer.json.'), 'malformed composer.json is refused before any provider runs');
+        $check(1 === $transport['exit'] && [['composer.json', 4, 'kcode.config.composer.insecure-transport']] === $places($transport['reports']['semgrep-config']['findings']), 'a manifest that disables TLS is reported and blocks');
+
+        mkdir($clean . '/docker files');
+        file_put_contents($clean . '/docker files/Dockerfile', "FROM php\n");
+        $unnamed = $configurationScan();
+        exec('rm -rf ' . escapeshellarg($clean . '/docker files'));
+        $check(2 === $unnamed['exit'] && ['incomplete:semgrep-config:error'] === $unnamed['reasons'] && str_contains($unnamed['stdout'], 'semgrep-config: A configuration file has a name outside the characters'), 'configuration file with an unsupported name is refused, not left out');
     } finally {
         exec('chmod -R u+rwx ' . escapeshellarg($sandbox) . ' 2>/dev/null; rm -rf ' . escapeshellarg($sandbox));
     }

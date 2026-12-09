@@ -31,7 +31,7 @@ show real-tool compatibility; the real-tool results per Composer release are in 
 ## P1.3 to P1.7 — Unified scan and detection regression
 
 ```bash
-php bin/kcode test --filter='SecurityScanCommandTest|SecurityReportTest|PsalmTaintAdapterTest|GitleaksAdapterTest|SemgrepAdapterTest|SourceScopeTest'
+php bin/kcode test --filter='SecurityScanCommandTest|SecurityReportTest|PsalmTaintAdapterTest|GitleaksAdapterTest|SemgrepAdapterTest|SourceScopeTest|ConfigurationScopeTest'
 php tests/security-scan-real.php --composer=<file> --psalm=<file> --gitleaks=<file> --semgrep=<file> [--kcode=build/kcode.phar] [--report=<directory>]
 python3 tests/json-schema-check.py <schema.json> <document.json>...
 ```
@@ -40,17 +40,19 @@ The PHPUnit classes cover the adapters, the report rendering and the command con
 executables. `tests/security-scan-real.php` runs [`kcode security:scan`](SECURITY-SCAN.md) with the
 real tools on the [labeled corpus](../../tests/Fixtures/security-corpus/README.md) and the reference
 locks. It needs Linux, `composer install`, `git` and network access to packagist.org, and it computes
-the pins from the executables it is given. Its 35 checks cover:
+the pins from the executables it is given. Its 45 checks cover:
 
-- the vulnerable project: exit 1, five complete providers, Psalm and Semgrep findings equal to the
-  labels line by line, exactly the planted secrets, project and toolchain advisories kept apart, no
-  secret and no tool message in the summary, the evidence or the SARIF report;
+- the vulnerable project: exit 1, six complete providers, Psalm and Semgrep findings equal to the
+  labels line by line in the PHP sources and in the configuration files, exactly the planted secrets,
+  project and toolchain advisories kept apart, no secret and no tool message in the summary, the
+  evidence or the SARIF report;
 - the clean project: exit 0 and no finding on any labeled safe line or credential lookalike;
 - the policy threshold, each provider alone with `--only`, and an optional provider that is not installed;
 - incomplete scans that must not pass: wrong executable digest, `.gitleaksignore`, unreadable
   directory, syntax error, `@psalm-suppress`, missing `vendor/autoload.php`, missing toolchain lock;
 - suppression that must not work: `gitleaks:allow`, `nosemgrep`, `.semgrepignore`, `.gitignore` and
-  Semgrep's default ignore patterns inside a Git repository.
+  Semgrep's default ignore patterns inside a Git repository;
+- the configuration provider: see [P3.1](#p31--configuration-checks).
 
 With `--report` the script keeps the evidence and SARIF files of the two full runs.
 `tests/json-schema-check.py` validates them against the evidence schema of this repository and the
@@ -70,6 +72,7 @@ and not an estimate of accuracy on other code.
 | `gitleaks` | 5 | 0 | 2 | 7 | 1.00 | 0.71 |
 | `psalm-taint` | 21 | 4 | 7 | 10 | 0.84 | 0.75 |
 | `semgrep` | 37 | 2 | 5 | 28 | 0.95 | 0.88 |
+| `semgrep-config` | 26 | 1 | 3 | 26 | 0.96 | 0.90 |
 
 Known blind spots and false alarms, each a labeled case that the regression pins:
 
@@ -78,24 +81,27 @@ Known blind spots and false alarms, each a labeled case that the regression pins
 | `gitleaks` | Low-entropy password; token split across two string literals | none in the corpus |
 | `psalm-taint` | `$_SERVER` header; `php://input`; value read back from the database; request object without taint annotations; argument passed to a closure; `mail()` headers; flow masked by a shorter flow into the same sink | Value validated by a regular expression before `exec()`; `urlencode()` in a header; `unserialize()` with `allowed_classes` set to false; `json_encode()` with the HEX flags |
 | `semgrep` | TLS verification switched off through a property; MD5 of a PIN (the rule keys on names such as `password`); one-time code taken straight from `rand()`; XML parser options held in a variable; SQL built with `sprintf()` | Column name taken from an allow-list; SHA-256 of a file whose variable name holds `password` |
+| `semgrep-config` | Untrusted context in the `script` input of an action; download piped into a shell from an address that holds `&`; ini value taken from the environment | Comparison expression over an untrusted context in a `run` step |
 
 ### Execution time
 
 Wall-clock seconds of one `kcode security:scan` in one run of the regression through the source
-launcher, with the versions above. The corpus projects hold three to six PHP source files.
+launcher, with the versions above. The corpus projects hold three to six PHP source files and seven
+to nine configuration files.
 
 | Run | Seconds |
 |---|---|
-| All five providers, vulnerable project | 7.1 |
-| All five providers, clean project | 8.1 |
-| `composer-audit` alone | 1.0 |
-| `composer-audit-toolchain` alone | 0.9 |
-| `gitleaks` alone | 0.7 |
-| `psalm-taint` alone | 2.4 |
-| `semgrep` alone | 2.7 |
+| All six providers, vulnerable project | 9.3 |
+| All six providers, clean project | 9.9 |
+| `composer-audit` alone | 1.3 |
+| `composer-audit-toolchain` alone | 1.0 |
+| `gitleaks` alone | 0.6 |
+| `psalm-taint` alone | 2.2 |
+| `semgrep` alone | 2.5 |
+| `semgrep-config` alone | 2.6 |
 
-That run of the whole regression took 42.2 seconds; ten runs on the same machine, through the source
-launcher and the PHAR and with the tool versions of the next table, took between 38.2 and 45.3 seconds. The providers run one after another,
+That run of the whole regression took 63.2 seconds; the six runs of the first five rows of the next
+table, on the same machine, took between 55.9 and 64.9 seconds. The providers run one after another,
 and the Composer times include the request to packagist.org. These figures say nothing about a large
 project.
 
@@ -103,11 +109,11 @@ project.
 
 | Environment | Result |
 |---|---|
-| Source launcher (`bin/kcode`), host | 35 of 35 checks |
-| PHAR (`build/kcode.phar`), host | 35 of 35 checks |
-| Gitleaks 8.25.0 in place of 8.30.1 | 35 of 35 checks, same table |
-| Psalm 6.0.0 in place of 6.21.4 | 35 of 35 checks, same table |
-| Composer 2.11.3 in place of 2.8.12 | 35 of 35 checks, same table |
+| Source launcher (`bin/kcode`), host | 45 of 45 checks |
+| PHAR (`build/kcode.phar`), host | 45 of 45 checks |
+| Gitleaks 8.25.0 in place of 8.30.1 | 45 of 45 checks, same table |
+| Psalm 6.0.0 in place of 6.21.4 | 45 of 45 checks, same table |
+| Composer 2.11.3 in place of 2.8.12, source launcher and PHAR | 45 of 45 checks, same table |
 | Semgrep 1.100.0 | Not supported: its parser stops at a typed class constant, and the scan ends as `error` |
 | DevKit container (`--docker`) | Not supported: the command refuses to run through the container |
 | PHP 8.4.27 with Xdebug 3.5.3 and OPcache loaded, in an image built from `php:8.4-cli` | Composer provider: 22 of 22 checks. Psalm provider alone: `complete` without findings on a clean sample project and with both taint findings on a tainted one |
@@ -116,3 +122,185 @@ project.
 CI runs the regression in the existing PHAR job for the source launcher and the PHAR, with Gitleaks
 8.30.1 verified by SHA-256 and Semgrep 1.188.0 installed from `tests/semgrep-pip.lock` with
 `pip --require-hashes`, and then validates the evidence and SARIF files against their schemas.
+
+The local runs of 2026-12-08 for the 45-check regression were made in a private mount namespace whose
+`resolv.conf` named another resolver, because two resolvers of the machine dropped queries that day
+and the Composer providers then ended as `error`. Nothing else differed from a plain run.
+
+## P3.1 — Configuration checks
+
+The `semgrep-config` provider is part of the regression above and runs with the same real Semgrep.
+Ten of the 45 checks are about configuration files. The fixtures are the three `config.txtar`
+archives of the [corpus](../../tests/Fixtures/security-corpus/README.md#configuration-files) and the
+`composer.json` the regression writes for each project.
+
+| Fixture | Expected | Observed with Semgrep 1.188.0 |
+|---|---|---|
+| Unsafe configuration of the vulnerable project | 26 labeled lines reported with their rule, 1 labeled false alarm, 3 labeled misses, 2 labeled lines not reported | as labeled |
+| Safe configuration of the clean project | none of 24 labeled lines reported | as labeled |
+| Unsafe Dockerfiles and ini files under `vendor/`, `.kcode/`, `node_modules/` and `.git/` | not read | not reported |
+| Dockerfiles named `dockerfile`, `app.Dockerfile` and `Containerfile.ci` | read by the Dockerfile rules | one finding each, reported without blocking under a `high` policy |
+| Workflow that is not YAML; Dockerfile Semgrep parses in part | provider `error`, result incomplete, exit 2 | as expected |
+| `composer.json` cut short | refused before any provider runs, exit 2, no exception text | as expected |
+| Ini file with unreadable lines and one unsafe directive | still read line by line | the directive is reported, exit 1 |
+| `composer.json` with `"disable-tls": true` | reported and blocking | as expected |
+| Dockerfile in a directory whose name holds a space | provider `error` with the reason, exit 2 | as expected |
+
+PHPUnit covers what needs no tool: `ConfigurationScopeTest` (15 tests) for the file selection, the
+excluded directories, symbolic links, unsupported names and limits; `SemgrepAdapterTest` (54 tests, 10
+of them for the configuration provider) for the arguments, the two rule files and the report checks;
+`SecurityScanCommandTest` (84 tests, 11 of them for the configuration provider and the malformed
+manifest) for the command with a stand-in executable.
+
+## P3.2 — Container image scan
+
+```bash
+php tests/security-image-real.php --trivy=<file> --cache=<directory> [--kcode=build/kcode.phar] [--report=<directory>]
+```
+
+`kcode security:image` has its own regression, because it is a separate opt-in command with its own
+tool. It runs a real Trivy on the four fixtures of `tests/Fixtures/security-image`: three image archives
+the script builds from text files, without a container engine, and one public image pinned by digest,
+read from its registry. It needs network access to that registry and to the Trivy vulnerability
+database. The guide is [Opt-in advanced checks](ADVANCED-CHECKS.md#container-image-scan-kcode-securityimage).
+
+| Fixture | Expected | Observed with Trivy 0.71.1 and 0.77.0 |
+|---|---|---|
+| Synthetic image: Alpine 3.10.2 with `musl` 1.1.22-r2, PHPMailer 5.2.17 and one unpublished package | the scan fails; 11 labeled findings, among them the end of service life of the release; no finding on the unpublished package; evidence bound to the SHA-256 of the archive; image ID of the built image; no advisory text in the summary, the evidence or the SARIF report | as labeled |
+| Synthetic image whose only package is not a published one | the scan passes with no finding and names the inventory it checked | as expected |
+| Synthetic image without a package inventory | incomplete, exit 2, never clean | as expected |
+| File that is no image archive; archive that does not exist | incomplete without the message of the tool; refused before any scan | as expected |
+| Executable with another SHA-256; missing executable; release 0.69.4; executable of another release than declared | not started; unavailable; refused; incomplete | as expected |
+| Public image `alpine@sha256:72c42ed48c3a2db31b7dafe17d275b634664a708d901ec9fd57b1529280f01fb` | read from the registry; the scan fails; 29 labeled findings; evidence bound to the digest | as labeled |
+| References with a tag, without a digest and with a tag and a digest | refused before any scan | as expected |
+| Digest the registry does not hold; registry that cannot be reached | incomplete, exit 2 | as expected |
+
+Observed on these fixtures only: every labeled finding was reported (11 of 11 and 29 of 29) and the
+package labeled safe had none. The labels describe what the vulnerability database held on 2026-12-08
+for releases whose advisory lists are closed. A finding the fixtures do not label is counted and does
+not fail the regression; a labeled finding that is missing does. This is not a measure of detection in
+general.
+
+Validated on 2026-12-08 with PHP 8.4.21 on Linux x86-64: 28 of 28 checks with Trivy 0.71.1 and with
+Trivy 0.77.0, each through the source launcher and through the PHAR. One run took 7 seconds on the
+final working tree, with the database in the cache, and up to 47 seconds in earlier runs of the day,
+when the registry step alone took up to 27 seconds. From an empty cache the first run took 54 seconds,
+which includes the download of the database (145 MiB, 1.96 GB on disk). The evidence and SARIF files of the runs are valid against
+`docs/schema/security-evidence-1.0.schema.json` and the SARIF 2.1.0 schema.
+
+PHPUnit covers what needs no tool: `ImageSelectionTest` (32 tests) for the reference grammar and the
+measurement of an archive; `TrivyImageAdapterTest` (52 tests) for the arguments, the report checks, the
+normalization and the limits, with report shapes taken from the output of both releases;
+`SecurityImageCommandTest` (52 tests) for the command with a stand-in executable, among them the
+explicit environment, the empty private working directory, eleven kinds of tool failure and the reports
+that are too large to list.
+
+The existing PHAR job of CI runs the regression for both launchers with Trivy 0.77.0, downloaded from
+its release and verified by SHA-256, and validates the evidence and SARIF files against their schemas.
+Trivy 0.71.1 is validated locally only. The CI runs of the revision are recorded in the
+[roadmap status](SECURITY-ROADMAP.md#status) once they exist.
+
+### Measurements on public images
+
+Five public images were scanned once on 2026-12-08 with Trivy 0.77.0, to size the limits of the
+command. They are not fixtures: their vulnerability counts change with the database.
+
+| Image | Release | Vulnerabilities | Trivy report | `kcode security:image` |
+|---|---|---|---|---|
+| `php@sha256:150f2510d8d74a01a9dffa2fcaf1ec59050b9b8d6cf5c29ffa32b668f4fa0f01` (`php:8.4-cli`) | Debian 13.8 | 2,746 | 9,561,395 bytes | complete with `memory_limit=128M`; 282 findings block from `high` |
+| `wordpress@sha256:5514072bf6fadd563e98959724880fbc0afb99455a8644e878d373aabf7706d5` (`wordpress:latest`) | Debian 13.8 | 3,197 | 10,589,181 bytes | complete with `memory_limit=128M`; 454 block |
+| `python@sha256:80f8a540be36b8fb1251fea043e42ce01539c45232e5d7b032d79f9b0dcb3efc` (`python:3.13`) | Debian 13.8 | 4,321 | 14,494,866 bytes | complete with `memory_limit=128M`; 757 block |
+| `node@sha256:452a97b71465cc1dfb61eddf8e5f3b6f156bab7de21f37d25d8a61eaccc24844` (`node:22`) | Debian 12.15 | 5,182 | 19,873,925 bytes | complete with `memory_limit=128M`; 987 block. Incomplete with `memory_limit=64M`: more than can be listed |
+| `php@sha256:c9d7e608f73832673479770d66aacc8100011ec751d1905ff63fae3fe2e0ca6d` (`php:7.4-apache`) | Debian 11.5, end of service life | 15,273 | 81,285,235 bytes | incomplete: more than can be listed |
+
+- Trivy wrote 3.3 to 5.3 kB for each vulnerability. The report of `node:22` is larger than the 16 MiB
+  one bounded run may print, which is why Trivy writes its report to a file of the private directory.
+- Reading and decoding a report took 3.3 to 3.8 times its size in PHP memory; the command reserves five
+  times. With the default limit of 128 MiB a report of about 24 MiB is read.
+- The first scan of an image took 42 to 75 seconds, with the database already in the cache; a repeated
+  scan through `kcode` took 2.6 to 3.7 seconds, because Trivy keeps the analysis of a layer in its
+  cache. Trivy itself used 0.25 to 0.9 GiB of memory in these runs.
+
+## P3.3 — Authorized application scan
+
+```bash
+php tests/security-dast-real.php --zap=<zap.sh> [--kcode=build/kcode.phar] [--report=<directory>] [--java-home=<directory>]
+```
+
+`kcode security:dast` has its own regression: it is a separate opt-in command, and the only one that
+attacks an application. The script runs a real ZAP against the two disposable applications of
+`tests/Fixtures/security-dast`, which it serves on a loopback port with the PHP built-in server. A
+second listener stands for another system: its port is the port of the target with one more digit, both
+applications link and redirect to it, and it must receive no request in any run. The script needs
+Linux, Java 17 or newer and the `pdo_sqlite` extension. It needs no network: nothing leaves the
+loopback interface. The guide is
+[Opt-in advanced checks](ADVANCED-CHECKS.md#authorized-application-scan-kcode-securitydast).
+
+| Fixture | Expected | Observed with ZAP 2.17.1 |
+|---|---|---|
+| Application with weaknesses, under a policy that blocks from `high` | the scan completes and fails; the five labeled findings are reported: reflected cross-site scripting (`40012`), SQL injection (`40018`), open redirect (`20019-1`) and a session cookie without `HttpOnly` (`10010`) and without `SameSite` (`10054-1`); the first three are `high` with their CWE; some findings block and some do not; evidence bound to the SHA-256 of the origin; no alert title, description, attack or link in the summary, the evidence or the SARIF report | as labeled; 29 or 30 findings in all |
+| Safe application with the same seven routes, under a policy that blocks from `low` | the scan completes and passes; none of the five labeled findings; no finding above `info` | as expected; 6 informational findings |
+| The other origin both applications link and redirect to | no request in any run | none |
+| No target; no authorization; authorization file that does not exist; authorization under another digest; target the authorization does not list; target on another machine; target given by name | refused before ZAP starts, exit 2, one sentence, no request | as expected |
+| Launcher with another SHA-256; installation of another release than declared; release 2.16.1 | not started; refused; refused | as expected |
+| Scan with a time limit of 5 seconds | stopped, `timeout`, exit 2, no ZAP process and no private directory left | as expected, after 5.1 to 5.2 seconds |
+| Target where nothing listens | `error`, exit 2, no finding, without the message of the tool | as expected, after 14 to 15 seconds |
+
+Observed on these fixtures only: the five labeled findings were reported in every run, and none of them
+on the safe application. A finding the fixtures do not label is counted and does not fail the
+regression; a labeled finding that is missing does. The application with weaknesses has 24 or 25
+findings that are not labeled, from eleven other alerts of ZAP: missing response headers, the
+`X-Powered-By` header and the PHP release it names, a form without an anti-CSRF token, three
+informational alerts, and two false alarms. The false alarms are a path traversal (`6-5`, confidence
+low) on the redirect parameter of a route that opens no file, and a buffer overflow (`30001`) where the
+injected statement makes the route answer with an error. The count changes between runs because ZAP
+lists a sample of the pages for an alert it raises on many of them. This is not a measure of detection
+in general.
+
+Validated on 2026-12-09 with PHP 8.4.21, OpenJDK 17.0.21 and ZAP 2.17.1 on Linux x86-64: 30 of 30
+checks through the source launcher and through the PHAR, and once more through the source launcher
+with an installation extracted the way the CI step extracts it. The evidence, SARIF and authorization files of the runs are
+valid against `docs/schema/security-evidence-1.0.schema.json`, the SARIF 2.1.0 schema and
+`docs/schema/active-scan-authorization-1.0.schema.json` (`jsonschema` 4.25.1).
+
+| Run on the final working tree | Application with weaknesses | Safe application | Stopped scan | Target that does not answer | Whole run |
+|---|---|---|---|---|---|
+| Source launcher | 22.4 s | 20.7 s | 5.2 s | 14.6 s | 64 s |
+| PHAR | 20.9 s | 20.3 s | 5.1 s | 14.6 s | 62 s |
+
+In earlier runs of the two days a scan took 20 to 26 seconds. A scan opened 1,575 connections to the
+application with weaknesses and 1,816 to 1,835 to the safe one, which has one more form field. The
+private directory of a run held 185 MB after a scan.
+
+PHPUnit covers what needs no tool: `LoopbackTargetTest` (36 tests) for the target grammar and for what
+belongs to an origin; `ActiveScanAuthorizationTest` (27 tests) for the authorization document, its
+admission by digest and its published schema; `ZapDastAdapterTest` (93 tests) for the arguments, the
+plan, the environment, the installation checks, the report checks, the normalization and the limits,
+with report shapes taken from real ZAP output; `SecurityDastCommandTest` (58 tests) for the command
+with a stand-in launcher, among them the explicit environment, the time limit, twelve kinds of run
+that give no admissible report, the reports that name another site, and that no other command and no
+other source file can start the scan.
+
+### Measurements outside the regression
+
+Two properties were measured once by hand on 2026-12-09, because the measurement needs an unprivileged
+network namespace, which the CI runners do not allow.
+
+- **No packet outside the loopback interface.** `kcode security:dast` ran from the PHAR with ZAP 2.17.1
+  against each fixture in a network namespace whose only route to other networks is a dummy interface,
+  with a packet counter and a packet capture on it. Both scans gave their expected result. The
+  interface sent 0 packets during each scan, and 2 packets for the two control datagrams sent after
+  it, which shows that the counter works.
+- **Listening sockets on the loopback only.** Sampled every 0.4 seconds during those scans, the
+  namespace held the sockets of the application, of the other origin and three sockets of the Java
+  process of ZAP, all on `127.0.0.1`.
+
+After scans outside the namespace, the home directory of the user held no file of ZAP or Java that was
+not there before, and `/tmp` held no directory of the run. Before `user.home` and `java.io.tmpdir`
+were set, the same check found preference files of ZAP below `~/.java` and a `hsperfdata` directory in
+`/tmp`.
+
+The existing PHAR job of CI runs the regression for both launchers with ZAP 2.17.1, downloaded from its
+release and verified by SHA-256, with the Java 17 of the runner, and validates the evidence, SARIF and
+authorization files against their schemas. The CI runs of the revision are recorded in the
+[roadmap status](SECURITY-ROADMAP.md#status) once they exist.

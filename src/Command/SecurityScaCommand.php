@@ -68,7 +68,7 @@ final class SecurityScaCommand extends AbstractCommand
                 ? 'security:sca runs on the trusted host only; pass --no-docker.'
                 : $this->refusal($options);
         } catch (DevkitException) {
-            $refusal = 'No Composer project found: run inside a directory tree that has composer.json.';
+            $refusal = 'No Composer project found: run inside a directory tree that has a valid composer.json.';
         }
         if (null !== $refusal) {
             $this->error($refusal);

@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 use InvalidArgumentException;
 use JsonException;
 use KaririCode\Devkit\Security\BoundedResult;
+use KaririCode\Devkit\Security\ConfigurationScope;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\SemgrepAdapter;
 use KaririCode\Devkit\Security\SourceScope;
@@ -30,6 +31,7 @@ final class SemgrepAdapterTest extends TestCase
         $this->root = $base . '/project';
         $this->workspace = $base . '/workspace';
         mkdir($this->root . '/src/Http', 0o700, true);
+        $this->root = (string) realpath($this->root);
         mkdir($this->workspace, 0o700);
         file_put_contents($this->root . '/src/Page.php', '<?php');
         file_put_contents($this->root . '/src/Http/Client.php', '<?php');
@@ -82,6 +84,56 @@ final class SemgrepAdapterTest extends TestCase
     }
 
     #[Test]
+    public function scansEveryConfigurationFileByNameWithTheConfigurationRules(): void
+    {
+        $adapter = $this->configurationAdapter();
+
+        $this->assertSame('semgrep-config', $adapter->id());
+        $this->assertNull($adapter->refusal());
+        $this->assertSame([
+            'scan', '--json', '--quiet', '--error', '--metrics=off', '--disable-version-check', '--no-rewrite-rule-ids',
+            '--disable-nosem', '--no-git-ignore', '--max-target-bytes=0', '--scan-unknown-extensions',
+            '--config=' . $this->workspace . '/semgrep-config.yaml', '.github/workflows/ci.yml', 'Dockerfile', 'composer.json', 'docker/php.ini',
+        ], $adapter->arguments());
+        $this->assertFileEquals(SemgrepAdapter::CONFIGURATION_RULES, $this->workspace . '/semgrep-config.yaml');
+        $this->assertFileDoesNotExist($this->workspace . '/semgrep-php.yaml');
+    }
+
+    #[Test]
+    public function shipsConfigurationRulesWithStableIdentifiers(): void
+    {
+        $rules = (string) file_get_contents(SemgrepAdapter::CONFIGURATION_RULES);
+        preg_match_all('/^  - id: (\S+)$/m', $rules, $matches);
+
+        $this->assertSame([
+            'kcode.config.github-actions.untrusted-context-in-run', 'kcode.config.github-actions.pull-request-target-checkout',
+            'kcode.config.github-actions.action-not-pinned', 'kcode.config.github-actions.write-all-permissions',
+            'kcode.config.dockerfile.remote-script-piped-to-interpreter', 'kcode.config.dockerfile.base-image-untagged-or-latest',
+            'kcode.config.dockerfile.last-user-is-root', 'kcode.config.php-ini.allow-url-include-enabled',
+            'kcode.config.php-ini.session-id-in-url', 'kcode.config.php-ini.display-errors-enabled',
+            'kcode.config.composer.insecure-transport', 'kcode.config.composer.all-plugins-allowed',
+        ], $matches[1]);
+        preg_match_all('/^  - id: (\S+)$/m', (string) file_get_contents(SemgrepAdapter::RULES), $source);
+        $this->assertSame([], array_intersect($matches[1], $source[1]));
+        $this->assertSame($matches[1], array_values(array_unique($matches[1])));
+    }
+
+    /** The scope names a file to Semgrep; a rule has to read it, or Semgrep leaves it out and the scan is incomplete. */
+    #[Test]
+    public function readsInEveryConfigurationRuleTheFilesTheScopeSelects(): void
+    {
+        preg_match_all('/^    paths:\n      include: (\[.*\])$/m', (string) file_get_contents(SemgrepAdapter::CONFIGURATION_RULES), $matches);
+        $selections = array_count_values($matches[1]);
+
+        $this->assertSame([
+            '["/.github/workflows/*.yml", "/.github/workflows/*.yaml"]' => 4,
+            '["Dockerfile", "Dockerfile.*", "dockerfile", "*.dockerfile", "*.Dockerfile", "Containerfile", "Containerfile.*"]' => 3,
+            '["*.ini"]' => 3,
+            '["/composer.json"]' => 2,
+        ], $selections);
+    }
+
+    #[Test]
     public function refusesAScopeItCannotScanInOneRun(): void
     {
         $missing = new SemgrepAdapter('1.188.0', str_repeat('a', 64), new SourceScope($this->root, ['missing']), $this->workspace);
@@ -94,6 +146,25 @@ final class SemgrepAdapterTest extends TestCase
         }
         $adapter = $this->adapter();
         $this->assertSame('The declared source directories hold more PHP files than one Semgrep run can be given.', $adapter->refusal());
+        $this->expectException(InvalidArgumentException::class);
+        $adapter->arguments();
+    }
+
+    #[Test]
+    public function refusesAConfigurationScopeItCannotScanInOneRun(): void
+    {
+        mkdir($this->root . '/docker files');
+        file_put_contents($this->root . '/docker files/Dockerfile', '');
+        $this->assertStringContainsString('A configuration file has a name outside', (string) $this->configurationAdapter()->refusal());
+        unlink($this->root . '/docker files/Dockerfile');
+
+        $directory = $this->root . '/' . str_repeat('d', 200);
+        mkdir($directory);
+        for ($index = 0; $index < 4_800; ++$index) {
+            touch($directory . '/' . $index . '.ini');
+        }
+        $adapter = $this->configurationAdapter();
+        $this->assertSame('The project holds more configuration files than one Semgrep run can be given.', $adapter->refusal());
         $this->expectException(InvalidArgumentException::class);
         $adapter->arguments();
     }
@@ -130,6 +201,50 @@ final class SemgrepAdapterTest extends TestCase
         ], $findings[0]->toArray());
         $this->assertSame(['src/Http/Client.php', 'high', 'medium', 'CWE-95'], [$findings[1]->toArray()['subject'], $findings[1]->toArray()['severity'], $findings[1]->toArray()['confidence'], $findings[1]->toArray()['cwe']]);
         $this->assertStringNotContainsString('canary', $findings[0]->canonicalJson() . $findings[1]->canonicalJson());
+    }
+
+    #[Test]
+    public function reportsConfigurationFindingsUnderTheirOwnProviderAndCategory(): void
+    {
+        $scanned = ['paths' => ['scanned' => ['.github/workflows/ci.yml', 'Dockerfile', 'composer.json', 'docker/php.ini']]];
+        $results = [
+            self::match('kcode.config.github-actions.untrusted-context-in-run', '.github/workflows/ci.yml', 12, 'HIGH', ['cwe' => 'CWE-78: Improper Neutralization', 'confidence' => 'HIGH']),
+            self::match('kcode.config.php-ini.display-errors-enabled', 'docker/php.ini', 2, 'LOW', ['cwe' => 'CWE-209: Generation of Error Message', 'confidence' => 'MEDIUM']),
+        ];
+        $adapter = $this->configurationAdapter();
+        $findings = $adapter->normalize(new BoundedResult(ExecutionOutcome::Completed, 1, json_encode($scanned + self::report($results), JSON_THROW_ON_ERROR), ''));
+
+        $this->assertCount(2, $findings);
+        $this->assertSame([
+            'category' => 'configuration', 'confidence' => 'high', 'cve' => null, 'cvss_tenths' => null, 'cvss_vector' => null, 'cwe' => 'CWE-78',
+            'line' => 12, 'occurrence' => '12:9-12:40', 'provider' => 'semgrep-config', 'provider_sha256' => str_repeat('a', 64),
+            'provider_version' => '1.188.0', 'rule' => 'kcode.config.github-actions.untrusted-context-in-run', 'schema_version' => '1.0', 'severity' => 'high',
+            'subject' => '.github/workflows/ci.yml', 'subject_kind' => 'source',
+        ], $findings[0]->toArray());
+        $this->assertSame(['docker/php.ini', 'low', 'CWE-209', 'configuration'], [$findings[1]->toArray()['subject'], $findings[1]->toArray()['severity'], $findings[1]->toArray()['cwe'], $findings[1]->toArray()['category']]);
+        $this->assertSame([], $adapter->normalize(new BoundedResult(ExecutionOutcome::Completed, 0, json_encode($scanned + self::report([]), JSON_THROW_ON_ERROR), '')));
+    }
+
+    /** @param array<string, mixed> $report */
+    #[Test]
+    #[DataProvider('inadmissibleConfigurationResults')]
+    public function rejectsAConfigurationResultItCannotTrust(array $report, int $exitCode): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->configurationAdapter()->normalize(new BoundedResult(ExecutionOutcome::Completed, $exitCode, json_encode($report, JSON_THROW_ON_ERROR), ''));
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, int}> */
+    public static function inadmissibleConfigurationResults(): iterable
+    {
+        $scanned = ['paths' => ['scanned' => ['.github/workflows/ci.yml', 'Dockerfile', 'composer.json', 'docker/php.ini']]];
+        $match = self::match('kcode.config.dockerfile.last-user-is-root', 'Dockerfile', 4, 'MEDIUM', []);
+
+        yield 'workflow that is not valid YAML' => [['errors' => [['code' => 3, 'level' => 'warn', 'type' => 'Other syntax error', 'message' => 'error-canary', 'path' => '.github/workflows/ci.yml']]] + $scanned + self::report([]), 0];
+        yield 'Dockerfile parsed in part, next to a finding' => [['errors' => [['code' => 3, 'level' => 'warn', 'type' => ['PartialParsing', []], 'message' => 'error-canary', 'path' => 'Dockerfile']]] + $scanned + self::report([$match]), 1];
+        yield 'configuration file no rule read' => [['paths' => ['scanned' => ['.github/workflows/ci.yml', 'composer.json', 'docker/php.ini']]] + self::report([]), 0];
+        yield 'only the source files scanned' => [self::report([]), 0];
+        yield 'finding in a file outside the scope' => [$scanned + self::report([['path' => 'vendor/acme/Dockerfile'] + $match]), 1];
     }
 
     /** @param array<string, mixed>|null $metadata */
@@ -212,6 +327,19 @@ final class SemgrepAdapterTest extends TestCase
     private function adapter(): SemgrepAdapter
     {
         return new SemgrepAdapter('1.188.0', str_repeat('a', 64), new SourceScope($this->root, ['src']), $this->workspace);
+    }
+
+    /** The project gains a workflow, a Dockerfile, a manifest and an ini file; the scope is listed when the adapter is made. */
+    private function configurationAdapter(): SemgrepAdapter
+    {
+        foreach (['.github/workflows/ci.yml', 'Dockerfile', 'composer.json', 'docker/php.ini'] as $file) {
+            if (! is_dir(\dirname($this->root . '/' . $file))) {
+                mkdir(\dirname($this->root . '/' . $file), 0o700, true);
+            }
+            touch($this->root . '/' . $file);
+        }
+
+        return new SemgrepAdapter('1.188.0', str_repeat('a', 64), new ConfigurationScope($this->root), $this->workspace);
     }
 
     /**

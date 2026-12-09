@@ -17,6 +17,14 @@ final readonly class TrustedPolicyLoader
         return SecurityConfiguration::fromJson($bytes);
     }
 
+    /** The origins an owner allows an active scan to attack. */
+    public static function authorization(string $bytes, string $expectedDigest): ActiveScanAuthorization
+    {
+        self::checkDigest($bytes, $expectedDigest);
+
+        return ActiveScanAuthorization::fromJson($bytes);
+    }
+
     public static function policy(string $bytes, string $expectedDigest): SecurityPolicy
     {
         self::checkDigest($bytes, $expectedDigest);
