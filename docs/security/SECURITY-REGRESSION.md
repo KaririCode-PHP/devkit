@@ -304,3 +304,121 @@ The existing PHAR job of CI runs the regression for both launchers with ZAP 2.17
 release and verified by SHA-256, with the Java 17 of the runner, and validates the evidence, SARIF and
 authorization files against their schemas. The CI runs of the revision are recorded in the
 [roadmap status](SECURITY-ROADMAP.md#status).
+
+## P5 — Unified assurance run and consumer acceptance
+
+```bash
+php bin/kcode test --filter='AssurancePlanTest|AssuranceSummaryTest|AssureCommandTest'
+php tests/assurance-consumer-real.php [--kcode=build/kcode.phar] [--project=<library|symfony-app>] [--runs=<1-20>] [--docker] [--report=<directory>]
+python3 tests/json-schema-check.py docs/schema/assurance-summary-1.0.schema.json <assurance.json>...
+```
+
+The PHPUnit classes cover [`kcode assure`](../CLI.md#unified-assurance-run-unreleased) without a real
+tool: `AssurancePlanTest` (29 tests) for the two profiles and the settings of `devkit.php`,
+`AssuranceSummaryTest` (65 tests) for the decision, the summary and its verification, and
+`AssureCommandTest` (53 tests) for the command with stand-in tools: every exit status of every
+control, missing tools, missing scan inputs, refused settings and arguments, the files of an evidence
+directory, every refusal of the verification and the container mode.
+
+`tests/assurance-consumer-real.php` is the consumer acceptance. It writes the two reference projects
+of `tests/Fixtures/consumers` into a temporary directory and takes each one through DevKit as its
+owner would, with the real tools. It needs Linux, Git, a `composer` on the `PATH` and network access
+to packagist.org and GitHub, for packages and advisories; `--docker` also needs Docker with Compose
+v2. It changes nothing outside its temporary directory, apart from the Composer cache and, with
+`--docker`, the DevKit image when it has to be built; it removes its containers and an image it built.
+
+| Reference project | Content |
+|---|---|
+| `library.txtar` | A standalone Composer library that requires only PHP: one value object and its tests. Its lock is not committed. Its `devkit.php` removes the `dependencies` control, see the [limits](../ADOPTION.md#limits-and-unsupported-environments). |
+| `symfony-app.txtar` | A Symfony 7.4 application: a kernel with the framework bundle, one controller, one route, a unit test and a test that boots the kernel. Its lock is committed. No `devkit.php`. |
+
+For each project the checks cover:
+
+- installation: `composer install`, then `kcode init`, which installs the toolchain and leaves a clean
+  checkout;
+- the earlier commands on their own: `cs:fix --check`, `analyse`, `test`, and `security` for the
+  application;
+- the plan of the `standard` profile, the `fast` profile and the `standard` profile, with the optional
+  scan shown as unavailable;
+- the evidence export with the security scan under owner documents that pin the Composer of the
+  machine by SHA-256 (the toolchain audit for both projects, the project audit for the application),
+  the content of the summary, its verification outside the project, and its refusal for another state
+  of the source, without the owner documents and after a change to the SARIF file;
+- real findings: a style violation and a failing test fail the run exactly as they fail their own
+  command;
+- a policy of the project: a required control whose tool is not installed makes the run incomplete,
+  the same control as an optional one is shown and does not block, and a profile with seven controls
+  and an argument (tests of one suite, complexity, architecture, documentation, secrets) passes,
+  exports the architecture and knowledge reports and verifies.
+
+For the library there are five more checks with a real vulnerable dependency (`erusev/parsedown`
+1.6.4): the dependency audit and the security scan of the run both fail, the summary names no package
+and repeats no advisory text, the failed summary verifies with exit 1, and the project is restored.
+With `--docker` there are three more checks for each project: the container starts, the `standard`
+profile passes through it with `execution` recorded as `docker`, and that summary verifies on the
+host.
+
+### Environments
+
+| Environment | Result |
+|---|---|
+| Source launcher (`bin/kcode`), host, both projects | 50 of 50 checks |
+| PHAR (`build/kcode.phar`), host and DevKit container (`--docker`), both projects | 56 of 56 checks |
+
+Versions of the runs of 2026-12-09 on Linux x86-64: PHP 8.4.21 and Composer 2.8.12 on the host,
+PHP 8.4.28 and Composer 2.11.3 in the DevKit container, Git 2.43.0, Docker 29.0.0 with Compose
+v2.40.3. Toolchain as `kcode init` resolved it: PHP-CS-Fixer 3.95.33, PHPStan 2.4.0, Psalm 6.21.4
+and PHPUnit 12.5.48. The application resolved `symfony/config` 7.4.24,
+`symfony/dependency-injection` 7.4.25, `symfony/framework-bundle` 7.4.24, `symfony/http-foundation`
+7.4.25, `symfony/http-kernel` 7.4.25 and `symfony/routing` 7.4.24. The 12 summaries the runs kept
+with `--report`, two of them from the container, are valid against
+`docs/schema/assurance-summary-1.0.schema.json` (`jsonschema` 4.25.1).
+
+The runs were made in a private mount namespace whose `resolv.conf` named another resolver, as for
+the [unified scan](#environments), and with a Composer home and cache of their own, so that no
+credential and no setting of the machine took part. Nothing else differed from a plain run.
+
+### Runtime overhead
+
+The script times three ways to run the same controls of a profile: the earlier commands one by one,
+one `kcode assure` run, and one `kcode assure --evidence` run for a declared source without the
+security scan. Each way was repeated 5 times in alternating order. The table gives the medians
+and, in parentheses, the difference to the commands one by one. The last column is the launcher
+process alone (`kcode assure --plan`): the unified run starts one more of them than the commands.
+
+| Project | Profile | Launcher, execution | Commands one by one | Unified run | Unified run with its summary | Launcher alone |
+|---|---|---|---|---|---|---|
+| Library | `fast` | Source launcher, host | 2.45 s | 2.46 s (+0.01 s) | 2.47 s (+0.02 s) | 55 ms |
+| Library | `standard` | Source launcher, host | 2.64 s | 2.71 s (+0.08 s) | 2.69 s (+0.05 s) | 53 ms |
+| Symfony application | `fast` | Source launcher, host | 2.73 s | 2.80 s (+0.07 s) | 2.75 s (+0.02 s) | 50 ms |
+| Symfony application | `standard` | Source launcher, host | 3.94 s | 3.90 s (-0.03 s) | 3.96 s (+0.03 s) | 54 ms |
+| Library | `fast` | PHAR, host | 2.48 s | 2.49 s (+0.01 s) | 2.54 s (+0.06 s) | 47 ms |
+| Library | `standard` | PHAR, host | 2.66 s | 2.69 s (+0.03 s) | 2.71 s (+0.04 s) | 44 ms |
+| Library | `standard` | PHAR, DevKit container | 3.25 s | 3.45 s (+0.20 s) | 3.40 s (+0.15 s) | 50 ms |
+| Symfony application | `fast` | PHAR, host | 2.70 s | 2.75 s (+0.05 s) | 2.75 s (+0.05 s) | 64 ms |
+| Symfony application | `standard` | PHAR, host | 4.04 s | 4.04 s (+0.00 s) | 3.95 s (-0.08 s) | 56 ms |
+| Symfony application | `standard` | PHAR, DevKit container | 5.07 s | 5.22 s (+0.14 s) | 5.02 s (-0.06 s) | 52 ms |
+
+Over the 10 rows the unified run differs from the commands one by one by -0.03 s to +0.20 s, with a
+median of +0.04 s, and the run with its summary by -0.08 s to +0.15 s, with a median of +0.04 s. The
+launcher alone takes 44 ms to 64 ms. What the unified run adds by construction is that one process
+and, with `--evidence`, one summary written and checked, and the medians agree with a cost of that
+order. The two largest differences of the unified run, +0.20 s and +0.14 s, are the two container
+rows. The differences below zero show the run-to-run variation these numbers carry. An earlier
+series of the same day, timed in the same way, had a wider spread in the `standard` profile of the
+application, from -0.40 s to +0.90 s. That profile is the only one here whose dependency audit sends
+a request to packagist.org on every run, so its times also depend on the network.
+
+The first use of the container runtime is not in the table. Building the DevKit image and installing
+the toolchain inside it took 11 min 9 s once, on 2026-12-09.
+
+### Not covered
+
+- Laravel and other frameworks, macOS and Windows, container CLIs other than Docker, and private
+  package repositories.
+- A project with root tool configurations (`root_configs`) or with a committed `devkit.lock`.
+- The CI of a consumer project: the [CI example](../CI.md#unified-assurance-run-in-ci-unreleased) follows
+  the step the existing PHAR job of this repository runs on itself, which is the `fast` profile with
+  `--evidence`, the verification of that summary and its validation against the schema.
+- `mutation`: no reference project installs Infection, so the control was validated only as
+  unavailable, required and optional.

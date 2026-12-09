@@ -111,6 +111,7 @@ final class ProjectDetector
             rootConfigs: $config->get('root_configs', false),
             autoProvision: $autoProvision,
             qualityProfile: $profile,
+            assurance: $config->get('assurance', []),
         );
     }
 

@@ -46,6 +46,10 @@ use KaririCode\Devkit\Exception\ConfigurationException;
  *         'mockery/mockery' => '^1.6',        // any Composer package joins the toolchain
  *     ],
  *     'root_configs'     => false,            // true: committed root tool configs win (since 1.2.1)
+ *     'assurance'        => [                 // kcode assure: default profile and changes per profile
+ *         'profile'      => 'standard',       // fast or standard
+ *         'profiles'     => ['fast' => ['tests' => ['arguments' => ['--suite=Unit']]]],
+ *     ],
  *     'docker'           => [                 // container runtime (kcode up / --docker)
  *         'enabled'      => false,
  *         'php_version'  => '8.4',

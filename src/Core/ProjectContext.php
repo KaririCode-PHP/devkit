@@ -35,6 +35,7 @@ final readonly class ProjectContext
      * @param bool                  $rootConfigs         Use committed root tool configs instead of the generated ones (since 1.2.1)
      * @param ?bool                 $autoProvision      Resolved adoption policy; null preserves legacy callers
      * @param string                $qualityProfile     Selected quality profile
+     * @param array<array-key, mixed> $assurance        The `assurance` entry of devkit.php, as written; AssurancePlan validates it
      */
     public function __construct(
         public string $projectRoot,
@@ -56,6 +57,7 @@ final readonly class ProjectContext
         public bool $rootConfigs = false,
         public ?bool $autoProvision = null,
         public string $qualityProfile = 'kariricode',
+        public array $assurance = [],
     ) {
         $this->devkitDir = $projectRoot . DIRECTORY_SEPARATOR . '.kcode';
         $this->buildDir = $this->devkitDir . DIRECTORY_SEPARATOR . 'build';

@@ -24,6 +24,7 @@ Global flags before a literal -- override KCODE_DOCKER, then docker.enabled. --h
 | security:dependencies (unreleased) | Dependency and license review by scope from an SBOM and scan evidence; summary and JSON; exit 0 or 2 |
 | security:release (unreleased) | Release admission of a built artifact: checksum, GitHub artifact attestation, scan evidence and SBOM; summary and JSON; exit 0, 1 or 2 |
 | quality | Style check, PHPStan, Psalm, PHPUnit |
+| assure (unreleased) | The controls a profile selects as one decision; --profile=fast or standard, --plan, --evidence, --verify; exit 0, 1 or 2 |
 | run | Execute installed binary by name, forwarding arguments |
 | up | Start container; --build rebuilds |
 | down | Stop/remove containers; --volumes can remove data |
@@ -236,3 +237,70 @@ with 2.106.1); DevKit holds no key and no trust root, signs nothing, publishes n
 GitHub token. Linux host only, with HTTPS access to the Sigstore trust-root repositories. See
 [supply chain](security/SUPPLY-CHAIN.md#release-admission-kcode-securityrelease) for the controls, the
 reasons and the limits.
+
+## Unified assurance run (unreleased)
+
+```bash
+kcode assure --plan
+kcode assure --profile=fast
+kcode assure
+kcode assure --evidence=build/assurance \
+  --revision="$(git rev-parse HEAD)" \
+  --source-sha256="$(git archive --format=tar HEAD | sha256sum | cut -d' ' -f1)" --state=clean \
+  [--security-config=<file> --security-config-sha256=<sha256> \
+   --security-policy=<file> --security-policy-sha256=<sha256>]
+kcode assure --verify=build/assurance --sha256=<sha256> \
+  --revision=<commit> --source-sha256=<sha256> --state=clean [the four --security options]
+```
+
+Runs the controls a profile selects and gives one result. A control is an existing `kcode` command,
+started by the same launcher and judged by its exit status: `assure` adds no check of its own, and
+each of those commands stays available and unchanged on its own. `--plan` prints the controls that
+would run, with their commands, and runs nothing. Options are given once, as `--name=value`.
+
+| Control | Command | Category | Findings status | `fast` | `standard` |
+|---|---|---|---|---|---|
+| `style` | `kcode cs:fix --check` | quality | 4, 8, 12 | required | required |
+| `static-analysis` | `kcode analyse` | quality | 1, 2 | required | required |
+| `tests` | `kcode test` | quality | 1, 2 | — | required |
+| `mutation` | `kcode run infection` | quality | 1 | — | — |
+| `complexity` | `kcode complexity` | complexity | 1 | — | — |
+| `architecture` | `kcode docs:architecture` | architecture | 1 | — | — |
+| `documentation` | `kcode docs:export` | documentation | 1 | — | — |
+| `dependencies` | `kcode security` | security | 1, 2, 3 | — | required |
+| `secrets` | `kcode secret:scan` | security | 1 | — | — |
+| `security-scan` | `kcode security:scan` | security | 1 | — | optional |
+
+There are two profiles, `fast` and `standard`; without `--profile` the run uses the one `devkit.php`
+names, or `standard`. A project adds, changes or removes controls per profile in `devkit.php`: see
+[assurance profiles](CONFIGURATION.md#assurance-profiles-unreleased). The controls run in the order
+of the table, and each one runs even when an earlier one failed. No profile and no project setting
+makes `assure` start `security:image` or `security:dast`.
+
+| Status | Meaning | Reason |
+|---|---|---|
+| `passed` | The command ended with exit status 0. | `completed` |
+| `failed` | The command ended with a status it uses for findings. | `findings` |
+| `unavailable` | The control cannot run here. | `tool-not-installed`: a tool of the control is not in the toolchain, or its command ended with status 127. `inputs-not-supplied`: `security-scan` without the declared source and the four `--security` options. |
+| `error` | The command ended with any other status, or left no admissible report. | `unexpected-exit-status`, `report-not-admitted`, `report-not-written` |
+
+The result is `passed` (exit 0) when every control passed or is optional and unavailable, `failed`
+(exit 1) when every control completed and at least one reported findings, and `incomplete` (exit 2)
+when a control ended in an error or a required control is unavailable. Exit 2 is also given for
+invalid arguments, for settings in `devkit.php` that are not accepted, when the toolchain cannot be
+prepared and when a summary cannot be recorded or does not verify. An optional control that runs
+counts like any other. The output of a control is printed below its line only when the control did
+not pass.
+
+`static-analysis` needs both PHPStan and Psalm: when one is not installed the control is
+`unavailable`, while `kcode analyse` on its own skips the missing tool. `security-scan` needs the
+source the run is declared for (`--revision`, `--source-sha256`, `--state`) and the owner documents of
+[`security:scan`](security/SECURITY-SCAN.md) with their SHA-256; `assure` passes them on unchanged.
+With `--docker`, each tool command runs through the container as it does on its own; `architecture`,
+`documentation` and `security-scan` always run on the host, and `security-scan` on Linux only.
+
+`--evidence` writes `assurance.json` and the reports of the controls into an existing directory, and
+`--verify` checks such a directory against a digest and a source obtained apart from it: see the
+[assurance summary](EVIDENCE.md#assurance-summary-unreleased). The
+[adoption guide](ADOPTION.md#unified-assurance-workflow-unreleased) holds the procedure, the required
+and optional tools and the limits.

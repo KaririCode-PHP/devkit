@@ -69,6 +69,8 @@ The project name, first PSR-4 namespace, existing source/test directories, first
 | `docker.ports` | `list<string>` | `[]` | Replace |
 | `docker.services` | `array<string, string\|array>` | `[]` | Replace |
 | `docker.service` | `array<string, mixed>` | `[]` | Maps merge, lists append, scalars replace |
+| `assurance.profile` (unreleased) | `string` | `standard` | Replace — the profile `kcode assure` runs without `--profile` |
+| `assurance.profiles` (unreleased) | `array<string, array<string, bool\|array>>` | `[]` | Per profile and control: `true` adds, `false` removes, an array sets `required` and `arguments` |
 
 ### Environment variables
 
@@ -96,3 +98,50 @@ Use kcode init --lock and commit devkit.lock. Pinning the launcher does not pin 
 ## Independent quality profiles (Unreleased)
 
 The generic profile uses PSR-12, no default analysis exclusions, and Rector CODE_QUALITY without automatic PHP 8.4 migration. The optional `kariricode` profile preserves historical rules. Explicit `quality_profile` and `auto_provision` apply equally to every Composer vendor. Existing KaririCode packages keep legacy defaults until explicitly configured. A committed `devkit.lock` is an adoption marker; it does not select a quality profile. Explicit `auto_provision => false` disables on-demand provisioning even if `.kcode/` exists; explicit `kcode init` remains available. `KCODE_NO_PROVISION=1` overrides all adoption settings. Review generated configs before use; generic defaults changed from previous versions, and consumers can explicitly select the historical profile to preserve them.
+
+## Assurance profiles (unreleased)
+
+[`kcode assure`](CLI.md#unified-assurance-run-unreleased) has two profiles, `fast` and `standard`.
+They are fixed defaults, and the project changes them under `assurance` in `devkit.php`. There is no
+third profile: a stricter or a custom selection is expressed here.
+
+```php
+return [
+    'assurance' => [
+        'profile' => 'standard',
+        'profiles' => [
+            'fast' => [
+                'complexity' => true,
+            ],
+            'standard' => [
+                'tests' => ['arguments' => ['--suite=Unit']],
+                'mutation' => ['required' => false],
+                'secrets' => true,
+                'dependencies' => false,
+                'security-scan' => ['required' => true],
+            ],
+        ],
+    ],
+];
+```
+
+| Entry | Effect |
+|---|---|
+| `'profile' => 'fast'` | The profile of a run without `--profile`. Default: `standard`. |
+| `'<control>' => true` | Adds the control to the profile, as a required one. A control the profile already selects keeps its setting. |
+| `'<control>' => false` | Removes the control from the profile. The plan and the summary name it as removed. |
+| `'<control>' => ['required' => false]` | Makes the control optional: it is shown, and it may be unavailable without changing the result. `true` makes an optional control of the profile required. |
+| `'<control>' => ['arguments' => [...]]` | Appends up to 32 arguments to the command of the control. Each one is a string of 1 to 1024 characters without control characters. |
+
+The controls are the ten of the [CLI reference](CLI.md#unified-assurance-run-unreleased). The example
+gives the `standard` profile `style`, `static-analysis`, `tests` limited to one suite, `secrets` and a
+required `security-scan`, with `mutation` as an optional control and without the dependency audit.
+`kcode assure --plan` prints the effective plan: every control with its command, whether it is
+required, whether the profile or the project set it, and the controls the project removed.
+
+The settings are checked on every run and every `--plan`, for both profiles. An unknown entry, a wrong type or an
+unknown control is refused with exit 2 and a message that names the entry by its position and repeats
+no project text. The thresholds of a control stay where the control reads them today: `phpstan_level`,
+`psalm_level`, the tool configuration files, the complexity baseline and the owner policy of the
+security scan. `mutation` needs Infection in `tools`. No entry selects `security:image` or
+`security:dast`.

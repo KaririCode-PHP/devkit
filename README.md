@@ -60,8 +60,12 @@ and the SBOM. The advanced phase is implemented too: the scan can also read
 Semgrep, the opt-in `kcode security:image` scans one explicitly selected
 container image with a pinned Trivy executable, without a container engine,
 and the opt-in `kcode security:dast` attacks one explicitly authorized
-application on the loopback interface with a pinned ZAP release. The later
-phases remain roadmap items.
+application on the loopback interface with a pinned ZAP release. The research
+phase measured an experimental check built on KaririCode Parser against the
+Psalm and Semgrep results and ended with a no-go decision: the check is not
+part of the product. The last phase is implemented too: `kcode assure` runs the checks a profile
+selects, each of them an existing command, as one decision, and can export a
+versioned summary with the reports of its controls.
 
 [Research and standards](docs/research/SECURITY-LITERATURE-REVIEW.md) ·
 [Security architecture](docs/security/SECURITY-ARCHITECTURE.md) ·
@@ -251,6 +255,7 @@ Set root_configs to true to prefer committed root tool configs. See [Configurati
 |---|---|
 | Provision tools | kcode init |
 | Standard quality checks | kcode quality |
+| Selected controls as one decision (unreleased) | kcode assure --plan / kcode assure |
 | Tests / coverage | kcode test / kcode test --coverage |
 | PHPStan and Psalm | kcode analyse |
 | One tool | kcode run phpstan analyse |
@@ -266,7 +271,7 @@ Set root_configs to true to prefer committed root tool configs. See [Configurati
 | Preview migration | kcode migrate --dry-run |
 | Clean generated reports | kcode clean |
 
-The standard quality pipeline runs style, PHPStan, Psalm and PHPUnit. It does **not** implicitly run mutation testing, complexity, secret scanning, SBOM or certification. Compose those gates explicitly. [Full CLI reference](docs/CLI.md).
+The standard quality pipeline runs style, PHPStan, Psalm and PHPUnit. It does **not** implicitly run mutation testing, complexity, secret scanning, SBOM or certification. Compose those gates explicitly, or select them as controls of the unreleased [`kcode assure`](docs/CLI.md#unified-assurance-run-unreleased). [Full CLI reference](docs/CLI.md).
 
 ## Shared quality and evidence (1.3.0+)
 

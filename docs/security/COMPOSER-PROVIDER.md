@@ -119,6 +119,12 @@ as clean.
 - The executable is checked just before it runs. The check does not authenticate its publisher and does
   not protect against a change between the check and the run. The process is not sandboxed.
 - Composer 2.7 and older are not supported: they have no `audit --abandoned` option.
+- With Composer 2.10 or newer, a lock without packages is an incomplete audit (exit 2) when the
+  `composer.json` beside it states a requirement, for example a library that requires only `php`:
+  Composer then ends with exit 1 and `No installed packages found`. Composer 2.8 and 2.9 report the
+  same project as complete, and a project without any requirement is complete with every supported
+  release. Observed with 2.9.0, 2.10.0 and 2.11.3 on 2026-12-09; the reference lock `empty` does not
+  cover this case.
 
 ## Validation
 

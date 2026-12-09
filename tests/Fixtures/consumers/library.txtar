@@ -1,0 +1,153 @@
+Reference library for tests/assurance-consumer-real.php: a standalone Composer library without
+dependencies, as a project that adopts DevKit. It is stored as one archive so the style fixers,
+autoloaders and scanners of this repository do not read it; the test writes its files into a
+temporary directory. Its lock is not committed, as is usual for a library, and its devkit.php
+removes the dependency audit from the standard profile: it has no package to audit, which Composer
+2.10 or newer reports as a failure (see the limits in docs/ADOPTION.md).
+-- composer.json --
+{
+    "name": "fixture/temperature",
+    "description": "Reference library for the consumer validation of kcode assure.",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "Fixture\\Temperature\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Fixture\\Temperature\\Tests\\": "tests/"
+        }
+    }
+}
+-- devkit.php --
+<?php
+
+declare(strict_types=1);
+
+// This library has no Composer package of its own to audit: its tools are the DevKit toolchain.
+return [
+    'assurance' => [
+        'profiles' => [
+            'standard' => ['dependencies' => false],
+        ],
+    ],
+];
+-- .gitignore --
+/vendor/
+/.kcode/
+/composer.lock
+-- README.md --
+# Temperature
+
+A value object for temperatures in Celsius and Fahrenheit.
+
+```php
+$boiling = Fixture\Temperature\Temperature::fromFahrenheit(212.0);
+echo $boiling->celsius();
+```
+-- LICENSE --
+MIT License
+
+Copyright (c) 2026 KaririCode
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+-- src/Temperature.php --
+<?php
+
+declare(strict_types=1);
+
+namespace Fixture\Temperature;
+
+use InvalidArgumentException;
+
+/**
+ * A temperature, held in degrees Celsius.
+ */
+final readonly class Temperature
+{
+    private const float ABSOLUTE_ZERO = -273.15;
+
+    private function __construct(private float $celsius)
+    {
+    }
+
+    /**
+     * @throws InvalidArgumentException When the value is below absolute zero
+     */
+    public static function fromCelsius(float $degrees): self
+    {
+        if ($degrees < self::ABSOLUTE_ZERO) {
+            throw new InvalidArgumentException('A temperature cannot be below absolute zero.');
+        }
+
+        return new self($degrees);
+    }
+
+    /**
+     * @throws InvalidArgumentException When the value is below absolute zero
+     */
+    public static function fromFahrenheit(float $degrees): self
+    {
+        return self::fromCelsius(($degrees - 32.0) * 5.0 / 9.0);
+    }
+
+    public function celsius(): float
+    {
+        return $this->celsius;
+    }
+
+    public function fahrenheit(): float
+    {
+        return $this->celsius * 9.0 / 5.0 + 32.0;
+    }
+
+    public function isFreezing(): bool
+    {
+        return $this->celsius <= 0.0;
+    }
+}
+-- tests/Unit/TemperatureTest.php --
+<?php
+
+declare(strict_types=1);
+
+namespace Fixture\Temperature\Tests\Unit;
+
+use Fixture\Temperature\Temperature;
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
+
+#[CoversClass(Temperature::class)]
+final class TemperatureTest extends TestCase
+{
+    public function testConvertsBetweenScales(): void
+    {
+        $boiling = Temperature::fromFahrenheit(212.0);
+
+        self::assertEqualsWithDelta(100.0, $boiling->celsius(), 0.0001);
+        self::assertEqualsWithDelta(212.0, $boiling->fahrenheit(), 0.0001);
+    }
+
+    public function testKnowsWhenWaterFreezes(): void
+    {
+        self::assertTrue(Temperature::fromCelsius(-1.0)->isFreezing());
+        self::assertFalse(Temperature::fromCelsius(1.0)->isFreezing());
+    }
+
+    public function testRefusesAValueBelowAbsoluteZero(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        Temperature::fromCelsius(-300.0);
+    }
+}

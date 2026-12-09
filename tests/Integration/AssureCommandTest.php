@@ -1,0 +1,861 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Tests\Integration;
+
+use const JSON_THROW_ON_ERROR;
+use const JSON_UNESCAPED_SLASHES;
+
+use KaririCode\Devkit\Command\AssureCommand;
+use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+
+/**
+ * CLI contract of `kcode assure`. Every control is the real kcode command, started as a child of the
+ * launcher under test; stand-in executables take the place of the tools those commands run.
+ */
+#[CoversClass(AssureCommand::class)]
+final class AssureCommandTest extends KcodeTestCase
+{
+    private const string REVISION = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    private const string SOURCE = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+    private const array TOOLS = ['php-cs-fixer', 'phpstan', 'psalm', 'phpunit', 'infection'];
+    private const string NO_ADVISORY = '{"advisories":[],"abandoned":[]}';
+    private const string ADVISORY = '{"advisories":{"erusev/parsedown":[{"advisoryId":"PKSA-x5pn-v2gj-rt1g","packageName":"erusev/parsedown","title":"title-canary","cve":"CVE-2019-10905","severity":"high"}]},"abandoned":[]}';
+    private const string INCOMPLETE = 'Result: incomplete. Nothing is established about this source.';
+
+    /** Directory of the stand-in tools, their logs, the owner documents and the evidence of a run. */
+    private string $directory;
+
+    private string $evidence;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->directory = \dirname($this->projectRoot) . '/assure';
+        $this->evidence = $this->directory . '/evidence';
+        foreach (['bin', 'log', 'tmp', 'evidence'] as $name) {
+            mkdir($this->directory . '/' . $name, 0o700, true);
+        }
+        // The only directory on the PATH of a run, so a tool that is not installed in the project is found nowhere else.
+        symlink(PHP_BINARY, $this->directory . '/bin/php');
+        foreach (['mkdir', 'chmod', 'touch', 'git'] as $command) {
+            $path = trim((string) shell_exec('command -v ' . $command . ' 2>/dev/null'));
+            if ('' !== $path) {
+                symlink($path, $this->directory . '/bin/' . $command);
+            }
+        }
+        $this->tool('composer');
+    }
+
+    #[Test]
+    public function printsItsUsageWithoutAProjectOrATool(): void
+    {
+        $result = $this->launch(['assure', '--help'], \dirname($this->projectRoot));
+
+        $this->assertSame(0, $result['exitCode'], $result['stderr']);
+        $this->assertSame('', $result['stderr']);
+        $this->assertStringStartsWith('Usage: kcode [--docker|--no-docker] assure [--profile=<fast|standard>] [--plan]', $result['stdout']);
+        $this->assertStringContainsString('Exit codes: 0 every selected control passed;', $result['stdout']);
+        $this->assertSame([], $this->started());
+    }
+
+    #[Test]
+    public function keepsTheEarlierCommandsNextToTheNewOne(): void
+    {
+        $listing = (string) preg_replace('/\x1b\[[0-9;]*m/', '', $this->launch(['--help'])['stdout']);
+
+        foreach (['assure', 'quality', 'cs:fix', 'analyse', 'test', 'security', 'security:scan', 'secret:scan', 'docs:export', 'docs:architecture'] as $command) {
+            $this->assertMatchesRegularExpression(\sprintf('/^  %s +[A-Z]/m', preg_quote($command, '/')), $listing);
+        }
+    }
+
+    #[Test]
+    public function showsThePlanOfAProfileWithoutStartingATool(): void
+    {
+        $standard = $this->launch(['assure', '--plan']);
+
+        $this->assertSame(0, $standard['exitCode'], $standard['stderr']);
+        $this->assertSame(
+            "Assurance plan, profile standard\n\n"
+            . "  CONTROL          CATEGORY       REQUIRED  SET BY   COMMAND\n"
+            . "  style            quality        yes       profile  kcode cs:fix --check\n"
+            . "  static-analysis  quality        yes       profile  kcode analyse\n"
+            . "  tests            quality        yes       profile  kcode test\n"
+            . "  dependencies     security       yes       profile  kcode security\n"
+            . "  security-scan    security       no        profile  kcode security:scan\n",
+            $standard['stdout'],
+        );
+
+        $fast = $this->launch(['assure', '--profile=fast', '--plan']);
+
+        $this->assertSame(0, $fast['exitCode'], $fast['stderr']);
+        $this->assertSame(
+            "Assurance plan, profile fast\n\n"
+            . "  CONTROL          CATEGORY       REQUIRED  SET BY   COMMAND\n"
+            . "  style            quality        yes       profile  kcode cs:fix --check\n"
+            . "  static-analysis  quality        yes       profile  kcode analyse\n",
+            $fast['stdout'],
+        );
+        $this->assertSame([], $this->started());
+        $this->assertSame('', $this->composerCalls());
+        $this->assertDirectoryDoesNotExist($this->projectRoot . '/.kcode');
+    }
+
+    #[Test]
+    public function preparesTheToolchainBeforeTheFirstControl(): void
+    {
+        $result = $this->launch(['assure', '--profile=fast']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringContainsString("Installing the toolchain into .kcode/vendor/ ...\n", $result['stdout']);
+        $this->assertStringContainsString("Assurance run, profile fast\nSource: none declared.\n", $result['stdout']);
+        $this->assertControl($result['stdout'], 'style', 'passed');
+        $this->assertControl($result['stdout'], 'static-analysis', 'passed');
+    }
+
+    #[Test]
+    public function runsEveryControlOfTheProfileAndPasses(): void
+    {
+        $this->install();
+        $result = $this->launch(['assure']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame('', $result['stderr']);
+        $this->assertStringStartsWith("Assurance run, profile standard\nSource: none declared.\n\n", $result['stdout']);
+        foreach (['style', 'static-analysis', 'tests', 'dependencies'] as $control) {
+            $this->assertControl($result['stdout'], $control, 'passed');
+        }
+        // The optional control is shown with the reason it did not run.
+        $this->assertControl($result['stdout'], 'security-scan', 'unavailable', 'needs the declared source and the four --security options; the control is optional');
+        $this->assertStringEndsWith("\nResult: passed. Every selected control passed, or is optional and not available here.\n", $result['stdout']);
+        // What a control that passed printed is not repeated.
+        $this->assertStringNotContainsString('canary', $result['stdout']);
+
+        $this->assertSame(['composer', 'php-cs-fixer', 'phpstan', 'phpunit', 'psalm'], $this->started());
+        $this->assertStringContainsString(' --dry-run', $this->logged('php-cs-fixer'));
+        $this->assertStringStartsWith('analyse ', $this->logged('phpstan'));
+        $this->assertStringStartsWith('audit ', $this->logged('composer'));
+        // Each tool was started once: a control is one command, run one time.
+        foreach ($this->started() as $tool) {
+            $this->assertSame(1, substr_count($this->logged($tool), "\n"), $tool);
+        }
+    }
+
+    #[Test]
+    #[DataProvider('findings')]
+    public function failsWhenAControlReportsFindings(string $tool, int $exitCode, string $control): void
+    {
+        $this->install();
+        $this->tool($tool, $exitCode);
+        $result = $this->launch(['assure']);
+
+        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertControl($result['stdout'], $control, 'failed', \sprintf('the command reported findings (exit status %d)', $exitCode));
+        // The output of the command that did not pass is shown to the caller.
+        $this->assertStringContainsString('output-canary-' . $tool, $result['stdout']);
+        $this->assertStringEndsWith("\nResult: failed. 1 control(s) reported findings.\n", $result['stdout']);
+        // The other controls are run all the same.
+        $this->assertSame(['composer', 'php-cs-fixer', 'phpstan', 'phpunit', 'psalm'], $this->started());
+    }
+
+    /** @return iterable<string, array{string, int, string}> */
+    public static function findings(): iterable
+    {
+        yield 'files that need fixing' => ['php-cs-fixer', 8, 'style'];
+        yield 'files with invalid syntax and files that need fixing' => ['php-cs-fixer', 12, 'style'];
+        yield 'PHPStan errors' => ['phpstan', 1, 'static-analysis'];
+        yield 'Psalm issues' => ['psalm', 2, 'static-analysis'];
+        yield 'failing tests' => ['phpunit', 1, 'tests'];
+        yield 'tests with errors' => ['phpunit', 2, 'tests'];
+        yield 'a vulnerable dependency' => ['composer', 1, 'dependencies'];
+        yield 'a vulnerable and an abandoned dependency' => ['composer', 3, 'dependencies'];
+    }
+
+    #[Test]
+    #[DataProvider('failures')]
+    public function isIncompleteWhenAControlDoesNotComplete(string $tool, int $exitCode, string $control): void
+    {
+        $this->install();
+        $this->tool($tool, $exitCode);
+        $this->tool('phpunit', 'phpunit' === $tool ? $exitCode : 1);
+        $result = $this->launch(['assure']);
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertControl($result['stdout'], $control, 'error', \sprintf('the command did not complete (exit status %d)', $exitCode));
+        $this->assertStringContainsString('output-canary-' . $tool, $result['stdout']);
+        // Findings next to a failure do not turn the result into a plain failed one.
+        $reported = 'phpunit' === $tool ? 0 : 1;
+        $this->assertStringEndsWith(\sprintf("\nResult: incomplete. 1 control(s) did not complete or are required and not available; %d reported findings.\n", $reported), $result['stdout']);
+    }
+
+    /** @return iterable<string, array{string, int, string}> */
+    public static function failures(): iterable
+    {
+        yield 'a style check that cannot read its configuration' => ['php-cs-fixer', 16, 'style'];
+        yield 'an analyser that ends in a fatal error' => ['phpstan', 255, 'static-analysis'];
+        yield 'a test runner that ends in a fatal error' => ['phpunit', 255, 'tests'];
+        yield 'an audit that cannot reach its source' => ['composer', 100, 'dependencies'];
+    }
+
+    #[Test]
+    public function isIncompleteWhenARequiredControlIsNotAvailable(): void
+    {
+        $this->install();
+        $this->remove('psalm');
+        $result = $this->launch(['assure']);
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertControl($result['stdout'], 'static-analysis', 'unavailable', 'a tool of this control is not installed; the control is required');
+        $this->assertStringEndsWith("\nResult: incomplete. 1 control(s) did not complete or are required and not available; 0 reported findings.\n", $result['stdout']);
+        // The control is not run in part: the analyser that is installed was not started.
+        $this->assertSame(['composer', 'php-cs-fixer', 'phpunit'], $this->started());
+
+        // The earlier command still skips the missing analyser and passes; only the unified run requires both.
+        $legacy = $this->launch(['analyse']);
+        $this->assertSame(0, $legacy['exitCode'], $legacy['stdout'] . $legacy['stderr']);
+        $this->assertStringContainsString('psalm not available', $legacy['stdout'] . $legacy['stderr']);
+    }
+
+    #[Test]
+    public function requiresTheInputsOfARequiredSecurityScan(): void
+    {
+        $this->install();
+        $this->project(['profiles' => ['fast' => ['security-scan' => true]]]);
+        $result = $this->launch(['assure', '--profile=fast']);
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertControl($result['stdout'], 'security-scan', 'unavailable', 'needs the declared source and the four --security options; the control is required');
+        $this->assertStringEndsWith("\nResult: incomplete. 1 control(s) did not complete or are required and not available; 0 reported findings.\n", $result['stdout']);
+    }
+
+    #[Test]
+    public function toleratesAnOptionalControlThatIsNotAvailableAndCountsItOnceItRuns(): void
+    {
+        $this->install();
+        $this->project(['profiles' => ['fast' => ['mutation' => ['required' => false]]]]);
+        $this->remove('infection');
+        $missing = $this->launch(['assure', '--profile=fast']);
+
+        $this->assertSame(0, $missing['exitCode'], $missing['stdout'] . $missing['stderr']);
+        $this->assertControl($missing['stdout'], 'mutation', 'unavailable', 'a tool of this control is not installed (exit status 127); the control is optional');
+        $this->assertStringEndsWith("\nResult: passed. Every selected control passed, or is optional and not available here.\n", $missing['stdout']);
+
+        $this->tool('infection', 1);
+        $failing = $this->launch(['assure', '--profile=fast']);
+
+        $this->assertSame(1, $failing['exitCode'], $failing['stdout'] . $failing['stderr']);
+        $this->assertControl($failing['stdout'], 'mutation', 'failed', 'the command reported findings (exit status 1)');
+
+        $this->project(['profiles' => ['fast' => ['mutation' => true]]]);
+        $this->remove('infection');
+        $required = $this->launch(['assure', '--profile=fast']);
+
+        $this->assertSame(2, $required['exitCode'], $required['stdout'] . $required['stderr']);
+        $this->assertControl($required['stdout'], 'mutation', 'unavailable', 'a tool of this control is not installed (exit status 127); the control is required');
+    }
+
+    #[Test]
+    public function appliesTheProfileTheProjectConfigures(): void
+    {
+        $this->install();
+        $this->project(['profile' => 'fast', 'profiles' => ['fast' => [
+            'style' => false,
+            'tests' => ['arguments' => ['--testsuite=Unit']],
+            'mutation' => ['required' => false, 'arguments' => ['--min-msi=80', '--threads=2']],
+        ]]]);
+        $plan = $this->launch(['assure', '--plan']);
+
+        $this->assertSame(0, $plan['exitCode'], $plan['stderr']);
+        $this->assertSame(
+            "Assurance plan, profile fast\n\n"
+            . "  CONTROL          CATEGORY       REQUIRED  SET BY   COMMAND\n"
+            . "  static-analysis  quality        yes       profile  kcode analyse\n"
+            . "  tests            quality        yes       project  kcode test --testsuite=Unit\n"
+            . "  mutation         quality        no        project  kcode run infection --min-msi=80 --threads=2\n"
+            . "\nRemoved by the project configuration: style\n",
+            $plan['stdout'],
+        );
+        $this->assertSame([], $this->started());
+
+        $result = $this->launch(['assure']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringContainsString("Assurance run, profile fast\n", $result['stdout']);
+        $this->assertStringContainsString("\nRemoved by the project configuration: style\n", $result['stdout']);
+        $this->assertSame(['infection', 'phpstan', 'phpunit', 'psalm'], $this->started());
+        $this->assertStringContainsString(' --testsuite=Unit', $this->logged('phpunit'));
+        $this->assertSame("--min-msi=80 --threads=2\n", $this->logged('infection'));
+
+        // The caller may ask for the other profile, which the project left as it is.
+        $standard = $this->launch(['assure', '--profile=standard', '--plan']);
+        $this->assertStringStartsWith("Assurance plan, profile standard\n", $standard['stdout']);
+        $this->assertStringContainsString('  style            quality        yes       profile  kcode cs:fix --check', $standard['stdout']);
+        $this->assertStringNotContainsString('Removed by', $standard['stdout']);
+    }
+
+    #[Test]
+    public function refusesSettingsOfTheProjectItDoesNotAccept(): void
+    {
+        $this->install();
+        $this->project(['profile' => 'strict-canary']);
+        $unknown = $this->launch(['assure']);
+
+        $this->assertSame(2, $unknown['exitCode']);
+        $this->assertStringContainsString('assurance: "profile" is fast or standard, and "profiles" is an array.', $unknown['stderr']);
+        $this->assertStringNotContainsString('canary', $unknown['stdout'] . $unknown['stderr']);
+
+        // Every profile is checked, also the one this run does not select.
+        $this->project(['profiles' => ['standard' => ['tests' => ['required' => 'yes']]]]);
+        foreach ([['assure', '--profile=fast'], ['assure', '--profile=fast', '--plan']] as $arguments) {
+            $other = $this->launch($arguments);
+            $this->assertSame(2, $other['exitCode']);
+            $this->assertStringContainsString('assurance.profiles.standard.tests.required: expected true or false.', $other['stderr']);
+        }
+
+        file_put_contents($this->projectRoot . '/devkit.php', "<?php\n\nreturn 'not a configuration';\n");
+        $invalid = $this->launch(['assure', '--plan']);
+        $this->assertSame(2, $invalid['exitCode']);
+        $this->assertNotSame('', $invalid['stderr']);
+
+        $this->assertSame([], $this->started());
+    }
+
+    #[Test]
+    public function refusesAProfileItDoesNotHave(): void
+    {
+        $result = $this->launch(['assure', '--profile=strict']);
+
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertStringContainsString('Unknown profile: the profiles are fast and standard.', $result['stderr']);
+        $this->assertSame([], $this->started());
+    }
+
+    /** @param list<string> $arguments */
+    #[Test]
+    #[DataProvider('invalidArguments')]
+    public function rejectsArgumentsThatAreNotItsOptionsOnceEach(array $arguments): void
+    {
+        $result = $this->launch(['assure', ...$arguments]);
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringContainsString('Invalid arguments; see kcode assure --help.', $result['stderr']);
+        $this->assertSame('', $result['stdout']);
+        $this->assertSame([], $this->started());
+        $this->assertDirectoryDoesNotExist($this->projectRoot . '/.kcode');
+    }
+
+    /** @return iterable<string, array{list<string>}> */
+    public static function invalidArguments(): iterable
+    {
+        $source = ['--revision=' . self::REVISION, '--source-sha256=' . self::SOURCE, '--state=clean'];
+        $documents = ['--security-config=config.json', '--security-config-sha256=' . self::SOURCE, '--security-policy=policy.json', '--security-policy-sha256=' . self::SOURCE];
+
+        yield 'an option it does not have' => [['--unknown=1']];
+        yield 'a positional argument' => [['fast']];
+        yield 'a flag with a value' => [['--plan=yes']];
+        yield 'an option without a value' => [['--profile']];
+        yield 'an option given twice' => [['--profile=fast', '--profile=fast']];
+        yield 'a profile name that is not a name' => [['--profile=FAST']];
+        yield 'a revision that is not a commit' => [['--revision=main', '--source-sha256=' . self::SOURCE, '--state=clean']];
+        yield 'a state that is not one' => [['--revision=' . self::REVISION, '--source-sha256=' . self::SOURCE, '--state=unknown']];
+        yield 'a declared source in part' => [['--revision=' . self::REVISION, '--state=clean']];
+        yield 'owner documents in part' => [[...$source, '--security-config=config.json', '--security-config-sha256=' . self::SOURCE]];
+        yield 'owner documents without a declared source' => [$documents];
+        yield 'an evidence directory without a declared source' => [['--evidence=out']];
+        yield 'a plan that would also run' => [['--plan', '--evidence=out', ...$source]];
+        yield 'a plan for a declared source' => [['--plan', ...$source]];
+        yield 'a digest without a summary to verify' => [['--sha256=' . self::SOURCE]];
+        yield 'a verification without a digest' => [['--verify=out', ...$source]];
+        yield 'a verification without a declared source' => [['--verify=out', '--sha256=' . self::SOURCE]];
+        yield 'a verification that names a profile' => [['--verify=out', '--sha256=' . self::SOURCE, '--profile=fast', ...$source]];
+        yield 'a verification that would also write' => [['--verify=out', '--sha256=' . self::SOURCE, '--evidence=out', ...$source]];
+        yield 'a digest that is not one' => [['--verify=out', '--sha256=abc', ...$source]];
+    }
+
+    #[Test]
+    public function requiresAComposerProject(): void
+    {
+        $result = $this->launch(['assure'], \dirname($this->projectRoot));
+
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertStringContainsString('No Composer project found: run inside a directory tree that has a valid composer.json.', $result['stderr']);
+        $this->assertSame([], $this->started());
+    }
+
+    #[Test]
+    public function writesTheSummaryAndTheReportsOfTheRunAndVerifiesThem(): void
+    {
+        $this->install();
+        $this->fixture();
+        $this->project(['profiles' => ['standard' => ['architecture' => true, 'documentation' => true, 'style' => false]]]);
+        $this->lock();
+        $documents = $this->scan();
+        // What an earlier run left in the directory is not a result of this one.
+        file_put_contents($this->evidence . '/assurance.json', 'the summary of an earlier run');
+        $result = $this->launch(['assure', '--evidence=' . $this->evidence, ...$this->source(), ...$documents]);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringContainsString("\nSource: revision " . self::REVISION . " (clean), as declared by the caller.\n", $result['stdout']);
+        $this->assertSame(['architecture.json', 'assurance.json', 'knowledge.json', 'security-evidence.json', 'security.sarif'], $this->entries($this->evidence));
+
+        $bytes = (string) file_get_contents($this->evidence . '/assurance.json');
+        $this->assertStringEndsWith("\nSummary SHA-256: " . hash('sha256', $bytes) . "\n", $result['stdout']);
+        $summary = self::decode($bytes);
+        $this->assertSame(['schema_version', 'project', 'context', 'profile', 'policy', 'results', 'tools', 'decision', 'limitations'], array_keys($summary));
+        $this->assertSame(['1.0', ['name' => 'kariricode/demo'], 'standard'], [$summary['schema_version'], $summary['project'], $summary['profile']]);
+        $this->assertSame(['revision' => self::REVISION, 'source_sha256' => self::SOURCE, 'dirty' => false], $summary['context']);
+        $controls = ['static-analysis', 'tests', 'architecture', 'documentation', 'dependencies', 'security-scan'];
+        $this->assertSame($controls, array_column($summary['policy']['controls'], 'id'));
+        $this->assertSame(['profile', 'profile', 'project', 'project', 'profile', 'profile'], array_column($summary['policy']['controls'], 'origin'));
+        $this->assertSame([true, true, true, true, true, false], array_column($summary['policy']['controls'], 'required'));
+        $this->assertSame(['style'], $summary['policy']['disabled']);
+        $this->assertSame($controls, array_column($summary['results'], 'id'));
+        $this->assertSame(['passed'], array_values(array_unique(array_column($summary['results'], 'status'))));
+        $this->assertSame(['outcome' => 'passed', 'reasons' => []], $summary['decision']);
+        $this->assertCount(3, $summary['limitations']);
+
+        $files = [];
+        foreach ($summary['results'] as $control) {
+            foreach ($control['evidence'] as $report) {
+                $path = $this->evidence . '/' . $report['file'];
+                $this->assertSame([hash_file('sha256', $path), filesize($path)], [$report['sha256'], $report['bytes']], $report['file']);
+                $files[$control['id']][] = $report['file'];
+            }
+        }
+        $this->assertSame(['architecture' => ['architecture.json'], 'documentation' => ['knowledge.json'], 'security-scan' => ['security-evidence.json', 'security.sarif']], $files);
+        // The reports are the ones the commands give on their own.
+        $this->assertSame('kariricode/demo', self::decode((string) file_get_contents($this->evidence . '/knowledge.json'))['package']['name']);
+        $this->assertSame(self::REVISION, self::decode((string) file_get_contents($this->evidence . '/security-evidence.json'))['context']['revision']);
+
+        $this->assertSame([Devkit::version(), PHP_VERSION, 'host'], [$summary['tools']['kcode'], $summary['tools']['php'], $summary['tools']['execution']]);
+        $this->assertSame(hash_file('sha256', $this->projectRoot . '/.kcode/composer.lock'), $summary['tools']['toolchain_lock_sha256']);
+        // The tools the toolchain manifest requires, at the versions its lock resolves; nothing they depend on.
+        $this->assertNotSame([], $summary['tools']['packages']);
+        $this->assertSame($this->required(), array_column($summary['tools']['packages'], 'name'));
+        $this->assertSame(['9.9.9'], array_values(array_unique(array_column($summary['tools']['packages'], 'version'))));
+        // Nothing a tool printed is exported.
+        $this->assertStringNotContainsString('canary', $bytes . file_get_contents($this->evidence . '/security-evidence.json') . file_get_contents($this->evidence . '/security.sarif'));
+
+        // A consumer needs the directory, the digest and the source, and no project.
+        $verification = $this->verify($result['stdout'], $documents);
+        $this->assertSame(0, $verification['exitCode'], $verification['stdout'] . $verification['stderr']);
+        $this->assertSame(
+            'Assurance summary for revision ' . self::REVISION . " (clean)\n"
+            . "Verification: verified. The summary and every report it names match their digests and the given source.\n"
+            . "Result: passed, as the summary records it.\n",
+            $verification['stdout'],
+        );
+    }
+
+    #[Test]
+    public function recordsAFailedAndAnIncompleteDecisionAndVerificationRepeatsThem(): void
+    {
+        $this->install();
+        $this->tool('phpunit', 1);
+        $failed = $this->launch(['assure', '--evidence=' . $this->evidence, ...$this->source(['state' => 'dirty'])]);
+
+        $this->assertSame(1, $failed['exitCode'], $failed['stdout'] . $failed['stderr']);
+        $this->assertStringContainsString("\nSource: revision " . self::REVISION . " (with uncommitted changes), as declared by the caller.\n", $failed['stdout']);
+        $summary = self::decode((string) file_get_contents($this->evidence . '/assurance.json'));
+        $this->assertTrue($summary['context']['dirty']);
+        $this->assertSame(['outcome' => 'failed', 'reasons' => ['control_failed:tests']], $summary['decision']);
+        $this->assertSame(['id' => 'tests', 'status' => 'failed', 'reason' => 'findings', 'exit_code' => 1], \array_slice($summary['results'][2], 0, 4));
+        $this->assertSame(['id' => 'security-scan', 'status' => 'unavailable', 'reason' => 'inputs-not-supplied', 'exit_code' => null, 'duration_ms' => 0, 'evidence' => []], $summary['results'][4]);
+        $this->assertStringNotContainsString('canary', (string) file_get_contents($this->evidence . '/assurance.json'));
+
+        $verification = $this->verify($failed['stdout'], [], ['state' => 'dirty']);
+        $this->assertSame(1, $verification['exitCode'], $verification['stdout'] . $verification['stderr']);
+        $this->assertStringContainsString("Verification: verified.", $verification['stdout']);
+        $this->assertStringEndsWith("  control_failed:tests\nResult: failed, as the summary records it.\n", $verification['stdout']);
+
+        $this->remove('php-cs-fixer');
+        $incomplete = $this->launch(['assure', '--evidence=' . $this->evidence, ...$this->source()]);
+
+        $this->assertSame(2, $incomplete['exitCode'], $incomplete['stdout'] . $incomplete['stderr']);
+        $summary = self::decode((string) file_get_contents($this->evidence . '/assurance.json'));
+        $this->assertSame(['outcome' => 'incomplete', 'reasons' => ['required_control_unavailable:style', 'control_failed:tests']], $summary['decision']);
+
+        $verification = $this->verify($incomplete['stdout']);
+        $this->assertSame(2, $verification['exitCode'], $verification['stdout'] . $verification['stderr']);
+        $this->assertStringEndsWith("  required_control_unavailable:style\n  control_failed:tests\nResult: incomplete, as the summary records it.\n", $verification['stdout']);
+        // The summary of the first run is not the one in the directory any more.
+        $this->assertSame(2, $this->verify($failed['stdout'], [], ['state' => 'dirty'])['exitCode']);
+    }
+
+    #[Test]
+    public function countsTheSecurityScanLikeAnyOtherControlOnceItRuns(): void
+    {
+        $this->install();
+        $documents = $this->scan(self::ADVISORY, 1);
+        $failed = $this->launch(['assure', '--evidence=' . $this->evidence, ...$this->source(), ...$documents]);
+
+        $this->assertSame(1, $failed['exitCode'], $failed['stdout'] . $failed['stderr']);
+        $this->assertControl($failed['stdout'], 'security-scan', 'failed', 'the command reported findings (exit status 1)');
+        $this->assertStringContainsString('Result: failed. 1 finding(s) block.', $failed['stdout']);
+        $this->assertStringNotContainsString('canary', $failed['stdout'] . file_get_contents($this->evidence . '/assurance.json'));
+        $verification = $this->verify($failed['stdout'], $documents);
+        $this->assertSame(1, $verification['exitCode'], $verification['stdout'] . $verification['stderr']);
+        $this->assertStringEndsWith("  control_failed:security-scan\nResult: failed, as the summary records it.\n", $verification['stdout']);
+
+        // A scan that did not complete leaves its evidence, and the summary says the control ended in an error.
+        $documents = $this->scan('not a report', 2);
+        $incomplete = $this->launch(['assure', '--evidence=' . $this->evidence, ...$this->source(), ...$documents]);
+
+        $this->assertSame(2, $incomplete['exitCode'], $incomplete['stdout'] . $incomplete['stderr']);
+        $this->assertControl($incomplete['stdout'], 'security-scan', 'error', 'the command did not complete (exit status 2)');
+        $summary = self::decode((string) file_get_contents($this->evidence . '/assurance.json'));
+        $this->assertSame(['outcome' => 'incomplete', 'reasons' => ['control_error:security-scan']], $summary['decision']);
+        $this->assertSame(['security-evidence.json', 'security.sarif'], array_column($summary['results'][4]['evidence'], 'file'));
+        $verification = $this->verify($incomplete['stdout'], $documents);
+        $this->assertSame(2, $verification['exitCode'], $verification['stdout'] . $verification['stderr']);
+        $this->assertStringEndsWith("  control_error:security-scan\nResult: incomplete, as the summary records it.\n", $verification['stdout']);
+
+        // Owner documents the scan does not admit: the control ends in an error and leaves no report.
+        $refused = $this->launch(['assure', '--evidence=' . $this->evidence, ...$this->source(), ...\array_slice($documents, 0, 3), '--security-policy-sha256=' . self::SOURCE]);
+
+        $this->assertSame(2, $refused['exitCode'], $refused['stdout'] . $refused['stderr']);
+        $this->assertControl($refused['stdout'], 'security-scan', 'error', 'the command did not complete (exit status 2)');
+        $this->assertSame(['assurance.json'], $this->entries($this->evidence));
+
+        // Without an evidence directory the scan runs all the same and nothing is written.
+        $documents = $this->scan();
+        $plain = $this->launch(['assure', ...$this->source(), ...$documents]);
+
+        $this->assertSame(0, $plain['exitCode'], $plain['stdout'] . $plain['stderr']);
+        $this->assertControl($plain['stdout'], 'security-scan', 'passed');
+        $this->assertStringNotContainsString('Summary SHA-256', $plain['stdout']);
+    }
+
+    #[Test]
+    public function refusesASummaryOrAReportThatDoesNotVerify(): void
+    {
+        $this->install();
+        $this->fixture();
+        $this->project(['profiles' => ['standard' => ['architecture' => true]]]);
+        $documents = $this->scan();
+        $run = $this->launch(['assure', '--evidence=' . $this->evidence, ...$this->source(), ...$documents]);
+        $this->assertSame(0, $run['exitCode'], $run['stdout'] . $run['stderr']);
+        $this->assertSame(0, $this->verify($run['stdout'], $documents)['exitCode']);
+        $refused = function (string $reason, array $verification): void {
+            $this->assertSame(2, $verification['exitCode'], $verification['stdout'] . $verification['stderr']);
+            $this->assertStringContainsString(\sprintf("\nVerification: not verified (%s). ", $reason), $verification['stdout']);
+            $this->assertStringEndsWith("\n" . self::INCOMPLETE . "\n", $verification['stdout']);
+        };
+
+        $refused('summary-digest-mismatch', $this->verify('Summary SHA-256: ' . self::SOURCE, $documents));
+        $refused('context-mismatch', $this->verify($run['stdout'], $documents, ['revision' => str_repeat('c', 40)]));
+        $refused('context-mismatch', $this->verify($run['stdout'], $documents, ['source-sha256' => str_repeat('c', 64)]));
+        $refused('context-mismatch', $this->verify($run['stdout'], $documents, ['state' => 'dirty']));
+        // Scan evidence is verified with the owner documents, which the consumer supplies.
+        $refused('owner-documents-not-admitted', $this->verify($run['stdout']));
+
+        $other = $this->verify($run['stdout'], [...\array_slice($documents, 0, 3), '--security-policy-sha256=' . self::SOURCE]);
+        $this->assertSame(2, $other['exitCode']);
+        $this->assertStringContainsString('The configuration or the policy was not admitted', $other['stderr']);
+
+        // Evidence produced under another policy than the one the consumer holds.
+        file_put_contents($this->directory . '/other-policy.json', self::policy('critical'));
+        $refused('evidence-not-verified', $this->verify($run['stdout'], [
+            ...\array_slice($documents, 0, 2),
+            '--security-policy=' . $this->directory . '/other-policy.json',
+            '--security-policy-sha256=' . hash_file('sha256', $this->directory . '/other-policy.json'),
+        ]));
+
+        $architecture = $this->evidence . '/architecture.json';
+        $original = (string) file_get_contents($architecture);
+        file_put_contents($architecture, $original . ' ');
+        $refused('evidence-digest-mismatch', $this->verify($run['stdout'], $documents));
+        unlink($architecture);
+        $refused('evidence-missing', $this->verify($run['stdout'], $documents));
+        file_put_contents($architecture, $original);
+        $this->assertSame(0, $this->verify($run['stdout'], $documents)['exitCode']);
+
+        $summary = $this->evidence . '/assurance.json';
+        file_put_contents($summary, str_replace('"outcome": "passed"', '"outcome": "failed"', (string) file_get_contents($summary)));
+        $refused('summary-digest-mismatch', $this->verify($run['stdout'], $documents));
+        // A digest taken from the changed file does not make it a summary of a run.
+        $refused('decision-inconsistent', $this->verify('Summary SHA-256: ' . hash_file('sha256', $summary), $documents));
+        unlink($summary);
+        $refused('summary-missing', $this->verify($run['stdout'], $documents));
+    }
+
+    #[Test]
+    public function recordsNoSummaryWhenAReportIsOfAnotherSourceThanTheDeclaredOne(): void
+    {
+        $executor = new ProcessExecutor($this->projectRoot);
+        if (! $executor->execute('git', ['git', '--version'], false)->success) {
+            $this->markTestSkipped('Git is unavailable.');
+        }
+        $this->fixture();
+        foreach ([
+            ['init'],
+            ['add', 'composer.json', 'README.md', 'LICENSE', 'src/Service.php'],
+            ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-m', 'Fixture'],
+        ] as $arguments) {
+            $command = $executor->execute('git', ['git', ...$arguments], false);
+            $this->assertTrue($command->success, $command->stderr);
+        }
+        $revision = trim($executor->execute('git', ['git', 'rev-parse', 'HEAD'], false)->stdout);
+        $this->install();
+        $this->project(['profiles' => ['fast' => ['documentation' => ['arguments' => ['--provenance']]]]]);
+
+        // The export is bound to the commit Git reports; the caller declares the same one.
+        $bound = $this->launch(['assure', '--profile=fast', '--evidence=' . $this->evidence, ...$this->source(['revision' => $revision])]);
+
+        $this->assertSame(0, $bound['exitCode'], $bound['stdout'] . $bound['stderr']);
+        $this->assertSame($revision, self::decode((string) file_get_contents($this->evidence . '/knowledge.json'))['revision']);
+        $this->assertSame(0, $this->verify($bound['stdout'], [], ['revision' => $revision])['exitCode']);
+
+        // The caller declares another commit than the one the export was measured for.
+        $other = $this->launch(['assure', '--profile=fast', '--evidence=' . $this->evidence, ...$this->source()]);
+
+        $this->assertSame(2, $other['exitCode'], $other['stdout'] . $other['stderr']);
+        $this->assertControl($other['stdout'], 'documentation', 'passed');
+        $this->assertStringContainsString('The reports of this run do not verify (evidence-context-mismatch), so no summary is recorded.', $other['stderr']);
+        $this->assertStringNotContainsString('Summary SHA-256', $other['stdout']);
+        $this->assertFileDoesNotExist($this->evidence . '/assurance.json');
+    }
+
+    #[Test]
+    public function countsACommandThatGivesNoReportAsNotCompleted(): void
+    {
+        $this->install();
+        // With this argument the command prints its usage, which is not its report.
+        $this->project(['profiles' => ['fast' => ['architecture' => ['arguments' => ['--help']]]]]);
+        $result = $this->launch(['assure', '--profile=fast', '--evidence=' . $this->evidence, ...$this->source()]);
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertControl($result['stdout'], 'architecture', 'error', 'the command gave no admissible report');
+        $this->assertSame(['assurance.json'], $this->entries($this->evidence));
+        $summary = self::decode((string) file_get_contents($this->evidence . '/assurance.json'));
+        $this->assertSame(['outcome' => 'incomplete', 'reasons' => ['control_error:architecture']], $summary['decision']);
+        $this->assertSame(['error', 'report-not-admitted', 0, []], [$summary['results'][2]['status'], $summary['results'][2]['reason'], $summary['results'][2]['exit_code'], $summary['results'][2]['evidence']]);
+    }
+
+    #[Test]
+    public function refusesAnEvidenceDirectoryItCannotUseBeforeAnyToolStarts(): void
+    {
+        $this->install();
+        $missing = $this->launch(['assure', '--evidence=' . $this->directory . '/missing', ...$this->source()]);
+
+        $this->assertSame(2, $missing['exitCode']);
+        $this->assertStringContainsString('--evidence must name an existing directory in which this command can replace its own files.', $missing['stderr']);
+
+        // A report name that is taken by something this command cannot replace.
+        mkdir($this->evidence . '/knowledge.json');
+        $taken = $this->launch(['assure', '--evidence=' . $this->evidence, ...$this->source()]);
+
+        $this->assertSame(2, $taken['exitCode']);
+        $this->assertStringContainsString('--evidence must name an existing directory', $taken['stderr']);
+        $this->assertSame([], $this->started());
+    }
+
+    #[Test]
+    public function removesTheReportsOfAnEarlierRunItDoesNotWriteAgain(): void
+    {
+        $this->install();
+        foreach (['knowledge.json', 'security-evidence.json', 'security.sarif', 'architecture.json', 'notes.txt'] as $file) {
+            file_put_contents($this->evidence . '/' . $file, 'left by an earlier run');
+        }
+        $result = $this->launch(['assure', '--profile=fast', '--evidence=' . $this->evidence, ...$this->source()]);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        // A file that is not one of this command is left alone.
+        $this->assertSame(['assurance.json', 'notes.txt'], $this->entries($this->evidence));
+    }
+
+    #[Test]
+    public function runsItsControlsThroughTheContainerExceptTheOnesOfTheHost(): void
+    {
+        $this->install();
+        $this->fixture();
+        $this->project(['profiles' => ['standard' => ['architecture' => true]]]);
+        $this->markContainerRunning();
+        $result = $this->launch(['--docker', 'assure', '--evidence=' . $this->evidence, ...$this->source()]);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $calls = $this->dockerCalls();
+        foreach (['php-cs-fixer fix', 'phpstan analyse', 'psalm', 'phpunit', 'composer audit'] as $command) {
+            $this->assertMatchesRegularExpression(\sprintf('~ exec -T .*%s~', preg_quote($command, '~')), $calls, $command);
+        }
+        // No tool ran on the host, and the control of the host gave its report without the container.
+        $this->assertSame([], $this->started());
+        $this->assertNotNull(json_decode((string) file_get_contents($this->evidence . '/architecture.json'), true));
+        $this->assertSame('docker', self::decode((string) file_get_contents($this->evidence . '/assurance.json'))['tools']['execution']);
+    }
+
+    /**
+     * @param list<string> $arguments
+     * @return array{exitCode: int, stdout: string, stderr: string}
+     */
+    private function launch(array $arguments, ?string $workingDirectory = null): array
+    {
+        return $this->kcode($arguments, $workingDirectory, ['PATH' => $this->directory . '/bin', 'TMPDIR' => $this->directory . '/tmp']);
+    }
+
+    /**
+     * Verifies the evidence directory as a consumer does: outside the project, with the digest a run printed.
+     * @param list<string> $documents
+     * @param array<string, string> $source
+     * @return array{exitCode: int, stdout: string, stderr: string}
+     */
+    private function verify(string $output, array $documents = [], array $source = []): array
+    {
+        $this->assertSame(1, preg_match('/^Summary SHA-256: ([0-9a-f]{64})$/m', $output, $match), $output);
+
+        return $this->launch(['assure', '--verify=' . $this->evidence, '--sha256=' . ($match[1] ?? ''), ...$this->source($source), ...$documents], $this->directory);
+    }
+
+    /**
+     * @param array<string, string> $overrides
+     * @return list<string>
+     */
+    private function source(array $overrides = []): array
+    {
+        $options = array_replace(['revision' => self::REVISION, 'source-sha256' => self::SOURCE, 'state' => 'clean'], $overrides);
+
+        return array_map(static fn (string $name, string $value): string => "--{$name}={$value}", array_keys($options), array_values($options));
+    }
+
+    /** Installs the toolchain as the first tool command does, then puts a stand-in that passes in place of every tool. */
+    private function install(): void
+    {
+        $result = $this->launch(['run', 'infection']);
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        foreach (self::TOOLS as $tool) {
+            $this->tool($tool);
+        }
+    }
+
+    /** A stand-in for a tool: it logs how it was started, prints a line no export may hold, and ends with the given status. */
+    private function tool(string $name, int $exitCode = 0): void
+    {
+        $path = 'composer' === $name ? $this->directory . '/bin/composer' : $this->projectRoot . '/.kcode/vendor/bin/' . $name;
+        file_put_contents($path, \sprintf(
+            "#!/bin/sh\nprintf '%%s\\n' \"\$*\" >> %s\necho output-canary-%s\nexit %d\n",
+            escapeshellarg($this->directory . '/log/' . $name),
+            $name,
+            $exitCode,
+        ));
+        chmod($path, 0o755);
+    }
+
+    private function remove(string $tool): void
+    {
+        unlink($this->projectRoot . '/.kcode/vendor/bin/' . $tool);
+    }
+
+    /** @return list<string> The tools whose stand-in was started, in byte order */
+    private function started(): array
+    {
+        return $this->entries($this->directory . '/log');
+    }
+
+    private function logged(string $tool): string
+    {
+        return (string) file_get_contents($this->directory . '/log/' . $tool);
+    }
+
+    /** @return list<string> */
+    private function entries(string $directory): array
+    {
+        $entries = array_values(array_diff((array) scandir($directory), ['.', '..']));
+        sort($entries, SORT_STRING);
+
+        return array_map(strval(...), $entries);
+    }
+
+    /** @param array<string, mixed> $assurance The `assurance` entry of devkit.php */
+    private function project(array $assurance): void
+    {
+        file_put_contents($this->projectRoot . '/devkit.php', "<?php\n\nreturn " . var_export(['assurance' => $assurance], true) . ";\n");
+    }
+
+    /** A project whose documentation gates pass. */
+    private function fixture(): void
+    {
+        file_put_contents($this->projectRoot . '/README.md', "# Demo\n");
+        file_put_contents($this->projectRoot . '/LICENSE', 'MIT');
+        file_put_contents($this->projectRoot . '/src/Service.php', '<?php /** Service. */ class Service {}');
+    }
+
+    /** @return list<string> The packages the toolchain manifest requires, in byte order */
+    private function required(): array
+    {
+        $manifest = self::decode((string) file_get_contents($this->projectRoot . '/.kcode/composer.json'));
+        $required = array_map(strval(...), array_keys($manifest['require']));
+        sort($required, SORT_STRING);
+
+        return $required;
+    }
+
+    /** A toolchain lock that resolves every required tool, and one package the tools depend on. */
+    private function lock(): void
+    {
+        $packages = array_map(static fn (string $name): array => ['name' => $name, 'version' => '9.9.9'], $this->required());
+        $packages[] = ['name' => 'fixture/transitive', 'version' => '1.0.0'];
+        file_put_contents($this->projectRoot . '/.kcode/composer.lock', json_encode(['packages' => $packages, 'packages-dev' => []], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+    }
+
+    /**
+     * The owner documents of a security scan whose only provider is a stand-in that answers like `composer audit`.
+     * @return list<string> The four options that name them
+     */
+    private function scan(string $stdout = self::NO_ADVISORY, int $exitCode = 0): array
+    {
+        if ('Linux' !== PHP_OS_FAMILY) {
+            $this->markTestSkipped('The pinned provider path supports Linux only.');
+        }
+        file_put_contents($this->projectRoot . '/composer.lock', '{"packages":[],"packages-dev":[]}');
+        $tool = $this->directory . '/composer-audit';
+        file_put_contents($tool, \sprintf("#!/bin/sh\nprintf '%%s' %s\nexit %d\n", escapeshellarg($stdout), $exitCode));
+        chmod($tool, 0o700);
+        $configuration = $this->directory . '/config.json';
+        file_put_contents($configuration, json_encode([
+            'schema_version' => '1.0',
+            'required' => ['composer-audit'],
+            'providers' => [[
+                'id' => 'composer-audit', 'version' => '2.8.12', 'path' => $tool, 'sha256' => (string) hash_file('sha256', $tool),
+                'timeout_ms' => 20_000, 'output_bytes' => 1_048_576,
+            ]],
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+        $policy = $this->directory . '/policy.json';
+        file_put_contents($policy, self::policy('high'));
+
+        return [
+            '--security-config=' . $configuration,
+            '--security-config-sha256=' . hash_file('sha256', $configuration),
+            '--security-policy=' . $policy,
+            '--security-policy-sha256=' . hash_file('sha256', $policy),
+        ];
+    }
+
+    private static function policy(string $threshold): string
+    {
+        return json_encode(['minimum_blocking_severity' => $threshold, 'schema_version' => '1.0'], JSON_THROW_ON_ERROR);
+    }
+
+    private function assertControl(string $output, string $id, string $status, string $note = ''): void
+    {
+        $this->assertMatchesRegularExpression(
+            \sprintf('/^  %s +%s +[0-9]+\.[0-9]{2}s%s$/m', preg_quote($id, '/'), $status, '' === $note ? '' : '  ' . preg_quote($note, '/')),
+            $output,
+        );
+    }
+
+    /** @return array<string, mixed> */
+    private static function decode(string $bytes): array
+    {
+        $decoded = json_decode($bytes, true, 64, JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
+
+        /** @var array<string, mixed> $decoded */
+        return $decoded;
+    }
+}

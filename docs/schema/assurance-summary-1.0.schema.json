@@ -1,0 +1,420 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DevKit assurance summary",
+  "description": "Summary of one kcode assure run, written as assurance.json. It records statuses, exit statuses and digests, never the output of a tool. A report it names lies beside it. kcode assure --verify applies further checks this schema cannot express: the canonical bytes, the decision that follows from the results, and the content of the reports.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "project",
+    "context",
+    "profile",
+    "policy",
+    "results",
+    "tools",
+    "decision",
+    "limitations"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "description": "The name composer.json declares; null when it is not one a report can carry.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,254}$"
+            }
+          ]
+        }
+      }
+    },
+    "context": {
+      "description": "The source the caller declared for the run. The run does not establish it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "source_sha256",
+        "dirty"
+      ],
+      "properties": {
+        "revision": {
+          "type": "string",
+          "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+        },
+        "source_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "dirty": {
+          "type": "boolean"
+        }
+      }
+    },
+    "profile": {
+      "enum": [
+        "fast",
+        "standard"
+      ]
+    },
+    "policy": {
+      "description": "The effective plan: the controls of the profile after the changes of the project, in the order they run.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "controls",
+        "disabled"
+      ],
+      "properties": {
+        "controls": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/control"
+          }
+        },
+        "disabled": {
+          "description": "Controls of the profile the project removed.",
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        }
+      }
+    },
+    "results": {
+      "description": "One result per control of the policy, in the same order.",
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "$ref": "#/$defs/result"
+      }
+    },
+    "tools": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kcode",
+        "php",
+        "execution",
+        "toolchain_lock_sha256",
+        "packages"
+      ],
+      "properties": {
+        "kcode": {
+          "description": "The DevKit version of the launcher that ran the controls.",
+          "type": "string"
+        },
+        "php": {
+          "description": "The PHP version of the launcher process. With docker execution the tool commands ran with the PHP of the container, which is not recorded.",
+          "type": "string"
+        },
+        "execution": {
+          "description": "host: every control ran on the host. docker: the tool commands ran through the DevKit container, while architecture, documentation and security-scan ran on the host.",
+          "enum": [
+            "host",
+            "docker"
+          ]
+        },
+        "toolchain_lock_sha256": {
+          "description": "SHA-256 of .kcode/composer.lock; null when the toolchain has no lock.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sha256"
+            }
+          ]
+        },
+        "packages": {
+          "description": "The tools the toolchain manifest requires, at the versions its lock resolves.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "version"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9_.-]{0,99}/[a-z0-9][a-z0-9_.-]{0,99}$"
+              },
+              "version": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcome",
+        "reasons"
+      ],
+      "properties": {
+        "outcome": {
+          "description": "passed: every control passed, or is optional and unavailable. failed: every control completed and at least one reported findings. incomplete: a control ended in an error, or a required one is unavailable.",
+          "enum": [
+            "passed",
+            "failed",
+            "incomplete"
+          ]
+        },
+        "reasons": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "string",
+            "pattern": "^(?:control_failed|control_error|required_control_unavailable|control_not_run):[a-z-]{1,32}$"
+          }
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "id": {
+      "enum": [
+        "style",
+        "static-analysis",
+        "tests",
+        "mutation",
+        "complexity",
+        "architecture",
+        "documentation",
+        "dependencies",
+        "secrets",
+        "security-scan"
+      ]
+    },
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "category",
+        "command",
+        "required",
+        "origin"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "category": {
+          "enum": [
+            "quality",
+            "complexity",
+            "architecture",
+            "documentation",
+            "security"
+          ]
+        },
+        "command": {
+          "description": "The kcode command of the control, with the arguments of the project.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 34,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "origin": {
+          "description": "profile: as the profile selects it. project: added or changed by devkit.php.",
+          "enum": [
+            "profile",
+            "project"
+          ]
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "status",
+        "reason",
+        "exit_code",
+        "duration_ms",
+        "evidence"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "status": {
+          "enum": [
+            "passed",
+            "failed",
+            "unavailable",
+            "error"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "completed",
+            "findings",
+            "tool-not-installed",
+            "inputs-not-supplied",
+            "unexpected-exit-status",
+            "report-not-admitted",
+            "report-not-written"
+          ]
+        },
+        "exit_code": {
+          "description": "The exit status of the command; null when it was not started.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "evidence": {
+          "description": "The reports the control left beside the summary.",
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "sha256",
+              "bytes"
+            ],
+            "properties": {
+              "file": {
+                "enum": [
+                  "security-evidence.json",
+                  "security.sarif",
+                  "architecture.json",
+                  "knowledge.json"
+                ]
+              },
+              "sha256": {
+                "$ref": "#/$defs/sha256"
+              },
+              "bytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 67108864
+              }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "passed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "const": "completed"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "failed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "const": "findings"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "unavailable"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "tool-not-installed",
+                  "inputs-not-supplied"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "error"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "unexpected-exit-status",
+                  "report-not-admitted",
+                  "report-not-written"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
