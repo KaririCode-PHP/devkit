@@ -113,6 +113,28 @@ jobs:
           php build/kcode.phar init
           echo "✓ PHAR smoke test passed"
 
+      # The unified run on this repository, through the PHAR: the plan of both profiles, the fast profile with
+      # its summary, the check a consumer makes of it, and its refusal for another source.
+      - name: Unified assurance run
+        run: |
+          set -euo pipefail
+          php build/kcode.phar assure --help
+          php build/kcode.phar --no-docker assure --plan
+          php build/kcode.phar --no-docker assure --profile=fast --plan
+          mkdir "$RUNNER_TEMP/assurance"
+          revision="$(git rev-parse HEAD)"
+          source_sha256="$(git archive --format=tar HEAD | sha256sum | cut -d' ' -f1)"
+          php build/kcode.phar --no-docker assure --profile=fast "--evidence=$RUNNER_TEMP/assurance" \
+            "--revision=$revision" "--source-sha256=$source_sha256" --state=clean | tee "$RUNNER_TEMP/assure.log"
+          digest="$(sed -n 's/^Summary SHA-256: //p' "$RUNNER_TEMP/assure.log")"
+          echo "$digest  $RUNNER_TEMP/assurance/assurance.json" | sha256sum --check --strict
+          php build/kcode.phar assure "--verify=$RUNNER_TEMP/assurance" "--sha256=$digest" \
+            "--revision=$revision" "--source-sha256=$source_sha256" --state=clean
+          status=0
+          php build/kcode.phar assure "--verify=$RUNNER_TEMP/assurance" "--sha256=$digest" \
+            "--revision=$revision" "--source-sha256=$source_sha256" --state=dirty || status=$?
+          test "$status" -eq 2
+
       - name: Install pinned security scanners
         env:
           GITLEAKS_VERSION: 8.30.1
@@ -200,6 +222,7 @@ jobs:
           "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py docs/schema/security-evidence-1.0.schema.json "$RUNNER_TEMP"/scan-report/*-evidence.json "$RUNNER_TEMP"/image-report/*-evidence.json "$RUNNER_TEMP"/dast-report/*-evidence.json
           "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py "$RUNNER_TEMP/sarif-schema-2.1.0.json" "$RUNNER_TEMP"/scan-report/*.sarif "$RUNNER_TEMP"/image-report/*.sarif "$RUNNER_TEMP"/dast-report/*.sarif
           "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py docs/schema/active-scan-authorization-1.0.schema.json "$RUNNER_TEMP/dast-report/authorization.json"
+          "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py docs/schema/assurance-summary-1.0.schema.json "$RUNNER_TEMP/assurance/assurance.json"
 
       - name: Supply-chain inventory and release admission real-tool regression
         env:
