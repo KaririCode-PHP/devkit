@@ -57,7 +57,7 @@ See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, eviden
 
 - [Literature and standards](research/SECURITY-LITERATURE-REVIEW.md)
 - [Tool evaluation](research/SECURITY-TOOL-BENCHMARK.md)
-- [PHP benchmark protocol](research/PHP-SECURITY-RESEARCH.md)
+- [PHP benchmark protocol and P4 research record](research/PHP-SECURITY-RESEARCH.md)
 - [Threat model](security/THREAT-MODEL.md)
 - [Architecture](security/SECURITY-ARCHITECTURE.md)
 - [Policy and evidence](security/SECURITY-POLICY.md)

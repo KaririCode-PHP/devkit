@@ -200,3 +200,122 @@ for how many of those the experiment is not `unsupported`.
 A GO would be a recommendation, not an integration: a provider that depends on the Parser needs the
 approval of the maintainer and an analysis contract of the Parser that is no longer experimental. After
 a NO-GO the experiment is removed or kept apart, and this record stays.
+
+### P4.2 — Bounded experiment
+
+The experiment is `tests/Research/ReferenceFlow`, four classes of 1,066 lines together, run by
+`tests/security-research-experiment.php`. It was written after the scope above was committed, and no
+label was changed afterwards.
+
+| Class | Role |
+|---|---|
+| `BodyScope` | Reads the syntax of one body: whether it binds a reference, the first construct outside the model, its sinks and its loops by reference. It accepts listed node classes only, so syntax it does not know is unsupported. |
+| `FlowState` | What is known at one point of the body: each local variable as clean, unknown or request data; the alias relations of the Parser; which variable refers to an element of which array; the elements a running loop has not reached. |
+| `FlowDomain` | The domain given to the solver of the Parser: what each statement and expression of the model does to the state. |
+| `ReferenceFlow` | For each named function and method body of a file: scope, graph, fixed point, and then the verdict of each sink. |
+
+From the Parser it uses `PhpParser` and the syntax tree, tagged `@api`, and `ControlFlowBuilder`,
+`ControlFlowGraph`, `DataFlowSolver`, `Contract\DataFlowDomain`, `Enum\FlowEdgeKind` and
+`LocalAliasRelations`, tagged `@experimental`. No capability was missing, and the Parser was not
+changed. What the Parser does not provide had to be written, and it is most of the code:
+
+- The domain: which values hold request data and what an operator or a function does to them.
+- Expressions. The graph of the Parser is made of statements, and an expression is opaque to it: the
+  order of evaluation, the branches of `?:`, `??`, `&&` and `||`, and an assignment inside an expression
+  are followed by the domain.
+- The elements of an array under a loop by reference. `LocalAliasRelations` relates named variables, so
+  "this variable refers to an element of that array" is kept beside it.
+
+The Parser is given by path and is not a dependency of DevKit:
+
+```bash
+composer require kariricode/parser:4.14.0      # in an empty directory outside the project
+php tests/security-research-experiment.php --parser=<that directory>/vendor/autoload.php
+```
+
+Measured with `kariricode/parser` 4.14.0, `kariricode/contract` 2.12.2 and `kariricode/exception` 2.0.4
+on PHP 8.4.21, 2026-12-09. Every one of the 53 probes got the verdict of its label:
+
+| Verdict | Probes | Of which |
+|---|---|---|
+| `reported` | 12 | 11 vulnerable, 6 of them missed by the baseline; 1 safe, the expected false alarm |
+| `none` | 6 | 6 safe, one of them reported by the baseline |
+| `unsupported` | 12 | 10 vulnerable and 2 safe: 9 by a construct outside the model (a closure in 3, a reference to an array element or a property in 2, a reference in an array, a loop over the value variable of another loop, a variable variable, a `static` variable) and 3 by an unknown value at the sink |
+| `not-applicable` | 23 | 13 vulnerable and 10 safe, without a reference |
+
+Failure is conservative. Checked once with generated files that are not kept: a file with a syntax
+error, a body of 25,000 statements (over the 20,000 vertices of the graph builder), 300 nested loops
+(over its 256 levels) and a loop around 19,000 statements (over the 100,000 steps of the solver) each
+end as `unsupported`, the largest in under two seconds. With the test for a reference switched off in a
+copy, the experiment went through all 4,230 function bodies of the two surveyed trees: 3,849 analysed,
+381 unsupported by a construct, none failed and none exhausted a budget.
+
+### P4.3 — Comparison and decision
+
+Same probes, same machine, 2026-12-09. The baseline is the P4.1 measurement; "with the experiment"
+counts a probe as reported when the baseline or the experiment reports it.
+
+| On the 53 probes | Baseline | Experiment alone | Baseline with the experiment |
+|---|---|---|---|
+| Vulnerable, reported | 16 | 11 | 22 |
+| Vulnerable, missed | 18 | 0 | 12 |
+| Safe, reported | 5 | 1 | 6 |
+| Safe, silent | 14 | 6 | 13 |
+| No verdict | none | 35: 23 not applicable, 12 unsupported | none |
+| Precision | 0.76 | 0.92 | 0.79 |
+| Recall | 0.47 | 1.00 on the 11 vulnerable probes it gives a verdict for; 11 of all 34 | 0.65 |
+| Elapsed time | 4.3 s to 5.5 s in five runs | 0.03 s to 0.04 s in six runs | the sum |
+| Peak memory | 178 MiB to 179 MiB, largest process | 37 MiB to 38 MiB | the larger |
+
+The six additional detections are the six missed probes of the [gap table](#the-gap). The additional
+false alarm is `ForeachReferences::onlyTheFirstElementIsWritten`. The false alarm of the baseline on
+`ForeachReferences::elementsReplacedByReference` remains: the experiment answers `none` there, and
+adding a detector cannot withdraw what another one reports.
+
+Survey of real code, `php tests/security-research-experiment.php --parser=<file> --survey=<directory>`:
+
+| Tree | Files | Function bodies | Bind a reference | Analysed | Unsupported | `echo` or `print` in those bodies | Elapsed | Peak memory |
+|---|---|---|---|---|---|---|---|---|
+| `src/` of DevKit, revision `3c0189d` | 152 | 730 | 1 | 1 | 0 | 0 | 0.34 s | 39 MiB |
+| `src/` of Psalm 6.21.4 | 1,204 | 3,500 | 38 | 14 | 24 | 0 | 3.73 s | 47 MiB |
+
+The 24 unsupported bodies of Psalm: a loop by reference over a property or an array element in 10, a
+closure in 4, array destructuring in 4, a reference to something other than a local variable in 3 and
+an arrow function in 3.
+
+**Decision rule.**
+
+| Criterion | Result |
+|---|---|
+| 1. Conformance | Met: 53 of 53 verdicts as labeled. |
+| 2. Reach | Not met: 14 of 38 bodies in Psalm (37%); 1 of 1 in DevKit. |
+| 3. Cost | Met: faster and smaller than the baseline on the probes, and far inside the limits on both trees. |
+| 4. Maintenance | Met as stated: public symbols only, no change to the Parser, nothing added to `composer.json` or `src/`. The price is 1,066 lines of analysis code for one check, on an interface a minor release of the Parser may change. |
+
+**Decision: NO-GO.** The experiment is not promoted, and no provider is planned from it.
+
+- The Parser is able to carry the analysis: its graph, solver and alias relations were enough for a
+  check that reports all six missed flows of the gap, and its cost is negligible.
+- The check does not reach the code it is aimed at. Criterion 2 fails, and the survey shows why the
+  benefit would be small even if it did not: 39 of 4,230 function bodies bind a reference, and none of
+  them holds an `echo` or a `print`. On these trees the experiment has nothing to report. A flow it
+  adds needs its source, its reference and its sink in one function body.
+- Reaching the bodies it refuses means following properties, array elements and calls. That is the
+  general engine P4 excludes, and widening the model needs the approval of the maintainer.
+- The gap is in how Psalm follows a `foreach` by reference. Psalm follows flows across functions, so a
+  correction there covers what a check inside one function cannot. The probes of `ForeachReferences`
+  are a reproducible case to report to its maintainers; reporting it is left to the maintainer.
+
+What stays: this record, the probes and the baseline script. The experiment is kept apart and not
+removed, so that the decision can be reproduced: no DevKit command, test suite or CI job loads
+`tests/Research/ReferenceFlow`, it is not part of the PHAR, and DevKit declares no dependency for it.
+It is bound to Parser 4.14.0 and is not maintained beyond that.
+
+The decision can be revisited on new evidence: an analysis contract of the Parser that is no longer
+experimental, a consumer whose code has the shape of the probes, or an approved wider model.
+
+**Limits of this research.** The probes are few, synthetic and written by the author of the experiment;
+they were not reviewed independently, which the protocol above asks for. Their labels are confirmed by
+execution, their selection is not. No interval is given for any figure. The surveyed trees are a tool
+and a library: page scripts and templates, where a request value, a reference and an output can meet in
+one function, were not surveyed. Everything was measured on one machine.
