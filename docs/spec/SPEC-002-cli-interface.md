@@ -1,6 +1,6 @@
 # SPEC-002: CLI Command Interface and Execution Pipeline
 
-**Version:** 1.3.1
+**Version:** 1.4.0
 **Status:** Normative
 **Date:** 2025-02-28 (revised 2026-12-09)
 **Author:** Walmir Silva
@@ -16,12 +16,12 @@ kcode <command> [options] [arguments]
 kcode --help | -h | help
 kcode --version | -V
 kcode <command> --docker | --no-docker   (since 1.2.0)
-kcode --untrusted security:doctor        (unreleased)
+kcode --untrusted security:doctor        (since 1.4.0)
 ```
 
 `--docker` / `--no-docker` are global: they are removed from the arguments before dispatch, wherever they appear before a literal `--`. Precedence: flag › `KCODE_DOCKER` (`1|true|yes|on`, `0|false|no|off`) › `devkit.php` → `docker.enabled`.
 
-`--untrusted`, before a literal `--`, or `KCODE_UNTRUSTED=1` selects the untrusted startup mode (unreleased). `bin/kcode` evaluates it before it loads the autoloader, `composer.json` or `devkit.php`: every invocation except exactly `kcode security:doctor` is refused with exit code `2`, including `--help` and `--version`. `security:doctor` prints the trust mode and runs no check; it is answered at startup and is not a registered command. A `KCODE_UNTRUSTED` value other than `0`, `1` or empty is refused with exit code `2`. See the [CLI reference](../CLI.md) for the mode and [ADR-012](../adr/ADR-012-startup-trust-boundary.md) for its limits.
+`--untrusted`, before a literal `--`, or `KCODE_UNTRUSTED=1` selects the untrusted startup mode (since 1.4.0). `bin/kcode` evaluates it before it loads the autoloader, `composer.json` or `devkit.php`: every invocation except exactly `kcode security:doctor` is refused with exit code `2`, including `--help` and `--version`. `security:doctor` prints the trust mode and runs no check; it is answered at startup and is not a registered command. A `KCODE_UNTRUSTED` value other than `0`, `1` or empty is refused with exit code `2`. See the [CLI reference](../CLI.md) for the mode and [ADR-012](../adr/ADR-012-startup-trust-boundary.md) for its limits.
 
 Exit codes: `0` is success. A command that runs one tool returns the exit status of that tool, and `127` when the binary of that tool is not found (§6.2). `analyse` and `format` return the highest status among the tools they ran, and `quality` returns `1` when any tool failed. An unknown command and an uncaught exception return `1` (§4.1, §6.1).
 
@@ -63,7 +63,7 @@ The [shared checks and evidence guide](../EVIDENCE.md) describes their arguments
 
 "Toolchain prepared" refers to §4.4.
 
-On `main` (unreleased), `bin/kcode` also registers `assure`, `security:sca`, `security:scan`, `security:image`, `security:dast`, `security:dependencies`, `security:release` and the `docs:*` commands. `Application` prepares neither the toolchain nor the container for them; `assure` calls `Devkit::prepareToolchain()` itself before it runs its controls. The [CLI reference](../CLI.md) owns their options and exit codes, and [Documentation sources and verification](../DOCUMENTATION.md) describes the `docs:*` commands.
+Since 1.4.0, `bin/kcode` also registers `assure`, `security:sca`, `security:scan`, `security:image`, `security:dast`, `security:dependencies`, `security:release` and the `docs:*` commands. `Application` prepares neither the toolchain nor the container for them; `assure` calls `Devkit::prepareToolchain()` itself before it runs its controls. The [CLI reference](../CLI.md) owns their options and exit codes, and [Documentation sources and verification](../DOCUMENTATION.md) describes the `docs:*` commands.
 
 ### 3.2 Command-specific options
 
@@ -176,7 +176,7 @@ Before a command whose `requiresToolchain()` is `true`, `Application` calls `Dev
 
 `prepareToolchain()` provisions KaririCode components and projects that already have `.kcode/` ([ADR-008](../adr/ADR-008-on-demand-provisioning.md)): regenerate stale configs, start the container in Docker mode, install a missing or stale toolchain, run `composer install` when `vendor/autoload.php` is missing. Regenerating the configs and each installation print one `⚙` line. `KCODE_NO_PROVISION` set to `1`, `true`, `yes` or `on` disables provisioning. When a project is not provisioned and has no `.kcode/`, a hint to run `kcode init` is printed, except in container mode.
 
-On `main` (unreleased) the decision is `ProjectContext::$autoProvision` ([SPEC-001](SPEC-001-project-detection.md) §4.3.11) instead: `auto_provision` in `devkit.php` wins, then the presence of `devkit.php`, `devkit.lock` or `.kcode/`, then the `kariricode/` name prefix. `'auto_provision' => false` therefore disables provisioning even when `.kcode/` exists.
+Since 1.4.0 the decision is `ProjectContext::$autoProvision` ([SPEC-001](SPEC-001-project-detection.md) §4.3.11) instead: `auto_provision` in `devkit.php` wins, then the presence of `devkit.php`, `devkit.lock` or `.kcode/`, then the `kariricode/` name prefix. `'auto_provision' => false` therefore disables provisioning even when `.kcode/` exists.
 
 ### 4.5 Environment variables (since 1.2.0)
 
@@ -187,7 +187,7 @@ On `main` (unreleased) the decision is `ProjectContext::$autoProvision` ([SPEC-0
 | `KCODE_DOCKER_BINARY` | Container CLI (default `docker`; for example `podman`) |
 | `COMPOSER_BINARY` | Composer executable used on the host |
 | `XDEBUG_MODE`, `XDEBUG_CONFIG`, `XDEBUG_SESSION` | Forwarded into the container for each exec |
-| `KCODE_UNTRUSTED` (unreleased) | `1` selects the untrusted startup mode (§2) |
+| `KCODE_UNTRUSTED` (since 1.4.0) | `1` selects the untrusted startup mode (§2) |
 
 ## 5. Output formatting
 

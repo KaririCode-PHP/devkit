@@ -15,9 +15,9 @@
 The [technical index](INDEX.md) lists every document, including the security
 engineering records and the research behind them.
 
-The latest release is 1.3.1. A command or setting marked "(unreleased)" exists
-only on the `main` branch; the [project README](../README.md#status) lists
-what that covers.
+The latest release is 1.4.0. A command or setting marked "(unreleased)" exists
+only on the `main` branch; the [changelog](../CHANGELOG.md#unreleased) lists
+those changes.
 
 Devkit owns the reusable mechanisms, and each project owns its quality policy.
 `kcode` executes the project it runs in: its configuration, its Composer

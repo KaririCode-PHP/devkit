@@ -1,10 +1,10 @@
 # Unified security scan
 
-[Handbook](../README.md) · [Policy and evidence](SECURITY-POLICY.md) · [CLI](../CLI.md#unified-security-scan-unreleased)
+[Handbook](../README.md) · [Policy and evidence](SECURITY-POLICY.md) · [CLI](../CLI.md#unified-security-scan)
 
 `kcode security:scan` runs the security providers an owner configuration names, applies the owner
 policy and reports one result: a readable summary, canonical evidence JSON and SARIF 2.1.0. The
-command is unreleased: it exists only on the `main` branch. It does not replace `kcode security`,
+command exists since 1.4.0. It does not replace `kcode security`,
 `kcode secret:scan`, `kcode sbom` or [`kcode security:sca`](COMPOSER-PROVIDER.md).
 
 Devkit does not download, install or update any of the tools. A scan reports what the tools find on

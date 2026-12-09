@@ -1,6 +1,6 @@
 # SPEC-003: Tool Runner Abstraction and Process Execution
 
-**Version:** 1.3.1
+**Version:** 1.4.0
 **Status:** Normative
 **Date:** 2025-02-28 (revised 2026-12-09)
 **Author:** Walmir Silva

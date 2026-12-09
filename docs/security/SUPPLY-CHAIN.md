@@ -3,9 +3,9 @@
 [Handbook](../README.md) · [Unified security scan](SECURITY-SCAN.md) · [Releases](../RELEASES.md)
 
 This guide covers the dependency inventory (`kcode sbom`), the dependency and license review
-(`kcode security:dependencies`) and the release admission (`kcode security:release`). Release 1.3.1
-has `kcode sbom` without the scopes, the dependency graph and the unresolved requirements described
-below; those, and the two other commands, are unreleased: they exist only on the `main` branch.
+(`kcode security:dependencies`) and the release admission (`kcode security:release`). The two review
+commands, and the scopes, the dependency graph and the unresolved requirements of `kcode sbom`
+described below, exist since 1.4.0.
 [Release artifacts](#release-artifacts) says what a Devkit release carries and how to verify it.
 
 The inventory repeats what the Composer locks say, and the review repeats what the inventory and a
@@ -379,14 +379,14 @@ compares the PHAR and release-note digests the candidate job produced
 ([SPEC-012](../spec/SPEC-012-ci-security-hardening.md)). The checksum verifies bytes against a digest
 the reader already trusts, not who built them.
 
-Releases up to v1.3.1 carry no attestation. From the next release on, the workflow also attests the
+Releases up to v1.3.1 carry no attestation. From 1.4.0 on, the workflow also attests the
 PHAR as a GitHub artifact attestation (SLSA build provenance, signed through Sigstore with the identity
 of the workflow run): a job that holds the signing permissions and runs no project code attests the
 bytes the candidate job built, and the publishing job runs
 `gh attestation verify kcode.phar --repo <repository> --bundle kcode.phar.sigstore.json --source-digest <revision> --signer-workflow <repository>/.github/workflows/release.yml --deny-self-hosted-runners`
 before it creates the release. The bundle is published as the asset `kcode.phar.sigstore.json`. This
-path runs only when a release is published. It has not run yet: CI exercises the same attestation
-action and the release admission on the candidate of every main revision instead.
+path runs only when a release is published; CI exercises the same attestation action and the
+release admission on the candidate of every main revision.
 
 To verify a downloaded release that carries the attestation, with a GitHub CLI that has the
 `attestation` command:

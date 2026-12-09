@@ -10,7 +10,7 @@ This specification states two sets of requirements of KaririCode Devkit: the reg
 
 ## 2. Scope
 
-Covers `tests/security-regression.php`, the step of `.github/workflows/ci.yml` that runs it, the root `SECURITY.md` and `docs/security/VULNERABILITY-RESPONSE.md`. The regression and the foundation it exercises are on `main` and in no release (unreleased).
+Covers `tests/security-regression.php`, the step of `.github/workflows/ci.yml` that runs it, the root `SECURITY.md` and `docs/security/VULNERABILITY-RESPONSE.md`. The regression and the foundation it exercises exist since 1.4.0.
 
 These requirements imply no scanner, no activation of a reporting channel, no release and no signature.
 

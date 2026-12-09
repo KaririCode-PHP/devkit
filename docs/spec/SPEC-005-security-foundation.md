@@ -1,7 +1,7 @@
 # SPEC-005: Security foundation
 
 **Version:** 1.0
-**Status:** Normative (unreleased)
+**Status:** Normative
 **Date:** 2026-12-08
 
 ## 1. Purpose
@@ -10,9 +10,9 @@ This specification states the requirements of the security foundation of KaririC
 
 ## 2. Scope
 
-The foundation consists of the startup refusal mode (§4), the classes in `src/Security/` that SPEC-006 to SPEC-011 and SPEC-014 specify, the hardened diagnostics of the earlier `kcode security` and `kcode secret:scan` commands (F-01 to F-04), the hardening of the repository workflows (SPEC-012) and the regression and disclosure requirements (SPEC-013). All of it is on `main` and in no release (unreleased).
+The foundation consists of the startup refusal mode (§4), the classes in `src/Security/` that SPEC-006 to SPEC-011 and SPEC-014 specify, the hardened diagnostics of the earlier `kcode security` and `kcode secret:scan` commands (F-01 to F-04), the hardening of the repository workflows (SPEC-012) and the regression and disclosure requirements (SPEC-013). All of it exists since 1.4.0.
 
-The foundation contains no scanner. The capabilities built on it are also unreleased, and their own guides describe them:
+The foundation contains no scanner. The capabilities built on it were released in 1.4.0 as well, and their own guides describe them:
 
 - [Unified security scan](../security/SECURITY-SCAN.md) and [Composer security provider](../security/COMPOSER-PROVIDER.md): the scanner adapters, the commands `kcode security:scan` and `kcode security:sca`, and their reports.
 - [Supply-chain assurance](../security/SUPPLY-CHAIN.md): the verification of release provenance with GitHub artifact attestations.

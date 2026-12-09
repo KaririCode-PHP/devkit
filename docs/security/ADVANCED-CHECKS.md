@@ -1,11 +1,11 @@
 # Opt-in advanced checks
 
-[Handbook](../README.md) · [Unified security scan](SECURITY-SCAN.md) · [CLI](../CLI.md#container-image-scan-unreleased)
+[Handbook](../README.md) · [Unified security scan](SECURITY-SCAN.md) · [CLI](../CLI.md#container-image-scan)
 
 This guide covers the checks that are never part of an ordinary run and that only an explicit command
 starts: the container image scan (`kcode security:image`) and the
 [authorized application scan](#authorized-application-scan-kcode-securitydast)
-(`kcode security:dast`). Both commands are unreleased: they exist only on the `main` branch.
+(`kcode security:dast`). Both commands exist since 1.4.0.
 
 ## Container image scan (`kcode security:image`)
 

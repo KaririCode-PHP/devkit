@@ -2,7 +2,7 @@
 
 [Handbook](README.md) · [README standard](README-STANDARD.md) · [CLI](CLI.md)
 
-The `docs:*` commands are unreleased: they exist only on the `main` branch.
+The `docs:*` commands exist since 1.4.0.
 Devkit owns the reusable verification mechanisms; a portal owns rendering,
 aggregation, release resolution and localization. Each component repository
 remains the canonical source of its technical content.

@@ -12,7 +12,7 @@ This specification states the security requirements of the GitHub Actions workfl
 
 Covers `.github/workflows/ci.yml` (`CI`), `.github/workflows/code-quality.yml` (`Code Quality`) and `.github/workflows/release.yml` (`Release`). It concerns the workflows of this repository, not the workflow of a project that uses Devkit.
 
-The requirements describe the workflows on this branch. They changed after release 1.3.1, and the release workflow has not published a release in this form.
+The requirements describe the workflows on `main`. They changed after release 1.3.1, and 1.4.0 is the first release that the release workflow publishes in this form.
 
 ## 3. Requirements
 

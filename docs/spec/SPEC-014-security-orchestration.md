@@ -1,7 +1,7 @@
 # SPEC-014: Security foundation orchestration
 
 **Version:** 1.0
-**Status:** Normative (unreleased)
+**Status:** Normative
 **Date:** 2026-12-08
 
 ## 1. Purpose
@@ -10,7 +10,7 @@ This specification defines how KaririCode Devkit admits the owner documents of a
 
 ## 2. Scope
 
-Covers `TrustedPolicyLoader`, `SecurityProviderAdapter` and `SecurityOrchestrator` in `src/Security/`. They are on `main` and in no release (unreleased).
+Covers `TrustedPolicyLoader`, `SecurityProviderAdapter` and `SecurityOrchestrator` in `src/Security/`. They exist since 1.4.0.
 
 This is an API for a trusted Linux host. It is not a command and not a sandbox. The commands that call the orchestrator are `kcode security:sca`, `security:scan`, `security:image` and `security:dast`; the guides under References describe them.
 
@@ -47,7 +47,7 @@ interface SecurityProviderAdapter
 
 An adapter is code that is trusted independently. It is never loaded from the target of the scan. It names a configured provider, supplies the arguments only, never the executable, and interprets a completed process according to the protocol of its provider. It has to throw on output that is invalid, incomplete or not recognized, and it must not drop findings silently. No generic meaning of a non-zero exit code is assumed.
 
-The adapters of real tools are `ComposerAuditAdapter`, `PsalmTaintAdapter`, `GitleaksAdapter`, `SemgrepAdapter`, `TrivyImageAdapter` and `ZapDastAdapter` (unreleased).
+The adapters of real tools are `ComposerAuditAdapter`, `PsalmTaintAdapter`, `GitleaksAdapter`, `SemgrepAdapter`, `TrivyImageAdapter` and `ZapDastAdapter`.
 
 ## 5. Run
 

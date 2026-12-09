@@ -7,7 +7,7 @@ and the research experiment (P4) in the
 [research record](../research/PHP-SECURITY-RESEARCH.md#p4--semantic-security-research). The acceptance
 of each item, with its revision and CI runs, is in the [roadmap status](SECURITY-ROADMAP.md#status).
 The commands these regressions were written for (`kcode security:sca`, `security:scan`,
-`security:image`, `security:dast` and `assure`) are on `main` only and in no release.
+`security:image`, `security:dast` and `assure`) were released in 1.4.0.
 
 ## P0 — Integration preflights
 
@@ -34,7 +34,7 @@ and Code Quality workflows (PHPUnit, PHPStan, Psalm, style and PHAR among them) 
 revision; no workflow was added, no gate was lowered and no release is implied. P1 integrated the
 actual scanner protocols, the CLI and sanitized reports, with a regression for each provider: the
 sections below record them. Of the two capabilities P0 left to later work, supply-chain verification
-exists as `kcode security:release` (P2.3 and P2.4, unreleased), and isolation is still external: the
+exists as `kcode security:release` (P2.3 and P2.4, released in 1.4.0), and isolation is still external: the
 tools are not sandboxed, and Devkit starts no isolation for an active scan. Repository protection and
 the confirmation of the disclosure channel remain maintainer responsibilities.
 
@@ -339,7 +339,7 @@ php tests/assurance-consumer-real.php [--kcode=build/kcode.phar] [--project=<lib
 python3 tests/json-schema-check.py docs/schema/assurance-summary-1.0.schema.json <assurance.json>...
 ```
 
-The PHPUnit classes cover [`kcode assure`](../CLI.md#unified-assurance-run-unreleased) without a real
+The PHPUnit classes cover [`kcode assure`](../CLI.md#unified-assurance-run) without a real
 tool: `AssurancePlanTest` (29 tests) for the two profiles and the settings of `devkit.php`,
 `AssuranceSummaryTest` (65 tests) for the decision, the summary and its verification, and
 `AssureCommandTest` (53 tests) for the command with stand-in tools: every exit status of every
@@ -444,7 +444,7 @@ the toolchain inside it took 11 min 9 s once, on 2026-12-09.
 - Laravel and other frameworks, macOS and Windows, container CLIs other than Docker, and private
   package repositories.
 - A project with root tool configurations (`root_configs`) or with a committed `devkit.lock`.
-- The CI of a consumer project: the [CI example](../CI.md#unified-assurance-run-in-ci-unreleased) follows
+- The CI of a consumer project: the [CI example](../CI.md#unified-assurance-run-in-ci) follows
   the step the existing PHAR job of this repository runs on itself, which is the `fast` profile with
   `--evidence`, the verification of that summary and its validation against the schema.
 - `mutation`: no reference project installs Infection, so the control was validated only as

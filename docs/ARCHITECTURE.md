@@ -17,23 +17,23 @@ flowchart TD
     E --> H["Host"]
     E --> X["ContainerRuntime"]
     A --> Q["Shared quality / evidence"]
-    A --> P["Security and documentation commands (unreleased)"]
+    A --> P["Security and documentation commands"]
 ```
 
 | Layer | Responsibility |
 |---|---|
 | `bin/kcode` | Composition root: wires the commands, generators, runners and execution mode |
 | `src/Command` | Parse options and render results |
-| `src/Core` | Project discovery, configuration, provisioning and orchestration, and the documentation and assurance logic (unreleased) |
+| `src/Core` | Project discovery, configuration, provisioning and orchestration, and the documentation and assurance logic |
 | `src/Contract` | Generator and runner abstractions |
 | `src/Configuration` | Render the tool configs, the toolchain manifest and the Docker files |
 | `src/Runner` | Resolve a tool's executable, select its config and build its arguments |
-| `src/Security` (unreleased) | Bounded execution, pinned provider adapters, policy, findings, evidence and release admission |
+| `src/Security` | Bounded execution, pinned provider adapters, policy, findings, evidence and release admission |
 | `src/ValueObject` | Immutable settings and results |
 | `src/Exception` | The exceptions `kcode` raises |
 | `resources/quality` | The PHP scripts of `complexity`, `secret:scan`, `sbom` and `coverage:evidence` |
 | `resources/evidence` | The Python scripts of `kcode evidence` |
-| `resources/security` (unreleased) | The Semgrep rules of the security scan |
+| `resources/security` | The Semgrep rules of the security scan |
 
 `src/Core` orchestrates through the contracts, and the entry point wires the
 concrete implementations. The PHAR holds the source and an inline autoloader,
@@ -74,10 +74,10 @@ missing or stale. `.kcode/.provision.lock` serializes concurrent preparations,
 and a change to a relevant input invalidates the generated state.
 
 The toolchain is installed automatically only in an adopted project: one with
-`devkit.php` or `.kcode/`, or a `kariricode/*` package. On `main`
-(unreleased), a committed `devkit.lock` also counts and `auto_provision`
-decides explicitly. `KCODE_NO_PROVISION` turns automatic installation off in
-both. See [Configuration](CONFIGURATION.md#quality-profiles-unreleased),
+`devkit.php`, `devkit.lock` or `.kcode/`, or a `kariricode/*` package, unless
+an explicit `auto_provision` in `devkit.php` decides otherwise. `devkit.lock`
+and `auto_provision` count since 1.4.0. `KCODE_NO_PROVISION` turns automatic
+installation off. See [Configuration](CONFIGURATION.md#quality-profiles),
 [ADR-008](adr/ADR-008-on-demand-provisioning.md) and
 [ADR-010](adr/ADR-010-consumer-independence.md).
 

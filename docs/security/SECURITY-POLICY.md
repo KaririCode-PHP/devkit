@@ -2,7 +2,7 @@
 
 [Handbook](../README.md) · [Security architecture](SECURITY-ARCHITECTURE.md) · [Unified security scan](SECURITY-SCAN.md)
 
-This document states the rules the security commands (unreleased) apply to
+This document states the rules the security commands apply to
 the owner configuration, to findings, to policy decisions and to evidence. The
 specifications and JSON Schemas it links hold the exact contracts.
 
