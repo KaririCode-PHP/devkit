@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
+use const JSON_PRETTY_PRINT;
+use const JSON_THROW_ON_ERROR;
+use const JSON_UNESCAPED_SLASHES;
+use const JSON_UNESCAPED_UNICODE;
+
 use KaririCode\Devkit\Core\Devkit;
 
 use const PHP_EOL;
@@ -22,6 +27,14 @@ use Throwable;
  */
 final class Application
 {
+    /** The global options, as `kcode --help --json` lists them. */
+    private const array OPTIONS = [
+        ['name' => '--help', 'alias' => '-h', 'description' => 'Show the help; with --json, this command list as JSON'],
+        ['name' => '--version', 'alias' => '-V', 'description' => 'Show the version'],
+        ['name' => '--docker', 'alias' => null, 'description' => 'Run tools inside the PHP container (KCODE_DOCKER=1)'],
+        ['name' => '--no-docker', 'alias' => null, 'description' => 'Run tools on the host even when devkit.php enables Docker'],
+    ];
+
     /** @var array<string, AbstractCommand> */
     private array $commands = [];
 
@@ -42,7 +55,7 @@ final class Application
         array_shift($argv);
 
         if ([] === $argv || $this->isHelp($argv)) {
-            $this->printUsage();
+            $this->printHelp($argv);
 
             return 0;
         }
@@ -64,11 +77,7 @@ final class Application
         }
 
         try {
-            $preparationExitCode = match (true) {
-                $command->requiresToolchain() => $this->devkit->prepareToolchain($this->progress(...)),
-                $command->requiresContainer() => $this->devkit->prepareContainer(),
-                default => 0,
-            };
+            $preparationExitCode = $this->prepare($command, $argv);
 
             if (0 !== $preparationExitCode) {
                 fwrite(STDERR, "\033[31m✗\033[0m Toolchain preparation failed (exit {$preparationExitCode})." . PHP_EOL);
@@ -86,10 +95,37 @@ final class Application
 
     // ── Internals ─────────────────────────────────────────────────
 
+    /**
+     * Prepare what the command needs: the toolchain, or only the container.
+     *
+     * @param list<string> $argv The arguments of the command
+     */
+    private function prepare(AbstractCommand $command, array $argv): int
+    {
+        $json = $command->supportsJson() && \in_array('--json', $argv, true);
+
+        if ($json) {
+            // Standard output carries the JSON document only: provisioning writes to standard error.
+            $this->devkit->useExecutor($this->devkit->executor()->withAttachedOutputOnStderr());
+        }
+
+        return match (true) {
+            $command->requiresToolchain() => $this->devkit->prepareToolchain($json ? $this->progressOnStderr(...) : $this->progress(...)),
+            $command->requiresContainer() => $this->devkit->prepareContainer(),
+            default => 0,
+        };
+    }
+
     /** Report a provisioning step (e.g. "Installing the toolchain ..."). */
     private function progress(string $message): void
     {
         fwrite(STDOUT, "\033[36m⚙\033[0m {$message}" . PHP_EOL);
+    }
+
+    /** Report a provisioning step when standard output is reserved for a JSON document. */
+    private function progressOnStderr(string $message): void
+    {
+        fwrite(STDERR, "⚙ {$message}" . PHP_EOL);
     }
 
     /** @param list<string> $argv */
@@ -110,6 +146,44 @@ final class Application
             "\033[1mKaririCode Devkit\033[0m %s" . PHP_EOL,
             Devkit::version(),
         ));
+    }
+
+    /** @param list<string> $argv */
+    private function printHelp(array $argv): void
+    {
+        if (\in_array('--json', $argv, true)) {
+            $this->printCatalog();
+
+            return;
+        }
+
+        $this->printUsage();
+    }
+
+    /**
+     * The command list as one JSON document, for tools and agents that read it instead of the help text.
+     */
+    private function printCatalog(): void
+    {
+        $commands = [];
+
+        foreach ($this->commands as $name => $command) {
+            $commands[] = [
+                'name' => $name,
+                'description' => $command->description(),
+                'toolchain' => $command->requiresToolchain(),
+                'container' => $command->requiresContainer(),
+                'json' => $command->supportsJson(),
+            ];
+        }
+
+        fwrite(STDOUT, json_encode([
+            'schema_version' => '1.0',
+            'name' => 'kcode',
+            'version' => Devkit::version(),
+            'options' => self::OPTIONS,
+            'commands' => $commands,
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) . PHP_EOL);
     }
 
     private function printUsage(): void

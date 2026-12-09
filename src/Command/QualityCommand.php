@@ -34,8 +34,21 @@ final class QualityCommand extends AbstractCommand
     }
 
     #[Override]
+    public function supportsJson(): bool
+    {
+        return true;
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
+        if ($this->hasFlag($arguments, '--json')) {
+            $report = $devkit->quality();
+            $skipped = array_values(array_filter(Devkit::QUALITY_TOOLS, static fn (string $tool): bool => ! $devkit->isToolAvailable($tool)));
+
+            return $this->printToolReport($this->name(), $report->passed ? 0 : 1, $report->results, $skipped);
+        }
+
         $this->banner('KaririCode Devkit — Quality Pipeline');
 
         $report = $devkit->quality();

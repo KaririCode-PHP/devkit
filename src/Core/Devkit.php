@@ -35,6 +35,9 @@ use SplFileInfo;
  */
 final class Devkit
 {
+    /** The tools of `kcode quality`, in the order they run. */
+    public const array QUALITY_TOOLS = ['cs-fixer', 'phpstan', 'psalm', 'phpunit'];
+
     private const string VERSION = '1.4.0';
 
     private const string NO_PROVISION_VARIABLE = 'KCODE_NO_PROVISION';
@@ -369,9 +372,7 @@ final class Devkit
      */
     public function quality(array $onlyTools = []): QualityReport
     {
-        $pipeline = [] !== $onlyTools
-            ? $onlyTools
-            : ['cs-fixer', 'phpstan', 'psalm', 'phpunit'];
+        $pipeline = [] !== $onlyTools ? $onlyTools : self::QUALITY_TOOLS;
 
         $results = [];
 

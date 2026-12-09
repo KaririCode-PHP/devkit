@@ -35,9 +35,19 @@ final class TestCommand extends AbstractCommand
     }
 
     #[Override]
+    public function supportsJson(): bool
+    {
+        return true;
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        $this->banner('KaririCode Devkit — Test');
+        $json = $this->hasFlag($arguments, '--json');
+
+        if (! $json) {
+            $this->banner('KaririCode Devkit — Test');
+        }
 
         $extraArgs = [];
 
@@ -52,7 +62,7 @@ final class TestCommand extends AbstractCommand
             $extraArgs[] = $suite;
         }
 
-        $passthrough = $this->passthrough($arguments, ['--coverage']);
+        $passthrough = $this->passthrough($arguments, ['--coverage', '--json']);
 
         // Strip consumed --suite=X option (prefix match, not exact)
         $passthrough = array_values(array_filter(
@@ -63,6 +73,10 @@ final class TestCommand extends AbstractCommand
         $allArgs = [...$extraArgs, ...$passthrough];
 
         $result = $devkit->run('phpunit', $allArgs);
+
+        if ($json) {
+            return $this->printToolReport($this->name(), $result->exitCode, [$result]);
+        }
 
         $this->line($result->output());
         $this->line();

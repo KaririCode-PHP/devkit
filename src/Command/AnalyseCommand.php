@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\ValueObject\ToolResult;
 use Override;
 
 /**
@@ -14,6 +15,9 @@ use Override;
  */
 final class AnalyseCommand extends AbstractCommand
 {
+    /** The analysers, in the order they run. */
+    private const array TOOLS = ['phpstan', 'psalm'];
+
     #[Override]
     public function name(): string
     {
@@ -33,13 +37,23 @@ final class AnalyseCommand extends AbstractCommand
     }
 
     #[Override]
+    public function supportsJson(): bool
+    {
+        return true;
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
+        if ($this->hasFlag($arguments, '--json')) {
+            return $this->analyseToJson($devkit, $this->passthrough($arguments, ['--json']));
+        }
+
         $this->banner('KaririCode Devkit — Analyse');
 
         $exitCode = 0;
 
-        foreach (['phpstan', 'psalm'] as $tool) {
+        foreach (self::TOOLS as $tool) {
             if (! $devkit->isToolAvailable($tool)) {
                 $this->warning("{$tool} not available — skipping");
 
@@ -61,5 +75,28 @@ final class AnalyseCommand extends AbstractCommand
         }
 
         return $exitCode;
+    }
+
+    /**
+     * Run every installed analyser and print one JSON report; the exit code is the highest of the analysers.
+     *
+     * @param list<string> $arguments Forwarded to both analysers
+     */
+    private function analyseToJson(Devkit $devkit, array $arguments): int
+    {
+        $results = [];
+        $skipped = [];
+
+        foreach (self::TOOLS as $tool) {
+            if ($devkit->isToolAvailable($tool)) {
+                $results[] = $devkit->run($tool, $arguments);
+            } else {
+                $skipped[] = $tool;
+            }
+        }
+
+        $exitCode = array_reduce($results, static fn (int $highest, ToolResult $result): int => max($highest, $result->exitCode), 0);
+
+        return $this->printToolReport($this->name(), $exitCode, $results, $skipped);
     }
 }

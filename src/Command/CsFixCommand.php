@@ -33,17 +33,30 @@ final class CsFixCommand extends AbstractCommand
     }
 
     #[Override]
+    public function supportsJson(): bool
+    {
+        return true;
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
         $dryRun = $this->hasFlag($arguments, '--check', '--dry-run');
+        $json = $this->hasFlag($arguments, '--json');
         $mode = $dryRun ? 'checking' : 'fixing';
 
-        $this->banner("KaririCode Devkit — CS {$mode}");
+        if (! $json) {
+            $this->banner("KaririCode Devkit — CS {$mode}");
+        }
 
         $extraArgs = $dryRun ? ['--dry-run'] : [];
-        $passthrough = $this->passthrough($arguments, ['--check', '--dry-run']);
+        $passthrough = $this->passthrough($arguments, ['--check', '--dry-run', '--json']);
 
         $result = $devkit->run('cs-fixer', [...$extraArgs, ...$passthrough]);
+
+        if ($json) {
+            return $this->printToolReport($this->name(), $result->exitCode, [$result]);
+        }
 
         $this->line($result->output());
         $this->line();
