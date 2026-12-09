@@ -5,7 +5,7 @@
 [![PHP](https://img.shields.io/badge/PHP-%3E%3D8.4-777BB4)](composer.json)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-Provisions PHPUnit, PHPStan, Psalm, PHP-CS-Fixer and Rector into each project's `.kcode/` and runs them through one CLI.
+Provisions PHPUnit, PHPStan, Psalm, PHP-CS-Fixer and Rector into each project's .kcode/ and runs them through one CLI.
 
 `kcode` installs the tools with Composer, generates their configuration and
 runs them on the host or in a generated PHP container, so a project needs no QA
@@ -17,7 +17,6 @@ Composer project and requires no KaririCode Framework package.
 
 - [Status](#status)
 - [Overview](#overview)
-  - [Engineering assurance vision](#engineering-assurance-vision)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)

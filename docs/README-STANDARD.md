@@ -9,7 +9,7 @@ top, tables for reference material), with the adaptations listed at the end.
 
 ## Layout
 
-```
+```text
 # KaririCode <Name>                 title
 <badges>                            one per line
 <tagline>                           one sentence, at most 120 characters
