@@ -1,6 +1,6 @@
 # Security engineering literature and standards
 
-Status: initial research synthesis (2026-12-08); not a systematic review or a compliance claim. Baseline: 58558ac2cb517f145892a4e4c85388c4554c2089.
+Status: initial research synthesis (2026-12-08), written before the security roadmap of KaririCode Devkit was implemented; not a systematic review or a compliance claim. Baseline: 58558ac2cb517f145892a4e4c85388c4554c2089. What was implemented afterwards is in the [roadmap status](../security/SECURITY-ROADMAP.md#status); none of it is in a release.
 
 ## Research question
 
@@ -23,9 +23,11 @@ How can a framework-independent PHP CLI provide reproducible, policy-driven assu
 
 ## Research literature
 
-- *Benchmarking Static Analysis for PHP Applications Security*. Entropy 2025, 27(9), 926. [DOI 10.3390/e27090926](https://doi.org/10.3390/e27090926); [open text](https://pmc.ncbi.nlm.nih.gov/articles/PMC12468223/); [PSAbench corpus](https://github.com/xjzzzxx/PSAbench). The entropy-aware evaluation addresses uncertainty in PHP SAST evaluation; use the published benchmark as a candidate after license and reproducibility review.
+- *Benchmarking Static Analysis for PHP Applications Security*. Entropy 2025, 27(9), 926. [DOI 10.3390/e27090926](https://doi.org/10.3390/e27090926); [open text](https://pmc.ncbi.nlm.nih.gov/articles/PMC12468223/); [PSAbench corpus](https://github.com/xjzzzxx/PSAbench). The entropy-aware evaluation addresses uncertainty in PHP SAST evaluation. The published benchmark was named as a candidate, to be used after a license and reproducibility review; the repository records no such review and no run of it. The measurements that exist use the corpus and the probes of this repository: see [observed detection](../security/SECURITY-REGRESSION.md#observed-detection) and the [P4 record](PHP-SECURITY-RESEARCH.md#p4--semantic-security-research).
 - [OWASP Benchmark](https://owasp.org/www-project-benchmark/) provides a labeled positive/negative methodology; Java/Python results cannot be assumed to transfer to PHP.
 
 ## Method and limitations
 
-Use primary specifications and upstream manuals; record edition, revision, license and retrieval date in each provider experiment. No tool ranking or empirical measurements were performed for this initial synthesis. No universal detection guarantee follows from benchmark results. Current specifications and licenses must be rechecked at implementation. See [provider evaluation](SECURITY-TOOL-BENCHMARK.md) and [benchmark protocol](PHP-SECURITY-RESEARCH.md).
+Use primary specifications and upstream manuals; record edition, revision, license and retrieval date in each provider experiment. No tool ranking or empirical measurements were performed for this initial synthesis. No universal detection guarantee follows from benchmark results.
+
+The synthesis asked for the specifications and licenses to be rechecked at implementation. What the repository records of that: the SBOM follows CycloneDX 1.5 and the scans export SARIF 2.1.0, both validated in CI against the official schema files, which are fetched at a fixed revision and checked by SHA-256; the release admission expects the SLSA provenance v1 predicate; and a license is stated for Trivy and ZAP only. See [Supply-chain assurance](../security/SUPPLY-CHAIN.md), [Security regression and acceptance](../security/SECURITY-REGRESSION.md) and [Opt-in advanced checks](../security/ADVANCED-CHECKS.md) for those records, the [provider evaluation](SECURITY-TOOL-BENCHMARK.md) for what became of each candidate tool, and the [research record](PHP-SECURITY-RESEARCH.md) for the benchmark protocol and the measurements made on the research probes.

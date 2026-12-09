@@ -1,6 +1,6 @@
 # ADR-004: Three-Tier Binary Resolution Strategy
 
-**Status:** Accepted
+**Status:** Accepted — amended in 1.1.2 and 1.2.0: Tier 1 is `.kcode/vendor/bin/`, never the PHAR (see the amendments)
 **Date:** 2025-02-28
 **Deciders:** Walmir Silva
 **Context:** KaririCode Framework Devkit v1.0.0

@@ -1,49 +1,75 @@
 # Security architecture
 
-Status: proposed architecture; only the existing controls and explicitly listed foundation changes are implemented.
+[Handbook](../README.md) · [Threat model](THREAT-MODEL.md) · [Policy and evidence](SECURITY-POLICY.md)
+
+The security commands described here are unreleased: they exist only on the
+`main` branch. Release 1.3.1 has `kcode security` (Composer audit),
+`kcode secret:scan` and `kcode sbom`.
 
 ```mermaid
 flowchart TD
-    CLI["CLI / existing commands"] --> O["Assurance orchestrator"]
-    O --> T["Trust context and execution plan"]
-    T --> P["Provider adapters"]
+    CLI["security:sca / scan / image / dast"] --> O["SecurityOrchestrator"]
+    O --> A["Pinned provider admission"]
+    A --> B["Bounded execution"]
+    B --> P["Provider adapters"]
     P --> N["Normalized findings + execution outcomes"]
     N --> G["Policy evaluation"]
-    N --> E["Evidence and provenance"]
+    N --> E["Canonical evidence"]
     G --> E
-    E --> X["JSON / SARIF / CycloneDX / knowledge projection"]
+    E --> X["Summary / evidence JSON / SARIF"]
+    E --> R["security:dependencies / security:release"]
 ```
 
-Keep the zero-dependency PHP core and existing ToolRunner / ProcessExecutor boundaries. External tools are optional, version-pinned adapters; no mandatory SaaS, Docker, Kubernetes, portal or parser dependency. Separate tool execution from findings, policy decisions and evidence. Preserve original provider metadata and report unsupported features. Consumer owns policy; DevKit owns reusable mechanisms. Never elevate a diagnostic into a certification.
+The core stays zero-dependency PHP, and the existing `ToolRunner` and
+`ProcessExecutor` boundaries are unchanged. External tools are optional and
+pinned; there is no mandatory SaaS, Docker, Kubernetes, portal or Parser
+dependency. Tool execution, findings, policy decisions and evidence are kept
+apart. Provider metadata is preserved and an unsupported feature is reported,
+not hidden. The project owns its policy and Devkit owns the reusable
+mechanisms; a diagnostic is never presented as a certification.
 
-Trust context must be established before config execution or provisioning. Untrusted mode may inspect declarative data only; active tools requiring project execution must be refused or explicitly isolated. The explicit startup refusal mode is an initial implementation candidate: it runs before autoload and admits only an informational doctor. Legacy execution remains trusted; declarative inspection and isolated active scans are not yet implemented. See [ADR-012](../adr/ADR-012-startup-trust-boundary.md). Generic adoption under ADR-010 is preserved.
+## Trust boundary
 
-Public compatibility: legacy kcode security remains Composer audit, secret:scan and sbom remain available. Proposed namespaced commands are staged; no silent expansion of legacy behavior. See [ADR-011](../adr/ADR-011-security-architecture.md) and [SPEC-005](../spec/SPEC-005-security-foundation.md).
+`kcode` runs on a trusted host and, by default, loads the project's Composer
+autoloader and `devkit.php`. The
+[startup trust mode](../CLI.md#startup-trust-mode-unreleased) refuses that
+before the autoloader loads and admits only `security:doctor`, which runs no
+check: an untrusted checkout cannot be scanned. The security commands read the
+owner's documents (configuration, policy, authorization) from paths given on
+the command line and admit each of them by its SHA-256; they never take them
+from the checkout's PHP. See
+[ADR-012](../adr/ADR-012-startup-trust-boundary.md).
 
-## Bounded execution candidate
+## Components
 
-A separate Linux-host Security/BoundedExecutor primitive is introduced for future providers, preserving the existing ProcessExecutor. It controls child environment, deadline and captured output, not total process resources or trust. No existing CLI command is routed to it yet. See [ADR-013](../adr/ADR-013-bounded-provider-execution.md).
+| Component | Role |
+|---|---|
+| `BoundedExecutor` | Runs a provider as a direct child process on a Linux host, with a controlled environment, a deadline, cancellation and bounded captured output. It does not limit the total resources of the process tree and is not a sandbox ([ADR-013](../adr/ADR-013-bounded-provider-execution.md)). |
+| `PinnedProviderExecutor` | Admits an executable by path and SHA-256 before `BoundedExecutor` runs it: an integrity check of a protected installation, not publisher authentication, and the check and the execution are not atomic ([ADR-014](../adr/ADR-014-pinned-provider-admission.md)). |
+| `SecurityConfiguration` | Parses the owner configuration into provider declarations; it never loads checkout PHP, discovers files or runs tools ([ADR-015](../adr/ADR-015-declarative-security-configuration.md)). |
+| `SecurityFinding`, `FindingSet` | Normalized findings, with the provider's metadata and classification apart from operational results and policy decisions; only identical canonical records are merged ([ADR-016](../adr/ADR-016-normalized-security-findings.md)). |
+| `TrustedPolicyLoader`, `SecurityPolicyEngine` | Load the owner policy admitted by digest and decide: completeness, declared pins and scopes, and the severity threshold ([ADR-017](../adr/ADR-017-fail-closed-security-policy.md)). |
+| `SecurityEvidence` | Canonical evidence that binds the reports and the recomputed decision to the declared source and run context and to the owner documents; independent verification requires the expected digest and context ([ADR-018](../adr/ADR-018-security-evidence-integrity.md)). |
+| `SecurityReport` | The readable summary and the SARIF 2.1.0 report. |
+| Provider adapters | Composer audit, Psalm taint analysis, Gitleaks, Semgrep, Trivy and ZAP. |
+| `DependencyInventory`, `DependencyReview` | The SBOM reading and the review by scope of `security:dependencies`. |
+| `ReleaseAdmission`, `ReleaseProvenance` | The decision of `security:release`, with the artifact attestation verified by a pinned GitHub CLI. |
 
-## Pinned provider admission candidate
+## Foundation boundary
 
-Future adapters can use PinnedProviderExecutor to require explicit SHA-256 admission before BoundedExecutor. No legacy runner is migrated. This is a protected-installation integrity check, not publisher authentication or atomic verification/execution. See [ADR-014](../adr/ADR-014-pinned-provider-admission.md).
+The maintained path is trusted startup refusal, explicit owner configuration,
+pinned bounded execution with cancellation, normalized findings, a fail-closed
+policy and canonical evidence; the
+[foundation closure record](P0-CLOSURE.md) holds its scope. Callers supply the
+source context and its digests, and Devkit does not measure the source tree.
+Where isolation or provenance is needed, Devkit relies on established external
+mechanisms, such as GitHub artifact attestations for release admission. It
+includes no custom cryptographic trust infrastructure, cgroup backend or Git
+reconstruction engine.
 
-## Declarative configuration candidate
-
-SecurityConfiguration parses caller-supplied JSON bytes into immutable provider declarations and required references. It never loads checkout PHP, discovers files or executes tools. TrustedPolicyLoader and SecurityPolicyEngine are available through the trusted-host orchestration API. See [ADR-015](../adr/ADR-015-declarative-security-configuration.md).
-
-## Normalized finding candidate
-
-SecurityFinding separates provider metadata and classification from operational results and policy decisions; FindingSet removes identical canonical records only. No cross-provider correlation or proof of provenance. See [ADR-016](../adr/ADR-016-normalized-security-findings.md).
-
-## Policy evaluation candidate
-
-SecurityPolicyEngine consumes trusted adapter reports and owner configuration, evaluates completeness, declared pin and scope consistency and a severity threshold. Sorted reasons are distinct from execution outcomes. No CLI integration or evidence authentication is claimed. See [ADR-017](../adr/ADR-017-fail-closed-security-policy.md).
-
-## Evidence integrity candidate
-
-SecurityEvidence binds normalized reports and recomputed policy decisions to declared source/run context and owner policy/configuration. Its independent verification entrypoint requires expected digest and context. Authenticity and independent source measurement are outside the essential P0; callers supply trusted context and digests. See [ADR-018](../adr/ADR-018-security-evidence-integrity.md).
-
-## Essential foundation boundary
-
-The maintained path is trusted startup refusal, explicit owner configuration, pinned bounded execution with cancellation, normalized findings, fail-closed policy and canonical evidence. See [P0 closure](P0-CLOSURE.md). Keep the direct execution contract. The P1 scanner adapters (Composer, Psalm taint analysis, Gitleaks, Semgrep) run on this path as it is. P1 adds report parsing, report rendering and one method that reads the provider reports back from an evidence document; see the [unified security scan](SECURITY-SCAN.md). Rely on established external isolation and upstream supply-chain verification when justified. No custom crypto trust infrastructure, cgroup backend or Git reconstruction engine is included.
+The security commands are added beside `kcode security` and
+`kcode secret:scan`, which keep their behavior. `kcode sbom` also records
+scopes, the dependency graph and unresolved requirements on `main`: see
+[supply-chain assurance](SUPPLY-CHAIN.md). See
+[ADR-011](../adr/ADR-011-security-architecture.md) and
+[SPEC-005](../spec/SPEC-005-security-foundation.md).

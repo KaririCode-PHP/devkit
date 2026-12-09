@@ -1,8 +1,8 @@
-# Building kcode.phar
+# Building `kcode.phar`
 
 [Handbook](README.md) · [Releases](RELEASES.md)
 
-PHP 8.4+ with Phar and zlib, Composer 2.x for contributor tests, optional make. PHAR creation requires phar.readonly=0, runtime reading does not.
+PHP 8.4+ with Phar and zlib, Composer 2.x for contributor tests, optional `make`. PHAR creation requires `phar.readonly=0`; reading a PHAR at run time does not.
 
 ```bash
 composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts
@@ -13,18 +13,18 @@ php build/kcode.phar --version
 php build/kcode.phar --help
 ```
 
-Alternatively use make install, make quality, make build, make verify and make self-test. make release prepares and verifies a local artifact; it does not publish it.
+Alternatively use `make install`, `make quality`, `make build`, `make verify` and `make self-test`. `make release` prepares and verifies a local artifact; it does not publish it.
 
 ## Archive contents
 
-The native builder bundles src/ PHP classes, bin/kcode, LICENSE, an inline PSR-4 autoloader and GZ compression. Version 1.3.0+ also includes allowlisted resources/quality and resources/evidence scripts. **Tool dependencies are not bundled.** The target project's .kcode/vendor is provisioned at runtime.
+The native builder (`bin/build-phar.php`) adds the PHP classes under `src/`, `bin/kcode`, `LICENSE` and an inline PSR-4 autoloader, and compresses the files with GZ. Since 1.3.0 it also adds the four allowlisted scripts of `resources/quality` and every Python script of `resources/evidence`. On `main` it also adds the two Semgrep rule files of `resources/security`, which the unreleased `kcode security:scan` uses. Tool dependencies are not bundled: the `.kcode/vendor` of the target project is provisioned at run time. `box.json` is left from the Box-based build that the native builder replaced; no script or workflow reads it.
 
 ```mermaid
 flowchart LR
     A["Reviewed source and resources"] --> B["Native builder"]
     B --> C["build/kcode.phar"]
     C --> D["Help, version, init, migrate dry run"]
-    C --> E["Evidence self-test (1.3.0+)"]
+    C --> E["Secret scan and evidence self-tests"]
     D --> F["Verified candidate"]
     E --> F
 ```
@@ -34,11 +34,12 @@ php -r 'echo (new Phar("build/kcode.phar"))->getSignature()["hash"], PHP_EOL;'
 sha256sum build/kcode.phar
 php build/kcode.phar init
 php build/kcode.phar migrate --dry-run
-# 1.3.0+ only:
 php build/kcode.phar --no-docker secret:scan --self-test
 php build/kcode.phar --no-docker evidence self-test
 ```
 
-The internal PHAR signature checks archive integrity but is not independent publisher authentication. Compare SHA-256 against trusted release metadata. If a tool is missing, provision the target project rather than adding binaries to the archive. If creation fails, use -d phar.readonly=0 for building only.
+The PHAR job of [CI](CI.md#workflows-of-this-repository) compiles the archive with the same command and smoke-tests it.
 
-Version constant: src/Core/Devkit.php. Make's displayed version comes from Git tags; these may differ during development. Follow [release sequencing](RELEASES.md).
+The internal PHAR signature checks archive integrity but is not independent publisher authentication. Compare the SHA-256 of a downloaded PHAR against trusted release metadata. That digest belongs to the bytes the release workflow built: no reproducible build is claimed, so a local build of the same tag can have another digest. If a tool is missing, provision the target project rather than adding binaries to the archive. If creation fails, use `-d phar.readonly=0` for building only.
+
+Version constant: `src/Core/Devkit.php`. The version `make` displays comes from Git tags; the two may differ during development. Follow [release sequencing](RELEASES.md).

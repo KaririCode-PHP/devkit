@@ -1,49 +1,46 @@
 # CLI reference
 
-[Handbook](README.md)
+[Handbook](README.md) · [Configuration](CONFIGURATION.md) · [Docker](DOCKER.md)
 
 ```text
-kcode [--docker|--no-docker] command [options] [arguments]
+kcode [--docker|--no-docker] <command> [options] [arguments]
 ```
 
-Global flags before a literal -- override KCODE_DOCKER, then docker.enabled. --help and --version work without project context.
+`kcode --help` lists the commands of the build in use and `kcode --version`
+prints its version; neither reads the project. A command marked
+"(unreleased)" exists only on the `main` branch.
 
-| Command | Behavior / options |
+## Global options
+
+| Option | Effect |
 |---|---|
-| init | Provision; --config, --lock, --skip-install |
-| migrate | Preview --dry-run / --check; --keep-configs; -n / --no-interaction |
-| test | PHPUnit; --suite=Unit, --coverage, --filter |
-| analyse | PHPStan and Psalm |
-| cs:fix | Apply fixes; --check is read-only |
-| rector | Preview; --fix applies |
-| format | Apply style and Rector |
-| security | Composer audit |
-| security:doctor (unreleased) | Pre-autoload trust-mode diagnostic; no scans or project execution |
-| security:sca (unreleased) | Lock audit with a pinned Composer executable; --scope=project or toolchain; evidence JSON; exit 0, 1 or 2 |
-| security:scan (unreleased) | Configured security providers in one run; summary, evidence JSON, SARIF; exit 0, 1 or 2 |
-| security:dependencies (unreleased) | Dependency and license review by scope from an SBOM and scan evidence; summary and JSON; exit 0 or 2 |
-| security:release (unreleased) | Release admission of a built artifact: checksum, GitHub artifact attestation, scan evidence and SBOM; summary and JSON; exit 0, 1 or 2 |
-| quality | Style check, PHPStan, Psalm, PHPUnit |
-| assure (unreleased) | The controls a profile selects as one decision; --profile=fast or standard, --plan, --evidence, --verify; exit 0, 1 or 2 |
-| run | Execute installed binary by name, forwarding arguments |
-| up | Start container; --build rebuilds |
-| down | Stop/remove containers; --volumes can remove data |
-| shell | Interactive shell |
-| exec | Execute container command |
-| ps | Container status |
-| logs | Container logs; --follow |
-| clean | Remove .kcode/build; --all purges .kcode |
-| complexity (1.3.0+) | Method budgets; source directory and optional baseline |
-| secret:scan (1.3.0+) | Credential patterns; --self-test |
-| sbom (1.3.0+) | CycloneDX 1.5 from Composer locks; unreleased: dependency graph, scopes and unresolved requirements |
-| coverage:evidence (1.3.0+) | Trusted coverage PHP export |
-| evidence (1.3.0+) | Host Python diagnostics |
-| docs:discover (unreleased) | Read-only documentation source inventory (JSON) |
-| docs:lint (unreleased) | Bounded Markdown and relative link checks (JSON) |
-| docs:provenance (unreleased) | Verify inventory bytes against Git HEAD (JSON) |
-| docs:extract (unreleased) | Named PHP types and directly declared methods (JSON) |
-| docs:examples (unreleased) | PHP example inventory and parse status (JSON); no execution |
-| docs:verify (unreleased) | Minimum documentation structure gate (JSON); see [Documentation](DOCUMENTATION.md) |
+| `--docker` | Run the command's tools in the generated PHP container. |
+| `--no-docker` | Run them on the host, even when `devkit.php` enables Docker. |
+| `--untrusted` (unreleased) | Start in untrusted mode: see [startup trust mode](#startup-trust-mode-unreleased). |
+| `-h`, `--help` | List the commands. |
+| `-V`, `--version` | Print the version. |
+
+The command-line flag takes precedence over the `KCODE_DOCKER` environment
+variable, and that variable over `docker.enabled` in `devkit.php`. Arguments
+after a literal `--` are passed on unread: `kcode exec -- php script.php
+--docker` hands `--docker` to the script.
+
+## Commands
+
+### Toolchain and quality
+
+| Command | Behavior and options |
+|---|---|
+| `init` | Generate `.kcode/` and install the toolchain. `--config` scaffolds `devkit.php`, `--lock` writes `devkit.lock`, `--skip-install` generates the configuration only. |
+| `migrate` | Remove what `kcode` replaces: the Docker scaffolding, the root tool configs and cache paths, and the QA tools and scripts in `composer.json`. `--dry-run` (or `--check`) previews, `--keep-configs` keeps the root configs and offers to set `root_configs`, `-n` (`--no-interaction`) applies every change without asking. |
+| `quality` | Style check, PHPStan, Psalm and PHPUnit, in that order. Every installed tool runs, even after a failure; a tool that is not installed is skipped. |
+| `test` | PHPUnit. `--suite=<name>` selects a test suite and `--coverage` writes an HTML report to `.kcode/build/coverage`; other arguments, such as `--filter`, go to PHPUnit. |
+| `analyse` | PHPStan and Psalm. |
+| `cs:fix` | PHP-CS-Fixer; `--check` reports without changing files. |
+| `rector` | Rector preview; `--fix` applies the changes. |
+| `format` | `cs:fix` and `rector --fix`. |
+| `run <binary>` | Run a toolchain binary by name with the remaining arguments. |
+| `clean` | Remove `.kcode/build/`; `--all` removes the whole `.kcode/`. |
 
 ```bash
 kcode test --suite=Unit
@@ -52,64 +49,113 @@ kcode run phpstan analyse --no-progress
 kcode run psalm --show-info=false
 kcode cs:fix --check
 kcode rector
-kcode security
 ```
 
-Generic run requires a binary name, not a path; searches .kcode/vendor/bin then vendor/bin; returns 127 if missing. Add optional tools through devkit.php tools. Archive reports before cleaning. Review migration and formatting changes before committing.
+`kcode run` takes a binary name, not a path. It looks in `.kcode/vendor/bin/`
+first and then in the project's `vendor/bin/`, and exits with 127 when neither
+holds the binary. An optional tool, such as Infection, joins the toolchain
+through the `tools` setting of `devkit.php`. `kcode clean` deletes the reports
+in `.kcode/build/`, so archive the ones you need first. Review what `migrate`,
+`format` and `rector --fix` change before committing.
 
 ```mermaid
 flowchart LR
-    A["Prepare"] --> B["Style check"] --> C["PHPStan"] --> D["Psalm"] --> E["PHPUnit"] --> F["QualityReport"]
+    A["Prepare"] --> B["Style check"] --> C["PHPStan"] --> D["Psalm"] --> E["PHPUnit"] --> F["Report and exit code"]
 ```
 
-A standard pipeline pass is not mutation or release certification. See [Evidence](EVIDENCE.md) and [Docker](DOCKER.md).
+A passing `kcode quality` says nothing about mutation testing or release
+readiness: see [Evidence](EVIDENCE.md) and [Mutation testing](MUTATION.md).
 
-### Explicit startup trust mode (unreleased)
+### Container
 
-Use an independently verified launcher and trusted PHP runtime. The following
-invocations do not load the target project's Composer autoloader or devkit.php:
+| Command | Behavior and options |
+|---|---|
+| `up` | Start the PHP container; `--build` rebuilds the image. |
+| `down` | Stop and remove the container; `--volumes` (`-v`) also removes its volumes and their data. |
+| `shell [shell]` | Open a shell in the container, `sh` by default. |
+| `exec <command>` | Run a command in the container. |
+| `ps` | Show the state of the project containers. |
+| `logs [service]` | Show the container logs; `--follow` keeps reading. |
+
+[Docker](DOCKER.md) describes the generated runtime.
+
+### Shared checks and evidence
+
+| Command | Behavior and options |
+|---|---|
+| `complexity [source-dir [baseline.json]]` | Check the complexity budgets of methods and classes; exit 1 on a hard violation. |
+| `secret:scan` | Scan the project files for credential patterns; `--self-test` checks that a planted key is found. |
+| `sbom [output]` | Write a CycloneDX 1.5 document from the Composer locks. On `main` (unreleased) it also records scopes, the dependency graph and unresolved requirements. |
+| `coverage:evidence <coverage.php> <repository> <revision> <run-id> <output.json>` | Export trusted PHPUnit line-coverage evidence. |
+| `evidence <operation>` | Analyze mutation and coverage evidence with host Python; without an operation it lists them. |
+
+[Evidence](EVIDENCE.md) describes each check, its inputs and its limits.
+
+### Security
+
+| Command | Behavior |
+|---|---|
+| `security` | `composer audit` of the project. |
+| `security:doctor` (unreleased) | Report the startup trust mode; reads no project and runs no check. `--help` does not list it. |
+| `security:sca` (unreleased) | [Pinned Composer audit](#pinned-composer-audit-unreleased) of a lock. |
+| `security:scan` (unreleased) | [Unified security scan](#unified-security-scan-unreleased) with the configured providers. |
+| `security:image` (unreleased) | [Container image scan](#container-image-scan-unreleased), opt-in. |
+| `security:dast` (unreleased) | [Authorized application scan](#authorized-application-scan-unreleased), opt-in. |
+| `security:dependencies` (unreleased) | [Dependency review](#dependency-inventory-and-review-unreleased) by scope. |
+| `security:release` (unreleased) | [Release admission](#release-admission-unreleased) of a built artifact. |
+| `assure` (unreleased) | [Unified assurance run](#unified-assurance-run-unreleased) of the controls a profile selects. |
+
+## Startup trust mode (unreleased)
+
+By default `kcode` loads the project's Composer autoloader and `devkit.php`,
+so it executes code from the checkout. Untrusted mode refuses that. Use it with
+a launcher and a PHP runtime verified independently of the checkout:
 
 ```bash
 kcode --untrusted security:doctor
 KCODE_UNTRUSTED=1 kcode security:doctor
 ```
 
-In untrusted mode every other command, including help, version, Docker and
-read-only-looking commands, is refused with exit 2. The exact doctor command
-reports mode, not scan results. No project is inspected. The flag is recognized
-before a literal --. Environment values are 0, 1 or empty/unset; invalid values
-are refused. Either opt-in is sufficient. Default execution remains legacy
-trusted mode; no automatic trust inference. KCODE_NO_PROVISION is not a trust
-boundary. Do not execute a launcher supplied by an untrusted checkout.
+Either opt-in is enough. In untrusted mode `kcode` loads neither the
+autoloader nor `devkit.php`, and refuses with exit 2 every command except the
+exact `security:doctor`, including help, version, Docker commands and commands
+that only read. `security:doctor` reports the mode and inspects no project.
+`--untrusted` is recognized anywhere before a literal `--`. `KCODE_UNTRUSTED`
+accepts `1`, `0` or an empty value, and any other value is refused with exit
+2. Without an opt-in, `kcode` starts in the trusted mode it always had; it
+never infers the mode on its own. `KCODE_NO_PROVISION` is not a trust boundary.
+Never execute a launcher supplied by the untrusted checkout itself.
 
-### Documentation quality gates (opt-in)
+## Documentation commands (unreleased)
 
-- `kcode docs:coverage [--min=0..100]`: direct API candidate PHPDoc presence, JSON.
-- `kcode docs:examples:verify [--require-complete]`: tokenizer syntax gate, JSON, no example execution.
+The `docs:*` commands run on the host, print JSON and are not part of
+`kcode quality`. [Documentation sources and verification](DOCUMENTATION.md)
+describes their inputs, outputs and exit statuses.
 
-Both run on the host and do not modify the existing quality pipeline.
+| Command | Behavior |
+|---|---|
+| `docs:discover` | Inventory the documentation sources with their SHA-256. |
+| `docs:verify` | Check the minimum documentation structure. |
+| `docs:lint` | Check the supported Markdown structure and the local links. |
+| `docs:provenance` | Compare the inventoried bytes with Git `HEAD`. |
+| `docs:extract` | Index named PHP types and their declared methods without loading the code. |
+| `docs:examples` | Index the PHP examples and their parse status without running them. |
+| `docs:coverage [--min=0..100]` | Measure PHPDoc presence on direct API candidates. |
+| `docs:examples:verify [--require-complete]` | Check the tokenizer syntax of the examples without running them. |
+| `docs:references` | Check bounded Markdown anchors. |
+| `docs:quality [--min=0..100] [--require-complete] [--provenance]` | Aggregate the documentation gates. |
+| `docs:architecture [--forbid=SourceNamespace:TargetNamespace]` | Index declaration dependencies, coupling and cycles, with namespace metrics; `--forbid` rejects a dependency from one namespace prefix to another. |
+| `docs:traceability [--require-manifest]` | Verify the explicit links from documents to sources and symbols. |
+| `docs:traceability:coverage [--strict]` | Measure the explicit implementation and verification links. |
+| `docs:evidence:verify [--strict]` | Verify pinned evidence digests. |
+| `docs:export [--provenance] [--release=<tag>]` | Export versioned knowledge JSON with section digests; `--release` verifies a local release tag and exports with provenance. |
+| `docs:export:verify [--publication] <file>` | Check an exported artifact without executing source code. |
+| `docs:federate [--publication] <file>...` | Build a cross-component index from admitted artifacts. |
+| `docs:portal [--preview] <file>...` | Project admitted exports into a versioned portal route and search catalog; without `--preview` it requires release admission. |
+| `docs:portal:content [--preview] <file>` | Verify the local source inventory and hydrate the portal page payloads. |
 
-- `kcode docs:references`: bounded local Markdown anchor check.
-- `kcode docs:quality [--min=0..100] [--require-complete] [--provenance]`: aggregate documentation gates.
-
-- `kcode docs:architecture`: declaration dependency graph, coupling and strongly connected components (JSON, host).
-
-`kcode docs:architecture [--forbid=SourceNamespace:TargetNamespace]` also reports namespace metrics and checks optional forbidden internal dependency prefixes.
-
-- `kcode docs:traceability [--require-manifest]`: verify explicit source/symbol links against the inventory; JSON, host, opt-in.
-
-- `kcode docs:export [--provenance]`: versioned knowledge JSON with section digests and optional scoped Git provenance. Redirect output outside inventoried paths.
-
-- `kcode docs:export --release=TAG`: verify local release tag and export with provenance.
-- `kcode docs:export:verify [--publication] FILE`: independent artifact admission checks.
-- `kcode docs:federate [--publication] FILE...`: build a cross-component index from admitted artifacts.
-
-- `kcode docs:traceability:coverage [--strict]`: explicit specification/contract link coverage.
-- `kcode docs:evidence:verify [--strict]`: pinned evidence digest verification.
-
-- `kcode docs:portal [--preview] FILE...`: deterministic version-scoped portal route and search catalog from admitted knowledge artifacts. Default requires release admission.
-
-- `kcode docs:portal:content [--preview] FILE`: verify the local source inventory and hydrate portal page payloads; JSON, host.
+Redirect the output of `docs:export` to a path outside the inventoried
+sources.
 
 ## Pinned Composer audit (unreleased)
 
@@ -124,7 +170,7 @@ Audits `composer.lock` with a Composer executable you approved (stable 2.x, 2.8.
 canonical evidence JSON. Every option shown is required. `--scope=toolchain` audits `.kcode/composer.lock`
 instead, as a separate provider. Exit 0: complete, no finding. Exit 1: complete, with advisories or
 abandoned packages. Exit 2: incomplete or refused. It runs on a trusted Linux host only and needs a
-dedicated Composer home and access to the advisory source. Legacy `kcode security` is unchanged.
+dedicated Composer home and access to the advisory source. It does not replace `kcode security`.
 See the [Composer security provider](security/COMPOSER-PROVIDER.md) for requirements, refusals and limits.
 
 ## Unified security scan (unreleased)
@@ -143,8 +189,8 @@ workflows, Dockerfiles and PHP ini files), each with an executable pinned by pat
 the owner policy. It prints a summary and can write canonical evidence JSON and SARIF 2.1.0. Exit 0:
 every required provider completed and no finding blocks. Exit 1: every selected provider completed and
 findings block. Exit 2: a provider is missing or did not complete, or the input is invalid. Gitleaks and
-Semgrep are optional installs; DevKit installs no tool. It runs on a trusted Linux host only and is not
-part of `kcode quality`. Legacy `kcode security`, `kcode secret:scan` and `kcode sbom` are unchanged.
+Semgrep are optional installs; Devkit installs no tool. It runs on a trusted Linux host only and is not
+part of `kcode quality`. It does not replace `kcode security`, `kcode secret:scan` or `kcode sbom`.
 See the [unified security scan](security/SECURITY-SCAN.md) for the documents, providers and limits.
 
 ## Container image scan (unreleased)
@@ -164,7 +210,7 @@ reference pinned by digest, read from its registry without credentials, or an ar
 `docker save` format; no Docker, containerd or Podman is used, and a tag is refused. The evidence is
 bound to the image digest or to the SHA-256 of the archive. Exit 0: the scan completed and no finding
 blocks. Exit 1: the scan completed and findings block. Exit 2: the scan is incomplete, Trivy is
-unavailable or the input is invalid. The command is opt-in: no other command scans an image, DevKit
+unavailable or the input is invalid. The command is opt-in: no other command scans an image, Devkit
 installs no scanner, and a project without an image needs none. It runs on a trusted Linux host only.
 See [opt-in advanced checks](security/ADVANCED-CHECKS.md) for the requirements, the findings and the
 limits.
@@ -185,12 +231,12 @@ newer, with Java 17 or newer) and applies the owner policy to what ZAP reports. 
 ZAP crawls the application, submits its forms and sends attack requests, so the target must be a
 disposable copy without real data, isolated by you. The target is an origin of the loopback interface
 over plain HTTP on a port from 1024 to 65535, and an owner authorization document, admitted by its
-SHA-256, must list it; any other target is refused before ZAP starts. DevKit starts neither the
+SHA-256, must list it; any other target is refused before ZAP starts. Devkit starts neither the
 application nor any isolation. The scan is limited to 300 seconds, and a result that names any other
 site is discarded. Exit 0: the scan completed and no finding blocks. Exit 1: the scan completed and
 findings block. Exit 2: the scan is incomplete, ZAP is unavailable, the target is not authorized or
 the input is invalid. The command is opt-in: no other command sends a request to an application,
-DevKit installs neither ZAP nor Java, and a project without an HTTP interface needs none. It runs on a
+Devkit installs neither ZAP nor Java, and a project without an HTTP interface needs none. It runs on a
 trusted Linux host only. See
 [opt-in advanced checks](security/ADVANCED-CHECKS.md#authorized-application-scan-kcode-securitydast)
 for the risks, the requirements, the findings and the limits.
@@ -233,7 +279,7 @@ blocking finding and holds the completed dependency audits; the SBOM has no unre
 agrees with the evidence; the licenses are reported. Exit 0: admitted. Exit 1: rejected, every control
 was evaluated and at least one failed. Exit 2: incomplete, a control could not be evaluated, or the
 input is invalid. The attestation is verified by a GitHub CLI pinned by path and SHA-256 (validated
-with 2.106.1); DevKit holds no key and no trust root, signs nothing, publishes nothing and uses no
+with 2.106.1); Devkit holds no key and no trust root, signs nothing, publishes nothing and uses no
 GitHub token. Linux host only, with HTTPS access to the Sigstore trust-root repositories. See
 [supply chain](security/SUPPLY-CHAIN.md#release-admission-kcode-securityrelease) for the controls, the
 reasons and the limits.

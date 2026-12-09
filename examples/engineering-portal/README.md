@@ -1,6 +1,6 @@
 # Engineering Portal reference consumer
 
-This is a dependency-free Node.js reference build, not the final Astro/Starlight portal or the official KaririCode design system. It consumes page bundles already admitted by DevKit; never feed untrusted or unauthorized artifacts directly into a public build.
+This is a dependency-free Node.js reference build, not the final Astro/Starlight portal or the official KaririCode design system. It consumes page bundles already admitted by Devkit; never feed untrusted or unauthorized artifacts directly into a public build.
 
 From each component checkout, generate the knowledge export and the page bundle outside inventoried paths:
 

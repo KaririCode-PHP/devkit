@@ -4,7 +4,7 @@
 
 ## Pinned baseline
 
-This example uses the published v1.2.2 PHAR and action commits used by Parser CI. Commit appropriate project and toolchain locks and meaningful tests.
+This example pins the PHAR of release 1.3.1, by the digest its `kcode.phar.sha256` asset publishes, and the action commits this repository's own workflows use. The digest is committed with the workflow, so a replaced asset fails the step. Commit appropriate project and toolchain locks and meaningful tests.
 
 ```yaml
 name: Quality
@@ -25,8 +25,8 @@ jobs:
           tools: composer:v2
       - name: Install verified kcode
         run: |
-          curl --retry 3 -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.2.2/kcode.phar
-          echo '11b889f49c9d11445dabac3ac8c725819cd5e33d30eee609db49691746423487  kcode.phar' | sha256sum -c -
+          curl --retry 3 -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.3.1/kcode.phar
+          echo '1833ad0491ad8cf1e8746bdff7413339cd235a35eb3f7307de3737bce004988f  kcode.phar' | sha256sum -c -
           sudo install -m 0755 kcode.phar /usr/local/bin/kcode
       - run: composer validate --strict
       - run: composer install --no-interaction --prefer-dist
@@ -53,16 +53,17 @@ flowchart TD
 
 Preflight is not a substitute for CI. Preserve required gate names, enforce them in branch rules and promote only the exact reviewed commit. Optional diagnostics may run independently; compare with evidence from the same revision and toolchain. Never use filtered or historical results as full current acceptance.
 
-After verifying the v1.3.0 or later release, add explicit complexity, secret scan, SBOM and evidence steps as appropriate. Record commit, run attempt, configuration and digests; restrict artifact access and retention. See [Evidence](EVIDENCE.md).
+Releases from 1.3.0 on also have `kcode complexity`, `kcode secret:scan`, `kcode sbom`, `kcode coverage:evidence` and `kcode evidence`. `kcode quality` runs none of them: add them as explicit steps where the project needs them. Record commit, run attempt, configuration and digests; restrict artifact access and retention. See [Evidence](EVIDENCE.md).
 
 ## Unified assurance run in CI (unreleased)
 
-With a DevKit release that has [`kcode assure`](CLI.md#unified-assurance-run-unreleased), one step
-runs the controls of a profile and records the result. It follows `kcode --no-docker init` and takes
-the place of `kcode --no-docker quality` and of the audit of the project dependencies: the
-`dependencies` control is `kcode security`, which runs `composer audit` on the installed packages.
-Keep the audit of `.kcode/composer.lock`, or give the run the owner documents of the
-[security scan](security/SECURITY-SCAN.md) with the `composer-audit-toolchain` provider.
+[`kcode assure`](CLI.md#unified-assurance-run-unreleased) is in no release, so the pinned launcher of
+the baseline above does not have it: it needs a PHAR [built from source](BUILDING.md). With such a
+launcher, one step runs the controls of a profile and records the result. It follows
+`kcode --no-docker init` and takes the place of `kcode --no-docker quality` and of the audit of the
+project dependencies: the `dependencies` control is `kcode security`, which runs `composer audit` on
+the installed packages. Keep the audit of `.kcode/composer.lock`, or give the run the owner documents
+of the [security scan](security/SECURITY-SCAN.md) with the `composer-audit-toolchain` provider.
 
 ```yaml
       - name: Assurance run
@@ -89,15 +90,17 @@ the files, the checks and what they do not establish. Declare `--state=clean` fo
 only. The run is not a release gate: the admission of a built artifact stays with
 `kcode security:release`.
 
-## DevKit's own CI hardening candidate (unreleased)
+## Workflows of this repository
 
-See [ADR-019](adr/ADR-019-ci-security-hardening.md) and [SPEC-012](spec/SPEC-012-ci-security-hardening.md). The project workflows retain required names, use pinned actions, read-only CI permissions, nonpersistent credentials, bounded jobs and cancellation of superseded runs for the same event/ref. The explicit Composer installs disable plugins/scripts, and CI audits the resolved project and toolchain locks. Existing kcode init provisioning is not changed by these flags. Do not equate a generated lock with a committed reproducible toolchain. Release publishing compares the candidate job's expected artifact digests and rechecks main gates. No branch rules or organization settings were changed.
+This repository has three workflows. CI (`ci.yml`) and Code Quality (`code-quality.yml`) run for pushes and pull requests to `main`; Code Quality also runs for pushes to `feature/**` branches and on manual dispatch. Release (`release.yml`) is described in [Releases](RELEASES.md). Every action is pinned to a full commit, every checkout drops its credentials, every job has a time limit, and CI and Code Quality cancel a superseded run of the same event and ref. Both run with a read-only token (`contents: read`). The one exception is the attestation job of CI: it runs for pushes to `main` only, holds `id-token: write` and `attestations: write` and runs no project code. The explicit Composer installs disable plugins and scripts; the Composer install that `kcode init` runs is not changed by these flags. Release publishing compares the artifact digests the candidate job produced and rechecks the gates of `main`. The workflows are not branch or ruleset protection. The reasoning and the requirements are in [ADR-019](adr/ADR-019-ci-security-hardening.md) and [SPEC-012](spec/SPEC-012-ci-security-hardening.md).
 
-Run the dependency-free Linux PHP 8.4+ security integration preflight with `php tests/security-regression.php` before dependency installation. It is included in the existing CI quality job; see [security regression](security/SECURITY-REGRESSION.md) for limitations and closure gates.
+Code Quality has one job each for the validation of `composer.json` and of the platform requirements, the audit of the resolved project lock, the static analysis and the style check, and a summary job that fails unless all four succeeded. CI audits the resolved toolchain lock. Neither lock is committed here: do not equate a generated lock with a committed reproducible toolchain.
 
-The existing PHAR job also runs the security scan regression with real tools: Gitleaks verified by SHA-256, Semgrep installed from `tests/semgrep-pip.lock` with `pip --require-hashes`, then schema validation of the evidence and SARIF files. The same job runs the [container image scan](security/ADVANCED-CHECKS.md) regression with a Trivy release verified by SHA-256; that step downloads the Trivy vulnerability database (145 MiB) and reads one pinned public image from its registry. It also runs the [authorized application scan](security/ADVANCED-CHECKS.md#authorized-application-scan-kcode-securitydast) regression with a ZAP release verified by SHA-256 (a download of 252 MB) and the Java 17 of the runner; that step attacks two disposable applications the test serves on the loopback interface of the runner and nothing else. No workflow was added. An opt-in example for consumer projects is in the [unified security scan](security/SECURITY-SCAN.md#ci-example-opt-in) guide.
+The quality job of CI (`Quality Pipeline`) starts with three dependency-free preflights, before any dependency is installed: `php tests/security-regression.php`, `php tests/security-orchestrator.php` and `php tests/security-composer.php`. They need Linux and PHP 8.4 or newer. After `composer install` the job runs the real-tool test of the Composer provider with the Composer of the runner (`tests/security-composer-real.php`), then `kcode init`, the audit of the toolchain lock, the style check, the static analysis and the tests with coverage. See [security regression](security/SECURITY-REGRESSION.md) for what the preflights cover and what they do not.
 
-The existing PHAR job also runs `kcode assure` through the PHAR on this repository: the plan of both
+The PHAR job (`PHAR Build Smoke Test`) compiles the PHAR, smoke-tests it and runs the real-tool regressions through the source launcher and through the PHAR. The security scan regression uses Gitleaks verified by SHA-256 and Semgrep installed from `tests/semgrep-pip.lock` with `pip --require-hashes`. The [container image scan](security/ADVANCED-CHECKS.md) regression uses a Trivy release verified by SHA-256; that step downloads the Trivy vulnerability database (145 MiB, measured on 2026-12-08) and reads one pinned public image from its registry. The [authorized application scan](security/ADVANCED-CHECKS.md#authorized-application-scan-kcode-securitydast) regression uses a ZAP release verified by SHA-256 (a download of 252 MB) and the Java 17 of the runner; that step attacks two disposable applications the test serves on the loopback interface of the runner and nothing else. The evidence and SARIF files of these three regressions are then validated against their schemas. The supply-chain regression checks the SBOM, the dependency review and the release admission with a GitHub CLI release verified by SHA-256, and the job assembles the release candidate of the revision. That step writes its own scan configuration and policy and pins the runner's Composer, which the pinned `setup-php` action installs, by the digest it computes in the same step: it shows the commands working together, not the owner-anchored setup that the [unified security scan](security/SECURITY-SCAN.md#owner-documents) requires, where no digest may come from the change under scan. For pushes to `main`, two further jobs attest that candidate and check that `kcode security:release` admits it; nothing is published: see [supply chain](security/SUPPLY-CHAIN.md#validation). All of this runs in the CI workflow; there is no separate security workflow. An opt-in example for consumer projects is in the [unified security scan](security/SECURITY-SCAN.md#ci-example-opt-in) guide.
+
+The same job runs `kcode assure` through the PHAR on this repository: the plan of both
 profiles, the `fast` profile with `--evidence` for the commit under test, the verification of that
 summary, its refusal for another state of the source, and the validation of `assurance.json` against
 its [schema](schema/assurance-summary-1.0.schema.json). The two

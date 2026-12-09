@@ -18,4 +18,4 @@ The proposed maintainer process is documented in [Vulnerability response](docs/s
 
 Security fixes should include regression tests and affected/fixed version guidance. Advisory publication and CVE assignment are conditional on applicability and maintainer review. No bounty, legal safe-harbor promise or blanket authorization to test third-party systems is offered.
 
-DevKit checks reduce specific risks; neither a clean report nor a passing pipeline constitutes a security certification.
+Devkit checks reduce specific risks; neither a clean report nor a passing pipeline constitutes a security certification.

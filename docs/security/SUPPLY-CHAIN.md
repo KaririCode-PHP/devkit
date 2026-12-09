@@ -1,9 +1,12 @@
-# P2 — Supply-chain assurance
+# Supply-chain assurance
 
-This guide covers the dependency inventory (`kcode sbom`, P2.1), the dependency and license review
-(`kcode security:dependencies`, P2.2) and the release admission (`kcode security:release`, P2.3 and
-P2.4). All three are unreleased. [Release artifacts](#release-artifacts) says what a DevKit release
-carries and how to verify it.
+[Handbook](../README.md) · [Unified security scan](SECURITY-SCAN.md) · [Releases](../RELEASES.md)
+
+This guide covers the dependency inventory (`kcode sbom`), the dependency and license review
+(`kcode security:dependencies`) and the release admission (`kcode security:release`). Release 1.3.1
+has `kcode sbom` without the scopes, the dependency graph and the unresolved requirements described
+below; those, and the two other commands, are unreleased: they exist only on the `main` branch.
+[Release artifacts](#release-artifacts) says what a Devkit release carries and how to verify it.
 
 The inventory repeats what the Composer locks say, and the review repeats what the inventory and a
 dependency audit say. Neither proves that a dependency is safe or that a license is acceptable. The
@@ -135,8 +138,8 @@ Whether findings block is decided by `kcode security:scan` under the owner polic
 
 ### Limits of the review
 
-- Only the SBOM format of `kcode sbom` of this DevKit release is read. A CycloneDX document of another
-  generator, or of an earlier DevKit release, does not state the scopes and is refused.
+- Only the SBOM format of `kcode sbom` of this Devkit release is read. A CycloneDX document of another
+  generator, or of an earlier Devkit release, does not state the scopes and is refused.
 - The evidence is read, not verified: its digest, policy and run identity are not checked here. The
   review prints the SHA-256 and the revision of the evidence it read so the two can be tied together
   where the evidence is verified.
@@ -245,7 +248,7 @@ with its finding counts, and the inventory by scope.
 
 ### How provenance is verified
 
-DevKit holds no key, no certificate authority and no trust root. Verification is done by the GitHub CLI
+Devkit holds no key, no certificate authority and no trust root. Verification is done by the GitHub CLI
 the caller names with `--gh`, admitted by `--gh-sha256` before each of its two runs
 ([SPEC-007](../spec/SPEC-007-provider-admission.md)). Both run in a private working directory that is
 removed afterwards, with a fixed environment and no token:
@@ -257,14 +260,14 @@ removed afterwards, with a fixed environment and no token:
    --deny-self-hosted-runners --format json` verifies the bundle against those roots for the artifact and
    the repository. It reads local files only; when it fails, the control is `failed` (`not-verified`).
 
-DevKit then compares what the CLI reports from the signing certificate with the expected source. The
+Devkit then compares what the CLI reports from the signing certificate with the expected source. The
 certificate is issued by Sigstore for the workflow run, so the workflow that built the artifact cannot
 choose its fields. All of these have to hold for one verified attestation:
 
 | Field | Expected |
 |---|---|
 | Predicate type | `https://slsa.dev/provenance/v1` |
-| Subject | A SHA-256 equal to the digest DevKit computed from the artifact |
+| Subject | A SHA-256 equal to the digest Devkit computed from the artifact |
 | Issuer | `https://token.actions.githubusercontent.com` |
 | Source repository | `https://github.com/<repository>`, compared without regard to case |
 | Source revision | `--revision` |
@@ -316,7 +319,7 @@ The third runs the gate with a read-only token.
   the owner documents, but its revision, source digest and clean state are what the caller of
   `kcode security:scan` declared.
 - A candidate that runs the gate on itself verifies itself: a compromised build could admit itself. Run
-  the gate with a DevKit you already trust, or add an independent `gh attestation verify`, as the
+  the gate with a Devkit you already trust, or add an independent `gh attestation verify`, as the
   release workflow does.
 - Licenses are reported, not judged, and no license policy exists.
 - A checksum file is limited to 64 KiB, a bundle to 4 MiB, an SBOM to 16 MiB, the evidence to 8 MiB and
@@ -370,7 +373,7 @@ source launcher and the PHAR. The CI runs of the accepted revision are in the
 
 ## Release artifacts
 
-A release carries the PHAR and its SHA-256 checksum. The [release workflow](../../.github/workflows/release.yml)
+A release carries the PHAR and, from 1.3.0 on, its SHA-256 checksum. The [release workflow](../../.github/workflows/release.yml)
 publishes only after CI and Code Quality succeeded for the exact main revision, and the publishing job
 compares the PHAR and release-note digests the candidate job produced
 ([SPEC-012](../spec/SPEC-012-ci-security-hardening.md)). The checksum verifies bytes against a digest
@@ -402,5 +405,7 @@ SLSA level is claimed for a release. See [Releases](../RELEASES.md) for the rele
 The executables the security commands run are admitted by a caller-supplied SHA-256
 ([SPEC-007](../spec/SPEC-007-provider-admission.md)); that does not verify a publisher.
 
-Reproducible-build comparison, VEX and workflow scanning are conditional (P2.C1) and are not planned
-without a recorded need and maintainer approval.
+Reproducible-build comparison, VEX and the integration of a dedicated workflow scanner are not
+implemented. The [roadmap](SECURITY-ROADMAP.md) keeps them as conditional items that need a recorded
+need and the maintainer's approval. The `semgrep-config` provider of the
+[unified security scan](SECURITY-SCAN.md) checks GitHub Actions workflows with its own rules.

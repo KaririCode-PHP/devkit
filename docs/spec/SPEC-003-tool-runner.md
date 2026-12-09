@@ -1,8 +1,8 @@
 # SPEC-003: Tool Runner Abstraction and Process Execution
 
-**Version:** 1.2.1
+**Version:** 1.3.1
 **Status:** Normative
-**Date:** 2025-02-28 (revised 2026-11-26)
+**Date:** 2025-02-28 (revised 2026-12-09)
 **Author:** Walmir Silva
 
 ## 1. Purpose
@@ -11,7 +11,7 @@ This specification defines the tool runner contract, process execution model, bi
 
 ## 2. Architecture
 
-```
+```text
 ┌──────────────┐     ┌──────────────────┐     ┌────────────────┐
 │   Command    │────▸│  Devkit (facade)  │────▸│  ToolRunner    │
 │              │     │                  │     │  (interface)    │
@@ -33,7 +33,7 @@ This specification defines the tool runner contract, process execution model, bi
                                               └────────────────┘
 ```
 
-## 3. ToolRunner Contract
+## 3. `ToolRunner` contract
 
 ```php
 interface ToolRunner
@@ -44,7 +44,7 @@ interface ToolRunner
 }
 ```
 
-### 3.1 Behavioral Requirements
+### 3.1 Behavioral requirements
 
 | Method | Requirement |
 |---|---|
@@ -52,7 +52,7 @@ interface ToolRunner
 | `isAvailable()` | Returns `true` if and only if the binary can be resolved |
 | `run()` | Always returns a `ToolResult` — never throws for tool failures |
 
-### 3.2 Exception Policy
+### 3.2 Exception policy
 
 `run()` must not throw exceptions for tool execution failures. All failure states are captured in `ToolResult`:
 
@@ -64,25 +64,24 @@ interface ToolRunner
 
 Exceptions are only thrown for programming errors (e.g., unknown tool name in `Devkit::run()`).
 
-## 4. AbstractToolRunner
+## 4. `AbstractToolRunner`
 
-### 4.1 Template Method Pattern
+### 4.1 Template method pattern
 
-Concrete runners implement three abstract methods:
+Concrete runners implement `toolName()` of the interface and two abstract methods:
 
 ```php
-abstract public function toolName(): string;
 abstract protected function vendorBin(): string;
 abstract protected function defaultArguments(): array;
 ```
 
 The base class provides `isAvailable()` and `run()`:
 
-```
+```text
 run(arguments) → binary() → [binary, ...defaultArguments(), ...arguments] → executor.execute()
 ```
 
-### 4.2 Binary Caching
+### 4.2 Binary caching
 
 ```php
 protected function binary(): ?string
@@ -91,33 +90,36 @@ protected function binary(): ?string
 }
 ```
 
-Resolution happens once per process. The null-coalescing assignment operator (`??=`) ensures thread-safe lazy initialization in the single-threaded CLI context.
+A resolved path is cached for the lifetime of the runner instance. A `null` result is not cached, so a binary that was not found is looked up again on the next call. `ComposerAuditRunner` overrides `binary()` and does not cache (§4.4).
 
-### 4.3 Registered Runners
+### 4.3 Registered runners
 
 | Runner | Tool Name | Vendor Binary | Default Args |
 |---|---|---|---|
-| `PhpUnitRunner` | `phpunit` | `vendor/bin/phpunit` | `--configuration .kcode/phpunit.xml.dist` |
+| `PhpUnitRunner` | `phpunit` | `vendor/bin/phpunit` | `--configuration ... --testdox --colors=always` |
 | `PhpStanRunner` | `phpstan` | `vendor/bin/phpstan` | `analyse --configuration ... --no-progress --memory-limit=1G` |
 | `CsFixerRunner` | `cs-fixer` | `vendor/bin/php-cs-fixer` | `fix --config ... --diff --ansi` |
 | `RectorRunner` | `rector` | `vendor/bin/rector` | `process --config ... --dry-run --ansi` |
+| `RectorApplyRunner` | `rector-apply` | `vendor/bin/rector` | `process --config ... --ansi` |
 | `PsalmRunner` | `psalm` | `vendor/bin/psalm` | `--config ... --no-progress --show-info=false` |
 | `ComposerAuditRunner` | `composer-audit` | `vendor/bin/composer` | `audit --format=plain --ansi` |
 
-### 4.4 ComposerAuditRunner Override
+`...` stands for the absolute path of the configuration file selected in §4.5.
+
+### 4.4 `ComposerAuditRunner` override
 
 Composer is typically global. The runner overrides `binary()` to check global PATH before vendor:
 
-```
+```text
 1. Global PATH (command -v composer)
 2. Vendor binary (parent::binary())
 ```
 
-This inverts the standard Tier 2 → Tier 3 order because `vendor/bin/composer` rarely exists.
+This inverts the standard Tier 2 → Tier 3 order because `vendor/bin/composer` rarely exists. In container mode (since 1.2.0) the runner returns `composer` without any lookup, because Composer is on the PATH of the PHP container.
 
-### 4.5 Configuration Precedence (since 1.2.0, opt-in since 1.2.1)
+### 4.5 Configuration precedence (since 1.2.0, opt-in since 1.2.1)
 
-`AbstractToolRunner::configFile($generated, ...$rootCandidates)` returns `.kcode/$generated` unless `ProjectContext::$rootConfigs` is `true` (devkit.php → `root_configs`); then it returns the first root candidate that exists, falling back to `.kcode/$generated` (ADR-009):
+`AbstractToolRunner::configFile($generated, ...$rootCandidates)` returns `.kcode/$generated` unless `ProjectContext::$rootConfigs` is `true` (`devkit.php` → `root_configs`); then it returns the first root candidate that exists, falling back to `.kcode/$generated` ([ADR-009](../adr/ADR-009-root-config-precedence.md)):
 
 | Runner | Root candidates |
 |---|---|
@@ -127,13 +129,13 @@ This inverts the standard Tier 2 → Tier 3 order because `vendor/bin/composer` 
 | `CsFixerRunner` | `.php-cs-fixer.php`, `.php-cs-fixer.dist.php` |
 | `RectorRunner`, `RectorApplyRunner` | `rector.php` |
 
-### 4.6 Coverage Driver Probe (since 1.2.0)
+### 4.6 Coverage driver probe (since 1.2.0)
 
 PHPUnit runs no test when a coverage report is configured and no driver is loaded. `PhpUnitRunner::run()` appends `--no-coverage` when the PHP that runs the tests has neither PCOV (`pcov.enabled`) nor Xdebug with `coverage` in its mode, unless the arguments already contain `--coverage*` or `--no-coverage`. In container mode the probe executes inside the container.
 
-## 5. ProcessExecutor
+## 5. `ProcessExecutor`
 
-### 5.1 Process Spawning
+### 5.1 Process spawning
 
 ```php
 proc_open($command, $descriptors, $pipes, $workingDirectory)
@@ -142,8 +144,8 @@ proc_open($command, $descriptors, $pipes, $workingDirectory)
 | Descriptor | Direction | Purpose |
 |---|---|---|
 | 0 (stdin) | `['pipe', 'r']` | Closed immediately (no interactive input) |
-| 1 (stdout) | `['pipe', 'w']` | Captured via `stream_get_contents()` |
-| 2 (stderr) | `['pipe', 'w']` | Captured via `stream_get_contents()` |
+| 1 (stdout) | `['pipe', 'w']` | Captured, read concurrently with stderr (§5.5) |
+| 2 (stderr) | `['pipe', 'w']` | Captured, read concurrently with stdout (§5.5) |
 
 ### 5.2 Timing
 
@@ -155,9 +157,9 @@ $elapsed = (hrtime(true) - $start) / 1_000_000_000;
 
 `hrtime(true)` returns nanoseconds as an integer. Division by 10^9 converts to seconds. Result is rounded to 3 decimal places (millisecond precision).
 
-### 5.3 Binary Resolution (Three-Tier)
+### 5.3 Binary resolution (three-tier)
 
-See ADR-004 for full rationale.
+See [ADR-004](../adr/ADR-004-binary-resolution.md) for full rationale.
 
 ```php
 resolveBinary(string $vendorBin): ?string
@@ -171,17 +173,17 @@ resolveBinary(string $vendorBin): ?string
 
 Tier 1 is checked in both source and PHAR execution. The PHAR contains no QA binaries. Generic `run` checks only the two vendor directories, not PATH.
 
-### 5.4 Container Mode (since 1.2.0)
+### 5.4 Container mode (since 1.2.0)
 
 `ProcessExecutor` accepts an optional `ContainerRuntime`. When present:
 
-- `execute()` and `passthru()` wrap commands as `docker compose --file .kcode/docker/compose.yaml --project-name kcode-<slug> exec -T [--user uid:gid] [--env XDEBUG_*] --workdir <root> php <command>` (`-T` is dropped for interactive sessions on a TTY);
+- `execute()` and `passthru()` wrap commands as `docker compose --file <root>/.kcode/docker/compose.yaml --project-name kcode-<slug> exec -T [--user uid:gid] [--env XDEBUG_*] --workdir <root> php <command>` (`-T` is dropped for interactive sessions on a TTY);
 - `ensureContainer()` runs `docker compose ps --status running --quiet php` and, when it prints nothing, `docker compose up --detach --wait`;
 - `resolveBinary()` skips the global PATH tier, which does not exist inside the container.
 
 `execute(..., inContainer: false)` / `passthru(..., inContainer: false)` run on the host (used for the compose commands themselves).
 
-### 5.5 Output Capture
+### 5.5 Output capture
 
 `execute()` reads stdout and stderr concurrently (`stream_select()` on non-blocking pipes). Sequential reads deadlock as soon as a child fills the other pipe's buffer. `passthru()` attaches STDIN, STDOUT and STDERR directly.
 
@@ -190,7 +192,7 @@ Tier 1 is checked in both source and PHAR execution. The PHAR contains no QA bin
 - `escapeshellarg()` is used for all shell-injected values in `command -v` calls.
 - `proc_open()` accepts command as an array (no shell interpolation).
 
-## 6. ToolResult
+## 6. `ToolResult`
 
 ### 6.1 Structure
 
@@ -209,11 +211,11 @@ final readonly class ToolResult
 }
 ```
 
-### 6.2 Derived Property
+### 6.2 Derived property
 
 `$success = (0 === $exitCode)` — computed in constructor, immutable.
 
-### 6.3 Combined Output
+### 6.3 Combined output
 
 ```php
 public function output(): string
@@ -221,7 +223,7 @@ public function output(): string
 
 Returns `trim(stdout + "\n" + stderr)`. Falls back to `'(no output)'` when both streams are empty.
 
-## 7. QualityReport
+## 7. `QualityReport`
 
 ### 7.1 Aggregation
 
@@ -237,33 +239,34 @@ final readonly class QualityReport
 }
 ```
 
-### 7.2 Pipeline Semantics
+### 7.2 Pipeline semantics
 
 The quality pipeline always completes all tools. `$passed` reflects the aggregate. Individual tool results are accessible via `$results` for detailed reporting.
 
-## 8. Argument Flow
+## 8. Argument flow
 
 Complete argument flow from CLI to tool binary:
 
-```
+```text
 User CLI input:
-  kcode test --coverage --suite=Unit --verbose
+  kcode test --coverage --suite=Unit --filter=testExample
 
 ↓ Application strips "test"
 
 Command receives:
-  ['--coverage', '--suite=Unit', '--verbose']
+  ['--coverage', '--suite=Unit', '--filter=testExample']
 
 ↓ TestCommand processes
 
-  extraArgs:    ['--coverage-html', '.kcode/build/coverage', '--testsuite', 'Unit']
-  passthrough:  ['--verbose']   (--coverage and --suite=Unit consumed)
+  extraArgs:    ['--coverage-html', '/project/.kcode/build/coverage', '--testsuite', 'Unit']
+  passthrough:  ['--filter=testExample']   (--coverage and --suite=Unit consumed)
 
 ↓ Devkit::run('phpunit', allArgs)
 
-Runner prepends defaults:
-  ['vendor/bin/phpunit', '--configuration', '.kcode/phpunit.xml.dist',
-   '--coverage-html', '.kcode/build/coverage', '--testsuite', 'Unit', '--verbose']
+Runner prepends the binary and its defaults:
+  ['/project/.kcode/vendor/bin/phpunit', '--configuration', '/project/.kcode/phpunit.xml.dist',
+   '--testdox', '--colors=always',
+   '--coverage-html', '/project/.kcode/build/coverage', '--testsuite', 'Unit', '--filter=testExample']
 
 ↓ ProcessExecutor::execute()
 

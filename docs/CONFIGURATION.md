@@ -1,11 +1,17 @@
 # Configuration and reproducibility
 
-[Handbook](README.md) · [Architecture](ARCHITECTURE.md)
+[Handbook](README.md) · [CLI](CLI.md) · [Architecture](ARCHITECTURE.md)
 
-Run kcode init --config to scaffold overrides. devkit.php is executable PHP returning an associative array: review it before running. Unknown keys may be ignored. Do not edit generated .kcode configuration directly.
+`kcode` derives its settings from `composer.json` and built-in defaults, and
+`devkit.php` at the project root overrides them. `kcode init --config`
+scaffolds that file. It is executable PHP that returns an array, and `kcode`
+runs it, so review it like any other code. Unknown keys are ignored: a
+misspelled key has no effect. Do not edit the configuration generated in
+`.kcode/`, because `kcode init` writes it again.
 
 ```php
 <?php
+
 declare(strict_types=1);
 
 return [
@@ -21,7 +27,8 @@ return [
 ];
 ```
 
-Infection is optional; the example pins the version but does not configure its policy. Resolve a compatible toolchain before adopting it.
+Infection is optional. The example pins its version; its configuration,
+`infection.json5`, remains the project's: see [Mutation testing](MUTATION.md).
 
 ```mermaid
 flowchart TD
@@ -37,14 +44,28 @@ flowchart TD
     I --> G
 ```
 
-The project name, first PSR-4 namespace, existing source/test directories, first major.minor PHP constraint and standard suites are detected from composer.json. Overrides win. Default tool constraints: PHPUnit ^12.5, PHPStan ^2.0, CS-Fixer ^3.64, Rector ^2.0, Psalm ^6.0. Additional tools use Composer package names. Root configs opt in for PHPUnit, PHPStan, Psalm, Rector and CS-Fixer.
+## Detection
 
-### Override reference
+| Value | Detected from |
+|---|---|
+| Project name | `name` in `composer.json`, or the directory name |
+| Namespace | The first PSR-4 namespace of `autoload`, or `App` |
+| PHP version | The first `major.minor` of `require.php`, or `8.4` |
+| Source directories | The existing PSR-4 directories of `autoload`, or `src/` |
+| Test directories | The existing PSR-4 directories of `autoload-dev`, or `tests/` |
+| Test suites | `Unit`, `Integration`, `Conformance` and `Functional` under the test directories, or one `Default` suite |
+
+The toolchain defaults to PHPUnit `^12.5`, PHPStan `^2.0`, PHP-CS-Fixer
+`^3.64`, Rector `^2.0` and Psalm `^6.0`. `tools` adds packages by their
+Composer name and changes a default by its short name (`phpunit`, `phpstan`,
+`php-cs-fixer`, `rector`, `psalm`) or package name.
+
+## Settings
 
 | Key | Type | Default | Merge strategy |
 |---|---|---|---|
-| `quality_profile` | `string` | `generic`; legacy `kariricode/*` retains `kariricode` | Replace |
-| `auto_provision` | `bool` | Adoption markers or legacy compatibility | Replace; environment opt-out wins |
+| `quality_profile` (unreleased) | `string` | `kariricode` for a `kariricode/*` package, `generic` otherwise | Replace |
+| `auto_provision` (unreleased) | `bool` | `true` when the project is adopted | Replace; `KCODE_NO_PROVISION` wins |
 | `project_name` | `string` | From `composer.json` | Replace |
 | `namespace` | `string` | From PSR-4 autoload | Replace |
 | `php_version` | `string` | From `require.php` | Replace |
@@ -52,52 +73,82 @@ The project name, first PSR-4 namespace, existing source/test directories, first
 | `psalm_level` | `int` | `3` | Replace |
 | `source_dirs` | `list<string>` | From PSR-4 autoload | Replace |
 | `test_dirs` | `list<string>` | From PSR-4 autoload-dev | Replace |
-| `exclude_dirs` | `list<string>` | `[]` generic; `['src/Contract']` KaririCode profile | Replace |
-| `test_suites` | `array<string, string>` | Auto-detected | Replace |
+| `exclude_dirs` | `list<string>` | From the quality profile; PHPStan applies it, the other tools do not | Replace |
+| `test_suites` | `array<string, string>` | Detected | Replace |
 | `coverage_exclude` | `list<string>` | `[]` | Replace |
-| `cs_fixer_rules` | `array<string, mixed>` | Selected quality profile | **Merge** (your rules win) |
-| `rector_sets` | `list<string>` | Selected quality profile | Replace |
-| `tools` | `array<string, string>` | PHPUnit, PHPStan, PHP-CS-Fixer, Rector, Psalm | **Merge** (short names or package names) |
-| `root_configs` | `bool` | `false` | Replace — `true` makes committed root tool configs win |
+| `cs_fixer_rules` | `array<string, mixed>` | From the quality profile | Merge: your rules win |
+| `rector_sets` | `list<string>` | From the quality profile | Replace |
+| `tools` | `array<string, string>` | PHPUnit, PHPStan, PHP-CS-Fixer, Rector, Psalm | Merge, by short name or package name |
+| `root_configs` | `bool` | `false` | Replace; `true` gives committed root tool configs precedence |
 | `docker.enabled` | `bool` | `false` | Replace |
 | `docker.php_version` | `string` | `php_version` | Replace |
-| `docker.image` | `?string` | `null` (build `.kcode/docker/Dockerfile`) | Replace |
-| `docker.extensions` | `list<string>` | `pcov, xdebug, intl, zip` | Replace |
+| `docker.image` | `?string` | `null`: build `.kcode/docker/Dockerfile` | Replace |
+| `docker.extensions` | `list<string>` | `pcov`, `xdebug`, `intl`, `zip` | Replace |
 | `docker.packages` | `list<string>` | `[]` | Replace |
-| `docker.ini` | `array<string, scalar>` | memory, timezone, Xdebug off | **Merge** |
-| `docker.environment` | `array<string, scalar>` | HOME, Composer, git safe.directory | **Merge** |
+| `docker.ini` | `array<string, scalar>` | No memory limit, UTC, errors shown, Xdebug off | Merge |
+| `docker.environment` | `array<string, scalar>` | `HOME`, Composer home and cache, Git `safe.directory` | Merge |
 | `docker.ports` | `list<string>` | `[]` | Replace |
 | `docker.services` | `array<string, string\|array>` | `[]` | Replace |
 | `docker.service` | `array<string, mixed>` | `[]` | Maps merge, lists append, scalars replace |
-| `assurance.profile` (unreleased) | `string` | `standard` | Replace — the profile `kcode assure` runs without `--profile` |
+| `assurance.profile` (unreleased) | `string` | `standard` | Replace; the profile `kcode assure` runs without `--profile` |
 | `assurance.profiles` (unreleased) | `array<string, array<string, bool\|array>>` | `[]` | Per profile and control: `true` adds, `false` removes, an array sets `required` and `arguments` |
 
-### Environment variables
+## Environment variables
 
 | Variable | Effect |
 |---|---|
-| `KCODE_DOCKER=1` / `0` | Default for `--docker` / `--no-docker` |
-| `KCODE_NO_PROVISION=1` | Disable on-demand provisioning |
-| `KCODE_DOCKER_BINARY` | Container CLI (default `docker`) |
-| `COMPOSER_BINARY` | Composer executable on the host |
-| `XDEBUG_MODE`, `XDEBUG_CONFIG`, `XDEBUG_SESSION` | Forwarded into the container per command |
+| `KCODE_DOCKER` | `1`, `true`, `yes` or `on` makes `--docker` the default; `0`, `false`, `no` or `off` makes it `--no-docker` |
+| `KCODE_NO_PROVISION` | `1`, `true`, `yes` or `on` turns off on-demand provisioning of the toolchain; in container mode `kcode` still generates the missing container files and starts the container |
+| `KCODE_UNTRUSTED` (unreleased) | `1` starts the [untrusted mode](CLI.md#startup-trust-mode-unreleased) |
+| `KCODE_DOCKER_BINARY` | Container CLI, `docker` by default |
+| `COMPOSER_BINARY` | Composer executable on the host; otherwise `composer` on `PATH` and the usual install paths |
+| `XDEBUG_MODE`, `XDEBUG_CONFIG`, `XDEBUG_SESSION` | Forwarded into the container for each command |
 
-### File ownership
+## File ownership
 
 | File | Location | Committed | Managed by |
 |---|---|---|---|
-| `devkit.php` | Project root | Yes | Developer |
-| `devkit.lock` | Project root | Yes (optional) | `kcode init --lock` |
-| `.kcode/` | Project root | No (gitignored) | kcode |
-
+| `devkit.php` | Project root | Yes | You |
+| `devkit.lock` | Project root | Yes, when you pin the toolchain | `kcode init --lock` |
+| `.kcode/` | Project root | No: `kcode init` adds it to `.gitignore` | `kcode` |
 
 ## Safe dependency updates
 
-Use kcode init --lock and commit devkit.lock. Pinning the launcher does not pin the resolved tools. For deliberate upgrades, review constraints, back up the old lock, remove or regenerate it only as part of the reviewed update, resolve, run kcode init --lock and inspect the diff. Never discard a lock just to make CI pass. Also pin the project dependency graph, launcher digest and execution environment. See [CI](CI.md) and [Docker](DOCKER.md).
+`kcode init --lock` copies the resolved toolchain lock, `.kcode/composer.lock`,
+to `devkit.lock`. Commit it: every later installation uses it, so a local run
+and CI resolve the same tool versions. Pinning the launcher does not pin the
+tools; the lock does.
 
-## Independent quality profiles (Unreleased)
+For a deliberate upgrade, review the constraints, keep the old lock for
+comparison, regenerate it with `kcode init --lock` as part of the reviewed
+change and inspect the diff. Never discard a lock only to make CI pass. A
+reproducible gate also pins the project's own dependency graph, the launcher
+digest and the execution environment: see [CI](CI.md) and [Docker](DOCKER.md).
 
-The generic profile uses PSR-12, no default analysis exclusions, and Rector CODE_QUALITY without automatic PHP 8.4 migration. The optional `kariricode` profile preserves historical rules. Explicit `quality_profile` and `auto_provision` apply equally to every Composer vendor. Existing KaririCode packages keep legacy defaults until explicitly configured. A committed `devkit.lock` is an adoption marker; it does not select a quality profile. Explicit `auto_provision => false` disables on-demand provisioning even if `.kcode/` exists; explicit `kcode init` remains available. `KCODE_NO_PROVISION=1` overrides all adoption settings. Review generated configs before use; generic defaults changed from previous versions, and consumers can explicitly select the historical profile to preserve them.
+## Quality profiles (unreleased)
+
+`quality_profile` selects the default rules:
+
+| | `generic` | `kariricode` |
+|---|---|---|
+| PHP-CS-Fixer | `@PSR12` | `@PSR12`, `@PHP84Migration` and stricter formatting rules, such as `declare_strict_types` and ordered imports |
+| Rector | Code quality | PHP 8.4 level set, code quality, dead code, early return and type declarations |
+| `exclude_dirs` | None | `src/Contract` |
+
+A `kariricode/*` package defaults to `kariricode` and every other project to
+`generic`; an explicit setting applies to any vendor. Release 1.3.1 applies
+the `kariricode` defaults to every project, so a project that relies on them
+keeps them by setting `'quality_profile' => 'kariricode'`. `cs_fixer_rules`
+merges into the rules of the profile; `rector_sets` and `exclude_dirs` replace
+its values. The full rule lists are in `src/Core/ProjectDetector.php`.
+
+`auto_provision` decides whether a command installs a missing toolchain.
+Without it, the project counts as adopted, and is provisioned, when it has
+`devkit.php`, `devkit.lock` or `.kcode/`, or is a `kariricode/*` package. A
+committed `devkit.lock` marks adoption only; it does not select a profile.
+`false` turns provisioning off even when `.kcode/` exists, and `kcode init`
+still installs the toolchain. `KCODE_NO_PROVISION` wins over every setting.
+Review the generated configuration after changing either setting.
 
 ## Assurance profiles (unreleased)
 
@@ -139,9 +190,9 @@ required `security-scan`, with `mutation` as an optional control and without the
 `kcode assure --plan` prints the effective plan: every control with its command, whether it is
 required, whether the profile or the project set it, and the controls the project removed.
 
-The settings are checked on every run and every `--plan`, for both profiles. An unknown entry, a wrong type or an
-unknown control is refused with exit 2 and a message that names the entry by its position and repeats
-no project text. The thresholds of a control stay where the control reads them today: `phpstan_level`,
-`psalm_level`, the tool configuration files, the complexity baseline and the owner policy of the
-security scan. `mutation` needs Infection in `tools`. No entry selects `security:image` or
-`security:dast`.
+The settings are checked on every run and every `--plan`, for both profiles. An unknown entry, a wrong
+type or an unknown control is refused with exit 2 and a message that names the entry by its position
+and repeats no project text. The thresholds of a control stay where the control reads them today:
+`phpstan_level`, `psalm_level`, the tool configuration files, the complexity baseline and the owner
+policy of the security scan. `mutation` needs Infection in `tools`. No entry selects `security:image`
+or `security:dast`.

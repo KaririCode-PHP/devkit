@@ -1,30 +1,49 @@
-# PHP security research protocol
+# PHP security research
 
-Status: the protocol below is a proposal and holds no measurement. The record of the
-[P4 semantic research](#p4--semantic-security-research) that follows it holds measurements on its own
-probes only.
+This document holds the benchmark protocol proposed for the security detection of KaririCode Devkit
+and, after it, the record of the [P4 semantic research](#p4--semantic-security-research).
+
+Status: the protocol was written on 2026-12-08, before anything was measured, and it was applied in
+part only. The measurements that exist are the
+[observed detection](../security/SECURITY-REGRESSION.md#observed-detection) of each provider of the
+unified scan on its labeled corpus, and the P4 record, on its own probes only. Both give figures per
+detector, not per CWE, and without uncertainty intervals; the repository records no independent
+review of the cases, no held-out set and no evaluation of PSAbench. The unified scan,
+`kcode security:scan`, is unreleased.
+
+## Benchmark protocol
 
 Use independently reviewed labeled cases, including vulnerable/safe pairs with the same weakness and realistic framework patterns. Evaluate PSAbench only after reviewing corpus license and setup. Keep calibration and held-out fixtures separate; do not tune on the held-out set. Run only in isolated authorized fixtures; do not expose vulnerable services publicly.
 
 Measure per CWE and per provider: TP, FP, FN, TN, precision TP/(TP+FP), recall TP/(TP+FN), F1, FPR FP/(FP+TN), unsupported and inconclusive cases, execution failures, wall time and peak RSS. Report undefined denominators as null. Report sample counts, uncertainty intervals, macro/micro averages and raw confusion matrices; never count unexecuted cases as TN. Pin PHP, tool, rule and dataset revisions and repeat identical runs. Define finding-to-case mapping before evaluation. Review disagreements independently.
 
-Initial aspirational targets: precision 95%, recall 90% on a declared controlled corpus; recalibrate after a baseline, and report per-CWE results. These are not current measurements or guarantees.
+The targets first proposed, precision 95% and recall 90% on a declared controlled corpus, to be
+recalibrated after a baseline, were not adopted: the [roadmap](../security/SECURITY-ROADMAP.md) that
+followed admits no arbitrary percentage target and no invented numerical guarantee, and the observed
+precision and recall are recorded as a regression baseline. The targets were never measurements or
+guarantees.
 
-Parser research: map existing abstract-state and reference-transfer capabilities before implementing CFG/DFG/call graph, source/sink/sanitizer contracts, intraprocedural then interprocedural analysis, aliases, path and context sensitivity and conservative unknowns. Keep the parser provider experimental until differential testing demonstrates acceptable precision, recall and runtime. Do not require KaririCode Parser for independent DevKit consumers.
+Parser research: the first plan was to map the existing abstract-state and reference-transfer
+capabilities of KaririCode Parser before implementing CFG/DFG/call graph, source/sink/sanitizer
+contracts, intraprocedural then interprocedural analysis, aliases, path and context sensitivity and
+conservative unknowns, and to keep a parser provider experimental until differential testing showed
+acceptable precision, recall and runtime. The roadmap bounded that plan to P4: one narrowly defined
+gap, at most one analysis for it and a go/no-go decision. The decision is NO-GO: no parser provider
+exists, and independent Devkit consumers do not need KaririCode Parser. The record follows.
 
 ## P4 — Semantic security research
 
 Question of the [roadmap](../security/SECURITY-ROADMAP.md): does
 [KaririCode Parser](https://github.com/KaririCode-PHP/parser) give a measurable detection advantage
-over the tools DevKit already runs? This record follows the roadmap items P4.1 to P4.3. It is
-research: nothing in it is a DevKit feature, DevKit does not depend on the Parser, and the numbers
+over the tools Devkit already runs? This record follows the roadmap items P4.1 to P4.3. It is
+research: nothing in it is a Devkit feature, Devkit does not depend on the Parser, and the numbers
 describe the probes named here and no other code.
 
 ### P4.1 — Baseline and gap
 
 Measured on 2026-12-09 on Linux with PHP 8.4.21, Psalm 6.21.4 and Semgrep 1.188.0 with the eight PHP
-rules DevKit ships, through `kcode security:scan --only=psalm-taint,semgrep` of revision
-`e5481325eb63fdef8e7d3235eab066e31eaeecb6`.
+rules Devkit ships, through `kcode security:scan --only=psalm-taint,semgrep` of revision
+`e5481325eb63fdef8e7d3235eab066e31eaeecb6`, the first commit of pull request #40.
 
 #### What the P1 corpus shows
 
@@ -57,8 +76,9 @@ unescaped.
 
 Every finding is Psalm's (42 findings, two rules on each of 21 lines): none of the eight Semgrep rules
 is about HTML output, and Semgrep reports nothing. The scan took 4.6 s and 5.5 s in two runs, and its
-largest process used 178 MiB. The label of each probe states what each detector reports, and
-`php tests/security-research-baseline.php` reproduces the table and fails when a label no longer holds.
+largest process used 178 MiB. The label of each probe states what each detector reports.
+`php tests/security-research-baseline.php --composer=<file> --psalm=<file> --semgrep=<file>` reproduces
+the table and fails when a label no longer holds.
 
 #### The gap
 
@@ -112,11 +132,13 @@ roadmap allows for P4.2 only.
 
 #### Proposed improvement and fixed scope
 
-Fixed on 2026-12-09, before any analysis code was written; the revision that adds this section holds no
-experiment.
+Fixed on 2026-12-09, before any analysis code was written. "This revision" in this section is the
+commit of pull request #40 that added it, `3c0189d0e6582f79274048677bee43f97be786b6`, which holds the
+probes and no experiment. The pull request was squash-merged, so on `main` the section and the
+experiment arrive together in `f7bbd32`.
 
 **Experiment.** One check, `reference-flow`: inside one function or method body, follow request data
-through local variables and local references to `echo` and `print`. It runs outside DevKit, from a
+through local variables and local references to `echo` and `print`. It runs outside Devkit, from a
 script that is given the autoloader of a Parser installation.
 
 **Verdicts.** For every sink of a body:
@@ -182,7 +204,7 @@ probes reported instead of 5.
 
 **Comparison (P4.3).** Baseline and baseline with the experiment, on the same probes and machine:
 reported and missed flows, false alarms, precision, recall, elapsed time and peak memory. In addition,
-a survey of two trees of real code that DevKit consumers resemble, the 152 files of `src/` of this
+a survey of two trees of real code that Devkit consumers resemble, the 152 files of `src/` of this
 revision and the 1,204 files of `src/` of Psalm 6.21.4: how many function bodies bind a reference, and
 for how many of those the experiment is not `unsupported`.
 
@@ -192,10 +214,10 @@ for how many of those the experiment is not `unsupported`.
 2. *Reach.* In each surveyed tree, more than half of the function bodies that bind a reference are
    analysed and not `unsupported`.
 3. *Cost.* On the probes the experiment takes no longer than the baseline scan and no more memory than
-   its largest process. The survey of each tree ends within 300 seconds, the longest run DevKit grants a
+   its largest process. The survey of each tree ends within 300 seconds, the longest run Devkit grants a
    provider, and within 128 MiB, the default memory limit of PHP.
 4. *Maintenance.* The experiment uses only public Parser symbols, tagged `@api` or `@experimental`,
-   needs no change to the Parser, and adds nothing to `composer.json` or `src/` of DevKit.
+   needs no change to the Parser, and adds nothing to `composer.json` or `src/` of Devkit.
 
 A GO would be a recommendation, not an integration: a provider that depends on the Parser needs the
 approval of the maintainer and an analysis contract of the Parser that is no longer experimental. After
@@ -226,7 +248,7 @@ changed. What the Parser does not provide had to be written, and it is most of t
 - The elements of an array under a loop by reference. `LocalAliasRelations` relates named variables, so
   "this variable refers to an element of that array" is kept beside it.
 
-The Parser is given by path and is not a dependency of DevKit:
+The Parser is given by path and is not a dependency of Devkit:
 
 ```bash
 composer require kariricode/parser:4.14.0      # in an empty directory outside the project
@@ -276,7 +298,7 @@ Survey of real code, `php tests/security-research-experiment.php --parser=<file>
 
 | Tree | Files | Function bodies | Bind a reference | Analysed | Unsupported | `echo` or `print` in those bodies | Elapsed | Peak memory |
 |---|---|---|---|---|---|---|---|---|
-| `src/` of DevKit, revision `3c0189d` | 152 | 730 | 1 | 1 | 0 | 0 | 0.34 s | 39 MiB |
+| `src/` of Devkit, revision `3c0189d` | 152 | 730 | 1 | 1 | 0 | 0 | 0.34 s | 39 MiB |
 | `src/` of Psalm 6.21.4 | 1,204 | 3,500 | 38 | 14 | 24 | 0 | 3.73 s | 47 MiB |
 
 The 24 unsupported bodies of Psalm: a loop by reference over a property or an array element in 10, a
@@ -288,7 +310,7 @@ an arrow function in 3.
 | Criterion | Result |
 |---|---|
 | 1. Conformance | Met: 53 of 53 verdicts as labeled. |
-| 2. Reach | Not met: 14 of 38 bodies in Psalm (37%); 1 of 1 in DevKit. |
+| 2. Reach | Not met: 14 of 38 bodies in Psalm (37%); 1 of 1 in Devkit. |
 | 3. Cost | Met: faster and smaller than the baseline on the probes, and far inside the limits on both trees. |
 | 4. Maintenance | Met as stated: public symbols only, no change to the Parser, nothing added to `composer.json` or `src/`. The price is 1,066 lines of analysis code for one check, on an interface a minor release of the Parser may change. |
 
@@ -307,8 +329,8 @@ an arrow function in 3.
   are a reproducible case to report to its maintainers; reporting it is left to the maintainer.
 
 What stays: this record, the probes and the baseline script. The experiment is kept apart and not
-removed, so that the decision can be reproduced: no DevKit command, test suite or CI job loads
-`tests/Research/ReferenceFlow`, it is not part of the PHAR, and DevKit declares no dependency for it.
+removed, so that the decision can be reproduced: no Devkit command, test suite or CI job loads
+`tests/Research/ReferenceFlow`, it is not part of the PHAR, and Devkit declares no dependency for it.
 It is bound to Parser 4.14.0 and is not maintained beyond that.
 
 The decision can be revisited on new evidence: an analysis contract of the Parser that is no longer

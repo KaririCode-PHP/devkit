@@ -2,13 +2,14 @@
 
 [Handbook](README.md) · [README standard](README-STANDARD.md) · [CLI](CLI.md)
 
-Status: unreleased. The DevKit owns reusable verification mechanisms; the
-portal owns rendering, aggregation, release resolution and localization.
-Component repositories remain the canonical source of technical content.
+The `docs:*` commands are unreleased: they exist only on the `main` branch.
+Devkit owns the reusable verification mechanisms; a portal owns rendering,
+aggregation, release resolution and localization. Each component repository
+remains the canonical source of its technical content.
 
 ## Commands
 
-Run in a trusted Composer project (or a subdirectory):
+Run them in a trusted Composer project or one of its subdirectories:
 
 ```bash
 kcode docs:discover > documentation-inventory.json
@@ -16,15 +17,16 @@ kcode docs:verify > documentation-verification.json
 ```
 
 The inventory commands run on the host without toolchain provisioning, regardless of
-the Docker setting. Output is JSON with schemaVersion 1.0, package name and PHP
-constraint, sorted repository-relative paths, roles, SHA-256 hashes and issues.
-The inventory includes root documentation and selected text/source files
-under docs, src, tests and examples. ADR/adr and SPEC/spec are classified
-case-insensitively. Symlinks in the scanned scope are rejected.
+the Docker setting. The output is JSON with `schemaVersion` 1.0, the package
+name and PHP constraint, sorted repository-relative paths, roles, SHA-256
+hashes and issues. The inventory includes the root documentation and selected
+text and source files under `docs`, `src`, `tests` and `examples`. `ADR`/`adr`
+and `SPEC`/`spec` are classified case-insensitively. Symlinks in the scanned
+scope are rejected.
 
 Discovery succeeds even when the report lists missing required documents.
-Verification returns exit 1 for a missing README.md, LICENSE, composer.json,
-invalid package name or missing PHP constraint. Malformed metadata, read
+Verification returns exit 1 for a missing `README.md`, `LICENSE` or
+`composer.json`, an invalid package name or a missing PHP constraint. Malformed metadata, read
 errors and invalid arguments also fail. This is a minimum structure gate,
 not a general Markdown linter or correctness proof.
 
@@ -34,7 +36,7 @@ Hashes identify the bytes read from the working tree, not a Git commit. A
 consumer must acquire a pinned checkout and independently record its commit
 and release mapping. Do not hash a concurrently edited checkout. No PHP
 source, examples or test files are executed by these inventory operations.
-Normal kcode project discovery still assumes trusted project configuration.
+The usual `kcode` project discovery still assumes a trusted project configuration.
 No generated files are written by the commands themselves.
 
 ## Independent editorial and provenance gates
@@ -66,11 +68,11 @@ kcode docs:extract
 kcode docs:examples
 ```
 
-Extraction uses PHP's native tokenizer with TOKEN_PARSE. The type inventory
+Extraction uses PHP's native tokenizer with `TOKEN_PARSE`. The type inventory
 lists named classes, interfaces, traits and enums declared in inventoried
-src files, with namespace, location and file SHA-256. This is not a public
+`src` files, with namespace, location and file SHA-256. This is not a public
 API classification: internal and conditional declarations may appear.
-The extraction report is schemaVersion 1.11. Each type includes declared modifiers,
+The extraction report is `schemaVersion` 1.11. Each type includes declared modifiers,
 raw attribute groups, PHPDoc, an explicit @internal marker and directly declared
 methods. Each method includes visibility (default public), modifiers, attributes,
 PHPDoc, source line, raw signature from the function keyword, parameter-list text,
@@ -183,7 +185,7 @@ trait-imported members, runtime types and contractual support status are not inf
 visibility alone does not establish an officially supported API.
 
 Example inventory lists closed top-level PHP-labelled Markdown fences and
-PHP files under docs and examples. Entries carry source path, inclusive
+PHP files under `docs` and `examples`. Entries carry source path, inclusive
 line span and SHA-256 of the extracted bytes (fenced bodies joined by LF
 without a trailing delimiter). The syntax status is parsed, invalid or
 fragment (no opening PHP tag). Token parsing does not establish full
@@ -192,10 +194,12 @@ without failing the command. It does not execute or include source files.
 
 ## Opt-in documentation quality gates
 
-    kcode docs:coverage
-    kcode docs:coverage --min=80
-    kcode docs:examples:verify
-    kcode docs:examples:verify --require-complete
+```bash
+kcode docs:coverage
+kcode docs:coverage --min=80
+kcode docs:examples:verify
+kcode docs:examples:verify --require-complete
+```
 
 Coverage reports the aggregate direct API candidate PHPDoc-presence ratio,
 counts and missing declarations. Without a threshold it is diagnostic.
@@ -204,15 +208,17 @@ exact ratio is below the requested percentage; display rounding is not used
 for comparison. An empty candidate set has a null percentage.
 
 Example verification fails on invalid native tokenizer syntax. Fragments
-are informational unless --require-complete is given. Examples are never
+are informational unless `--require-complete` is given. Examples are never
 executed, and parsed does not mean fully compiled or runtime-correct.
 Both gates run on the host, emit deterministic JSON and remain opt-in.
 
 ## Unified policy and references
 
-    kcode docs:references
-    kcode docs:quality --min=80 --require-complete
-    kcode docs:quality --provenance
+```bash
+kcode docs:references
+kcode docs:quality --min=80 --require-complete
+kcode docs:quality --provenance
+```
 
 Reference checking supports simple inline local fragments against inventoried
 Markdown documents with plain ASCII ATX headings, including duplicate heading
@@ -227,7 +233,9 @@ existing mandatory pipeline is modified. A pass is bounded to the checks.
 
 ## Declaration architecture graph
 
-    kcode docs:architecture
+```bash
+kcode docs:architecture
+```
 
 The report inventories unique named declarations and evidence-bearing edges
 for extends, implements, trait use, native parameter/return and member types.
@@ -247,8 +255,10 @@ dependencies. The command is diagnostic, read-only and deterministic.
 
 ## Namespace metrics and opt-in boundaries
 
-    kcode docs:architecture
-    kcode docs:architecture '--forbid=App\Domain:App\Infrastructure'
+```bash
+kcode docs:architecture
+kcode docs:architecture '--forbid=App\Domain:App\Infrastructure'
+```
 
 Schema 1.1 aggregates internal declaration edges by exact namespace (case
 insensitive). Distinct neighboring namespaces define incoming/outgoing
@@ -257,9 +267,11 @@ is outgoing/(incoming+outgoing), null when isolated. Abstractness is the
 ratio of interfaces and abstract classes to all classes and interfaces;
 traits and enums are excluded, and an empty denominator yields null.
 These are scoped namespace metrics, not package-level Martin metrics.
-Namespace cycles exclude intra-namespace edges.
+Namespace cycles exclude intra-namespace edges. Namespace reports also include
+the distance `|A + I - 1|`, computed before rounding and null when either
+metric is undefined.
 
-Repeat --forbid to reject internal references from a namespace prefix to
+Repeat `--forbid` to reject internal references from a namespace prefix to
 another prefix, including nested namespaces and excluding similarly named
 siblings. Violations retain the original edge evidence. Without rules the
 command is diagnostic; with rules, violations return exit 1. External and
@@ -267,45 +279,51 @@ ambiguous targets are not certified by this policy.
 
 ## Explicit engineering traceability
 
-    kcode docs:traceability
-    kcode docs:traceability --require-manifest
+```bash
+kcode docs:traceability
+kcode docs:traceability --require-manifest
+```
 
-The optional docs/traceability.json manifest declares directional links.
+The optional `docs/traceability.json` manifest declares directional links.
 Each link has a relation (implements, specifies, decides, verifies, documents
 or supports), plus from and to endpoints containing kind (file or symbol)
 and id (an exact inventoried repository-relative path or a named PHP type).
 Symbol identity is case-insensitive. Example:
 
+```json
+{
+  "schemaVersion": "1.0",
+  "links": [
     {
-      "schemaVersion": "1.0",
-      "links": [
-        {
-          "relation": "implements",
-          "from": {"kind": "symbol", "id": "App\\Service"},
-          "to": {"kind": "file", "id": "docs/spec/SPEC-001.md"}
-        }
-      ]
+      "relation": "implements",
+      "from": {"kind": "symbol", "id": "App\\Service"},
+      "to": {"kind": "file", "id": "docs/spec/SPEC-001.md"}
     }
+  ]
+}
+```
 
 The report includes specification, decision, evidence and test files,
 interface declarations, and resolved links with source path, hash, role
 and declaration line when applicable. Missing, ambiguous, identical or
 duplicate endpoints/links and invalid relation names are diagnosed.
-Missing manifests are informational unless --require-manifest is given.
+A missing manifest is informational unless `--require-manifest` is given.
 The manifest is hashed; relations are explicit author assertions, not
 proof of implementation, test success or contractual compliance. No
 evidence payload is executed or certified. No mandatory gate is changed.
 
 ## Canonical knowledge export
 
-    kcode docs:export > knowledge.json
-    kcode docs:export --provenance > knowledge.json
+```bash
+kcode docs:export > knowledge.json
+kcode docs:export --provenance > knowledge.json
+```
 
 Export schema 1.0 packages the inventory, declarations, architecture,
 traceability, example verification, lint and reference reports. Each
 section retains its own schemaVersion. The manifest lists section names,
 schema versions and SHA-256 digests of compact PHP JSON serialization
-(JSON_UNESCAPED_SLASHES, JSON_THROW_ON_ERROR), preserving key order.
+(`JSON_UNESCAPED_SLASHES`, `JSON_THROW_ON_ERROR`), preserving key order.
 The envelope carries package metadata, inventory digest, combined
 sections digest, source count, optional Git revision and gate issues.
 Digests identify serialized content, not a signature or external trust.
@@ -323,10 +341,12 @@ evidence validity, full PHP semantics or documentation correctness.
 
 ## Knowledge integrity, release identity and federation
 
-    kcode docs:export --release=v1.2.3 > knowledge.json
-    kcode docs:export:verify knowledge.json
-    kcode docs:export:verify --publication knowledge.json
-    kcode docs:federate --publication first.json second.json
+```bash
+kcode docs:export --release=v1.2.3 > knowledge.json
+kcode docs:export:verify knowledge.json
+kcode docs:export:verify --publication knowledge.json
+kcode docs:federate --publication first.json second.json
+```
 
 Release export enables Git provenance and checks the exact local tag ref
 against the inspected commit (lightweight or annotated tags are accepted).
@@ -352,40 +372,42 @@ package. It builds a case-insensitive symbol ownership index and resolves
 outside-inventory architectural edges against unique declarations across
 components. Ambiguous and unresolved references remain explicit; no
 namespace-prefix guessing. These diagnostics are not automatic gate
-failures. Federation does not retrieve repositories or publish content.
+failures. Federation schema 1.1 adds `componentGraph`, with distinct
+neighbors, reference counts and strongly connected components over the
+uniquely resolved cross-component declaration references; these are not
+Composer package dependency constraints. Federation does not retrieve
+repositories or publish content.
 
-## Engineering closure checks
+## Traceability coverage and evidence digests
 
-    kcode docs:traceability:coverage --strict
-    kcode docs:evidence:verify --strict
+```bash
+kcode docs:traceability:coverage --strict
+kcode docs:evidence:verify --strict
+```
 
 Traceability coverage counts specification files and interface declarations
 with explicit incoming implements links from a class or implementation file,
 and verifies links from test files. Strict mode requires both for each target
 and a nonempty scope. These links do not establish test execution or semantics.
 
-Evidence manifest docs/evidence-manifest.json has schemaVersion 1.0 and
-artifacts entries containing path and sha256. Only inventoried evidence files
-under docs/quality qualify. Strict mode requires a manifest and at least one
+The evidence manifest `docs/evidence-manifest.json` has `schemaVersion` 1.0
+and `artifacts` entries containing `path` and `sha256`. Only inventoried
+evidence files under `docs/quality` qualify. Strict mode requires a manifest and at least one
 checked artifact. Digest mismatches, duplicate or out-of-scope entries fail.
 The manifest pins bytes, not validity, authenticity or successful test runs.
 
-Namespace reports additionally include distance = |A + I - 1|, computed
-before rounding and null when either metric is undefined. Federation schema
-1.1 adds componentGraph with distinct neighbors, reference counts and SCCs
-over uniquely resolved cross-component declaration references. These are not
-Composer package dependency constraints.
-
-These strict checks are independently opt-in and not implicit publication
-admission requirements.
+Both strict checks are opt-in, each on its own, and publication admission
+does not require them.
 
 ## Portal catalog integration
 
-    kcode docs:portal component-a.json component-b.json > catalog.json
-    kcode docs:portal --preview knowledge.json > catalog.json
+```bash
+kcode docs:portal component-a.json component-b.json > catalog.json
+kcode docs:portal --preview knowledge.json > catalog.json
+```
 
-The versioned catalog is a presentation-neutral input for the proposed
-Astro/Starlight engineering portal. By default each artifact must pass
+The versioned catalog is a presentation-neutral input for an engineering
+portal, such as the Astro/Starlight reference described below. By default each artifact must pass
 release publication admission. Preview explicitly permits passing
 unreleased exports. One artifact per package is accepted. Component
 routes are scoped by vendor, package and tag/revision/snapshot digest;
@@ -410,8 +432,10 @@ may be used for routing; source paths are not output destinations.
 
 ## Portal content hydration
 
-    kcode docs:portal:content --preview knowledge.json > pages.json
-    kcode docs:portal:content knowledge.json > pages.json
+```bash
+kcode docs:portal:content --preview knowledge.json > pages.json
+kcode docs:portal:content knowledge.json > pages.json
+```
 
 The command hydrates one artifact against the current component checkout.
 The complete scoped inventory must match before and after hydration.
@@ -426,12 +450,12 @@ structured; evidence is metadata only. No source code or markup is executed.
 The output is a presentation-neutral bundle, not HTML or a published site.
 Build outside inventoried directories. Use a trusted immutable checkout
 and inspect content for disclosure before publication. The reference
-consumer under examples/engineering-portal illustrates an independent
-static build; it is not the final Astro/Starlight application.
+consumer under `examples/engineering-portal` illustrates an independent
+static build; it is not a production Astro/Starlight application.
 
 ## Astro/Starlight presentation reference
 
-The separate example under examples/engineering-portal/starlight consumes
+The separate example under `examples/engineering-portal/starlight` consumes
 trusted page bundles through generated Starlight Markdown collections.
 It includes version navigation, API and engineering tables, native search,
 source digest rechecks and a conservative Markdown AST policy. JavaScript
@@ -451,7 +475,7 @@ This presentation does not compute new dependency claims or certify evidence.
 
 The portal supports explicit English and Brazilian Portuguese filename variants,
 source-relative links within one component/version, and verified raster assets
-under docs/assets (PNG, JPEG, WebP). The inventory includes these asset hashes;
+under `docs/assets` (PNG, JPEG, WebP). The inventory includes these asset hashes;
 page bundles add an optional assets list with base64 bytes and extension.
 Hydration rejects digest/signature mismatches and enforces 2 MB per file and
 20 MB aggregate limits. This is an additive inventory scope and bundle field;
@@ -460,9 +484,9 @@ hydration. Starlight uses a generated source map and content-addressed files.
 Locale links do not translate text or certify translation coverage. Visual
 identity tokens are provisional; no official logo has been verified.
 
-## Further gates
+## Limits
 
-Planned, not implemented: executable example validation, API/contract
-consistency, full Markdown links and anchors, release provenance, evidence
-correlation, translation coverage and integration with portal publication.
-Do not use the structural gate as a release certification.
+The commands do not execute examples, check API or contract consistency,
+validate every Markdown link and anchor, verify a release beyond its local
+tag, correlate evidence, measure translation coverage or publish to a portal.
+A passing structural gate is not a release certification.

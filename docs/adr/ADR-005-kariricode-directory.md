@@ -1,6 +1,6 @@
 # ADR-005: Centralized .kcode/ Directory Convention
 
-**Status:** Accepted
+**Status:** Accepted — amended in 1.2.0 (see the amendment) and by [ADR-009](ADR-009-root-config-precedence.md)
 **Date:** 2025-02-28
 **Deciders:** Walmir Silva
 **Context:** KaririCode Framework Devkit v1.0.0

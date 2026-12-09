@@ -1,6 +1,6 @@
 # Docker runtime
 
-[Handbook](README.md) · [Configuration](CONFIGURATION.md)
+[Handbook](README.md) · [Configuration](CONFIGURATION.md) · [CLI](CLI.md#container)
 
 ```mermaid
 flowchart LR
@@ -13,10 +13,15 @@ flowchart LR
     C --> D
 ```
 
-The CLI remains on the host and wraps tool execution in Compose. Default image generation uses PHP CLI Alpine, Composer, git and configured extensions. Native Windows paths are not supported; use WSL2.
+`kcode` stays on the host and runs the tools through Docker Compose, in a PHP
+service that mounts the project at its host path and runs as the host user.
+The generated image starts from the official PHP CLI Alpine image of the
+configured version and adds the configured extensions, Composer, Git and
+unzip. Native Windows paths are not supported; use WSL2.
 
 ```php
 <?php
+
 return [
     'docker' => [
         'enabled' => true,
@@ -28,7 +33,11 @@ return [
 ];
 ```
 
-The Redis tag is illustrative, not an immutable image pin. Access sidecars by service name. Custom docker.image must provide compatible tools and extensions. Do not commit credentials in config.
+A sidecar is reached by its service name. The Redis tag is an example, not an
+immutable pin, and the generated Dockerfile also refers to its base images by
+tag: a rebuild can pull newer images. A custom `docker.image` replaces the
+generated image and must provide compatible tools and extensions. Keep
+credentials out of `devkit.php`.
 
 ```bash
 kcode up
@@ -40,4 +49,12 @@ kcode logs --follow
 kcode down
 ```
 
-Use up --build deliberately; down --volumes can destroy persisted service data. KCODE_DOCKER_BINARY selects a Compose-compatible CLI. XDEBUG_MODE can be forwarded per command. Use --no-docker for host mode and Python evidence. Do not reuse an incompatible host-generated vendor tree inside a container. Bind mounts and Docker daemon access are not security isolation guarantees. See [ADR-007](adr/ADR-007-container-runtime.md).
+Rebuild with `kcode up --build` deliberately, and remember that
+`kcode down --volumes` deletes the data the services persisted.
+`KCODE_DOCKER_BINARY` selects a Compose-compatible CLI, and `XDEBUG_MODE`,
+`XDEBUG_CONFIG` and `XDEBUG_SESSION` are forwarded to each command, for
+example `XDEBUG_MODE=debug kcode --docker test`. Use `--no-docker` for host
+mode and for `kcode evidence`, which needs host Python. Do not reuse a
+`vendor/` tree installed on the host inside the container when the two
+environments differ. Bind mounts and access to the Docker daemon are not
+security isolation. See [ADR-007](adr/ADR-007-container-runtime.md).

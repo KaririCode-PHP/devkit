@@ -1,30 +1,33 @@
 # SPEC-002: CLI Command Interface and Execution Pipeline
 
-**Version:** 1.2.1
+**Version:** 1.3.1
 **Status:** Normative
-**Date:** 2025-02-28 (revised 2026-11-26)
+**Date:** 2025-02-28 (revised 2026-12-09)
 **Author:** Walmir Silva
 
 ## 1. Purpose
 
 This specification defines the CLI interface, command dispatch, argument parsing, and output formatting for the `kcode` binary.
 
-## 2. Binary Invocation
+## 2. Binary invocation
 
-```
+```text
 kcode <command> [options] [arguments]
 kcode --help | -h | help
 kcode --version | -V
 kcode <command> --docker | --no-docker   (since 1.2.0)
+kcode --untrusted security:doctor        (unreleased)
 ```
 
 `--docker` / `--no-docker` are global: they are removed from the arguments before dispatch, wherever they appear before a literal `--`. Precedence: flag › `KCODE_DOCKER` (`1|true|yes|on`, `0|false|no|off`) › `devkit.php` → `docker.enabled`.
 
-Exit codes follow Unix conventions: `0` = success, `1` = tool failure, `127` = binary not found.
+`--untrusted`, before a literal `--`, or `KCODE_UNTRUSTED=1` selects the untrusted startup mode (unreleased). `bin/kcode` evaluates it before it loads the autoloader, `composer.json` or `devkit.php`: every invocation except exactly `kcode security:doctor` is refused with exit code `2`, including `--help` and `--version`. `security:doctor` prints the trust mode and runs no check; it is answered at startup and is not a registered command. A `KCODE_UNTRUSTED` value other than `0`, `1` or empty is refused with exit code `2`. See the [CLI reference](../CLI.md) for the mode and [ADR-012](../adr/ADR-012-startup-trust-boundary.md) for its limits.
 
-## 3. Command Registry
+Exit codes: `0` is success. A command that runs one tool returns the exit status of that tool, and `127` when the binary of that tool is not found (§6.2). `analyse` and `format` return the highest status among the tools they ran, and `quality` returns `1` when any tool failed. An unknown command and an uncaught exception return `1` (§4.1, §6.1).
 
-### 3.1 Available Commands
+## 3. Command registry
+
+### 3.1 Available commands
 
 | Command | Description | Tools Invoked | Toolchain prepared |
 |---|---|---|---|
@@ -50,19 +53,21 @@ Version 1.3.0 adds the shared commands:
 
 | Command | Toolchain prepared |
 |---|---|
-| complexity | yes |
-| secret:scan | container only |
-| sbom | container only |
-| coverage:evidence | yes |
-| evidence | no; host Python only |
+| `complexity` | yes |
+| `secret:scan` | container only |
+| `sbom` | container only |
+| `coverage:evidence` | yes |
+| `evidence` | no; host Python only |
 
-See [evidence reference](../EVIDENCE.md) for argument contracts and release boundary.
+The [shared checks and evidence guide](../EVIDENCE.md) describes their arguments.
 
 "Toolchain prepared" refers to §4.4.
 
-### 3.2 Command-Specific Options
+On `main` (unreleased), `bin/kcode` also registers `assure`, `security:sca`, `security:scan`, `security:image`, `security:dast`, `security:dependencies`, `security:release` and the `docs:*` commands. `Application` prepares neither the toolchain nor the container for them; `assure` calls `Devkit::prepareToolchain()` itself before it runs its controls. The [CLI reference](../CLI.md) owns their options and exit codes, and [Documentation sources and verification](../DOCUMENTATION.md) describes the `docs:*` commands.
 
-#### init
+### 3.2 Command-specific options
+
+#### `init`
 
 | Option | Effect |
 |---|---|
@@ -70,23 +75,23 @@ See [evidence reference](../EVIDENCE.md) for argument contracts and release boun
 | `--skip-install` | Generate configs only (no `composer install` in `.kcode/`) |
 | `--lock` | Copy `.kcode/composer.lock` to `devkit.lock` after installing (since 1.2.0) |
 
-#### test
+#### `test`
 
 | Option | Effect |
 |---|---|
 | `--coverage` | Enable HTML coverage report in `.kcode/build/coverage/` |
 | `--suite=Name` | Run only the named test suite |
-| All other `--*` flags | Passed through to PHPUnit |
+| All other arguments | Passed through to PHPUnit |
 
-#### migrate
+#### `migrate`
 
 | Option | Effect |
 |---|---|
 | `--dry-run` or `--check` | Show findings without making changes |
 | `-n` or `--no-interaction` | Apply all removals without prompting |
-| `--keep-configs` | Keep root tool configs (KaririCode Spec V4.3.3 §31) and set `'root_configs' => true` in devkit.php (since 1.2.1); superseded tool configs are still removed (since 1.2.0) |
+| `--keep-configs` | Keep root tool configs (KaririCode Spec V4.3.3 §31) and offer to set `'root_configs' => true` in `devkit.php` (since 1.2.1); superseded tool configs are still removed (since 1.2.0) |
 
-#### up / down / shell / exec / ps / logs (since 1.2.0)
+#### `up` / `down` / `shell` / `exec` / `ps` / `logs` (since 1.2.0)
 
 | Command | Arguments |
 |---|---|
@@ -96,47 +101,45 @@ See [evidence reference](../EVIDENCE.md) for argument contracts and release boun
 | `exec` | `<command> [arguments...]`, optionally after `--`; exit code is the command's |
 | `ps`, `logs` | passed to `docker compose ps` / `docker compose logs` |
 
-#### run (since 1.2.0)
+#### `run` (since 1.2.0)
 
 `kcode run <binary> [arguments...]` — `<binary>` is a name, never a path. Exit code 127 when it exists in neither `.kcode/vendor/bin/` nor `vendor/bin/`.
 
-#### clean
+#### `clean`
 
-| Option | Effect |
-|---|---|
-| `--all` | Remove the whole `.kcode/` directory (since 1.2.0) |
+Without an option, `clean` removes `.kcode/build/` and creates it again. `--all` removes the whole `.kcode/` directory (since 1.2.0).
 
-#### cs:fix
+#### `cs:fix`
 
 | Option | Effect |
 |---|---|
 | `--check` or `--dry-run` | Check-only mode (no modifications) |
-| All other `--*` flags | Passed through to PHP-CS-Fixer |
+| All other arguments | Passed through to PHP-CS-Fixer |
 
-#### rector
+#### `rector`
 
 | Option | Effect |
 |---|---|
 | `--fix` or `--apply` | Apply changes (default is dry-run preview) |
-| All other `--*` flags | Passed through to Rector |
+| All other arguments | Passed through to Rector |
 
-#### quality
+#### `quality`
 
 No command-specific options. Runs the pipeline: `cs-fixer --dry-run → phpstan → psalm → phpunit`. Unavailable tools are skipped automatically.
 
-## 4. Dispatch Architecture
+## 4. Dispatch architecture
 
-### 4.1 Application Router
+### 4.1 Application router
 
 `Command\Application` maps command names to `AbstractCommand` instances:
 
-```
-argv → strip script name → match command → execute(Devkit, arguments) → exit code
+```text
+argv → strip script name → match command → prepare (§4.4) → execute(Devkit, arguments) → exit code
 ```
 
 Unknown commands produce exit code 1 with a help suggestion.
 
-### 4.2 Argument Parsing
+### 4.2 Argument parsing
 
 `AbstractCommand` provides parsing utilities consumed by subclasses:
 
@@ -147,7 +150,7 @@ Unknown commands produce exit code 1 with a help suggestion.
 | `positional($args)` | Non-flag arguments | Filters out all `--*` prefixed args |
 | `passthrough($args, $consume)` | Forward remaining args | Strips consumed flags, passes rest |
 
-### 4.3 Passthrough Pattern
+### 4.3 Passthrough pattern
 
 Commands consume their own flags and forward everything else to the underlying tool:
 
@@ -158,40 +161,44 @@ $passthrough = $this->passthrough($arguments, ['--check', '--dry-run']);  // str
 $result = $devkit->run('cs-fixer', [...$extraArgs, ...$passthrough]);  // forward rest
 ```
 
-This allows users to pass tool-native flags without the devkit needing to enumerate all possibilities:
+This allows users to pass tool-native flags without KaririCode Devkit needing to enumerate all possibilities:
 
 ```bash
-kcode test --filter=testSpecificMethod --verbose
+kcode test --filter=testSpecificMethod
 kcode cs:fix --check --using-cache=no
-kcode analyse --level=7
 ```
 
-### 4.4 Toolchain Preparation (since 1.2.0)
+`analyse` forwards its arguments unchanged to both PHPStan and Psalm, and `format` to both PHP-CS-Fixer and Rector, so pass them only options that both tools accept.
 
-Before a command whose `requiresToolchain()` is `true`, `Application` calls `Devkit::prepareToolchain()`; for `requiresContainer()` only (`security`), it calls `Devkit::prepareContainer()`. A non-zero result aborts the command with that exit code.
+### 4.4 Toolchain preparation (since 1.2.0)
 
-`prepareToolchain()` provisions KaririCode components and projects that already have `.kcode/` (ADR-008): regenerate stale configs, start the container in Docker mode, install a missing or stale toolchain, run `composer install` when `vendor/autoload.php` is missing. Each step taken prints one `⚙` line. `KCODE_NO_PROVISION=1` disables provisioning; other projects get a hint to run `kcode init`.
+Before a command whose `requiresToolchain()` is `true`, `Application` calls `Devkit::prepareToolchain()`; for `requiresContainer()` only (`security`, `secret:scan`, `sbom`), it calls `Devkit::prepareContainer()`. A non-zero result aborts the command with that exit code.
 
-### 4.5 Environment Variables (since 1.2.0)
+`prepareToolchain()` provisions KaririCode components and projects that already have `.kcode/` ([ADR-008](../adr/ADR-008-on-demand-provisioning.md)): regenerate stale configs, start the container in Docker mode, install a missing or stale toolchain, run `composer install` when `vendor/autoload.php` is missing. Regenerating the configs and each installation print one `⚙` line. `KCODE_NO_PROVISION` set to `1`, `true`, `yes` or `on` disables provisioning. When a project is not provisioned and has no `.kcode/`, a hint to run `kcode init` is printed, except in container mode.
+
+On `main` (unreleased) the decision is `ProjectContext::$autoProvision` ([SPEC-001](SPEC-001-project-detection.md) §4.3.11) instead: `auto_provision` in `devkit.php` wins, then the presence of `devkit.php`, `devkit.lock` or `.kcode/`, then the `kariricode/` name prefix. `'auto_provision' => false` therefore disables provisioning even when `.kcode/` exists.
+
+### 4.5 Environment variables (since 1.2.0)
 
 | Variable | Effect |
 |---|---|
 | `KCODE_DOCKER` | Default for `--docker` / `--no-docker` |
-| `KCODE_NO_PROVISION` | `1` disables on-demand provisioning |
+| `KCODE_NO_PROVISION` | `1`, `true`, `yes` or `on` disables on-demand provisioning |
 | `KCODE_DOCKER_BINARY` | Container CLI (default `docker`; for example `podman`) |
 | `COMPOSER_BINARY` | Composer executable used on the host |
 | `XDEBUG_MODE`, `XDEBUG_CONFIG`, `XDEBUG_SESSION` | Forwarded into the container for each exec |
+| `KCODE_UNTRUSTED` (unreleased) | `1` selects the untrusted startup mode (§2) |
 
-## 5. Output Formatting
+## 5. Output formatting
 
-### 5.1 Output Streams
+### 5.1 Output streams
 
 | Stream | Content |
 |---|---|
 | STDOUT | Info messages, tool output, banners |
 | STDERR | Error messages, exception messages |
 
-### 5.2 ANSI Formatting
+### 5.2 ANSI formatting
 
 | Method | Prefix | Color |
 |---|---|---|
@@ -201,9 +208,9 @@ Before a command whose `requiresToolchain()` is `true`, `Application` calls `Dev
 | `banner()` | Ruler + bold title | Cyan (36) + Bold (1) |
 | `line()` | None | Default |
 
-### 5.3 Banner Format
+### 5.3 Banner format
 
-```
+```text
 ────────────────────────────────────────────────────────────   (cyan)
   KaririCode Devkit — Command Name                            (bold)
 ────────────────────────────────────────────────────────────   (cyan)
@@ -211,19 +218,19 @@ Before a command whose `requiresToolchain()` is `true`, `Application` calls `Dev
 
 60-character ruler width. Title indented by 2 spaces.
 
-## 6. Error Handling
+## 6. Error handling
 
-### 6.1 Command-Level
+### 6.1 Command-level
 
 `Application::run()` wraps each command execution in `try/catch`. Unhandled exceptions produce:
 
-```
+```text
 ✗ Exception message here
 ```
 
 Exit code: 1.
 
-### 6.2 Tool-Level
+### 6.2 Tool-level
 
 When a tool binary is not found, `AbstractToolRunner::run()` returns a `ToolResult` with:
 
@@ -231,13 +238,13 @@ When a tool binary is not found, `AbstractToolRunner::run()` returns a `ToolResu
 - `stderr: 'Binary not found for "toolName".'`
 - `success: false`
 
-Commands that iterate over multiple tools (analyse, quality, format) skip unavailable tools with a warning and continue.
+Commands that iterate over multiple tools (`analyse`, `quality`, `format`) skip unavailable tools and continue. Only `analyse` prints a warning for a skipped tool.
 
-## 7. Quality Pipeline Execution Order
+## 7. Quality pipeline execution order
 
 The `quality` command delegates to `Devkit::quality()`, which executes tools in this fixed order:
 
-```
+```text
 1. cs-fixer   (--dry-run --diff)
 2. phpstan     (default args)
 3. psalm       (default args)

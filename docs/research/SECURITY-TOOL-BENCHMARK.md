@@ -1,22 +1,22 @@
 # Security provider evaluation
 
-Status: candidate matrix, not measured results. A provider is admitted only after a version-pinned integration, license review, positive/negative fixtures, error handling and reproducible measurements.
+Status: candidate matrix of 2026-12-08, written before the security roadmap of KaririCode Devkit was implemented; it holds no measured result. The "Outcome" column was added afterwards: it says what `main` holds for each candidate and links to the record. The integrated commands are unreleased. A provider is admitted only after a version-pinned integration, license review, positive/negative fixtures, error handling and reproducible measurements.
 
-| Candidate | Scope | Upstream reference | Decision |
-|---|---|---|---|
-| Composer audit | PHP SCA | [CLI](https://getcomposer.org/doc/03-cli.md#audit) | Existing; normalize policy and operational outcomes |
-| Psalm | Taint | [Security analysis](https://psalm.dev/docs/security_analysis/) | Priority; verify actual locked 6.x capabilities |
-| PHPStan | Static rules | [Docs](https://phpstan.org/user-guide/getting-started) | Existing; targeted rules, not universal SAST |
-| Gitleaks | Secrets, Git history | [Repository](https://github.com/gitleaks/gitleaks) | Candidate; redact values |
-| OSV-Scanner | SCA | [Docs](https://google.github.io/osv-scanner/) | Candidate; validate Composer and offline database behavior |
-| Semgrep CE | PHP SAST | [Docs](https://semgrep.dev/docs/) | Candidate; distinguish engine and rules licenses, interfile limits |
-| zizmor | GitHub Actions | [Docs](https://docs.zizmor.sh/) | Candidate; workflow fixtures |
-| Trivy | Images, IaC, licenses | [Docs](https://trivy.dev/) | Optional infrastructure profile |
-| OpenSSF Scorecard | Repository posture | [Repository](https://github.com/ossf/scorecard) | Optional governance, network-aware |
-| Cosign | Artifact verification | [Docs](https://docs.sigstore.dev/cosign/) | Candidate; pin issuer and identity |
-| ZAP | DAST | [Docs](https://www.zaproxy.org/docs/) | Optional, explicitly authorized isolated target |
-| PHP-Fuzzer | Fuzzing | [Repository](https://github.com/nikic/PHP-Fuzzer) | Research; runtime compatibility pending |
-| SonarQube | Comparative reference | [Docs](https://docs.sonarsource.com/) | No required server |
-| Snyk | Comparative reference | [Docs](https://docs.snyk.io/) | No required SaaS |
+| Candidate | Scope | Upstream reference | Initial assessment | Outcome |
+|---|---|---|---|---|
+| Composer audit | PHP SCA | [CLI](https://getcomposer.org/doc/03-cli.md#audit) | Existing; normalize policy and operational outcomes | Integrated (P1.1, P1.2): the `composer-audit` and `composer-audit-toolchain` providers of `kcode security:sca` and `kcode security:scan`, stable 2.x from 2.8.0. See [Composer security provider](../security/COMPOSER-PROVIDER.md). |
+| Psalm | Taint | [Security analysis](https://psalm.dev/docs/security_analysis/) | Priority; verify actual locked 6.x capabilities | Integrated (P1.3): the `psalm-taint` provider of `kcode security:scan`, stable 6.x, validated with 6.0.0 and 6.21.4. See [Psalm taint analysis](../security/SECURITY-SCAN.md#psalm-taint-analysis-psalm-taint). |
+| PHPStan | Static rules | [Docs](https://phpstan.org/user-guide/getting-started) | Existing; targeted rules, not universal SAST | Not a security provider: it stays in `kcode analyse`, see the [CLI reference](../CLI.md). |
+| Gitleaks | Secrets, Git history | [Repository](https://github.com/gitleaks/gitleaks) | Candidate; redact values | Integrated (P1.4): the `gitleaks` provider of `kcode security:scan`, stable 8.x from 8.25.0, with every secret redacted. It scans the files of the project directory, not the Git history. See [Gitleaks](../security/SECURITY-SCAN.md#gitleaks-gitleaks). |
+| OSV-Scanner | SCA | [Docs](https://google.github.io/osv-scanner/) | Candidate; validate Composer and offline database behavior | Not integrated: an OSV adapter is the conditional roadmap item P1.C1, for which no trigger was recorded. |
+| Semgrep CE | PHP SAST | [Docs](https://semgrep.dev/docs/) | Candidate; distinguish engine and rules licenses, interfile limits | Integrated (P1.5, P3.1): the `semgrep` provider with eight PHP rules and the `semgrep-config` provider with twelve configuration rules, stable 1.x from 1.188.0. The rules are shipped with Devkit, none comes from the registry, and each reads one file at a time. See [Semgrep](../security/SECURITY-SCAN.md#semgrep-semgrep) and [Semgrep configuration rules](../security/SECURITY-SCAN.md#semgrep-configuration-rules-semgrep-config). |
+| zizmor | GitHub Actions | [Docs](https://docs.zizmor.sh/) | Candidate; workflow fixtures | Not integrated: four of the `semgrep-config` rules check GitHub Actions workflows, and a workflow scanner is part of the conditional roadmap item P2.C1, for which no trigger was recorded. |
+| Trivy | Images, IaC, licenses | [Docs](https://trivy.dev/) | Optional infrastructure profile | Integrated (P3.2): `kcode security:image`, provider `trivy-image`, stable 0.x from 0.71.1, opt-in. It reports the known vulnerabilities of one selected image; misconfigurations, secrets and licenses are not requested. See [Container image scan](../security/ADVANCED-CHECKS.md#container-image-scan-kcode-securityimage). |
+| OpenSSF Scorecard | Repository posture | [Repository](https://github.com/ossf/scorecard) | Optional governance, network-aware | Not integrated: no roadmap item covers it. |
+| Cosign | Artifact verification | [Docs](https://docs.sigstore.dev/cosign/) | Candidate; pin issuer and identity | Not integrated: P2.3 chose GitHub artifact attestations, which `kcode security:release` verifies with a pinned GitHub CLI, comparing the issuer and the signer workflow with the expected ones. Cosign keys are not supported. See [How provenance is verified](../security/SUPPLY-CHAIN.md#how-provenance-is-verified). |
+| ZAP | DAST | [Docs](https://www.zaproxy.org/docs/) | Optional, explicitly authorized isolated target | Integrated (P3.3): `kcode security:dast`, provider `zap-dast`, stable 2.x from 2.17.1, opt-in. It scans one loopback origin that an owner authorization document lists; isolating the application is left to the user. See [Authorized application scan](../security/ADVANCED-CHECKS.md#authorized-application-scan-kcode-securitydast). |
+| PHP-Fuzzer | Fuzzing | [Repository](https://github.com/nikic/PHP-Fuzzer) | Research; runtime compatibility pending | Not integrated: property and fuzz checks are part of the conditional roadmap item P3.C1, for which no trigger was recorded. |
+| SonarQube | Comparative reference | [Docs](https://docs.sonarsource.com/) | No required server | Not used: no comparison was run. |
+| Snyk | Comparative reference | [Docs](https://docs.snyk.io/) | No required SaaS | Not used: no comparison was run. |
 
-Record exact binary digest, version, ruleset, advisory snapshot, command, target revision, runtime, environment, network requirements, exit mapping, CPU/memory, license and raw output disclosure policy. Missing or unsupported providers cannot count as passed. Never install external scanners implicitly. No comparative test has been run.
+Record exact binary digest, version, ruleset, advisory snapshot, command, target revision, runtime, environment, network requirements, exit mapping, CPU/memory, license and raw output disclosure policy. Missing or unsupported providers cannot count as passed. Never install external scanners implicitly. No comparative test of the candidates has been run: Trivy and ZAP were each evaluated alone, and each integrated provider is measured on the labeled corpus or the fixtures of this repository, which gives a regression baseline and not a ranking. Those measurements are in [Security regression and acceptance](../security/SECURITY-REGRESSION.md), and the acceptance of each roadmap item named above is in the [roadmap status](../security/SECURITY-ROADMAP.md#status).

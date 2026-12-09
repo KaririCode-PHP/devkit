@@ -1,9 +1,11 @@
-# P1.1 and P1.2 — Composer security provider
+# Composer security provider
+
+[Handbook](../README.md) · [Unified security scan](SECURITY-SCAN.md) · [CLI](../CLI.md#pinned-composer-audit-unreleased)
 
 `kcode security:sca` audits a Composer lock with a Composer executable you have approved, and prints the
 result as canonical security evidence. It reports known advisories and abandoned packages as findings.
-It audits the project lock (`composer.lock`, P1.1) or the DevKit toolchain lock (`.kcode/composer.lock`,
-P1.2). It is unreleased. The legacy `kcode security` command is unchanged.
+It audits the project lock (`composer.lock`) or the Devkit toolchain lock (`.kcode/composer.lock`). The
+command is unreleased: it exists only on the `main` branch. It does not replace `kcode security`.
 
 [`kcode security:scan`](SECURITY-SCAN.md) runs both audits together with the other providers.
 
@@ -13,13 +15,13 @@ P1.2). It is unreleased. The legacy `kcode security` command is unchanged.
 - A stable Composer 2.x release, 2.8.0 or newer, installed as a regular file that only its owner can
   write. Give its canonical path (no symbolic link), its version and its SHA-256. Take the digest from a
   source you trust, such as the `composer.phar.sha256sum` file published with the release.
-- A `php` launcher in the directory of the PHP binary that runs kcode. Composer's `#!/usr/bin/env php`
+- A `php` launcher in the directory of the PHP binary that runs `kcode`. Composer's `#!/usr/bin/env php`
   line resolves it there.
 - A dedicated Composer home: an existing directory without `config.json`, `auth.json` or
   `composer.json`. Composer keeps its cache in it.
 - Network access to packagist.org, or to the repositories that publish advisories for the project.
 
-DevKit does not download, install or update Composer.
+Devkit does not download, install or update Composer.
 
 ## Usage
 
@@ -35,7 +37,7 @@ kcode --no-docker security:sca \
 ```
 
 Every option above is required and is given once. `--revision`, `--source-sha256` and `--state` (`clean`
-or `dirty`) describe the source the evidence is bound to. DevKit records them as given and does not
+or `dirty`) describe the source the evidence is bound to. Devkit records them as given and does not
 measure them. `kcode security:sca --help` lists the options.
 
 ### Project and toolchain scope
@@ -59,8 +61,8 @@ a missing lock is not a clean audit. The refusals below apply to the manifest of
 
 On exit 0 or 1, and on exit 2 after the tool was started or refused admission, standard output holds
 the evidence JSON: the context, one report (`composer-audit` or `composer-audit-toolchain`) with its
-status and findings, and the policy decision with its reasons. A refusal before the run prints no evidence. Messages on standard error are
-fixed text. Composer's own output, advisory titles and links are never printed or stored.
+status and findings, and the policy decision with its reasons. A refusal before the run prints no
+evidence. Messages on standard error are fixed text. Composer's own output, advisory titles and links are never printed or stored.
 
 Each finding names the package, the advisory identifier (`PKSA-…`) as its rule, the CVE when Composer
 gives one, and the severity Composer reports. A severity that is missing or not one of `low`, `medium`,
@@ -76,13 +78,14 @@ These cases exit 2 before Composer runs, because each one can hide findings:
 - `composer.json` disables packagist.org. Real Composer 2.8.12 and 2.11.3 report a known-vulnerable lock
   as clean, with exit 0 and no warning, when no repository provides advisories.
 - The Composer home holds global configuration or credentials.
-- The Composer version is outside the supported range, or kcode runs through its container.
+- The Composer version is outside the supported range, or `kcode` runs through its container.
 
 ## How the report is read
 
 Composer runs as `composer audit --locked --format=json --abandoned=fail --no-plugins --no-scripts
---no-interaction --no-ansi` in the project root, with `--working-dir=.kcode` for the toolchain scope. Its environment is exactly `PATH` (the directory of the
-PHP binary), `COMPOSER_HOME` and `COMPOSER_ROOT_VERSION=1.0.0`. Nothing is inherited, so no credential,
+--no-interaction --no-ansi` in the project root, with `--working-dir=.kcode` for the toolchain scope.
+Its environment is exactly `PATH` (the directory of the PHP binary), `COMPOSER_HOME` and
+`COMPOSER_ROOT_VERSION=1.0.0`. Nothing is inherited, so no credential,
 proxy or `COMPOSER_*` override reaches it. `COMPOSER_ROOT_VERSION` stops Composer from calling git to
 guess the root version; without it a library with no `version` field gets a warning on standard error.
 
