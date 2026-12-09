@@ -361,7 +361,10 @@ Semgrep.
   tainted argument is not followed into a closure; `mail()` is not a sink. A tainted path into a
   function or method sink is not reported when a shorter path with the same taint already reaches
   that sink, so fixing one finding can reveal another. `@psalm-taint-escape` annotations in the
-  source are trusted. No framework plugin is loaded.
+  source are trusted. No framework plugin is loaded. On the probes of the
+  [P4 research](../research/PHP-SECURITY-RESEARCH.md#p41--baseline-and-gap), Psalm 6.21.4 also misses
+  what a `foreach` by reference writes into its array, a reference bound on one of two branches, a
+  value written through a by-reference parameter, and a variable or a property named at run time.
 - **Secrets.** Detection is what the default Gitleaks rules match: a low-entropy password and a
   credential split across string literals are missed. A project that keeps a `.gitleaksignore`, or
   secret-shaped test fixtures, cannot pass this provider; there is no baseline or exception mechanism.
