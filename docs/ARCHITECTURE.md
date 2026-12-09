@@ -17,20 +17,27 @@ flowchart TD
     E --> H["Host"]
     E --> X["ContainerRuntime"]
     A --> Q["Shared quality / evidence"]
+    A --> P["Security and documentation commands (unreleased)"]
 ```
 
 | Layer | Responsibility |
 |---|---|
-| bin/kcode | Wire commands, generators, runners and execution mode |
-| Command | Parse options and render results |
-| Core | Project discovery, configuration, provisioning and orchestration |
-| Contract | Generator and runner abstractions |
-| Configuration | Render tool configs, tool manifest and Docker files |
-| Runner | Resolve executable, select config and construct arguments |
-| ValueObject | Immutable settings and results |
-| resources | Unreleased bundled quality scripts and Python diagnostics |
+| `bin/kcode` | Composition root: wires the commands, generators, runners and execution mode |
+| `src/Command` | Parse options and render results |
+| `src/Core` | Project discovery, configuration, provisioning and orchestration, and the documentation and assurance logic (unreleased) |
+| `src/Contract` | Generator and runner abstractions |
+| `src/Configuration` | Render the tool configs, the toolchain manifest and the Docker files |
+| `src/Runner` | Resolve a tool's executable, select its config and build its arguments |
+| `src/Security` (unreleased) | Bounded execution, pinned provider adapters, policy, findings, evidence and release admission |
+| `src/ValueObject` | Immutable settings and results |
+| `src/Exception` | The exceptions `kcode` raises |
+| `resources/quality` | The PHP scripts of `complexity`, `secret:scan`, `sbom` and `coverage:evidence` |
+| `resources/evidence` | The Python scripts of `kcode evidence` |
+| `resources/security` (unreleased) | The Semgrep rules of the security scan |
 
-Core orchestrates contracts. The entry point wires concrete implementations. The PHAR contains source and an inline autoloader, not the QA dependency graph.
+`src/Core` orchestrates through the contracts, and the entry point wires the
+concrete implementations. The PHAR holds the source and an inline autoloader,
+not the dependency graph of the QA tools.
 
 ## Provisioning lifecycle
 
@@ -60,7 +67,19 @@ sequenceDiagram
     D-->>U: report and exit
 ```
 
-Nearest ancestor composer.json establishes the root. Any project with devkit.php, devkit.lock or an existing .kcode is eligible for automatic provisioning; explicit auto_provision overrides eligibility and the environment opt-out wins. Legacy KaririCode package behavior remains only for compatibility. Quality profiles are selected independently of adoption. See ADR-010. A provision lock serializes preparation; relevant input changes invalidate generated state.
+The project root is the nearest ancestor directory that holds a
+`composer.json`; directories inside `.kcode/` are skipped. Before a tool runs,
+the configuration is regenerated and the toolchain installed when either is
+missing or stale. `.kcode/.provision.lock` serializes concurrent preparations,
+and a change to a relevant input invalidates the generated state.
+
+The toolchain is installed automatically only in an adopted project: one with
+`devkit.php` or `.kcode/`, or a `kariricode/*` package. On `main`
+(unreleased), a committed `devkit.lock` also counts and `auto_provision`
+decides explicitly. `KCODE_NO_PROVISION` turns automatic installation off in
+both. See [Configuration](CONFIGURATION.md#quality-profiles-unreleased),
+[ADR-008](adr/ADR-008-on-demand-provisioning.md) and
+[ADR-010](adr/ADR-010-consumer-independence.md).
 
 ## Resolution
 
@@ -75,6 +94,16 @@ flowchart TD
     D -->|No| F["Unavailable"]
 ```
 
-Generic kcode run checks only the two vendor directories; Composer audit has special Composer resolution. Root configs win only when enabled and present. See [ADR-004](adr/ADR-004-binary-resolution.md), [ADR-008](adr/ADR-008-on-demand-provisioning.md), [ADR-009](adr/ADR-009-root-config-precedence.md).
+A tool runner looks for its executable in `.kcode/vendor/bin/`, then in the
+project's `vendor/bin/` and, on the host only, on `PATH`. `kcode run` checks
+the two vendor directories only, and the Composer audit resolves Composer as
+`COMPOSER_BINARY` describes in
+[Configuration](CONFIGURATION.md#environment-variables). A root tool config
+takes precedence only when `root_configs` is enabled and the file exists. See
+[ADR-004](adr/ADR-004-binary-resolution.md) and
+[ADR-009](adr/ADR-009-root-config-precedence.md).
 
-Separate Composer graphs reduce dependency duplication but are not a sandbox. PHPUnit may load both graphs in one process. Docker mounts the project read/write. Keep security and acceptance rules explicit in consumer CI.
+The separate Composer graphs of the project and the toolchain avoid dependency
+conflicts, but they are not a sandbox: PHPUnit may load both graphs in one
+process, and the container mounts the project read-write. Keep security and
+acceptance rules explicit in the consuming project's CI.

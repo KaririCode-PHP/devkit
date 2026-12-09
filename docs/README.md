@@ -8,10 +8,19 @@
 | Developer | [Docker](DOCKER.md), [Troubleshooting](TROUBLESHOOTING.md) |
 | CI maintainer | [CI](CI.md), [Evidence](EVIDENCE.md), [Mutation](MUTATION.md) |
 | Documentation maintainer | [Documentation sources and verification](DOCUMENTATION.md), [README standard](README-STANDARD.md) |
-| Contributor | [Architecture](ARCHITECTURE.md), [Specifications and ADRs](INDEX.md), [Building](BUILDING.md) |
-| Security engineer | [Security roadmap](security/SECURITY-ROADMAP.md), [Threat model](security/THREAT-MODEL.md), [Research](research/SECURITY-LITERATURE-REVIEW.md) |
-| Release maintainer | [Releases](RELEASES.md), [Consumer migration](quality/shared-quality-migration.md) |
+| Security engineer | [Unified security scan](security/SECURITY-SCAN.md), [Composer security provider](security/COMPOSER-PROVIDER.md), [Opt-in advanced checks](security/ADVANCED-CHECKS.md), [Threat model](security/THREAT-MODEL.md) |
+| Release maintainer | [Releases](RELEASES.md), [Supply chain](security/SUPPLY-CHAIN.md), [Consumer migration](quality/shared-quality-migration.md) |
+| Contributor | [Architecture](ARCHITECTURE.md), [Building](BUILDING.md), [Specifications and ADRs](INDEX.md) |
 
-v1.2.2 supports the core CLI, provisioning, Docker and migration. Version 1.3.0 introduces shared PHP checks, evidence and experimental mutation runtime profiling. Verify publication of the corresponding release before using those commands; do not infer availability from a source build's version.
+The [technical index](INDEX.md) lists every document, including the security
+engineering records and the research behind them.
 
-DevKit owns reusable mechanisms; projects own their quality policy. Execute only trusted project configuration, Composer dependencies and executable PHP coverage. Generated files are disposable; evidence may contain proprietary code and should have controlled access.
+The latest release is 1.3.1. A command or setting marked "(unreleased)" exists
+only on the `main` branch; the [project README](../README.md#status) lists
+what that covers.
+
+Devkit owns the reusable mechanisms, and each project owns its quality policy.
+`kcode` executes the project it runs in: its configuration, its Composer
+dependencies, its tests and the PHP coverage files PHPUnit writes. Run it only
+on a project you trust. Generated files are disposable. Evidence may contain
+proprietary code and should have controlled access.

@@ -1,14 +1,11 @@
-# KaririCode Devkit — Documentation Index
+# Technical index
 
-Documentation for the **kariricode/devkit** package — the framework-independent PHP engineering toolchain.
+The architecture decisions, specifications and security engineering documents
+of KaririCode Devkit. Task-oriented guides start at the [handbook](README.md).
 
----
+## Architecture decision records
 
-## User handbook
-
-See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, evidence, mutation, adoption and troubleshooting.
-
-## Architecture Decision Records
+An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 
 | ADR | Title | Status |
 |---|---|---|
@@ -20,73 +17,72 @@ See [task-oriented guides](README.md) for configuration, CLI, Docker, CI, eviden
 | [ADR-006](adr/ADR-006-immutable-value-objects.md) | Immutable Value Objects for Tool Results | Accepted |
 | [ADR-007](adr/ADR-007-container-runtime.md) | Container Runtime Generated into `.kcode/docker/` | Accepted |
 | [ADR-008](adr/ADR-008-on-demand-provisioning.md) | On-Demand Toolchain Provisioning for a Global `kcode` | Accepted |
-| [ADR-009](adr/ADR-009-root-config-precedence.md) | Root-Level Tool Configs Take Precedence (opt-in since 1.2.1) | Accepted, amended |
-
+| [ADR-009](adr/ADR-009-root-config-precedence.md) | Root-Level Tool Configs Take Precedence | Accepted, amended in 1.2.1 |
 | [ADR-010](adr/ADR-010-consumer-independence.md) | Framework-independent adoption and quality profiles | Proposed |
-| [ADR-011](adr/ADR-011-security-architecture.md) | Security assurance and provider boundaries | Proposed |
-| [ADR-012](adr/ADR-012-startup-trust-boundary.md) | Explicit pre-autoload trust boundary | Proposed |
+| [ADR-011](adr/ADR-011-security-architecture.md) | Evidence-driven security architecture | Proposed |
+| [ADR-012](adr/ADR-012-startup-trust-boundary.md) | Explicit startup trust boundary | Proposed |
 | [ADR-013](adr/ADR-013-bounded-provider-execution.md) | Bounded provider execution | Proposed |
 | [ADR-014](adr/ADR-014-pinned-provider-admission.md) | Pinned provider admission | Proposed |
 | [ADR-015](adr/ADR-015-declarative-security-configuration.md) | Declarative security configuration | Proposed |
 | [ADR-016](adr/ADR-016-normalized-security-findings.md) | Normalized security findings | Proposed |
-| [ADR-017](adr/ADR-017-fail-closed-security-policy.md) | Fail-closed security policy | Proposed |
-| [ADR-018](adr/ADR-018-security-evidence-integrity.md) | Canonical security evidence integrity | Proposed |
+| [ADR-017](adr/ADR-017-fail-closed-security-policy.md) | Fail-closed security policy evaluation | Proposed |
+| [ADR-018](adr/ADR-018-security-evidence-integrity.md) | Canonical security evidence and independent verification | Proposed |
 | [ADR-019](adr/ADR-019-ci-security-hardening.md) | CI and release security hardening | Proposed |
 
 ## Specifications
 
-| Spec | Title | Version |
+| Spec | Title | Status |
 |---|---|---|
-| [SPEC-001](spec/SPEC-001-project-detection.md) | Project Detection and Configuration Merging | 1.2.1 |
-| [SPEC-002](spec/SPEC-002-cli-interface.md) | CLI Command Interface and Execution Pipeline | 1.2.1 |
-| [SPEC-003](spec/SPEC-003-tool-runner.md) | Tool Runner Abstraction and Process Execution | 1.2.1 |
-
-| [SPEC-004](spec/SPEC-004-documentation-inventory.md) | Documentation inventory | Existing |
-| [SPEC-005](spec/SPEC-005-security-foundation.md) | Security foundation and acceptance contracts | 1.0 scope revision |
-| [SPEC-006](spec/SPEC-006-bounded-provider-execution.md) | Bounded provider execution | Draft 0.1 |
-| [SPEC-007](spec/SPEC-007-provider-admission.md) | Pinned provider admission and provisioning protocol | Draft 0.1 |
+| [SPEC-001](spec/SPEC-001-project-detection.md) | Project Detection and Configuration Merging | Normative, version 1.2.1 |
+| [SPEC-002](spec/SPEC-002-cli-interface.md) | CLI Command Interface and Execution Pipeline | Normative, version 1.2.1 |
+| [SPEC-003](spec/SPEC-003-tool-runner.md) | Tool Runner Abstraction and Process Execution | Normative, version 1.2.1 |
+| [SPEC-004](spec/SPEC-004-documentation-inventory.md) | Documentation source inventory | Proposed |
+| [SPEC-005](spec/SPEC-005-security-foundation.md) | Security foundation | 1.0 scope revision |
+| [SPEC-006](spec/SPEC-006-bounded-provider-execution.md) | Bounded provider execution | Draft 0.2 |
+| [SPEC-007](spec/SPEC-007-provider-admission.md) | Pinned provider admission | Draft 0.2 |
 | [SPEC-008](spec/SPEC-008-security-configuration.md) | Declarative security configuration | Draft 0.1 |
 | [SPEC-009](spec/SPEC-009-security-finding.md) | Normalized security finding | Draft 0.1 |
 | [SPEC-010](spec/SPEC-010-security-policy-engine.md) | Security policy engine | Draft 0.1 |
 | [SPEC-011](spec/SPEC-011-security-evidence.md) | Canonical security evidence | Draft 0.1 |
 | [SPEC-012](spec/SPEC-012-ci-security-hardening.md) | CI and release security hardening | Draft 0.1 |
-| [SPEC-013](spec/SPEC-013-security-regression-and-disclosure.md) | Security regression and vulnerability disclosure | Draft 0.1 |
+| [SPEC-013](spec/SPEC-013-security-regression-and-disclosure.md) | Security regression and vulnerability disclosure | Draft 0.2 |
 | [SPEC-014](spec/SPEC-014-security-orchestration.md) | Security foundation orchestration | Draft 0.1 |
+
+The JSON Schemas of the exported documents are in [schema](schema/).
 
 ## Security engineering
 
-- [Literature and standards](research/SECURITY-LITERATURE-REVIEW.md)
-- [Tool evaluation](research/SECURITY-TOOL-BENCHMARK.md)
-- [PHP benchmark protocol and P4 research record](research/PHP-SECURITY-RESEARCH.md)
-- [Threat model](security/THREAT-MODEL.md)
-- [Architecture](security/SECURITY-ARCHITECTURE.md)
-- [Policy and evidence](security/SECURITY-POLICY.md)
-- [Supply chain](security/SUPPLY-CHAIN.md)
-- [Master roadmap](security/SECURITY-ROADMAP.md)
-- [Security policy](../SECURITY.md)
-- [Vulnerability response](security/VULNERABILITY-RESPONSE.md)
-- [Security regression and acceptance](security/SECURITY-REGRESSION.md)
-- [Composer security provider](security/COMPOSER-PROVIDER.md)
-- [Unified security scan](security/SECURITY-SCAN.md)
-- [Opt-in advanced checks](security/ADVANCED-CHECKS.md)
+| Document | Purpose |
+|---|---|
+| [Unified security scan](security/SECURITY-SCAN.md) | `kcode security:scan`: providers, owner configuration, policy and evidence |
+| [Composer security provider](security/COMPOSER-PROVIDER.md) | `kcode security:sca`: the audit of a Composer lock with a pinned Composer |
+| [Opt-in advanced checks](security/ADVANCED-CHECKS.md) | `kcode security:image` and `kcode security:dast` |
+| [Supply-chain assurance](security/SUPPLY-CHAIN.md) | `kcode sbom`, `kcode security:dependencies` and `kcode security:release` |
+| [Policy and evidence](security/SECURITY-POLICY.md) | Policy decisions, findings and evidence |
+| [Security architecture](security/SECURITY-ARCHITECTURE.md) | Components and trust boundaries |
+| [Threat model](security/THREAT-MODEL.md) | Assets, actors, threats and mitigations |
+| [Security policy](../SECURITY.md) | Supported versions and private reporting |
+| [Vulnerability response](security/VULNERABILITY-RESPONSE.md) | How a reported vulnerability is handled |
+| [Roadmap](security/SECURITY-ROADMAP.md) | The security engineering items and their acceptance |
+| [Regression and acceptance record](security/SECURITY-REGRESSION.md) | Regression commands and the evidence of each accepted item |
+| [Foundation closure record](security/P0-CLOSURE.md) | The reduced scope of the security foundation and its acceptance |
+| [Literature and standards](research/SECURITY-LITERATURE-REVIEW.md) | The sources behind the security design |
+| [Provider evaluation](research/SECURITY-TOOL-BENCHMARK.md) | Candidate scanners and the decision on each |
+| [PHP security research](research/PHP-SECURITY-RESEARCH.md) | The benchmark protocol and the record of the Parser-based check |
 
 ## Standards
 
-| Document | Description |
+| Document | Purpose |
 |---|---|
-| [README Standard](README-STANDARD.md) | The README layout and the GitHub About every KaririCode repository follows |
+| [README standard](README-STANDARD.md) | The README layout and the GitHub About of every KaririCode repository |
 
-## Quick Navigation
+## Repository files
 
-| Document | Description |
+| File | Purpose |
 |---|---|
-| [README](../README.md) | Installation, usage, CLI reference, architecture |
-| [BUILDING.md](BUILDING.md) | PHAR compilation, troubleshooting, release automation |
-| [CHANGELOG](../CHANGELOG.md) | Release history and migration notes |
 | [composer.json](../composer.json) | Package definition and Composer scripts |
-| [Makefile](../Makefile) | Build automation (`make help` for all targets) |
-| [ci.yml](../.github/workflows/ci.yml) | Quality pipeline on push/PR |
-| [code-quality.yml](../.github/workflows/code-quality.yml) | Security, PHPStan, CS-Fixer via kcode CLI |
-| [release.yml](../.github/workflows/release.yml) | Automated PHAR release on tag push |
-
-[P0 engineering consolidation](security/P0-CLOSURE.md)
+| [Makefile](../Makefile) | Build and quality targets; `make help` lists them |
+| [ci.yml](../.github/workflows/ci.yml) | Quality pipeline, PHAR build smoke test, release candidate attestation and admission |
+| [code-quality.yml](../.github/workflows/code-quality.yml) | Dependency validation, security audit, PHPStan and code style through `kcode` |
+| [release.yml](../.github/workflows/release.yml) | Publishes the version in `src/Core/Devkit.php` once CI and Code Quality pass on `main`, if that version has no release yet |
+| [CHANGELOG.md](../CHANGELOG.md) | Release history and the unreleased changes |
