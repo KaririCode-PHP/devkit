@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Security;
+
+use InvalidArgumentException;
+use JsonException;
+
+/**
+ * Owner authorization of an active scan: the application origins that may be attacked. An active scan sends
+ * requests built to break the application, so its target is named twice: on the command line, and in this
+ * document, whose SHA-256 comes from a channel the scanned project cannot change.
+ */
+final readonly class ActiveScanAuthorization
+{
+    private const int MAX_TARGETS = 16;
+
+    /** @param non-empty-list<string> $targets Authorized origins, in ascending order */
+    private function __construct(public array $targets)
+    {
+    }
+
+    /**
+     * Reads `{"authorized_targets":["http://127.0.0.1:8080"],"schema_version":"1.0"}`: one to sixteen
+     * loopback origins in ascending order, as canonical JSON without spaces or a final line break.
+     * @throws InvalidArgumentException When the document is anything else
+     */
+    public static function fromJson(string $json): self
+    {
+        try {
+            $data = json_decode($json, true, 4, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            throw new InvalidArgumentException('Invalid authorization JSON.');
+        }
+        $targets = \is_array($data) ? ($data['authorized_targets'] ?? null) : null;
+        if (! \is_array($data) || '1.0' !== ($data['schema_version'] ?? null)
+            || ! \is_array($targets) || ! array_is_list($targets) || [] === $targets || \count($targets) > self::MAX_TARGETS) {
+            throw new InvalidArgumentException('Invalid authorization document.');
+        }
+        $authorized = [];
+        foreach ($targets as $target) {
+            if (! \is_string($target) || null === LoopbackTarget::fromOrigin($target) || ([] !== $authorized && strcmp($authorized[array_key_last($authorized)], $target) >= 0)) {
+                throw new InvalidArgumentException('Invalid authorized target.');
+            }
+            $authorized[] = $target;
+        }
+        // Exact canonical representation rejects another property, duplicate names and noncanonical input.
+        $canonical = json_encode(['authorized_targets' => $authorized, 'schema_version' => '1.0'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        if (! hash_equals($canonical, $json)) {
+            throw new InvalidArgumentException('Authorization document is not canonical.');
+        }
+
+        return new self($authorized);
+    }
+
+    public function allows(LoopbackTarget $target): bool
+    {
+        return \in_array($target->origin, $this->targets, true);
+    }
+}

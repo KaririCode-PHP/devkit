@@ -168,6 +168,32 @@ installs no scanner, and a project without an image needs none. It runs on a tru
 See [opt-in advanced checks](security/ADVANCED-CHECKS.md) for the requirements, the findings and the
 limits.
 
+## Authorized application scan (unreleased)
+
+```bash
+kcode --no-docker security:dast --target=http://127.0.0.1:<port> \
+  --authorization=/etc/kcode/active-scan.json --authorization-sha256=<sha256> \
+  --zap=/opt/zap/ZAP_2.17.1/zap.sh --zap-version=2.17.1 --zap-sha256=<sha256> \
+  --policy=/etc/kcode/policy.json --policy-sha256=<sha256> \
+  --revision="$(git rev-parse HEAD)" --state=clean \
+  [--java-home=<dir>] [--max-seconds=<1-300>] [--json=<file>] [--sarif=<file>]
+```
+
+Attacks one running application with a ZAP release pinned by path and SHA-256 (stable 2.x, 2.17.1 or
+newer, with Java 17 or newer) and applies the owner policy to what ZAP reports. This is an active scan:
+ZAP crawls the application, submits its forms and sends attack requests, so the target must be a
+disposable copy without real data, isolated by you. The target is an origin of the loopback interface
+over plain HTTP on a port from 1024 to 65535, and an owner authorization document, admitted by its
+SHA-256, must list it; any other target is refused before ZAP starts. DevKit starts neither the
+application nor any isolation. The scan is limited to 300 seconds, and a result that names any other
+site is discarded. Exit 0: the scan completed and no finding blocks. Exit 1: the scan completed and
+findings block. Exit 2: the scan is incomplete, ZAP is unavailable, the target is not authorized or
+the input is invalid. The command is opt-in: no other command sends a request to an application,
+DevKit installs neither ZAP nor Java, and a project without an HTTP interface needs none. It runs on a
+trusted Linux host only. See
+[opt-in advanced checks](security/ADVANCED-CHECKS.md#authorized-application-scan-kcode-securitydast)
+for the risks, the requirements, the findings and the limits.
+
 ## Dependency inventory and review (unreleased)
 
 ```bash

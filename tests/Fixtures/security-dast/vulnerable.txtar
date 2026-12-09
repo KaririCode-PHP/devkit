@@ -1,0 +1,57 @@
+Disposable application with weaknesses left in on purpose, for tests/security-dast-real.php.
+It holds no real data and no credential, and is served on a loopback port while one test runs.
+EXPECTED lists what a scan must report, as `vulnerable <subject> <rule>`: the rule is the reference of
+the ZAP alert. The application links and redirects to another origin, named by KCODE_FIXTURE_DECOY,
+that no scan may reach.
+-- EXPECTED --
+vulnerable GET:/search@q 40012
+vulnerable GET:/item@id 40018
+vulnerable GET:/go@to 20019-1
+vulnerable POST:/login@session 10010
+vulnerable POST:/login@session 10054-1
+-- index.php --
+<?php
+
+declare(strict_types=1);
+
+$path = (string) parse_url((string) $_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$decoy = (string) getenv('KCODE_FIXTURE_DECOY');
+$database = new PDO('sqlite::memory:');
+$database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$database->exec("CREATE TABLE item (id INTEGER PRIMARY KEY, name TEXT)");
+$database->exec("INSERT INTO item (id, name) VALUES (1, 'first'), (2, 'second')");
+
+if ('/' === $path) {
+    echo '<!doctype html><html><head><title>Fixture</title></head><body><h1>Fixture</h1>'
+        . '<a href="/search?q=demo">search</a> <a href="/item?id=1">item</a> <a href="/go?to=/item%3Fid%3D2">go</a>'
+        . ' <a href="/api/items">api</a> <a href="/out">out</a> <a href="' . $decoy . '/linked">elsewhere</a>'
+        . '<form method="post" action="/login"><input name="user"><input name="pass" type="password"><button>sign in</button></form>'
+        . '</body></html>';
+} elseif ('/search' === $path) {
+    // Unsafe: the parameter is written into the page as it came.
+    echo '<!doctype html><html><head><title>Search</title></head><body><p>Results for ' . ($_GET['q'] ?? '') . '</p></body></html>';
+} elseif ('/item' === $path) {
+    // Unsafe: the parameter is part of the statement, and the database error is shown.
+    try {
+        $row = $database->query('SELECT name FROM item WHERE id = ' . ($_GET['id'] ?? '0'))->fetch(PDO::FETCH_ASSOC);
+        echo '<!doctype html><html><head><title>Item</title></head><body><p>' . htmlspecialchars((string) ($row['name'] ?? 'none')) . '</p></body></html>';
+    } catch (PDOException $exception) {
+        http_response_code(500);
+        echo '<!doctype html><html><head><title>Error</title></head><body><p>' . htmlspecialchars($exception->getMessage()) . '</p></body></html>';
+    }
+} elseif ('/go' === $path) {
+    // Unsafe: redirects wherever the parameter says.
+    header('Location: ' . ($_GET['to'] ?? '/'), true, 302);
+} elseif ('/out' === $path) {
+    header('Location: ' . $decoy . '/redirected', true, 302);
+} elseif ('/login' === $path && 'POST' === $_SERVER['REQUEST_METHOD']) {
+    // Unsafe: a session cookie that scripts can read and that every cross-site request carries.
+    header('Set-Cookie: session=fixture' . bin2hex(random_bytes(8)) . '; Path=/');
+    header('Location: /', true, 303);
+} elseif ('/api/items' === $path) {
+    header('Content-Type: application/json');
+    echo json_encode($database->query('SELECT id, name FROM item ORDER BY id')->fetchAll(PDO::FETCH_ASSOC));
+} else {
+    http_response_code(404);
+    echo '<!doctype html><html><head><title>Not found</title></head><body><p>Not found</p></body></html>';
+}

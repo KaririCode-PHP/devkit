@@ -81,7 +81,7 @@ jobs:
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
         with:
           php-version: '8.4'
-          extensions: phar, zlib
+          extensions: phar, zlib, pdo_sqlite
           ini-values: phar.readonly=0
 
       - name: Install dependencies
@@ -97,6 +97,7 @@ jobs:
           php build/kcode.phar --no-docker security:sca --help
           php build/kcode.phar --no-docker security:scan --help
           php build/kcode.phar --no-docker security:image --help
+          php build/kcode.phar --no-docker security:dast --help
           php build/kcode.phar security:dependencies --help
           php build/kcode.phar security:release --help
           php tests/security-composer-real.php "$(realpath "$(command -v composer)")" build/kcode.phar
@@ -148,6 +149,21 @@ jobs:
           tar -xzf "$RUNNER_TEMP/trivy.tar.gz" -C "$RUNNER_TEMP/trivy" trivy
           echo "${TRIVY_SHA256}  ${RUNNER_TEMP}/trivy/trivy" | sha256sum --check --strict
 
+      # ZAP publishes no attestation for its releases: the archive and its launcher are pinned by SHA-256.
+      - name: Install pinned OWASP ZAP
+        env:
+          ZAP_VERSION: 2.17.1
+          ZAP_ARCHIVE_SHA256: 422ef5424c291a6ed7154894e83df3f4e6fbad511465c0ceaf0fc47b0eb24a58
+          ZAP_SHA256: 55113d1909e0335d52692f13892cd1a5b5a237243f101bfa95b6e7472a0d706d
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/zap.tar.gz" \
+            "https://github.com/zaproxy/zaproxy/releases/download/v${ZAP_VERSION}/ZAP_${ZAP_VERSION}_Linux.tar.gz"
+          echo "${ZAP_ARCHIVE_SHA256}  ${RUNNER_TEMP}/zap.tar.gz" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/zap"
+          tar -xzf "$RUNNER_TEMP/zap.tar.gz" -C "$RUNNER_TEMP/zap" --strip-components=1 "ZAP_${ZAP_VERSION}"
+          echo "${ZAP_SHA256}  ${RUNNER_TEMP}/zap/zap.sh" | sha256sum --check --strict
+          /usr/bin/java -version
+
       - name: Security scan real-tool regression
         run: |
           tools=(
@@ -167,6 +183,13 @@ jobs:
           php tests/security-image-real.php "${tools[@]}" "--report=$RUNNER_TEMP/image-report"
           php tests/security-image-real.php "${tools[@]}" --kcode=build/kcode.phar
 
+      # The scan attacks two disposable applications the test serves on the loopback interface, and nothing else.
+      - name: Active scan real-tool regression
+        run: |
+          mkdir "$RUNNER_TEMP/dast-report"
+          php tests/security-dast-real.php "--zap=$RUNNER_TEMP/zap/zap.sh" "--report=$RUNNER_TEMP/dast-report"
+          php tests/security-dast-real.php "--zap=$RUNNER_TEMP/zap/zap.sh" --kcode=build/kcode.phar
+
       - name: Validate evidence and SARIF against their schemas
         env:
           SARIF_SCHEMA_SHA256: c3b4bb2d6093897483348925aaa73af03b3e3f4bd4ca38cef26dcb4212a2682e
@@ -174,8 +197,9 @@ jobs:
           curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/sarif-schema-2.1.0.json" \
             https://raw.githubusercontent.com/oasis-tcs/sarif-spec/a560296ca8c921f3bdb8d4a8db57ab83dae968a7/sarif-2.1/schema/sarif-schema-2.1.0.json
           echo "${SARIF_SCHEMA_SHA256}  ${RUNNER_TEMP}/sarif-schema-2.1.0.json" | sha256sum --check --strict
-          "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py docs/schema/security-evidence-1.0.schema.json "$RUNNER_TEMP"/scan-report/*-evidence.json "$RUNNER_TEMP"/image-report/*-evidence.json
-          "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py "$RUNNER_TEMP/sarif-schema-2.1.0.json" "$RUNNER_TEMP"/scan-report/*.sarif "$RUNNER_TEMP"/image-report/*.sarif
+          "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py docs/schema/security-evidence-1.0.schema.json "$RUNNER_TEMP"/scan-report/*-evidence.json "$RUNNER_TEMP"/image-report/*-evidence.json "$RUNNER_TEMP"/dast-report/*-evidence.json
+          "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py "$RUNNER_TEMP/sarif-schema-2.1.0.json" "$RUNNER_TEMP"/scan-report/*.sarif "$RUNNER_TEMP"/image-report/*.sarif "$RUNNER_TEMP"/dast-report/*.sarif
+          "$RUNNER_TEMP/semgrep/bin/python" -I tests/json-schema-check.py docs/schema/active-scan-authorization-1.0.schema.json "$RUNNER_TEMP/dast-report/authorization.json"
 
       - name: Supply-chain inventory and release admission real-tool regression
         env:

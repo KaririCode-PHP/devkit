@@ -112,7 +112,7 @@ final class TrivyImageAdapter implements ScanProvider
         }
         clearstatcache(true, $this->output);
         $size = is_file($this->output) ? filesize($this->output) : false;
-        $this->tooLarge = false !== $size && ($size > self::REPORT_BYTES || ! self::fits($size));
+        $this->tooLarge = false !== $size && ($size > self::REPORT_BYTES || ! DocumentFile::fits($size, self::MEMORY_FACTOR));
         $bytes = false === $size || $this->tooLarge ? null : DocumentFile::read($this->output, self::REPORT_BYTES);
         if (null === $bytes) {
             throw new InvalidArgumentException('Trivy wrote no report, or one too large to read.');
@@ -201,15 +201,6 @@ final class TrivyImageAdapter implements ScanProvider
     public function tooLarge(): bool
     {
         return $this->tooLarge;
-    }
-
-    /** Whether reading and decoding a report of this size fits the memory limit of this process: running over it cannot be caught. */
-    private static function fits(int $bytes): bool
-    {
-        $configured = \ini_get('memory_limit');
-        $limit = \is_string($configured) && '' !== $configured ? ini_parse_quantity($configured) : -1;
-
-        return $limit <= 0 || $bytes * self::MEMORY_FACTOR <= $limit - memory_get_usage(true);
     }
 
     /** A reference is scanned when Trivy names its digest; an archive has no registry digest to compare. */

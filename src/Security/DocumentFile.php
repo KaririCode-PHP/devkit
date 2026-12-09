@@ -18,6 +18,18 @@ final readonly class DocumentFile
         return false === $bytes || \strlen($bytes) > $limit ? null : $bytes;
     }
 
+    /**
+     * Whether a document of this size can be read and decoded within the memory limit of this process, when
+     * that takes `$factor` times its size. Running over the limit cannot be caught, so it is checked first.
+     */
+    public static function fits(int $bytes, int $factor): bool
+    {
+        $configured = \ini_get('memory_limit');
+        $limit = \is_string($configured) && '' !== $configured ? ini_parse_quantity($configured) : -1;
+
+        return $limit <= 0 || $bytes * $factor <= $limit - memory_get_usage(true);
+    }
+
     /** Whether the path can receive a report: a file name in an existing directory, not a directory or a symbolic link. */
     public static function writable(string $path): bool
     {

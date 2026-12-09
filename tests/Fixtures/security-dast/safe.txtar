@@ -1,0 +1,72 @@
+Disposable application with the routes of vulnerable.txtar, written safely, for tests/security-dast-real.php.
+It holds no real data and no credential, and is served on a loopback port while one test runs.
+EXPECTED lists what a scan must not report, as `safe <subject> <rule>`: the findings of the unsafe
+application. It also links and redirects to the origin named by KCODE_FIXTURE_DECOY, that no scan may reach.
+-- EXPECTED --
+safe GET:/search@q 40012
+safe GET:/item@id 40018
+safe GET:/go@to 20019-1
+safe POST:/login@session 10010
+safe POST:/login@session 10054-1
+-- index.php --
+<?php
+
+declare(strict_types=1);
+
+$path = (string) parse_url((string) $_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$decoy = (string) getenv('KCODE_FIXTURE_DECOY');
+$database = new PDO('sqlite::memory:');
+$database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$database->exec("CREATE TABLE item (id INTEGER PRIMARY KEY, name TEXT)");
+$database->exec("INSERT INTO item (id, name) VALUES (1, 'first'), (2, 'second')");
+
+header_remove('X-Powered-By');
+header("Content-Security-Policy: default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: no-referrer');
+header('Permissions-Policy: geolocation=(), camera=(), microphone=()');
+header('Cross-Origin-Opener-Policy: same-origin');
+header('Cross-Origin-Embedder-Policy: require-corp');
+header('Cross-Origin-Resource-Policy: same-origin');
+header('Cache-Control: no-store');
+header('Content-Type: text/html; charset=utf-8');
+
+$page = static fn (string $title, string $body): string => '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>' . $title . '</title></head><body>' . $body . '</body></html>';
+$text = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+if ('/' === $path) {
+    $token = bin2hex(random_bytes(16));
+    header('Set-Cookie: csrf=' . $token . '; Path=/; HttpOnly; SameSite=Strict');
+    echo $page('Fixture', '<h1>Fixture</h1><a href="/search?q=demo">search</a> <a href="/item?id=1">item</a> <a href="/go?to=item">go</a>'
+        . ' <a href="/api/items">api</a> <a href="/out">out</a> <a rel="noopener noreferrer" href="' . $text($decoy) . '/linked">elsewhere</a>'
+        . '<form method="post" action="/login"><input type="hidden" name="csrf" value="' . $token . '"><input name="user"><input name="pass" type="password"><button>sign in</button></form>');
+} elseif ('/search' === $path) {
+    echo $page('Search', '<p>Results for ' . $text((string) ($_GET['q'] ?? '')) . '</p>');
+} elseif ('/item' === $path) {
+    $statement = $database->prepare('SELECT name FROM item WHERE id = :id');
+    $statement->execute(['id' => (int) ($_GET['id'] ?? 0)]);
+    $row = $statement->fetch(PDO::FETCH_ASSOC);
+    echo $page('Item', '<p>' . $text((string) (false === $row ? 'none' : $row['name'])) . '</p>');
+} elseif ('/go' === $path) {
+    // Only a destination of this list is a redirect target.
+    $destinations = ['item' => '/item?id=2', 'search' => '/search?q=demo'];
+    header('Location: ' . ($destinations[(string) ($_GET['to'] ?? '')] ?? '/'), true, 302);
+} elseif ('/out' === $path) {
+    // A fixed destination on another origin: no parameter decides it.
+    header('Location: ' . $decoy . '/redirected', true, 302);
+} elseif ('/login' === $path && 'POST' === $_SERVER['REQUEST_METHOD']) {
+    if ('' === (string) ($_POST['csrf'] ?? '') || ! hash_equals((string) ($_COOKIE['csrf'] ?? ''), (string) ($_POST['csrf'] ?? ''))) {
+        http_response_code(403);
+        echo $page('Refused', '<p>Refused</p>');
+    } else {
+        header('Set-Cookie: session=fixture' . bin2hex(random_bytes(8)) . '; Path=/; HttpOnly; SameSite=Strict');
+        header('Location: /', true, 303);
+    }
+} elseif ('/api/items' === $path) {
+    header('Content-Type: application/json');
+    echo json_encode($database->query('SELECT id, name FROM item ORDER BY id')->fetchAll(PDO::FETCH_ASSOC));
+} else {
+    http_response_code(404);
+    echo $page('Not found', '<p>Not found</p>');
+}

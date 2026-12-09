@@ -220,3 +220,87 @@ command. They are not fixtures: their vulnerability counts change with the datab
 - The first scan of an image took 42 to 75 seconds, with the database already in the cache; a repeated
   scan through `kcode` took 2.6 to 3.7 seconds, because Trivy keeps the analysis of a layer in its
   cache. Trivy itself used 0.25 to 0.9 GiB of memory in these runs.
+
+## P3.3 — Authorized application scan
+
+```bash
+php tests/security-dast-real.php --zap=<zap.sh> [--kcode=build/kcode.phar] [--report=<directory>] [--java-home=<directory>]
+```
+
+`kcode security:dast` has its own regression: it is a separate opt-in command, and the only one that
+attacks an application. The script runs a real ZAP against the two disposable applications of
+`tests/Fixtures/security-dast`, which it serves on a loopback port with the PHP built-in server. A
+second listener stands for another system: its port is the port of the target with one more digit, both
+applications link and redirect to it, and it must receive no request in any run. The script needs
+Linux, Java 17 or newer and the `pdo_sqlite` extension. It needs no network: nothing leaves the
+loopback interface. The guide is
+[Opt-in advanced checks](ADVANCED-CHECKS.md#authorized-application-scan-kcode-securitydast).
+
+| Fixture | Expected | Observed with ZAP 2.17.1 |
+|---|---|---|
+| Application with weaknesses, under a policy that blocks from `high` | the scan completes and fails; the five labeled findings are reported: reflected cross-site scripting (`40012`), SQL injection (`40018`), open redirect (`20019-1`) and a session cookie without `HttpOnly` (`10010`) and without `SameSite` (`10054-1`); the first three are `high` with their CWE; some findings block and some do not; evidence bound to the SHA-256 of the origin; no alert title, description, attack or link in the summary, the evidence or the SARIF report | as labeled; 29 or 30 findings in all |
+| Safe application with the same seven routes, under a policy that blocks from `low` | the scan completes and passes; none of the five labeled findings; no finding above `info` | as expected; 6 informational findings |
+| The other origin both applications link and redirect to | no request in any run | none |
+| No target; no authorization; authorization file that does not exist; authorization under another digest; target the authorization does not list; target on another machine; target given by name | refused before ZAP starts, exit 2, one sentence, no request | as expected |
+| Launcher with another SHA-256; installation of another release than declared; release 2.16.1 | not started; refused; refused | as expected |
+| Scan with a time limit of 5 seconds | stopped, `timeout`, exit 2, no ZAP process and no private directory left | as expected, after 5.1 to 5.2 seconds |
+| Target where nothing listens | `error`, exit 2, no finding, without the message of the tool | as expected, after 14 to 15 seconds |
+
+Observed on these fixtures only: the five labeled findings were reported in every run, and none of them
+on the safe application. A finding the fixtures do not label is counted and does not fail the
+regression; a labeled finding that is missing does. The application with weaknesses has 24 or 25
+findings that are not labeled, from eleven other alerts of ZAP: missing response headers, the
+`X-Powered-By` header and the PHP release it names, a form without an anti-CSRF token, three
+informational alerts, and two false alarms. The false alarms are a path traversal (`6-5`, confidence
+low) on the redirect parameter of a route that opens no file, and a buffer overflow (`30001`) where the
+injected statement makes the route answer with an error. The count changes between runs because ZAP
+lists a sample of the pages for an alert it raises on many of them. This is not a measure of detection
+in general.
+
+Validated on 2026-12-09 with PHP 8.4.21, OpenJDK 17.0.21 and ZAP 2.17.1 on Linux x86-64: 30 of 30
+checks through the source launcher and through the PHAR, and once more through the source launcher
+with an installation extracted the way the CI step extracts it. The evidence, SARIF and authorization files of the runs are
+valid against `docs/schema/security-evidence-1.0.schema.json`, the SARIF 2.1.0 schema and
+`docs/schema/active-scan-authorization-1.0.schema.json` (`jsonschema` 4.25.1).
+
+| Run on the final working tree | Application with weaknesses | Safe application | Stopped scan | Target that does not answer | Whole run |
+|---|---|---|---|---|---|
+| Source launcher | 22.4 s | 20.7 s | 5.2 s | 14.6 s | 64 s |
+| PHAR | 20.9 s | 20.3 s | 5.1 s | 14.6 s | 62 s |
+
+In earlier runs of the two days a scan took 20 to 26 seconds. A scan opened 1,575 connections to the
+application with weaknesses and 1,816 to 1,835 to the safe one, which has one more form field. The
+private directory of a run held 185 MB after a scan.
+
+PHPUnit covers what needs no tool: `LoopbackTargetTest` (36 tests) for the target grammar and for what
+belongs to an origin; `ActiveScanAuthorizationTest` (27 tests) for the authorization document, its
+admission by digest and its published schema; `ZapDastAdapterTest` (93 tests) for the arguments, the
+plan, the environment, the installation checks, the report checks, the normalization and the limits,
+with report shapes taken from real ZAP output; `SecurityDastCommandTest` (58 tests) for the command
+with a stand-in launcher, among them the explicit environment, the time limit, twelve kinds of run
+that give no admissible report, the reports that name another site, and that no other command and no
+other source file can start the scan.
+
+### Measurements outside the regression
+
+Two properties were measured once by hand on 2026-12-09, because the measurement needs an unprivileged
+network namespace, which the CI runners do not allow.
+
+- **No packet outside the loopback interface.** `kcode security:dast` ran from the PHAR with ZAP 2.17.1
+  against each fixture in a network namespace whose only route to other networks is a dummy interface,
+  with a packet counter and a packet capture on it. Both scans gave their expected result. The
+  interface sent 0 packets during each scan, and 2 packets for the two control datagrams sent after
+  it, which shows that the counter works.
+- **Listening sockets on the loopback only.** Sampled every 0.4 seconds during those scans, the
+  namespace held the sockets of the application, of the other origin and three sockets of the Java
+  process of ZAP, all on `127.0.0.1`.
+
+After scans outside the namespace, the home directory of the user held no file of ZAP or Java that was
+not there before, and `/tmp` held no directory of the run. Before `user.home` and `java.io.tmpdir`
+were set, the same check found preference files of ZAP below `~/.java` and a `hsperfdata` directory in
+`/tmp`.
+
+The existing PHAR job of CI runs the regression for both launchers with ZAP 2.17.1, downloaded from its
+release and verified by SHA-256, with the Java 17 of the runner, and validates the evidence, SARIF and
+authorization files against their schemas. The CI runs of the revision are recorded in the
+[roadmap status](SECURITY-ROADMAP.md#status) once they exist.

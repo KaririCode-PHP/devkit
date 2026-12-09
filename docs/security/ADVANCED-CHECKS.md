@@ -1,8 +1,9 @@
 # P3.2 and P3.3 — Opt-in advanced checks
 
 This guide covers the checks that are never part of an ordinary run and that only an explicit command
-starts. The container image scan (`kcode security:image`, P3.2) is described below and is unreleased.
-The authorized application check (P3.3) is not implemented yet.
+starts: the container image scan (`kcode security:image`, P3.2) and the
+[authorized application scan](#authorized-application-scan-kcode-securitydast)
+(`kcode security:dast`, P3.3). Both are unreleased.
 
 ## Container image scan (`kcode security:image`)
 
@@ -267,3 +268,335 @@ valid against its schema. Observed on these fixtures only: 11 of 11 labeled find
 image and 29 of 29 of the public image were reported, and none on the package labeled safe. That is
 not a measure of detection in general. The measurements and the CI status are in
 [Security regression and acceptance](SECURITY-REGRESSION.md#p32--container-image-scan).
+
+## Authorized application scan (`kcode security:dast`)
+
+```bash
+kcode --no-docker security:dast \
+  --target=http://127.0.0.1:8080 \
+  --authorization=/etc/kcode/active-scan.json --authorization-sha256=<sha256> \
+  --zap=/opt/zap/ZAP_2.17.1/zap.sh --zap-version=2.17.1 --zap-sha256=<sha256> \
+  --policy=/etc/kcode/policy.json --policy-sha256=<sha256> \
+  --revision="$(git rev-parse HEAD)" --state=clean \
+  [--java-home=<dir>] [--max-seconds=<1-300>] [--json=dast-evidence.json] [--sarif=dast.sarif]
+```
+
+Attacks one running application with a [ZAP](https://www.zaproxy.org/) release you approved (the tool
+known as OWASP ZAP) and applies the owner policy to what ZAP reports. ZAP crawls the application from
+its root, submits its forms and sends requests built to break it, such as SQL injection, cross-site
+scripting and path traversal payloads. This is an active scan: it can change and damage the
+application it is aimed at.
+
+Only this command starts an active scan, and only against the target it is given. `kcode quality`,
+`kcode security:scan` and every other command never send a request to an application, and
+`security:scan` refuses a configuration that names the `zap-dast` provider.
+
+Read this before the first run:
+
+- **Scan a disposable copy only.** The scan submits every form it finds, so it creates, changes and
+  deletes whatever the application lets an anonymous visitor create, change and delete. Use test data
+  and no real credential.
+- **Isolate the application yourself.** DevKit starts neither the application nor any isolation, and
+  it is not a sandbox. An application under attack may call other systems on its own: send mail, call
+  an API, fetch an address it was given. Run it where it reaches nothing that matters, for example in
+  a container or a network namespace without a route to other networks.
+- **Know what answers at the port.** A loopback port can be a tunnel, a port forward or a published
+  container port that leads to another system. The authorization is the statement of the owner that
+  whatever answers there may be attacked; DevKit cannot check it.
+
+A scan that finds nothing does not prove that the application is safe: only what an anonymous crawl
+reaches is attacked, with the rules ZAP ships.
+
+### When the active scan applies
+
+| Project | What applies |
+|---|---|
+| Library, command-line tool or anything else without an HTTP interface | Nothing. No DevKit command needs ZAP or Java, and none looks for them. |
+| Web application or HTTP API that can be started on the loopback interface of the host with test data | `--target=http://127.0.0.1:<port>`. Start the application yourself, the way its own tests do. |
+| Application that needs TLS, a host name, a path prefix or a port below 1024 | Start a copy over plain HTTP on a loopback port from 1024. Nothing else is accepted. |
+| Staging and production systems, and any other machine | Refused: an address outside the loopback network `127.0.0.0/8` cannot be given. |
+| Pages behind a sign-in, routes no page links to, navigation built by JavaScript | Not reached. See the [limits](#risks-and-limits-of-the-active-scan). |
+
+### Requirements of the active scan
+
+- A trusted Linux host with PHP 8.4 or newer, inside a Composer project. The command refuses to run in
+  the DevKit container.
+- An extracted ZAP release: a stable 2.x release, 2.17.1 or newer, whose launcher `zap.sh` is given by
+  its canonical path and its SHA-256. The installation directory, its `lib` and `plugin` directories
+  and `zap-<version>.jar` must be writable by their owner only. DevKit does not install or download
+  ZAP. Validated with 2.17.1 on Linux x86-64.
+- Java 17 or newer, which ZAP 2.17 requires: `java` in `/usr/bin` or `/bin`, or the installation named
+  by `--java-home`. Validated with OpenJDK 17.
+- About 300 MB free in the temporary directory: ZAP unpacks its add-ons into a private directory there
+  (185 MB after a scan of the fixtures). The path of that directory may hold letters, digits and the
+  characters `/ . _ + -` only, because it is passed to Java as an option.
+- The application, already running, on an address of the loopback network over plain HTTP, on a port
+  from 1024 to 65535.
+- The owner policy of the [unified security scan](SECURITY-SCAN.md#owner-documents) and the
+  authorization below, each with its SHA-256.
+
+Authorization ([schema](../schema/active-scan-authorization-1.0.schema.json)): the origins that may be
+attacked, as these exact bytes, with the two keys in this order, the origins in ascending byte order,
+no space and no line break:
+
+```json
+{"authorized_targets":["http://127.0.0.1:8080"],"schema_version":"1.0"}
+```
+
+It lists one to sixteen origins and holds at most 64 KiB. Keep the document and its SHA-256 where the
+scanned project cannot change them, like the policy. A target the document does not list is refused
+before ZAP is started.
+
+```bash
+printf '%s' '{"authorized_targets":["http://127.0.0.1:8080"],"schema_version":"1.0"}' > active-scan.json
+sha256sum active-scan.json
+```
+
+A ZAP release carries no signed attestation. One way to obtain a release and the value for
+`--zap-sha256`:
+
+```bash
+version=2.17.1
+curl --fail --location --remote-name \
+  "https://github.com/zaproxy/zaproxy/releases/download/v${version}/ZAP_${version}_Linux.tar.gz"
+sha256sum "ZAP_${version}_Linux.tar.gz"
+tar -xzf "ZAP_${version}_Linux.tar.gz"
+sha256sum "ZAP_${version}/zap.sh"
+```
+
+The release used for validation, as downloaded on 2026-12-08. The first value is also the digest GitHub
+records for the release file:
+
+| Release | SHA-256 of `ZAP_<version>_Linux.tar.gz` | SHA-256 of `zap.sh` |
+|---|---|---|
+| 2.17.1 | `422ef5424c291a6ed7154894e83df3f4e6fbad511465c0ceaf0fc47b0eb24a58` | `55113d1909e0335d52692f13892cd1a5b5a237243f101bfa95b6e7472a0d706d` |
+
+### Options of the active scan
+
+Each option is given once, as `--name=value`.
+
+| Option | Meaning |
+|---|---|
+| `--target` | Origin of the application: `http://127.<0-255>.<0-255>.<0-255>:<port>`, with a port from 1024 to 65535 and nothing after it. A host name, `https`, a path, another address and a port below 1024 are refused. The whole origin is scanned. |
+| `--authorization`, `--authorization-sha256` | The authorization and its SHA-256, from a channel the scanned project cannot change. The target must be one of its origins. |
+| `--zap`, `--zap-version`, `--zap-sha256` | The launcher `zap.sh`, its release and its SHA-256. A launcher with another SHA-256 is not started. |
+| `--policy`, `--policy-sha256` | The owner policy and its SHA-256, from a channel the scanned project cannot change. |
+| `--revision`, `--state` | The project revision the scan is recorded for (40 or 64 lowercase hexadecimal characters) and whether it had uncommitted changes (`clean` or `dirty`). The caller declares both; they are not measured, and DevKit does not know which revision the running application was built from. |
+| `--java-home` | Canonical path of the Java installation that runs ZAP. Without it, `java` is taken from `/usr/bin` or `/bin`. |
+| `--max-seconds` | Time ZAP is given, from 1 to 300 seconds; 300 when omitted. A scan that is not done by then is stopped and is incomplete. |
+| `--json` | Write the canonical evidence JSON to this file. |
+| `--sarif` | Write a SARIF 2.1.0 report to this file. |
+
+### Result of an active scan
+
+A real run with ZAP 2.17.1 on the application with weaknesses of the fixtures, under a policy that
+blocks from `high`:
+
+```text
+Active scan of http://127.0.0.1:6100
+  Target SHA-256: 8f6dd585da9633f9b7fe4f792df802afa1d786b78e1e401cf4890cb29411c283
+  Authorization SHA-256: b8e58c169f73619dc57381fa05254d59922f87c005916bb821bde190338ad72b
+
+Security scan of revision aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (clean)
+Policy: a finding of severity high or higher blocks; a finding of unknown severity always blocks.
+
+  PROVIDER                   VERSION      STATUS       FINDINGS BLOCKING
+  zap-dast                   2.17.1       complete           30        5
+
+Findings: 30, of which 5 block
+  BLOCK  zap-dast: 20020-1 in control GET:/ (severity high, CWE-1395)
+  BLOCK  zap-dast: 20019-1 in control GET:/go@to (severity high, CWE-601)
+  BLOCK  zap-dast: 6-5 in control GET:/go@to (severity high, CWE-22)
+  BLOCK  zap-dast: 40018 in control GET:/item@id (severity high, CWE-89)
+  BLOCK  zap-dast: 40012 in control GET:/search@q (severity high, CWE-79)
+  allow  zap-dast: 10038-1 in control GET:/ (severity medium, CWE-693)
+  ...
+  allow  zap-dast: 10054-1 in control POST:/login@session (severity low, CWE-1275)
+  allow  zap-dast: 10111 in control POST:/login@user (severity info)
+
+Result: failed. 5 finding(s) block.
+Evidence SHA-256: de7f43e40c83127a4cab992774f7aeb1a5b3deae8fdc7464dd7e92a26c180846
+```
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The scan completed and no finding blocks. |
+| 1 | The scan completed and findings block. |
+| 2 | The scan is incomplete, ZAP is unavailable, the target is not authorized or the input is invalid. |
+
+The summary lists the first 100 findings; the JSON and SARIF reports hold all of them. The evidence
+follows the [evidence schema](../schema/security-evidence-1.0.schema.json) of the unified scan. Its
+`source_sha256` is the SHA-256 of the target origin, the value printed as `Target SHA-256`
+(`printf '%s' 'http://127.0.0.1:8080' | sha256sum`). Its `revision` and `dirty` are the values of
+`--revision` and `--state`. The origin itself and the SHA-256 of the authorization are printed and are
+not part of the evidence.
+
+A refusal happens before ZAP is started, with exit code 2 and one sentence: a target that is no
+loopback origin, an authorization that is missing, changed or not canonical, a target the authorization
+does not list, an unsupported release, an installation that is not the declared release or that others
+can write, and a `--java-home` without an executable `bin/java`.
+
+A scan that did not complete is never a pass:
+
+| Status | When | What to do |
+|---|---|---|
+| `unavailable` | The launcher is missing, is not a canonical protected path or has another SHA-256. | Install the approved release and pass its values. |
+| `timeout` | ZAP ran for longer than `--max-seconds`. It was stopped, and the application received part of the scan. There is no partial result. | Scan a smaller application, or give the scan its full 300 seconds. |
+| `error` | ZAP failed or its report was not admitted: nothing answers at the target, Java is missing or older than 17, the temporary directory is full, the plan ended with an error or a warning, the report is missing, names another release, holds no site or holds a field DevKit does not know. | Check the application, Java, the free space and the declared release. The message of ZAP is not repeated. |
+| `error`, with the note "ZAP reported a site or a request outside the authorized target" | The report names another site than the target, or a request outside it. The result is discarded, because something else may have been scanned. | Check what the application links and redirects to, and that no other process uses the proxy ZAP opens while it scans. |
+| `error`, with the note "ZAP reported more than can be listed" | The report holds more than 8 MiB or 10,000 findings, reading it does not fit the PHP memory limit, or a request path with its input name takes more than 1,024 characters. | Scan a smaller copy of the application, or raise the limit with `php -d memory_limit=<size>`. |
+
+### What an active scan finding holds
+
+| Field | Value |
+|---|---|
+| `category`, `subject_kind` | `other`, `control` |
+| `subject` | `<METHOD>:<path>` of the request ZAP raised the alert for, followed by `@<input>` when ZAP names the parameter, header or cookie: `GET:/item@id`, `POST:/login@session`. The query string is left out, because it holds the attack and can hold a token of the application. A character outside the subject alphabet becomes `_`. |
+| `rule`, `occurrence` | The reference of the ZAP alert, for example `40018` (SQL injection) or `10054-1` (cookie without a `SameSite` attribute). ZAP documents its alerts by these references at <https://www.zaproxy.org/docs/alerts/>. |
+| `severity` | The risk ZAP grades: `high`, `medium`, `low`, or `info` for an informational alert. ZAP has no grade above high, so no finding is `critical`. |
+| `confidence` | The confidence ZAP states: `low`, `medium` or `high`. |
+| `cwe` | The weakness ZAP assigns to the alert, when it assigns one. |
+| `cve`, `cvss_tenths`, `cvss_vector`, `line` | Empty. |
+
+A finding tells which request to look at, which input, and which rule: enough to find the handler in
+the source and to read what ZAP says about the weakness and its remedy. The title, the description,
+the solution, the attack string, the evidence and the response that ZAP reports are not kept, and
+nothing ZAP prints is repeated. One alert raised for several requests is one finding for each request;
+the same request under the same rule is one finding.
+
+An informational alert describes something ZAP observed, such as a session cookie it identified, and
+is no weakness by itself. It has the severity `info`, which blocks only under a policy that blocks from
+`info`.
+
+### Evaluation of ZAP
+
+The roadmap asks for one established tool. ZAP (Zed Attack Proxy, Apache-2.0) was evaluated on
+2026-12-08 with release 2.17.1 of 2026-11-29, by running it against disposable applications; no other
+tool was evaluated.
+
+| Requirement | Finding |
+|---|---|
+| Runs unattended and ends | `zap.sh -cmd -autorun <plan>` runs an automation plan without a desktop and ends with 0 when the plan succeeded, 1 after an error and 2 after a warning. A target that does not answer is an error. |
+| Restricted scope | A context limits what the crawler and the active scanner request. ZAP reads each address of a context as a prefix: with `http://127.0.0.1:6100`, a test recorded 228 requests, attacks among them, to an application on port 61001 that the target linked to. With a final slash, and with everything but the exact origin excluded, the same test recorded none. |
+| No request of its own | With `-silent` ZAP makes no update check. In a network namespace whose only route out is a counted interface, the scans of both fixtures sent no packet outside the loopback interface. |
+| Listening sockets | ZAP always opens a proxy, on `localhost:8080` unless told otherwise, and ends when that port is taken; its receiver of out-of-band callbacks listens on every interface by default. Both can be moved to a chosen loopback address and port, and the API can be switched off. |
+| Files outside its directory | Java reads neither `HOME` nor `TMPDIR`: until `user.home` and `java.io.tmpdir` were set, ZAP wrote preference files below the home directory of the user and the JVM a directory below `/tmp`. |
+| Machine-readable result | The `traditional-json` report lists each alert with its reference, risk, confidence and CWE and the requests it was raised for, and names the release that wrote it. |
+| Pinned and verifiable | Release files have published SHA-256 digests and no signed attestation. DevKit pins the launcher by SHA-256 and compares the release named in each report with the declared one. |
+| No browser needed | One rule of the default policy, DOM XSS (40026), drives a browser. It is switched off: a browser makes requests of its own and outlives a stopped scan. |
+
+A 3.x release is refused until it is validated: the report is checked field by field.
+
+### How ZAP is run
+
+```text
+zap.sh -cmd -silent -dir <private directory>/zap -host 127.0.0.1 -port <free loopback port>
+  -config api.enabled=false -config oast.callback.localaddr=127.0.0.1
+  -config oast.callback.remoteaddr=127.0.0.1 -autorun <private directory>/plan.yaml
+```
+
+The plan DevKit writes has one context and five jobs. It is written as one line of JSON, which is also
+YAML, and is equivalent to:
+
+```yaml
+env:
+  contexts:
+    - name: kcode
+      urls: ["http://127.0.0.1:8080/"]
+      excludePaths: ["^(?!http://127\\.0\\.0\\.1:8080(?:/.*)?$).*$"]
+  parameters: {failOnError: true, failOnWarning: false, continueOnFailure: false, progressToStdout: false}
+jobs:
+  - {type: spider, parameters: {context: kcode}}
+  - {type: passiveScan-wait, parameters: {}}
+  - type: activeScan
+    parameters: {context: kcode}
+    policyDefinition: {rules: [{id: 40026, name: DOM XSS, threshold: "Off"}]}
+  - {type: passiveScan-wait, parameters: {}}
+  - {type: report, parameters: {template: traditional-json, reportDir: <private directory>, reportFile: report.json}}
+```
+
+- Once, as a direct child without a shell, limited to `--max-seconds`. The plan sets no time limit of
+  its own, so a slow scan ends as `timeout` and never as a shorter scan that looks complete. What ZAP
+  prints is limited to 16 MiB and is never shown.
+- In a new private directory that is removed afterwards. It holds the home directory of ZAP, the home
+  and temporary directories of Java, the plan and the report, which holds the attack strings and the
+  responses of the application. The working directory is empty.
+- With the environment `PATH=/usr/bin:/bin`, a private `HOME` and `TMPDIR`,
+  `JAVA_TOOL_OPTIONS=-Duser.home=<private> -Djava.io.tmpdir=<private> -XX:-UsePerfData`, `JAVA_HOME`
+  when `--java-home` is given, and nothing else: no proxy setting, credential or ZAP option of the
+  caller is inherited.
+- With every listening socket on `127.0.0.1`: the proxy on a port that was free just before the start
+  and is not the port of the target, the callback receiver, and an internal server. The API is off.
+- Only a run that ends with status 0 and leaves a report of the declared release is admitted. A report
+  that names a site other than the target, or a request outside it, is discarded with its own note,
+  and a report without any site is incomplete: ZAP lists every site it holds a request for.
+
+### Risks and limits of the active scan
+
+- Linux only. Validated on x86-64 with ZAP 2.17.1 and OpenJDK 17 only; a later 2.x release is accepted
+  and was not run.
+- Loopback addresses, plain HTTP and ports from 1024 only. The whole origin is the scope: a path prefix
+  cannot be selected or left out.
+- Anonymous only. No sign-in, session, token or header can be configured, so pages behind a sign-in
+  are not reached.
+- Only what the crawler reaches from the root by following links and submitting forms is attacked. No
+  browser is used: navigation built by JavaScript is not followed, and the DOM XSS rule is off. No
+  OpenAPI, GraphQL or SOAP description is imported, so an API no page links to is not found.
+- 300 seconds at most, and no partial result. The two fixture applications, of seven routes each, took
+  20 to 26 seconds, of which ZAP needs 5 to 8 to start; larger applications were not measured.
+- The scan is not a sandbox and not a network control. The scope is enforced by ZAP, from the plan
+  above, and checked afterwards in the report ZAP itself writes. What the application does on its own
+  while it is attacked is outside that control. Isolate the application.
+- While it scans, ZAP keeps a proxy open on a loopback port, and any process of the host can send
+  requests through it. Such a request appears in the report as another site, and the result is
+  discarded.
+- The pin covers `zap.sh` only: not the program file, the add-ons or Java. DevKit checks that the
+  installation directory, `lib`, `plugin` and `zap-<version>.jar` are writable by their owner only; it
+  does not check each file, and it does not authenticate the publisher.
+- The severities are the risk grades of ZAP, and its alerts include false alarms: on the fixture with
+  weaknesses, ZAP 2.17.1 reports a path traversal (`6-5`, confidence low) for the redirect parameter of
+  a route that opens no file.
+- An alert that ZAP raises for many pages, such as a missing header, lists a sample of them that
+  changes from run to run: scans of the same fixture reported 29 and 30 findings. The findings on a
+  named input were the same in every run.
+- A finding names a request, not a source line, and holds no description: the text of an alert stays
+  with ZAP, and no scanner text is exported.
+- The evidence records the SHA-256 of the origin, not the origin, the authorization or what answered at
+  the port.
+- A report over 8 MiB or 10,000 findings is not listed, five times the size of the report must be free
+  under the PHP memory limit, and a request path with its input name over 1,024 characters ends the
+  scan as incomplete.
+- The launcher of ZAP lets Java use up to a quarter of the memory of the host.
+- Two scans at the same time each get their own directory and proxy port; this was not exercised.
+
+### Validation of the active scan
+
+- `tests/Fixtures/security-dast` holds two disposable applications of one PHP file each, with the same
+  seven routes: one with a reflected cross-site scripting weakness, an SQL injection, an open redirect
+  and a session cookie without the `HttpOnly` and `SameSite` attributes, and one written safely. Both
+  link and redirect to another origin that no scan may reach. They hold no real data.
+- PHPUnit: `LoopbackTargetTest` (36 tests), `ActiveScanAuthorizationTest` (27 tests),
+  `ZapDastAdapterTest` (93 tests, with report shapes taken from real ZAP output) and
+  `SecurityDastCommandTest` (58 tests, with a stand-in launcher in place of ZAP).
+- `tests/security-dast-real.php` runs 30 checks with a real ZAP through the source launcher or the
+  PHAR. It serves the fixtures on a loopback port with the PHP built-in server, and a second listener
+  whose port extends the port of the target and that must receive no request. The application with
+  weaknesses fails with every labeled finding; the safe application passes and has none of them; no
+  scanner text is in any output; a missing target, a missing authorization, an authorization file that
+  does not exist or has another SHA-256, a target the authorization does not list, a target on another
+  machine and a target given by name are refused before ZAP starts, without a request; a changed
+  launcher, another release than the declared one and an unsupported release are not run; a scan over
+  its time limit is stopped and incomplete, and leaves no process and no directory; a target where
+  nothing listens is incomplete.
+
+```bash
+php tests/security-dast-real.php --zap=/opt/zap/ZAP_2.17.1/zap.sh
+php tests/security-dast-real.php --zap=/opt/zap/ZAP_2.17.1/zap.sh --kcode=build/kcode.phar
+```
+
+Validated on 2026-12-09 with PHP 8.4.21 and OpenJDK 17.0.21 on Linux x86-64 and ZAP 2.17.1, through
+the source launcher and the PHAR: 30 of 30 checks in each run, and every evidence, SARIF and
+authorization file valid against its schema. Observed on these fixtures only: the five labeled
+findings were reported in every run, and none of them on the safe application. That is not a measure
+of detection in general. The measurements and the CI status are in
+[Security regression and acceptance](SECURITY-REGRESSION.md#p33--authorized-application-scan).
