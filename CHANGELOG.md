@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Added
 
 - `kcode --help --json` lists the global options and every command as one JSON document, and `quality`, `test`, `analyse`, `cs:fix` and `rector` accept `--json` to print one JSON report: for each tool, its status, exit code, duration and output without terminal colour codes. Standard output then carries the document only, and provisioning writes to standard error. The exit codes do not change. See [ADR-020](docs/adr/ADR-020-agent-integration.md).
+- `kcode agent:skill` prints an Agent Skill (`SKILL.md`) that teaches an AI agent which command answers which question, how to read the JSON results and exit codes, and which commands to run only when the user asks. It writes no file. The repository gains an `AGENTS.md` for agents that change Devkit. See [AI agents](docs/AI-AGENTS.md).
 
 ---
 

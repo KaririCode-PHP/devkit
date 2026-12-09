@@ -61,6 +61,14 @@ foreach (['semgrep-php.yaml', 'semgrep-config.yaml'] as $ruleset) {
 }
 echo "  + resources/security/: 2 rulesets\n";
 
+// The Agent Skill that kcode agent:skill prints.
+$skill = file_get_contents($root . '/resources/agents/kcode/SKILL.md');
+if ($skill === false) {
+    throw new RuntimeException('Missing agent resource: resources/agents/kcode/SKILL.md');
+}
+$phar['resources/agents/kcode/SKILL.md'] = $skill;
+echo "  + resources/agents/: 1 skill\n";
+
 $evidenceFiles = glob($root . '/resources/evidence/*.py');
 if ($evidenceFiles === false || $evidenceFiles === []) {
     throw new RuntimeException('Missing evidence resources.');

@@ -7,6 +7,7 @@
 | First-time user | [Adoption](ADOPTION.md), [CLI](CLI.md), [Configuration](CONFIGURATION.md) |
 | Developer | [Docker](DOCKER.md), [Troubleshooting](TROUBLESHOOTING.md) |
 | CI maintainer | [CI](CI.md), [Evidence](EVIDENCE.md), [Mutation](MUTATION.md) |
+| AI agent user | [AI agents](AI-AGENTS.md), [CLI JSON output](CLI.md#json-output-unreleased) |
 | Documentation maintainer | [Documentation sources and verification](DOCUMENTATION.md), [README standard](README-STANDARD.md) |
 | Security engineer | [Unified security scan](security/SECURITY-SCAN.md), [Composer security provider](security/COMPOSER-PROVIDER.md), [Opt-in advanced checks](security/ADVANCED-CHECKS.md), [Threat model](security/THREAT-MODEL.md) |
 | Release maintainer | [Releases](RELEASES.md), [Supply chain](security/SUPPLY-CHAIN.md), [Consumer migration](quality/shared-quality-migration.md) |
