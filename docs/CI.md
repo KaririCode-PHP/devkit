@@ -4,7 +4,7 @@
 
 ## Pinned baseline
 
-This example pins the PHAR of release 1.3.1, by the digest its `kcode.phar.sha256` asset publishes, and the action commits this repository's own workflows use. The digest is committed with the workflow, so a replaced asset fails the step. Commit appropriate project and toolchain locks and meaningful tests.
+This example pins the PHAR of release 1.4.0, by the digest its `kcode.phar.sha256` asset publishes, and the action commits this repository's own workflows use. The digest is committed with the workflow, so a replaced asset fails the step. Commit appropriate project and toolchain locks and meaningful tests.
 
 ```yaml
 name: Quality
@@ -25,8 +25,8 @@ jobs:
           tools: composer:v2
       - name: Install verified kcode
         run: |
-          curl --retry 3 -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.3.1/kcode.phar
-          echo '1833ad0491ad8cf1e8746bdff7413339cd235a35eb3f7307de3737bce004988f  kcode.phar' | sha256sum -c -
+          curl --retry 3 -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.4.0/kcode.phar
+          echo 'f0f758df37e9afacf7dbf74943cd50ae9f9f4abcacad4bbdb10975189450ce94  kcode.phar' | sha256sum -c -
           sudo install -m 0755 kcode.phar /usr/local/bin/kcode
       - run: composer validate --strict
       - run: composer install --no-interaction --prefer-dist
@@ -57,8 +57,8 @@ Releases from 1.3.0 on also have `kcode complexity`, `kcode secret:scan`, `kcode
 
 ## Unified assurance run in CI
 
-[`kcode assure`](CLI.md#unified-assurance-run) needs release 1.4.0 or later, so pin that release
-in the baseline above. With such a launcher, one step runs the controls of a profile and records the result. It follows
+[`kcode assure`](CLI.md#unified-assurance-run) needs release 1.4.0 or later, which the baseline
+above pins. With such a launcher, one step runs the controls of a profile and records the result. It follows
 `kcode --no-docker init` and takes the place of `kcode --no-docker quality` and of the audit of the
 project dependencies: the `dependencies` control is `kcode security`, which runs `composer audit` on
 the installed packages. Keep the audit of `.kcode/composer.lock`, or give the run the owner documents
