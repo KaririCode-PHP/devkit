@@ -1,6 +1,6 @@
 # ADR-002: Zero External Dependencies in Core
 
-**Status:** Accepted
+**Status:** Accepted — the line counts, the command count and the boot-time figures describe version 1.0.0
 **Date:** 2025-02-28
 **Deciders:** Walmir Silva
 **Context:** KaririCode Framework Devkit v1.0.0

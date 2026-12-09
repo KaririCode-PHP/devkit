@@ -9,25 +9,25 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 
 | ADR | Title | Status |
 |---|---|---|
-| [ADR-001](adr/ADR-001-phar-distribution.md) | PHAR-Based Distribution Strategy | Accepted |
+| [ADR-001](adr/ADR-001-phar-distribution.md) | PHAR-Based Distribution Strategy | Accepted, superseded in part |
 | [ADR-002](adr/ADR-002-zero-dependencies.md) | Zero External Dependencies in Core | Accepted |
-| [ADR-003](adr/ADR-003-config-generation.md) | Configuration Generation Over Manual Configuration | Accepted |
-| [ADR-004](adr/ADR-004-binary-resolution.md) | Three-Tier Binary Resolution Strategy | Accepted |
-| [ADR-005](adr/ADR-005-kariricode-directory.md) | Centralized `.kcode/` Directory Convention | Accepted |
+| [ADR-003](adr/ADR-003-config-generation.md) | Configuration Generation Over Manual Configuration | Accepted, amended |
+| [ADR-004](adr/ADR-004-binary-resolution.md) | Three-Tier Binary Resolution Strategy | Accepted, amended in 1.1.2 and 1.2.0 |
+| [ADR-005](adr/ADR-005-kariricode-directory.md) | Centralized `.kcode/` Directory Convention | Accepted, amended in 1.2.0 |
 | [ADR-006](adr/ADR-006-immutable-value-objects.md) | Immutable Value Objects for Tool Results | Accepted |
 | [ADR-007](adr/ADR-007-container-runtime.md) | Container Runtime Generated into `.kcode/docker/` | Accepted |
-| [ADR-008](adr/ADR-008-on-demand-provisioning.md) | On-Demand Toolchain Provisioning for a Global `kcode` | Accepted |
+| [ADR-008](adr/ADR-008-on-demand-provisioning.md) | On-Demand Toolchain Provisioning for a Global `kcode` | Accepted, amended on `main` |
 | [ADR-009](adr/ADR-009-root-config-precedence.md) | Root-Level Tool Configs Take Precedence | Accepted, amended in 1.2.1 |
-| [ADR-010](adr/ADR-010-consumer-independence.md) | Framework-independent adoption and quality profiles | Proposed |
-| [ADR-011](adr/ADR-011-security-architecture.md) | Evidence-driven security architecture | Proposed |
-| [ADR-012](adr/ADR-012-startup-trust-boundary.md) | Explicit startup trust boundary | Proposed |
-| [ADR-013](adr/ADR-013-bounded-provider-execution.md) | Bounded provider execution | Proposed |
-| [ADR-014](adr/ADR-014-pinned-provider-admission.md) | Pinned provider admission | Proposed |
-| [ADR-015](adr/ADR-015-declarative-security-configuration.md) | Declarative security configuration | Proposed |
-| [ADR-016](adr/ADR-016-normalized-security-findings.md) | Normalized security findings | Proposed |
-| [ADR-017](adr/ADR-017-fail-closed-security-policy.md) | Fail-closed security policy evaluation | Proposed |
-| [ADR-018](adr/ADR-018-security-evidence-integrity.md) | Canonical security evidence and independent verification | Proposed |
-| [ADR-019](adr/ADR-019-ci-security-hardening.md) | CI and release security hardening | Proposed |
+| [ADR-010](adr/ADR-010-consumer-independence.md) | Framework-independent adoption and quality profiles | Accepted |
+| [ADR-011](adr/ADR-011-security-architecture.md) | Evidence-driven security architecture | Accepted |
+| [ADR-012](adr/ADR-012-startup-trust-boundary.md) | Explicit startup trust boundary | Accepted |
+| [ADR-013](adr/ADR-013-bounded-provider-execution.md) | Bounded provider execution | Accepted |
+| [ADR-014](adr/ADR-014-pinned-provider-admission.md) | Pinned provider admission | Accepted |
+| [ADR-015](adr/ADR-015-declarative-security-configuration.md) | Declarative security configuration | Accepted |
+| [ADR-016](adr/ADR-016-normalized-security-findings.md) | Normalized security findings | Accepted |
+| [ADR-017](adr/ADR-017-fail-closed-security-policy.md) | Fail-closed security policy evaluation | Accepted |
+| [ADR-018](adr/ADR-018-security-evidence-integrity.md) | Canonical security evidence and independent verification | Accepted |
+| [ADR-019](adr/ADR-019-ci-security-hardening.md) | CI and release security hardening | Accepted |
 
 ## Specifications
 

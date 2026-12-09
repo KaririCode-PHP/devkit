@@ -1,6 +1,6 @@
 # ADR-003: Configuration Generation Over Manual Configuration
 
-**Status:** Accepted
+**Status:** Accepted — amended by [ADR-009](ADR-009-root-config-precedence.md) and, on `main`, by [ADR-010](ADR-010-consumer-independence.md)
 **Date:** 2025-02-28
 **Deciders:** Walmir Silva
 **Context:** KaririCode Framework Devkit v1.0.0

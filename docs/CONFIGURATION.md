@@ -98,7 +98,7 @@ Composer name and changes a default by its short name (`phpunit`, `phpstan`,
 | Variable | Effect |
 |---|---|
 | `KCODE_DOCKER` | `1`, `true`, `yes` or `on` makes `--docker` the default; `0`, `false`, `no` or `off` makes it `--no-docker` |
-| `KCODE_NO_PROVISION` | `1`, `true`, `yes` or `on` turns off on-demand provisioning |
+| `KCODE_NO_PROVISION` | `1`, `true`, `yes` or `on` turns off on-demand provisioning of the toolchain; in container mode `kcode` still generates the missing container files and starts the container |
 | `KCODE_UNTRUSTED` (unreleased) | `1` starts the [untrusted mode](CLI.md#startup-trust-mode-unreleased) |
 | `KCODE_DOCKER_BINARY` | Container CLI, `docker` by default |
 | `COMPOSER_BINARY` | Composer executable on the host; otherwise `composer` on `PATH` and the usual install paths |

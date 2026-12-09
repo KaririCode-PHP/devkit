@@ -76,4 +76,3 @@ return [
 - With the opt-in, `kcode init` lists the root configs in use instead of reporting them as redundant.
 
 The precedence order in the table above is unchanged.
-
