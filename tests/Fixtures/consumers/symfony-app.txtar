@@ -1,0 +1,195 @@
+Reference application for tests/assurance-consumer-real.php: a Symfony 7.4 application with one
+route, as an application that adopts DevKit. It is stored as one archive so the style fixers,
+autoloaders and scanners of this repository do not read it; the test writes its files into a
+temporary directory and installs its dependencies there. It holds no secret and no data.
+-- composer.json --
+{
+    "name": "fixture/status-app",
+    "description": "Reference Symfony application for the consumer validation of kcode assure.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "symfony/config": "7.4.*",
+        "symfony/dependency-injection": "7.4.*",
+        "symfony/framework-bundle": "7.4.*",
+        "symfony/http-foundation": "7.4.*",
+        "symfony/http-kernel": "7.4.*",
+        "symfony/routing": "7.4.*"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "App\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "allow-plugins": false,
+        "sort-packages": true
+    }
+}
+-- .gitignore --
+/vendor/
+/var/
+/.kcode/
+-- README.md --
+# Status application
+
+A Symfony application with one route, `GET /status`, that answers `{"status":"ok"}`.
+
+```bash
+composer install
+php -S 127.0.0.1:8000 -t public
+```
+-- LICENSE --
+MIT License
+
+Copyright (c) 2026 KaririCode
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+-- public/index.php --
+<?php
+
+declare(strict_types=1);
+
+use App\Kernel;
+use Symfony\Component\HttpFoundation\Request;
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+$kernel = new Kernel('prod', false);
+$request = Request::createFromGlobals();
+$response = $kernel->handle($request);
+$response->send();
+$kernel->terminate($request, $response);
+-- src/Kernel.php --
+<?php
+
+declare(strict_types=1);
+
+namespace App;
+
+use App\Controller\StatusController;
+use Override;
+use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
+use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
+use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\HttpKernel\Kernel as BaseKernel;
+use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
+
+/**
+ * The application kernel: one bundle, one route, configured in PHP.
+ */
+final class Kernel extends BaseKernel
+{
+    use MicroKernelTrait;
+
+    #[Override]
+    public function registerBundles(): iterable
+    {
+        yield new FrameworkBundle();
+    }
+
+    private function configureContainer(ContainerConfigurator $container): void
+    {
+        $container->extension('framework', [
+            'test' => 'test' === $this->environment,
+            'http_method_override' => false,
+            'handle_all_throwables' => true,
+            'php_errors' => ['log' => true],
+        ]);
+        $container->services()
+            ->set(StatusController::class)
+            ->public()
+            ->tag('controller.service_arguments');
+    }
+
+    private function configureRoutes(RoutingConfigurator $routes): void
+    {
+        $routes->add('status', '/status')
+            ->controller(StatusController::class)
+            ->methods(['GET']);
+    }
+}
+-- src/Controller/StatusController.php --
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controller;
+
+use Symfony\Component\HttpFoundation\JsonResponse;
+
+/**
+ * Reports that the application answers.
+ */
+final class StatusController
+{
+    public function __invoke(): JsonResponse
+    {
+        return new JsonResponse(['status' => 'ok']);
+    }
+}
+-- tests/Unit/StatusControllerTest.php --
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Unit;
+
+use App\Controller\StatusController;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
+
+#[CoversClass(StatusController::class)]
+final class StatusControllerTest extends TestCase
+{
+    public function testAnswersWithItsStatus(): void
+    {
+        $response = (new StatusController())();
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('{"status":"ok"}', $response->getContent());
+    }
+}
+-- tests/Integration/StatusRouteTest.php --
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Integration;
+
+use App\Controller\StatusController;
+use App\Kernel;
+use Override;
+use PHPUnit\Framework\Attributes\CoversClass;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\HttpFoundation\Request;
+
+#[CoversClass(Kernel::class)]
+#[CoversClass(StatusController::class)]
+final class StatusRouteTest extends KernelTestCase
+{
+    public function testTheKernelRoutesARequestToTheController(): void
+    {
+        $kernel = self::bootKernel(['environment' => 'test', 'debug' => false]);
+        $response = $kernel->handle(Request::create('/status'));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('{"status":"ok"}', $response->getContent());
+    }
+
+    #[Override]
+    protected static function getKernelClass(): string
+    {
+        return Kernel::class;
+    }
+}
