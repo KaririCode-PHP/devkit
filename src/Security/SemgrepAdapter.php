@@ -126,10 +126,14 @@ final readonly class SemgrepAdapter implements ScanProvider
         return [$report->results, $this->scanned($report->paths->scanned)];
     }
 
-    /** Whether the pinned version made the report, without an error and without skipping a rule. */
+    /**
+     * Whether the pinned version made the report, without an error and without skipping a rule. A report that
+     * leaves out the list of skipped rules skipped none; a list that is there has to be empty, and null is no list.
+     */
     private function complete(stdClass $report): bool
     {
-        return ($report->version ?? null) === $this->version && [] === ($report->errors ?? null) && [] === ($report->skipped_rules ?? []);
+        return ($report->version ?? null) === $this->version && [] === ($report->errors ?? null)
+            && (! property_exists($report, 'skipped_rules') || [] === $report->skipped_rules);
     }
 
     /**

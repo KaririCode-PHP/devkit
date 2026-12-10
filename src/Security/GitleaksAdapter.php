@@ -112,8 +112,9 @@ final readonly class GitleaksAdapter implements ScanProvider
 
     private function finding(mixed $leak): SecurityFinding
     {
+        // Gitleaks writes SymlinkFile on every finding, empty unless it reached the file through a link.
         if (! $leak instanceof stdClass || ! \is_string($leak->RuleID ?? null) || ! \is_string($leak->File ?? null)
-            || 'REDACTED' !== ($leak->Secret ?? null) || '' !== ($leak->SymlinkFile ?? '')) {
+            || 'REDACTED' !== ($leak->Secret ?? null) || '' !== ($leak->SymlinkFile ?? null)) {
             throw new InvalidArgumentException('Unsupported or unredacted Gitleaks finding.');
         }
         $position = $this->position($leak);

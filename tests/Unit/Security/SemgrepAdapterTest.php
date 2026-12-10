@@ -190,7 +190,6 @@ final class SemgrepAdapterTest extends TestCase
         unset($report['skipped_rules']);
 
         $this->assertSame([], $this->adapter()->normalize(new BoundedResult(ExecutionOutcome::Completed, 0, json_encode($report, JSON_THROW_ON_ERROR), '')));
-        $this->assertSame([], $this->adapter()->normalize(new BoundedResult(ExecutionOutcome::Completed, 0, json_encode(['skipped_rules' => null] + $report, JSON_THROW_ON_ERROR), '')));
     }
 
     #[Test]
@@ -347,6 +346,7 @@ final class SemgrepAdapterTest extends TestCase
         yield 'errors given as a map' => [ExecutionOutcome::Completed, 0, ['errors' => ['first' => 'error-canary']] + self::report([]), '', $partial];
         yield 'skipped rule' => [ExecutionOutcome::Completed, 0, ['skipped_rules' => [['rule_id' => 'kcode.php.rule']]] + self::report([]), '', $partial];
         yield 'skipped rules given as text' => [ExecutionOutcome::Completed, 0, ['skipped_rules' => 'none'] + self::report([]), '', $partial];
+        yield 'skipped rules given as null' => [ExecutionOutcome::Completed, 0, ['skipped_rules' => null] + self::report([]), '', $partial];
         yield 'results missing' => [ExecutionOutcome::Completed, 0, array_diff_key(self::report([]), ['results' => true]), '', $partial];
         yield 'results is a map' => [ExecutionOutcome::Completed, 1, ['results' => ['first' => $match]] + self::report([]), '', $partial];
         yield 'results given as text' => [ExecutionOutcome::Completed, 1, ['results' => 'none'] + self::report([]), '', $partial];

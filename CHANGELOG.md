@@ -27,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `kcode secret:scan` no longer reports a URL whose part before the `@` is an IP address or `localhost` and a port, such as the URL-confusion test vector `http://127.0.0.1:8080@example.com`, as a credential in a URL. A user and a password before the `@` are still reported, an IP address with a password that is not a port included.
 - `kcode --help` describes `docs:federate` by what it does, building a cross-component index, instead of repeating the description of `docs:export:verify`.
 - `kcode security:image` refuses a Trivy report whose record of the operating system is not an object, or whose `EOSL` is not `true` or `false`, and the scan is incomplete. Before, such a record left the end-of-service-life check out, and an `EOSL` of `"true"` or `1` did not block the image.
+- `kcode security:scan` refuses a Semgrep report whose `skipped_rules` is null, and a Gitleaks finding whose `SymlinkFile` is missing or null: the provider is in error and the scan incomplete. Before, both were read as empty.
 
 ---
 
