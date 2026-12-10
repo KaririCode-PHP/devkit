@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use KaririCode\Devkit\Security\FindingSet;
 use KaririCode\Devkit\Security\SecurityFinding;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -93,6 +94,69 @@ final class SecurityFindingTest extends TestCase
             } catch (InvalidArgumentException $exception) {
                 $this->assertNotSame('', $exception->getMessage());
             }
+        }
+    }
+
+    /** @param array<string, mixed> $override */
+    #[Test]
+    #[DataProvider('invalidFields')]
+    public function namesTheFirstCheckAnInvalidFindingFails(array $override, string $message): void
+    {
+        try {
+            SecurityFinding::fromArray(array_replace($this->fixture(), $override));
+            $this->fail('Invalid finding was admitted.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertSame($message, $exception->getMessage());
+        }
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, string}> */
+    public static function invalidFields(): iterable
+    {
+        yield 'extra field' => [['extra' => 'raw secret'], 'Invalid finding envelope.'];
+        yield 'schema version' => [['schema_version' => '2'], 'Invalid finding envelope.'];
+        yield 'empty provider' => [['provider' => ''], 'Invalid finding identity.'];
+        yield 'provider version with a space' => [['provider_version' => '6 0'], 'Invalid finding identity.'];
+        yield 'rule with a line break' => [['rule' => "a\n"], 'Invalid finding identity.'];
+        yield 'empty occurrence' => [['occurrence' => ''], 'Invalid finding identity.'];
+        yield 'provider digest' => [['provider_sha256' => 'bad'], 'Invalid finding origin.'];
+        yield 'category' => [['category' => 'bad'], 'Invalid finding origin.'];
+        yield 'subject kind' => [['subject_kind' => 'bad'], 'Invalid finding origin.'];
+        yield 'empty subject' => [['subject' => ''], 'Invalid finding subject.'];
+        yield 'subject that is not text' => [['subject' => 42], 'Invalid finding subject.'];
+        yield 'subject over 1024 bytes' => [['subject' => str_repeat('a', 1025)], 'Invalid finding subject.'];
+        yield 'absolute source path' => [['subject' => '/etc/passwd'], 'Invalid source location.'];
+        yield 'source path that leaves its directory' => [['subject' => 'src/../file'], 'Invalid source location.'];
+        yield 'source path through the current directory' => [['subject' => './file'], 'Invalid source location.'];
+        yield 'line zero' => [['line' => 0], 'Invalid source location.'];
+        yield 'line as text' => [['line' => '1'], 'Invalid source location.'];
+        yield 'line past the largest' => [['line' => 2_147_483_648], 'Invalid source location.'];
+        yield 'package with a line' => [['subject_kind' => 'package'], 'Invalid non-source subject.'];
+        yield 'package name with a space' => [['subject_kind' => 'package', 'line' => null, 'subject' => 'bad path'], 'Invalid non-source subject.'];
+        yield 'severity' => [['severity' => 'severe'], 'Invalid finding classification.'];
+        yield 'confidence' => [['confidence' => 'certain'], 'Invalid finding classification.'];
+        yield 'weakness zero' => [['cwe' => 'CWE-0'], 'Invalid vulnerability identifier.'];
+        yield 'weakness as a number' => [['cwe' => 89], 'Invalid vulnerability identifier.'];
+        yield 'vulnerability' => [['cve' => 'CVE-foo'], 'Invalid vulnerability identifier.'];
+        yield 'score over ten' => [['cvss_tenths' => 101, 'cvss_vector' => 'CVSS:3.1/AV:N'], 'Invalid reported CVSS metadata.'];
+        yield 'negative score' => [['cvss_tenths' => -1, 'cvss_vector' => 'CVSS:3.1/AV:N'], 'Invalid reported CVSS metadata.'];
+        yield 'fractional score' => [['cvss_tenths' => 9.8, 'cvss_vector' => 'CVSS:3.1/AV:N'], 'Invalid reported CVSS metadata.'];
+        yield 'score without a vector' => [['cvss_tenths' => 90], 'Invalid reported CVSS metadata.'];
+        yield 'vector' => [['cvss_vector' => 'garbage'], 'Invalid reported CVSS metadata.'];
+        yield 'identity before origin' => [['provider' => '', 'provider_sha256' => 'bad'], 'Invalid finding identity.'];
+        yield 'origin before subject' => [['category' => 'bad', 'subject' => ''], 'Invalid finding origin.'];
+        yield 'subject before classification' => [['subject' => '', 'severity' => 'severe'], 'Invalid finding subject.'];
+        yield 'location before classification' => [['line' => 0, 'severity' => 'severe'], 'Invalid source location.'];
+        yield 'classification before identifiers' => [['confidence' => 'certain', 'cwe' => 'CWE-0'], 'Invalid finding classification.'];
+        yield 'identifiers before scores' => [['cve' => 'CVE-foo', 'cvss_tenths' => 101], 'Invalid vulnerability identifier.'];
+    }
+
+    #[Test]
+    public function admitsAVectorWithoutAScoreAndTheBoundsOfTheScore(): void
+    {
+        foreach ([[null, 'CVSS:4.0/AV:N'], [0, 'CVSS:3.0/AV:N'], [100, 'CVSS:3.1/AV:N/AC:L']] as [$score, $vector]) {
+            $record = SecurityFinding::fromArray(array_replace($this->fixture(), ['cvss_tenths' => $score, 'cvss_vector' => $vector]))->toArray();
+            $this->assertSame([$score, $vector], [$record['cvss_tenths'], $record['cvss_vector']]);
         }
     }
 
