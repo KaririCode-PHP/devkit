@@ -214,7 +214,7 @@ final readonly class SecurityConfiguration
 
     /**
      * Records a member name in the innermost open object; a name it already holds is a duplicate.
-     * @param list<array<string, true>> $stack The names of each open object or array, innermost last
+     * @param array<int, array<string, true>> $stack The names of each open object or array, innermost last
      */
     private static function remember(array &$stack, ?string $name): void
     {
