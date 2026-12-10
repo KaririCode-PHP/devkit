@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Runner;
 
+use KaririCode\Devkit\Core\ComposerResolver;
+use KaririCode\Devkit\Core\ExecutableSearch;
 use Override;
 
 /**
  * Runs `composer audit` for known vulnerability scanning.
  *
  * Unlike other runners, this invokes the `composer` binary directly
- * and does not require a generated config file.
+ * and does not require a generated config file. On the host it runs the
+ * Composer that `COMPOSER_BINARY` names, then `composer` on PATH, then
+ * the vendor binary (ADR-023).
  *
  * @since 1.0.0
  */
@@ -36,7 +40,7 @@ final class ComposerAuditRunner extends AbstractToolRunner
 
     /**
      * Composer is typically global — override binary resolution
-     * to prefer global `composer` before vendor path.
+     * to prefer the configured or global `composer` before vendor path.
      */
     #[Override]
     protected function binary(): ?string
@@ -46,13 +50,6 @@ final class ComposerAuditRunner extends AbstractToolRunner
             return 'composer';
         }
 
-        /** @psalm-suppress ForbiddenCode — shell_exec is intentional for binary resolution; input is escaped */
-        $global = trim((string) shell_exec('command -v ' . escapeshellarg('composer') . ' 2>/dev/null'));
-
-        if ('' !== $global && is_executable($global)) {
-            return $global;
-        }
-
-        return parent::binary();
+        return ComposerResolver::configured() ?? ExecutableSearch::onPath('composer') ?? parent::binary();
     }
 }

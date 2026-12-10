@@ -101,7 +101,7 @@ Composer name and changes a default by its short name (`phpunit`, `phpstan`,
 | `KCODE_NO_PROVISION` | `1`, `true`, `yes` or `on` turns off on-demand provisioning of the toolchain; in container mode `kcode` still generates the missing container files and starts the container |
 | `KCODE_UNTRUSTED` | `1` starts the [untrusted mode](CLI.md#startup-trust-mode) |
 | `KCODE_DOCKER_BINARY` | Container CLI, `docker` by default |
-| `COMPOSER_BINARY` | Composer executable on the host; otherwise `composer` on `PATH` and the usual install paths |
+| `COMPOSER_BINARY` | Composer executable on the host, for the toolchain and, unreleased, for the audit of `kcode security`; otherwise `composer` on `PATH`, then the usual install paths for the toolchain and the vendor binary for the audit |
 | `XDEBUG_MODE`, `XDEBUG_CONFIG`, `XDEBUG_SESSION` | Forwarded into the container for each command |
 
 ## File ownership

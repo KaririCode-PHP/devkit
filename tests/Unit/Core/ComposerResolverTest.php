@@ -75,6 +75,27 @@ final class ComposerResolverTest extends TestCase
     }
 
     #[Test]
+    public function namesTheComposerOfComposerBinaryOnlyWhenItIsExecutable(): void
+    {
+        $original = getenv('COMPOSER_BINARY');
+
+        try {
+            putenv('COMPOSER_BINARY=/usr/bin/env');
+            $executable = ComposerResolver::configured();
+            putenv('COMPOSER_BINARY=/non/existent/path/composer');
+            $missing = ComposerResolver::configured();
+            putenv('COMPOSER_BINARY=');
+            $empty = ComposerResolver::configured();
+            putenv('COMPOSER_BINARY');
+            $unset = ComposerResolver::configured();
+        } finally {
+            putenv(false === $original ? 'COMPOSER_BINARY' : 'COMPOSER_BINARY=' . $original);
+        }
+
+        $this->assertSame(['/usr/bin/env', null, null, null], [$executable, $missing, $empty, $unset]);
+    }
+
+    #[Test]
     public function looksInTheKnownInstallLocationsWhenComposerIsNotOnThePath(): void
     {
         $known = array_values(array_filter(['/usr/local/bin/composer', '/usr/bin/composer'], is_executable(...)));

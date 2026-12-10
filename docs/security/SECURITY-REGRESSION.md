@@ -217,7 +217,7 @@ schema.
 PHPUnit covers what needs no tool: `ImageSelectionTest` (32 tests) for the reference grammar and the
 measurement of an archive; `TrivyImageAdapterTest` (76 tests) for the arguments, the report checks, the
 normalization and the limits, with report shapes taken from the output of both releases;
-`SecurityImageCommandTest` (55 tests) for the command with a stand-in executable, among them the
+`SecurityImageCommandTest` (57 tests) for the command with a stand-in executable, among them the
 explicit environment, the empty private working directory, eleven kinds of tool failure and the reports
 that are too large to list.
 
@@ -302,7 +302,7 @@ PHPUnit covers what needs no tool: `LoopbackTargetTest` (36 tests) for the targe
 belongs to an origin; `ActiveScanAuthorizationTest` (31 tests) for the authorization document, its
 admission by digest and its published schema; `ZapDastAdapterTest` (106 tests) for the arguments, the
 plan, the environment, the installation checks, the report checks, the normalization and the limits,
-with report shapes taken from real ZAP output; `SecurityDastCommandTest` (60 tests) for the command
+with report shapes taken from real ZAP output; `SecurityDastCommandTest` (62 tests) for the command
 with a stand-in launcher, among them the explicit environment, the time limit, twelve kinds of run
 that give no admissible report, the reports that name another site, and that no other command and no
 other source file can start the scan.

@@ -1,6 +1,6 @@
 # ADR-004: Three-Tier Binary Resolution Strategy
 
-**Status:** Accepted — amended in 1.1.2 and 1.2.0: Tier 1 is `.kcode/vendor/bin/`, never the PHAR (see the amendments)
+**Status:** Accepted — amended in 1.1.2 and 1.2.0: Tier 1 is `.kcode/vendor/bin/`, never the PHAR (see the amendments); amended on `main` by [ADR-023](ADR-023-path-search-without-a-shell.md): Tier 3 searches `PATH` without a shell, and the Composer audit takes `COMPOSER_BINARY` first
 **Date:** 2025-02-28
 **Deciders:** Walmir Silva
 **Context:** KaririCode Framework Devkit v1.0.0

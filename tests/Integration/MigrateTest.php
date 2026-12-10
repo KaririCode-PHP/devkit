@@ -266,7 +266,8 @@ final class MigrateTest extends KcodeTestCase
         $result = $this->kcode(['migrate', '--no-interaction', '--keep-configs']);
 
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
-        // No other step has anything to do, so none asks or reports.
+        // Nothing is replaced, so there is no list of items, and no other step asks or reports.
+        $this->assertStringNotContainsString('item(s) that kcode replaces', $result['stdout']);
         $this->assertStringEndsWith(
             "  Root tool configs kept — devkit.php → 'root_configs' => true\n\n"
             . "    ✓ phpunit.xml\n\n"

@@ -190,7 +190,9 @@ final class RunnersTest extends TestCase
         file_put_contents($root . '/vendor/bin/composer', "#!/bin/sh\necho \"project composer \$*\"\n");
         chmod($root . '/vendor/bin/composer', 0o755);
         $path = getenv('PATH');
+        $configured = getenv('COMPOSER_BINARY');
         putenv('PATH=' . $root . '/empty-path');
+        putenv('COMPOSER_BINARY');
 
         try {
             $runner = new ComposerAuditRunner(new ProcessExecutor($root), $this->context);
@@ -199,6 +201,7 @@ final class RunnersTest extends TestCase
             $result = $runner->run();
         } finally {
             putenv(false === $path ? 'PATH' : 'PATH=' . $path);
+            putenv(false === $configured ? 'COMPOSER_BINARY' : 'COMPOSER_BINARY=' . $configured);
             unlink($root . '/vendor/bin/composer');
             rmdir($root . '/vendor/bin');
             rmdir($root . '/vendor');
@@ -208,6 +211,29 @@ final class RunnersTest extends TestCase
 
         $this->assertSame(0, $result->exitCode);
         $this->assertSame("project composer audit --format=plain --ansi\n", $result->stdout);
+    }
+
+    #[Test]
+    public function composerAuditRunnerRunsTheComposerThatComposerBinaryNames(): void
+    {
+        $root = sys_get_temp_dir() . '/devkit_composer_binary_' . bin2hex(random_bytes(6));
+        mkdir($root);
+        file_put_contents($root . '/composer', "#!/bin/sh\necho \"configured composer \$*\"\n");
+        chmod($root . '/composer', 0o755);
+        $configured = getenv('COMPOSER_BINARY');
+        putenv('COMPOSER_BINARY=' . $root . '/composer');
+
+        try {
+            // Composer is on the PATH of this run as well; the one COMPOSER_BINARY names comes first.
+            $result = new ComposerAuditRunner(new ProcessExecutor($root), $this->context)->run(['--locked']);
+        } finally {
+            putenv(false === $configured ? 'COMPOSER_BINARY' : 'COMPOSER_BINARY=' . $configured);
+            unlink($root . '/composer');
+            rmdir($root);
+        }
+
+        $this->assertSame(0, $result->exitCode);
+        $this->assertSame("configured composer audit --format=plain --ansi --locked\n", $result->stdout);
     }
 
     // ── AbstractToolRunner — binary not found path ─────────────────

@@ -12,6 +12,12 @@ use stdClass;
 final readonly class SecurityConfiguration
 {
     /**
+     * The path of a provider executable: absolute, at most 4,096 bytes, without a control character, an
+     * empty segment or a `.` or `..` segment. The commands that take one check their option with it.
+     */
+    public const string EXECUTABLE_PATH = '~\A(?=[^\x00-\x1f\x7f]{1,4096}\z)(?:/(?!\.\.?(?:/|\z))[^/\x00-\x1f\x7f]+)+\z~';
+
+    /**
      * @param list<string> $required
      * @param array<string, array{version: string, path: string, sha256: string, timeout_ms: int, output_bytes: int}> $providers
      */
@@ -136,8 +142,7 @@ final readonly class SecurityConfiguration
     /** A provider path: absolute, of at most 4096 bytes, without control characters or `.` and `..` segments. */
     private static function executablePath(mixed $value): string
     {
-        if (! \is_string($value) || \strlen($value) > 4096 || 1 !== preg_match('~\A/(?:[^/\x00-\x1f\x7f]+/)*[^/\x00-\x1f\x7f]+\z~', $value)
-            || \in_array('.', explode('/', $value), true) || \in_array('..', explode('/', $value), true)) {
+        if (! \is_string($value) || 1 !== preg_match(self::EXECUTABLE_PATH, $value)) {
             throw new InvalidArgumentException('Invalid provider configuration.');
         }
 

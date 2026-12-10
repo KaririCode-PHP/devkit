@@ -37,7 +37,7 @@ final class SecurityImageCommand extends AbstractSecurityScanCommand
     private const string DIGEST = '/\A[0-9a-f]{64}\z/';
 
     private const array REQUIRED = [
-        'trivy' => self::PATH,
+        'trivy' => SecurityConfiguration::EXECUTABLE_PATH,
         'trivy-version' => '/\A[0-9][0-9.]{0,31}\z/',
         'trivy-sha256' => self::DIGEST,
         'trivy-cache' => self::PATH,

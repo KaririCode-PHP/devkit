@@ -147,6 +147,9 @@ final class SecurityScaCommandTest extends KcodeTestCase
             'unknown' => [...$arguments, '--no-dev=1'],
             'flag' => [...\array_slice($arguments, 1), '--composer'],
             'relative path' => $this->arguments(['composer' => 'composer']),
+            'path through a parent segment' => $this->arguments(['composer' => $this->home . '/../composer']),
+            'path with an empty segment' => $this->arguments(['composer' => \dirname($this->tool) . '//composer']),
+            'path with a control character' => $this->arguments(['composer' => $this->tool . "\x01"]),
             'uppercase digest' => $this->arguments(['composer-sha256' => str_repeat('A', 64)]),
             'short revision' => $this->arguments(['revision' => 'abc123']),
             'unknown state' => $this->arguments(['state' => 'unknown']),
@@ -162,7 +165,7 @@ final class SecurityScaCommandTest extends KcodeTestCase
     /** @return iterable<string, array{string}> */
     public static function invalidArguments(): iterable
     {
-        foreach (['none', 'positional', 'missing', 'duplicate', 'unknown', 'flag', 'relative path', 'uppercase digest', 'short revision', 'unknown state'] as $case) {
+        foreach (['none', 'positional', 'missing', 'duplicate', 'unknown', 'flag', 'relative path', 'path through a parent segment', 'path with an empty segment', 'path with a control character', 'uppercase digest', 'short revision', 'unknown state'] as $case) {
             yield $case => [$case];
         }
     }
@@ -344,16 +347,6 @@ final class SecurityScaCommandTest extends KcodeTestCase
             'Audit the project or toolchain lock with a pinned Composer executable (trusted Linux host)',
             array_column($catalog['commands'], 'description', 'name')['security:sca'] ?? null,
         );
-    }
-
-    #[Test]
-    public function startsNoAuditOfAnExecutableNamedThroughADotSegment(): void
-    {
-        $result = $this->sca(['composer' => $this->home . '/../composer']);
-
-        // The path is not canonical. Whether it is refused as a value or Composer is reported unavailable, nothing starts.
-        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
-        $this->assertFileDoesNotExist($this->home . '/environment');
     }
 
     /**
