@@ -10,6 +10,7 @@ use KaririCode\Devkit\Security\ArtifactAttestation;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\ReleaseAdmission;
 use KaririCode\Devkit\Security\ReleaseProvenance;
+use KaririCode\Devkit\Security\ReleaseRecords;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
@@ -103,9 +104,7 @@ final class SecurityReleaseCommand extends AbstractCommand
         $expected = ['repository' => $options['repository'], 'revision' => $options['revision'], 'ref' => $options['ref'], 'workflow' => $options['workflow']];
         $bundle = DocumentFile::read($options['provenance'], 4_194_304);
 
-        return ReleaseAdmission::evaluate(
-            $artifact,
-            $expected,
+        return ReleaseAdmission::evaluate($artifact, $expected, new ReleaseRecords(
             DocumentFile::read($options['checksum'], 65_536),
             [
                 'tool_sha256' => $options['gh-sha256'],
@@ -121,7 +120,7 @@ final class SecurityReleaseCommand extends AbstractCommand
                 'configuration' => $this->configuration($options['config'], $options['config-sha256']),
                 'policy' => $this->policy($options['policy'], $options['policy-sha256']),
             ],
-        );
+        ));
     }
 
     /** @return array{path: string, sha256: string, bytes: int}|null The artifact file by its canonical path, or null when it cannot be read */

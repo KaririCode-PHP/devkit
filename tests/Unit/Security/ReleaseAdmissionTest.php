@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 use KaririCode\Devkit\Security\EvidenceContext;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\ReleaseAdmission;
+use KaririCode\Devkit\Security\ReleaseRecords;
 use KaririCode\Devkit\Security\ReportOrigin;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanStatus;
@@ -20,6 +21,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(ReleaseAdmission::class)]
+#[CoversClass(ReleaseRecords::class)]
 final class ReleaseAdmissionTest extends TestCase
 {
     private const string REVISION = 'eb14bc4cb0cf759a6d22870cbfe545a08c69852e';
@@ -47,7 +49,7 @@ final class ReleaseAdmissionTest extends TestCase
         $evidence = self::evidence();
         $sbom = self::sbom();
 
-        $admission = ReleaseAdmission::evaluate(self::ARTIFACT, self::EXPECTED, self::DIGEST . "  kcode.phar\n", $this->provenance(), $sbom, $evidence);
+        $admission = ReleaseAdmission::evaluate(self::ARTIFACT, self::EXPECTED, new ReleaseRecords(self::DIGEST . "  kcode.phar\n", $this->provenance(), $sbom, $evidence));
 
         $this->assertSame('admitted', $admission->result);
         $this->assertSame(0, $admission->exitCode());
@@ -117,7 +119,7 @@ final class ReleaseAdmissionTest extends TestCase
             complete under the owner policy. It is not proof of security, the license review is not a statement
             of compliance, and no SLSA level is claimed.
 
-            TEXT, ReleaseAdmission::evaluate(self::ARTIFACT, self::EXPECTED, self::DIGEST . "  kcode.phar\n", $this->provenance(), $sbom, $evidence)->summary());
+            TEXT, ReleaseAdmission::evaluate(self::ARTIFACT, self::EXPECTED, new ReleaseRecords(self::DIGEST . "  kcode.phar\n", $this->provenance(), $sbom, $evidence))->summary());
     }
 
     #[Test]
@@ -300,6 +302,24 @@ final class ReleaseAdmissionTest extends TestCase
         yield 'no audit of the toolchain lock' => [self::evidence(['composer-audit' => []]), 'audit-not-performed', 'The evidence holds no completed dependency audit for every lock of the inventory.', true];
         yield 'no audit of the project lock' => [self::evidence(['composer-audit-toolchain' => []]), 'audit-not-performed', 'The evidence holds no completed dependency audit for every lock of the inventory.', true];
         yield 'no dependency audit at all' => [self::evidence(['semgrep' => []]), 'audit-not-performed', 'The evidence holds no completed dependency audit for every lock of the inventory.', true];
+
+        // The first check that fails names the reason.
+        $critical = [SecurityFinding::fromArray([
+            'schema_version' => '1.0', 'provider' => 'composer-audit', 'provider_version' => '1.0.0', 'provider_sha256' => str_repeat('a', 64),
+            'category' => 'sca', 'subject_kind' => 'package', 'subject' => 'vendor/http', 'line' => null, 'rule' => 'PKSA-aaaa-bbbb-cccc', 'occurrence' => 'PKSA-aaaa-bbbb-cccc',
+            'severity' => 'critical', 'confidence' => 'unknown', 'cve' => null, 'cwe' => null, 'cvss_tenths' => null, 'cvss_vector' => null,
+        ])];
+        yield 'no evidence and no configuration' => [['bytes' => null, 'configuration' => null] + $valid, 'evidence-missing', 'No scan evidence was read.'];
+        yield 'no policy and another digest' => [['policy' => null, 'sha256' => str_repeat('0', 64)] + $valid, 'owner-documents-not-admitted', 'The configuration or the policy was not admitted'];
+        yield 'another digest of evidence of another revision' => [['sha256' => str_repeat('0', 64)] + self::evidence(revision: str_repeat('1', 40)), 'evidence-digest-mismatch', 'The evidence file is not the one --evidence-sha256 names.'];
+        yield 'another revision with uncommitted changes' => [self::evidence(revision: str_repeat('1', 40), dirty: true), 'evidence-revision-mismatch', 'The evidence was produced for another revision than --revision.'];
+        yield 'uncommitted changes under another policy' => [['policy' => $lenient['policy']] + self::evidence(dirty: true), 'evidence-uncommitted-changes', 'The evidence was produced for a checkout with uncommitted changes.'];
+        yield 'blocking findings of a scan whose required audit did not complete' => [
+            self::evidence(['composer-audit' => $critical, 'composer-audit-toolchain' => []], $error), 'scan-incomplete', 'A required provider of the scan is missing or did not complete.', true,
+        ];
+        yield 'blocking findings without an audit of the toolchain lock' => [
+            self::evidence(['composer-audit' => $critical]), 'audit-not-performed', 'The evidence holds no completed dependency audit for every lock of the inventory.', true,
+        ];
     }
 
     #[Test]
@@ -371,6 +391,21 @@ final class ReleaseAdmissionTest extends TestCase
             self::sbom([self::component('vendor/http', '2.1.0', ['toolchain'], ['MIT']), self::component('vendor/library', '1.0.0', ['runtime'], ['MIT'])]),
             'incomplete evidence-mismatch', 'reported all-identified', 'The evidence holds findings for packages the SBOM does not list',
         ];
+        yield 'an unresolved requirement and findings for a package the SBOM does not list' => [
+            self::sbom([self::component('vendor/other', '1.0.0', ['runtime'], ['MIT']), $tool], unresolved: ['vendor/absent']), 'incomplete unresolved-requirements', 'reported all-identified',
+            'The inventory holds requirements no locked package satisfies',
+        ];
+    }
+
+    #[Test]
+    public function admitsAnInventoryWithoutPackagesAndCountsBytesItWasNotGiven(): void
+    {
+        $admission = $this->admission(artifact: ['name' => 'kcode.phar', 'sha256' => self::DIGEST, 'bytes' => null], sbom: self::sbom([]));
+
+        $this->assertSame('admitted', $admission->result);
+        $this->assertSame(self::PASSED, $this->controls($admission));
+        $this->assertStringContainsString(\sprintf("\nArtifact: SHA-256 %s, 0 bytes.\n", self::DIGEST), $admission->summary());
+        $this->assertStringContainsString("\nInventory: acme/shop 1.0.0, 0 package(s), toolchain inventoried;", $admission->summary());
     }
 
     #[Test]
@@ -434,7 +469,7 @@ final class ReleaseAdmissionTest extends TestCase
         ?string $sbom = '',
         ?array $evidence = null,
     ): ReleaseAdmission {
-        return ReleaseAdmission::evaluate($artifact, self::EXPECTED, $checksum, $this->provenance($provenance, $bundle), '' === $sbom ? self::sbom() : $sbom, $evidence ?? self::evidence());
+        return ReleaseAdmission::evaluate($artifact, self::EXPECTED, new ReleaseRecords($checksum, $this->provenance($provenance, $bundle), '' === $sbom ? self::sbom() : $sbom, $evidence ?? self::evidence()));
     }
 
     /**
