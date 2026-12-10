@@ -1,0 +1,216 @@
+# SPEC-015: Performance audit, instruction gate and rule proofs
+
+**Version:** 1.0
+**Status:** Normative (unreleased)
+**Date:** 2026-12-11
+
+## 1. Purpose
+
+This specification defines how KaririCode Devkit finds the loops whose cost grows with the square of their
+data (`kcode perf:audit`), how it counts the instructions of a project's benchmarks against a reviewed
+baseline (`kcode perf:cachegrind`), and how each rule of the audit is proved by measurement
+([ADR-027](../adr/ADR-027-performance-engineering-architecture.md)).
+
+## 2. Scope
+
+The specification covers the following:
+
+- the scanner `resources/quality/perf-audit.php`;
+- `PerfAuditCommand`, `PerfCachegrindCommand` and the classes of `src/Performance/`;
+- the proof `tests/performance-proof.php` and its workloads under `tests/Fixtures/performance/`;
+- the `performance` entry of `devkit.php`;
+- the two JSON Schemas `performance-finding-1.0` and `performance-evidence-1.0`.
+
+## 3. Rules
+
+| Rule | Flags | Remedy the proof measures |
+|---|---|---|
+| `KC-PERF-001` | `in_array()` or `array_search()` on an array the same loop appends to, with `$a[] =` or `array_push()` | keep the seen values as keys and test them with `isset()` |
+| `KC-PERF-002` | `$a = array_merge(..., $a, ...)` in a loop, in any argument position | collect the parts and merge them once: `array_merge(...$parts)` |
+| `KC-PERF-003` | `array_shift($a)` in a `while` or `do` loop whose condition reads `$a` | read the queue through an index that moves forward, or use `SplQueue` |
+
+A loop's scope is its body and, for `while` and `do`, its condition. It does not include a closure, an arrow
+function, a function or a class declared in it.
+
+A rule names an array by its access path: a variable (`$queue`) or a property of `$this` (`$this->queue`).
+An array reached any other way is not followed. A call reported for a nested loop and for the loop around it
+is reported once.
+
+A finding holds the rule, the file relative to the project root, the line and the occurrence of the rule on
+that line, with the scanner's version and SHA-256. It holds no excerpt of the source.
+
+## 4. Proof of a rule
+
+`tests/Fixtures/performance/<rule>/flagged.php` and `clean.php` hold the same named variants. Each is run as
+`php <file> <passes> <n> <variant>` and runs its variant once per pass on `n` items.
+
+`tests/performance-proof.php` passes only when all of the following hold:
+
+1. `perf-audit.php` reports each variant of `flagged.php` once under the rule, and nothing in `clean.php`.
+2. Valgrind counts a steady pass (§5.2) of every variant of both workloads at `n`, `2n` and `4n`:
+   - `n` is 1,000 for `flagged.php` and 8,000 for `clean.php`;
+   - each count is taken in the modes `plain`, `opcache` and `jit`;
+   - PHP runs as `php -n` with OPcache loaded and `zend.enable_gc=0`.
+3. At both doublings, `log2(count(2n) / count(n))` is at least 1.8 for every flagged variant and at most 1.2
+   for every clean one.
+4. `PerformanceRule` and the proofs name the same rules.
+
+The proof exits 0 when every rule is proved, 1 when a rule fails its proof and 2 when it cannot run, for
+example without Linux, Valgrind or the toolchain, or when a run is refused (§5.3). `--report=<file>` writes
+every count and exponent as JSON.
+
+## 5. Instruction counting
+
+### 5.1 Workload
+
+A workload is a PHP script that receives the number of passes as its first argument, followed by its own
+arguments, and repeats one unit of work once per pass.
+
+### 5.2 Steady pass
+
+A steady pass is the instruction count of a run with `warmup + 2` passes minus the count of a run with
+`warmup + 1` passes. The default `warmup` is 1, and the allowed range is 0 to 100.
+
+Valgrind runs as `valgrind --tool=cachegrind --cache-sim=no --cachegrind-out-file=/dev/null`, and its
+`I refs` line gives the count. A run fails with exit 2 in either of these cases:
+
+- the run fails or prints no `I refs` line;
+- the longer run does not cost more than the shorter one.
+
+### 5.3 Modes and runtime record
+
+| Mode | php options |
+|---|---|
+| `plain` | `opcache.enable_cli=0` |
+| `opcache` | `opcache.enable_cli=1`, `opcache.jit=disable`, `opcache.jit_buffer_size=0` |
+| `jit` | `opcache.enable_cli=1`, `opcache.jit=tracing`, `opcache.jit_buffer_size=64M` |
+
+Every run adds `pcov.enabled=0`, `xdebug.mode=off`, and `auto_prepend_file=` followed by the probe
+`RuntimeRecord::PROBE`. When the process ends, the probe records the following:
+
+- the PHP version;
+- whether OPcache and the JIT were on;
+- the number of runs of the cycle collector;
+- whether Xdebug or PCOV was instrumenting the run.
+
+A run is refused with exit 2 when any of these holds:
+
+- it left no record;
+- it was instrumented;
+- `plain` ran with OPcache;
+- `opcache` ran without OPcache or with the JIT;
+- `jit` ran without the JIT.
+
+## 6. Configuration
+
+```php
+<?php // devkit.php: every key of the performance entry
+return [
+    'performance' => [
+        'disabled_rules' => ['KC-PERF-002'],
+        'audit_baseline' => 'perf-audit-baseline.json',
+        'benchmarks' => [
+            'parse' => ['script' => 'benchmarks/parse.php', 'arguments' => ['corpus'], 'warmup' => 1],
+            'parse-small' => ['script' => 'benchmarks/parse.php', 'arguments' => ['small'], 'reference' => 'parse'],
+        ],
+        'modes' => ['opcache', 'jit'],
+        'tolerance' => 0.01,
+        'instruction_baseline' => 'performance-baseline.json',
+    ],
+];
+```
+
+Any other key of the entry is refused with exit 2. The settings are checked as follows:
+
+- `disabled_rules` holds known rule IDs only.
+- A benchmark name matches `[a-z0-9][a-z0-9._-]{0,63}`.
+- A benchmark's `script` resolves to a file inside the project root.
+- A `reference` names another benchmark that has no reference of its own.
+- `modes` is a non-empty list; its default is `opcache` and `jit`.
+- `tolerance` is a number in `(0, 0.5]`; its default is `0.01`.
+
+## 7. Commands
+
+### 7.1 `kcode perf:audit [<path>...] [--baseline=<file>] [--sarif=<file>] [--json]`
+
+The command scans the given paths, by default the source directories, for `.php` files. It leaves out
+links and the `.git`, `.kcode`, `vendor`, `build` and `node_modules` directories. It needs the toolchain
+and changes no file of the project.
+
+The audit baseline is a JSON object that maps a key `<rule>:<file>:<line>:<occurrence>` to a non-empty
+reason. A finding whose key is in the baseline is accepted. An entry that no finding matches is stale.
+
+| Exit | Meaning |
+|---:|---|
+| 0 | no finding outside the baseline and no stale entry |
+| 1 | a finding outside the baseline, or a stale entry |
+| 2 | invalid options or configuration, an unreadable baseline, a file that does not parse, or a scanner failure |
+
+`--sarif` writes SARIF 2.1.0 with the summary and the remedy of each rule. The partial fingerprint
+`kcodePerformanceFinding/v1` is the SHA-256 of the baseline key.
+
+### 7.2 `kcode perf:cachegrind [--mode=<modes>] [--update-baseline] [--json]`
+
+The command measures every lane `<benchmark>/<mode>` (§5). `--mode` restricts the run to some of the
+configured modes.
+
+With `--update-baseline`, it writes the instruction baseline and exits 0. Otherwise it compares each lane
+with the baseline:
+
+- **The compared value.** It is the lane's count, or for a benchmark with a reference its count divided
+  by the reference's count in the same mode, rounded to six decimals.
+- **The change.** It is `value / baseline - 1`, rounded to six decimals.
+- **The verdict.**
+  - `regressed`: the change is above the tolerance.
+  - `improved`: the change is below the negated tolerance.
+  - `undecided`: the lane is missing from the baseline, or an absolute count was measured on another PHP
+    version than the baseline's.
+  - `passed`: any other case.
+
+| Exit | Meaning |
+|---:|---|
+| 0 | every lane passed or improved |
+| 1 | a lane regressed and none is undecided |
+| 2 | a lane is undecided; no benchmark, no baseline, no Valgrind, a failed or refused run, or invalid options or configuration |
+
+The instruction baseline is JSON with the following fields:
+
+- `schema_version` is `"1.0"`;
+- `php_version` holds the PHP version that measured it;
+- `lanes` maps each lane to `{instructions, ratio}`, where `ratio` is null without a reference.
+
+### 7.3 Evidence
+
+`--json` prints one document of
+[`performance-evidence-1.0`](../schema/performance-evidence-1.0.schema.json) on standard output. It is
+sealed by `evidence_sha256`, the SHA-256 of the compact JSON of the other fields. For `perf:audit` the
+metrics are:
+
+- `files_scanned`, `duration_ms`, `accepted_by_baseline`, `stale_baseline` and `parse_errors`.
+
+For `perf:cachegrind` the metrics are:
+
+- `measured_php_version`, `baseline_php_version` and `tolerance`;
+- `lanes`, one entry per lane with its count, the collector runs of its two runs, its ratio, baseline,
+  change and verdict.
+
+## 8. Integration
+
+- **MCP.** `kcode mcp` serves `perf_audit` (`perf:audit --json`) as a read-only tool without arguments.
+  `perf:cachegrind` runs for minutes and is not a tool.
+- **`kcode assure`.** It has the control `performance` (`perf:audit --json`). No profile selects it; a
+  project opts in under `assurance.profiles`. The control leaves `performance-evidence.json` and
+  `performance.sarif`.
+
+## 9. Acceptance
+
+- The scanner, the commands and `src/Performance/` pass PHPStan `max` and Psalm `errorLevel="1"` without a
+  baseline. The scanner passes Psalm at the level CI uses for bundled scripts.
+- The PHPUnit tests run `perf:cachegrind` with a stand-in for Valgrind and need no Valgrind.
+- CI runs `tests/performance-proof.php` with Valgrind, and `kcode perf:audit` on the devkit.
+
+## 10. References
+
+- [ADR-027](../adr/ADR-027-performance-engineering-architecture.md): the decision.
+- [SPEC-002](SPEC-002-cli-interface.md): JSON output and exit codes of the CLI.
+- [Configuration](../CONFIGURATION.md): the other keys of `devkit.php`.

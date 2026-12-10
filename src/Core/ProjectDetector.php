@@ -68,6 +68,7 @@ final class ProjectDetector
             autoProvision: $autoProvision,
             qualityProfile: $profile,
             assurance: $config->array('assurance', []),
+            performance: $config->array('performance', []),
         );
     }
 

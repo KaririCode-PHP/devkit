@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Performance;
+
+use InvalidArgumentException;
+
+/**
+ * A PHP script that repeats one unit of work: it receives the number of passes as its first
+ * argument, then its own arguments. InstructionCounter runs it with `warmup + 1` and `warmup + 2`
+ * passes; the difference is one steady pass, free of start-up, compilation and warm-up.
+ */
+final readonly class Workload
+{
+    /**
+     * @param string       $script    The absolute path of the script
+     * @param list<string> $arguments Its arguments after the number of passes
+     * @param int          $warmup    The passes run before the measured one, 0 to 100
+     */
+    public function __construct(
+        public string $script,
+        public array $arguments = [],
+        public int $warmup = 1,
+    ) {
+        if (! str_starts_with($script, '/') || $warmup < 0 || $warmup > 100) {
+            throw new InvalidArgumentException('A workload needs an absolute script path and 0 to 100 warm-up passes.');
+        }
+    }
+}

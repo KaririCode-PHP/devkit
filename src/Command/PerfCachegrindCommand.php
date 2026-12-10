@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Command;
+
+use InvalidArgumentException;
+use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Exception\DevkitException;
+use KaririCode\Devkit\Performance\BenchmarkPlan;
+use KaririCode\Devkit\Performance\InstructionBaseline;
+use KaririCode\Devkit\Performance\InstructionCounter;
+use KaririCode\Devkit\Performance\InstructionGate;
+use KaririCode\Devkit\Performance\PerformanceEvidence;
+use KaririCode\Devkit\Performance\RuntimeRecord;
+use KaririCode\Devkit\Performance\SteadyPass;
+use KaririCode\Devkit\Security\DocumentFile;
+use Override;
+use RuntimeException;
+
+/**
+ * `kcode perf:cachegrind`: the instruction gate of the benchmarks devkit.php declares. Valgrind's
+ * Cachegrind counts the instructions of one steady pass of each benchmark in each mode (OPcache,
+ * tracing JIT, or none), and the gate compares them with the committed baseline (ADR-027).
+ *
+ * Exit 0 passed, 1 a lane regressed beyond the tolerance, 2 the gate could not decide: Valgrind is
+ * missing, a run failed or did not execute in its mode, or the baseline lacks a lane.
+ *
+ * @phpstan-import-type Verdict from InstructionGate
+ */
+final class PerfCachegrindCommand extends AbstractPerformanceCommand
+{
+    #[Override]
+    public function name(): string
+    {
+        return 'perf:cachegrind';
+    }
+
+    #[Override]
+    public function description(): string
+    {
+        return 'Count the instructions of the declared benchmarks with Valgrind and compare them with the baseline';
+    }
+
+    #[Override]
+    protected function usage(): string
+    {
+        return 'kcode perf:cachegrind [--mode=<plain,opcache,jit>] [--update-baseline] [--json]';
+    }
+
+    #[Override]
+    public function execute(Devkit $devkit, array $arguments): int
+    {
+        $json = \in_array('--json', $arguments, true);
+        $update = \in_array('--update-baseline', $arguments, true);
+        $mode = $this->option($arguments, 'mode');
+        if ([] !== array_diff($arguments, ['--json', '--update-baseline', '--mode=' . ($mode ?? '')]) || '' === $mode) {
+            $this->error('Usage: ' . $this->usage());
+
+            return 2;
+        }
+
+        try {
+            $context = $devkit->context();
+            $plan = BenchmarkPlan::fromArray($context->performance, $context->projectRoot);
+            $plan = null === $mode ? $plan : $plan->withModes($mode);
+            $measured = $this->measure($devkit, $plan);
+        } catch (DevkitException|InvalidArgumentException|RuntimeException $exception) {
+            $this->error($exception->getMessage());
+
+            return 2;
+        }
+
+        $file = str_starts_with($plan->baseline, '/') ? $plan->baseline : $context->rootPath($plan->baseline);
+
+        return $update ? $this->record($plan, $measured, $file) : $this->check($devkit, $plan, $measured, $json);
+    }
+
+    /** @return array<string, SteadyPass> By lane */
+    private function measure(Devkit $devkit, BenchmarkPlan $plan): array
+    {
+        if ([] === $plan->benchmarks) {
+            throw new InvalidArgumentException('Declare the benchmarks in the performance entry of devkit.php: performance.benchmarks.');
+        }
+        if (! $devkit->executor()->execute('valgrind', ['valgrind', '--version'], true, 60)->success) {
+            throw new RuntimeException('Valgrind is not installed where PHP runs: install it (apt-get install valgrind), or add it to the container image.');
+        }
+
+        $probe = $this->privateFile($devkit, RuntimeRecord::PROBE);
+        $counter = new InstructionCounter($devkit->executor(), $probe);
+        $measured = [];
+
+        try {
+            foreach ($plan->benchmarks as $benchmark) {
+                foreach ($plan->modes as $mode) {
+                    fwrite(STDERR, 'perf:cachegrind: ' . InstructionGate::lane($benchmark, $mode) . PHP_EOL);
+                    $measured[InstructionGate::lane($benchmark, $mode)] = $counter->steadyPass($benchmark->workload, $mode);
+                }
+            }
+        } finally {
+            @unlink($probe);
+        }
+
+        return $measured;
+    }
+
+    /** @param array<string, SteadyPass> $measured */
+    private function record(BenchmarkPlan $plan, array $measured, string $file): int
+    {
+        $baseline = new InstructionGate($plan)->baseline($measured, $this->phpVersion($measured));
+        if (! DocumentFile::writable($file) || ! DocumentFile::write($file, $baseline->toJson())) {
+            $this->error('Cannot write the instruction baseline ' . $file . '.');
+
+            return 2;
+        }
+        $this->info(\sprintf('Recorded %d lane(s) measured on PHP %s in %s; review the change before you commit it.', \count($measured), $baseline->phpVersion, $file));
+
+        return 0;
+    }
+
+    /** @param array<string, SteadyPass> $measured */
+    private function check(Devkit $devkit, BenchmarkPlan $plan, array $measured, bool $json): int
+    {
+        $file = str_starts_with($plan->baseline, '/') ? $plan->baseline : $devkit->context()->rootPath($plan->baseline);
+        $bytes = DocumentFile::read($file, 1_048_576);
+        if (null === $bytes) {
+            $this->error('No instruction baseline at ' . $file . ': run kcode perf:cachegrind --update-baseline and commit the file after review.');
+
+            return 2;
+        }
+
+        try {
+            $baseline = InstructionBaseline::fromJson($bytes);
+        } catch (InvalidArgumentException $exception) {
+            $this->error($exception->getMessage());
+
+            return 2;
+        }
+
+        $phpVersion = $this->phpVersion($measured);
+        $outcome = new InstructionGate($plan)->evaluate($measured, $baseline, $phpVersion);
+        $evidence = new PerformanceEvidence('perf:cachegrind', $this->revision($devkit), $outcome['status'], [], [
+            'measured_php_version' => $phpVersion,
+            'baseline_php_version' => $baseline->phpVersion,
+            'tolerance' => $plan->tolerance,
+            'lanes' => $outcome['lanes'],
+        ]);
+
+        return $json ? $this->printEvidence($evidence) : $this->summary($evidence, $outcome['lanes'], $plan->tolerance);
+    }
+
+    /**
+     * @param list<Verdict>       $lanes
+     */
+    private function summary(PerformanceEvidence $evidence, array $lanes, float $tolerance): int
+    {
+        $this->line(\sprintf('perf:cachegrind %s (tolerance %.1f%%)', $evidence->status, $tolerance * 100.0));
+        foreach ($lanes as $lane) {
+            $this->line(\sprintf(
+                '  %-32s %15s instructions%s  %s',
+                $lane['benchmark'] . '/' . $lane['mode'],
+                number_format($lane['instructions']),
+                null === $lane['change'] ? '' : \sprintf('  %+.2f%%', $lane['change'] * 100.0),
+                $lane['verdict'],
+            ));
+        }
+        if (\in_array('undecided', array_column($lanes, 'verdict'), true)) {
+            $this->error('A lane is missing from the baseline, or the baseline counts come from another PHP version: run --update-baseline on the reference build and review the change.');
+        }
+        if (\in_array('improved', array_column($lanes, 'verdict'), true)) {
+            $this->info('A lane improved beyond the tolerance: --update-baseline records it.');
+        }
+
+        return $evidence->exitCode();
+    }
+
+    /** @param array<string, SteadyPass> $measured */
+    private function phpVersion(array $measured): string
+    {
+        $first = reset($measured);
+
+        return false === $first ? \PHP_VERSION : $first->longer->record->phpVersion;
+    }
+}

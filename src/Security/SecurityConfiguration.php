@@ -94,10 +94,12 @@ final readonly class SecurityConfiguration
     private static function required(array $ids, array $providers): array
     {
         $required = [];
+        $seen = [];
         foreach ($ids as $id) {
-            if (! \is_string($id) || ! isset($providers[$id]) || \in_array($id, $required, true)) {
+            if (! \is_string($id) || ! isset($providers[$id]) || isset($seen[$id])) {
                 throw new InvalidArgumentException('Unknown or duplicate required provider.');
             }
+            $seen[$id] = true;
             $required[] = $id;
         }
 

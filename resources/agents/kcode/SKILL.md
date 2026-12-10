@@ -42,7 +42,11 @@ the code of their tool.
 - `kcode assure --plan` shows the controls of the project's assurance profile without running them, and
   `kcode assure` runs them as one decision: exit 0 passed, 1 findings, 2 incomplete.
 - `kcode security` audits the Composer dependencies, `kcode secret:scan` searches the project for
-  credential patterns, and `kcode complexity` checks the complexity budgets of `src/`.
+  credential patterns, `kcode complexity` checks the complexity budgets of `src/`, and
+  `kcode perf:audit --json` reports the loops whose cost grows with the square of their array.
+- `kcode perf:cachegrind --json` compares the instruction counts of the benchmarks `devkit.php` declares
+  with the committed baseline. It needs Valgrind and runs for minutes; `--update-baseline` rewrites the
+  baseline, so run it only when the user asks.
 - `kcode docs:lint` checks the Markdown structure and local links of the documentation and prints JSON.
 - `kcode docs:examples:run --json` runs the PHP examples of the README, of `docs/` and of the docblocks,
   each in a fresh process: exit 0 passed, 1 failed, 2 incomplete. A failure names the file and line of the
@@ -53,7 +57,7 @@ the code of their tool.
 ## Through MCP
 
 When your client is connected to `kcode mcp`, the same checks are tools: `quality`, `test`, `analyse`,
-`cs_check`, `rector_preview`, `assure_plan`, `assure` and others. Each result carries `exit_code`,
+`cs_check`, `rector_preview`, `perf_audit`, `assure_plan`, `assure` and others. Each result carries `exit_code`,
 `passed`, `output` and, for the commands that print one, the JSON `report` described above.
 
 ## Ask the user first

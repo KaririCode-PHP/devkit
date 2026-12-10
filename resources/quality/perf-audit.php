@@ -1,0 +1,380 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * KaririCode Devkit static performance audit (ADR-027, SPEC-015).
+ *
+ * Reports the loops whose cost grows with the square of the data they handle. Each rule has a
+ * proof: a pair of workloads under tests/Fixtures/performance/ that tests/performance-proof.php
+ * measures with Valgrind at three sizes, the form the rule flags growing quadratically and the
+ * form it recommends linearly, without OPcache, with OPcache and with the tracing JIT. A pattern
+ * without such a proof is not a rule.
+ *
+ * Usage: php perf-audit.php --root=<project> [--provider-sha256=<hex>] [--provider-version=<v>] <path>...
+ *
+ * Reads nikic/php-parser from the project's .kcode/vendor/ toolchain and prints one JSON document:
+ * the number of files read, the files that do not parse, and the findings (rule, file, line,
+ * occurrence), never an excerpt of the source. Exit 0 when every file parsed, 2 otherwise.
+ */
+use PhpParser\Error as PhpParserError;
+use PhpParser\Node;
+use PhpParser\Node\Arg;
+use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\ArrayDimFetch;
+use PhpParser\Node\Expr\ArrowFunction;
+use PhpParser\Node\Expr\Assign;
+use PhpParser\Node\Expr\Closure;
+use PhpParser\Node\Expr\FuncCall;
+use PhpParser\Node\Expr\PropertyFetch;
+use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Identifier;
+use PhpParser\Node\Name;
+use PhpParser\Node\Stmt;
+use PhpParser\Node\Stmt\ClassLike;
+use PhpParser\Node\Stmt\Do_;
+use PhpParser\Node\Stmt\For_;
+use PhpParser\Node\Stmt\Foreach_;
+use PhpParser\Node\Stmt\Function_;
+use PhpParser\Node\Stmt\While_;
+use PhpParser\NodeFinder;
+use PhpParser\ParserFactory;
+
+/**
+ * @param list<string> $argv
+ *
+ * @return array{root: string, provider_sha256: string, provider_version: string, targets: list<string>}
+ */
+function perfAuditOptions(array $argv): array
+{
+    $values = ['root' => (string) getcwd(), 'provider-sha256' => (string) hash_file('sha256', __FILE__), 'provider-version' => 'dev'];
+    $targets = [];
+
+    foreach (array_slice($argv, 1) as $argument) {
+        if (1 === preg_match('/\A--(root|provider-sha256|provider-version)=(.+)\z/s', $argument, $match)) {
+            $values[$match[1]] = $match[2];
+        } elseif (! str_starts_with($argument, '--')) {
+            $targets[] = $argument;
+        } else {
+            perfAuditFail('unknown option ' . $argument);
+        }
+    }
+
+    $root = realpath($values['root']);
+    if (false === $root || [] === $targets) {
+        perfAuditFail('usage: perf-audit.php --root=<project> <path>...');
+    }
+
+    return ['root' => $root, 'provider_sha256' => $values['provider-sha256'], 'provider_version' => $values['provider-version'], 'targets' => $targets];
+}
+
+function perfAuditFail(string $message): never
+{
+    fwrite(STDERR, 'perf-audit: ' . $message . "\n");
+
+    exit(2);
+}
+
+/**
+ * The PHP files under the targets, sorted; links and the .git, .kcode, vendor, build and node_modules directories are left out.
+ *
+ * @param list<string> $targets
+ *
+ * @return list<string>
+ */
+function perfAuditFiles(string $root, array $targets): array
+{
+    $files = [];
+    foreach ($targets as $target) {
+        $path = realpath(str_starts_with($target, '/') ? $target : $root . '/' . $target);
+        if (false === $path) {
+            perfAuditFail('no such path: ' . $target);
+        }
+        if (is_file($path)) {
+            $files[] = $path;
+
+            continue;
+        }
+        $tree = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
+            new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
+            static fn(mixed $entry): bool => $entry instanceof SplFileInfo && ! $entry->isLink() && ($entry->isDir()
+                ? ! in_array($entry->getFilename(), ['.git', '.kcode', 'vendor', 'build', 'node_modules'], true)
+                : 'php' === strtolower($entry->getExtension())),
+        ));
+        foreach ($tree as $entry) {
+            if ($entry instanceof SplFileInfo) {
+                $files[] = $entry->getPathname();
+            }
+        }
+    }
+    $files = array_values(array_unique($files));
+    sort($files, SORT_STRING);
+
+    return $files;
+}
+
+/** The path of a file relative to the project root; the base name for a file outside it. */
+function perfAuditSubject(string $root, string $file): string
+{
+    return str_starts_with($file, $root . '/') ? substr($file, strlen($root) + 1) : basename($file);
+}
+
+/**
+ * Finds the three loop forms of the rules in one parsed file.
+ *
+ * A rule names the array a loop works on by its access path: a variable ($queue) or a property of
+ * $this ($this->queue). An array reached any other way is not followed, so a finding never rests
+ * on a guess about aliasing.
+ */
+final class PerfAuditScanner
+{
+    private const array LOOPS = [For_::class, Foreach_::class, While_::class, Do_::class];
+
+    private const array SEARCHES = ['in_array' => 1, 'array_search' => 1];
+
+    private readonly NodeFinder $finder;
+
+    /** @var array<string, true> The rule and position of each call already reported, so that nested loops report it once. */
+    private array $reported = [];
+
+    /** @var list<array{rule: string, line: int}> */
+    private array $hits = [];
+
+    public function __construct()
+    {
+        $this->finder = new NodeFinder();
+    }
+
+    /**
+     * @param array<Stmt> $ast
+     *
+     * @return list<array{rule: string, line: int}>
+     */
+    public function scan(array $ast): array
+    {
+        $this->reported = [];
+        $this->hits = [];
+
+        foreach ($this->finder->find($ast, static fn(Node $node): bool => in_array($node::class, self::LOOPS, true)) as $loop) {
+            if ($loop instanceof For_ || $loop instanceof Foreach_ || $loop instanceof While_ || $loop instanceof Do_) {
+                $this->loop($loop);
+            }
+        }
+        usort($this->hits, static fn(array $a, array $b): int => [$a['line'], $a['rule']] <=> [$b['line'], $b['rule']]);
+
+        return $this->hits;
+    }
+
+    private function loop(For_|Foreach_|While_|Do_ $loop): void
+    {
+        $condition = match (true) {
+            $loop instanceof While_, $loop instanceof Do_ => [$loop->cond],
+            default => [],
+        };
+        $scope = [...$condition, ...$loop->stmts];
+        $calls = array_values(array_filter($this->within($scope), static fn(Node $node): bool => $node instanceof FuncCall));
+        $appended = $this->appendedPaths($scope);
+        $merged = $this->mergeAccumulations($scope);
+        $tested = $this->accessPaths($condition);
+
+        foreach ($calls as $call) {
+            if (! $call instanceof FuncCall) {
+                continue;
+            }
+            $name = $this->functionName($call);
+            if (isset(self::SEARCHES[$name]) && isset($appended[$this->argumentPath($call, self::SEARCHES[$name]) ?? ''])) {
+                $this->report('KC-PERF-001', $call);
+            } elseif ('array_shift' === $name && isset($tested[$this->argumentPath($call, 0) ?? ''])) {
+                $this->report('KC-PERF-003', $call);
+            }
+        }
+        foreach ($merged as $assignment) {
+            $this->report('KC-PERF-002', $assignment);
+        }
+    }
+
+    /**
+     * The access paths the scope appends to: `$path[] = ...` and `array_push($path, ...)`.
+     *
+     * @param array<Node> $scope
+     *
+     * @return array<string, true>
+     */
+    private function appendedPaths(array $scope): array
+    {
+        $paths = [];
+        foreach ($this->within($scope) as $node) {
+            $path = match (true) {
+                $node instanceof Assign && $node->var instanceof ArrayDimFetch && ! $node->var->dim instanceof Expr => $this->path($node->var->var),
+                $node instanceof FuncCall && 'array_push' === $this->functionName($node) => $this->argumentPath($node, 0),
+                default => null,
+            };
+            if (null !== $path) {
+                $paths[$path] = true;
+            }
+        }
+
+        return $paths;
+    }
+
+    /**
+     * The assignments `$path = array_merge(..., $path, ...)` of the scope.
+     *
+     * @param array<Node> $scope
+     *
+     * @return list<Expr\Assign>
+     */
+    private function mergeAccumulations(array $scope): array
+    {
+        $found = [];
+        foreach ($this->within($scope) as $node) {
+            if (! $node instanceof Assign || ! $node->expr instanceof FuncCall || 'array_merge' !== $this->functionName($node->expr)) {
+                continue;
+            }
+            $target = $this->path($node->var);
+            foreach (array_keys($node->expr->args) as $position) {
+                if (null !== $target && $this->argumentPath($node->expr, $position) === $target) {
+                    $found[] = $node;
+
+                    break;
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * Every access path the expressions read or write.
+     *
+     * @param array<Node> $expressions
+     *
+     * @return array<string, true>
+     */
+    private function accessPaths(array $expressions): array
+    {
+        $paths = [];
+        foreach ($this->within($expressions) as $node) {
+            $path = $node instanceof Expr ? $this->path($node) : null;
+            if (null !== $path) {
+                $paths[$path] = true;
+            }
+        }
+
+        return $paths;
+    }
+
+    /**
+     * The nodes of the scope, without those of a closure, an arrow function, a function or a class declared in it.
+     *
+     * @param array<Node> $scope
+     *
+     * @return list<Node>
+     */
+    private function within(array $scope): array
+    {
+        $found = [];
+        $pending = array_values($scope);
+        while ([] !== $pending) {
+            $node = array_pop($pending);
+            $found[] = $node;
+            if ($node instanceof Closure || $node instanceof ArrowFunction || $node instanceof Function_ || $node instanceof ClassLike) {
+                continue;
+            }
+            foreach ($node->getSubNodeNames() as $name) {
+                $child = $node->{$name};
+                foreach (is_array($child) ? $child : [$child] as $item) {
+                    if ($item instanceof Node) {
+                        $pending[] = $item;
+                    }
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /** The access path of a variable or of a property of $this; null for any other expression. */
+    private function path(Expr $expression): ?string
+    {
+        if ($expression instanceof Variable && is_string($expression->name)) {
+            return '$' . $expression->name;
+        }
+        if ($expression instanceof PropertyFetch && $expression->var instanceof Variable && 'this' === $expression->var->name && $expression->name instanceof Identifier) {
+            return '$this->' . $expression->name->toString();
+        }
+
+        return null;
+    }
+
+    private function argumentPath(FuncCall $call, int $position): ?string
+    {
+        $argument = $call->args[$position] ?? null;
+
+        return $argument instanceof Arg && ! $argument->name instanceof Identifier && ! $argument->unpack ? $this->path($argument->value) : null;
+    }
+
+    private function functionName(FuncCall $call): string
+    {
+        return $call->name instanceof Name ? strtolower($call->name->getLast()) : '';
+    }
+
+    private function report(string $rule, Node $node): void
+    {
+        $key = $rule . '@' . $node->getStartFilePos();
+        if (! isset($this->reported[$key])) {
+            $this->reported[$key] = true;
+            $this->hits[] = ['rule' => $rule, 'line' => max(1, $node->getStartLine())];
+        }
+    }
+}
+
+$options = perfAuditOptions($argv);
+$autoloader = $options['root'] . '/.kcode/vendor/autoload.php';
+if (! is_file($autoloader)) {
+    perfAuditFail('nikic/php-parser is not installed in .kcode/vendor; run kcode init first.');
+}
+require $autoloader;
+
+$started = hrtime(true);
+$parser = new ParserFactory()->createForHostVersion();
+$scanner = new PerfAuditScanner();
+$findings = [];
+$parseErrors = [];
+$files = perfAuditFiles($options['root'], $options['targets']);
+
+foreach ($files as $file) {
+    $subject = perfAuditSubject($options['root'], $file);
+
+    try {
+        $ast = $parser->parse((string) file_get_contents($file)) ?? [];
+    } catch (PhpParserError) {
+        $parseErrors[] = $subject;
+
+        continue;
+    }
+    $occurrences = [];
+    foreach ($scanner->scan($ast) as $hit) {
+        $key = $hit['rule'] . ':' . $hit['line'];
+        $occurrences[$key] = ($occurrences[$key] ?? 0) + 1;
+        $findings[] = [
+            'schema_version' => '1.0',
+            'provider' => 'devkit-perf-audit',
+            'provider_version' => $options['provider_version'],
+            'provider_sha256' => $options['provider_sha256'],
+            'rule' => $hit['rule'],
+            'subject' => $subject,
+            'line' => $hit['line'],
+            'occurrence' => $occurrences[$key],
+        ];
+    }
+}
+
+echo json_encode([
+    'files_scanned' => count($files),
+    'parse_errors' => $parseErrors,
+    'duration_ms' => intdiv(hrtime(true) - $started, 1_000_000),
+    'findings' => $findings,
+], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n";
+
+exit([] === $parseErrors ? 0 : 2);

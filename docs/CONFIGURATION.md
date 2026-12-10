@@ -90,6 +90,12 @@ Composer name and changes a default by its short name (`phpunit`, `phpstan`,
 | `docker.ports` | `list<string>` | `[]` | Replace |
 | `docker.services` | `array<string, string\|array>` | `[]` | Replace |
 | `docker.service` | `array<string, mixed>` | `[]` | Maps merge, lists append, scalars replace |
+| `performance.disabled_rules` | `list<string>` | `[]` | Replace; `KC-PERF` rules `kcode perf:audit` leaves out (unreleased) |
+| `performance.audit_baseline` | `?string` | `null` | Replace; a JSON object of accepted findings and their reasons (unreleased) |
+| `performance.benchmarks` | `array<string, array>` | `[]` | Replace; by name, `script` inside the project and optional `arguments`, `warmup` and `reference` (unreleased) |
+| `performance.modes` | `list<string>` | `opcache`, `jit` | Replace; `plain`, `opcache`, `jit` (unreleased) |
+| `performance.tolerance` | `float` | `0.01` | Replace; above 0, at most 0.5 (unreleased) |
+| `performance.instruction_baseline` | `string` | `performance-baseline.json` | Replace (unreleased) |
 | `assurance.profile` | `string` | `standard` | Replace; the profile `kcode assure` runs without `--profile` |
 | `assurance.profiles` | `array<string, array<string, bool\|array>>` | `[]` | Per profile and control: `true` adds, `false` removes, an array sets `required` and `arguments` |
 

@@ -76,6 +76,9 @@ jobs:
       - name: Complexity budgets
         run: php bin/kcode complexity src
 
+      - name: Performance audit
+        run: php bin/kcode perf:audit
+
       - name: Secret scan
         run: php bin/kcode secret:scan
 
@@ -94,6 +97,47 @@ jobs:
       # The coverage counts the launcher processes the integration tests start (ADR-022).
       - name: Coverage floor
         run: php tests/coverage-floor.php .kcode/build/clover.xml 95
+
+  # Each rule of kcode perf:audit holds only while a measurement proves it: Valgrind counts the instructions of
+  # the flagged and the recommended form at three sizes, without OPcache, with OPcache and with the tracing JIT,
+  # and the flagged form must grow quadratically, the other linearly (ADR-027).
+  performance-proof:
+    name: Performance Rule Proof
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          coverage: none
+
+      - name: Install Valgrind
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes valgrind
+          valgrind --version
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins
+
+      - name: Initialize devkit
+        run: php bin/kcode init
+
+      - name: Prove the rules
+        run: php tests/performance-proof.php --jobs=4 "--report=$RUNNER_TEMP/performance-proof.json"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: performance-proof
+          path: ${{ runner.temp }}/performance-proof.json
+          if-no-files-found: ignore
+          retention-days: 7
 
   build-phar:
     name: PHAR Build Smoke Test
@@ -142,6 +186,8 @@ jobs:
           php build/kcode.phar --no-docker security:dast --help
           php build/kcode.phar security:dependencies --help
           php build/kcode.phar security:release --help
+          php build/kcode.phar perf:audit --help
+          php build/kcode.phar perf:cachegrind --help
           php tests/security-composer-real.php "$(realpath "$(command -v composer)")" build/kcode.phar
           php build/kcode.phar --untrusted security:doctor
           set +e

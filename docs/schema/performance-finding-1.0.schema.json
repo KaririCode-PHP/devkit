@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "kcode perf:audit finding",
+  "description": "A loop whose cost grows with the square of its array: the rule, the file relative to the project root, the line and the occurrence of the rule on that line. It carries no excerpt of the source (SPEC-015).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "provider", "provider_version", "provider_sha256", "rule", "subject", "line", "occurrence"],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "provider": { "const": "devkit-perf-audit" },
+    "provider_version": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$" },
+    "provider_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "rule": { "enum": ["KC-PERF-001", "KC-PERF-002", "KC-PERF-003"] },
+    "subject": { "type": "string", "maxLength": 1024, "pattern": "^(?:[A-Za-z0-9._+@-]+/)*[A-Za-z0-9._+@-]+$" },
+    "line": { "type": "integer", "minimum": 1 },
+    "occurrence": { "type": "integer", "minimum": 1 }
+  }
+}

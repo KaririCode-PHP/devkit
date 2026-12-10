@@ -101,6 +101,23 @@ readiness: see [Evidence](EVIDENCE.md) and [Mutation testing](MUTATION.md).
 
 [Evidence](EVIDENCE.md) describes each check, its inputs and its limits.
 
+### Performance
+
+| Command | Behavior and options |
+|---|---|
+| `perf:audit [<path>...] [--baseline=<file>] [--sarif=<file>] [--json]` | (unreleased) Report the loops whose cost grows with the square of their array: `in_array()` or `array_search()` on an array the loop appends to (`KC-PERF-001`), an array rebuilt by `array_merge()` on each iteration (`KC-PERF-002`), and a queue drained by `array_shift()` (`KC-PERF-003`). Each rule is proved by a measurement that CI repeats. Exit 0 passed, 1 a finding the baseline does not accept or a stale baseline entry, 2 the audit could not run or a file does not parse. |
+| `perf:cachegrind [--mode=<modes>] [--update-baseline] [--json]` | (unreleased) Count with Valgrind the instructions of one steady pass of each benchmark `devkit.php` declares, without OPcache, with OPcache or with the tracing JIT, and compare them with the committed baseline. Each run proves it ran in its mode. Exit 0 passed, 1 a lane above the baseline by more than the tolerance, 2 undecided or not measured. |
+
+[SPEC-015](spec/SPEC-015-performance-audit-and-evidence.md) defines the rules, the steady pass, the modes,
+the baselines and the evidence; [ADR-027](adr/ADR-027-performance-engineering-architecture.md) says why a
+rule needs a measurement.
+
+```bash
+kcode perf:audit --sarif=build/perf.sarif
+kcode perf:cachegrind --update-baseline   # once, then review and commit the baseline
+kcode perf:cachegrind --json > build/instructions.json
+```
+
 ### Specification conformance
 
 | Command | Behavior and options |
@@ -404,6 +421,7 @@ would run, with their commands, and runs nothing. Options are given once, as `--
 | `tests` | `kcode test` | quality | 1, 2 | — | required |
 | `mutation` | `kcode run infection` | quality | 1 | — | — |
 | `complexity` | `kcode complexity` | complexity | 1 | — | — |
+| `performance` | `kcode perf:audit --json` | performance | 1 | — | — |
 | `architecture` | `kcode docs:architecture` | architecture | 1 | — | — |
 | `documentation` | `kcode docs:export` | documentation | 1 | — | — |
 | `dependencies` | `kcode security` | security | 1, 2, 3 | — | required |

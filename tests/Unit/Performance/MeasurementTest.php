@@ -1,0 +1,147 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Tests\Unit\Performance;
+
+use InvalidArgumentException;
+use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Exception\PerformanceMeasurementException;
+use KaririCode\Devkit\Performance\InstructionRun;
+use KaririCode\Devkit\Performance\RunMode;
+use KaririCode\Devkit\Performance\RuntimeRecord;
+use KaririCode\Devkit\Performance\SteadyPass;
+use KaririCode\Devkit\Performance\Workload;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+#[CoversClass(RunMode::class)]
+#[CoversClass(RuntimeRecord::class)]
+#[CoversClass(SteadyPass::class)]
+#[CoversClass(InstructionRun::class)]
+#[CoversClass(Workload::class)]
+final class MeasurementTest extends TestCase
+{
+    #[Test]
+    public function eachModeSelectsItsEngine(): void
+    {
+        $this->assertSame(['-d', 'opcache.enable_cli=0'], RunMode::Plain->flags());
+        $this->assertContains('opcache.jit=disable', RunMode::Opcache->flags());
+        $this->assertContains('opcache.jit=tracing', RunMode::Jit->flags());
+    }
+
+    #[Test]
+    #[DataProvider('records')]
+    public function aRunProvesItsMode(RunMode $mode, RuntimeRecord $record, ?string $refusal): void
+    {
+        $actual = $mode->refusal($record);
+
+        null === $refusal ? $this->assertNull($actual) : $this->assertStringContainsString($refusal, (string) $actual);
+    }
+
+    /** @return iterable<string, array{RunMode, RuntimeRecord, string|null}> */
+    public static function records(): iterable
+    {
+        $record = static fn(bool $opcache, bool $jit, bool $instrumented = false): RuntimeRecord => new RuntimeRecord('8.4.21', $opcache, $jit, 0, $instrumented);
+
+        yield 'plain' => [RunMode::Plain, $record(false, false), null];
+        yield 'plain with OPcache' => [RunMode::Plain, $record(true, false), 'OPcache was on'];
+        yield 'opcache' => [RunMode::Opcache, $record(true, false), null];
+        yield 'opcache missing' => [RunMode::Opcache, $record(false, false), 'is the opcache extension loaded?'];
+        yield 'opcache with the JIT' => [RunMode::Opcache, $record(true, true), 'is the opcache extension loaded?'];
+        yield 'jit' => [RunMode::Jit, $record(true, true), null];
+        yield 'jit off, as PCOV leaves it' => [RunMode::Jit, $record(true, false), 'The JIT was off'];
+        yield 'instrumented' => [RunMode::Jit, $record(true, true, true), 'Xdebug or PCOV instrumented the run'];
+    }
+
+    #[Test]
+    public function theProbeReportsTheProcessItRanIn(): void
+    {
+        $probe = (string) tempnam(sys_get_temp_dir(), 'kcode-probe-test-');
+        $script = (string) tempnam(sys_get_temp_dir(), 'kcode-probe-script-');
+        file_put_contents($probe, RuntimeRecord::PROBE);
+        // A cycle the collector frees: one run.
+        file_put_contents($script, '<?php $node = new stdClass(); $node->self = $node; unset($node); gc_collect_cycles();');
+
+        try {
+            $exit = new ProcessExecutor(sys_get_temp_dir())->execute('php', [PHP_BINARY, '-d', 'pcov.enabled=0', '-d', 'xdebug.mode=off', '-d', 'opcache.enable_cli=0', '-d', 'auto_prepend_file=' . $probe, $script], false, 60)->exitCode;
+            $record = RuntimeRecord::fromJson((string) file_get_contents($probe . '.json'));
+        } finally {
+            @unlink($probe . '.json');
+            unlink($probe);
+            unlink($script);
+        }
+
+        $this->assertSame(0, $exit);
+        $this->assertSame(PHP_VERSION, $record->phpVersion);
+        $this->assertFalse($record->opcache);
+        $this->assertFalse($record->jit);
+        $this->assertFalse($record->instrumented);
+        $this->assertSame(1, $record->gcRuns);
+    }
+
+    #[Test]
+    public function aRecordWithoutAVersionIsRefused(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        RuntimeRecord::fromJson('{"opcache": true}');
+    }
+
+    #[Test]
+    public function anUnreadableRecordIsRefused(): void
+    {
+        $this->expectExceptionMessage('The measured process left no runtime record.');
+        RuntimeRecord::fromJson('{');
+    }
+
+    #[Test]
+    public function aRecordThatDoesNotSayIsTakenAsInstrumented(): void
+    {
+        $record = RuntimeRecord::fromJson('{"php_version": "8.5.0"}');
+
+        $this->assertTrue($record->instrumented);
+        $this->assertSame(0, $record->gcRuns);
+    }
+
+    #[Test]
+    public function aSteadyPassIsTheDifferenceOfTwoRuns(): void
+    {
+        $shorter = new InstructionRun(1_000, new RuntimeRecord('8.4.21', true, true, 1, false));
+        $longer = new InstructionRun(1_600, new RuntimeRecord('8.4.21', true, true, 3, false));
+
+        $pass = new SteadyPass(RunMode::Jit, $shorter, $longer);
+
+        $this->assertSame(600, $pass->instructions);
+        $this->assertSame(['mode' => 'jit', 'instructions' => 600, 'runs' => [1_000, 1_600], 'gc_runs' => [1, 3], 'php_version' => '8.4.21'], $pass->toArray());
+    }
+
+    #[Test]
+    public function aPassThatCostNothingIsRefused(): void
+    {
+        $run = new InstructionRun(1_000, new RuntimeRecord('8.4.21', false, false, 0, false));
+
+        $this->expectException(PerformanceMeasurementException::class);
+        $this->expectExceptionMessage('A pass cost nothing: 1000 then 1000 instructions.');
+        new SteadyPass(RunMode::Plain, $run, $run);
+    }
+
+    #[Test]
+    public function aWorkloadNeedsAnAbsoluteScriptAndABoundedWarmup(): void
+    {
+        $workload = new Workload('/bench/work.php', ['a'], 0);
+
+        $this->assertSame(['a'], $workload->arguments);
+        $this->assertSame(0, $workload->warmup);
+
+        foreach ([['bench/work.php', 1], ['/bench/work.php', -1], ['/bench/work.php', 101]] as [$script, $warmup]) {
+            try {
+                new Workload($script, [], $warmup);
+                $this->fail('Accepted ' . $script . ' with ' . $warmup . ' warm-up passes.');
+            } catch (InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+}

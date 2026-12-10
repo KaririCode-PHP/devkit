@@ -8,6 +8,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- `kcode perf:audit` reports the loops whose cost grows with the square of their array, with three rules: `KC-PERF-001`, `in_array()` or `array_search()` on an array the same loop appends to; `KC-PERF-002`, an array rebuilt by `array_merge()` on each iteration; `KC-PERF-003`, a queue drained by `array_shift()` in the loop that tests it. Each rule has a proof: workloads of the flagged and the recommended form that `tests/performance-proof.php` measures with Valgrind at three sizes, without OPcache, with OPcache and with the tracing JIT, and which CI runs. A pattern without such a proof is not a rule. Findings carry the rule, the file, the line and the occurrence; a baseline accepts findings with a reason and fails on an entry no finding matches; `--sarif` writes SARIF 2.1.0 and `--json` the [evidence](docs/schema/performance-evidence-1.0.schema.json). The scanner reads nikic/php-parser from the toolchain. See [ADR-027](docs/adr/ADR-027-performance-engineering-architecture.md) and [SPEC-015](docs/spec/SPEC-015-performance-audit-and-evidence.md).
+- `kcode perf:cachegrind` counts with Valgrind's Cachegrind the instructions of one steady pass of each benchmark `devkit.php` declares under `performance.benchmarks`, with OPcache and with the tracing JIT by default, and compares them with the committed baseline: a count above it by more than the tolerance (1% by default) exits 1, a lane the baseline lacks exits 2. A benchmark compared to a reference measured in the same run is compared by ratio, which survives a new PHP build. Every run turns PCOV and Xdebug off and proves through a probe that it ran in its mode: a loaded PCOV turns the JIT off without an error. `--update-baseline` records the counts.
+- `kcode mcp` serves the performance audit as the read-only tool `perf_audit`, and `kcode assure` has the opt-in control `performance`.
+
+### Fixed
+
+- Two loops of Devkit matched a rule of `kcode perf:audit`: the modifiers of a trait alias rule were consumed with `array_shift()`, and the required security providers were checked for duplicates with `in_array()` on the list being built.
+
 ### Security
 
 - The generated Psalm and PHPUnit configurations write a directory or a suite name as encoded XML text, the generated PHP-CS-Fixer and Rector configurations as a PHP string literal, and the generated PHPStan configuration as a quoted NEON string unless it is a plain path. Before, a name taken from `composer.json` or from the file system was written as it was, so a name holding a quote, `<`, `&` or a line break could change the structure of the file or end it as invalid.

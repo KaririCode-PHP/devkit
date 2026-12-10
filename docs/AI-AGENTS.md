@@ -72,6 +72,7 @@ from the project, or set the working directory in the client configuration.
 | `dependency_audit` | `kcode security` |
 | `secret_scan` | `kcode secret:scan` |
 | `complexity` | `kcode complexity` |
+| `perf_audit` | `kcode perf:audit --json` (unreleased) |
 | `docs_lint`, `docs_verify`, `docs_references`, `docs_architecture` | `kcode docs:lint`, `docs:verify`, `docs:references`, `docs:architecture` |
 | `docs_examples` | `kcode docs:examples:run --json` |
 | `commands` | `kcode --help --json` |
@@ -86,7 +87,7 @@ and `assure` reach the advisory sources of Composer.
 
 No tool changes source files, runs an arbitrary program, starts or stops containers, or scans an image
 or an application: `cs:fix`, `rector --fix`, `format`, `migrate`, `init`, `clean`, `run`, `exec`,
-`shell`, `up`, `down`, `security:image` and `security:dast` stay in the CLI, for the user to run.
+`shell`, `up`, `down`, `security:image`, `security:dast` and `perf:cachegrind`, which runs Valgrind for minutes and rewrites its baseline on request, stay in the CLI, for the user to run.
 
 Limits:
 

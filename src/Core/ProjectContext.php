@@ -36,6 +36,7 @@ final readonly class ProjectContext
      * @param ?bool                 $autoProvision      Resolved adoption policy; null preserves legacy callers
      * @param string                $qualityProfile     Selected quality profile
      * @param array<array-key, mixed> $assurance        The `assurance` entry of devkit.php, as written; AssurancePlan validates it
+     * @param array<array-key, mixed> $performance      The `performance` entry of devkit.php, as written; PerformancePolicy validates it
      */
     public function __construct(
         public string $projectRoot,
@@ -58,6 +59,7 @@ final readonly class ProjectContext
         public ?bool $autoProvision = null,
         public string $qualityProfile = 'kariricode',
         public array $assurance = [],
+        public array $performance = [],
     ) {
         $this->devkitDir = $projectRoot . DIRECTORY_SEPARATOR . '.kcode';
         $this->buildDir = $this->devkitDir . DIRECTORY_SEPARATOR . 'build';

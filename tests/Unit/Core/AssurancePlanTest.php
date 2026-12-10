@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(AssurancePlan::class)]
 final class AssurancePlanTest extends TestCase
 {
-    private const array CONTROLS = ['style', 'static-analysis', 'tests', 'mutation', 'complexity', 'architecture', 'documentation', 'dependencies', 'secrets', 'security-scan'];
+    private const array CONTROLS = ['style', 'static-analysis', 'tests', 'mutation', 'complexity', 'performance', 'architecture', 'documentation', 'dependencies', 'secrets', 'security-scan'];
 
     /**
      * @param array<array-key, mixed> $settings
@@ -146,7 +146,7 @@ final class AssurancePlanTest extends TestCase
         $this->assertFalse(AssurancePlan::execution('tests')['host']);
         $this->assertNull(AssurancePlan::category('security:dast'));
         $this->assertSame(['fast', 'standard'], AssurancePlan::profiles());
-        $this->assertSame(['security-scan', 'architecture', 'documentation'], array_keys(AssurancePlan::REPORTS));
+        $this->assertSame(['security-scan', 'performance', 'architecture', 'documentation'], array_keys(AssurancePlan::REPORTS));
 
         $this->expectException(InvalidArgumentException::class);
         AssurancePlan::execution('unknown');

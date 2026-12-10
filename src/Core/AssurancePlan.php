@@ -19,6 +19,7 @@ final readonly class AssurancePlan
     /** Files a control leaves in the evidence directory: its standard output, or what one of its options writes. */
     public const array REPORTS = [
         'security-scan' => ['security-evidence.json' => '--json', 'security.sarif' => '--sarif'],
+        'performance' => ['performance-evidence.json' => 'stdout', 'performance.sarif' => '--sarif'],
         'architecture' => ['architecture.json' => 'stdout'],
         'documentation' => ['knowledge.json' => 'stdout'],
     ];
@@ -33,6 +34,7 @@ final readonly class AssurancePlan
         'tests' => ['quality', ['test'], ['phpunit'], [1, 2], false],
         'mutation' => ['quality', ['run', 'infection'], [], [1], false],
         'complexity' => ['complexity', ['complexity'], [], [1], false],
+        'performance' => ['performance', ['perf:audit', '--json'], [], [1], false],
         'architecture' => ['architecture', ['docs:architecture'], [], [1], true],
         'documentation' => ['documentation', ['docs:export'], [], [1], true],
         'dependencies' => ['security', ['security'], ['composer-audit'], [1, 2, 3], false],

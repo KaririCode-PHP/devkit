@@ -43,7 +43,7 @@ final class McpCommandTest extends KcodeTestCase
         $responses = $this->responses($result['stdout']);
         $this->assertSame([1, 2, 3, 4], array_column($responses, 'id'));
         $this->assertSame('2025-11-25', $responses[0]['result']['protocolVersion']);
-        $this->assertCount(16, $responses[1]['result']['tools']);
+        $this->assertCount(17, $responses[1]['result']['tools']);
 
         $quality = $responses[2]['result']['structuredContent'];
         $this->assertSame(0, $quality['exit_code']);
