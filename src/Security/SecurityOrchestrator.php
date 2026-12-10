@@ -80,10 +80,10 @@ final readonly class SecurityOrchestrator
                 $status = ScanStatus::Complete;
             }
 
-            return new ProviderScanReport($id, $pin['version'], $pin['sha256'], $scope, $status, $findings);
+            return new ProviderScanReport(new ReportOrigin($id, $pin['version'], $pin['sha256'], $scope), $status, $findings);
         } catch (Throwable) {
             // Exception text can contain secrets. Never admit a partial report.
-            return new ProviderScanReport($id, $pin['version'], $pin['sha256'], $scope, ScanStatus::Error, []);
+            return new ProviderScanReport(new ReportOrigin($id, $pin['version'], $pin['sha256'], $scope), ScanStatus::Error, []);
         }
     }
 }

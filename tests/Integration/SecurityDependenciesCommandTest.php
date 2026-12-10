@@ -9,6 +9,7 @@ use const JSON_THROW_ON_ERROR;
 use KaririCode\Devkit\Command\SecurityDependenciesCommand;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\ProviderScanReport;
+use KaririCode\Devkit\Security\ReportOrigin;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
@@ -455,7 +456,7 @@ final class SecurityDependenciesCommandTest extends KcodeTestCase
         $scope = SecurityEvidence::scope($configuration, $policy, ...$context);
         $reports = [];
         foreach ($findings as $id => $list) {
-            $reports[] = new ProviderScanReport($id, '2.11.3', str_repeat('a', 64), $scope, $statuses[$id] ?? ScanStatus::Complete, $list);
+            $reports[] = new ProviderScanReport(new ReportOrigin($id, '2.11.3', str_repeat('a', 64), $scope), $statuses[$id] ?? ScanStatus::Complete, $list);
         }
         file_put_contents($this->out . '/evidence.json', SecurityEvidence::create($configuration, $policy, ...[...$context, $reports]));
 

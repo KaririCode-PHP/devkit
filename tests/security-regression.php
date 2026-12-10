@@ -12,6 +12,7 @@ use KaririCode\Devkit\Security\FindingSet;
 use KaririCode\Devkit\Security\PinnedProviderExecutor;
 use KaririCode\Devkit\Security\ProviderPin;
 use KaririCode\Devkit\Security\ProviderScanReport;
+use KaririCode\Devkit\Security\ReportOrigin;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
@@ -88,7 +89,7 @@ spl_autoload_register(static function (string $class): void {
             }
         }
 
-        return new ProviderScanReport('fixture', '1.0', $pin, $scope, $status, $findings);
+        return new ProviderScanReport(new ReportOrigin('fixture', '1.0', $pin, $scope), $status, $findings);
     };
     $create = static fn (array $reports): string => SecurityEvidence::create($configuration, $policy, $revision, $source, false, $run, $reports);
     $verify = static fn (string $bytes, string $digest): array => SecurityEvidence::verify($bytes, $digest, $configuration, $policy, $revision, $source, false, $run);

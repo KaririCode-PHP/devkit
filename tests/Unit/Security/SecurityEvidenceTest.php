@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Security\ProviderScanReport;
+use KaririCode\Devkit\Security\ReportOrigin;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
@@ -55,7 +56,7 @@ final class SecurityEvidenceTest extends TestCase
     /** @param list<SecurityFinding> $findings */
     private function report(string $id = 'audit', ScanStatus $status = ScanStatus::Complete, array $findings = []): ProviderScanReport
     {
-        return new ProviderScanReport($id, '1.0', str_repeat('a', 64), $this->scope(), $status, $findings);
+        return new ProviderScanReport(new ReportOrigin($id, '1.0', str_repeat('a', 64), $this->scope()), $status, $findings);
     }
 
     private function finding(string $severity): SecurityFinding

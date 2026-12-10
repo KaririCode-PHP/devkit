@@ -11,6 +11,7 @@ use KaririCode\Devkit\Core\AssuranceSummary;
 use KaririCode\Devkit\Core\DocumentationKnowledgeExport;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Security\ProviderScanReport;
+use KaririCode\Devkit\Security\ReportOrigin;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
@@ -144,7 +145,7 @@ final class AssuranceSummaryTest extends TestCase
             'category' => 'sast', 'subject_kind' => 'source', 'subject' => 'src/File.php', 'line' => 1, 'occurrence' => 'case-1', 'severity' => 'critical',
             'confidence' => 'low', 'cwe' => null, 'cve' => null, 'cvss_tenths' => null, 'cvss_vector' => null,
         ]);
-        $report = new ProviderScanReport('audit', '1.0', str_repeat('a', 64), $scope, 'incomplete' === $outcome ? ScanStatus::Unavailable : ScanStatus::Complete, 'failed' === $outcome ? [$finding] : []);
+        $report = new ProviderScanReport(new ReportOrigin('audit', '1.0', str_repeat('a', 64), $scope), 'incomplete' === $outcome ? ScanStatus::Unavailable : ScanStatus::Complete, 'failed' === $outcome ? [$finding] : []);
 
         return SecurityEvidence::create($this->configuration(), $this->policy(), $revision, $this->context()['source_sha256'], false, $run, [$report]);
     }

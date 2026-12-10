@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\ReleaseAdmission;
+use KaririCode\Devkit\Security\ReportOrigin;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
@@ -474,7 +475,7 @@ final class ReleaseAdmissionTest extends TestCase
         $scope = SecurityEvidence::scope($configuration, $policy, ...$context);
         $reports = [];
         foreach ($findings as $id => $list) {
-            $reports[] = new ProviderScanReport($id, '1.0.0', str_repeat('a', 64), $scope, $statuses[$id] ?? ScanStatus::Complete, $list);
+            $reports[] = new ProviderScanReport(new ReportOrigin($id, '1.0.0', str_repeat('a', 64), $scope), $statuses[$id] ?? ScanStatus::Complete, $list);
         }
         $bytes = SecurityEvidence::create($configuration, $policy, ...[...$context, $reports]);
 

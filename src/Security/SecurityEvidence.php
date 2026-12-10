@@ -189,7 +189,7 @@ final readonly class SecurityEvidence
             $findings[] = SecurityFinding::fromArray($fields);
         }
 
-        return new ProviderScanReport($record['provider'], $record['version'], $record['sha256'], $record['scope'], $status, $findings);
+        return new ProviderScanReport(new ReportOrigin($record['provider'], $record['version'], $record['sha256'], $record['scope']), $status, $findings);
     }
 
     private static function encode(mixed $value): string

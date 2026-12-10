@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use KaririCode\Devkit\Security\ProviderScanReport;
+use KaririCode\Devkit\Security\ReportOrigin;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityFinding;
 use KaririCode\Devkit\Security\SecurityPolicy;
@@ -282,7 +283,7 @@ final class SecurityReportTest extends TestCase
     /** @param list<SecurityFinding> $findings */
     private function report(string $provider, string $version, ScanStatus $status = ScanStatus::Complete, array $findings = []): ProviderScanReport
     {
-        return new ProviderScanReport($provider, $version, self::PIN, self::SOURCE, $status, $findings);
+        return new ProviderScanReport(new ReportOrigin($provider, $version, self::PIN, self::SOURCE), $status, $findings);
     }
 
     private function source(string $provider, string $rule, string $file, int $line, string $severity, ?string $weakness, string $category = 'sast'): SecurityFinding
