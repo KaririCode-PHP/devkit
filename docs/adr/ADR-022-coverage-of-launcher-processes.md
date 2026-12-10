@@ -34,8 +34,9 @@ counts that of the processes it isolates a test in.
   for its isolated processes, which PHPUnit and php-code-coverage mark internal:
   `PHPUnit\Runner\CodeCoverage`, `PHPUnit\Metadata\Api\CodeCoverage` and `RawCodeCoverageData`. They
   are used in the test support code only; nothing in `src/` depends on them.
-- CI fails when the line coverage of `src/` is under 80%: `tests/coverage-floor.php` reads the Clover
-  report of the test run.
+- CI fails when the line coverage of `src/` is under 95%: `tests/coverage-floor.php` reads the Clover
+  report of the test run. The floor is below the 99.3% the tests reach, so a change may add a guard that
+  no test reaches, and not a feature without its tests.
 
 ## Consequences
 

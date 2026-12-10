@@ -84,7 +84,7 @@ jobs:
 
       # The coverage counts the launcher processes the integration tests start (ADR-022).
       - name: Coverage floor
-        run: php tests/coverage-floor.php .kcode/build/clover.xml 80
+        run: php tests/coverage-floor.php .kcode/build/clover.xml 95
 
   build-phar:
     name: PHAR Build Smoke Test
