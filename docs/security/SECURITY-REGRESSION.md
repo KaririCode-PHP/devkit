@@ -172,7 +172,7 @@ archives of the [corpus](../../tests/Fixtures/security-corpus/README.md#configur
 | Dockerfile in a directory whose name holds a space | provider `error` with the reason, exit 2 | as expected |
 
 PHPUnit covers what needs no tool: `ConfigurationScopeTest` (15 tests) for the file selection, the
-excluded directories, symbolic links, unsupported names and limits; `SemgrepAdapterTest` (80 tests, 10
+excluded directories, symbolic links, unsupported names and limits; `SemgrepAdapterTest` (81 tests, 10
 of them for the configuration provider) for the arguments, the two rule files and the report checks;
 `SecurityScanCommandTest` (84 tests, 11 of them for the configuration provider and the malformed
 manifest) for the command with a stand-in executable.
@@ -215,7 +215,7 @@ of the runs are valid against `docs/schema/security-evidence-1.0.schema.json` an
 schema.
 
 PHPUnit covers what needs no tool: `ImageSelectionTest` (32 tests) for the reference grammar and the
-measurement of an archive; `TrivyImageAdapterTest` (76 tests) for the arguments, the report checks, the
+measurement of an archive; `TrivyImageAdapterTest` (82 tests) for the arguments, the report checks, the
 normalization and the limits, with report shapes taken from the output of both releases;
 `SecurityImageCommandTest` (52 tests) for the command with a stand-in executable, among them the
 explicit environment, the empty private working directory, eleven kinds of tool failure and the reports
@@ -341,7 +341,7 @@ python3 tests/json-schema-check.py docs/schema/assurance-summary-1.0.schema.json
 
 The PHPUnit classes cover [`kcode assure`](../CLI.md#unified-assurance-run) without a real
 tool: `AssurancePlanTest` (29 tests) for the two profiles and the settings of `devkit.php`,
-`AssuranceSummaryTest` (65 tests) for the decision, the summary and its verification, and
+`AssuranceSummaryTest` (66 tests) for the decision, the summary and its verification, and
 `AssureCommandTest` (53 tests) for the command with stand-in tools: every exit status of every
 control, missing tools, missing scan inputs, refused settings and arguments, the files of an evidence
 directory, every refusal of the verification and the container mode.

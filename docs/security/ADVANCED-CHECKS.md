@@ -251,7 +251,7 @@ trivy image --scanners=vuln --format=json --quiet --exit-code=3 --timeout=6m0s -
   `musl` 1.1.22-r2 and PHPMailer 5.2.17, an image whose only package is not a published one, and an
   image without any inventory. The fourth names a public image pinned by digest, the Docker official
   image `alpine:3.10.2`; nothing of it is stored in the repository.
-- PHPUnit: `ImageSelectionTest` (32 tests), `TrivyImageAdapterTest` (76 tests, with report shapes taken
+- PHPUnit: `ImageSelectionTest` (32 tests), `TrivyImageAdapterTest` (82 tests, with report shapes taken
   from real Trivy output) and `SecurityImageCommandTest` (52 tests, with a stand-in executable in place
   of Trivy).
 - `tests/security-image-real.php` runs 28 checks with a real Trivy through the source launcher or the
