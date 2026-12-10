@@ -38,7 +38,7 @@ final readonly class DocumentationNamespaceResolver
 
                 continue;
             }
-            if ($token->is(T_USE) && $depth === $namespaceDepth && ! ($this->tokens[$i + 1] ?? null)?->is(40)) {
+            if ($depth === $namespaceDepth && $this->startsImport($i)) {
                 [$aliases, $i] = $this->imports($i);
                 $imports = array_replace($imports, $aliases);
 
@@ -115,6 +115,12 @@ final readonly class DocumentationNamespaceResolver
         throw new RuntimeException('Unclosed namespace declaration.');
     }
 
+    /** Whether a use statement starts at the token: an import, not the variables of a closure. */
+    private function startsImport(int $index): bool
+    {
+        return $this->tokens[$index]->is(T_USE) && ! ($this->tokens[$index + 1] ?? null)?->is(40);
+    }
+
     /** @return array{array<string, string>, int} */
     private function imports(int $index): array
     {
@@ -145,15 +151,39 @@ final readonly class DocumentationNamespaceResolver
 
                 continue;
             }
-            if ([] === $entry && '' === $prefix && $token->is([T_FUNCTION, T_CONST])) {
+            if ($this->importsFunctionsOrConstants($token, $entry, $prefix)) {
                 $kind = strtolower($token->text);
 
                 continue;
             }
-            $entry[] = $token->is(T_AS) ? ' as ' : ($token->is([T_FUNCTION, T_CONST]) ? strtolower($token->text) . ' ' : $token->text);
+            $entry[] = $this->entryText($token);
         }
 
         throw new RuntimeException('Unclosed namespace import.');
+    }
+
+    /**
+     * Whether the token makes the whole statement import functions or constants: `use function` or
+     * `use const`, before any name.
+     *
+     * @param list<string> $entry
+     */
+    private function importsFunctionsOrConstants(PhpToken $token, array $entry, string $prefix): bool
+    {
+        return [] === $entry && '' === $prefix && $token->is([T_FUNCTION, T_CONST]);
+    }
+
+    /**
+     * The text a token adds to an import entry; a function or const keyword inside a group keeps a
+     * space after it.
+     */
+    private function entryText(PhpToken $token): string
+    {
+        return match (true) {
+            $token->is(T_AS) => ' as ',
+            $token->is([T_FUNCTION, T_CONST]) => strtolower($token->text) . ' ',
+            default => $token->text,
+        };
     }
 
     /**
