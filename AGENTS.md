@@ -46,7 +46,14 @@ php bin/kcode run rector process --config=.kcode/rector.php --dry-run resources/
 ```
 
 CI runs the tests with `--coverage` and pcov; without pcov or Xdebug, the test of `coverage:evidence` is
-skipped.
+skipped. The coverage counts the `bin/kcode` processes the integration tests start
+([ADR-022](docs/adr/ADR-022-coverage-of-launcher-processes.md)), and CI fails when it is under 80% of
+the lines of `src/`:
+
+```bash
+php bin/kcode test --coverage --fail-on-risky --fail-on-warning
+php tests/coverage-floor.php .kcode/build/clover.xml 80
+```
 
 The complexity budgets have no baseline: a method over a budget fails the gate, so split it in the
 change that makes it.
