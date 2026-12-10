@@ -7,6 +7,7 @@ use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\EvidenceContext;
 use KaririCode\Devkit\Security\ExecutionBudget;
 use KaririCode\Devkit\Security\ExecutionOutcome;
+use KaririCode\Devkit\Security\ExecutionPlan;
 use KaririCode\Devkit\Security\PinnedProviderExecutor;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\SecurityConfiguration;
@@ -102,7 +103,7 @@ spl_autoload_register(static function (string $class): void {
     $orchestrator = new SecurityOrchestrator();
     $revision = str_repeat('a', 40);
     $source = hash('sha256', 'synthetic source');
-    $run = static fn (array $adapters, $configuration = null): array => $orchestrator->run($configuration ?? $config, $policy, __DIR__, $revision, $source, false, $adapters);
+    $run = static fn (array $adapters, $configuration = null): array => $orchestrator->run($configuration ?? $config, $policy, new ScannedSource($revision, $source, false), new ExecutionPlan(__DIR__, $adapters));
     $clean = $run([$fixture('echo "[]";')]);
     $check(true === $clean['decision']['passed'], 'clean pipeline passes');
     $check($clean['decision'] === SecurityEvidence::verify($clean['evidence'], $clean['sha256'], new EvidenceContext($config, $policy, new ScannedSource($revision, $source, false), $clean['run_id'])), 'returned evidence independently recomputes');
@@ -144,7 +145,7 @@ spl_autoload_register(static function (string $class): void {
         }
     }
     $cancelledOrchestrator = new SecurityOrchestrator(new PinnedProviderExecutor(executor: new BoundedExecutor(static fn (): bool => true)));
-    $cancelledRun = $cancelledOrchestrator->run($config, $policy, __DIR__, $revision, $source, false, [$fixture('echo "[]";')]);
+    $cancelledRun = $cancelledOrchestrator->run($config, $policy, new ScannedSource($revision, $source, false), new ExecutionPlan(__DIR__, [$fixture('echo "[]";')]));
     $check(! $cancelledRun['decision']['passed'] && in_array('incomplete:fixture:error', $cancelledRun['decision']['reasons'], true), 'cancelled required provider blocks policy');
     fwrite(STDOUT, sprintf("Security orchestrator regression: %d checks passed (%s).\n", $checks, PHP_VERSION));
 })();

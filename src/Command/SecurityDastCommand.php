@@ -8,7 +8,9 @@ use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\ExecutionPlan;
 use KaririCode\Devkit\Security\LoopbackTarget;
+use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
@@ -178,14 +180,14 @@ final class SecurityDastCommand extends AbstractCommand
         $result = new SecurityOrchestrator()->run(
             $configuration,
             $policy,
-            // ZAP is started in an empty private directory, and moves to its own installation.
-            $workspace . '/work',
-            $options['revision'],
             // The evidence is bound to the target: the SHA-256 of its origin.
-            $target->sha256,
-            $dirty,
-            [$adapter],
-            $adapter->environment(),
+            new ScannedSource($options['revision'], $target->sha256, $dirty),
+            new ExecutionPlan(
+                // ZAP is started in an empty private directory, and moves to its own installation.
+                $workspace . '/work',
+                [$adapter],
+                $adapter->environment(),
+            ),
         );
         $reports = SecurityEvidence::reports($result['evidence']);
         $notes = [];

@@ -7,6 +7,8 @@ declare(strict_types=1);
 use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
 use KaririCode\Devkit\Security\ExecutionOutcome;
+use KaririCode\Devkit\Security\ExecutionPlan;
+use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
 use KaririCode\Devkit\Security\SecurityPolicy;
@@ -89,7 +91,7 @@ spl_autoload_register(static function (string $class): void {
         $adapter = new ComposerAuditAdapter('2.11.3', $pin, $root, $toolchain);
         $config = SecurityConfiguration::fromJson(json_encode(['schema_version' => '1.0', 'required' => [$adapter->id()], 'providers' => [['id' => $adapter->id(), 'version' => '2.11.3', 'path' => $path, 'sha256' => $pin, 'timeout_ms' => $timeoutMs, 'output_bytes' => 4096]]], JSON_THROW_ON_ERROR));
 
-        return new SecurityOrchestrator()->run($config, $policy, $root, str_repeat('a', 40), str_repeat('b', 64), false, [$adapter], ['COMPOSER_HOME' => $root]);
+        return new SecurityOrchestrator()->run($config, $policy, new ScannedSource(str_repeat('a', 40), str_repeat('b', 64), false), new ExecutionPlan($root, [$adapter], ['COMPOSER_HOME' => $root]));
     };
     $print = static fn (string $json, int $code): string => "printf '%s' " . escapeshellarg($json) . "\nexit " . $code;
 
@@ -115,7 +117,7 @@ spl_autoload_register(static function (string $class): void {
         $pin = (string) hash_file('sha256', $path);
         unlink($path);
         $config = SecurityConfiguration::fromJson(json_encode(['schema_version' => '1.0', 'required' => ['composer-audit'], 'providers' => [['id' => 'composer-audit', 'version' => '2.11.3', 'path' => $path, 'sha256' => $pin, 'timeout_ms' => 5000, 'output_bytes' => 4096]]], JSON_THROW_ON_ERROR));
-        $missing = new SecurityOrchestrator()->run($config, $policy, $root, str_repeat('a', 40), str_repeat('b', 64), false, [new ComposerAuditAdapter('2.11.3', $pin, $root)]);
+        $missing = new SecurityOrchestrator()->run($config, $policy, new ScannedSource(str_repeat('a', 40), str_repeat('b', 64), false), new ExecutionPlan($root, [new ComposerAuditAdapter('2.11.3', $pin, $root)]));
         $check(['incomplete:composer-audit:unavailable'] === $missing['decision']['reasons'], 'pinned process: missing tool is unavailable');
     } finally {
         foreach (['/composer', '/composer.json', '/composer.lock', '/.kcode/composer.json', '/.kcode/composer.lock'] as $file) {

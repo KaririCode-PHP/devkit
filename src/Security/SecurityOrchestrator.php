@@ -14,17 +14,41 @@ final readonly class SecurityOrchestrator
     {
     }
 
-    /**
-     * @param list<SecurityProviderAdapter> $adapters Independently trusted adapters
-     * @param array<string, string> $environment Explicit owner-supplied environment; never inherited
-     * @return array{run_id: string, evidence: string, sha256: string, decision: array{passed: bool, reasons: list<string>}}
-     */
-    public function run(SecurityConfiguration $configuration, SecurityPolicy $policy, string $directory, string $revision, string $sourceDigest, bool $dirty, array $adapters, array $environment = []): array
+    /** @return array{run_id: string, evidence: string, sha256: string, decision: array{passed: bool, reasons: list<string>}} */
+    public function run(SecurityConfiguration $configuration, SecurityPolicy $policy, ScannedSource $source, ExecutionPlan $plan): array
     {
+        $directory = $plan->directory;
         if ('Linux' !== PHP_OS_FAMILY || ! str_starts_with($directory, '/') || realpath($directory) !== $directory || ! is_dir($directory)
-            || ! array_is_list($adapters) || \count($adapters) > 64) {
+            || ! array_is_list($plan->adapters) || \count($plan->adapters) > 64) {
             throw new InvalidArgumentException('Invalid security execution plan.');
         }
+        $registered = $this->register($configuration, $plan->adapters);
+        $context = new EvidenceContext($configuration, $policy, $source, bin2hex(random_bytes(16)));
+        $scope = SecurityEvidence::scope($context);
+        $reports = [];
+        foreach ($registered as $id => $adapter) {
+            $pin = $configuration->providers[$id];
+            $reports[] = $this->scan(
+                new ReportOrigin($id, $pin['version'], $pin['sha256'], $scope),
+                new ProviderPin($pin['path'], $pin['sha256'], new ExecutionBudget($pin['timeout_ms'], $pin['output_bytes'])),
+                $adapter,
+                $plan,
+            );
+        }
+        $bytes = SecurityEvidence::create($context, $reports);
+        $digest = hash('sha256', $bytes);
+        $decision = SecurityEvidence::verify($bytes, $digest, $context);
+
+        return ['run_id' => $context->runId, 'evidence' => $bytes, 'sha256' => $digest, 'decision' => $decision];
+    }
+
+    /**
+     * The adapters by provider id, in ascending order, once each is known to the configuration and appears once.
+     * @param list<SecurityProviderAdapter> $adapters
+     * @return array<string, SecurityProviderAdapter>
+     */
+    private function register(SecurityConfiguration $configuration, array $adapters): array
+    {
         $registered = [];
         foreach ($adapters as $adapter) {
             if (! $adapter instanceof SecurityProviderAdapter) {
@@ -37,26 +61,11 @@ final readonly class SecurityOrchestrator
             $registered[$id] = $adapter;
         }
         ksort($registered, SORT_STRING);
-        $runId = bin2hex(random_bytes(16));
-        $context = new EvidenceContext($configuration, $policy, new ScannedSource($revision, $sourceDigest, $dirty), $runId);
-        $scope = SecurityEvidence::scope($context);
-        $reports = [];
-        foreach ($registered as $id => $adapter) {
-            $pin = $configuration->providers[$id];
-            $reports[] = $this->scan($id, $pin, $scope, $directory, $adapter, $environment);
-        }
-        $bytes = SecurityEvidence::create($context, $reports);
-        $digest = hash('sha256', $bytes);
-        $decision = SecurityEvidence::verify($bytes, $digest, $context);
 
-        return ['run_id' => $runId, 'evidence' => $bytes, 'sha256' => $digest, 'decision' => $decision];
+        return $registered;
     }
 
-    /**
-     * @param array{version: string, path: string, sha256: string, timeout_ms: int, output_bytes: int} $pin
-     * @param array<string, string> $environment
-     */
-    private function scan(string $id, array $pin, string $scope, string $directory, SecurityProviderAdapter $adapter, array $environment): ProviderScanReport
+    private function scan(ReportOrigin $origin, ProviderPin $pin, SecurityProviderAdapter $adapter, ExecutionPlan $plan): ProviderScanReport
     {
         $status = ScanStatus::Error;
         $findings = [];
@@ -71,7 +80,7 @@ final readonly class SecurityOrchestrator
                     throw new InvalidArgumentException('Invalid adapter argument.');
                 }
             }
-            $result = $this->executor->execute(new ProviderPin($pin['path'], $pin['sha256'], new ExecutionBudget($pin['timeout_ms'], $pin['output_bytes'])), $arguments, $directory, $environment);
+            $result = $this->executor->execute($pin, $arguments, $plan->directory, $plan->environment);
             if ($result instanceof ExecutableAdmission) {
                 $status = ScanStatus::Unavailable;
             } elseif (ExecutionOutcome::Timeout === $result->outcome) {
@@ -81,10 +90,10 @@ final readonly class SecurityOrchestrator
                 $status = ScanStatus::Complete;
             }
 
-            return new ProviderScanReport(new ReportOrigin($id, $pin['version'], $pin['sha256'], $scope), $status, $findings);
+            return new ProviderScanReport($origin, $status, $findings);
         } catch (Throwable) {
             // Exception text can contain secrets. Never admit a partial report.
-            return new ProviderScanReport(new ReportOrigin($id, $pin['version'], $pin['sha256'], $scope), ScanStatus::Error, []);
+            return new ProviderScanReport($origin, ScanStatus::Error, []);
         }
     }
 }

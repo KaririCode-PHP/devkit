@@ -10,8 +10,10 @@ use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
 use KaririCode\Devkit\Security\ConfigurationScope;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\ExecutionPlan;
 use KaririCode\Devkit\Security\GitleaksAdapter;
 use KaririCode\Devkit\Security\PsalmTaintAdapter;
+use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanProvider;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
@@ -168,16 +170,16 @@ final class SecurityScanCommand extends AbstractCommand
         $result = new SecurityOrchestrator()->run(
             $configuration,
             $policy,
-            $root,
-            $options['revision'],
-            $options['source-sha256'],
-            'dirty' === $options['state'],
-            array_values($adapters),
-            // Explicit child environment: this PHP for the launchers, system tools after it, private home directories.
-            [
-                'PATH' => $workspace . '/bin:/usr/bin:/bin', 'HOME' => $workspace . '/home',
-                'COMPOSER_HOME' => $workspace . '/composer', 'COMPOSER_ROOT_VERSION' => '1.0.0',
-            ],
+            new ScannedSource($options['revision'], $options['source-sha256'], 'dirty' === $options['state']),
+            new ExecutionPlan(
+                $root,
+                array_values($adapters),
+                // Explicit child environment: this PHP for the launchers, system tools after it, private home directories.
+                [
+                    'PATH' => $workspace . '/bin:/usr/bin:/bin', 'HOME' => $workspace . '/home',
+                    'COMPOSER_HOME' => $workspace . '/composer', 'COMPOSER_ROOT_VERSION' => '1.0.0',
+                ],
+            ),
         );
         $reports = SecurityEvidence::reports($result['evidence']);
         foreach ($reports as $report) {

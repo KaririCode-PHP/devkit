@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Command;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
+use KaririCode\Devkit\Security\ExecutionPlan;
+use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
 use KaririCode\Devkit\Security\SecurityPolicy;
@@ -89,13 +91,13 @@ final class SecurityScaCommand extends AbstractCommand
             $result = new SecurityOrchestrator()->run(
                 $configuration,
                 $policy,
-                $root,
-                $options['revision'],
-                $options['source-sha256'],
-                'dirty' === $options['state'],
-                [$adapter],
-                // Explicit child environment: the PHP runtime for the launcher, no git lookup of the root version.
-                ['PATH' => \dirname(PHP_BINARY), 'COMPOSER_HOME' => $options['composer-home'], 'COMPOSER_ROOT_VERSION' => '1.0.0'],
+                new ScannedSource($options['revision'], $options['source-sha256'], 'dirty' === $options['state']),
+                new ExecutionPlan(
+                    $root,
+                    [$adapter],
+                    // Explicit child environment: the PHP runtime for the launcher, no git lookup of the root version.
+                    ['PATH' => \dirname(PHP_BINARY), 'COMPOSER_HOME' => $options['composer-home'], 'COMPOSER_ROOT_VERSION' => '1.0.0'],
+                ),
             );
         } catch (Throwable) {
             $this->error('Composer audit could not be started; verify the project root and the supplied values.');

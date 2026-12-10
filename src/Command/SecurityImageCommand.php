@@ -8,7 +8,9 @@ use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\ExecutionPlan;
 use KaririCode\Devkit\Security\ImageSelection;
+use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
@@ -157,15 +159,15 @@ final class SecurityImageCommand extends AbstractCommand
         $result = new SecurityOrchestrator()->run(
             $configuration,
             $policy,
-            // Trivy runs in an empty private directory: a trivy.yaml or .trivyignore of the project cannot reach it.
-            $workspace . '/work',
-            $options['revision'],
             // The evidence is bound to the image: its registry digest, or the SHA-256 of its archive.
-            $image->sha256,
-            $dirty,
-            [$adapter],
-            // Explicit child environment: no registry credential, proxy, Trivy setting or container socket is inherited.
-            ['PATH' => '/usr/bin:/bin', 'HOME' => $workspace . '/home', 'TMPDIR' => $workspace . '/tmp'],
+            new ScannedSource($options['revision'], $image->sha256, $dirty),
+            new ExecutionPlan(
+                // Trivy runs in an empty private directory: a trivy.yaml or .trivyignore of the project cannot reach it.
+                $workspace . '/work',
+                [$adapter],
+                // Explicit child environment: no registry credential, proxy, Trivy setting or container socket is inherited.
+                ['PATH' => '/usr/bin:/bin', 'HOME' => $workspace . '/home', 'TMPDIR' => $workspace . '/tmp'],
+            ),
         );
         $reports = SecurityEvidence::reports($result['evidence']);
         $notes = [];
