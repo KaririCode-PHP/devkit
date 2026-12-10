@@ -203,6 +203,109 @@ final class ProcessExecutorTest extends TestCase
         $this->assertSame(3, $this->executor->passthru(['php', '-r', 'exit(3);']));
     }
 
+    #[Test]
+    public function attachedCommandsCanSendTheirOutputToStandardError(): void
+    {
+        $stdout = fstat(STDOUT);
+        $stderr = fstat(STDERR);
+        $this->assertIsArray($stdout);
+        $this->assertIsArray($stderr);
+        if ($stdout['dev'] === $stderr['dev'] && $stdout['ino'] === $stderr['ino']) {
+            $this->markTestSkipped('The standard output and the standard error of this run are the same file, as on a terminal.');
+        }
+        // The command prints nothing: it exits 0 when its standard output is the standard error of this process.
+        $outputIsStderr = \sprintf('$o = fstat(STDOUT); exit($o["dev"] === %d && $o["ino"] === %d ? 0 : 1);', $stderr['dev'], $stderr['ino']);
+
+        $executor = $this->executor->withAttachedOutputOnStderr();
+
+        $this->assertSame($this->projectRoot, $executor->workingDirectory());
+        $this->assertFalse($executor->isContainerized());
+        $this->assertSame(0, $executor->passthru(['php', '-r', $outputIsStderr]));
+        $this->assertTrue(new ProcessExecutor($this->projectRoot, $this->fakeRuntime('echo'))->withAttachedOutputOnStderr()->isContainerized());
+    }
+
+    #[Test]
+    public function executeReportsACommandItCannotStart(): void
+    {
+        $result = null;
+        $warnings = $this->warningsOf(function () use (&$result): void {
+            $result = $this->executor->execute('missing', ['/nonexistent/kcode-tool', '--version']);
+        });
+
+        $this->assertInstanceOf(ToolResult::class, $result);
+        $this->assertSame(127, $result->exitCode);
+        $this->assertSame('', $result->stdout);
+        $this->assertSame('Failed to spawn process: /nonexistent/kcode-tool --version', $result->stderr);
+        $this->assertSame(0.0, $result->elapsedSeconds);
+        $this->assertCount(1, $warnings);
+        $this->assertStringStartsWith('proc_open(): ', $warnings[0]);
+    }
+
+    #[Test]
+    public function passthruReturns127ForACommandItCannotStart(): void
+    {
+        $exitCode = null;
+        $warnings = $this->warningsOf(function () use (&$exitCode): void {
+            $exitCode = $this->executor->passthru(['/nonexistent/kcode-tool']);
+        });
+
+        $this->assertSame(127, $exitCode);
+        $this->assertCount(1, $warnings);
+        $this->assertStringStartsWith('proc_open(): ', $warnings[0]);
+    }
+
+    #[Test]
+    public function resolveBinaryFallsBackFromTheToolchainToTheProjectVendorBinThenToThePath(): void
+    {
+        $root = sys_get_temp_dir() . '/devkit_resolve_' . bin2hex(random_bytes(6));
+        mkdir($root . '/vendor/bin', 0o777, true);
+        file_put_contents($root . '/vendor/bin/analyser', "#!/bin/sh\n");
+        chmod($root . '/vendor/bin/analyser', 0o755);
+        file_put_contents($root . '/vendor/bin/php', '');
+
+        try {
+            $executor = new ProcessExecutor($root);
+
+            $this->assertSame($root . '/vendor/bin/analyser', $executor->resolveBinary('vendor/bin/analyser'));
+
+            // A project file that is not executable is passed over for the one on the PATH.
+            $global = $executor->resolveBinary('vendor/bin/php');
+            $this->assertNotNull($global);
+            $this->assertStringStartsWith('/', $global);
+            $this->assertSame('php', basename($global));
+            $this->assertTrue(is_executable($global));
+        } finally {
+            unlink($root . '/vendor/bin/analyser');
+            unlink($root . '/vendor/bin/php');
+            rmdir($root . '/vendor/bin');
+            rmdir($root . '/vendor');
+            rmdir($root);
+        }
+    }
+
+    /**
+     * The PHP warnings a call raises, which it then handles itself.
+     *
+     * @return list<string>
+     */
+    private function warningsOf(callable $call): array
+    {
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+
+        try {
+            $call();
+        } finally {
+            restore_error_handler();
+        }
+
+        return $warnings;
+    }
+
     private function fakeRuntime(string $dockerBinary): ContainerRuntime
     {
         $context = new ProjectContext(

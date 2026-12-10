@@ -80,12 +80,13 @@ abstract class KcodeTestCase extends TestCase
             'NO_COLOR' => '1',
         ], $environment);
 
+        $coverage = ChildCoverage::start();
         $process = proc_open(
-            ['php', $binary, ...$arguments],
+            ['php', ...$coverage?->options() ?? [], $binary, ...$arguments],
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
             $workingDirectory ?? $this->projectRoot,
-            $variables,
+            [...$variables, ...$coverage?->environment() ?? []],
         );
 
         $this->assertIsResource($process);
@@ -96,8 +97,42 @@ abstract class KcodeTestCase extends TestCase
         $stderr = (string) stream_get_contents($pipes[2]);
         fclose($pipes[1]);
         fclose($pipes[2]);
+        $exitCode = proc_close($process);
+        $coverage?->finish($this);
 
-        return ['exitCode' => proc_close($process), 'stdout' => $stdout, 'stderr' => $stderr];
+        return ['exitCode' => $exitCode, 'stdout' => $stdout, 'stderr' => $stderr];
+    }
+
+    /**
+     * The environment of a run whose PHP cannot read the given paths: `open_basedir` lets it read the code of
+     * the launcher (bin/, src/, vendor/ and tests/ of this repository) and the temporary directory only. Skips
+     * the test when one of the paths lies in those directories, as every file of a checkout in the temporary
+     * directory does, because the run could read it.
+     *
+     * @return array<string, string>
+     */
+    protected function withUnreadable(string ...$paths): array
+    {
+        $root = \dirname(__DIR__, 3);
+        $readable = [$root . '/bin', $root . '/src', $root . '/vendor', $root . '/tests', (string) realpath(sys_get_temp_dir())];
+        foreach ($paths as $path) {
+            foreach ($readable as $directory) {
+                if (str_starts_with($path . '/', $directory . '/')) {
+                    $this->markTestSkipped(\sprintf('%s is in %s, which the launcher has to read.', $path, $directory));
+                }
+            }
+        }
+        if (! is_dir($this->sandbox . '/ini')) {
+            mkdir($this->sandbox . '/ini', 0o700);
+        }
+        file_put_contents($this->sandbox . '/ini/unreadable.ini', \sprintf(
+            "open_basedir = \"%s\"\ndisplay_errors = Off\nlog_errors = Off\n",
+            implode(PATH_SEPARATOR, $readable),
+        ));
+        // After the directories PHP scans already; an empty entry stands for the one it was built with.
+        $scanned = getenv('PHP_INI_SCAN_DIR');
+
+        return ['PHP_INI_SCAN_DIR' => (false === $scanned ? '' : $scanned) . PATH_SEPARATOR . $this->sandbox . '/ini'];
     }
 
     /**

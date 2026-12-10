@@ -47,6 +47,17 @@ final class RunCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function printsItsUsageAndPurposeWithoutProvisioning(): void
+    {
+        $result = $this->kcode(['run', '--help']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stderr']);
+        $this->assertSame("Usage: kcode run <binary> [arguments...]\n\nRun a toolchain binary (e.g. kcode run infection --threads=max)\n", $result['stdout']);
+        $this->assertSame('', $this->composerCalls());
+        $this->assertDirectoryDoesNotExist($this->projectRoot . '/.kcode');
+    }
+
+    #[Test]
     public function rejectsPathsAndMissingNames(): void
     {
         $this->assertSame(1, $this->kcode(['run'])['exitCode']);

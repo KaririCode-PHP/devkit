@@ -645,4 +645,32 @@ final class DocumentationExtractionTest extends KcodeTestCase
         $this->assertSame(3, $report['examples'][0]['endLine']);
         $this->assertSame($result['stdout'], $this->kcode(['docs:examples'])['stdout']);
     }
+
+    #[Test]
+    public function eachCommandPrintsItsUsageAndPurpose(): void
+    {
+        $helps = [
+            'docs:extract' => "Usage: kcode docs:extract\n\nIndex named PHP types and declared methods without loading code (host, JSON)\n",
+            'docs:examples' => "Usage: kcode docs:examples\n\nIndex PHP examples and parse status without execution (host, JSON)\n",
+        ];
+
+        foreach ($helps as $command => $help) {
+            $result = $this->kcode([$command, '--help']);
+
+            $this->assertSame(0, $result['exitCode'], $result['stderr']);
+            $this->assertSame($help, $result['stdout'], $command);
+        }
+    }
+
+    #[Test]
+    public function eachIndexRefusesArguments(): void
+    {
+        foreach (['docs:extract', 'docs:examples'] as $command) {
+            $result = $this->kcode([$command, 'src']);
+
+            $this->assertSame(1, $result['exitCode'], $command);
+            $this->assertSame('', $result['stdout'], $command);
+            $this->assertStringContainsString('Unexpected documentation extraction arguments.', $result['stderr']);
+        }
+    }
 }

@@ -92,4 +92,20 @@ final class DocumentationKnowledgeTest extends KcodeTestCase
         $this->assertSame(0, $this->kcode(['docs:federate', '--publication', 'release.json'])['exitCode']);
         $this->assertSame(1, $this->kcode(['docs:export', '--release=v9.9.9'])['exitCode']);
     }
+
+    #[Test]
+    public function eachCommandPrintsItsUsage(): void
+    {
+        $helps = [
+            'docs:export:verify' => "Usage: kcode docs:export:verify [--publication] FILE\n\nInspect an exported knowledge artifact without executing source code (host, JSON)\n",
+            'docs:federate' => "Usage: kcode docs:federate [--publication] FILE [FILE...]\n\nBuild a cross-component index from admitted knowledge artifacts (host, JSON)\n",
+        ];
+
+        foreach ($helps as $command => $help) {
+            $result = $this->kcode([$command, '--help']);
+
+            $this->assertSame(0, $result['exitCode'], $result['stderr']);
+            $this->assertSame($help, $result['stdout'], $command);
+        }
+    }
 }

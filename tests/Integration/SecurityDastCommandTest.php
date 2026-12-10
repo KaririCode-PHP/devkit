@@ -334,6 +334,9 @@ final class SecurityDastCommandTest extends KcodeTestCase
             'empty target' => $this->options(['target' => '']),
             'authorization digest that is no SHA-256' => $this->options(['authorization-sha256' => 'sha256:' . hash('sha256', self::AUTHORIZATION)]),
             'relative launcher' => $this->options(['zap' => 'zap/zap.sh']),
+            'launcher through a parent segment' => $this->options(['zap' => $this->directory . '/zap/../zap/zap.sh']),
+            'launcher through a current segment' => $this->options(['zap' => $this->directory . '/zap/./zap.sh']),
+            'launcher with an empty segment' => $this->options(['zap' => $this->directory . '/zap//zap.sh']),
             'no seconds' => $this->options(['max-seconds' => '0']),
             'seconds over the largest budget' => $this->options(['max-seconds' => '301']),
             'seconds with a unit' => $this->options(['max-seconds' => '60s']),
@@ -355,6 +358,7 @@ final class SecurityDastCommandTest extends KcodeTestCase
         $cases = [
             'none', 'no target', 'no authorization', 'no authorization digest', 'no launcher', 'no policy', 'no state', 'target given twice', 'two targets',
             'unknown option', 'positional target', 'option without a value', 'empty target', 'authorization digest that is no SHA-256', 'relative launcher',
+            'launcher through a parent segment', 'launcher through a current segment', 'launcher with an empty segment',
             'no seconds', 'seconds over the largest budget', 'seconds with a unit', 'seconds with a leading zero', 'relative Java home',
         ];
         foreach ($cases as $case) {
@@ -530,6 +534,19 @@ final class SecurityDastCommandTest extends KcodeTestCase
         }
         sort($naming, SORT_STRING);
         $this->assertSame(['Command/SecurityDastCommand.php', 'Security/ZapDastAdapter.php'], $naming);
+    }
+
+    #[Test]
+    public function isListedWithItsDescription(): void
+    {
+        $catalog = json_decode($this->kcode(['--help', '--json'], \dirname($this->projectRoot))['stdout'], true, 64, JSON_THROW_ON_ERROR);
+        $this->assertIsArray($catalog);
+        $this->assertIsArray($catalog['commands']);
+
+        $this->assertSame(
+            'Attack one authorized application on the loopback interface with a pinned OWASP ZAP release (trusted Linux host)',
+            array_column($catalog['commands'], 'description', 'name')['security:dast'] ?? null,
+        );
     }
 
     /**

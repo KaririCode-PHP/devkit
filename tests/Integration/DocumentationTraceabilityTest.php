@@ -66,4 +66,23 @@ final class DocumentationTraceabilityTest extends KcodeTestCase
         $this->assertCount(4, $report['links']);
         $this->assertSame(['Link 5: duplicate link.', 'Link 6: unresolved or ambiguous endpoint.'], $report['issues']);
     }
+
+    #[Test]
+    public function printsItsUsageAndPurpose(): void
+    {
+        $result = $this->kcode(['docs:traceability', '--help']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stderr']);
+        $this->assertSame("Usage: kcode docs:traceability [--require-manifest]\n\nVerify explicit documentation links and source identities (host, JSON)\n", $result['stdout']);
+    }
+
+    #[Test]
+    public function refusesAnArgumentItDoesNotTake(): void
+    {
+        $result = $this->kcode(['docs:traceability', '--strict']);
+
+        $this->assertSame(1, $result['exitCode']);
+        $this->assertSame('', $result['stdout']);
+        $this->assertStringContainsString('Expected --require-manifest or no arguments.', $result['stderr']);
+    }
 }

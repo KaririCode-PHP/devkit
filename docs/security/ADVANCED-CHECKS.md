@@ -138,7 +138,7 @@ A scan that did not complete is never a pass:
 
 | Status | When | What to do |
 |---|---|---|
-| `unavailable` | The executable is missing, is not a canonical protected path or has another SHA-256. | Install the approved release and pass its values. |
+| `unavailable` | The executable is missing, is not a canonical protected path or has another SHA-256. A path written with a `.`, `..` or empty segment is refused before, as an invalid argument (unreleased). | Install the approved release and pass its values. |
 | `timeout` | Trivy ran for more than 300 seconds. The first scan of a day also downloads the database. | Run again once the database is in the cache; check the network. |
 | `error` | Trivy failed or its report was not admitted: the image does not exist or needs credentials, the registry or the database could not be reached, the file is no image archive, the image holds no package inventory, the report names another digest or another Trivy release, the exit status contradicts the report, or the archive changed during the scan. | Check the image, the network and the declared release. The message of Trivy is not repeated. |
 | `error`, with the note "Trivy found more than can be listed" | The report holds more than 64 MiB or 10,000 vulnerabilities, or reading it does not fit the PHP memory limit. | Rebuild the image on a supported base image first, or raise the limit with `php -d memory_limit=<size>`. |
@@ -252,7 +252,7 @@ trivy image --scanners=vuln --format=json --quiet --exit-code=3 --timeout=6m0s -
   image without any inventory. The fourth names a public image pinned by digest, the Docker official
   image `alpine:3.10.2`; nothing of it is stored in the repository.
 - PHPUnit: `ImageSelectionTest` (32 tests), `TrivyImageAdapterTest` (82 tests, with report shapes taken
-  from real Trivy output) and `SecurityImageCommandTest` (52 tests, with a stand-in executable in place
+  from real Trivy output) and `SecurityImageCommandTest` (57 tests, with a stand-in executable in place
   of Trivy).
 - `tests/security-image-real.php` runs 28 checks with a real Trivy through the source launcher or the
   PHAR: the vulnerable image fails with every labeled vulnerability and none on the safe package; the
@@ -445,7 +445,7 @@ A scan that did not complete is never a pass:
 
 | Status | When | What to do |
 |---|---|---|
-| `unavailable` | The launcher is missing, is not a canonical protected path or has another SHA-256. | Install the approved release and pass its values. |
+| `unavailable` | The launcher is missing, is not a canonical protected path or has another SHA-256. A path written with a `.`, `..` or empty segment is refused before, as an invalid argument (unreleased). | Install the approved release and pass its values. |
 | `timeout` | ZAP ran for longer than `--max-seconds`. It was stopped, and the application received part of the scan. There is no partial result. | Scan a smaller application, or give the scan its full 300 seconds. |
 | `error` | ZAP failed or its report was not admitted: nothing answers at the target, Java is missing or older than 17, the temporary directory is full, the plan ended with an error or a warning, the report is missing, names another release, holds no site or holds a field Devkit does not know. | Check the application, Java, the free space and the declared release. The message of ZAP is not repeated. |
 | `error`, with the note "ZAP reported a site or a request outside the authorized target" | The report names another site than the target, or a request outside it. The result is discarded, because something else may have been scanned. | Check what the application links and redirects to, and that no other process uses the proxy ZAP opens while it scans. |
@@ -582,7 +582,7 @@ jobs:
   link and redirect to another origin that no scan may reach. They hold no real data.
 - PHPUnit: `LoopbackTargetTest` (36 tests), `ActiveScanAuthorizationTest` (31 tests),
   `ZapDastAdapterTest` (106 tests, with report shapes taken from real ZAP output) and
-  `SecurityDastCommandTest` (58 tests, with a stand-in launcher in place of ZAP).
+  `SecurityDastCommandTest` (62 tests, with a stand-in launcher in place of ZAP).
 - `tests/security-dast-real.php` runs 30 checks with a real ZAP through the source launcher or the
   PHAR. It serves the fixtures on a loopback port with the PHP built-in server, and a second listener
   whose port extends the port of the target and that must receive no request. The application with

@@ -12,7 +12,7 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-001](adr/ADR-001-phar-distribution.md) | PHAR-Based Distribution Strategy | Accepted, superseded in part |
 | [ADR-002](adr/ADR-002-zero-dependencies.md) | Zero External Dependencies in Core | Accepted |
 | [ADR-003](adr/ADR-003-config-generation.md) | Configuration Generation Over Manual Configuration | Accepted, amended |
-| [ADR-004](adr/ADR-004-binary-resolution.md) | Three-Tier Binary Resolution Strategy | Accepted, amended in 1.1.2 and 1.2.0 |
+| [ADR-004](adr/ADR-004-binary-resolution.md) | Three-Tier Binary Resolution Strategy | Accepted, amended in 1.1.2, 1.2.0 and by ADR-023 |
 | [ADR-005](adr/ADR-005-kariricode-directory.md) | Centralized `.kcode/` Directory Convention | Accepted, amended in 1.2.0 |
 | [ADR-006](adr/ADR-006-immutable-value-objects.md) | Immutable Value Objects for Tool Results | Accepted |
 | [ADR-007](adr/ADR-007-container-runtime.md) | Container Runtime Generated into `.kcode/docker/` | Accepted |
@@ -29,7 +29,9 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-018](adr/ADR-018-security-evidence-integrity.md) | Canonical security evidence and independent verification | Accepted |
 | [ADR-019](adr/ADR-019-ci-security-hardening.md) | CI and release security hardening | Accepted |
 | [ADR-020](adr/ADR-020-agent-integration.md) | Agent integration through the CLI, agent instructions and an MCP server | Accepted |
-| [ADR-021](adr/ADR-021-devkit-gates-itself.md) | The devkit runs its own gates on itself | Accepted |
+| [ADR-021](adr/ADR-021-devkit-gates-itself.md) | The devkit runs its own gates on itself | Accepted, amended |
+| [ADR-022](adr/ADR-022-coverage-of-launcher-processes.md) | The coverage counts the launcher processes the tests start | Accepted |
+| [ADR-023](adr/ADR-023-path-search-without-a-shell.md) | Tools are found on PATH without a shell | Accepted |
 
 ## Specifications
 

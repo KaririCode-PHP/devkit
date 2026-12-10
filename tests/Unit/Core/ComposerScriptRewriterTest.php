@@ -44,6 +44,7 @@ final class ComposerScriptRewriterTest extends TestCase
         yield 'paratest' => ['vendor/bin/paratest --processes=4', 'kcode run paratest --processes=4'];
         yield 'chained segments' => ['phpstan analyse && phpunit', 'kcode analyse && kcode test'];
         yield 'semicolon chain keeps other commands' => ['echo start; phpunit; echo done', 'echo start; kcode test; echo done'];
+        yield 'a separator that ends the line' => ['phpunit; ', 'kcode test; '];
     }
 
     #[Test]
@@ -61,6 +62,7 @@ final class ComposerScriptRewriterTest extends TestCase
         yield 'project tool' => ['@php tools/complexity.php src'];
         yield 'already kcode' => ['kcode test --coverage'];
         yield 'unrelated binary' => ['php-parse src/Foo.php'];
+        yield 'an empty line' => [''];
     }
 
     #[Test]

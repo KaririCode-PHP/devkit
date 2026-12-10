@@ -5,40 +5,49 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Exception;
 
 use KaririCode\Devkit\Exception\DevkitException;
-use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-#[CoversNothing]
+#[CoversClass(DevkitException::class)]
 final class DevkitExceptionTest extends TestCase
 {
     #[Test]
-    public function projectNotDetectedContainsPathInMessage(): void
+    public function projectNotDetectedNamesTheDirectoryAndTheMissingManifest(): void
     {
-        $path = '/some/project/path';
-        $ex = DevkitException::projectNotDetected($path);
+        $exception = DevkitException::projectNotDetected('/some/project/path');
 
-        $this->assertInstanceOf(DevkitException::class, $ex);
-        $this->assertStringContainsString($path, $ex->getMessage());
-        $this->assertStringContainsString('composer.json', $ex->getMessage());
+        $this->assertSame('No composer.json found in "/some/project/path". Run from a PHP project root.', $exception->getMessage());
+        $this->assertSame(0, $exception->getCode());
     }
 
     #[Test]
-    public function directoryNotWritableContainsPathInMessage(): void
+    public function invalidManifestNamesTheDirectoryOfTheBrokenComposerJson(): void
     {
-        $path = '/some/readonly/dir';
-        $ex = DevkitException::directoryNotWritable($path);
+        $exception = DevkitException::invalidManifest('/some/project/path');
 
-        $this->assertInstanceOf(DevkitException::class, $ex);
-        $this->assertStringContainsString($path, $ex->getMessage());
+        $this->assertSame('The composer.json in "/some/project/path" is not valid JSON. Fix the file and run again.', $exception->getMessage());
     }
 
     #[Test]
-    public function exceptionExtendsRuntimeException(): void
+    public function directoryNotWritableNamesThePath(): void
     {
-        $ex = DevkitException::projectNotDetected('/foo');
+        $exception = DevkitException::directoryNotWritable('/some/readonly/dir');
 
-        $this->assertInstanceOf(RuntimeException::class, $ex);
+        $this->assertSame('Cannot write to "/some/readonly/dir". Check filesystem permissions.', $exception->getMessage());
+    }
+
+    #[Test]
+    public function everyFactoryBuildsARuntimeExceptionOfTheBaseClass(): void
+    {
+        foreach ([
+            DevkitException::projectNotDetected('/a'),
+            DevkitException::invalidManifest('/b'),
+            DevkitException::directoryNotWritable('/c'),
+        ] as $exception) {
+            $this->assertSame(DevkitException::class, $exception::class);
+            $this->assertInstanceOf(RuntimeException::class, $exception);
+        }
     }
 }

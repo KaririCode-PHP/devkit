@@ -309,6 +309,9 @@ final class SecurityImageCommandTest extends KcodeTestCase
             'image and archive' => [...$options, '--archive=' . $this->tool],
             'two images' => [...$options, '--image=php@sha256:' . self::DIGEST],
             'relative executable' => $this->options(['trivy' => 'trivy']),
+            'executable through a parent segment' => $this->options(['trivy' => $this->directory . '/log/../trivy']),
+            'executable through a current segment' => $this->options(['trivy' => $this->directory . '/./trivy']),
+            'executable with an empty segment' => $this->options(['trivy' => $this->directory . '//trivy']),
             'uppercase digest' => $this->options(['trivy-sha256' => str_repeat('A', 64)]),
             'short revision' => $this->options(['revision' => 'abc123']),
             'unknown state' => $this->options(['state' => 'unknown']),
@@ -326,7 +329,7 @@ final class SecurityImageCommandTest extends KcodeTestCase
     /** @return iterable<string, array{string}> */
     public static function invalidArguments(): iterable
     {
-        foreach (['none', 'positional', 'missing', 'duplicate', 'unknown', 'flag', 'no image', 'image and archive', 'two images', 'relative executable', 'uppercase digest', 'short revision', 'unknown state', 'relative cache', 'empty image'] as $case) {
+        foreach (['none', 'positional', 'missing', 'duplicate', 'unknown', 'flag', 'no image', 'image and archive', 'two images', 'relative executable', 'executable through a parent segment', 'executable through a current segment', 'executable with an empty segment', 'uppercase digest', 'short revision', 'unknown state', 'relative cache', 'empty image'] as $case) {
             yield $case => [$case];
         }
     }
@@ -454,6 +457,31 @@ final class SecurityImageCommandTest extends KcodeTestCase
         $this->assertSame(2, $result['exitCode']);
         $this->assertStringContainsString('The configuration names a provider this command does not run.', $result['stderr']);
         $this->assertFileDoesNotExist($this->directory . '/log/arguments');
+    }
+
+    #[Test]
+    public function isListedWithItsDescription(): void
+    {
+        $catalog = json_decode($this->kcode(['--help', '--json'], \dirname($this->projectRoot))['stdout'], true, 64, JSON_THROW_ON_ERROR);
+        $this->assertIsArray($catalog);
+        $this->assertIsArray($catalog['commands']);
+
+        $this->assertSame(
+            'Scan one selected container image for known vulnerabilities with a pinned Trivy executable (trusted Linux host)',
+            array_column($catalog['commands'], 'description', 'name')['security:image'] ?? null,
+        );
+    }
+
+    #[Test]
+    public function startsNoScanWithoutAPrivateDirectory(): void
+    {
+        $result = $this->image(['json' => $this->directory . '/out/evidence.json'], ['TMPDIR' => $this->directory . '/missing']);
+
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertSame('', $result['stdout']);
+        $this->assertStringContainsString('The image scan could not be started; verify the temporary directory.', $result['stderr']);
+        $this->assertFileDoesNotExist($this->directory . '/log/arguments');
+        $this->assertSame(['.', '..'], scandir($this->directory . '/out'));
     }
 
     /**

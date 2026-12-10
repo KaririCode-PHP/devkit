@@ -96,10 +96,13 @@ flowchart TD
 ```
 
 A tool runner looks for its executable in `.kcode/vendor/bin/`, then in the
-project's `vendor/bin/` and, on the host only, on `PATH`. `kcode run` checks
-the two vendor directories only, and the Composer audit resolves Composer as
-`COMPOSER_BINARY` describes in
-[Configuration](CONFIGURATION.md#environment-variables). A root tool config
+project's `vendor/bin/` and, on the host only, on `PATH`, searched without a
+shell and skipping its empty and relative entries (unreleased). `kcode run` checks the two
+vendor directories only. On the host the Composer audit runs the Composer that
+`COMPOSER_BINARY` names (unreleased; see
+[Configuration](CONFIGURATION.md#environment-variables)), then `composer` on
+`PATH`, then the vendor binary. See
+[ADR-023](adr/ADR-023-path-search-without-a-shell.md). A root tool config
 takes precedence only when `root_configs` is enabled and the file exists. See
 [ADR-004](adr/ADR-004-binary-resolution.md) and
 [ADR-009](adr/ADR-009-root-config-precedence.md).

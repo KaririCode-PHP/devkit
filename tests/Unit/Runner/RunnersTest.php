@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Runner;
 
+use KaririCode\Devkit\Core\ContainerRuntime;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Core\ProjectContext;
 use KaririCode\Devkit\Runner\AbstractToolRunner;
@@ -163,6 +164,76 @@ final class RunnersTest extends TestCase
         // composer is available in CI/dev environments
         $available = $runner->isAvailable();
         $this->assertIsBool($available);
+    }
+
+    #[Test]
+    public function composerAuditRunnerRunsComposerFromThePathOfTheContainer(): void
+    {
+        $context = $this->context;
+        $executor = new ProcessExecutor($this->projectRoot, new ContainerRuntime($context, 'echo', user: '', environment: []));
+
+        $result = new ComposerAuditRunner($executor, $context)->run(['--locked']);
+
+        $this->assertTrue($result->success);
+        $this->assertStringEndsWith(
+            "exec -T --workdir {$this->projectRoot} php composer audit --format=plain --ansi --locked\n",
+            $result->stdout,
+        );
+    }
+
+    #[Test]
+    public function composerAuditRunnerFallsBackToTheProjectBinaryWhenComposerIsNotOnThePath(): void
+    {
+        $root = sys_get_temp_dir() . '/devkit_composer_audit_' . bin2hex(random_bytes(6));
+        mkdir($root . '/vendor/bin', 0o777, true);
+        mkdir($root . '/empty-path');
+        file_put_contents($root . '/vendor/bin/composer', "#!/bin/sh\necho \"project composer \$*\"\n");
+        chmod($root . '/vendor/bin/composer', 0o755);
+        $path = getenv('PATH');
+        $configured = getenv('COMPOSER_BINARY');
+        putenv('PATH=' . $root . '/empty-path');
+        putenv('COMPOSER_BINARY');
+
+        try {
+            $runner = new ComposerAuditRunner(new ProcessExecutor($root), $this->context);
+
+            $this->assertTrue($runner->isAvailable());
+            $result = $runner->run();
+        } finally {
+            putenv(false === $path ? 'PATH' : 'PATH=' . $path);
+            putenv(false === $configured ? 'COMPOSER_BINARY' : 'COMPOSER_BINARY=' . $configured);
+            unlink($root . '/vendor/bin/composer');
+            rmdir($root . '/vendor/bin');
+            rmdir($root . '/vendor');
+            rmdir($root . '/empty-path');
+            rmdir($root);
+        }
+
+        $this->assertSame(0, $result->exitCode);
+        $this->assertSame("project composer audit --format=plain --ansi\n", $result->stdout);
+    }
+
+    #[Test]
+    public function composerAuditRunnerRunsTheComposerThatComposerBinaryNames(): void
+    {
+        $root = sys_get_temp_dir() . '/devkit_composer_binary_' . bin2hex(random_bytes(6));
+        mkdir($root);
+        file_put_contents($root . '/composer', "#!/bin/sh\necho \"configured composer \$*\"\n");
+        chmod($root . '/composer', 0o755);
+        $configured = getenv('COMPOSER_BINARY');
+        putenv('COMPOSER_BINARY=' . $root . '/composer');
+
+        try {
+            // Composer is on the PATH of this run as well; the one COMPOSER_BINARY names comes first.
+            $result = new ComposerAuditRunner(new ProcessExecutor($root), $this->context)->run(['--locked']);
+        } finally {
+            putenv(false === $configured ? 'COMPOSER_BINARY' : 'COMPOSER_BINARY=' . $configured);
+            unlink($root . '/composer');
+            rmdir($root);
+        }
+
+        $this->assertSame(0, $result->exitCode);
+        $this->assertSame("configured composer audit --format=plain --ansi --locked\n", $result->stdout);
     }
 
     // ── AbstractToolRunner — binary not found path ─────────────────

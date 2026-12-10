@@ -198,7 +198,7 @@ ends with exit 2 and one reason, and nothing is established about the source.
 | `evidence-digest-mismatch` | A report is not the file the summary names. |
 | `owner-documents-not-admitted` | The summary names scan evidence and the four `--security` options were not given. |
 | `evidence-context-mismatch` | A report was produced for another source than the summary. |
-| `evidence-not-verified` | A report is not the unmodified output of its command, or was produced under other owner documents. |
+| `evidence-not-verified` | A report is not the unmodified output of its command, or was produced under other owner documents. A knowledge export is also not verified when checking it would not fit the PHP memory limit, which has to hold twelve times its size; raise the limit with `php -d memory_limit=<size>`. |
 | `evidence-inconsistent` | A report says something else than the result recorded for its control. |
 
 ### What the summary establishes

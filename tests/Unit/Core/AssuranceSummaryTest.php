@@ -290,6 +290,8 @@ final class AssuranceSummaryTest extends TestCase
         yield 'a policy that is not one' => [$set(['policy'], [])];
         yield 'controls that are not a list' => [$set(['policy', 'controls'], ['style' => []])];
         yield 'a control that does not exist' => [$set(['policy', 'controls', 0, 'id'], 'security:dast')];
+        yield 'a control name that is not a string' => [$set(['policy', 'controls', 0, 'id'], 1)];
+        yield 'a control without its origin' => [$set(['policy', 'controls', 0], ['id' => 'style', 'category' => 'quality', 'command' => ['cs:fix', '--check'], 'required' => true])];
         yield 'a control named twice' => [$set(['policy', 'controls', 1], ['id' => 'style', 'category' => 'quality', 'command' => ['cs:fix', '--check'], 'required' => true, 'origin' => 'profile'])];
         yield 'a control in another category' => [$set(['policy', 'controls', 0, 'category'], 'security')];
         yield 'a command that is not a list of strings' => [$set(['policy', 'controls', 0, 'command'], ['cs:fix', 1])];
@@ -308,6 +310,7 @@ final class AssuranceSummaryTest extends TestCase
         yield 'a report outside the directory' => [$set(['results', 2, 'evidence', 0, 'file'], '../architecture.json')];
         yield 'a report named twice' => [$set(['results', 2, 'evidence', 1], ['file' => 'architecture.json', 'sha256' => str_repeat('a', 64), 'bytes' => 2])];
         yield 'a report without a digest' => [$set(['results', 2, 'evidence', 0, 'sha256'], 'abc')];
+        yield 'a report without its size' => [$set(['results', 2, 'evidence', 0], ['file' => 'architecture.json', 'sha256' => str_repeat('a', 64)])];
         yield 'a report of a negative size' => [$set(['results', 2, 'evidence', 0, 'bytes'], -1)];
         yield 'a report over the size a consumer reads' => [$set(['results', 2, 'evidence', 0, 'bytes'], 67_108_865)];
         yield 'a completed control without its report' => [$set(['results', 2, 'evidence'], [])];
@@ -451,6 +454,27 @@ final class AssuranceSummaryTest extends TestCase
         $this->assertSame('evidence-not-verified', $verify(str_replace('"role": "overview"', '"role": "manual"', $passing), 'passed'));
         // An export that hides its failed gates is not the output of the command.
         $this->assertSame('evidence-not-verified', $verify(str_replace("\n    \"passed\": false,", "\n    \"passed\": true,", $failing), 'passed'));
+    }
+
+    #[Test]
+    public function aKnowledgeExportIsNotDecodedWhenTheMemoryLeftToTheProcessIsTooSmall(): void
+    {
+        // Whitespace after the document keeps the export sound while it makes the file larger.
+        $bytes = $this->knowledge() . str_repeat(' ', 1_048_576);
+        $results = [$this->recorded('style'), $this->recorded('static-analysis'), $this->recorded('documentation', 'passed', [$this->file('knowledge.json', $bytes)])];
+        $digest = $this->summary($this->plan(['documentation' => true]), $results);
+        $this->assertSame('verified', $this->verify($digest)['reason']);
+
+        // Decoding takes twelve times the size of the file, which is more than the 8 MiB left here.
+        $configured = \ini_get('memory_limit');
+        ini_set('memory_limit', (string) (memory_get_usage(true) + 8_388_608));
+
+        try {
+            $verification = $this->verify($digest);
+        } finally {
+            ini_set('memory_limit', $configured);
+        }
+        $this->assertSame(['verified' => false, 'reason' => 'evidence-not-verified', 'decision' => null], $verification);
     }
 
     #[Test]

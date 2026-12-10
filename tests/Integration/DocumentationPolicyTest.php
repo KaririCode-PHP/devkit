@@ -74,4 +74,20 @@ final class DocumentationPolicyTest extends KcodeTestCase
         $this->assertSame(['references', 'coverage', 'provenance'], $report['failed']);
         $this->assertSame(['Source does not match revision: LICENSE'], $report['checks']['provenance']['issues']);
     }
+
+    #[Test]
+    public function eachCommandPrintsItsUsageAndPurpose(): void
+    {
+        $helps = [
+            'docs:references' => "Usage: kcode docs:references\n\nCheck bounded Markdown anchors (host, JSON)\n",
+            'docs:quality' => "Usage: kcode docs:quality [--min=0..100] [--require-complete] [--provenance]\n\nAggregate opt-in documentation quality gates (host, JSON)\n",
+        ];
+
+        foreach ($helps as $command => $help) {
+            $result = $this->kcode([$command, '--help']);
+
+            $this->assertSame(0, $result['exitCode'], $result['stderr']);
+            $this->assertSame($help, $result['stdout'], $command);
+        }
+    }
 }

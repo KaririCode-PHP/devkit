@@ -76,7 +76,10 @@ final class MigrateCommand extends AbstractCommand
             return 0;
         }
 
-        $this->renderReport($report, $keepConfigs);
+        // With nothing to replace, only the root configs are turned on: there is no list of items to show.
+        if ($report->hasRedundancies) {
+            $this->renderReport($report, $keepConfigs);
+        }
 
         if ($enableRootConfigs) {
             $this->renderKeptConfigs($keptConfigs);

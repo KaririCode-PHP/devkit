@@ -19,7 +19,7 @@ use Throwable;
 final class SecurityScaCommand extends AbstractCommand
 {
     private const array OPTIONS = [
-        'composer' => '~\A/[^\x00]{1,4095}\z~',
+        'composer' => SecurityConfiguration::EXECUTABLE_PATH,
         'composer-version' => '/\A[0-9][0-9.]{0,31}\z/',
         'composer-sha256' => '/\A[0-9a-f]{64}\z/',
         'composer-home' => '~\A/[^\x00]{1,4095}\z~',

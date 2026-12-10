@@ -2,7 +2,7 @@
 
 **Version:** 1.4.0
 **Status:** Normative
-**Date:** 2025-02-28 (revised 2026-12-09)
+**Date:** 2025-02-28 (revised 2026-12-10)
 **Author:** Walmir Silva
 
 ## 1. Purpose
@@ -108,11 +108,13 @@ A resolved path is cached for the lifetime of the runner instance. A `null` resu
 
 ### 4.4 `ComposerAuditRunner` override
 
-Composer is typically global. The runner overrides `binary()` to check global PATH before vendor:
+Composer is typically global. On the host the runner overrides `binary()` to check the configured and the
+global Composer before vendor ([ADR-023](../adr/ADR-023-path-search-without-a-shell.md)):
 
 ```text
-1. Global PATH (command -v composer)
-2. Vendor binary (parent::binary())
+1. COMPOSER_BINARY, when it names an executable (unreleased)
+2. Global PATH (ExecutableSearch::onPath('composer'))
+3. Vendor binary (parent::binary())
 ```
 
 This inverts the standard Tier 2 → Tier 3 order because `vendor/bin/composer` rarely exists. In container mode (since 1.2.0) the runner returns `composer` without any lookup, because Composer is on the PATH of the PHP container.
@@ -169,7 +171,7 @@ resolveBinary(string $vendorBin): ?string
 |---|---|---|
 | 1 | `$workingDirectory/.kcode/vendor/bin/$basename` | `/project/.kcode/vendor/bin/phpunit` |
 | 2 | `$workingDirectory/$vendorBin` | `/project/vendor/bin/phpunit` |
-| 3 | `command -v $basename` | `/usr/local/bin/phpunit` |
+| 3 | `ExecutableSearch::onPath($basename)`: the first executable of that name in an absolute directory of `PATH` | `/usr/local/bin/phpunit` |
 
 Tier 1 is checked in both source and PHAR execution. The PHAR contains no QA binaries. Generic `run` checks only the two vendor directories, not PATH.
 
@@ -189,7 +191,7 @@ Tier 1 is checked in both source and PHAR execution. The PHAR contains no QA bin
 
 ### 5.6 Security
 
-- `escapeshellarg()` is used for all shell-injected values in `command -v` calls.
+- No shell is started to find a binary: `ExecutableSearch` reads `PATH` itself and skips an empty or relative entry, which would name a directory of the project (unreleased; before, `command -v` ran through `shell_exec()`).
 - `proc_open()` accepts command as an array (no shell interpolation).
 
 ## 6. `ToolResult`

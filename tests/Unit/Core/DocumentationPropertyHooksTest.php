@@ -52,5 +52,9 @@ final class DocumentationPropertyHooksTest extends TestCase
             ['get', 'get', 'expression', false, false],
             ['set', 'set', 'expression', false, false],
         ]];
+        // Code that does not parse: the expression runs to the end of the block.
+        yield 'an expression without its semicolon' => ['{ get => $this->label }', [
+            ['get', 'get', 'expression', false, false],
+        ]];
     }
 }

@@ -123,6 +123,36 @@ final class MigrationDetectorTest extends TestCase
         $this->assertEmpty($report->redundantPackages);
     }
 
+    #[Test]
+    public function detectFindsNothingInAComposerJsonItCannotRead(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        file_put_contents($this->tmpDir . '/composer.json', json_encode([
+            'require-dev' => ['phpstan/phpstan' => '^2.0'],
+            'scripts' => ['test' => 'phpunit'],
+        ]));
+        chmod($this->tmpDir . '/composer.json', 0o000);
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+
+        try {
+            $report = $this->detector->detect($this->tmpDir);
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame([], $report->redundantPackages);
+        $this->assertSame([], $report->scriptRewrites);
+        $this->assertCount(1, $warnings);
+        $this->assertStringContainsString('Failed to open stream: Permission denied', $warnings[0]);
+    }
+
     // ── Since 1.2.0 ───────────────────────────────────────────────
 
     #[Test]

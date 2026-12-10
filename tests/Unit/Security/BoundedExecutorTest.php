@@ -140,6 +140,25 @@ final class BoundedExecutorTest extends TestCase
         $this->assertFileDoesNotExist($marker);
     }
 
+    #[Test]
+    public function aRunCancelledWhileItRunsIsStopped(): void
+    {
+        $checks = 0;
+        $executor = new BoundedExecutor(static function () use (&$checks): bool {
+            return ++$checks > 1;
+        });
+        $started = hrtime(true);
+
+        $result = $executor->execute([PHP_BINARY, '-n', '-r', 'usleep(3000000);'], __DIR__, [], new ExecutionBudget(5000, 1024));
+
+        $this->assertSame(ExecutionOutcome::Cancelled, $result->outcome);
+        $this->assertNull($result->exitCode);
+        // Asked once before the process starts and once while it runs.
+        $this->assertSame(2, $checks);
+        // Stopped, not awaited: the process would sleep for 3 seconds.
+        $this->assertLessThan(2.0, (hrtime(true) - $started) / 1e9);
+    }
+
     /** @param array<string, string> $environment */
     private function runCode(string $code, int $timeoutMs = 5000, int $outputBytes = 1024, array $environment = []): BoundedResult
     {
