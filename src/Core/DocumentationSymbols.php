@@ -88,7 +88,7 @@ final readonly class DocumentationSymbols
      */
     private function declarations(string $bytes, array $source): array
     {
-        $tokens = array_values(array_filter(PhpToken::tokenize($bytes, TOKEN_PARSE), static fn (PhpToken $token): bool => ! $token->isIgnorable() || $token->is(T_DOC_COMMENT)));
+        $tokens = $this->tokens($bytes);
         $details = new DocumentationDeclarationDetails($tokens, $bytes);
         $members = new DocumentationMembers($tokens, $bytes);
         $relationships = new DocumentationRelationships($tokens, $bytes);
@@ -97,17 +97,8 @@ final readonly class DocumentationSymbols
         $docs = new DocumentationPhpDoc();
         $symbols = [];
         foreach ($tokens as $index => $token) {
-            $kind = match ($token->id) {
-                T_CLASS => 'class',
-                T_INTERFACE => 'interface',
-                T_TRAIT => 'trait',
-                T_ENUM => 'enum',
-                default => null,
-            };
-            $nextIndex = $index + 1;
-            while (isset($tokens[$nextIndex]) && $tokens[$nextIndex]->is(T_DOC_COMMENT)) {
-                ++$nextIndex;
-            }
+            $kind = $this->kind($token);
+            $nextIndex = $this->afterPhpDoc($tokens, $index + 1);
             $next = $tokens[$nextIndex] ?? null;
             if (null === $kind || null === $next || ! $next->is(T_STRING)) {
                 continue;
@@ -144,5 +135,41 @@ final readonly class DocumentationSymbols
         }
 
         return $symbols;
+    }
+
+    /**
+     * The tokens of a PHP source without whitespace and comments; PHPDoc stays.
+     *
+     * @return list<PhpToken>
+     */
+    private function tokens(string $bytes): array
+    {
+        return array_values(array_filter(PhpToken::tokenize($bytes, TOKEN_PARSE), static fn (PhpToken $token): bool => ! $token->isIgnorable() || $token->is(T_DOC_COMMENT)));
+    }
+
+    /** The kind of declaration that a keyword starts, if it starts one. */
+    private function kind(PhpToken $token): ?string
+    {
+        return match ($token->id) {
+            T_CLASS => 'class',
+            T_INTERFACE => 'interface',
+            T_TRAIT => 'trait',
+            T_ENUM => 'enum',
+            default => null,
+        };
+    }
+
+    /**
+     * The index of the first token from the given one on that is not PHPDoc.
+     *
+     * @param list<PhpToken> $tokens
+     */
+    private function afterPhpDoc(array $tokens, int $index): int
+    {
+        while (isset($tokens[$index]) && $tokens[$index]->is(T_DOC_COMMENT)) {
+            ++$index;
+        }
+
+        return $index;
     }
 }
