@@ -231,7 +231,7 @@ final class AssureCommand extends AbstractCommand
             return false;
         }
         // The run holds its own export to the check a consumer makes, so it records nothing that check refuses.
-        $verification = AssuranceSummary::verify($directory, hash('sha256', $bytes), $context, ...($this->documents($options) ?? [null, null]));
+        $verification = AssuranceSummary::verify($directory, hash('sha256', $bytes), $context, $this->documents($options) ?? [null, null]);
         if (! $verification['verified']) {
             @unlink($summary);
             $this->error(\sprintf('The reports of this run do not verify (%s), so no summary is recorded. %s', $verification['reason'], self::REFUSALS[$verification['reason']] ?? ''));
@@ -440,7 +440,7 @@ final class AssureCommand extends AbstractCommand
         $dirty = 'dirty' === $options['state'];
 
         try {
-            $verification = AssuranceSummary::verify($options['verify'], $options['sha256'], ['revision' => $options['revision'], 'source_sha256' => $options['source-sha256'], 'dirty' => $dirty], ...$documents);
+            $verification = AssuranceSummary::verify($options['verify'], $options['sha256'], ['revision' => $options['revision'], 'source_sha256' => $options['source-sha256'], 'dirty' => $dirty], $documents);
         } catch (Throwable) {
             $this->error('The summary could not be verified; check the directory and the supplied values.');
 

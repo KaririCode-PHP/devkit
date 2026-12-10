@@ -28,6 +28,7 @@ use KaririCode\Devkit\Security\SecurityReport;
  * @phpstan-type Tools array{kcode: string, php: string, execution: string, toolchain_lock_sha256: string|null, packages: list<array{name: string, version: string}>}
  * @phpstan-type Description array{project: string|null, tools: Tools}
  * @phpstan-type Verification array{verified: bool, reason: string, decision: Decision|null}
+ * @phpstan-type Documents array{SecurityConfiguration|null, SecurityPolicy|null}
  */
 final readonly class AssuranceSummary
 {
@@ -113,9 +114,10 @@ final readonly class AssuranceSummary
      * Checks a summary and the reports beside it against a digest and a source the consumer obtained apart from
      * them. A verified summary can still record a failed or incomplete decision: verification is not approval.
      * @param Context $expected
+     * @param Documents $documents The owner configuration and policy that security evidence is verified against; each null when not given
      * @return Verification
      */
-    public static function verify(string $directory, string $digest, array $expected, ?SecurityConfiguration $configuration, ?SecurityPolicy $policy): array
+    public static function verify(string $directory, string $digest, array $expected, array $documents): array
     {
         $refused = static fn (string $reason): array => ['verified' => false, 'reason' => $reason, 'decision' => null];
         $bytes = DocumentFile::read($directory . '/' . self::FILE, self::MAX_BYTES);
@@ -129,35 +131,68 @@ final readonly class AssuranceSummary
         if (null === $summary) {
             return $refused('summary-not-admitted');
         }
-        $context = $summary['context'];
-        if ($context['revision'] !== $expected['revision'] || $context['source_sha256'] !== $expected['source_sha256'] || $context['dirty'] !== $expected['dirty']) {
+        if (! self::sameSource($summary['context'], $expected)) {
             return $refused('context-mismatch');
         }
         if ($summary['decision'] !== self::decide($summary['controls'], $summary['results'])) {
             return $refused('decision-inconsistent');
         }
+        $reason = self::reports($directory, $summary, $documents);
+
+        return null === $reason ? ['verified' => true, 'reason' => 'verified', 'decision' => $summary['decision']] : $refused($reason);
+    }
+
+    /**
+     * Why a report the summary names does not hold what the summary records for its control; null when every
+     * report does.
+     *
+     * @param array{context: Context, controls: list<Control>, results: list<Result>, decision: Decision} $summary
+     * @param Documents $documents
+     */
+    private static function reports(string $directory, array $summary, array $documents): ?string
+    {
+        $binding = [$summary['context'], ...$documents];
         foreach ($summary['results'] as $result) {
             foreach ($result['evidence'] as $evidence) {
                 $path = $directory . '/' . $evidence['file'];
-                if (! is_file($path) || is_link($path)) {
-                    return $refused('evidence-missing');
-                }
-                // The size is compared first, so a file that grew is not hashed.
-                if (filesize($path) !== $evidence['bytes'] || ! hash_equals($evidence['sha256'], (string) hash_file('sha256', $path))) {
-                    return $refused('evidence-digest-mismatch');
-                }
-                $reason = match ($evidence['file']) {
-                    'security-evidence.json' => self::scan($path, $evidence['sha256'], $result['status'], $context, $configuration, $policy),
-                    'knowledge.json' => self::knowledge($path, $result['status'], $context['revision']),
+                $reason = self::intact($path, $evidence) ?? match ($evidence['file']) {
+                    'security-evidence.json' => self::scan($path, $evidence['sha256'], $result['status'], $binding),
+                    'knowledge.json' => self::knowledge($path, $result['status'], $summary['context']['revision']),
                     default => null,
                 };
                 if (null !== $reason) {
-                    return $refused($reason);
+                    return $reason;
                 }
             }
         }
 
-        return ['verified' => true, 'reason' => 'verified', 'decision' => $summary['decision']];
+        return null;
+    }
+
+    /**
+     * Why the report at the path is not the file the summary records; null when it is.
+     *
+     * @param Evidence $evidence
+     */
+    private static function intact(string $path, array $evidence): ?string
+    {
+        if (! is_file($path) || is_link($path)) {
+            return 'evidence-missing';
+        }
+
+        // The size is compared first, so a file that grew is not hashed.
+        return filesize($path) !== $evidence['bytes'] || ! hash_equals($evidence['sha256'], (string) hash_file('sha256', $path)) ? 'evidence-digest-mismatch' : null;
+    }
+
+    /**
+     * Whether two records name the same source: its revision, its digest and whether it had uncommitted changes.
+     *
+     * @param array{revision: string, source_sha256: string, dirty: bool, ...} $one
+     * @param Context $other
+     */
+    private static function sameSource(array $one, array $other): bool
+    {
+        return $one['revision'] === $other['revision'] && $one['source_sha256'] === $other['source_sha256'] && $one['dirty'] === $other['dirty'];
     }
 
     /**
@@ -437,11 +472,12 @@ final readonly class AssuranceSummary
 
     /**
      * The scan evidence has to be the one of the declared source and has to say what the control recorded.
-     * @param Context $context
+     * @param array{Context, SecurityConfiguration|null, SecurityPolicy|null} $binding The source of the summary, and the owner configuration and policy
      * @return string|null Why the evidence is refused; null when it agrees with the summary
      */
-    private static function scan(string $path, string $digest, string $status, array $context, ?SecurityConfiguration $configuration, ?SecurityPolicy $policy): ?string
+    private static function scan(string $path, string $digest, string $status, array $binding): ?string
     {
+        [$context, $configuration, $policy] = $binding;
         if (! $configuration instanceof SecurityConfiguration || ! $policy instanceof SecurityPolicy) {
             return 'owner-documents-not-admitted';
         }
@@ -449,7 +485,7 @@ final readonly class AssuranceSummary
 
         try {
             $declared = SecurityEvidence::declaredContext($bytes);
-            if ($declared['revision'] !== $context['revision'] || $declared['source_sha256'] !== $context['source_sha256'] || $declared['dirty'] !== $context['dirty']) {
+            if (! self::sameSource($declared, $context)) {
                 return 'evidence-context-mismatch';
             }
             $decision = SecurityEvidence::verify($bytes, $digest, new EvidenceContext($configuration, $policy, new ScannedSource($declared['revision'], $declared['source_sha256'], $declared['dirty']), $declared['run_id']));

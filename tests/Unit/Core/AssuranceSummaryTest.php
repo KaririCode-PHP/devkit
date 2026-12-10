@@ -121,7 +121,7 @@ final class AssuranceSummaryTest extends TestCase
      */
     private function verify(string $digest, ?array $context = null, ?SecurityConfiguration $configuration = null, ?SecurityPolicy $policy = null): array
     {
-        return AssuranceSummary::verify($this->directory, $digest, $context ?? $this->context(), $configuration, $policy);
+        return AssuranceSummary::verify($this->directory, $digest, $context ?? $this->context(), [$configuration, $policy]);
     }
 
     private function configuration(): SecurityConfiguration
