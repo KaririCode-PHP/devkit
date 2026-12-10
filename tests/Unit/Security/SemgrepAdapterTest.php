@@ -180,6 +180,28 @@ final class SemgrepAdapterTest extends TestCase
     public function reportsNoFindingForACleanScan(): void
     {
         $this->assertSame([], $this->adapter()->normalize(new BoundedResult(ExecutionOutcome::Completed, 0, json_encode(self::report([]), JSON_THROW_ON_ERROR), '')));
+        $this->assertSame([], $this->adapter()->normalize(new BoundedResult(ExecutionOutcome::Completed, 0, json_encode(self::report([]), JSON_THROW_ON_ERROR), " \n")));
+    }
+
+    #[Test]
+    public function readsAReportWithoutSkippedRulesAsSkippingNone(): void
+    {
+        $report = self::report([]);
+        unset($report['skipped_rules']);
+
+        $this->assertSame([], $this->adapter()->normalize(new BoundedResult(ExecutionOutcome::Completed, 0, json_encode($report, JSON_THROW_ON_ERROR), '')));
+        $this->assertSame([], $this->adapter()->normalize(new BoundedResult(ExecutionOutcome::Completed, 0, json_encode(['skipped_rules' => null] + $report, JSON_THROW_ON_ERROR), '')));
+    }
+
+    #[Test]
+    public function refusesAReportWhenTheScopeHoldsNoFile(): void
+    {
+        mkdir($this->root . '/empty');
+        $adapter = new SemgrepAdapter('1.188.0', str_repeat('a', 64), new SourceScope($this->root, ['empty']), $this->workspace);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Semgrep did not scan every file in scope, or its exit status contradicts its report.');
+        $adapter->normalize(new BoundedResult(ExecutionOutcome::Completed, 0, json_encode(['paths' => ['scanned' => []]] + self::report([]), JSON_THROW_ON_ERROR), ''));
     }
 
     #[Test]
@@ -228,26 +250,32 @@ final class SemgrepAdapterTest extends TestCase
     /** @param array<string, mixed> $report */
     #[Test]
     #[DataProvider('inadmissibleConfigurationResults')]
-    public function rejectsAConfigurationResultItCannotTrust(array $report, int $exitCode): void
+    public function rejectsAConfigurationResultItCannotTrust(array $report, int $exitCode, string $message): void
     {
-        $this->expectException(InvalidArgumentException::class);
-        $this->configurationAdapter()->normalize(new BoundedResult(ExecutionOutcome::Completed, $exitCode, json_encode($report, JSON_THROW_ON_ERROR), ''));
+        try {
+            $this->configurationAdapter()->normalize(new BoundedResult(ExecutionOutcome::Completed, $exitCode, json_encode($report, JSON_THROW_ON_ERROR), ''));
+            $this->fail('An inadmissible result was admitted.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertSame($message, $exception->getMessage());
+        }
     }
 
-    /** @return iterable<string, array{array<string, mixed>, int}> */
+    /** @return iterable<string, array{array<string, mixed>, int, string}> */
     public static function inadmissibleConfigurationResults(): iterable
     {
         $scanned = ['paths' => ['scanned' => ['.github/workflows/ci.yml', 'Dockerfile', 'composer.json', 'docker/php.ini']]];
         $match = self::match('kcode.config.dockerfile.last-user-is-root', 'Dockerfile', 4, 'MEDIUM', []);
+        $partial = 'Semgrep report is partial, failed or from another version.';
+        $incomplete = 'Semgrep did not scan every file in scope, or its exit status contradicts its report.';
 
-        yield 'workflow that is not valid YAML' => [['errors' => [['code' => 3, 'level' => 'warn', 'type' => 'Other syntax error', 'message' => 'error-canary', 'path' => '.github/workflows/ci.yml']]] + $scanned + self::report([]), 0];
-        yield 'Dockerfile parsed in part, next to a finding' => [['errors' => [['code' => 3, 'level' => 'warn', 'type' => ['PartialParsing', []], 'message' => 'error-canary', 'path' => 'Dockerfile']]] + $scanned + self::report([$match]), 1];
-        yield 'configuration file no rule read' => [['paths' => ['scanned' => ['.github/workflows/ci.yml', 'composer.json', 'docker/php.ini']]] + self::report([]), 0];
-        yield 'only the source files scanned' => [self::report([]), 0];
-        yield 'finding in a file outside the scope' => [$scanned + self::report([['path' => 'vendor/acme/Dockerfile'] + $match]), 1];
+        yield 'workflow that is not valid YAML' => [['errors' => [['code' => 3, 'level' => 'warn', 'type' => 'Other syntax error', 'message' => 'error-canary', 'path' => '.github/workflows/ci.yml']]] + $scanned + self::report([]), 0, $partial];
+        yield 'Dockerfile parsed in part, next to a finding' => [['errors' => [['code' => 3, 'level' => 'warn', 'type' => ['PartialParsing', []], 'message' => 'error-canary', 'path' => 'Dockerfile']]] + $scanned + self::report([$match]), 1, $partial];
+        yield 'configuration file no rule read' => [['paths' => ['scanned' => ['.github/workflows/ci.yml', 'composer.json', 'docker/php.ini']]] + self::report([]), 0, $incomplete];
+        yield 'only the source files scanned' => [self::report([]), 0, $incomplete];
+        yield 'finding in a file outside the scope' => [$scanned + self::report([['path' => 'vendor/acme/Dockerfile'] + $match]), 1, 'Unsupported Semgrep finding.'];
     }
 
-    /** @param array<string, mixed>|null $metadata */
+    /** @param array<mixed>|null $metadata */
     #[Test]
     #[DataProvider('classifications')]
     public function mapsSeverityConfidenceAndWeakness(mixed $severity, ?array $metadata, string $expectedSeverity, string $expectedConfidence, ?string $expectedWeakness): void
@@ -258,7 +286,7 @@ final class SemgrepAdapterTest extends TestCase
         $this->assertSame([$expectedSeverity, $expectedConfidence, $expectedWeakness], [$record['severity'], $record['confidence'], $record['cwe']]);
     }
 
-    /** @return iterable<string, array{mixed, array<string, mixed>|null, string, string, ?string}> */
+    /** @return iterable<string, array{mixed, array<mixed>|null, string, string, ?string}> */
     public static function classifications(): iterable
     {
         yield 'critical' => ['CRITICAL', ['confidence' => 'HIGH', 'cwe' => 'CWE-78'], 'critical', 'high', 'CWE-78'];
@@ -268,6 +296,8 @@ final class SemgrepAdapterTest extends TestCase
         yield 'info' => ['INFO', ['confidence' => 'medium'], 'info', 'unknown', null];
         yield 'severity not graded' => ['EXPERIMENT', ['cwe' => 'see CWE-79'], 'unknown', 'unknown', null];
         yield 'severity missing' => [null, ['cwe' => [], 'confidence' => 3], 'unknown', 'unknown', null];
+        yield 'severity that is not text' => [3, ['confidence' => 'HIGH'], 'unknown', 'high', null];
+        yield 'metadata that is a list' => ['HIGH', ['CWE-78', 'HIGH'], 'high', 'unknown', null];
         yield 'weakness with a zero number' => ['HIGH', ['cwe' => 'CWE-0: none'], 'high', 'unknown', null];
         yield 'weakness followed by text' => ['HIGH', ['cwe' => 'CWE-611'], 'high', 'unknown', 'CWE-611'];
         yield 'weakness list that does not start with text' => ['HIGH', ['cwe' => [611]], 'high', 'unknown', null];
@@ -276,52 +306,78 @@ final class SemgrepAdapterTest extends TestCase
     /** @param array<string, mixed>|list<mixed>|string $report */
     #[Test]
     #[DataProvider('inadmissibleResults')]
-    public function rejectsAResultItCannotTrust(ExecutionOutcome $outcome, ?int $exitCode, array|string $report, string $stderr): void
+    public function rejectsAResultItCannotTrust(ExecutionOutcome $outcome, ?int $exitCode, array|string $report, string $stderr, string $message, string $class = InvalidArgumentException::class): void
     {
-        $rejected = false;
-
         try {
             $this->adapter()->normalize(new BoundedResult($outcome, $exitCode, \is_string($report) ? $report : json_encode($report, JSON_THROW_ON_ERROR), $stderr));
-        } catch (InvalidArgumentException|JsonException) {
-            $rejected = true;
+            $this->fail('An inadmissible result was admitted.');
+        } catch (InvalidArgumentException|JsonException $exception) {
+            $this->assertSame([$class, $message], [$exception::class, $exception->getMessage()]);
         }
-
-        $this->assertTrue($rejected);
     }
 
-    /** @return iterable<string, array{ExecutionOutcome, ?int, array<string, mixed>|list<mixed>|string, string}> */
+    /** @return iterable<string, array{0: ExecutionOutcome, 1: ?int, 2: array<string, mixed>|list<mixed>|string, 3: string, 4: string, 5?: string}> */
     public static function inadmissibleResults(): iterable
     {
         $match = self::match('kcode.php.eval-of-dynamic-code', 'src/Page.php', 5, 'HIGH', []);
         $found = self::report([$match]);
+        $lineZero = ['start' => ['line' => 0, 'col' => 1]] + $match;
+        $refused = 'Semgrep did not produce an admissible result.';
+        $partial = 'Semgrep report is partial, failed or from another version.';
+        $scannedPath = 'Invalid Semgrep scanned path.';
+        $incomplete = 'Semgrep did not scan every file in scope, or its exit status contradicts its report.';
+        $unsupported = 'Unsupported Semgrep finding.';
+        $location = 'Invalid Semgrep finding location.';
 
-        yield 'timeout' => [ExecutionOutcome::Timeout, null, '', ''];
-        yield 'fatal error' => [ExecutionOutcome::Completed, 2, self::report([]), ''];
-        yield 'missing configuration' => [ExecutionOutcome::Completed, 7, self::report([]), ''];
-        yield 'diagnostic on the error stream' => [ExecutionOutcome::Completed, 0, self::report([]), 'stderr-canary'];
-        yield 'findings with a success status' => [ExecutionOutcome::Completed, 0, $found, ''];
-        yield 'no finding with the finding status' => [ExecutionOutcome::Completed, 1, self::report([]), ''];
-        yield 'report cut short' => [ExecutionOutcome::Completed, 1, '{"version":"1.188.0","results":[', ''];
-        yield 'report is a list' => [ExecutionOutcome::Completed, 0, [], ''];
-        yield 'another version' => [ExecutionOutcome::Completed, 0, ['version' => '1.187.0'] + self::report([]), ''];
-        yield 'version missing' => [ExecutionOutcome::Completed, 0, array_diff_key(self::report([]), ['version' => true]), ''];
-        yield 'syntax error in a target' => [ExecutionOutcome::Completed, 0, ['errors' => [['code' => 3, 'level' => 'warn', 'type' => 'Syntax error', 'message' => 'error-canary']]] + self::report([]), ''];
-        yield 'errors missing' => [ExecutionOutcome::Completed, 0, array_diff_key(self::report([]), ['errors' => true]), ''];
-        yield 'skipped rule' => [ExecutionOutcome::Completed, 0, ['skipped_rules' => [['rule_id' => 'kcode.php.rule']]] + self::report([]), ''];
-        yield 'results missing' => [ExecutionOutcome::Completed, 0, array_diff_key(self::report([]), ['results' => true]), ''];
-        yield 'results is a map' => [ExecutionOutcome::Completed, 1, ['results' => ['first' => $match]] + self::report([]), ''];
-        yield 'scanned paths missing' => [ExecutionOutcome::Completed, 0, array_diff_key(self::report([]), ['paths' => true]), ''];
-        yield 'scanned paths is not a list of names' => [ExecutionOutcome::Completed, 0, ['paths' => ['scanned' => [['src/Page.php']]]] + self::report([]), ''];
-        yield 'source file not scanned' => [ExecutionOutcome::Completed, 0, ['paths' => ['scanned' => ['src/Page.php']]] + self::report([]), ''];
-        yield 'no file scanned' => [ExecutionOutcome::Completed, 0, ['paths' => ['scanned' => []]] + self::report([]), ''];
-        yield 'finding is not an object' => [ExecutionOutcome::Completed, 1, self::report(['kcode.php.rule']), ''];
-        yield 'finding outside the scope' => [ExecutionOutcome::Completed, 1, self::report([['path' => 'vendor/a.php'] + $match]), ''];
-        yield 'finding without a rule' => [ExecutionOutcome::Completed, 1, self::report([array_diff_key($match, ['check_id' => true])]), ''];
-        yield 'finding with an unsupported rule name' => [ExecutionOutcome::Completed, 1, self::report([['check_id' => 'rule with spaces'] + $match]), ''];
-        yield 'finding without a start' => [ExecutionOutcome::Completed, 1, self::report([array_diff_key($match, ['start' => true])]), ''];
-        yield 'finding without details' => [ExecutionOutcome::Completed, 1, self::report([array_diff_key($match, ['extra' => true])]), ''];
-        yield 'finding at line zero' => [ExecutionOutcome::Completed, 1, self::report([['start' => ['line' => 0, 'col' => 1]] + $match]), ''];
-        yield 'finding without an end column' => [ExecutionOutcome::Completed, 1, self::report([['end' => ['line' => 5]] + $match]), ''];
+        yield 'timeout' => [ExecutionOutcome::Timeout, null, '', '', $refused];
+        yield 'completed without an exit status' => [ExecutionOutcome::Completed, null, self::report([]), '', $refused];
+        yield 'fatal error' => [ExecutionOutcome::Completed, 2, self::report([]), '', $refused];
+        yield 'missing configuration' => [ExecutionOutcome::Completed, 7, self::report([]), '', $refused];
+        yield 'diagnostic on the error stream' => [ExecutionOutcome::Completed, 0, self::report([]), 'stderr-canary', $refused];
+        yield 'diagnostic next to a report cut short' => [ExecutionOutcome::Completed, 1, '{"version":"1.188.0","results":[', " warning\n", $refused];
+        yield 'findings with a success status' => [ExecutionOutcome::Completed, 0, $found, '', $incomplete];
+        yield 'no finding with the finding status' => [ExecutionOutcome::Completed, 1, self::report([]), '', $incomplete];
+        yield 'report cut short' => [ExecutionOutcome::Completed, 1, '{"version":"1.188.0","results":[', '', 'Syntax error', JsonException::class];
+        yield 'report nested too deep' => [ExecutionOutcome::Completed, 0, str_repeat('[', 65) . str_repeat(']', 65), '', 'Maximum stack depth exceeded', JsonException::class];
+        yield 'report is a list' => [ExecutionOutcome::Completed, 0, [], '', $partial];
+        yield 'another version' => [ExecutionOutcome::Completed, 0, ['version' => '1.187.0'] + self::report([]), '', $partial];
+        yield 'version missing' => [ExecutionOutcome::Completed, 0, array_diff_key(self::report([]), ['version' => true]), '', $partial];
+        yield 'syntax error in a target' => [ExecutionOutcome::Completed, 0, ['errors' => [['code' => 3, 'level' => 'warn', 'type' => 'Syntax error', 'message' => 'error-canary']]] + self::report([]), '', $partial];
+        yield 'errors missing' => [ExecutionOutcome::Completed, 0, array_diff_key(self::report([]), ['errors' => true]), '', $partial];
+        yield 'errors given as a map' => [ExecutionOutcome::Completed, 0, ['errors' => ['first' => 'error-canary']] + self::report([]), '', $partial];
+        yield 'skipped rule' => [ExecutionOutcome::Completed, 0, ['skipped_rules' => [['rule_id' => 'kcode.php.rule']]] + self::report([]), '', $partial];
+        yield 'skipped rules given as text' => [ExecutionOutcome::Completed, 0, ['skipped_rules' => 'none'] + self::report([]), '', $partial];
+        yield 'results missing' => [ExecutionOutcome::Completed, 0, array_diff_key(self::report([]), ['results' => true]), '', $partial];
+        yield 'results is a map' => [ExecutionOutcome::Completed, 1, ['results' => ['first' => $match]] + self::report([]), '', $partial];
+        yield 'results given as text' => [ExecutionOutcome::Completed, 1, ['results' => 'none'] + self::report([]), '', $partial];
+        yield 'scanned paths missing' => [ExecutionOutcome::Completed, 0, array_diff_key(self::report([]), ['paths' => true]), '', $partial];
+        yield 'paths given as a list' => [ExecutionOutcome::Completed, 0, ['paths' => ['src/Http/Client.php', 'src/Page.php']] + self::report([]), '', $partial];
+        yield 'paths without the scanned ones' => [ExecutionOutcome::Completed, 0, ['paths' => ['skipped' => []]] + self::report([]), '', $partial];
+        yield 'scanned paths given as text' => [ExecutionOutcome::Completed, 0, ['paths' => ['scanned' => 'src/Page.php']] + self::report([]), '', $partial];
+        yield 'scanned paths is not a list of names' => [ExecutionOutcome::Completed, 0, ['paths' => ['scanned' => [['src/Page.php']]]] + self::report([]), '', $scannedPath];
+        yield 'scanned path that is not a name, from another version' => [ExecutionOutcome::Completed, 0, ['version' => '1.187.0', 'paths' => ['scanned' => [7]]] + self::report([]), '', $partial];
+        yield 'scanned path that is not a name, next to findings with a success status' => [ExecutionOutcome::Completed, 0, ['paths' => ['scanned' => ['src/Http/Client.php', 'src/Page.php', 7]]] + $found, '', $scannedPath];
+        yield 'source file not scanned' => [ExecutionOutcome::Completed, 0, ['paths' => ['scanned' => ['src/Page.php']]] + self::report([]), '', $incomplete];
+        yield 'no file scanned' => [ExecutionOutcome::Completed, 0, ['paths' => ['scanned' => []]] + self::report([]), '', $incomplete];
+        yield 'finding that is not an object, with a success status' => [ExecutionOutcome::Completed, 0, self::report(['kcode.php.rule']), '', $incomplete];
+        yield 'finding is not an object' => [ExecutionOutcome::Completed, 1, self::report(['kcode.php.rule']), '', $unsupported];
+        yield 'finding outside the scope' => [ExecutionOutcome::Completed, 1, self::report([['path' => 'vendor/a.php'] + $match]), '', $unsupported];
+        yield 'finding without a rule' => [ExecutionOutcome::Completed, 1, self::report([array_diff_key($match, ['check_id' => true])]), '', $unsupported];
+        yield 'finding with an unsupported rule name' => [ExecutionOutcome::Completed, 1, self::report([['check_id' => 'rule with spaces'] + $match]), '', 'Invalid finding identity.'];
+        yield 'finding without a path' => [ExecutionOutcome::Completed, 1, self::report([array_diff_key($match, ['path' => true])]), '', $unsupported];
+        yield 'finding whose path is a list' => [ExecutionOutcome::Completed, 1, self::report([['path' => ['src/Page.php']] + $match]), '', $unsupported];
+        yield 'finding without a start' => [ExecutionOutcome::Completed, 1, self::report([array_diff_key($match, ['start' => true])]), '', $unsupported];
+        yield 'finding whose end is a number' => [ExecutionOutcome::Completed, 1, self::report([['end' => 40] + $match]), '', $unsupported];
+        yield 'finding without details' => [ExecutionOutcome::Completed, 1, self::report([array_diff_key($match, ['extra' => true])]), '', $unsupported];
+        yield 'finding whose details are a list' => [ExecutionOutcome::Completed, 1, self::report([['extra' => ['HIGH']] + $match]), '', $unsupported];
+        yield 'finding at line zero' => [ExecutionOutcome::Completed, 1, self::report([$lineZero]), '', $location];
+        yield 'finding without an end column' => [ExecutionOutcome::Completed, 1, self::report([['end' => ['line' => 5]] + $match]), '', $location];
+        yield 'finding with a column given as text' => [ExecutionOutcome::Completed, 1, self::report([['start' => ['line' => 5, 'col' => '9']] + $match]), '', $location];
+        yield 'finding outside the scope at line zero' => [ExecutionOutcome::Completed, 1, self::report([['path' => 'vendor/a.php'] + $lineZero]), '', $unsupported];
+        yield 'finding without details at line zero' => [ExecutionOutcome::Completed, 1, self::report([array_diff_key($lineZero, ['extra' => true])]), '', $unsupported];
+        yield 'finding at line zero with an unsupported rule name' => [ExecutionOutcome::Completed, 1, self::report([['check_id' => 'rule with spaces'] + $lineZero]), '', $location];
+        yield 'finding at line zero before one outside the scope' => [ExecutionOutcome::Completed, 1, self::report([$lineZero, ['path' => 'vendor/a.php'] + $match]), '', $location];
+        yield 'finding outside the scope before one at line zero' => [ExecutionOutcome::Completed, 1, self::report([['path' => 'vendor/a.php'] + $match, $lineZero]), '', $unsupported];
     }
 
     private function adapter(): SemgrepAdapter
@@ -355,7 +411,7 @@ final class SemgrepAdapterTest extends TestCase
     }
 
     /**
-     * @param array<string, mixed>|null $metadata
+     * @param array<mixed>|null $metadata
      * @return array<string, mixed>
      */
     private static function match(string $rule, string $path, int $line, mixed $severity, ?array $metadata): array
