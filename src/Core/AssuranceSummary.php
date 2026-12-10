@@ -24,6 +24,7 @@ use KaririCode\Devkit\Security\SecurityReport;
  * @phpstan-type Context array{revision: string, source_sha256: string, dirty: bool}
  * @phpstan-type Decision array{outcome: string, reasons: list<string>}
  * @phpstan-type Tools array{kcode: string, php: string, execution: string, toolchain_lock_sha256: string|null, packages: list<array{name: string, version: string}>}
+ * @phpstan-type Description array{project: string|null, tools: Tools}
  * @phpstan-type Verification array{verified: bool, reason: string, decision: Decision|null}
  */
 final readonly class AssuranceSummary
@@ -83,19 +84,19 @@ final readonly class AssuranceSummary
      * The canonical bytes of the summary.
      * @param Context $context
      * @param list<Result> $results One per control of the plan, in its order
-     * @param Tools $tools
+     * @param Description $description What describes the run and no decision rests on: the name of the project and the tools
      * @throws InvalidArgumentException When the summary would be larger than a consumer reads
      */
-    public static function create(?string $project, array $context, AssurancePlan $plan, array $results, array $tools): string
+    public static function create(array $context, AssurancePlan $plan, array $results, array $description): string
     {
         $bytes = self::encode([
             'schema_version' => '1.0',
-            'project' => ['name' => $project],
+            'project' => ['name' => $description['project']],
             'context' => ['revision' => $context['revision'], 'source_sha256' => $context['source_sha256'], 'dirty' => $context['dirty']],
             'profile' => $plan->profile,
             'policy' => ['controls' => $plan->controls, 'disabled' => $plan->disabled],
             'results' => $results,
-            'tools' => $tools,
+            'tools' => $description['tools'],
             'decision' => self::decide($plan->controls, $results),
             'limitations' => self::LIMITATIONS,
         ]);
@@ -163,47 +164,91 @@ final readonly class AssuranceSummary
      */
     private static function admit(string $bytes): ?array
     {
-        try {
-            $decoded = json_decode($bytes, true, 16, JSON_THROW_ON_ERROR);
-            // Exact bytes reject another spelling of the same values, such as a field given twice.
-            $document = \is_array($decoded) && self::encode($decoded) === $bytes ? self::record($decoded, self::FIELDS) : null;
-        } catch (JsonException) {
+        $document = self::document($bytes);
+        if (null === $document || '1.0' !== $document['schema_version'] || self::LIMITATIONS !== $document['limitations'] || ! self::described($document)) {
             return null;
         }
-        $context = self::record($document['context'] ?? null, ['revision', 'source_sha256', 'dirty']);
-        $policy = self::record($document['policy'] ?? null, ['controls', 'disabled']);
-        $decision = self::record($document['decision'] ?? null, ['outcome', 'reasons']);
-        $controls = self::controls($policy['controls'] ?? null);
-        $reasons = self::strings($decision['reasons'] ?? null);
-        if (! \is_array($document) || ! \is_array($context) || ! \is_array($policy) || ! \is_array($decision) || ! \is_array($controls) || ! \is_array($reasons)
-            || '1.0' !== $document['schema_version'] || self::LIMITATIONS !== $document['limitations']
-            || ! self::described($document['project'], $document['profile'], $policy['disabled'], $document['tools'], array_column($controls, 'id'))
-            || ! \is_string($context['revision']) || ! \is_string($context['source_sha256']) || ! \is_bool($context['dirty']) || ! \is_string($decision['outcome'])) {
+        $controls = self::policy($document['policy']);
+        $context = self::context($document['context']);
+        $decision = self::decision($document['decision']);
+        if (! \is_array($controls) || ! \is_array($context) || ! \is_array($decision)) {
             return null;
         }
         $results = self::results($document['results'], $controls);
 
-        return null === $results ? null : [
-            'context' => ['revision' => $context['revision'], 'source_sha256' => $context['source_sha256'], 'dirty' => $context['dirty']],
-            'controls' => $controls,
-            'results' => $results,
-            'decision' => ['outcome' => $decision['outcome'], 'reasons' => $reasons],
-        ];
+        return null === $results ? null : ['context' => $context, 'controls' => $controls, 'results' => $results, 'decision' => $decision];
+    }
+
+    /** @return array<string, mixed>|null The fields of the summary, when the bytes are exactly the ones create() writes for them */
+    private static function document(string $bytes): ?array
+    {
+        try {
+            $decoded = json_decode($bytes, true, 16, JSON_THROW_ON_ERROR);
+
+            // Exact bytes reject another spelling of the same values, such as a field given twice.
+            return \is_array($decoded) && self::encode($decoded) === $bytes ? self::record($decoded, self::FIELDS) : null;
+        } catch (JsonException) {
+            return null;
+        }
     }
 
     /**
      * Whether the fields that describe a run, and on which no decision rests, have the form create() gives them.
+     * @param array<string, mixed> $document
+     */
+    private static function described(array $document): bool
+    {
+        return \in_array($document['profile'], AssurancePlan::profiles(), true) && self::project($document['project']) && self::tools($document['tools']);
+    }
+
+    private static function project(mixed $value): bool
+    {
+        $project = self::record($value, ['name']);
+
+        return null !== $project && (null === $project['name'] || \is_string($project['name']));
+    }
+
+    private static function tools(mixed $value): bool
+    {
+        $tools = self::record($value, ['kcode', 'php', 'execution', 'toolchain_lock_sha256', 'packages']);
+        $lock = $tools['toolchain_lock_sha256'] ?? null;
+
+        return null !== $tools && \is_string($tools['kcode']) && \is_string($tools['php']) && \in_array($tools['execution'], ['host', 'docker'], true)
+            && (null === $lock || \is_string($lock) && 1 === preg_match('/\A[0-9a-f]{64}\z/', $lock)) && self::packages($tools['packages']);
+    }
+
+    private static function packages(mixed $values): bool
+    {
+        if (! \is_array($values) || ! array_is_list($values)) {
+            return false;
+        }
+        foreach ($values as $value) {
+            $package = self::record($value, ['name', 'version']);
+            if (null === $package || ! \is_string($package['name']) || ! \is_string($package['version'])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** @return list<Control>|null The selected controls, when the policy has the form create() gives it */
+    private static function policy(mixed $value): ?array
+    {
+        $policy = self::record($value, ['controls', 'disabled']);
+        $controls = self::controls($policy['controls'] ?? null);
+
+        return null !== $policy && null !== $controls && self::disabled($policy['disabled'], array_column($controls, 'id')) ? $controls : null;
+    }
+
+    /**
+     * Whether the controls the project removed are known ones, each named once and none of them selected.
      * @param list<string> $selected
      */
-    private static function described(mixed $project, mixed $profile, mixed $disabled, mixed $tools, array $selected): bool
+    private static function disabled(mixed $value, array $selected): bool
     {
-        $project = self::record($project, ['name']);
-        $tools = self::record($tools, ['kcode', 'php', 'execution', 'toolchain_lock_sha256', 'packages']);
-        $disabled = self::strings($disabled);
-        if (! \is_array($project) || ! \is_array($tools) || ! \is_array($disabled) || ! \in_array($profile, AssurancePlan::profiles(), true)
-            || null !== $project['name'] && ! \is_string($project['name']) || ! \is_string($tools['kcode']) || ! \is_string($tools['php'])
-            || ! \in_array($tools['execution'], ['host', 'docker'], true) || ! \is_array($tools['packages']) || ! array_is_list($tools['packages'])
-            || null !== $tools['toolchain_lock_sha256'] && (! \is_string($tools['toolchain_lock_sha256']) || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $tools['toolchain_lock_sha256']))) {
+        $disabled = self::strings($value);
+        if (null === $disabled) {
             return false;
         }
         foreach ($disabled as $id) {
@@ -211,14 +256,31 @@ final readonly class AssuranceSummary
                 return false;
             }
         }
-        foreach ($tools['packages'] as $package) {
-            $package = self::record($package, ['name', 'version']);
-            if (null === $package || ! \is_string($package['name']) || ! \is_string($package['version'])) {
-                return false;
-            }
-        }
 
         return \count($disabled) === \count(array_unique($disabled));
+    }
+
+    /** @return Context|null */
+    private static function context(mixed $value): ?array
+    {
+        $context = self::record($value, ['revision', 'source_sha256', 'dirty']);
+        if (null === $context || ! \is_string($context['revision']) || ! \is_string($context['source_sha256']) || ! \is_bool($context['dirty'])) {
+            return null;
+        }
+
+        return ['revision' => $context['revision'], 'source_sha256' => $context['source_sha256'], 'dirty' => $context['dirty']];
+    }
+
+    /** @return Decision|null */
+    private static function decision(mixed $value): ?array
+    {
+        $decision = self::record($value, ['outcome', 'reasons']);
+        $reasons = self::strings($decision['reasons'] ?? null);
+        if (null === $decision || null === $reasons || ! \is_string($decision['outcome'])) {
+            return null;
+        }
+
+        return ['outcome' => $decision['outcome'], 'reasons' => $reasons];
     }
 
     /** @return list<Control>|null */
@@ -229,18 +291,30 @@ final readonly class AssuranceSummary
         }
         $controls = [];
         foreach ($entries as $entry) {
-            $entry = self::record($entry, ['id', 'category', 'command', 'required', 'origin']);
-            $id = $entry['id'] ?? null;
-            $command = self::strings($entry['command'] ?? null);
-            $category = \is_string($id) ? AssurancePlan::category($id) : null;
-            if (null === $entry || ! \is_string($id) || isset($controls[$id]) || null === $command || null === $category || $category !== $entry['category']
-                || ! \is_bool($entry['required']) || ! \in_array($entry['origin'], ['profile', 'project'], true)) {
+            $control = self::control($entry);
+            if (null === $control || isset($controls[$control['id']])) {
                 return null;
             }
-            $controls[$id] = ['id' => $id, 'category' => $category, 'command' => $command, 'required' => $entry['required'], 'origin' => $entry['origin']];
+            $controls[$control['id']] = $control;
         }
 
         return array_values($controls);
+    }
+
+    /** @return Control|null */
+    private static function control(mixed $value): ?array
+    {
+        $entry = self::record($value, ['id', 'category', 'command', 'required', 'origin']);
+        if (null === $entry || ! \is_string($entry['id'])) {
+            return null;
+        }
+        $command = self::strings($entry['command']);
+        $category = AssurancePlan::category($entry['id']);
+        if (null === $command || null === $category || $category !== $entry['category'] || ! \is_bool($entry['required']) || ! \in_array($entry['origin'], ['profile', 'project'], true)) {
+            return null;
+        }
+
+        return ['id' => $entry['id'], 'category' => $category, 'command' => $command, 'required' => $entry['required'], 'origin' => $entry['origin']];
     }
 
     /**
@@ -254,22 +328,39 @@ final readonly class AssuranceSummary
         }
         $results = [];
         foreach ($entries as $position => $entry) {
-            $id = $controls[$position]['id'];
-            $entry = self::record($entry, ['id', 'status', 'reason', 'exit_code', 'duration_ms', 'evidence']);
-            $status = $entry['status'] ?? null;
-            $code = $entry['exit_code'] ?? null;
-            $evidence = self::evidence($entry['evidence'] ?? null, $id);
-            if (null === $entry || $id !== $entry['id'] || ! \is_string($status) || null === $evidence
-                || ! \in_array($entry['reason'], self::REASONS[$status] ?? [], true)
-                || null !== $code && ! \is_int($code) || ! \is_int($entry['duration_ms'])
-                // A control that completed left every report it writes.
-                || (\in_array($status, ['passed', 'failed'], true) && \count($evidence) !== \count(AssurancePlan::REPORTS[$id] ?? []))) {
+            $result = self::result($entry, $controls[$position]['id']);
+            if (null === $result) {
                 return null;
             }
-            $results[] = ['id' => $id, 'status' => $status, 'reason' => $entry['reason'], 'exit_code' => $code, 'duration_ms' => $entry['duration_ms'], 'evidence' => $evidence];
+            $results[] = $result;
         }
 
         return $results;
+    }
+
+    /** @return Result|null */
+    private static function result(mixed $value, string $id): ?array
+    {
+        $entry = self::outcome($value, $id);
+        $evidence = self::evidence($entry['evidence'] ?? null, $id);
+        // A control that completed left every report it writes.
+        if (null === $entry || null === $evidence || (\in_array($entry['status'], ['passed', 'failed'], true) && \count($evidence) !== \count(AssurancePlan::REPORTS[$id] ?? []))) {
+            return null;
+        }
+
+        return ['id' => $id, 'status' => $entry['status'], 'reason' => $entry['reason'], 'exit_code' => $entry['exit_code'], 'duration_ms' => $entry['duration_ms'], 'evidence' => $evidence];
+    }
+
+    /** @return array{status: string, reason: string, exit_code: int|null, duration_ms: int, evidence: mixed}|null The fields of the result of the control but its evidence, when they have their form */
+    private static function outcome(mixed $value, string $id): ?array
+    {
+        $entry = self::record($value, ['id', 'status', 'reason', 'exit_code', 'duration_ms', 'evidence']);
+        if (null === $entry || $id !== $entry['id'] || ! \is_string($entry['status']) || ! \in_array($entry['reason'], self::REASONS[$entry['status']] ?? [], true)
+            || null !== $entry['exit_code'] && ! \is_int($entry['exit_code']) || ! \is_int($entry['duration_ms'])) {
+            return null;
+        }
+
+        return ['status' => $entry['status'], 'reason' => $entry['reason'], 'exit_code' => $entry['exit_code'], 'duration_ms' => $entry['duration_ms'], 'evidence' => $entry['evidence']];
     }
 
     /** @return list<Evidence>|null */
@@ -280,18 +371,32 @@ final readonly class AssuranceSummary
         }
         $evidence = [];
         foreach ($records as $record) {
-            $record = self::record($record, ['file', 'sha256', 'bytes']);
-            $file = $record['file'] ?? null;
-            // A file name outside the reports of the control would let a summary point anywhere.
-            if (null === $record || ! \is_string($file) || ! isset(AssurancePlan::REPORTS[$control][$file]) || isset($evidence[$file])
-                || ! \is_string($record['sha256']) || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $record['sha256'])
-                || ! \is_int($record['bytes']) || $record['bytes'] < 0 || $record['bytes'] > self::MAX_REPORT_BYTES) {
+            $report = self::report($record, $control);
+            if (null === $report || isset($evidence[$report['file']])) {
                 return null;
             }
-            $evidence[$file] = ['file' => $file, 'sha256' => $record['sha256'], 'bytes' => $record['bytes']];
+            $evidence[$report['file']] = $report;
         }
 
         return array_values($evidence);
+    }
+
+    /** @return Evidence|null */
+    private static function report(mixed $value, string $control): ?array
+    {
+        $record = self::record($value, ['file', 'sha256', 'bytes']);
+        if (null === $record) {
+            return null;
+        }
+        $file = $record['file'];
+        // A file name outside the reports of the control would let a summary point anywhere.
+        if (! \is_string($file) || ! isset(AssurancePlan::REPORTS[$control][$file])
+            || ! \is_string($record['sha256']) || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $record['sha256'])
+            || ! \is_int($record['bytes']) || $record['bytes'] < 0 || $record['bytes'] > self::MAX_REPORT_BYTES) {
+            return null;
+        }
+
+        return ['file' => $file, 'sha256' => $record['sha256'], 'bytes' => $record['bytes']];
     }
 
     /**
@@ -361,9 +466,8 @@ final readonly class AssuranceSummary
             return 'evidence-not-verified';
         }
         $inspection = new DocumentationKnowledgeIntegrity()->inspect($bytes);
-        $export = json_decode($bytes, true);
         // An export whose gates failed is still a sound export: its issues are then exactly the ones it records.
-        if (! $inspection['passed'] && $inspection['issues'] !== (\is_array($export) ? $export['issues'] ?? null : null)) {
+        if (! $inspection['passed'] && $inspection['issues'] !== self::issues($bytes)) {
             return 'evidence-not-verified';
         }
         if (null !== $inspection['revision'] && $inspection['revision'] !== $revision) {
@@ -371,6 +475,14 @@ final readonly class AssuranceSummary
         }
 
         return $status === ($inspection['passed'] ? 'passed' : 'failed') ? null : 'evidence-inconsistent';
+    }
+
+    /** The issues a knowledge export records, as it records them. */
+    private static function issues(string $bytes): mixed
+    {
+        $export = json_decode($bytes, true);
+
+        return \is_array($export) ? $export['issues'] ?? null : null;
     }
 
     /** @param array<array-key, mixed> $document */

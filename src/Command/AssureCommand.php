@@ -180,7 +180,7 @@ final class AssureCommand extends AbstractCommand
         $this->line($this->conclusion($decision));
         if (null !== $directory) {
             $context = ['revision' => $options['revision'], 'source_sha256' => $options['source-sha256'], 'dirty' => 'dirty' === $options['state']];
-            $bytes = AssuranceSummary::create($this->project($devkit), $context, $plan, $results, $this->tools($devkit));
+            $bytes = AssuranceSummary::create($context, $plan, $results, ['project' => $this->project($devkit), 'tools' => $this->tools($devkit)]);
             if (! $this->record($directory, $bytes, $context, $options)) {
                 return 2;
             }
