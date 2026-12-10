@@ -157,4 +157,94 @@ final class MigrateTest extends KcodeTestCase
 
         $this->assertStringContainsString('Nothing to migrate', $result['stdout']);
     }
+
+    #[Test]
+    public function reportListsEveryItemUnderItsSection(): void
+    {
+        $result = $this->kcode(['migrate', '--dry-run']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stderr']);
+        $this->assertStringContainsString(
+            "  Found 18 item(s) that kcode replaces:\n\n"
+            . "  Docker scaffolding (replaced by kcode up / .kcode/docker/)\n\n"
+            . "    ✗ .docker/\n    ✗ docker-compose.yml\n    ✗ .env.example\n    ✗ Makefile\n\n"
+            . "  composer.json require-dev (installed into .kcode/vendor/ or superseded)\n\n"
+            . "    ✗ phpunit/phpunit: ^11.0\n    ✗ phpstan/phpstan: ^1.10\n    ✗ friendsofphp/php-cs-fixer: ^3.51\n"
+            . "    ✗ squizlabs/php_codesniffer: ^3.9\n    ✗ enlightn/security-checker: ^2.0\n\n"
+            . "  composer.json require-dev → devkit.php 'tools'\n\n"
+            . "    → mockery/mockery: ^1.6\n\n"
+            . "  Root-level config files\n\n"
+            . "    ✗ phpunit.xml\n    ✗ phpcs.xml\n    ✗ phpinsights.php\n\n"
+            . "  Root-level cache paths\n\n"
+            . "    ✗ .php-cs-fixer.cache\n\n"
+            . "  composer.json scripts → kcode\n\n"
+            . "    ~ test: vendor/bin/phpunit --testdox → kcode test --testdox\n"
+            . "    ~ check-style: vendor/bin/phpcs → kcode cs:fix --check\n"
+            . "    ~ fix-style: vendor/bin/php-cs-fixer fix → kcode cs:fix\n"
+            . "    ~ analyse: vendor/bin/phpstan analyse → kcode analyse\n\n",
+            $this->plain($result['stdout']),
+        );
+    }
+
+    #[Test]
+    public function declinedStepsChangeNothingAndSayWhatWasKept(): void
+    {
+        $before = (string) file_get_contents($this->projectRoot . '/composer.json');
+
+        $result = $this->kcode(['migrate'], input: "n\nn\nn\n");
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringEndsWith(
+            "? Remove the Docker scaffolding? (kcode up replaces it) [y/N] ⚠ Kept the Docker scaffolding.\n"
+            . "? Remove these config files and cache paths? [y/N] ⚠ Skipped file removal.\n"
+            . "? Update composer.json (require-dev and scripts)? [y/N] ⚠ Skipped composer.json modification.\n\n"
+            . "  Summary\n\n⚠ No changes applied.\n",
+            $this->plain($result['stdout']),
+        );
+        $this->assertSame($before, file_get_contents($this->projectRoot . '/composer.json'));
+        $this->assertDirectoryExists($this->projectRoot . '/.docker');
+        $this->assertFileExists($this->projectRoot . '/phpunit.xml');
+    }
+
+    #[Test]
+    public function declinedRootConfigsLeaveDevkitPhpAlone(): void
+    {
+        $result = $this->kcode(['migrate', '--keep-configs'], input: "n\nn\nn\nn\n");
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringEndsWith(
+            "? Set 'root_configs' => true in devkit.php so kcode uses the kept configs? [y/N] "
+            . "⚠ Root configs kept but not enabled: kcode keeps using the generated .kcode/ configs.\n\n"
+            . "  Summary\n\n⚠ No changes applied.\n",
+            $this->plain($result['stdout']),
+        );
+        $this->assertFileDoesNotExist($this->projectRoot . '/devkit.php');
+    }
+
+    #[Test]
+    public function summaryCountsTheMigratedItemsAndNamesTheNextSteps(): void
+    {
+        $result = $this->kcode(['migrate', '--no-interaction']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringEndsWith(
+            "✓ Removed 4 Docker file(s)/directory(ies).\n"
+            . "✓ Removed 4 file(s)/directory(ies).\n"
+            . '✓ Removed 6 package(s) from require-dev: phpunit/phpunit, phpstan/phpstan, friendsofphp/php-cs-fixer, '
+            . "squizlabs/php_codesniffer, enlightn/security-checker, mockery/mockery\n"
+            . "✓ Listed in devkit.php 'tools': mockery/mockery\n"
+            . "✓ Rewrote composer script(s): test, check-style, fix-style, analyse\n\n"
+            . "  Summary\n\n✓ 18 item(s) migrated.\n\n  Next steps:\n"
+            . "    composer update   drop the removed packages from composer.lock and vendor/\n"
+            . "    kcode quality     provisions .kcode/ and runs the full pipeline\n"
+            . "    kcode up          starts the shared PHP container (.kcode/docker/)\n",
+            $this->plain($result['stdout']),
+        );
+    }
+
+    /** The output without its colour codes. */
+    private function plain(string $output): string
+    {
+        return (string) preg_replace('/\e\[[0-9;]*m/', '', $output);
+    }
 }
