@@ -132,6 +132,7 @@ declare(strict_types=1);
     $app->register(new \KaririCode\Devkit\Command\PsCommand());
     $app->register(new \KaririCode\Devkit\Command\LogsCommand());
     $app->register(new \KaririCode\Devkit\Command\CleanCommand());
+    $app->register(new \KaririCode\Devkit\Command\AgentSkillCommand());
 
     $app->register(new \KaririCode\Devkit\Command\DocumentationCommand(false));
     $app->register(new \KaririCode\Devkit\Command\DocumentationCommand(true));

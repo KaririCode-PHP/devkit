@@ -94,6 +94,8 @@ jobs:
         run: |
           php build/kcode.phar --version
           php build/kcode.phar --help
+          php build/kcode.phar --help --json | php -r 'json_decode(stream_get_contents(STDIN), flags: JSON_THROW_ON_ERROR);'
+          php build/kcode.phar agent:skill | grep -qx 'name: kcode'
           php build/kcode.phar --no-docker security:sca --help
           php build/kcode.phar --no-docker security:scan --help
           php build/kcode.phar --no-docker security:image --help

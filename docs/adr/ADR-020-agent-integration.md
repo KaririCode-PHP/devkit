@@ -27,9 +27,11 @@ Devkit offers three layers, each usable without the others.
    each tool, its status, exit code, duration and output without terminal colour codes. Standard output
    then carries the document only; the launcher sends its own messages and the output of provisioning
    to standard error. The exit codes do not change.
-2. **Agent instructions.** Devkit ships instructions that an agent reads on demand: which command
-   answers which question, how to read results and exit codes, and which commands an agent must not run
-   on its own. A command prints them; Devkit never writes them into a project.
+2. **Agent instructions.** `kcode agent:skill` prints an Agent Skill, a `SKILL.md` file in the format of
+   the Agent Skills specification, that an agent loads on demand: which command answers which question,
+   how to read results and exit codes, and which commands an agent must not run without the user.
+   Devkit never writes it into a project; the person or the agent saves it where their tool reads
+   skills. The repository itself gives agents that change Devkit an `AGENTS.md`.
 3. **An MCP server.** `kcode mcp` serves MCP over stdio, its only transport, with no network listener.
    It implements the 2026-07-28 revision and answers the 2025-11-25 handshake of older clients. Each
    tool runs one existing `kcode` command as a child of the same launcher, as `kcode assure` does, and

@@ -200,6 +200,7 @@ gives a tool config committed at the project root precedence. See
 | Preview a migration | `kcode migrate --dry-run` |
 | Remove generated reports | `kcode clean` |
 | Commands and results as JSON, for tools and agents (unreleased) | `kcode --help --json`, `kcode quality --json` |
+| Agent Skill for AI agents (unreleased) | `kcode agent:skill` |
 
 `kcode quality` runs the style check, PHPStan, Psalm and PHPUnit, and nothing
 else. Mutation testing, complexity budgets, secret scanning and the SBOM are
@@ -358,6 +359,7 @@ the gates a pull request passes.
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Diagnosing failures |
 | [Evidence](docs/EVIDENCE.md), [Mutation](docs/MUTATION.md) | Shared checks, evidence tools and mutation testing |
 | [Documentation commands](docs/DOCUMENTATION.md) | Documentation sources, verification and export |
+| [AI agents](docs/AI-AGENTS.md) | JSON output and the Agent Skill for AI agents |
 | [Security scan](docs/security/SECURITY-SCAN.md), [Supply chain](docs/security/SUPPLY-CHAIN.md) | The security commands and the release admission |
 | [Architecture](docs/ARCHITECTURE.md) | Components and lifecycle |
 | [Building](docs/BUILDING.md), [Releases](docs/RELEASES.md) | Building and verifying the artifact |
