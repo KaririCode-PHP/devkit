@@ -9,7 +9,7 @@ namespace KaririCode\Devkit\Core;
  *
  * Searches in order:
  *   1. `COMPOSER_BINARY` environment variable (explicit override)
- *   2. Global PATH via `command -v composer`
+ *   2. `composer` on PATH, searched without a shell (ExecutableSearch)
  *   3. Common installation paths (`/usr/local/bin/composer`, `/usr/bin/composer`)
  *   4. Composer PHAR in `HOME/.composer/composer`
  *   5. Fallback literal `composer` (assumes it is on the PATH at runtime)
@@ -33,19 +33,11 @@ final readonly class ComposerResolver
      */
     public function resolve(): string
     {
-        // 1. Explicit environment override
-        $environmentPath = getenv('COMPOSER_BINARY');
+        // 1. Explicit environment override, then 2. PATH lookup
+        $found = self::configured() ?? ExecutableSearch::onPath('composer');
 
-        if (\is_string($environmentPath) && '' !== $environmentPath && is_executable($environmentPath)) {
-            return $environmentPath;
-        }
-
-        // 2. PATH lookup
-        /** @psalm-suppress ForbiddenCode — shell_exec is intentional here; no user-controlled input */
-        $pathBinary = trim((string) shell_exec('command -v composer 2>/dev/null'));
-
-        if ('' !== $pathBinary && is_executable($pathBinary)) {
-            return $pathBinary;
+        if (null !== $found) {
+            return $found;
         }
 
         // 3. Known global install locations
@@ -57,6 +49,14 @@ final readonly class ComposerResolver
 
         // 4. User-level Composer PHAR, then 5. assume PATH fallback — let the OS fail with a clear error
         return $this->userPhar() ?? 'composer';
+    }
+
+    /** The Composer that `COMPOSER_BINARY` names, when it is executable. */
+    public static function configured(): ?string
+    {
+        $path = getenv('COMPOSER_BINARY');
+
+        return \is_string($path) && '' !== $path && is_executable($path) ? $path : null;
     }
 
     /** The user-level Composer PHAR, when it is executable. */

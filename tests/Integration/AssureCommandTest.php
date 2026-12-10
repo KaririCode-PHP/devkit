@@ -789,7 +789,12 @@ final class AssureCommandTest extends KcodeTestCase
      */
     private function launch(array $arguments, ?string $workingDirectory = null, array $environment = []): array
     {
-        return $this->kcode($arguments, $workingDirectory, ['PATH' => $this->directory . '/bin', 'TMPDIR' => $this->directory . '/tmp', ...$environment]);
+        return $this->kcode($arguments, $workingDirectory, [
+            'PATH' => $this->directory . '/bin',
+            'TMPDIR' => $this->directory . '/tmp',
+            'COMPOSER_BINARY' => $this->directory . '/bin/composer',
+            ...$environment,
+        ]);
     }
 
     /**
@@ -828,13 +833,16 @@ final class AssureCommandTest extends KcodeTestCase
 
     /**
      * A stand-in for a tool: it logs how it was started, runs the given shell command, prints a line no export may
-     * hold, and ends with the given status.
+     * hold, and ends with the given status. The Composer of a run also installs the toolchain, so the stand-in for
+     * Composer hands every command but an audit to the stand-in of KcodeTestCase.
      */
     private function tool(string $name, int $exitCode = 0, string $command = ''): void
     {
         $path = 'composer' === $name ? $this->directory . '/bin/composer' : $this->projectRoot . '/.kcode/vendor/bin/' . $name;
+        $installer = \dirname($this->projectRoot) . '/bin/composer';
         file_put_contents($path, \sprintf(
-            "#!/bin/sh\nprintf '%%s\\n' \"\$*\" >> %s\n%secho output-canary-%s\nexit %d\n",
+            "#!/bin/sh\n%sprintf '%%s\\n' \"\$*\" >> %s\n%secho output-canary-%s\nexit %d\n",
+            'composer' === $name ? '[ "$1" = audit ] || exec ' . escapeshellarg($installer) . " \"\$@\"\n" : '',
             escapeshellarg($this->directory . '/log/' . $name),
             '' === $command ? '' : $command . "\n",
             $name,

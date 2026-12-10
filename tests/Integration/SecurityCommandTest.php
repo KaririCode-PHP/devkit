@@ -59,6 +59,25 @@ final class SecurityCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function runsTheComposerThatComposerBinaryNames(): void
+    {
+        $directory = \dirname($this->projectRoot) . '/audit';
+        mkdir($directory);
+        file_put_contents($directory . '/composer', "#!/bin/sh\necho 'Found 1 security vulnerability advisory affecting 1 package'\nexit 1\n");
+        chmod($directory . '/composer', 0o755);
+
+        // The Composer first on PATH passes; the one COMPOSER_BINARY names does not.
+        $result = $this->kcode(['security'], null, [
+            'COMPOSER_BINARY' => $directory . '/composer',
+            'PATH' => \dirname($this->projectRoot) . '/bin:' . getenv('PATH'),
+        ]);
+
+        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringContainsString("Found 1 security vulnerability advisory affecting 1 package\n", $this->plain($result['stdout']));
+        $this->assertSame('', $this->composerCalls());
+    }
+
+    #[Test]
     public function auditsInsideTheContainerInDockerMode(): void
     {
         $result = $this->audit(\dirname($this->projectRoot) . '/bin', ['--docker']);

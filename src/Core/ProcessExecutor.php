@@ -179,14 +179,8 @@ final readonly class ProcessExecutor
             return null;
         }
 
-        // Tier 3: Global PATH
-        /** @psalm-suppress ForbiddenCode — shell_exec is intentional for binary resolution; input is escaped */
-        $globalBin = trim((string) shell_exec('command -v ' . escapeshellarg($basename) . ' 2>/dev/null'));
-        if ('' !== $globalBin && is_executable($globalBin)) {
-            return $globalBin;
-        }
-
-        return null;
+        // Tier 3: Global PATH, searched without a shell
+        return ExecutableSearch::onPath($basename);
     }
 
     /**
