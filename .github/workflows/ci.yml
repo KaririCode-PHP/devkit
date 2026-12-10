@@ -71,7 +71,7 @@ jobs:
         run: php bin/kcode rector
 
       - name: Complexity budgets
-        run: php bin/kcode complexity src tools/complexity-baseline.json
+        run: php bin/kcode complexity src
 
       - name: Secret scan
         run: php bin/kcode secret:scan

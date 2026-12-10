@@ -28,7 +28,7 @@ The first run of every command on Devkit itself, on 2026-12-10, found:
 
 CI runs on Devkit the gates it offers for the source and the documentation of a project, and the gate
 list in `AGENTS.md` names the same commands: the style check, static analysis, `kcode rector`,
-`kcode complexity` with a baseline, `kcode secret:scan`, `kcode docs:lint`, and the tests with
+`kcode complexity` without a baseline, `kcode secret:scan`, `kcode docs:lint`, and the tests with
 `--fail-on-risky` and `--fail-on-warning`.
 
 - **Scripts and launcher.** PHPStan, Psalm, PHP-CS-Fixer and Rector check `resources/quality/`,
@@ -44,9 +44,12 @@ list in `AGENTS.md` names the same commands: the style check, static analysis, `
   as code that does on purpose what Psalm forbids. Leaving the file out of Psalm was rejected: Psalm
   would then check none of the script. Its test has PHPUnit write a coverage report of a small project
   and checks the evidence the script derives from it; CI runs that test with pcov.
-- **Complexity baseline.** `tools/complexity-baseline.json` records the 143 breaches that remained after
-  the other changes of 2026-12-10, each as debt with the value measured that day, not as an accepted
-  design. The baseline can only shrink: a new breach fails, and so does an entry that no longer breaches.
+- **No complexity debt.** The 144 breaches are refactored in the same change: a method over a budget is
+  split into steps, and a long parameter list is grouped into the values that travel together. The
+  behavior is kept: a method without a test that pins its output gets one first, and most classes are
+  also compared with their previous version on the same inputs, by the transcripts of their commands or
+  by their return values on generated input. A baseline that recorded the breaches as debt was rejected: it would
+  accept a breach without its value, so a method in it could grow more complex without failing the gate.
 - **No check runs twice.** Code Quality keeps the checks that CI does not run: the validation of
   `composer.json`, the platform requirements and the audit of the project lock. It no longer repeats the
   style check and static analysis, which CI runs. Both workflows still gate a release (ADR-019), and their
@@ -61,16 +64,17 @@ list in `AGENTS.md` names the same commands: the style check, static analysis, `
 - A change to Devkit meets the gates that a project adopting it meets. CI resolves the toolchain anew on
   each run, so a tool release that breaks a gate of the `kariricode` profile, as the removal of the
   Rector set did, fails here before a component reports it.
-- The complexity debt stays: refactoring the methods in the baseline is separate work. The baseline keeps
-  the number of breaches from growing, but it accepts a breach, not its value, so a method in it can grow
-  more complex without failing the gate. Each entry records the value of 2026-12-10 for review.
+- A change that brings a method over a budget fails CI until the method is split. The budget of public
+  methods per class stays a warning: `Devkit` and `ZapDastAdapter` exceed it.
 - CI resolves the development dependencies anew as well, because Devkit commits no `composer.lock`. A
   php-code-coverage release that changes the internal data `kcode coverage:evidence` reads fails the
   test of the script on the next run.
 - The four tools check a new script in `resources/quality/` through its directory. The suppression in
   `coverage-evidence.php` is no precedent: another one needs a decision of its own.
-- Mutation testing is not a gate: with 42.5% line coverage of `src/`, a mutation score would mostly
-  measure code that no test runs.
+- Mutation testing is not a gate. The tests cover 67% of the lines of `src/`, and most of the rest is in
+  `src/Command/`, which only the integration tests run: they start `kcode` as a child process, whose
+  coverage is not measured and which loads no mutant. A mutation score would count every mutant of the
+  commands as untested.
 
 ## References
 

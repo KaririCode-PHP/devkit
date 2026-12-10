@@ -25,7 +25,7 @@ Run all of them before you propose a change; CI runs the same ones.
 php bin/kcode cs:fix --check
 php -d default_socket_timeout=600 bin/kcode analyse
 php bin/kcode rector
-php bin/kcode complexity src tools/complexity-baseline.json
+php bin/kcode complexity src
 php bin/kcode secret:scan
 php bin/kcode docs:lint
 php bin/kcode test --fail-on-risky --fail-on-warning
@@ -48,9 +48,8 @@ php bin/kcode run rector process --config=.kcode/rector.php --dry-run resources/
 CI runs the tests with `--coverage` and pcov; without pcov or Xdebug, the test of `coverage:evidence` is
 skipped.
 
-`tools/complexity-baseline.json` records the breaches of the complexity budgets that existed on
-2026-12-10, as debt. Do not add an entry: fix a new breach in the change that makes it. When a change
-brings a method under its budget, remove the entry, or the gate fails.
+The complexity budgets have no baseline: a method over a budget fails the gate, so split it in the
+change that makes it.
 
 ## Rules
 

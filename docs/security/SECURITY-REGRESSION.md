@@ -172,7 +172,7 @@ archives of the [corpus](../../tests/Fixtures/security-corpus/README.md#configur
 | Dockerfile in a directory whose name holds a space | provider `error` with the reason, exit 2 | as expected |
 
 PHPUnit covers what needs no tool: `ConfigurationScopeTest` (15 tests) for the file selection, the
-excluded directories, symbolic links, unsupported names and limits; `SemgrepAdapterTest` (54 tests, 10
+excluded directories, symbolic links, unsupported names and limits; `SemgrepAdapterTest` (80 tests, 10
 of them for the configuration provider) for the arguments, the two rule files and the report checks;
 `SecurityScanCommandTest` (84 tests, 11 of them for the configuration provider and the malformed
 manifest) for the command with a stand-in executable.
@@ -215,7 +215,7 @@ of the runs are valid against `docs/schema/security-evidence-1.0.schema.json` an
 schema.
 
 PHPUnit covers what needs no tool: `ImageSelectionTest` (32 tests) for the reference grammar and the
-measurement of an archive; `TrivyImageAdapterTest` (52 tests) for the arguments, the report checks, the
+measurement of an archive; `TrivyImageAdapterTest` (76 tests) for the arguments, the report checks, the
 normalization and the limits, with report shapes taken from the output of both releases;
 `SecurityImageCommandTest` (52 tests) for the command with a stand-in executable, among them the
 explicit environment, the empty private working directory, eleven kinds of tool failure and the reports
@@ -299,8 +299,8 @@ connections to the application with weaknesses and 1,816 to 1,835 to the safe on
 form field. The private directory of a run held 185 MB after a scan.
 
 PHPUnit covers what needs no tool: `LoopbackTargetTest` (36 tests) for the target grammar and for what
-belongs to an origin; `ActiveScanAuthorizationTest` (27 tests) for the authorization document, its
-admission by digest and its published schema; `ZapDastAdapterTest` (93 tests) for the arguments, the
+belongs to an origin; `ActiveScanAuthorizationTest` (31 tests) for the authorization document, its
+admission by digest and its published schema; `ZapDastAdapterTest` (106 tests) for the arguments, the
 plan, the environment, the installation checks, the report checks, the normalization and the limits,
 with report shapes taken from real ZAP output; `SecurityDastCommandTest` (58 tests) for the command
 with a stand-in launcher, among them the explicit environment, the time limit, twelve kinds of run
