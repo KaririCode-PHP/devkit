@@ -19,28 +19,48 @@ final readonly class BoundedExecutor
      * @param non-empty-list<string> $command Absolute executable and arguments
      * @param array<string, string> $environment Explicit child environment; never inherited
      */
-    public function execute(array $command, string $directory, array $environment, int $timeoutMs, int $outputBytes): BoundedResult
+    public function execute(array $command, string $directory, array $environment, ExecutionBudget $budget): BoundedResult
     {
-        if ($timeoutMs < 1 || $timeoutMs > 300_000 || $outputBytes < 1 || $outputBytes > 16_777_216) {
-            throw new InvalidArgumentException('Invalid execution budget.');
-        }
-        if ('Linux' !== PHP_OS_FAMILY || ! str_starts_with($command[0], '/') || ! is_dir($directory) || ! str_starts_with($directory, '/')) {
-            throw new InvalidArgumentException('Bounded execution requires Linux and absolute paths.');
-        }
+        $this->validate($command[0], $directory, $budget);
         if (! is_file($command[0]) || ! is_executable($command[0])) {
             return new BoundedResult(ExecutionOutcome::SpawnError, null, '', '');
         }
 
-        if ($this->cancel instanceof \Closure && ($this->cancel)()) {
+        if ($this->cancelled()) {
             return new BoundedResult(ExecutionOutcome::Cancelled, null, '', '');
         }
 
-        $deadline = hrtime(true) + $timeoutMs * 1_000_000;
+        $deadline = hrtime(true) + $budget->timeoutMs * 1_000_000;
         $process = @proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $directory, $environment);
-        if (! \is_resource($process)) {
-            return new BoundedResult(ExecutionOutcome::SpawnError, null, '', '');
-        }
 
+        return \is_resource($process)
+            ? $this->supervise($process, $pipes, $deadline, $budget->outputBytes)
+            : new BoundedResult(ExecutionOutcome::SpawnError, null, '', '');
+    }
+
+    /** The budget is checked first, then the host and the paths. */
+    private function validate(string $executable, string $directory, ExecutionBudget $budget): void
+    {
+        if ($budget->timeoutMs < 1 || $budget->timeoutMs > 300_000 || $budget->outputBytes < 1 || $budget->outputBytes > 16_777_216) {
+            throw new InvalidArgumentException('Invalid execution budget.');
+        }
+        if ('Linux' !== PHP_OS_FAMILY || ! str_starts_with($executable, '/') || ! is_dir($directory) || ! str_starts_with($directory, '/')) {
+            throw new InvalidArgumentException('Bounded execution requires Linux and absolute paths.');
+        }
+    }
+
+    private function cancelled(): bool
+    {
+        return $this->cancel instanceof \Closure && ($this->cancel)();
+    }
+
+    /**
+     * Collects the output of a started process and ends the process when it did not complete.
+     * @param resource $process
+     * @param array<int, resource> $pipes Its standard input, output and error
+     */
+    private function supervise($process, array $pipes, int $deadline, int $limit): BoundedResult
+    {
         fclose($pipes[0]);
         $outcome = ExecutionOutcome::IoError;
         $stdout = '';
@@ -49,7 +69,7 @@ final readonly class BoundedExecutor
 
         try {
             if (stream_set_blocking($pipes[1], false) && stream_set_blocking($pipes[2], false)) {
-                [$outcome, $exitCode] = $this->collect($process, $pipes[1], $pipes[2], $deadline, $outputBytes, $stdout, $stderr);
+                [$outcome, $exitCode, $stdout, $stderr] = $this->collect($process, [$pipes[1], $pipes[2]], $deadline, $limit);
             }
         } finally {
             if (ExecutionOutcome::Completed !== $outcome) {
@@ -70,59 +90,88 @@ final readonly class BoundedExecutor
     }
 
     /**
+     * Reads both streams until the run ends.
      * @param resource $process
-     * @param resource $out
-     * @param resource $err
-     * @return array{ExecutionOutcome, ?int}
+     * @param array{resource, resource} $streams Standard output and standard error
+     * @return array{ExecutionOutcome, ?int, string, string} The outcome, the exit code of a completed run, and both outputs
      */
-    private function collect($process, $out, $err, int $deadline, int $limit, string &$stdout, string &$stderr): array
+    private function collect($process, array $streams, int $deadline, int $limit): array
     {
+        $output = ['', ''];
         while (true) {
-            if ($this->cancel instanceof \Closure && ($this->cancel)()) {
-                return [ExecutionOutcome::Cancelled, null];
+            $ended = $this->ended($process, $streams, $deadline);
+            if (null !== $ended) {
+                return [$ended[0], $ended[1], $output[0], $output[1]];
             }
-            if (hrtime(true) >= $deadline) {
-                return [ExecutionOutcome::Timeout, null];
-            }
-            $status = proc_get_status($process);
-            if (! $status['running'] && feof($out) && feof($err)) {
-                return $status['exitcode'] >= 0
-                    ? [ExecutionOutcome::Completed, $status['exitcode']]
-                    : [ExecutionOutcome::IoError, null];
-            }
-            $read = [];
-            if (! feof($out)) {
-                $read[] = $out;
-            }
-            if (! feof($err)) {
-                $read[] = $err;
-            }
-            if ([] === $read) {
-                usleep(1000);
-
-                continue;
-            }
-            $write = null;
-            $except = null;
-            $wait = min(10_000, max(0, intdiv($deadline - hrtime(true), 1000)));
-            if (false === @stream_select($read, $write, $except, 0, $wait)) {
-                return [ExecutionOutcome::IoError, null];
-            }
-            foreach ($read as $stream) {
-                $remaining = $limit - \strlen($stdout) - \strlen($stderr);
-                $chunk = fread($stream, max(1, min(8192, $remaining + 1)));
-                if (false === $chunk) {
-                    return [ExecutionOutcome::IoError, null];
-                }
-                if (\strlen($chunk) > $remaining) {
-                    return [ExecutionOutcome::OutputLimit, null];
-                }
-                if ($stream === $out) {
-                    $stdout .= $chunk;
-                } else {
-                    $stderr .= $chunk;
-                }
+            $failed = $this->read($streams, $deadline, $limit, $output);
+            if ($failed instanceof ExecutionOutcome) {
+                return [$failed, null, $output[0], $output[1]];
             }
         }
+    }
+
+    /**
+     * The outcome once the run is cancelled, past its deadline, or exited with both streams read to their end.
+     * @param resource $process
+     * @param array{resource, resource} $streams
+     * @return array{ExecutionOutcome, ?int}|null Null while the run goes on
+     */
+    private function ended($process, array $streams, int $deadline): ?array
+    {
+        if ($this->cancelled()) {
+            return [ExecutionOutcome::Cancelled, null];
+        }
+        if (hrtime(true) >= $deadline) {
+            return [ExecutionOutcome::Timeout, null];
+        }
+        $status = proc_get_status($process);
+        if (! $status['running'] && feof($streams[0]) && feof($streams[1])) {
+            return $status['exitcode'] >= 0
+                ? [ExecutionOutcome::Completed, $status['exitcode']]
+                : [ExecutionOutcome::IoError, null];
+        }
+
+        return null;
+    }
+
+    /**
+     * Waits up to 10 ms for output and appends what arrives to the output of its stream.
+     * @param array{resource, resource} $streams Standard output and standard error
+     * @param array{string, string} $output What each stream wrote so far
+     * @return ExecutionOutcome|null The outcome of a failed read or of output over the limit; null otherwise
+     */
+    private function read(array $streams, int $deadline, int $limit, array &$output): ?ExecutionOutcome
+    {
+        $read = [];
+        if (! feof($streams[0])) {
+            $read[] = $streams[0];
+        }
+        if (! feof($streams[1])) {
+            $read[] = $streams[1];
+        }
+        if ([] === $read) {
+            usleep(1000);
+
+            return null;
+        }
+        $write = null;
+        $except = null;
+        $wait = min(10_000, max(0, intdiv($deadline - hrtime(true), 1000)));
+        if (false === @stream_select($read, $write, $except, 0, $wait)) {
+            return ExecutionOutcome::IoError;
+        }
+        foreach ($read as $stream) {
+            $remaining = $limit - \strlen($output[0]) - \strlen($output[1]);
+            $chunk = fread($stream, max(1, min(8192, $remaining + 1)));
+            if (false === $chunk) {
+                return ExecutionOutcome::IoError;
+            }
+            if (\strlen($chunk) > $remaining) {
+                return ExecutionOutcome::OutputLimit;
+            }
+            $output[$stream === $streams[0] ? 0 : 1] .= $chunk;
+        }
+
+        return null;
     }
 }

@@ -70,7 +70,7 @@ final readonly class SecurityOrchestrator
                     throw new InvalidArgumentException('Invalid adapter argument.');
                 }
             }
-            $result = $this->executor->execute($pin['path'], $pin['sha256'], $arguments, $directory, $environment, $pin['timeout_ms'], $pin['output_bytes']);
+            $result = $this->executor->execute(new ProviderPin($pin['path'], $pin['sha256'], new ExecutionBudget($pin['timeout_ms'], $pin['output_bytes'])), $arguments, $directory, $environment);
             if ($result instanceof ExecutableAdmission) {
                 $status = ScanStatus::Unavailable;
             } elseif (ExecutionOutcome::Timeout === $result->outcome) {

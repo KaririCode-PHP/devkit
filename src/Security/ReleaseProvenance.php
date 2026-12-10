@@ -120,7 +120,7 @@ final readonly class ReleaseProvenance
      */
     private function run(string $tool, string $digest, array $arguments, string $workspace, array $environment): BoundedResult|string
     {
-        $result = $this->executor->execute($tool, $digest, $arguments, $workspace, $environment, $this->timeoutMs, 4_194_304);
+        $result = $this->executor->execute(new ProviderPin($tool, $digest, new ExecutionBudget($this->timeoutMs, 4_194_304)), $arguments, $workspace, $environment);
         if ($result instanceof ExecutableAdmission) {
             return 'tool-not-admitted';
         }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use KaririCode\Devkit\Security\BoundedExecutor;
 use KaririCode\Devkit\Security\BoundedResult;
+use KaririCode\Devkit\Security\ExecutionBudget;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\PinnedProviderExecutor;
 use KaririCode\Devkit\Security\SecurityConfiguration;
@@ -123,7 +124,7 @@ spl_autoload_register(static function (string $class): void {
     $reject(static fn (): array => SecurityEvidence::verify($clean['evidence'], $clean['sha256'], $config, $policy, $revision, $source, false, str_repeat('0', 32)), 'wrong run evidence rejected');
     $marker = sys_get_temp_dir() . '/kcode-cancel-' . bin2hex(random_bytes(16));
     $command = [$path, '-n', '-r', 'file_put_contents($argv[1], "ran"); echo "partial"; usleep(3000000);', '--', $marker];
-    $cancelled = new BoundedExecutor(static fn (): bool => true)->execute($command, __DIR__, [], 5000, 1024);
+    $cancelled = new BoundedExecutor(static fn (): bool => true)->execute($command, __DIR__, [], new ExecutionBudget(5000, 1024));
     $check(ExecutionOutcome::Cancelled === $cancelled->outcome && ! is_file($marker), 'pre-spawn cancellation prevents execution');
 
     try {
@@ -132,7 +133,7 @@ spl_autoload_register(static function (string $class): void {
 
             return is_file($marker);
         };
-        $active = new BoundedExecutor($cancel)->execute($command, __DIR__, [], 5000, 1024);
+        $active = new BoundedExecutor($cancel)->execute($command, __DIR__, [], new ExecutionBudget(5000, 1024));
         $check(ExecutionOutcome::Cancelled === $active->outcome && is_file($marker), 'in-flight cancellation stops running child');
         $check(null === $active->exitCode && '' === $active->stdout && '' === $active->stderr, 'cancelled output discarded');
     } finally {

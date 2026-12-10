@@ -6,9 +6,11 @@ declare(strict_types=1);
 
 use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ExecutableAdmission;
+use KaririCode\Devkit\Security\ExecutionBudget;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\FindingSet;
 use KaririCode\Devkit\Security\PinnedProviderExecutor;
+use KaririCode\Devkit\Security\ProviderPin;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
@@ -61,7 +63,7 @@ spl_autoload_register(static function (string $class): void {
     $run = bin2hex(random_bytes(16));
     $scope = SecurityEvidence::scope($configuration, $policy, $revision, $source, false, $run);
     $executor = new PinnedProviderExecutor();
-    $runFixture = (static fn (string $code, int $timeout = 5000, int $budget = 4096, ?string $digest = null): ExecutableAdmission|BoundedResult => $executor->execute($path, $digest ?? $pin, ['-n', '-r', $code], __DIR__, [], $timeout, $budget));
+    $runFixture = (static fn (string $code, int $timeout = 5000, int $budget = 4096, ?string $digest = null): ExecutableAdmission|BoundedResult => $executor->execute(new ProviderPin($path, $digest ?? $pin, new ExecutionBudget($timeout, $budget)), ['-n', '-r', $code], __DIR__, []));
     $finding = static fn (string $severity): SecurityFinding => SecurityFinding::fromArray([
         'schema_version' => '1.0', 'provider' => 'fixture', 'provider_version' => '1.0', 'provider_sha256' => $pin,
         'rule' => 'fixture-rule', 'category' => 'sast', 'subject_kind' => 'source', 'subject' => 'src/Fixture.php',

@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 use InvalidArgumentException;
 use KaririCode\Devkit\Security\BoundedExecutor;
 use KaririCode\Devkit\Security\BoundedResult;
+use KaririCode\Devkit\Security\ExecutionBudget;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -88,7 +89,7 @@ final class BoundedExecutorTest extends TestCase
     #[Test]
     public function missingExecutableDoesNotProduceACompletedResult(): void
     {
-        $result = new BoundedExecutor()->execute(['/definitely-not-a-real-executable'], __DIR__, [], 100, 1024);
+        $result = new BoundedExecutor()->execute(['/definitely-not-a-real-executable'], __DIR__, [], new ExecutionBudget(100, 1024));
         $this->assertSame(ExecutionOutcome::SpawnError, $result->outcome);
         $this->assertNull($result->exitCode);
     }
@@ -100,9 +101,47 @@ final class BoundedExecutorTest extends TestCase
         $this->runCode('', timeoutMs: 0);
     }
 
+    #[Test]
+    public function refusesABudgetOutOfRangeBeforeARelativePath(): void
+    {
+        $refusals = [];
+        foreach ([[[PHP_BINARY], __DIR__, 300_001, 1024], [[PHP_BINARY], __DIR__, 5000, 0], [[PHP_BINARY], __DIR__, 5000, 16_777_217],
+            [['php'], 'relative', 0, 1024], [['php'], __DIR__, 5000, 1024], [[PHP_BINARY], 'tests', 5000, 1024],
+            [[PHP_BINARY], '/definitely-not-a-directory', 5000, 1024]] as [$command, $directory, $timeoutMs, $outputBytes]) {
+            try {
+                new BoundedExecutor()->execute($command, $directory, [], new ExecutionBudget($timeoutMs, $outputBytes));
+                $refusals[] = 'executed';
+            } catch (InvalidArgumentException $exception) {
+                $refusals[] = $exception->getMessage();
+            }
+        }
+
+        $budget = 'Invalid execution budget.';
+        $paths = 'Bounded execution requires Linux and absolute paths.';
+        $this->assertSame([$budget, $budget, $budget, $budget, $paths, $paths, $paths], $refusals);
+    }
+
+    #[Test]
+    public function aProcessEndedByASignalIsNotACompletedRun(): void
+    {
+        $result = new BoundedExecutor()->execute(['/bin/sh', '-c', 'echo partial; kill -9 $$'], __DIR__, [], new ExecutionBudget(5000, 1024));
+        $this->assertSame(ExecutionOutcome::IoError, $result->outcome);
+        $this->assertNull($result->exitCode);
+        $this->assertSame('', $result->stdout);
+    }
+
+    #[Test]
+    public function aCancelledRunStartsNoProcess(): void
+    {
+        $marker = sys_get_temp_dir() . '/kcode-cancelled-' . bin2hex(random_bytes(8));
+        $result = new BoundedExecutor(static fn (): bool => true)->execute([PHP_BINARY, '-n', '-r', 'touch($argv[1]);', '--', $marker], __DIR__, [], new ExecutionBudget(5000, 1024));
+        $this->assertSame(ExecutionOutcome::Cancelled, $result->outcome);
+        $this->assertFileDoesNotExist($marker);
+    }
+
     /** @param array<string, string> $environment */
     private function runCode(string $code, int $timeoutMs = 5000, int $outputBytes = 1024, array $environment = []): BoundedResult
     {
-        return new BoundedExecutor()->execute([PHP_BINARY, '-n', '-r', $code], __DIR__, $environment, $timeoutMs, $outputBytes);
+        return new BoundedExecutor()->execute([PHP_BINARY, '-n', '-r', $code], __DIR__, $environment, new ExecutionBudget($timeoutMs, $outputBytes));
     }
 }
