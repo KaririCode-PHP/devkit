@@ -12,11 +12,11 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-001](adr/ADR-001-phar-distribution.md) | PHAR-Based Distribution Strategy | Accepted, superseded in part |
 | [ADR-002](adr/ADR-002-zero-dependencies.md) | Zero External Dependencies in Core | Accepted |
 | [ADR-003](adr/ADR-003-config-generation.md) | Configuration Generation Over Manual Configuration | Accepted, amended |
-| [ADR-004](adr/ADR-004-binary-resolution.md) | Three-Tier Binary Resolution Strategy | Accepted, amended in 1.1.2, 1.2.0 and by ADR-023 |
+| [ADR-004](adr/ADR-004-binary-resolution.md) | Three-Tier Binary Resolution Strategy | Accepted, amended in 1.1.2, 1.2.0 and 1.5.0 |
 | [ADR-005](adr/ADR-005-kariricode-directory.md) | Centralized `.kcode/` Directory Convention | Accepted, amended in 1.2.0 |
 | [ADR-006](adr/ADR-006-immutable-value-objects.md) | Immutable Value Objects for Tool Results | Accepted |
 | [ADR-007](adr/ADR-007-container-runtime.md) | Container Runtime Generated into `.kcode/docker/` | Accepted |
-| [ADR-008](adr/ADR-008-on-demand-provisioning.md) | On-Demand Toolchain Provisioning for a Global `kcode` | Accepted, amended on `main` |
+| [ADR-008](adr/ADR-008-on-demand-provisioning.md) | On-Demand Toolchain Provisioning for a Global `kcode` | Accepted, amended in 1.4.0 |
 | [ADR-009](adr/ADR-009-root-config-precedence.md) | Root-Level Tool Configs Take Precedence | Accepted, amended in 1.2.1 |
 | [ADR-010](adr/ADR-010-consumer-independence.md) | Framework-independent adoption and quality profiles | Accepted |
 | [ADR-011](adr/ADR-011-security-architecture.md) | Evidence-driven security architecture | Accepted |
@@ -37,9 +37,9 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 
 | Spec | Title | Status |
 |---|---|---|
-| [SPEC-001](spec/SPEC-001-project-detection.md) | Project Detection and Configuration Merging | Normative, version 1.4.0 |
-| [SPEC-002](spec/SPEC-002-cli-interface.md) | CLI Command Interface and Execution Pipeline | Normative, version 1.4.0 |
-| [SPEC-003](spec/SPEC-003-tool-runner.md) | Tool Runner Abstraction and Process Execution | Normative, version 1.4.0 |
+| [SPEC-001](spec/SPEC-001-project-detection.md) | Project Detection and Configuration Merging | Normative, version 1.5.0 |
+| [SPEC-002](spec/SPEC-002-cli-interface.md) | CLI Command Interface and Execution Pipeline | Normative, version 1.5.0 |
+| [SPEC-003](spec/SPEC-003-tool-runner.md) | Tool Runner Abstraction and Process Execution | Normative, version 1.5.0 |
 | [SPEC-004](spec/SPEC-004-documentation-inventory.md) | Documentation source inventory | Normative |
 | [SPEC-005](spec/SPEC-005-security-foundation.md) | Security foundation | Normative |
 | [SPEC-006](spec/SPEC-006-bounded-provider-execution.md) | Bounded provider execution | Normative |

@@ -2,7 +2,7 @@
 
 [Handbook](README.md) · [Building](BUILDING.md) · [Changelog](../CHANGELOG.md)
 
-The latest release is 1.4.0 (2026-12-09). It adds the unified assurance run, the security commands and the documentation commands; shared quality checks, evidence analysis and the experimental measured mutation profiles exist since 1.3.0. The changelog lists what each release holds. Existing version tags are immutable.
+The latest release is 1.5.0 (2026-12-10). It adds the JSON output of the commands, the Agent Skill and the MCP server for AI agents, and Devkit runs its own gates in CI. The unified assurance run, the security commands and the documentation commands exist since 1.4.0; shared quality checks, evidence analysis and the experimental measured mutation profiles since 1.3.0. The changelog lists what each release holds. Existing version tags are immutable.
 
 ## Consumer verification
 

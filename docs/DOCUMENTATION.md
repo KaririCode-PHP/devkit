@@ -363,7 +363,7 @@ versions, ordered manifest and digests, inventory/source identities,
 declaration and architectural reference rows, gate status, and declared
 revision/release consistency. It does not validate every nested semantic
 field. A document that is not JSON, or that holds a number beyond the range
-of a float (unreleased), is refused with the issue `Invalid JSON.`.
+of a float (since 1.5.0), is refused with the issue `Invalid JSON.`.
 Publication admission additionally requires passing recorded gates,
 provenance and a matching recorded release identity. The portal must acquire
 artifacts from trusted producers and independently enforce its authorization

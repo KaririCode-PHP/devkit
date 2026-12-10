@@ -1,6 +1,6 @@
 # SPEC-003: Tool Runner Abstraction and Process Execution
 
-**Version:** 1.4.0
+**Version:** 1.5.0
 **Status:** Normative
 **Date:** 2025-02-28 (revised 2026-12-10)
 **Author:** Walmir Silva
@@ -112,7 +112,7 @@ Composer is typically global. On the host the runner overrides `binary()` to che
 global Composer before vendor ([ADR-023](../adr/ADR-023-path-search-without-a-shell.md)):
 
 ```text
-1. COMPOSER_BINARY, when it names an executable (unreleased)
+1. COMPOSER_BINARY, when it names an executable (since 1.5.0)
 2. Global PATH (ExecutableSearch::onPath('composer'))
 3. Vendor binary (parent::binary())
 ```
@@ -191,7 +191,7 @@ Tier 1 is checked in both source and PHAR execution. The PHAR contains no QA bin
 
 ### 5.6 Security
 
-- No shell is started to find a binary: `ExecutableSearch` reads `PATH` itself and skips an empty or relative entry, which would name a directory of the project (unreleased; before, `command -v` ran through `shell_exec()`).
+- No shell is started to find a binary: `ExecutableSearch` reads `PATH` itself and skips an empty or relative entry, which would name a directory of the project (since 1.5.0; before, `command -v` ran through `shell_exec()`).
 - `proc_open()` accepts command as an array (no shell interpolation).
 
 ## 6. `ToolResult`

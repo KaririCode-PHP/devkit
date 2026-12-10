@@ -1,9 +1,9 @@
 # AI agents
 
-[Handbook](README.md) · [CLI](CLI.md#json-output-unreleased) · [ADR-020](adr/ADR-020-agent-integration.md)
+[Handbook](README.md) · [CLI](CLI.md#json-output) · [ADR-020](adr/ADR-020-agent-integration.md)
 
-An AI agent can use `kcode` in three ways, and each one works without the others. All of them are
-unreleased: they exist only on the `main` branch.
+An AI agent can use `kcode` in three ways, and each one works without the others. All of them exist
+since 1.5.0.
 
 | Way | For | What it gives the agent |
 |---|---|---|
@@ -17,7 +17,7 @@ trusts.
 ## JSON output
 
 `kcode --help --json` lists the commands of the installed version, and `quality`, `test`, `analyse`,
-`cs:fix` and `rector` print a JSON report with `--json`. The [CLI reference](CLI.md#json-output-unreleased)
+`cs:fix` and `rector` print a JSON report with `--json`. The [CLI reference](CLI.md#json-output)
 describes both documents.
 
 ## Agent Skill

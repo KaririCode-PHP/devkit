@@ -10,7 +10,7 @@ This specification defines how KaririCode Devkit admits the owner documents of a
 
 ## 2. Scope
 
-Covers `TrustedPolicyLoader`, `SecurityProviderAdapter`, `SecurityOrchestrator`, `ScannedSource` and `ExecutionPlan` in `src/Security/`. They exist since 1.4.0, except `ScannedSource` and `ExecutionPlan` (unreleased): in 1.4.0 `run()` took their values as separate arguments.
+Covers `TrustedPolicyLoader`, `SecurityProviderAdapter`, `SecurityOrchestrator`, `ScannedSource` and `ExecutionPlan` in `src/Security/`. They exist since 1.4.0, except `ScannedSource` and `ExecutionPlan` (since 1.5.0): in 1.4.0 `run()` took their values as separate arguments.
 
 This is an API for a trusted Linux host. It is not a command and not a sandbox. The commands that call the orchestrator are `kcode security:sca`, `security:scan`, `security:image` and `security:dast`; the guides under References describe them.
 

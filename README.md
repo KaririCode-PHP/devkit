@@ -127,8 +127,8 @@ Download the release PHAR and its checksum, and install the PHAR only when the
 checksum matches (Linux and WSL2):
 
 ```bash
-curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.4.0/kcode.phar
-curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.4.0/kcode.phar.sha256
+curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.5.0/kcode.phar
+curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.5.0/kcode.phar.sha256
 sha256sum -c kcode.phar.sha256 && sudo install -m 0755 kcode.phar /usr/local/bin/kcode
 kcode --version
 ```
@@ -136,7 +136,7 @@ kcode --version
 Or install it with Composer, and add Composer's global bin directory to `PATH`:
 
 ```bash
-composer global require kariricode/devkit:1.4.0
+composer global require kariricode/devkit:1.5.0
 ```
 
 [Releases](docs/RELEASES.md) describes the verification in detail and how to
@@ -199,9 +199,9 @@ gives a tool config committed at the project root precedence. See
 | Release admission | `kcode security:release --help` |
 | Preview a migration | `kcode migrate --dry-run` |
 | Remove generated reports | `kcode clean` |
-| Commands and results as JSON, for tools and agents (unreleased) | `kcode --help --json`, `kcode quality --json` |
-| Agent Skill for AI agents (unreleased) | `kcode agent:skill` |
-| MCP server for AI agents (unreleased) | `kcode mcp` |
+| Commands and results as JSON, for tools and agents | `kcode --help --json`, `kcode quality --json` |
+| Agent Skill for AI agents | `kcode agent:skill` |
+| MCP server for AI agents | `kcode mcp` |
 
 `kcode quality` runs the style check, PHPStan, Psalm and PHPUnit, and nothing
 else. Mutation testing, complexity budgets, secret scanning and the SBOM are
