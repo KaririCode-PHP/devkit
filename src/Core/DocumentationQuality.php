@@ -40,14 +40,6 @@ final readonly class DocumentationQuality
         }
 
         $percentage = 0 === $candidates ? null : 100.0 * (float) $documented / (float) $candidates;
-        $issues = [];
-        if (null !== $minimum && $minimum > 0) {
-            if (0 === $candidates) {
-                $issues[] = 'No API candidates: coverage threshold cannot be established.';
-            } elseif (100 * $documented < $minimum * $candidates) {
-                $issues[] = 'PHPDoc presence is below the requested minimum.';
-            }
-        }
 
         return [
             'schemaVersion' => '1.0',
@@ -57,8 +49,26 @@ final readonly class DocumentationQuality
             'percentage' => null === $percentage ? null : round($percentage, 2),
             'minimum' => $minimum,
             'missing' => $missing,
-            'issues' => $issues,
+            'issues' => $this->minimumIssues($candidates, $documented, $minimum),
         ];
+    }
+
+    /**
+     * The issue of a positive minimum that the documented candidates miss, or that has no
+     * candidate to measure.
+     *
+     * @return list<string>
+     */
+    private function minimumIssues(int $candidates, int $documented, ?int $minimum): array
+    {
+        if (null === $minimum || $minimum <= 0) {
+            return [];
+        }
+        if (0 === $candidates) {
+            return ['No API candidates: coverage threshold cannot be established.'];
+        }
+
+        return 100 * $documented < $minimum * $candidates ? ['PHPDoc presence is below the requested minimum.'] : [];
     }
 
     /** @return array{schemaVersion: string, parsed: int, invalid: int, fragments: int, requireComplete: bool, examples: list<Example>, issues: list<string>} */
