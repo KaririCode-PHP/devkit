@@ -245,24 +245,77 @@ final class DependencyReviewTest extends TestCase
     }
 
     #[Test]
+    public function matchesEachAuditWithTheFirstPackageOfANameInTheInventoryOnce(): void
+    {
+        $evidence = self::evidence(['composer-audit' => [
+            $this->finding('composer-audit', 'vendor/uri', 'PKSA-aaaa-bbbb-cccc', 'high'),
+            $this->finding('composer-audit', 'Vendor/URI', 'PKSA-dddd-eeee-ffff', 'low', 'CVE-2024-0002'),
+        ]]);
+        $digest = hash('sha256', $evidence);
+        $revision = self::REVISION;
+        $sbom = self::SBOM;
+
+        // Both scopes of the first package come from the project lock, which is audited once for that name.
+        $review = DependencyReview::create($this->inventory([
+            self::component('vendor/uri', '2.0.0', ['runtime', 'development'], ['MIT', 'MIT'], ['Custom'], ['zeta/x']),
+            self::component('vendor/uri', '1.4.2', ['runtime'], ['Apache-2.0'], [], ['alpha/y']),
+            self::component('vendor/http', '1.0.0', ['development'], ['Apache-2.0', 'MIT']),
+        ], []), self::SBOM, $evidence);
+
+        $this->assertSame(0, $review->unmatched);
+        $this->assertSame(
+            [[], [], ['PKSA-dddd-eeee-ffff', 'PKSA-aaaa-bbbb-cccc']],
+            array_map(static fn (array $package): array => array_column($package['findings'], 'rule'), $review->packages),
+        );
+        $this->assertSame(<<<TEXT
+            Dependency and license review of acme/shop 1.0.0
+            Inventory: 3 package(s), toolchain inventoried; SBOM SHA-256 {$sbom}.
+            Findings: evidence of revision {$revision} (clean), SHA-256 {$digest}.
+
+              SCOPE        PACKAGES SPDX LICENSE OTHER LICENSE NO LICENSE WITH FINDINGS  DEPENDENCY AUDIT
+              runtime             2            1             1          0             1  complete
+              development         2            1             1          0             1  complete
+              toolchain           0            0             0          0             -  not assessed
+
+            Declared SPDX licenses: Apache-2.0 2, MIT 2
+
+            License not identified: 1 package(s)
+              runtime+development      vendor/uri 2.0.0: declares "Custom", not an SPDX identifier
+
+            Packages with findings: 1
+              runtime+development      vendor/uri 2.0.0: PKSA-dddd-eeee-ffff (low, CVE-2024-0002); PKSA-aaaa-bbbb-cccc (high)
+
+            Unresolved requirements: 2
+              vendor/uri 2.0.0 requires zeta/x, which no locked package satisfies
+              vendor/uri 1.4.2 requires alpha/y, which no locked package satisfies
+
+            This review repeats declared metadata. It is not a statement of license compliance: 1 package(s) have no identified license.
+
+            TEXT, $review->summary());
+    }
+
+    #[Test]
     #[DataProvider('unreadableEvidence')]
-    public function refusesEvidenceItCannotRead(string $evidence): void
+    public function refusesEvidenceItCannotRead(string $evidence, string $message): void
     {
         $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
 
         DependencyReview::create($this->inventory(), self::SBOM, $evidence);
     }
 
-    /** @return iterable<string, array{string}> */
+    /** @return iterable<string, array{string, string}> */
     public static function unreadableEvidence(): iterable
     {
         $valid = json_decode(self::evidence(['composer-audit' => []]), true, 16, JSON_THROW_ON_ERROR);
         \assert(\is_array($valid));
 
-        yield 'not JSON' => ['{'];
-        yield 'no context' => [json_encode(array_diff_key($valid, ['context' => true]), JSON_THROW_ON_ERROR)];
-        yield 'no reports' => [json_encode(array_diff_key($valid, ['reports' => true]), JSON_THROW_ON_ERROR)];
-        yield 'an SBOM' => ['{"bomFormat":"CycloneDX","specVersion":"1.5","components":[]}'];
+        yield 'not JSON' => ['{', 'Invalid evidence context.'];
+        yield 'no context' => [json_encode(array_diff_key($valid, ['context' => true]), JSON_THROW_ON_ERROR), 'Invalid evidence context.'];
+        yield 'no reports' => [json_encode(array_diff_key($valid, ['reports' => true]), JSON_THROW_ON_ERROR), 'Invalid evidence reports.'];
+        // The context is read before the reports.
+        yield 'no context and no reports' => [json_encode(array_diff_key($valid, ['context' => true, 'reports' => true]), JSON_THROW_ON_ERROR), 'Invalid evidence context.'];
+        yield 'an SBOM' => ['{"bomFormat":"CycloneDX","specVersion":"1.5","components":[]}', 'Invalid evidence context.'];
     }
 
     /**
