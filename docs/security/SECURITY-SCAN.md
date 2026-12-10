@@ -213,7 +213,9 @@ not archives, not what a symbolic link points to. Gitleaks itself leaves out som
 
 A finding is a rule id (`github-pat`, `aws-access-token`, `private-key`, `generic-api-key`, …) with
 file and line. Gitleaks grades no severity, so every finding has severity `unknown` and blocks. The
-secret is redacted by Gitleaks itself, and a report with an unredacted secret is rejected whole.
+secret is redacted by Gitleaks itself, and a report with an unredacted secret is rejected whole. So
+is a report with a finding whose `SymlinkFile` is not empty, as Gitleaks writes it for a file it
+reached through a link, or is missing or null (unreleased).
 
 - A `gitleaks:allow` comment does not hide a finding.
 - A project with a `.gitleaksignore` in its root is refused: Gitleaks always applies that file.
@@ -243,8 +245,8 @@ Rule ids are stable: a finding keeps its identity across releases unless the cod
 
 The provider refuses the same source directories as Psalm, and also a file list whose names add up to
 more than 1,000,000 bytes. The scan is an `error` when Semgrep reports a version other than the pinned
-one, any error (including a file it could not parse), a skipped rule, or a scanned-file list that
-misses a source file.
+one, any error (including a file it could not parse), a skipped rule, a `skipped_rules` that is null
+or no list (unreleased), or a scanned-file list that misses a source file.
 
 ### Semgrep configuration rules (`semgrep-config`)
 

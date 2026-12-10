@@ -169,6 +169,9 @@ final class TrivyImageAdapterTest extends TestCase
         $supported = $this->adapter();
         $this->assertSame([], $supported->normalize($this->completed($this->report([$this->inventory('os-pkgs', 'alpine')], ['Family' => 'alpine', 'Name' => '3.22.1', 'EOSL' => false]), 0)));
         $this->assertFalse($supported->inspected()['end_of_life'] ?? null);
+        // Trivy leaves EOSL out while the release receives fixes.
+        $this->assertSame([], $supported->normalize($this->completed($this->report([$this->inventory('os-pkgs', 'alpine')], ['Family' => 'alpine', 'Name' => '3.22.1']), 0)));
+        $this->assertFalse($supported->inspected()['end_of_life'] ?? null);
     }
 
     /**
@@ -304,19 +307,46 @@ final class TrivyImageAdapterTest extends TestCase
         yield 'operating system that is no pair of names' => [self::baseReport([self::baseInventory('os-pkgs', 'alpine')], ['Family' => ['alpine'], 'Name' => '3.10.2']), 0, $os];
         yield 'operating system with an empty name' => [self::baseReport([self::baseInventory('os-pkgs', 'alpine')], ['Family' => 'alpine', 'Name' => '']), 0, $os];
         yield 'operating system without a release, with a findings status' => [self::baseReport([self::baseInventory('os-pkgs', 'alpine')], ['Family' => 'alpine']), 3, $unchecked];
+        // A record of another shape could hide a release at its end of service life, so it is refused.
+        $record = static function (mixed $os) use ($base): array {
+            $base['Metadata']['OS'] = $os;
+
+            return $base;
+        };
+        yield 'operating system that is text' => [$record('alpine 3.10.2'), 0, $os];
+        yield 'operating system that is a list' => [$record(['alpine', '3.10.2']), 0, $os];
+        yield 'operating system that is null' => [$record(null), 0, $os];
+        yield 'end of service life as a number' => [$record(['Family' => 'alpine', 'Name' => '3.10.2', 'EOSL' => 1]), 0, $os];
+        yield 'end of service life as text' => [$record(['Family' => 'alpine', 'Name' => '3.10.2', 'EOSL' => 'true']), 0, $os];
+        yield 'end of service life that is null' => [$record(['Family' => 'alpine', 'Name' => '3.10.2', 'EOSL' => null]), 0, $os];
     }
 
     #[Test]
-    public function leavesTheEndOfLifeUncheckedForAnOperatingSystemThatIsNoObject(): void
+    public function forgetsWhatAnEarlierReportLeftWhenItNormalizesAgain(): void
     {
         $adapter = $this->adapter();
-        $report = $this->report([$this->inventory('os-pkgs', 'alpine')]);
-        $report['Metadata']['OS'] = 'alpine 3.10.2';
+        $adapter->normalize($this->completed($this->report([$this->inventory('os-pkgs', 'alpine')]), 0));
+        $this->assertNotNull($adapter->inspected());
 
-        $this->assertSame([], $adapter->normalize($this->completed($report, 0)));
-        $this->assertSame(['id' => self::IMAGE_ID, 'os' => null, 'end_of_life' => false, 'inventories' => ['alpine (os-pkgs)']], $adapter->inspected());
-        $this->assertSame([], $adapter->normalize($this->completed($this->report([$this->inventory('os-pkgs', 'alpine')], ['Family' => 'alpine', 'Name' => '3.10.2', 'EOSL' => 1]), 0)));
-        $this->assertSame(['id' => self::IMAGE_ID, 'os' => 'alpine 3.10.2', 'end_of_life' => false, 'inventories' => ['alpine (os-pkgs)']], $adapter->inspected());
+        // A run that left no report says nothing of the image: the earlier inspection is not its own.
+        $this->assertRefusedRun($adapter);
+        $this->assertNull($adapter->inspected());
+
+        // Nor is an earlier report that was too large to read.
+        $this->completed($this->report([$this->inventory('os-pkgs', 'alpine')]), 0);
+        $handle = fopen($this->output, 'r+');
+        $this->assertIsResource($handle);
+        ftruncate($handle, 67_108_864 + 1);
+        fclose($handle);
+
+        try {
+            $adapter->normalize(new BoundedResult(ExecutionOutcome::Completed, 0, '', ''));
+            $this->fail('The report was read.');
+        } catch (InvalidArgumentException) {
+            $this->assertTrue($adapter->tooLarge());
+        }
+        $this->assertRefusedRun($adapter);
+        $this->assertFalse($adapter->tooLarge());
     }
 
     #[Test]
@@ -494,6 +524,16 @@ final class TrivyImageAdapterTest extends TestCase
             $this->fail('The report was admitted.');
         } catch (InvalidArgumentException $exception) {
             $this->assertSame([$message, $tooLarge], [$exception->getMessage(), $adapter->tooLarge()]);
+        }
+    }
+
+    private function assertRefusedRun(TrivyImageAdapter $adapter): void
+    {
+        try {
+            $adapter->normalize(new BoundedResult(ExecutionOutcome::Timeout, null, '', ''));
+            $this->fail('A run that timed out was admitted.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertSame('Trivy did not produce an admissible result.', $exception->getMessage());
         }
     }
 

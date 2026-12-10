@@ -37,6 +37,20 @@ final class DependencyInventoryTest extends TestCase
     }
 
     #[Test]
+    public function readsOneNameAtAVersionInEachLock(): void
+    {
+        $inventory = DependencyInventory::fromCycloneDx(self::sbom([
+            self::component('vendor', 'library', '1.0.0', ['runtime', 'development'], []),
+            self::component('Vendor', 'Library', '2.0.0', ['toolchain'], []),
+        ]));
+
+        $this->assertSame([
+            ['name' => 'vendor/library', 'version' => '1.0.0', 'scopes' => ['runtime', 'development'], 'licenses' => [], 'unidentified' => [], 'unresolved' => []],
+            ['name' => 'Vendor/Library', 'version' => '2.0.0', 'scopes' => ['toolchain'], 'licenses' => [], 'unidentified' => [], 'unresolved' => []],
+        ], $inventory->packages);
+    }
+
+    #[Test]
     public function readsEveryToolchainStateAndAnEmptyInventory(): void
     {
         foreach (DependencyInventory::TOOLCHAIN as $state) {
@@ -191,6 +205,11 @@ final class DependencyInventoryTest extends TestCase
         yield 'component version over the limit' => [self::sbom([$with(['version' => str_repeat('1', 129)])]), $identity];
         yield 'component with an unknown scope and licenses that are not a list' => [self::sbom([[...$labelled([['name' => 'kariricode:devkit:scope', 'value' => 'production']]), 'licenses' => 'MIT']]), $scoped];
         yield 'component listed twice with licenses that are not a list' => [self::sbom([$valid, $with(['licenses' => 'MIT'])]), $scoped];
+        // A lock resolves one version of a package, so the findings of its audit name one of them.
+        $twice = 'An SBOM lists one package at two versions in one lock.';
+        yield 'one name at two versions in the runtime scope' => [self::sbom([$valid, $with(['version' => '2.0.0'])]), $twice];
+        yield 'one name at two versions in the two scopes of the project lock' => [self::sbom([$valid, self::component('vendor', 'library', '2.0.0', ['development'], [])]), $twice];
+        yield 'one name at two versions in the toolchain lock, in another case' => [self::sbom([self::component('vendor', 'library', '1.0.0', ['runtime', 'toolchain'], []), self::component('Vendor', 'Library', '2.0.0', ['toolchain'], [])]), $twice];
         yield 'properties that are not a list' => [self::sbom([$labelled(['scope' => 'runtime'])]), 'Invalid SBOM properties.'];
         yield 'properties that are not a list, of a component without a name' => [self::sbom([array_diff_key($labelled(['scope' => 'runtime']), ['name' => true])]), 'Invalid SBOM properties.'];
         yield 'more properties than are read' => [self::sbom([$labelled([...array_fill(0, 1_000, ['name' => 'other:property', 'value' => 'any']), $scope])]), 'Invalid SBOM properties.'];

@@ -146,6 +146,10 @@ Whether findings block is decided by `kcode security:scan` under the owner polic
 - The evidence names packages, not versions. Evidence of other locks is detected only when it holds a
   finding for a package the SBOM does not list in that scope. Produce the SBOM and the evidence from
   the same revision.
+- A lock resolves one version of a package. An SBOM that lists one name at two versions in the same
+  lock, the project lock of the runtime and development scopes or the toolchain lock, is refused here
+  and by `kcode security:release` (unreleased): the findings of its audit could not be told apart
+  between the two. One name at one version in each lock is read.
 - The development and runtime scopes share one lock and one audit; a package found in two scopes is
   counted in both.
 - There is no license policy, no compatibility analysis and no legal conclusion. Text that is not

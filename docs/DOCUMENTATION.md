@@ -362,7 +362,9 @@ Independent inspection verifies the envelope profile, supported section
 versions, ordered manifest and digests, inventory/source identities,
 declaration and architectural reference rows, gate status, and declared
 revision/release consistency. It does not validate every nested semantic
-field. Publication admission additionally requires passing recorded gates,
+field. A document that is not JSON, or that holds a number beyond the range
+of a float (unreleased), is refused with the issue `Invalid JSON.`.
+Publication admission additionally requires passing recorded gates,
 provenance and a matching recorded release identity. The portal must acquire
 artifacts from trusted producers and independently enforce its authorization
 and disclosure policies. Self-recomputed hashes do not prove authenticity.

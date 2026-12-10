@@ -210,6 +210,7 @@ final readonly class SecurityConfiguration
             return null;
         }
         $decoded = json_decode(substr($json, $start, $end - $start + 1), false, 16, JSON_THROW_ON_ERROR);
+        // The document was validated first, and a string token of valid JSON decodes to a string: this only narrows the type.
         if (! \is_string($decoded)) {
             throw new InvalidArgumentException('Invalid security configuration property.');
         }

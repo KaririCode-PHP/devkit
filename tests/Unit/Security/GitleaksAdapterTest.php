@@ -163,6 +163,8 @@ final class GitleaksAdapterTest extends TestCase
         yield 'secret missing' => [ExecutionOutcome::Completed, 3, [array_diff_key($leak, ['Secret' => true])], $found, $unsupported];
         yield 'leak behind a symbolic link' => [ExecutionOutcome::Completed, 3, [['SymlinkFile' => 'link'] + $leak], $found, $unsupported];
         yield 'symbolic link that is not text' => [ExecutionOutcome::Completed, 3, [['SymlinkFile' => 7] + $leak], $found, $unsupported];
+        yield 'symbolic link that is null' => [ExecutionOutcome::Completed, 3, [['SymlinkFile' => null] + $leak], $found, $unsupported];
+        yield 'symbolic link not stated' => [ExecutionOutcome::Completed, 3, [array_diff_key($leak, ['SymlinkFile' => true])], $found, $unsupported];
         yield 'rule missing' => [ExecutionOutcome::Completed, 3, [array_diff_key($leak, ['RuleID' => true])], $found, $unsupported];
         yield 'file that is not text' => [ExecutionOutcome::Completed, 3, [['File' => 7] + $leak], $found, $unsupported];
         yield 'file outside the project' => [ExecutionOutcome::Completed, 3, [['File' => '../outside.env'] + $leak], $found, 'Invalid source location.'];

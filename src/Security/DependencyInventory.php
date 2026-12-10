@@ -129,8 +129,29 @@ final readonly class DependencyInventory
             $packages[] = $package + ['scopes' => $scopes] + self::licenses($component['licenses'] ?? [])
                 + ['unresolved' => $properties['unresolvedRequirement'] ?? []];
         }
+        self::oneVersionPerLock($packages);
 
         return $packages;
+    }
+
+    /**
+     * A lock resolves one version of a package: runtime and development come from the project lock, toolchain from
+     * its own. An SBOM that lists one name at two versions in the same lock was not written from locks, and the
+     * findings of an audit, which name packages and not versions, could not be told apart between the two.
+     * @param list<array{name: string, version: string, scopes: list<string>, licenses: list<string>, unidentified: list<string>, unresolved: list<string>}> $packages
+     */
+    private static function oneVersionPerLock(array $packages): void
+    {
+        $locked = [];
+        foreach ($packages as $package) {
+            foreach (array_unique(array_map(static fn (string $scope): string => 'toolchain' === $scope ? 'toolchain' : 'project', $package['scopes'])) as $lock) {
+                $key = $lock . ' ' . strtolower($package['name']);
+                if (isset($locked[$key])) {
+                    throw new InvalidArgumentException('An SBOM lists one package at two versions in one lock.');
+                }
+                $locked[$key] = true;
+            }
+        }
     }
 
     /**

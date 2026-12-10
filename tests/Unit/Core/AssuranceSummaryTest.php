@@ -449,6 +449,7 @@ final class AssuranceSummaryTest extends TestCase
         $this->assertSame('evidence-inconsistent', $verify($failing, 'passed'));
         $this->assertSame('evidence-not-verified', $verify('{"passed": true}', 'passed'));
         $this->assertSame('evidence-not-verified', $verify('knowledge', 'passed'));
+        $this->assertSame('evidence-not-verified', $verify(str_replace('"role": "overview"', '"role": 1e999', $passing), 'passed'));
         // A changed section no longer matches the digests the export carries.
         $this->assertSame('evidence-not-verified', $verify(str_replace('"role": "overview"', '"role": "manual"', $passing), 'passed'));
         // An export that hides its failed gates is not the output of the command.
@@ -474,6 +475,24 @@ final class AssuranceSummaryTest extends TestCase
             ini_set('memory_limit', $configured);
         }
         $this->assertSame(['verified' => false, 'reason' => 'evidence-not-verified', 'decision' => null], $verification);
+    }
+
+    #[Test]
+    public function aKnowledgeExportReplacedAfterItsDigestWasCheckedIsRefused(): void
+    {
+        $recorded = $this->knowledge();
+        $digest = $this->summary($this->plan(['documentation' => true]), [$this->recorded('style'), $this->recorded('static-analysis'), $this->recorded('documentation', 'passed', [$this->file('knowledge.json', $recorded)])]);
+        file_put_contents($this->directory . '/project/README.md', "# Example\n\nA guide that changed after the run.\n");
+        $replacement = json_encode(new DocumentationKnowledgeExport()->build($this->directory . '/project', false), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+        $verify = fn (string $bytes): string => AssuranceSummary::verify(ReplacedFileStream::serve($this->directory, 'knowledge.json', $bytes), $digest, $this->context(), [null, null])['reason'];
+
+        try {
+            $this->assertSame('verified', $verify($recorded));
+            // Another sound export takes the place of the recorded one between the check of its digest and its inspection.
+            $this->assertSame('evidence-digest-mismatch', $verify($replacement));
+        } finally {
+            ReplacedFileStream::stop();
+        }
     }
 
     #[Test]

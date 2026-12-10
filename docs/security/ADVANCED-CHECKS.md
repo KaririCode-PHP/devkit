@@ -162,7 +162,10 @@ in two places of the image, is one finding.
 
 A distribution release that no longer receives security fixes is reported as the finding
 `os-end-of-service-life` on `os/<family>@<release>`, with severity `unknown`: the vulnerability list
-of such a release is no longer maintained, so the image is blocked whatever the policy.
+of such a release is no longer maintained, so the image is blocked whatever the policy. Trivy marks
+such a release with `"EOSL": true` in the record of the operating system, and leaves both out when it
+detects none. A record that is not an object, or an `EOSL` that is not `true` or `false`, is not read
+as a maintained release: the report is refused and the scan is incomplete (unreleased).
 
 ### Tool evaluation
 
@@ -248,7 +251,7 @@ trivy image --scanners=vuln --format=json --quiet --exit-code=3 --timeout=6m0s -
   `musl` 1.1.22-r2 and PHPMailer 5.2.17, an image whose only package is not a published one, and an
   image without any inventory. The fourth names a public image pinned by digest, the Docker official
   image `alpine:3.10.2`; nothing of it is stored in the repository.
-- PHPUnit: `ImageSelectionTest` (32 tests), `TrivyImageAdapterTest` (76 tests, with report shapes taken
+- PHPUnit: `ImageSelectionTest` (32 tests), `TrivyImageAdapterTest` (82 tests, with report shapes taken
   from real Trivy output) and `SecurityImageCommandTest` (57 tests, with a stand-in executable in place
   of Trivy).
 - `tests/security-image-real.php` runs 28 checks with a real Trivy through the source launcher or the

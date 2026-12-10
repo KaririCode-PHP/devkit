@@ -49,10 +49,14 @@ final class DocumentationKnowledgeIntegrityTest extends DocumentationProjectTest
     #[Test]
     public function refusesBytesThatAreNotJson(): void
     {
-        $this->assertSame(
-            ['package' => null, 'revision' => null, 'tag' => null, 'passed' => false, 'publicationEligible' => false, 'symbols' => [], 'references' => [], 'issues' => ['Invalid JSON.']],
-            new DocumentationKnowledgeIntegrity()->inspect('{'),
-        );
+        $invalid = ['package' => null, 'revision' => null, 'tag' => null, 'passed' => false, 'publicationEligible' => false, 'symbols' => [], 'references' => [], 'issues' => ['Invalid JSON.']];
+        $export = $this->export();
+        $export['sections']['inventory']['overflow'] = 'beyond the float range';
+
+        $this->assertSame($invalid, new DocumentationKnowledgeIntegrity()->inspect('{'));
+        // A number beyond the float range decodes to INF, which JSON cannot encode again.
+        $this->assertSame($invalid, new DocumentationKnowledgeIntegrity()->inspect(str_replace('"beyond the float range"', '1e999', $this->encode($export))));
+        $this->assertSame($invalid, new DocumentationKnowledgeIntegrity()->inspect(str_replace('"beyond the float range"', '-1e999', $this->encode($export))));
     }
 
     /**

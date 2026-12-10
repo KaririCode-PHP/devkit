@@ -103,6 +103,9 @@ final class TrivyImageAdapter implements ScanProvider
     #[\Override]
     public function normalize(BoundedResult $result): array
     {
+        // What an earlier report left belongs to that report, whatever this one turns out to be.
+        $this->inspected = null;
+        $this->tooLarge = false;
         if (ExecutionOutcome::Completed !== $result->outcome || ! \in_array($result->exitCode, [0, self::FOUND], true)) {
             throw new InvalidArgumentException('Trivy did not produce an admissible result.');
         }
@@ -113,7 +116,9 @@ final class TrivyImageAdapter implements ScanProvider
         if ([] === $inventories || (self::FOUND === $result->exitCode) !== ([] !== $findings)) {
             throw new InvalidArgumentException('Trivy checked no package inventory, or its exit status contradicts its report.');
         }
-        [$release, $ended] = $this->release($report->Metadata->OS ?? null);
+        /** @var stdClass $metadata report() admitted it as an object */
+        $metadata = $report->Metadata;
+        [$release, $ended] = $this->release($metadata);
         if (null !== $release && $ended) {
             // Trivy grades no severity here; unknown always blocks.
             $findings[] = $this->finding('os/' . str_replace(' ', '@', $release), self::END_OF_LIFE, new FindingClassification('unknown'));
@@ -330,21 +335,32 @@ final class TrivyImageAdapter implements ScanProvider
     }
 
     /**
-     * The distribution release Trivy detected, and whether it no longer receives security fixes.
+     * The distribution release Trivy detected, and whether it no longer receives security fixes. Trivy leaves the
+     * record out when it detects no distribution; a record that is there has to be the object Trivy writes.
      * @return array{?string, bool} Null and false when Trivy reports no distribution
      */
-    private function release(mixed $os): array
+    private function release(stdClass $metadata): array
     {
-        if (! $os instanceof stdClass) {
+        if (! property_exists($metadata, 'OS')) {
             return [null, false];
         }
+        // A record that is no object names no release, so it is refused below like one without names.
+        $os = $metadata->OS instanceof stdClass ? $metadata->OS : new stdClass();
         $family = $os->Family ?? null;
         $name = $os->Name ?? null;
         if (! \is_string($family) || '' === $family || ! \is_string($name) || '' === $name) {
             throw new InvalidArgumentException('Invalid Trivy operating system report.');
         }
 
-        return [$this->token($family) . ' ' . $this->token($name), true === ($os->EOSL ?? false)];
+        return [$this->token($family) . ' ' . $this->token($name), $this->ended($os)];
+    }
+
+    /** Whether the release no longer receives security fixes: Trivy leaves EOSL out while it does, and writes true. */
+    private function ended(stdClass $os): bool
+    {
+        $ended = property_exists($os, 'EOSL') ? $os->EOSL : false;
+
+        return \is_bool($ended) ? $ended : throw new InvalidArgumentException('Invalid Trivy operating system report.');
     }
 
     /**

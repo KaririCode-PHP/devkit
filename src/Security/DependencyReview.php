@@ -170,7 +170,8 @@ final readonly class DependencyReview
 
     /**
      * Each package of the inventory with its license state and the findings of the audit of each lock that holds
-     * it. An audit speaks once for a name: for the first package of that name the inventory lists in its lock.
+     * it. A lock holds one version of a name, which the inventory checks, and an audit speaks once for a package
+     * that is in both scopes of the project lock.
      * @param array<string, array<string, list<Finding>>> $found
      * @return array{list<Package>, array<string, array<string, true>>} The packages by name and version, and the names each audit was matched with
      */
