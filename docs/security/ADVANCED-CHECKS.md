@@ -162,7 +162,10 @@ in two places of the image, is one finding.
 
 A distribution release that no longer receives security fixes is reported as the finding
 `os-end-of-service-life` on `os/<family>@<release>`, with severity `unknown`: the vulnerability list
-of such a release is no longer maintained, so the image is blocked whatever the policy.
+of such a release is no longer maintained, so the image is blocked whatever the policy. Trivy marks
+such a release with `"EOSL": true` in the record of the operating system, and leaves both out when it
+detects none. A record that is not an object, or an `EOSL` that is not `true` or `false`, is not read
+as a maintained release: the report is refused and the scan is incomplete (unreleased).
 
 ### Tool evaluation
 
