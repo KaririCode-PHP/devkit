@@ -99,6 +99,7 @@ readiness: see [Evidence](EVIDENCE.md) and [Mutation testing](MUTATION.md).
 | Command | Behavior |
 |---|---|
 | `agent:skill` (unreleased) | Print the Agent Skill (`SKILL.md`) that teaches an AI agent to use `kcode`; it writes no file. See [AI agents](AI-AGENTS.md). |
+| `mcp` (unreleased) | Serve the safe commands to AI agents over the Model Context Protocol, on standard input and output, until the client closes standard input. See [AI agents](AI-AGENTS.md#mcp-server). |
 
 ### Security
 

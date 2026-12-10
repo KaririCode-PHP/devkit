@@ -1,6 +1,6 @@
 # ADR-020: Agent integration through the CLI, agent instructions and an MCP server
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-09
 
 ## Context
@@ -33,7 +33,8 @@ Devkit offers three layers, each usable without the others.
    Devkit never writes it into a project; the person or the agent saves it where their tool reads
    skills. The repository itself gives agents that change Devkit an `AGENTS.md`.
 3. **An MCP server.** `kcode mcp` serves MCP over stdio, its only transport, with no network listener.
-   It implements the 2026-07-28 revision and answers the 2025-11-25 handshake of older clients. Each
+   It implements the 2026-07-28 revision and answers the `initialize` handshake of older clients, up
+   to revision 2025-11-25. Each
    tool runs one existing `kcode` command as a child of the same launcher, as `kcode assure` does, and
    returns its exit code and bounded output. The tools are a curated subset: no command that changes
    the project, runs an arbitrary program or attacks an application is exposed, and every tool carries

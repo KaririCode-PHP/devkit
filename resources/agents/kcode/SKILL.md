@@ -45,6 +45,12 @@ the code of their tool.
   credential patterns, and `kcode complexity` checks the complexity budgets of `src/`.
 - `kcode docs:lint` checks the Markdown structure and local links of the documentation and prints JSON.
 
+## Through MCP
+
+When your client is connected to `kcode mcp`, the same checks are tools: `quality`, `test`, `analyse`,
+`cs_check`, `rector_preview`, `assure_plan`, `assure` and others. Each result carries `exit_code`,
+`passed`, `output` and, for the commands that print one, the JSON `report` described above.
+
 ## Ask the user first
 
 These commands change the project or its environment. Run them only when the user asks for it:

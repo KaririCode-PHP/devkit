@@ -28,7 +28,7 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-017](adr/ADR-017-fail-closed-security-policy.md) | Fail-closed security policy evaluation | Accepted |
 | [ADR-018](adr/ADR-018-security-evidence-integrity.md) | Canonical security evidence and independent verification | Accepted |
 | [ADR-019](adr/ADR-019-ci-security-hardening.md) | CI and release security hardening | Accepted |
-| [ADR-020](adr/ADR-020-agent-integration.md) | Agent integration through the CLI, agent instructions and an MCP server | Proposed |
+| [ADR-020](adr/ADR-020-agent-integration.md) | Agent integration through the CLI, agent instructions and an MCP server | Accepted |
 
 ## Specifications
 

@@ -29,6 +29,7 @@ flowchart TD
 | `src/Configuration` | Render the tool configs, the toolchain manifest and the Docker files |
 | `src/Runner` | Resolve a tool's executable, select its config and build its arguments |
 | `src/Security` | Bounded execution, pinned provider adapters, policy, findings, evidence and release admission |
+| `src/Mcp` (unreleased) | The MCP server of `kcode mcp`: the protocol, the stdio transport and the catalog of exposed tools |
 | `src/ValueObject` | Immutable settings and results |
 | `src/Exception` | The exceptions `kcode` raises |
 | `resources/quality` | The PHP scripts of `complexity`, `secret:scan`, `sbom` and `coverage:evidence` |

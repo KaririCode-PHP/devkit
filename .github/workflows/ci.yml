@@ -96,6 +96,7 @@ jobs:
           php build/kcode.phar --help
           php build/kcode.phar --help --json | php -r 'json_decode(stream_get_contents(STDIN), flags: JSON_THROW_ON_ERROR);'
           php build/kcode.phar agent:skill | grep -qx 'name: kcode'
+          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{}}' | php build/kcode.phar mcp | grep -q '"supportedVersions":\["2026-07-28"\]'
           php build/kcode.phar --no-docker security:sca --help
           php build/kcode.phar --no-docker security:scan --help
           php build/kcode.phar --no-docker security:image --help
