@@ -47,28 +47,9 @@ final readonly class SourceScope
         }
         $files = [];
         foreach ($this->directories as $directory) {
-            $path = $this->root . '/' . $directory;
-            // A name is also given to tools as an argument: it must not read as an option.
-            if (1 !== preg_match('~\A(?:[A-Za-z0-9._+@-]+/)*[A-Za-z0-9._+@-]+\z~', $directory) || str_starts_with($directory, '-')
-                || [] !== array_intersect(['.', '..'], explode('/', $directory))
-                || ! is_dir($path) || realpath($path) !== $path) {
-                return 'A declared source directory is missing, is a symbolic link or has an unsupported name.';
-            }
-
-            try {
-                /** @var iterable<SplFileInfo> $entries */
-                $entries = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS));
-                foreach ($entries as $entry) {
-                    if ($entry->isLink() || ! $entry->isFile() || 'php' !== $entry->getExtension()) {
-                        continue;
-                    }
-                    $files[substr($entry->getPathname(), \strlen($this->root) + 1)] = true;
-                    if (\count($files) > self::MAX_FILES) {
-                        return 'The declared source directories hold more than 20000 PHP files.';
-                    }
-                }
-            } catch (UnexpectedValueException) {
-                return 'A declared source directory cannot be read.';
+            $refusal = $this->add($directory, $files);
+            if (null !== $refusal) {
+                return $refusal;
             }
         }
         if ([] === $files) {
@@ -78,5 +59,45 @@ final readonly class SourceScope
         sort($files, SORT_STRING);
 
         return $files;
+    }
+
+    /**
+     * Adds the PHP files of one declared directory to those found so far.
+     * @param array<array-key, true> $files Found files, by path relative to the project root
+     * @return string|null The reason the scope is refused; null when the files were added
+     */
+    private function add(string $directory, array &$files): ?string
+    {
+        $path = $this->root . '/' . $directory;
+        if (! $this->usable($directory, $path)) {
+            return 'A declared source directory is missing, is a symbolic link or has an unsupported name.';
+        }
+
+        try {
+            /** @var iterable<SplFileInfo> $entries */
+            $entries = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS));
+            foreach ($entries as $entry) {
+                if ($entry->isLink() || ! $entry->isFile() || 'php' !== $entry->getExtension()) {
+                    continue;
+                }
+                $files[substr($entry->getPathname(), \strlen($this->root) + 1)] = true;
+                if (\count($files) > self::MAX_FILES) {
+                    return 'The declared source directories hold more than 20000 PHP files.';
+                }
+            }
+        } catch (UnexpectedValueException) {
+            return 'A declared source directory cannot be read.';
+        }
+
+        return null;
+    }
+
+    /** Whether the name is a relative path that does not read as an option, of a directory that is not a symbolic link. */
+    private function usable(string $directory, string $path): bool
+    {
+        // A name is also given to tools as an argument: it must not read as an option.
+        return 1 === preg_match('~\A(?:[A-Za-z0-9._+@-]+/)*[A-Za-z0-9._+@-]+\z~', $directory) && ! str_starts_with($directory, '-')
+            && [] === array_intersect(['.', '..'], explode('/', $directory))
+            && is_dir($path) && realpath($path) === $path;
     }
 }

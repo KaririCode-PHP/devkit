@@ -113,4 +113,19 @@ final class SourceScopeTest extends TestCase
         unlink($this->root . '/many/0.php');
         $this->assertCount(20_000, new SourceScope($this->root, ['many'])->files());
     }
+
+    #[Test]
+    public function countsAFileOnceAndTheFilesOfAllDirectoriesTogether(): void
+    {
+        $this->assertSame(['src/Domain/Alpha.php', 'src/Zeta.php'], new SourceScope($this->root, ['src', 'src/Domain'])->files());
+
+        foreach (['first', 'second'] as $directory) {
+            mkdir($this->root . '/' . $directory);
+            for ($index = 0; $index < 10_000; ++$index) {
+                touch($this->root . '/' . $directory . '/' . $index . '.php');
+            }
+        }
+        $this->assertCount(20_000, new SourceScope($this->root, ['first', 'second', 'first'])->files());
+        $this->assertSame('The declared source directories hold more than 20000 PHP files.', new SourceScope($this->root, ['first', 'lib', 'second'])->refusal());
+    }
 }
