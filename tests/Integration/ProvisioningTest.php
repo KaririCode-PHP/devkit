@@ -40,6 +40,23 @@ final class ProvisioningTest extends KcodeTestCase
     }
 
     #[Test]
+    public function initSaysWhatItChangedInGitIgnore(): void
+    {
+        file_put_contents($this->projectRoot . '/.gitignore', "vendor/\n.kcode/build/\n");
+
+        $first = $this->kcode(['init', '--skip-install']);
+
+        $this->assertSame(0, $first['exitCode'], $first['stdout'] . $first['stderr']);
+        $this->assertStringContainsString('.kcode/build/ replaced by .kcode/ in .gitignore', $first['stdout']);
+        $this->assertSame("vendor/\n.kcode/\n", file_get_contents($this->projectRoot . '/.gitignore'));
+
+        $second = $this->kcode(['init', '--skip-install']);
+
+        $this->assertSame(0, $second['exitCode'], $second['stdout'] . $second['stderr']);
+        $this->assertStringNotContainsString('.gitignore', $second['stdout']);
+    }
+
+    #[Test]
     public function provisionedToolchainIsReusedOnTheNextRun(): void
     {
         $this->kcode(['test']);

@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Fixed
 
 - `kcode rector` and `kcode format` run again with current Rector releases on the `kariricode` profile, the default of every `kariricode/*` package. Its default sets no longer name `SetList::EARLY_RETURN`, which Rector removed when it moved the early-return rules into `SetList::CODE_QUALITY`, and which stopped Rector with "Undefined constant" before it read a file. A project that lists the set under `rector_sets` in `devkit.php` removes it there.
+- `kcode init` replaces the `.kcode/build/` line that earlier releases wrote to `.gitignore` with `.kcode/`. It took any line that contained `.kcode/` for the entry, so it kept that line and left the toolchain beside the build directory, `.kcode/vendor/` included, visible to git. Only a line that names the directory itself now counts, and `init` reports what it changed in `.gitignore` instead of always saying that it added the entry.
 
 ---
 

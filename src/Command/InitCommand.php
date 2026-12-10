@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Command;
 use const DIRECTORY_SEPARATOR;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\GitIgnoreChange;
 use KaririCode\Devkit\Core\MigrationDetector;
 use Override;
 
@@ -56,11 +57,12 @@ final class InitCommand extends AbstractCommand
         $this->info("PHP: {$context->phpVersion}");
 
         // ── Phase 1: Generate config files into .kcode/ ─────────────────
+        $gitIgnore = $devkit->ignoreToolchainDirectory();
         $count = $devkit->init();
 
         $this->line();
         $this->info("Generated {$count} config file(s) in .kcode/");
-        $this->info('.kcode/ added to .gitignore (regenerate with kcode init)');
+        $this->reportGitIgnore($gitIgnore);
 
         // ── Phase 2: Install dev tools into .kcode/vendor/ ──────────────
         if (! $this->hasFlag($arguments, '--skip-install')) {
@@ -114,6 +116,21 @@ final class InitCommand extends AbstractCommand
         }
 
         return 0;
+    }
+
+    /** Say what changed in .gitignore, and nothing when a line already ignored .kcode/. */
+    private function reportGitIgnore(GitIgnoreChange $change): void
+    {
+        $message = match ($change) {
+            GitIgnoreChange::Created => 'Created .gitignore, which ignores .kcode/ (regenerate with kcode init)',
+            GitIgnoreChange::Appended => '.kcode/ added to .gitignore (regenerate with kcode init)',
+            GitIgnoreChange::Migrated => '.kcode/build/ replaced by .kcode/ in .gitignore (regenerate with kcode init)',
+            GitIgnoreChange::Unchanged => null,
+        };
+
+        if (null !== $message) {
+            $this->info($message);
+        }
     }
 
     private function scaffoldDevkitConfig(string $projectRoot): void
