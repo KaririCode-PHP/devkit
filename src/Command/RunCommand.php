@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\ProjectContext;
 use Override;
 
 /**
@@ -74,7 +75,21 @@ final class RunCommand extends AbstractCommand
             return 1;
         }
 
-        $context = $devkit->context();
+        $binary = $this->binary($devkit->context(), $name);
+
+        if (null !== $binary) {
+            return $devkit->executor()->passthru([$binary, ...$arguments], interactive: true);
+        }
+
+        $this->error("Binary \"{$name}\" not found in .kcode/vendor/bin/ or vendor/bin/.");
+        $this->line("  Add its package to devkit.php → 'tools' (e.g. 'infection/infection' => '^0.29').");
+
+        return 127;
+    }
+
+    /** The executable named $name in .kcode/vendor/bin/, or else in vendor/bin/. */
+    private function binary(ProjectContext $context, string $name): ?string
+    {
         $candidates = [
             $context->configPath('vendor/bin/' . $name),
             $context->rootPath('vendor/bin/' . $name),
@@ -82,13 +97,10 @@ final class RunCommand extends AbstractCommand
 
         foreach ($candidates as $binary) {
             if (is_file($binary) && is_executable($binary)) {
-                return $devkit->executor()->passthru([$binary, ...$arguments], interactive: true);
+                return $binary;
             }
         }
 
-        $this->error("Binary \"{$name}\" not found in .kcode/vendor/bin/ or vendor/bin/.");
-        $this->line("  Add its package to devkit.php → 'tools' (e.g. 'infection/infection' => '^0.29').");
-
-        return 127;
+        return null;
     }
 }
