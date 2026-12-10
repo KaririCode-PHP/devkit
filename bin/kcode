@@ -12,7 +12,7 @@ declare(strict_types=1);
 (static function (array $argv): void {
     // Admission must precede Composer autoload and project detection.
     require __DIR__ . '/../src/Core/StartupTrust.php';
-    $admission = \KaririCode\Devkit\Core\StartupTrust::intercept($argv, \getenv('KCODE_UNTRUSTED'));
+    $admission = \KaririCode\Devkit\Core\StartupTrust::intercept($argv, getenv('KCODE_UNTRUSTED'));
     if (null !== $admission) {
         exit($admission);
     }
@@ -28,7 +28,7 @@ declare(strict_types=1);
     $autoloader = null;
 
     foreach ($autoloaderPaths as $path) {
-        if (\is_file($path)) {
+        if (is_file($path)) {
             $autoloader = $path;
 
             break;
@@ -36,7 +36,7 @@ declare(strict_types=1);
     }
 
     if (null === $autoloader) {
-        \fwrite(\STDERR, "Could not find autoloader. Run 'composer install'." . \PHP_EOL);
+        fwrite(\STDERR, "Could not find autoloader. Run 'composer install'." . \PHP_EOL);
         exit(1);
     }
 
@@ -44,7 +44,7 @@ declare(strict_types=1);
 
     // ── Global options (--docker / --no-docker / KCODE_DOCKER) ───────
 
-    $options = \KaririCode\Devkit\Core\RuntimeOptions::parse($argv, \getenv());
+    $options = \KaririCode\Devkit\Core\RuntimeOptions::parse($argv, getenv());
 
     // ── Wire object graph ─────────────────────────────────────────
 
@@ -79,7 +79,7 @@ declare(strict_types=1);
         ? $devkit->container()
         : null;
 
-    $executor = new \KaririCode\Devkit\Core\ProcessExecutor($context->projectRoot ?? (string) \getcwd(), $container);
+    $executor = new \KaririCode\Devkit\Core\ProcessExecutor($context->projectRoot ?? (string) getcwd(), $container);
 
     if (null !== $context) {
         $devkit->useExecutor($executor);
@@ -118,7 +118,7 @@ declare(strict_types=1);
     $app->register(new \KaririCode\Devkit\Command\SecurityReleaseCommand());
     $app->register(new \KaririCode\Devkit\Command\QualityCommand());
     // The controls of a run are children of this launcher: the PHAR when it runs from one, this file otherwise.
-    $launcher = \extension_loaded('phar') && '' !== \Phar::running(false) ? \Phar::running(false) : __FILE__;
+    $launcher = extension_loaded('phar') && '' !== \Phar::running(false) ? \Phar::running(false) : __FILE__;
     $app->register(new \KaririCode\Devkit\Command\AssureCommand($launcher));
     $app->register(new \KaririCode\Devkit\Command\FormatCommand());
     $app->register(new \KaririCode\Devkit\Command\RunCommand());
