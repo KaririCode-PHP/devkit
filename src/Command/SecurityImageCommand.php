@@ -18,6 +18,7 @@ use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\SecurityReport;
+use KaririCode\Devkit\Security\TrivyFiles;
 use KaririCode\Devkit\Security\TrivyImageAdapter;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
 use KaririCode\Devkit\Security\Workspace;
@@ -129,7 +130,7 @@ final class SecurityImageCommand extends AbstractCommand
         }
 
         try {
-            $adapter = new TrivyImageAdapter($options['trivy-version'], $options['trivy-sha256'], $image, $options['trivy-cache'], $workspace . '/report.json');
+            $adapter = new TrivyImageAdapter($options['trivy-version'], $options['trivy-sha256'], $image, new TrivyFiles($options['trivy-cache'], $workspace . '/report.json'));
             $refusal = $adapter->refusal();
             if (null !== $refusal) {
                 $this->error($refusal);

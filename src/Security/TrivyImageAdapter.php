@@ -44,16 +44,11 @@ final class TrivyImageAdapter implements ScanProvider
 
     private bool $tooLarge = false;
 
-    /**
-     * @param string $cache Directory where Trivy keeps its vulnerability database between runs
-     * @param string $output File in the private directory of this run that Trivy writes its report to
-     */
     public function __construct(
         private readonly string $version,
         private readonly string $sha256,
         private readonly ImageSelection $image,
-        private readonly string $cache,
-        private readonly string $output,
+        private readonly TrivyFiles $files,
     ) {
         if (! self::supports($version)) {
             throw new InvalidArgumentException('Unsupported Trivy version.');
@@ -80,7 +75,8 @@ final class TrivyImageAdapter implements ScanProvider
     public function refusal(): ?string
     {
         clearstatcache(true);
-        $mode = realpath($this->cache) === $this->cache && is_dir($this->cache) ? @fileperms($this->cache) : false;
+        $cache = $this->files->cache;
+        $mode = realpath($cache) === $cache && is_dir($cache) ? @fileperms($cache) : false;
 
         return false === $mode || 0 !== ($mode & 0o022)
             ? 'The Trivy cache must be an existing directory given by its canonical path, writable by its owner only.'
@@ -98,7 +94,7 @@ final class TrivyImageAdapter implements ScanProvider
             'image', '--scanners=vuln', '--format=json', '--quiet', '--exit-code=' . self::FOUND,
             // Trivy's own limit stays above the one this run is given, so a slow scan ends as a timeout.
             '--timeout=6m0s', '--disable-telemetry', '--skip-version-check', '--list-all-pkgs=false',
-            '--cache-dir=' . $this->cache, '--output=' . $this->output,
+            '--cache-dir=' . $this->files->cache, '--output=' . $this->files->output,
             // A reference is read from its registry only: never from a Docker, containerd or Podman socket.
             ...($this->image->archive ? ['--input=' . $this->image->target] : ['--image-src=remote', $this->image->target]),
         ];
@@ -110,74 +106,19 @@ final class TrivyImageAdapter implements ScanProvider
         if (ExecutionOutcome::Completed !== $result->outcome || ! \in_array($result->exitCode, [0, self::FOUND], true)) {
             throw new InvalidArgumentException('Trivy did not produce an admissible result.');
         }
-        clearstatcache(true, $this->output);
-        $size = is_file($this->output) ? filesize($this->output) : false;
-        $this->tooLarge = false !== $size && ($size > self::REPORT_BYTES || ! DocumentFile::fits($size, self::MEMORY_FACTOR));
-        $bytes = false === $size || $this->tooLarge ? null : DocumentFile::read($this->output, self::REPORT_BYTES);
-        if (null === $bytes) {
-            throw new InvalidArgumentException('Trivy wrote no report, or one too large to read.');
-        }
-        $report = json_decode($bytes, false, 64, JSON_THROW_ON_ERROR);
-        unset($bytes);
-        $tool = $report instanceof stdClass ? ($report->Trivy ?? null) : null;
-        $metadata = $report instanceof stdClass ? ($report->Metadata ?? null) : null;
-        if (! $report instanceof stdClass || 2 !== ($report->SchemaVersion ?? null) || 'container_image' !== ($report->ArtifactType ?? null)
-            || ! $tool instanceof stdClass || $this->version !== ($tool->Version ?? null) || ! $metadata instanceof stdClass) {
-            throw new InvalidArgumentException('Unsupported Trivy report, or the executable is not the declared release.');
-        }
-        $id = $metadata->ImageID ?? null;
-        if (! \is_string($id) || 1 !== preg_match('/\Asha256:[0-9a-f]{64}\z/', $id) || ! $this->scanned($metadata->RepoDigests ?? null)) {
-            throw new InvalidArgumentException('Trivy does not report the selected image.');
-        }
-        $results = $report->Results ?? [];
-        if (! \is_array($results) || ! array_is_list($results)) {
-            throw new InvalidArgumentException('Invalid Trivy results.');
-        }
-        $findings = [];
-        $inventories = [];
-        foreach ($results as $entry) {
-            $class = $entry instanceof stdClass ? ($entry->Class ?? null) : null;
-            $type = $entry instanceof stdClass ? ($entry->Type ?? null) : null;
-            $vulnerabilities = $entry instanceof stdClass ? ($entry->Vulnerabilities ?? []) : null;
-            if (! \in_array($class, ['os-pkgs', 'lang-pkgs'], true) || ! \is_string($type) || '' === $type
-                || ! \is_array($vulnerabilities) || ! array_is_list($vulnerabilities)) {
-                throw new InvalidArgumentException('Unsupported Trivy result.');
-            }
-            $inventories[] = \sprintf('%s (%s)', $this->token($type), $class);
-            foreach ($vulnerabilities as $vulnerability) {
-                $findings[] = $this->vulnerability($type, $vulnerability);
-            }
-        }
+        $report = $this->report($this->read());
+        $id = $this->image($report);
+        [$findings, $inventories] = $this->results($report->Results ?? []);
         // An image without a package inventory Trivy can read was not checked at all: that is not a clean result.
         if ([] === $inventories || (self::FOUND === $result->exitCode) !== ([] !== $findings)) {
             throw new InvalidArgumentException('Trivy checked no package inventory, or its exit status contradicts its report.');
         }
-        $os = $metadata->OS ?? null;
-        $release = null;
-        $ended = false;
-        if ($os instanceof stdClass) {
-            $family = $os->Family ?? null;
-            $name = $os->Name ?? null;
-            if (! \is_string($family) || '' === $family || ! \is_string($name) || '' === $name) {
-                throw new InvalidArgumentException('Invalid Trivy operating system report.');
-            }
-            $release = $this->token($family) . ' ' . $this->token($name);
-            $ended = true === ($os->EOSL ?? false);
-        }
+        [$release, $ended] = $this->release($report->Metadata->OS ?? null);
         if (null !== $release && $ended) {
             // Trivy grades no severity here; unknown always blocks.
-            $findings[] = $this->finding('os/' . str_replace(' ', '@', $release), self::END_OF_LIFE, 'unknown', null, null, [null, null]);
+            $findings[] = $this->finding('os/' . str_replace(' ', '@', $release), self::END_OF_LIFE, new FindingClassification('unknown'));
         }
-        // The archive is measured before the scan: evidence for a file that changed meanwhile would name other bytes.
-        if (! $this->image->unchanged()) {
-            throw new InvalidArgumentException('The image archive changed during the scan.');
-        }
-        $normalized = FindingSet::normalize($findings);
-        if (\count($normalized) > ProviderScanReport::MAX_FINDINGS) {
-            $this->tooLarge = true;
-
-            throw new InvalidArgumentException('Trivy reported more vulnerabilities than one report holds.');
-        }
+        $normalized = $this->admitted($findings);
         sort($inventories, SORT_STRING);
         $this->inspected = ['id' => $id, 'os' => $release, 'end_of_life' => $ended, 'inventories' => array_values(array_unique($inventories))];
 
@@ -203,6 +144,50 @@ final class TrivyImageAdapter implements ScanProvider
         return $this->tooLarge;
     }
 
+    /** The report Trivy wrote to its file; a missing one, or one too large to read, is refused. */
+    private function read(): string
+    {
+        $output = $this->files->output;
+        clearstatcache(true, $output);
+        $size = is_file($output) ? filesize($output) : false;
+        $this->tooLarge = false !== $size && ($size > self::REPORT_BYTES || ! DocumentFile::fits($size, self::MEMORY_FACTOR));
+        $bytes = false === $size || $this->tooLarge ? null : DocumentFile::read($output, self::REPORT_BYTES);
+        if (null === $bytes) {
+            throw new InvalidArgumentException('Trivy wrote no report, or one too large to read.');
+        }
+
+        return $bytes;
+    }
+
+    /** The decoded report, once it is a container image report of the declared release. */
+    private function report(string $bytes): stdClass
+    {
+        $report = json_decode($bytes, false, 64, JSON_THROW_ON_ERROR);
+        if (! $report instanceof stdClass || 2 !== ($report->SchemaVersion ?? null) || 'container_image' !== ($report->ArtifactType ?? null)
+            || ! $this->declared($report->Trivy ?? null) || ! ($report->Metadata ?? null) instanceof stdClass) {
+            throw new InvalidArgumentException('Unsupported Trivy report, or the executable is not the declared release.');
+        }
+
+        return $report;
+    }
+
+    /** Whether the report names the declared release as the Trivy that wrote it. */
+    private function declared(mixed $tool): bool
+    {
+        return $tool instanceof stdClass && $this->version === ($tool->Version ?? null);
+    }
+
+    /** The ID of the image the report is for, once it is the selected image. */
+    private function image(stdClass $report): string
+    {
+        $id = $report->Metadata->ImageID ?? null;
+        if (! \is_string($id) || 1 !== preg_match('/\Asha256:[0-9a-f]{64}\z/', $id) || ! $this->scanned($report->Metadata->RepoDigests ?? null)) {
+            throw new InvalidArgumentException('Trivy does not report the selected image.');
+        }
+
+        return $id;
+    }
+
     /** A reference is scanned when Trivy names its digest; an archive has no registry digest to compare. */
     private function scanned(mixed $digests): bool
     {
@@ -216,34 +201,95 @@ final class TrivyImageAdapter implements ScanProvider
         return array_any($digests, fn ($digest): bool => \is_string($digest) && str_ends_with($digest, '@sha256:' . $this->image->sha256));
     }
 
-    private function vulnerability(string $type, mixed $vulnerability): SecurityFinding
+    /**
+     * The findings of every package inventory Trivy checked, and the name of each inventory.
+     * @return array{list<SecurityFinding>, list<string>}
+     */
+    private function results(mixed $results): array
     {
-        $id = $vulnerability instanceof stdClass ? ($vulnerability->VulnerabilityID ?? null) : null;
-        $package = $vulnerability instanceof stdClass ? ($vulnerability->PkgName ?? null) : null;
-        $installed = $vulnerability instanceof stdClass ? ($vulnerability->InstalledVersion ?? null) : null;
-        $severity = $vulnerability instanceof stdClass ? ($vulnerability->Severity ?? null) : null;
-        if (! $vulnerability instanceof stdClass || ! \is_string($id) || ! \is_string($package) || '' === $package
-            || ! \is_string($installed) || '' === $installed || ! \is_string($severity) || ! isset(self::SEVERITIES[$severity])) {
-            throw new InvalidArgumentException('Invalid Trivy vulnerability.');
+        if (! \is_array($results) || ! array_is_list($results)) {
+            throw new InvalidArgumentException('Invalid Trivy results.');
         }
-        $cwe = null;
-        $weaknesses = $vulnerability->CweIDs ?? [];
-        foreach (\is_array($weaknesses) ? $weaknesses : [] as $weakness) {
-            if (\is_string($weakness) && 1 === preg_match('/\ACWE-[1-9][0-9]{0,8}\z/', $weakness)) {
-                $cwe = $weakness;
-
-                break;
+        $findings = [];
+        $inventories = [];
+        foreach ($results as $entry) {
+            [$type, $inventory, $vulnerabilities] = $this->inventory($entry);
+            $inventories[] = $inventory;
+            foreach ($vulnerabilities as $vulnerability) {
+                $findings[] = $this->vulnerability($type, $vulnerability);
             }
         }
 
-        return $this->finding(
-            $this->token($type) . '/' . $this->token($package) . '@' . $this->token($installed),
-            $id,
-            self::SEVERITIES[$severity],
-            1 === preg_match('/\ACVE-[0-9]{4}-[0-9]{4,16}\z/', $id) ? $id : null,
-            $cwe,
-            $this->cvss($vulnerability),
+        return [$findings, $inventories];
+    }
+
+    /**
+     * The type of a package inventory Trivy checked, the name it is listed under, and the vulnerabilities found in it.
+     * @return array{string, string, list<mixed>}
+     */
+    private function inventory(mixed $entry): array
+    {
+        if (! $entry instanceof stdClass) {
+            throw new InvalidArgumentException('Unsupported Trivy result.');
+        }
+        $class = $entry->Class ?? null;
+        $type = $entry->Type ?? null;
+        $vulnerabilities = $entry->Vulnerabilities ?? [];
+        if (! \in_array($class, ['os-pkgs', 'lang-pkgs'], true) || ! \is_string($type) || '' === $type
+            || ! \is_array($vulnerabilities) || ! array_is_list($vulnerabilities)) {
+            throw new InvalidArgumentException('Unsupported Trivy result.');
+        }
+
+        return [$type, \sprintf('%s (%s)', $this->token($type), $class), $vulnerabilities];
+    }
+
+    private function vulnerability(string $type, mixed $vulnerability): SecurityFinding
+    {
+        $id = $vulnerability instanceof stdClass ? ($vulnerability->VulnerabilityID ?? null) : null;
+        $severity = $vulnerability instanceof stdClass ? ($vulnerability->Severity ?? null) : null;
+        if (! $vulnerability instanceof stdClass || ! \is_string($id) || ! \is_string($severity) || ! isset(self::SEVERITIES[$severity])) {
+            throw new InvalidArgumentException('Invalid Trivy vulnerability.');
+        }
+
+        return $this->finding($this->package($type, $vulnerability), $id, $this->classification($id, self::SEVERITIES[$severity], $vulnerability));
+    }
+
+    /** The package a vulnerability is reported for, as a subject: the inventory type, the package name and the installed version. */
+    private function package(string $type, stdClass $vulnerability): string
+    {
+        $name = $vulnerability->PkgName ?? null;
+        $installed = $vulnerability->InstalledVersion ?? null;
+        if (! \is_string($name) || '' === $name || ! \is_string($installed) || '' === $installed) {
+            throw new InvalidArgumentException('Invalid Trivy vulnerability.');
+        }
+
+        return $this->token($type) . '/' . $this->token($name) . '@' . $this->token($installed);
+    }
+
+    /** The severity of a vulnerability, its CVE, its first weakness and the CVSS of the source of the severity; Trivy grades no confidence. */
+    private function classification(string $id, string $severity, stdClass $vulnerability): FindingClassification
+    {
+        [$tenths, $vector] = $this->cvss($vulnerability);
+
+        return new FindingClassification(
+            $severity,
+            cve: 1 === preg_match('/\ACVE-[0-9]{4}-[0-9]{4,16}\z/', $id) ? $id : null,
+            cwe: $this->weakness($vulnerability->CweIDs ?? []),
+            cvssTenths: $tenths,
+            cvssVector: $vector,
         );
+    }
+
+    /** The first well-formed CWE identifier Trivy lists for a vulnerability. */
+    private function weakness(mixed $weaknesses): ?string
+    {
+        foreach (\is_array($weaknesses) ? $weaknesses : [] as $weakness) {
+            if (\is_string($weakness) && 1 === preg_match('/\ACWE-[1-9][0-9]{0,8}\z/', $weakness)) {
+                return $weakness;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -252,21 +298,74 @@ final class TrivyImageAdapter implements ScanProvider
      */
     private function cvss(stdClass $vulnerability): array
     {
-        $source = $vulnerability->SeveritySource ?? null;
-        $sources = $vulnerability->CVSS ?? null;
-        $entry = \is_string($source) && $sources instanceof stdClass ? (get_object_vars($sources)[$source] ?? null) : null;
+        $entry = $this->source($vulnerability);
         if (! $entry instanceof stdClass) {
             return [null, null];
         }
         foreach ([['V3Vector', 'V3Score'], ['V40Vector', 'V40Score']] as [$vectorField, $scoreField]) {
             $vector = $entry->{$vectorField} ?? null;
-            $score = $entry->{$scoreField} ?? null;
-            if (\is_string($vector) && 1 === preg_match(self::CVSS, $vector) && (\is_int($score) || \is_float($score)) && $score >= 0 && $score <= 10) {
-                return [(int) round((float) $score * 10.0), $vector];
+            $tenths = $this->tenths($entry->{$scoreField} ?? null);
+            if (\is_string($vector) && 1 === preg_match(self::CVSS, $vector) && null !== $tenths) {
+                return [$tenths, $vector];
             }
         }
 
         return [null, null];
+    }
+
+    /** The CVSS entry of the source Trivy took the severity from, when the vulnerability lists one. */
+    private function source(stdClass $vulnerability): ?stdClass
+    {
+        $source = $vulnerability->SeveritySource ?? null;
+        $sources = $vulnerability->CVSS ?? null;
+        $entry = \is_string($source) && $sources instanceof stdClass ? (get_object_vars($sources)[$source] ?? null) : null;
+
+        return $entry instanceof stdClass ? $entry : null;
+    }
+
+    /** A CVSS base score in tenths, when it is a number from 0 to 10. */
+    private function tenths(mixed $score): ?int
+    {
+        return (\is_int($score) || \is_float($score)) && $score >= 0 && $score <= 10 ? (int) round((float) $score * 10.0) : null;
+    }
+
+    /**
+     * The distribution release Trivy detected, and whether it no longer receives security fixes.
+     * @return array{?string, bool} Null and false when Trivy reports no distribution
+     */
+    private function release(mixed $os): array
+    {
+        if (! $os instanceof stdClass) {
+            return [null, false];
+        }
+        $family = $os->Family ?? null;
+        $name = $os->Name ?? null;
+        if (! \is_string($family) || '' === $family || ! \is_string($name) || '' === $name) {
+            throw new InvalidArgumentException('Invalid Trivy operating system report.');
+        }
+
+        return [$this->token($family) . ' ' . $this->token($name), true === ($os->EOSL ?? false)];
+    }
+
+    /**
+     * The findings, normalized, once the archive is still the one measured and they fit one report.
+     * @param list<SecurityFinding> $findings
+     * @return list<SecurityFinding>
+     */
+    private function admitted(array $findings): array
+    {
+        // The archive is measured before the scan: evidence for a file that changed meanwhile would name other bytes.
+        if (! $this->image->unchanged()) {
+            throw new InvalidArgumentException('The image archive changed during the scan.');
+        }
+        $normalized = FindingSet::normalize($findings);
+        if (\count($normalized) > ProviderScanReport::MAX_FINDINGS) {
+            $this->tooLarge = true;
+
+            throw new InvalidArgumentException('Trivy reported more vulnerabilities than one report holds.');
+        }
+
+        return $normalized;
     }
 
     /** A name Trivy reports, as part of a subject: a byte outside the subject alphabet becomes an underscore. */
@@ -275,15 +374,15 @@ final class TrivyImageAdapter implements ScanProvider
         return (string) preg_replace('~[^A-Za-z0-9._:/@+\~-]~', '_', $value);
     }
 
-    /** @param array{?int, ?string} $cvss */
-    private function finding(string $subject, string $rule, string $severity, ?string $cve, ?string $cwe, array $cvss): SecurityFinding
+    private function finding(string $subject, string $rule, FindingClassification $classification): SecurityFinding
     {
         return SecurityFinding::fromArray([
             'schema_version' => '1.0', 'provider' => self::ID, 'provider_version' => $this->version,
             'provider_sha256' => $this->sha256, 'category' => 'infrastructure', 'subject_kind' => 'package',
             'subject' => $subject, 'line' => null, 'rule' => $rule, 'occurrence' => $rule,
-            'severity' => $severity, 'confidence' => 'unknown', 'cve' => $cve, 'cwe' => $cwe,
-            'cvss_tenths' => $cvss[0], 'cvss_vector' => $cvss[1],
+            'severity' => $classification->severity, 'confidence' => $classification->confidence,
+            'cve' => $classification->cve, 'cwe' => $classification->cwe,
+            'cvss_tenths' => $classification->cvssTenths, 'cvss_vector' => $classification->cvssVector,
         ]);
     }
 }

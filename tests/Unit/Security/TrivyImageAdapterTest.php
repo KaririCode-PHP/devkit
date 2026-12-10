@@ -8,9 +8,11 @@ use InvalidArgumentException;
 use JsonException;
 use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ExecutionOutcome;
+use KaririCode\Devkit\Security\FindingClassification;
 use KaririCode\Devkit\Security\ImageSelection;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\TrivyFiles;
 use KaririCode\Devkit\Security\TrivyImageAdapter;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -20,6 +22,8 @@ use PHPUnit\Framework\TestCase;
 
 /** Report shapes are the ones real Trivy 0.71.1 and 0.77.0 wrote for `trivy image --format=json --list-all-pkgs=false`. */
 #[CoversClass(TrivyImageAdapter::class)]
+#[CoversClass(TrivyFiles::class)]
+#[CoversClass(FindingClassification::class)]
 final class TrivyImageAdapterTest extends TestCase
 {
     private const string DIGEST = '72c42ed48c3a2db31b7dafe17d275b634664a708d901ec9fd57b1529280f01fb';
@@ -57,7 +61,7 @@ final class TrivyImageAdapterTest extends TestCase
             $this->assertFalse(TrivyImageAdapter::supports($version), $version);
         }
         $this->expectException(InvalidArgumentException::class);
-        new TrivyImageAdapter('0.69.4', str_repeat('a', 64), $this->reference(), $this->cache, $this->output);
+        new TrivyImageAdapter('0.69.4', str_repeat('a', 64), $this->reference(), new TrivyFiles($this->cache, $this->output));
     }
 
     #[Test]
@@ -100,11 +104,11 @@ final class TrivyImageAdapterTest extends TestCase
         symlink($this->cache, $this->directory . '/link');
         file_put_contents($this->directory . '/file', '');
         foreach ([$this->directory . '/link', $this->directory . '/file', $this->directory . '/missing', $this->cache . '/../cache', 'cache'] as $cache) {
-            $adapter = new TrivyImageAdapter('0.77.0', str_repeat('a', 64), $this->reference(), $cache, $this->output);
+            $adapter = new TrivyImageAdapter('0.77.0', str_repeat('a', 64), $this->reference(), new TrivyFiles($cache, $this->output));
             $this->assertSame($message, $adapter->refusal(), $cache);
         }
         $this->expectException(InvalidArgumentException::class);
-        new TrivyImageAdapter('0.77.0', str_repeat('a', 64), $this->reference(), $this->directory . '/missing', $this->output)->arguments();
+        new TrivyImageAdapter('0.77.0', str_repeat('a', 64), $this->reference(), new TrivyFiles($this->directory . '/missing', $this->output))->arguments();
     }
 
     #[Test]
@@ -222,52 +226,97 @@ final class TrivyImageAdapterTest extends TestCase
     /** @param array<string, mixed> $report */
     #[Test]
     #[DataProvider('inadmissibleReports')]
-    public function refusesAReportItCannotTrust(array $report, int $exitCode): void
+    public function refusesAReportItCannotTrust(array $report, int $exitCode, string $message): void
     {
         $adapter = $this->adapter();
 
         try {
             $adapter->normalize($this->completed($report, $exitCode));
             $this->fail('The report was admitted.');
-        } catch (InvalidArgumentException) {
+        } catch (InvalidArgumentException $exception) {
+            $this->assertSame($message, $exception->getMessage());
             $this->assertNull($adapter->inspected());
+            $this->assertFalse($adapter->tooLarge());
         }
     }
 
-    /** @return iterable<string, array{array<string, mixed>, int}> */
+    /** @return iterable<string, array{array<string, mixed>, int, string}> */
     public static function inadmissibleReports(): iterable
     {
         $base = self::baseReport([self::baseInventory('os-pkgs', 'alpine')], null);
         $vulnerable = static fn (array $vulnerability): array => self::baseReport([self::baseInventory('os-pkgs', 'alpine', [$vulnerability])], null);
         $finding = ['VulnerabilityID' => 'CVE-2019-14697', 'PkgName' => 'musl', 'InstalledVersion' => '1.1.22-r2', 'Severity' => 'CRITICAL'];
+        $otherImage = ['ImageID' => self::IMAGE_ID, 'RepoDigests' => ['alpine@sha256:' . str_repeat('0', 64)]];
+        $unsupported = 'Unsupported Trivy report, or the executable is not the declared release.';
+        $image = 'Trivy does not report the selected image.';
+        $result = 'Unsupported Trivy result.';
+        $invalid = 'Invalid Trivy vulnerability.';
+        $unchecked = 'Trivy checked no package inventory, or its exit status contradicts its report.';
+        $os = 'Invalid Trivy operating system report.';
 
-        yield 'failure status' => [$base, 1];
-        yield 'another report schema' => [['SchemaVersion' => 3] + $base, 0];
-        yield 'not an image report' => [['ArtifactType' => 'filesystem'] + $base, 0];
-        yield 'another Trivy release' => [['Trivy' => ['Version' => '0.76.2']] + $base, 0];
-        yield 'no Trivy release' => [array_diff_key($base, ['Trivy' => true]), 0];
-        yield 'no metadata' => [array_diff_key($base, ['Metadata' => true]), 0];
-        yield 'no image ID' => [['Metadata' => ['RepoDigests' => ['alpine@sha256:' . self::DIGEST]]] + $base, 0];
-        yield 'malformed image ID' => [['Metadata' => ['ImageID' => 'sha256:abc', 'RepoDigests' => ['alpine@sha256:' . self::DIGEST]]] + $base, 0];
-        yield 'another image' => [['Metadata' => ['ImageID' => self::IMAGE_ID, 'RepoDigests' => ['alpine@sha256:' . str_repeat('0', 64)]]] + $base, 0];
-        yield 'no registry digest' => [['Metadata' => ['ImageID' => self::IMAGE_ID]] + $base, 0];
-        yield 'registry digests that are no list of names' => [['Metadata' => ['ImageID' => self::IMAGE_ID, 'RepoDigests' => 'alpine@sha256:' . self::DIGEST]] + $base, 0];
-        yield 'no package inventory' => [array_diff_key($base, ['Results' => true]), 0];
-        yield 'empty results' => [['Results' => []] + $base, 0];
-        yield 'results that are no list' => [['Results' => ['a' => self::baseInventory('os-pkgs', 'alpine')]] + $base, 0];
-        yield 'secret result' => [['Results' => [['Target' => 'app/.env', 'Class' => 'secret']]] + $base, 0];
-        yield 'misconfiguration result' => [['Results' => [self::baseInventory('config', 'dockerfile')]] + $base, 0];
-        yield 'inventory without a type' => [['Results' => [['Target' => 'x', 'Class' => 'os-pkgs']]] + $base, 0];
-        yield 'vulnerabilities that are no list' => [['Results' => [['Target' => 'x', 'Class' => 'os-pkgs', 'Type' => 'alpine', 'Vulnerabilities' => ['a' => $finding]]]] + $base, 3];
-        yield 'vulnerabilities with a success status' => [$vulnerable($finding), 0];
-        yield 'no vulnerability with a findings status' => [$base, 3];
-        yield 'unknown severity word' => [$vulnerable(['Severity' => 'NEGLIGIBLE'] + $finding), 3];
-        yield 'no package name' => [$vulnerable(array_diff_key($finding, ['PkgName' => true])), 3];
-        yield 'empty installed version' => [$vulnerable(['InstalledVersion' => ''] + $finding), 3];
-        yield 'identifier outside the rule alphabet' => [$vulnerable(['VulnerabilityID' => 'CVE 2019 14697'] + $finding), 3];
-        yield 'vulnerability that is no object' => [$vulnerable(['CVE-2019-14697']), 3];
-        yield 'operating system without a release' => [self::baseReport([self::baseInventory('os-pkgs', 'alpine')], ['Family' => 'alpine']), 0];
-        yield 'operating system that is no pair of names' => [self::baseReport([self::baseInventory('os-pkgs', 'alpine')], ['Family' => ['alpine'], 'Name' => '3.10.2']), 0];
+        yield 'failure status' => [$base, 1, 'Trivy did not produce an admissible result.'];
+        yield 'failure status with another report schema' => [['SchemaVersion' => 3] + $base, 1, 'Trivy did not produce an admissible result.'];
+        yield 'another report schema' => [['SchemaVersion' => 3] + $base, 0, $unsupported];
+        yield 'report schema as text' => [['SchemaVersion' => '2'] + $base, 0, $unsupported];
+        yield 'not an image report' => [['ArtifactType' => 'filesystem'] + $base, 0, $unsupported];
+        yield 'another Trivy release' => [['Trivy' => ['Version' => '0.76.2']] + $base, 0, $unsupported];
+        yield 'Trivy release as text' => [['Trivy' => '0.77.0'] + $base, 0, $unsupported];
+        yield 'no Trivy release' => [array_diff_key($base, ['Trivy' => true]), 0, $unsupported];
+        yield 'no metadata' => [array_diff_key($base, ['Metadata' => true]), 0, $unsupported];
+        yield 'metadata as text' => [['Metadata' => self::IMAGE_ID] + $base, 0, $unsupported];
+        yield 'another image in a report of another schema' => [['SchemaVersion' => 3, 'Metadata' => $otherImage] + $base, 0, $unsupported];
+        yield 'no image ID' => [['Metadata' => ['RepoDigests' => ['alpine@sha256:' . self::DIGEST]]] + $base, 0, $image];
+        yield 'malformed image ID' => [['Metadata' => ['ImageID' => 'sha256:abc', 'RepoDigests' => ['alpine@sha256:' . self::DIGEST]]] + $base, 0, $image];
+        yield 'another image' => [['Metadata' => $otherImage] + $base, 0, $image];
+        yield 'no registry digest' => [['Metadata' => ['ImageID' => self::IMAGE_ID]] + $base, 0, $image];
+        yield 'registry digests that are no list of names' => [['Metadata' => ['ImageID' => self::IMAGE_ID, 'RepoDigests' => 'alpine@sha256:' . self::DIGEST]] + $base, 0, $image];
+        yield 'another image with results that are no list' => [['Metadata' => $otherImage, 'Results' => 'none'] + $base, 0, $image];
+        yield 'no package inventory' => [array_diff_key($base, ['Results' => true]), 0, $unchecked];
+        yield 'empty results' => [['Results' => []] + $base, 0, $unchecked];
+        yield 'results that are no list' => [['Results' => ['a' => self::baseInventory('os-pkgs', 'alpine')]] + $base, 0, 'Invalid Trivy results.'];
+        yield 'results as text' => [['Results' => 'none'] + $base, 3, 'Invalid Trivy results.'];
+        yield 'result that is no object' => [['Results' => ['alpine']] + $base, 0, $result];
+        yield 'secret result' => [['Results' => [['Target' => 'app/.env', 'Class' => 'secret']]] + $base, 0, $result];
+        yield 'misconfiguration result' => [['Results' => [self::baseInventory('config', 'dockerfile')]] + $base, 0, $result];
+        yield 'inventory without a type' => [['Results' => [['Target' => 'x', 'Class' => 'os-pkgs']]] + $base, 0, $result];
+        yield 'inventory with an empty type' => [['Results' => [self::baseInventory('os-pkgs', '')]] + $base, 0, $result];
+        yield 'inventory type as a number' => [['Results' => [['Target' => 'x', 'Class' => 'lang-pkgs', 'Type' => 5]]] + $base, 0, $result];
+        yield 'vulnerabilities that are no list' => [['Results' => [['Target' => 'x', 'Class' => 'os-pkgs', 'Type' => 'alpine', 'Vulnerabilities' => ['a' => $finding]]]] + $base, 3, $result];
+        yield 'vulnerabilities as text' => [['Results' => [['Target' => 'x', 'Class' => 'os-pkgs', 'Type' => 'alpine', 'Vulnerabilities' => 'none']]] + $base, 3, $result];
+        yield 'unsupported result after an invalid vulnerability' => [['Results' => [self::baseInventory('os-pkgs', 'alpine', [['Severity' => 'NEGLIGIBLE'] + $finding]), self::baseInventory('config', 'dockerfile')]] + $base, 3, $invalid];
+        yield 'invalid vulnerability after an unsupported result' => [['Results' => [self::baseInventory('config', 'dockerfile'), self::baseInventory('os-pkgs', 'alpine', [['Severity' => 'NEGLIGIBLE'] + $finding])]] + $base, 3, $result];
+        yield 'vulnerabilities with a success status' => [$vulnerable($finding), 0, $unchecked];
+        yield 'no vulnerability with a findings status' => [$base, 3, $unchecked];
+        yield 'unknown severity word' => [$vulnerable(['Severity' => 'NEGLIGIBLE'] + $finding), 3, $invalid];
+        yield 'severity in lower case' => [$vulnerable(['Severity' => 'critical'] + $finding), 3, $invalid];
+        yield 'no severity' => [$vulnerable(array_diff_key($finding, ['Severity' => true])), 3, $invalid];
+        yield 'no identifier' => [$vulnerable(array_diff_key($finding, ['VulnerabilityID' => true])), 3, $invalid];
+        yield 'identifier as a number' => [$vulnerable(['VulnerabilityID' => 14697] + $finding), 3, $invalid];
+        yield 'no package name' => [$vulnerable(array_diff_key($finding, ['PkgName' => true])), 3, $invalid];
+        yield 'empty package name' => [$vulnerable(['PkgName' => ''] + $finding), 3, $invalid];
+        yield 'empty installed version' => [$vulnerable(['InstalledVersion' => ''] + $finding), 3, $invalid];
+        yield 'installed version as a number' => [$vulnerable(['InstalledVersion' => 1] + $finding), 3, $invalid];
+        yield 'invalid vulnerability with a success status' => [$vulnerable(['PkgName' => ''] + $finding), 0, $invalid];
+        yield 'identifier outside the rule alphabet' => [$vulnerable(['VulnerabilityID' => 'CVE 2019 14697'] + $finding), 3, 'Invalid finding identity.'];
+        yield 'identifier outside the rule alphabet with an empty package name' => [$vulnerable(['VulnerabilityID' => 'CVE 2019 14697', 'PkgName' => ''] + $finding), 3, $invalid];
+        yield 'vulnerability that is no object' => [$vulnerable(['CVE-2019-14697']), 3, $invalid];
+        yield 'operating system without a release' => [self::baseReport([self::baseInventory('os-pkgs', 'alpine')], ['Family' => 'alpine']), 0, $os];
+        yield 'operating system that is no pair of names' => [self::baseReport([self::baseInventory('os-pkgs', 'alpine')], ['Family' => ['alpine'], 'Name' => '3.10.2']), 0, $os];
+        yield 'operating system with an empty name' => [self::baseReport([self::baseInventory('os-pkgs', 'alpine')], ['Family' => 'alpine', 'Name' => '']), 0, $os];
+        yield 'operating system without a release, with a findings status' => [self::baseReport([self::baseInventory('os-pkgs', 'alpine')], ['Family' => 'alpine']), 3, $unchecked];
+    }
+
+    #[Test]
+    public function leavesTheEndOfLifeUncheckedForAnOperatingSystemThatIsNoObject(): void
+    {
+        $adapter = $this->adapter();
+        $report = $this->report([$this->inventory('os-pkgs', 'alpine')]);
+        $report['Metadata']['OS'] = 'alpine 3.10.2';
+
+        $this->assertSame([], $adapter->normalize($this->completed($report, 0)));
+        $this->assertSame(['id' => self::IMAGE_ID, 'os' => null, 'end_of_life' => false, 'inventories' => ['alpine (os-pkgs)']], $adapter->inspected());
+        $this->assertSame([], $adapter->normalize($this->completed($this->report([$this->inventory('os-pkgs', 'alpine')], ['Family' => 'alpine', 'Name' => '3.10.2', 'EOSL' => 1]), 0)));
+        $this->assertSame(['id' => self::IMAGE_ID, 'os' => 'alpine 3.10.2', 'end_of_life' => false, 'inventories' => ['alpine (os-pkgs)']], $adapter->inspected());
     }
 
     #[Test]
@@ -299,7 +348,7 @@ final class TrivyImageAdapterTest extends TestCase
         unlink($this->output);
         mkdir($this->output);
         foreach ([$this->output, $this->directory . '/missing/report.json'] as $output) {
-            $unwritten = new TrivyImageAdapter('0.77.0', str_repeat('a', 64), $this->reference(), $this->cache, $output);
+            $unwritten = new TrivyImageAdapter('0.77.0', str_repeat('a', 64), $this->reference(), new TrivyFiles($this->cache, $output));
 
             try {
                 $unwritten->normalize(new BoundedResult(ExecutionOutcome::Completed, 0, $report, ''));
@@ -398,6 +447,14 @@ final class TrivyImageAdapterTest extends TestCase
         array_pop($vulnerabilities);
         $this->assertCount(ProviderScanReport::MAX_FINDINGS, $adapter->normalize($this->completed($this->report([$this->inventory('os-pkgs', 'debian', $vulnerabilities)]), 3)));
         $this->assertFalse($adapter->tooLarge());
+
+        // The finding of a release without security fixes counts as well.
+        $ended = $this->report([$this->inventory('os-pkgs', 'debian', $vulnerabilities)], ['Family' => 'debian', 'Name' => '9.13', 'EOSL' => true]);
+        $this->assertRefused('Trivy reported more vulnerabilities than one report holds.', $adapter, $ended, true);
+        // An archive that changed is refused first, and is not a report too large to list.
+        $archive = $this->adapter($this->archive());
+        file_put_contents($this->directory . '/image.tar', 'another archive');
+        $this->assertRefused('The image archive changed during the scan.', $archive, $ended, false);
     }
 
     #[Test]
@@ -426,7 +483,18 @@ final class TrivyImageAdapterTest extends TestCase
 
     private function adapter(?ImageSelection $image = null): TrivyImageAdapter
     {
-        return new TrivyImageAdapter('0.77.0', str_repeat('a', 64), $image ?? $this->reference(), $this->cache, $this->output);
+        return new TrivyImageAdapter('0.77.0', str_repeat('a', 64), $image ?? $this->reference(), new TrivyFiles($this->cache, $this->output));
+    }
+
+    /** @param array<string, mixed> $report */
+    private function assertRefused(string $message, TrivyImageAdapter $adapter, array $report, bool $tooLarge): void
+    {
+        try {
+            $adapter->normalize($this->completed($report, 3));
+            $this->fail('The report was admitted.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertSame([$message, $tooLarge], [$exception->getMessage(), $adapter->tooLarge()]);
+        }
     }
 
     /**
