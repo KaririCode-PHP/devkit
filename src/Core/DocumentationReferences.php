@@ -18,6 +18,42 @@ final readonly class DocumentationReferences
     /** @return array{schemaVersion: string, checked: int, skipped: int, issues: list<string>} */
     public function check(string $root): array
     {
+        $documents = $this->documents($root);
+        $anchors = [];
+        foreach ($documents as $path => $lines) {
+            $anchors[$path] = $this->anchors($lines);
+        }
+
+        $checked = 0;
+        $skipped = 0;
+        $issues = [];
+        foreach ($this->links($documents) as $link) {
+            $fragment = $this->fragment($link['path'], $link['target']);
+            if (null === $fragment) {
+                continue;
+            }
+            $known = null === $fragment['document'] ? null : ($anchors[$fragment['document']] ?? null);
+            if (null === $known) {
+                ++$skipped;
+
+                continue;
+            }
+            ++$checked;
+            if (! isset($known[$fragment['anchor']])) {
+                $issues[] = $link['path'] . ':' . $link['line'] . ': missing Markdown anchor: ' . $link['target'];
+            }
+        }
+
+        return ['schemaVersion' => '1.0', 'checked' => $checked, 'skipped' => $skipped, 'issues' => $issues];
+    }
+
+    /**
+     * The lines outside code fences of each Markdown source, by path.
+     *
+     * @return array<string, array<int, string>>
+     */
+    private function documents(string $root): array
+    {
         $documents = [];
         foreach ($this->inventory->discover($root)['sources'] as $source) {
             $path = $source['path'];
@@ -31,14 +67,19 @@ final readonly class DocumentationReferences
             $documents[$path] = $this->lines($text);
         }
 
-        $anchors = [];
-        foreach ($documents as $path => $lines) {
-            $anchors[$path] = $this->anchors($lines);
-        }
+        return $documents;
+    }
 
-        $checked = 0;
-        $skipped = 0;
-        $issues = [];
+    /**
+     * The target of every inline link, with the document and the line that hold it. A line
+     * with code or a backslash holds none.
+     *
+     * @param array<string, array<int, string>> $documents
+     * @return list<array{path: string, line: int, target: string}>
+     */
+    private function links(array $documents): array
+    {
+        $links = [];
         foreach ($documents as $path => $lines) {
             foreach ($lines as $number => $line) {
                 if (str_contains($line, \chr(96)) || str_contains($line, '\\')) {
@@ -46,32 +87,35 @@ final readonly class DocumentationReferences
                 }
                 preg_match_all('~(?<!!)\[[^\[\]]+\]\(([^\s()<>]+)\)~', $line, $matches);
                 foreach ($matches[1] as $target) {
-                    $parts = explode('#', $target, 2);
-                    if (! isset($parts[1]) || '' === $parts[1]) {
-                        continue;
-                    }
-                    $file = $parts[0];
-                    $fragment = rawurldecode($parts[1]);
-                    if (str_starts_with($file, '/') || str_contains($file, '?') || 1 === preg_match('~^[a-z][a-z0-9+.-]*:~i', $file) || 1 !== preg_match('~^[a-z0-9_-]+$~D', $fragment)) {
-                        ++$skipped;
-
-                        continue;
-                    }
-                    $destination = '' === $file ? $path : $this->relative($path, rawurldecode($file));
-                    if (null === $destination || ! isset($anchors[$destination])) {
-                        ++$skipped;
-
-                        continue;
-                    }
-                    ++$checked;
-                    if (! isset($anchors[$destination][$fragment])) {
-                        $issues[] = $path . ':' . $number . ': missing Markdown anchor: ' . $target;
-                    }
+                    $links[] = ['path' => $path, 'line' => $number, 'target' => $target];
                 }
             }
         }
 
-        return ['schemaVersion' => '1.0', 'checked' => $checked, 'skipped' => $skipped, 'issues' => $issues];
+        return $links;
+    }
+
+    /**
+     * The document and the anchor a link target names, from the document that holds it;
+     * null for a target without a fragment. The document is null when the target is outside
+     * the bounded profile: absolute, with a query or a scheme, outside the project, or with
+     * an anchor that is not lowercase ASCII.
+     *
+     * @return array{document: ?string, anchor: string}|null
+     */
+    private function fragment(string $path, string $target): ?array
+    {
+        $parts = explode('#', $target, 2);
+        if (! isset($parts[1]) || '' === $parts[1]) {
+            return null;
+        }
+        $file = $parts[0];
+        $anchor = rawurldecode($parts[1]);
+        if (str_starts_with($file, '/') || str_contains($file, '?') || 1 === preg_match('~^[a-z][a-z0-9+.-]*:~i', $file) || 1 !== preg_match('~^[a-z0-9_-]+$~D', $anchor)) {
+            return ['document' => null, 'anchor' => $anchor];
+        }
+
+        return ['document' => '' === $file ? $path : $this->relative($path, rawurldecode($file)), 'anchor' => $anchor];
     }
 
     /** @return array<int, string> */
