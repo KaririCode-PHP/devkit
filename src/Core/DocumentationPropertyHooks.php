@@ -57,30 +57,40 @@ final class DocumentationPropertyHooks
     private function header(array $tokens, int $start): ?array
     {
         $depth = 0;
-        $name = null;
-        $final = false;
-        $reference = false;
+        $header = ['name' => null, 'final' => false, 'reference' => false];
         for ($i = $start, $count = \count($tokens); $i < $count; ++$i) {
             $token = $tokens[$i];
             if (0 === $depth) {
-                if (null !== $name && $token->is([T_DOUBLE_ARROW, 123, 59])) {
-                    return [$name, $i, $final, $reference];
+                if (null !== $header['name'] && $token->is([T_DOUBLE_ARROW, 123, 59])) {
+                    return [$header['name'], $i, $header['final'], $header['reference']];
                 }
-                if (null === $name) {
-                    $text = strtolower($token->text);
-                    if (\in_array($text, ['get', 'set'], true)) {
-                        $name = $text;
-                    } elseif ('final' === $text) {
-                        $final = true;
-                    } elseif ('&' === $text) {
-                        $reference = true;
-                    }
+                if (null === $header['name']) {
+                    $header = $this->word($header, strtolower($token->text));
                 }
             }
             $depth += $this->depthChange($token);
         }
 
         return null;
+    }
+
+    /**
+     * Read one word before the body of a hook: its name, final, or the by-reference marker.
+     *
+     * @param array{name: ?string, final: bool, reference: bool} $header
+     * @return array{name: ?string, final: bool, reference: bool}
+     */
+    private function word(array $header, string $text): array
+    {
+        if (\in_array($text, ['get', 'set'], true)) {
+            $header['name'] = $text;
+        } elseif ('final' === $text) {
+            $header['final'] = true;
+        } elseif ('&' === $text) {
+            $header['reference'] = true;
+        }
+
+        return $header;
     }
 
     /** @param list<PhpToken> $tokens */
