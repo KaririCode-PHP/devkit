@@ -59,8 +59,30 @@ jobs:
       - name: Static analysis
         run: php bin/kcode analyse
 
+      # The bundled scripts and the launcher are outside src/, which the commands above check.
+      # coverage-evidence.php stays out of Psalm only: it reads per-line data that php-code-coverage
+      # marks internal and that no public API of it gives (docs/adr/ADR-021-devkit-gates-itself.md).
+      - name: Bundled scripts and launcher
+        run: |
+          php bin/kcode run phpstan analyse --configuration=.kcode/phpstan.neon --no-progress resources/quality bin/build-phar.php bin/kcode
+          php bin/kcode run psalm --config=.kcode/psalm.xml --no-progress resources/quality/complexity.php resources/quality/sbom.php resources/quality/secret-scan.php bin/build-phar.php bin/kcode
+          php bin/kcode run php-cs-fixer fix --config=.kcode/php-cs-fixer.php --dry-run --diff resources/quality bin/build-phar.php bin/kcode
+          php bin/kcode run rector process --config=.kcode/rector.php --dry-run resources/quality bin/build-phar.php bin/kcode
+
+      - name: Rector
+        run: php bin/kcode rector
+
+      - name: Complexity budgets
+        run: php bin/kcode complexity src tools/complexity-baseline.json
+
+      - name: Secret scan
+        run: php bin/kcode secret:scan
+
+      - name: Documentation lint
+        run: php bin/kcode docs:lint
+
       - name: Tests
-        run: php bin/kcode test --coverage
+        run: php bin/kcode test --coverage --fail-on-risky --fail-on-warning
 
   build-phar:
     name: PHAR Build Smoke Test

@@ -24,15 +24,34 @@ Run all of them before you propose a change; CI runs the same ones.
 ```bash
 php bin/kcode cs:fix --check
 php -d default_socket_timeout=600 bin/kcode analyse
-php bin/kcode test
+php bin/kcode rector
+php bin/kcode complexity src tools/complexity-baseline.json
+php bin/kcode secret:scan
+php bin/kcode docs:lint
+php bin/kcode test --fail-on-risky --fail-on-warning
 php tests/security-regression.php
 php tests/security-orchestrator.php
 php tests/security-composer.php
-php bin/kcode docs:lint
 php -d phar.readonly=0 bin/build-phar.php && php build/kcode.phar --version
 ```
 
-`php bin/kcode complexity src` lists the methods over the complexity budgets; a change must not add one.
+The bundled scripts, the PHAR builder and the launcher are outside `src/`; CI checks them with the
+generated configurations. `coverage-evidence.php` stays out of Psalm only
+([ADR-021](docs/adr/ADR-021-devkit-gates-itself.md)).
+
+```bash
+php bin/kcode run phpstan analyse --configuration=.kcode/phpstan.neon --no-progress resources/quality bin/build-phar.php bin/kcode
+php bin/kcode run psalm --config=.kcode/psalm.xml --no-progress resources/quality/complexity.php resources/quality/sbom.php resources/quality/secret-scan.php bin/build-phar.php bin/kcode
+php bin/kcode run php-cs-fixer fix --config=.kcode/php-cs-fixer.php --dry-run --diff resources/quality bin/build-phar.php bin/kcode
+php bin/kcode run rector process --config=.kcode/rector.php --dry-run resources/quality bin/build-phar.php bin/kcode
+```
+
+CI runs the tests with `--coverage` and pcov; without pcov or Xdebug, the test of `coverage:evidence` is
+skipped.
+
+`tools/complexity-baseline.json` records the breaches of the complexity budgets that existed on
+2026-12-10, as debt. Do not add an entry: fix a new breach in the change that makes it. When a change
+brings a method under its budget, remove the entry, or the gate fails.
 
 ## Rules
 

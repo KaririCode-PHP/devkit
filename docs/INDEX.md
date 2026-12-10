@@ -29,6 +29,7 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-018](adr/ADR-018-security-evidence-integrity.md) | Canonical security evidence and independent verification | Accepted |
 | [ADR-019](adr/ADR-019-ci-security-hardening.md) | CI and release security hardening | Accepted |
 | [ADR-020](adr/ADR-020-agent-integration.md) | Agent integration through the CLI, agent instructions and an MCP server | Accepted |
+| [ADR-021](adr/ADR-021-devkit-gates-itself.md) | The devkit runs its own gates on itself | Accepted |
 
 ## Specifications
 
