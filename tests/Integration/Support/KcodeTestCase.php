@@ -60,9 +60,10 @@ abstract class KcodeTestCase extends TestCase
     /**
      * @param list<string>          $arguments
      * @param array<string, string> $environment
+     * @param string                $input       What the launcher reads on standard input before it closes
      * @return array{exitCode: int, stdout: string, stderr: string}
      */
-    protected function kcode(array $arguments, ?string $workingDirectory = null, array $environment = []): array
+    protected function kcode(array $arguments, ?string $workingDirectory = null, array $environment = [], string $input = ''): array
     {
         $binary = \dirname(__DIR__, 3) . '/bin/kcode';
         $variables = array_replace(getenv(), [
@@ -89,6 +90,7 @@ abstract class KcodeTestCase extends TestCase
 
         $this->assertIsResource($process);
 
+        fwrite($pipes[0], $input);
         fclose($pipes[0]);
         $stdout = (string) stream_get_contents($pipes[1]);
         $stderr = (string) stream_get_contents($pipes[2]);
