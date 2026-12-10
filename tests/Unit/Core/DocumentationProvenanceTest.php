@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 use KaririCode\Devkit\Core\DocumentationProvenance;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 
@@ -65,5 +66,58 @@ final class DocumentationProvenanceTest extends DocumentationProjectTestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Git provenance command failed: rev-parse');
         new DocumentationProvenance()->verify($this->root);
+    }
+
+    /** @return iterable<string, array{string, string, string, string}> The object format, revision and tree entry git answers with, and the refusal */
+    public static function answersGitDoesNotGive(): iterable
+    {
+        $revision = str_repeat('a', 40);
+
+        yield 'an object format of another kind' => ['md5', $revision, '', 'Unsupported Git object format.'];
+        yield 'a revision that is no object name' => ['sha1', 'HEAD', '', 'Invalid Git revision.'];
+        yield 'a tree entry of another form' => ['sha1', $revision, 'README.md', 'Malformed Git tree entry.'];
+    }
+
+    #[Test]
+    #[DataProvider('answersGitDoesNotGive')]
+    public function refusesAnAnswerGitDoesNotGive(string $format, string $revision, string $entry, string $message): void
+    {
+        // A stand-in first on the PATH answers the questions the check asks git.
+        $this->write('bin/git', <<<SH
+            #!/bin/sh
+            case "\$1 \$2" in
+              'rev-parse --show-prefix') echo ;;
+              'rev-parse --show-object-format') echo '{$format}' ;;
+              'rev-parse --verify') echo '{$revision}' ;;
+              'ls-tree -r') printf '%s\\0' '{$entry}' ;;
+            esac
+
+            SH);
+        chmod($this->root . '/bin/git', 0o700);
+        $path = (string) getenv('PATH');
+        putenv('PATH=' . $this->root . '/bin:' . $path);
+
+        try {
+            $this->expectException(RuntimeException::class);
+            $this->expectExceptionMessage($message);
+            new DocumentationProvenance()->verify($this->root);
+        } finally {
+            putenv('PATH=' . $path);
+        }
+    }
+
+    #[Test]
+    public function refusesASourceThatTheRevisionTracksAsASymbolicLink(): void
+    {
+        mkdir($this->root . '/docs');
+        if (! @symlink('../README.md', $this->root . '/docs/guide.md')) {
+            $this->markTestSkipped('Symbolic links are unavailable.');
+        }
+        $this->commit('v1.0.0');
+        // The file holds the bytes of the link the revision tracks, so only its mode differs.
+        unlink($this->root . '/docs/guide.md');
+        $this->write('docs/guide.md', '../README.md');
+
+        $this->assertSame(['Source does not match revision: docs/guide.md'], new DocumentationProvenance()->verify($this->root)['issues']);
     }
 }

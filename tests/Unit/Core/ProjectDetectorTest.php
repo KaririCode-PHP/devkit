@@ -64,6 +64,33 @@ final class ProjectDetectorTest extends TestCase
     }
 
     #[Test]
+    public function detectThrowsWhenComposerJsonCannotBeRead(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        $this->writeComposer(['name' => 'test/pkg']);
+        chmod($this->tmpDir . '/composer.json', 0o000);
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+
+        try {
+            $this->detector->detect($this->tmpDir);
+            $this->fail('A manifest that cannot be read was accepted.');
+        } catch (DevkitException $exception) {
+            $this->assertSame(\sprintf('No composer.json found in "%s". Run from a PHP project root.', $this->tmpDir), $exception->getMessage());
+        } finally {
+            restore_error_handler();
+        }
+        $this->assertCount(1, $warnings);
+        $this->assertStringContainsString('Failed to open stream: Permission denied', $warnings[0]);
+    }
+
+    #[Test]
     public function detectReturnsProjectContext(): void
     {
         $this->writeComposer([
@@ -139,6 +166,17 @@ final class ProjectDetectorTest extends TestCase
         $this->writeComposer(['name' => 'test/pkg']);
         $ctx = $this->detector->detect($this->tmpDir);
         $this->assertNotEmpty($ctx->testDirs);
+    }
+
+    #[Test]
+    public function detectNamesTheStandardSuitesOfTheTestDirectory(): void
+    {
+        foreach (['Unit', 'Integration', 'Fixtures'] as $directory) {
+            mkdir($this->tmpDir . '/tests/' . $directory, 0o777, true);
+        }
+        $this->writeComposer(['name' => 'test/pkg']);
+
+        $this->assertSame(['Unit' => 'tests/Unit', 'Integration' => 'tests/Integration'], $this->detector->detect($this->tmpDir)->testSuites);
     }
 
     #[Test]

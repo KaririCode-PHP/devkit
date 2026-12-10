@@ -18,6 +18,7 @@ use KaririCode\Devkit\ValueObject\MigrationReport;
 use const PHP_EOL;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
@@ -282,6 +283,63 @@ final class MigrationServiceTest extends TestCase
             "{\n  \"name\": \"kariricode/validator\",\n  \"description\": \"keeps    four spaces\",\n"
             . "  \"require-dev\": {\n    \"kariricode/contract\": \"^2.7\"\n  }\n}\n",
             file_get_contents($this->tmpDir . '/composer.json'),
+        );
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function manifestsThatCannotBeRewritten(): iterable
+    {
+        yield 'a manifest that is a list' => ["[]\n"];
+        yield 'require-dev that is a list' => ["{\"name\": \"test/project\", \"require-dev\": []}\n"];
+        // A number too large for a float decodes as infinity, which JSON cannot encode back.
+        yield 'a number JSON cannot encode back' => ["{\"require-dev\": {\"vimeo/psalm\": \"^6.0\"}, \"extra\": {\"limit\": 1e999}}\n"];
+    }
+
+    #[Test]
+    #[DataProvider('manifestsThatCannotBeRewritten')]
+    public function leavesAManifestItCannotRewriteUntouched(string $manifest): void
+    {
+        file_put_contents($this->tmpDir . '/composer.json', $manifest);
+
+        $this->assertSame([], $this->service->removePackagesFromComposer($this->psalmReport()));
+        $this->assertSame($manifest, file_get_contents($this->tmpDir . '/composer.json'));
+    }
+
+    #[Test]
+    public function leavesAManifestItCannotReadUntouched(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        file_put_contents($this->tmpDir . '/composer.json', "{\"require-dev\": {\"vimeo/psalm\": \"^6.0\"}}\n");
+        chmod($this->tmpDir . '/composer.json', 0o000);
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+
+        try {
+            $removed = $this->service->removePackagesFromComposer($this->psalmReport());
+        } finally {
+            restore_error_handler();
+            chmod($this->tmpDir . '/composer.json', 0o600);
+        }
+
+        $this->assertSame([], $removed);
+        $this->assertSame("{\"require-dev\": {\"vimeo/psalm\": \"^6.0\"}}\n", file_get_contents($this->tmpDir . '/composer.json'));
+        $this->assertCount(1, $warnings);
+        $this->assertStringContainsString('Failed to open stream: Permission denied', $warnings[0]);
+    }
+
+    private function psalmReport(): MigrationReport
+    {
+        return new MigrationReport(
+            projectRoot: $this->tmpDir,
+            redundantPackages: ['vimeo/psalm' => '^6.0'],
+            redundantConfigFiles: [],
+            redundantCachePaths: [],
         );
     }
 

@@ -6,48 +6,46 @@ namespace KaririCode\Devkit\Tests\Unit\Exception;
 
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Exception\ToolException;
-use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-#[CoversNothing]
+#[CoversClass(ToolException::class)]
 final class ToolExceptionTest extends TestCase
 {
     #[Test]
-    public function binaryNotFoundContainsToolNameInMessage(): void
+    public function binaryNotFoundNamesTheToolAndHowToGetIt(): void
     {
-        $ex = ToolException::binaryNotFound('phpunit');
+        $exception = ToolException::binaryNotFound('phpunit');
 
-        $this->assertInstanceOf(ToolException::class, $ex);
-        $this->assertStringContainsString('phpunit', $ex->getMessage());
+        $this->assertSame('Tool "phpunit" binary not found. Ensure the PHAR is intact or install the tool globally.', $exception->getMessage());
+        $this->assertSame(0, $exception->getCode());
     }
 
     #[Test]
-    public function executionFailedContainsToolNameExitCodeAndOutput(): void
+    public function executionFailedCarriesTheExitCodeAndTheTrimmedOutput(): void
     {
-        $ex = ToolException::executionFailed('phpstan', 1, 'Analysis failed');
+        $exception = ToolException::executionFailed('phpstan', 1, "  Analysis failed\n");
 
-        $this->assertInstanceOf(ToolException::class, $ex);
-        $this->assertStringContainsString('phpstan', $ex->getMessage());
-        $this->assertStringContainsString('1', $ex->getMessage());
-        $this->assertStringContainsString('Analysis failed', $ex->getMessage());
-        $this->assertSame(1, $ex->getCode());
+        $this->assertSame('Tool "phpstan" exited with code 1: Analysis failed', $exception->getMessage());
+        $this->assertSame(1, $exception->getCode());
     }
 
     #[Test]
-    public function executionFailedWithEmptyOutputUsesNoOutputPlaceholder(): void
+    public function executionFailedWithoutOutputSaysSo(): void
     {
-        $ex = ToolException::executionFailed('rector', 2, '');
+        foreach (['', " \n\t"] as $output) {
+            $exception = ToolException::executionFailed('rector', 2, $output);
 
-        $this->assertStringContainsString('(no output)', $ex->getMessage());
-        $this->assertSame(2, $ex->getCode());
+            $this->assertSame('Tool "rector" exited with code 2: (no output)', $exception->getMessage());
+            $this->assertSame(2, $exception->getCode());
+        }
     }
 
     #[Test]
-    public function exceptionExtendsDevkitException(): void
+    public function isADevkitException(): void
     {
-        $ex = ToolException::binaryNotFound('phpunit');
-
-        $this->assertInstanceOf(DevkitException::class, $ex);
+        $this->assertInstanceOf(DevkitException::class, ToolException::binaryNotFound('phpunit'));
+        $this->assertInstanceOf(DevkitException::class, ToolException::executionFailed('phpunit', 1, ''));
     }
 }

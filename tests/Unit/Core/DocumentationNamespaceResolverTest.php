@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 #[CoversClass(DocumentationNamespaceResolver::class)]
 final class DocumentationNamespaceResolverTest extends TestCase
@@ -26,6 +27,25 @@ final class DocumentationNamespaceResolverTest extends TestCase
         }
 
         $this->assertSame($expected, $contexts);
+    }
+
+    /** Code that does not parse, read token by token: a statement cut short is refused, not read past its end. */
+    #[Test]
+    #[DataProvider('truncatedStatements')]
+    public function refusesAStatementCutShort(string $code, string $message): void
+    {
+        $tokens = array_values(array_filter(PhpToken::tokenize($code), static fn (PhpToken $token): bool => ! $token->isIgnorable() || $token->is(T_DOC_COMMENT)));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage($message);
+        new DocumentationNamespaceResolver($tokens)->contexts();
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function truncatedStatements(): iterable
+    {
+        yield 'namespace declaration' => ['<?php namespace App', 'Unclosed namespace declaration.'];
+        yield 'import' => ['<?php namespace App; use Foo\Bar', 'Unclosed namespace import.'];
     }
 
     /** @return iterable<string, array{string, array<string, array{namespace: string, imports: array<string, string>}>}> */

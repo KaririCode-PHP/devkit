@@ -85,6 +85,20 @@ final class ContainerRuntimeTest extends TestCase
     }
 
     #[Test]
+    public function execRunsAsTheHostUserUnlessItIsTheSuperuser(): void
+    {
+        $command = new ContainerRuntime($this->makeContext(), environment: [])->exec(['php', '-v']);
+
+        $uid = posix_getuid();
+        if (0 === $uid) {
+            $this->assertNotContains('--user', $command);
+        } else {
+            $this->assertSame(['--user', $uid . ':' . posix_getgid()], \array_slice($command, 8, 2));
+        }
+        $this->assertSame(['--workdir', self::ROOT, 'php', 'php', '-v'], \array_slice($command, -5));
+    }
+
+    #[Test]
     public function execForwardsOnlyXdebugVariables(): void
     {
         $command = $this->makeRuntime('', [

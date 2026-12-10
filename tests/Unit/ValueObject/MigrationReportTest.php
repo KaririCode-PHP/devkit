@@ -61,4 +61,43 @@ final class MigrationReportTest extends TestCase
         $this->assertTrue($report->hasConfigFiles());
         $this->assertTrue($report->hasCachePaths());
     }
+
+    #[Test]
+    public function countsTheDockerScaffoldingRelocatedPackagesAndScriptRewrites(): void
+    {
+        $report = new MigrationReport(
+            projectRoot: '/app',
+            redundantPackages: [],
+            redundantConfigFiles: [],
+            redundantCachePaths: [],
+            legacyDockerPaths: ['docker/php/Dockerfile', 'compose.yaml'],
+            relocatedPackages: ['rector/rector' => '^2.0'],
+            scriptRewrites: ['test' => ['from' => 'vendor/bin/phpunit', 'to' => 'kcode test']],
+        );
+
+        $this->assertSame(4, $report->totalItems);
+        $this->assertTrue($report->hasRedundancies);
+        $this->assertTrue($report->hasDockerPaths());
+        $this->assertTrue($report->hasRelocatedPackages());
+        $this->assertTrue($report->hasScriptRewrites());
+        $this->assertFalse($report->hasPackages());
+    }
+
+    #[Test]
+    public function changesTheComposerManifestOnlyForPackagesOrScripts(): void
+    {
+        $none = new MigrationReport('/app', [], ['phpstan.neon'], ['.phpunit.cache'], ['compose.yaml']);
+        $removed = new MigrationReport('/app', ['phpunit/phpunit' => '^11.0'], [], []);
+        $relocated = new MigrationReport('/app', [], [], [], relocatedPackages: ['rector/rector' => '^2.0']);
+        $rewritten = new MigrationReport('/app', [], [], [], scriptRewrites: ['test' => ['from' => 'vendor/bin/phpunit', 'to' => 'kcode test']]);
+
+        $this->assertTrue($none->hasRedundancies);
+        $this->assertTrue($none->hasDockerPaths());
+        $this->assertFalse($none->hasRelocatedPackages());
+        $this->assertFalse($none->hasScriptRewrites());
+        $this->assertFalse($none->changesComposerManifest());
+        $this->assertTrue($removed->changesComposerManifest());
+        $this->assertTrue($relocated->changesComposerManifest());
+        $this->assertTrue($rewritten->changesComposerManifest());
+    }
 }

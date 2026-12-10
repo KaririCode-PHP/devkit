@@ -7,9 +7,11 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 use FilesystemIterator;
 use KaririCode\Devkit\Contract\ConfigGenerator;
 use KaririCode\Devkit\Contract\ToolRunner;
+use KaririCode\Devkit\Core\ContainerRuntime;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DevkitConfig;
 use KaririCode\Devkit\Core\GitIgnoreChange;
+use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Core\ProjectContext;
 use KaririCode\Devkit\Core\ProjectDetector;
 use KaririCode\Devkit\Core\ProjectLocator;
@@ -41,6 +43,9 @@ final class DevkitTest extends TestCase
     private ProjectDetector $detector;
     private Devkit $devkit;
 
+    /** @var array<string, string|false> The environment variables a test replaced, by name, as they were before it */
+    private array $replacedEnvironment = [];
+
     protected function setUp(): void
     {
         $this->tmpDir = sys_get_temp_dir() . '/devkit_devkit_test_' . uniqid();
@@ -62,6 +67,9 @@ final class DevkitTest extends TestCase
 
     protected function tearDown(): void
     {
+        foreach ($this->replacedEnvironment as $name => $value) {
+            putenv(false === $value ? $name : $name . '=' . $value);
+        }
         $this->removeDir($this->tmpDir);
     }
 
@@ -323,6 +331,253 @@ final class DevkitTest extends TestCase
         $this->devkit->clean($this->tmpDir);
         $this->assertDirectoryExists($buildDir);
         $this->assertFileDoesNotExist($buildDir . '/old-file.txt');
+    }
+
+    #[Test]
+    public function qualityChecksWithoutChangingFilesAndPassesNoOptionToTheOtherTools(): void
+    {
+        $arguments = [];
+        foreach (['cs-fixer', 'rector', 'phpstan'] as $tool) {
+            $runner = $this->createStub(ToolRunner::class);
+            $runner->method('toolName')->willReturn($tool);
+            $runner->method('isAvailable')->willReturn(true);
+            $runner->method('run')->willReturnCallback(static function (array $options) use ($tool, &$arguments): ToolResult {
+                $arguments[$tool] = $options;
+
+                return new ToolResult($tool, 0, '', '', 0.0);
+            });
+            $this->devkit->addRunner($runner);
+        }
+
+        $report = $this->devkit->quality(['rector', 'phpstan', 'cs-fixer']);
+
+        $this->assertTrue($report->passed);
+        $this->assertSame(['rector' => ['--dry-run'], 'phpstan' => [], 'cs-fixer' => ['--dry-run', '--diff']], $arguments);
+    }
+
+    #[Test]
+    public function installToolsHasNothingToInstallWithoutTheToolchainManifest(): void
+    {
+        $composer = $this->fakeComposer(exitCode: 0);
+
+        $this->assertSame(0, $this->devkit->installTools($this->tmpDir));
+        $this->assertFileDoesNotExist($composer['log']);
+        $this->assertDirectoryDoesNotExist($this->tmpDir . '/.kcode/vendor');
+    }
+
+    #[Test]
+    public function installToolsStopsWhenTheContainerDoesNotStart(): void
+    {
+        mkdir($this->tmpDir . '/.kcode');
+        file_put_contents($this->tmpDir . '/.kcode/composer.json', '{}');
+        $this->devkit->context($this->tmpDir);
+        $docker = $this->useContainer(running: false, exitCode: 3);
+
+        $this->assertSame(3, $this->devkit->installTools());
+        $this->assertSame(['compose ps', 'compose up'], $this->dockerCalls($docker));
+    }
+
+    #[Test]
+    public function installProjectDependenciesStopsWhenTheContainerDoesNotStart(): void
+    {
+        $this->devkit->context($this->tmpDir);
+        $docker = $this->useContainer(running: false, exitCode: 4);
+
+        $this->assertSame(4, $this->devkit->installProjectDependencies());
+        $this->assertSame(['compose ps', 'compose up'], $this->dockerCalls($docker));
+    }
+
+    #[Test]
+    public function lockToolsPinsNothingBeforeTheToolchainIsInstalled(): void
+    {
+        $this->devkit->context($this->tmpDir);
+
+        $this->assertFalse($this->devkit->lockTools());
+        $this->assertFileDoesNotExist($this->tmpDir . '/devkit.lock');
+    }
+
+    #[Test]
+    public function prepareToolchainWithoutANotifierDoesNothingOutsideAnAdoptedProject(): void
+    {
+        $this->devkit->context($this->tmpDir);
+
+        $this->assertSame(0, $this->devkit->prepareToolchain());
+        $this->assertDirectoryDoesNotExist($this->tmpDir . '/.kcode');
+    }
+
+    #[Test]
+    public function prepareContainerGeneratesTheConfigsAndChecksTheContainer(): void
+    {
+        $this->devkit->context($this->tmpDir);
+        $docker = $this->useContainer(running: true, exitCode: 0);
+
+        $this->assertSame(0, $this->devkit->prepareContainer());
+        $this->assertDirectoryExists($this->tmpDir . '/.kcode/build');
+        $this->assertSame(self::DEVKIT_ENTRY, file_get_contents($this->tmpDir . '/.gitignore'));
+        $this->assertSame(['compose ps'], $this->dockerCalls($docker));
+    }
+
+    #[Test]
+    public function provisioningStopsWhenTheContainerDoesNotStart(): void
+    {
+        $this->replaceEnvironment('KCODE_NO_PROVISION', null);
+        mkdir($this->tmpDir . '/.kcode');
+        $this->devkit->context($this->tmpDir);
+        $docker = $this->useContainer(running: false, exitCode: 3);
+        $notes = [];
+
+        $this->assertSame(3, $this->devkit->prepareToolchain(static function (string $note) use (&$notes): void {
+            $notes[] = $note;
+        }));
+        $this->assertSame(['Generated 0 config file(s) in .kcode/'], $notes);
+        $this->assertSame(['compose ps', 'compose up'], $this->dockerCalls($docker));
+    }
+
+    #[Test]
+    public function provisioningStopsWhenTheToolchainDoesNotInstall(): void
+    {
+        $this->replaceEnvironment('KCODE_NO_PROVISION', null);
+        mkdir($this->tmpDir . '/.kcode');
+        $generator = $this->createStub(ConfigGenerator::class);
+        $generator->method('toolName')->willReturn('composer');
+        $generator->method('outputPath')->willReturn('composer.json');
+        $generator->method('generate')->willReturn('{"require-dev": {}}');
+        $this->devkit->addGenerator($generator);
+        $this->devkit->context($this->tmpDir);
+        $composer = $this->fakeComposer(exitCode: 5);
+        $notes = [];
+
+        $exitCode = $this->devkit->prepareToolchain(static function (string $note) use (&$notes): void {
+            $notes[] = $note;
+        });
+
+        $this->assertSame(5, $exitCode);
+        $this->assertSame(['Generated 1 config file(s) in .kcode/', 'Installing the toolchain into .kcode/vendor/ ...'], $notes);
+        $this->assertSame(
+            'install --working-dir=' . realpath($this->tmpDir) . "/.kcode --no-interaction --prefer-dist --optimize-autoloader --no-scripts\n",
+            file_get_contents($composer['log']),
+        );
+        $this->assertDirectoryDoesNotExist($this->tmpDir . '/.kcode/vendor');
+    }
+
+    #[Test]
+    public function initRefusesAToolchainDirectoryItCannotCreate(): void
+    {
+        file_put_contents($this->tmpDir . '/.kcode', '');
+
+        $warnings = $this->warningsOf(function (): void {
+            try {
+                $this->devkit->init($this->tmpDir);
+                $this->fail('init() accepted a .kcode path that is a file.');
+            } catch (DevkitException $exception) {
+                $this->assertSame('Cannot write to "' . realpath($this->tmpDir) . '/.kcode". Check filesystem permissions.', $exception->getMessage());
+            }
+        });
+
+        $this->assertSame(['mkdir(): File exists'], $warnings);
+    }
+
+    #[Test]
+    public function ignoringTheToolchainDirectoryRefusesAGitIgnoreItCannotWrite(): void
+    {
+        mkdir($this->tmpDir . '/.gitignore');
+
+        $warnings = $this->warningsOf(function (): void {
+            try {
+                $this->devkit->ignoreToolchainDirectory($this->tmpDir);
+                $this->fail('ignoreToolchainDirectory() accepted a .gitignore that is a directory.');
+            } catch (DevkitException $exception) {
+                $this->assertSame('Cannot write to "' . realpath($this->tmpDir) . '/.gitignore". Check filesystem permissions.', $exception->getMessage());
+            }
+        });
+
+        $this->assertCount(1, $warnings);
+        $this->assertStringContainsString('Failed to open stream: Is a directory', $warnings[0]);
+    }
+
+    /**
+     * Runs commands in a container whose engine is a stand-in: `ps` lists the PHP service only when it runs,
+     * and every call ends with the exit code given.
+     *
+     * @return string The log of the calls the stand-in received
+     */
+    private function useContainer(bool $running, int $exitCode): string
+    {
+        $log = $this->tmpDir . '/docker.log';
+        $list = $running ? 'echo 4f2c9a' : 'true';
+        $docker = $this->script('docker', <<<SH
+            #!/bin/sh
+            echo "\$1 \$6" >> '{$log}'
+            case " \$* " in *" ps "*) {$list} ;; esac
+            exit {$exitCode}
+            SH);
+
+        $context = $this->devkit->context();
+        $this->devkit->useExecutor(new ProcessExecutor($context->projectRoot, new ContainerRuntime($context, $docker, '', [])));
+
+        return $log;
+    }
+
+    /** @return list<string> */
+    private function dockerCalls(string $log): array
+    {
+        return is_file($log) ? explode("\n", trim((string) file_get_contents($log))) : [];
+    }
+
+    /**
+     * Points COMPOSER_BINARY, which the host resolves Composer from, at a stand-in that logs its arguments.
+     *
+     * @return array{binary: string, log: string}
+     */
+    private function fakeComposer(int $exitCode): array
+    {
+        $log = $this->tmpDir . '/composer.log';
+        $binary = $this->script('composer', "#!/bin/sh\necho \"\$*\" >> '{$log}'\nexit {$exitCode}\n");
+        $this->replaceEnvironment('COMPOSER_BINARY', $binary);
+
+        return ['binary' => $binary, 'log' => $log];
+    }
+
+    /** Sets an environment variable, or unsets it for null, until the test ends. */
+    private function replaceEnvironment(string $name, ?string $value): void
+    {
+        $this->replacedEnvironment[$name] ??= getenv($name);
+        putenv(null === $value ? $name : $name . '=' . $value);
+    }
+
+    private function script(string $name, string $content): string
+    {
+        if (! is_dir($this->tmpDir . '/bin')) {
+            mkdir($this->tmpDir . '/bin');
+        }
+        $path = $this->tmpDir . '/bin/' . $name;
+        file_put_contents($path, $content);
+        chmod($path, 0o755);
+
+        return $path;
+    }
+
+    /**
+     * The PHP warnings a call raises, which it then handles itself.
+     *
+     * @return list<string>
+     */
+    private function warningsOf(callable $call): array
+    {
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+
+        try {
+            $call();
+        } finally {
+            restore_error_handler();
+        }
+
+        return $warnings;
     }
 
     private function removeDir(string $dir): void

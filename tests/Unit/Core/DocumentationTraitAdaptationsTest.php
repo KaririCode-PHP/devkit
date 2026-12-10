@@ -45,6 +45,10 @@ final class DocumentationTraitAdaptationsTest extends TestCase
         $unresolved = ['methods' => [], 'reason' => 'trait-alias-unresolved'];
         $cases = [
             'two traits with the same method' => [null, ['methods' => [], 'reason' => 'trait-method-collision']],
+            'a statement that is no adaptation' => ['{ Work::work; }', ['methods' => [], 'reason' => 'trait-adaptation-unsupported']],
+            'a precedence without its trait' => ['{ work insteadof Rival; }', ['methods' => [], 'reason' => 'trait-precedence-unresolved']],
+            'a precedence over a trait without the method' => ['{ Work::nested insteadof Rival; }', ['methods' => [], 'reason' => 'trait-precedence-unresolved']],
+            'a precedence of a trait over itself' => ['{ Work::work insteadof Work; }', ['methods' => [], 'reason' => 'trait-precedence-unresolved']],
             'an alias of a method that two traits provide' => ['{ work as alternate; }', $unresolved],
             'an alias of a missing method' => ['{ Work::missing as other; }', $unresolved],
             'a visibility change' => ['{ Work::work insteadof Rival; nested as private; }', ['methods' => ['work' => $work, 'nested' => $entry('Work', 'nested', 4, ['visibility' => 'private', ...$trait])], 'reason' => null]],
