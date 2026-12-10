@@ -15,10 +15,26 @@ declare(strict_types=1);
  * internal. No public API of it gives the same data: the XML report leaves out the executable
  * lines no test covered, and the Clover and Cobertura reports keep only the lines of classes,
  * traits and functions, which leaves out the methods of an enum. The test of this script runs it
- * on a report that the PHPUnit of the toolchain writes, so a change of that API fails there.
+ * on a report that PHPUnit writes, so a change of that API fails there.
  */
 
 use SebastianBergmann\CodeCoverage\CodeCoverage;
+
+/**
+ * Every line of each file in the report: null when the line is not executable, otherwise the IDs
+ * of the tests that covered it, an empty list when none did.
+ *
+ * This is the one call to the internal API described above. Its suppression is the exception that
+ * the AGENTS.md rule on suppressions names (ADR-021).
+ *
+ * @return array<string, array<int, null|list<string>>>
+ *
+ * @psalm-suppress InternalMethod
+ */
+function testsPerLine(CodeCoverage $coverage): array
+{
+    return $coverage->getData()->lineCoverage();
+}
 
 $arguments = array_slice($argv, 1);
 if (count($arguments) !== 5) {
@@ -46,7 +62,7 @@ if (! $coverage instanceof CodeCoverage) {
 $prefix = $root . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR;
 $lines = [];
 $unmapped = [];
-foreach ($coverage->getData()->lineCoverage() as $file => $entries) {
+foreach (testsPerLine($coverage) as $file => $entries) {
     $absolute = realpath($file);
     if ($absolute === false) {
         throw new RuntimeException('Coverage source not found: ' . $file);

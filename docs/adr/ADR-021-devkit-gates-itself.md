@@ -35,12 +35,14 @@ list in `AGENTS.md` names the same commands: the style check, static analysis, `
   `bin/build-phar.php` and `bin/kcode` with the generated configurations and explicit paths. These paths
   are not added to `source_dirs`, which also sets the coverage source of PHPUnit: the scripts run in a
   child process, where the tests cannot measure their coverage.
-- **coverage-evidence.php and Psalm.** The script stays out of the Psalm step only. It reads
+- **One suppression in coverage-evidence.php.** The script reads
   `CodeCoverage::getData()->lineCoverage()`, which php-code-coverage marks internal, and no public API of
   php-code-coverage gives the same data: the XML report leaves out the executable lines that no test
-  covered, and the Clover and Cobertura reports leave out the methods of an enum. Its test has PHPUnit
-  write a coverage report of a small project and checks the evidence the script derives from it. CI runs
-  that test with pcov. PHPStan, PHP-CS-Fixer and Rector check the script.
+  covered, and the Clover and Cobertura reports leave out the methods of an enum. The call sits alone in
+  the function `testsPerLine()`, which suppresses the `InternalMethod` issue of Psalm, and the rule of
+  `AGENTS.md` against suppressions names this exception. Leaving the file out of Psalm was rejected:
+  Psalm would then check none of the script. Its test has PHPUnit write a coverage report of a small
+  project and checks the evidence the script derives from it; CI runs that test with pcov.
 - **Complexity baseline.** `tools/complexity-baseline.json` records the 143 breaches that remained after
   the other changes of 2026-12-10, each as debt with the value measured that day, not as an accepted
   design. The baseline can only shrink: a new breach fails, and so does an entry that no longer breaches.
@@ -60,8 +62,8 @@ list in `AGENTS.md` names the same commands: the style check, static analysis, `
 - CI resolves the development dependencies anew as well, because Devkit commits no `composer.lock`. A
   php-code-coverage release that changes the internal data `kcode coverage:evidence` reads fails the
   test of the script on the next run.
-- A new script in `resources/quality/` is covered by PHPStan, PHP-CS-Fixer and Rector through its
-  directory, but the Psalm step lists files and must name it.
+- The four tools check a new script in `resources/quality/` through its directory. The suppression in
+  `coverage-evidence.php` is no precedent: another one needs a decision of its own.
 - Mutation testing is not a gate: with 42.5% line coverage of `src/`, a mutation score would mostly
   measure code that no test runs.
 

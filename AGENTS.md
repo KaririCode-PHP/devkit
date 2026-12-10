@@ -36,12 +36,11 @@ php -d phar.readonly=0 bin/build-phar.php && php build/kcode.phar --version
 ```
 
 The bundled scripts, the PHAR builder and the launcher are outside `src/`; CI checks them with the
-generated configurations. `coverage-evidence.php` stays out of Psalm only
-([ADR-021](docs/adr/ADR-021-devkit-gates-itself.md)).
+generated configurations.
 
 ```bash
 php bin/kcode run phpstan analyse --configuration=.kcode/phpstan.neon --no-progress resources/quality bin/build-phar.php bin/kcode
-php bin/kcode run psalm --config=.kcode/psalm.xml --no-progress resources/quality/complexity.php resources/quality/sbom.php resources/quality/secret-scan.php bin/build-phar.php bin/kcode
+php bin/kcode run psalm --config=.kcode/psalm.xml --no-progress resources/quality bin/build-phar.php bin/kcode
 php bin/kcode run php-cs-fixer fix --config=.kcode/php-cs-fixer.php --dry-run --diff resources/quality bin/build-phar.php bin/kcode
 php bin/kcode run rector process --config=.kcode/rector.php --dry-run resources/quality bin/build-phar.php bin/kcode
 ```
@@ -58,7 +57,10 @@ brings a method under its budget, remove the entry, or the gate fails.
 - Add no runtime dependency: the `require` of `composer.json` holds PHP only
   ([ADR-002](docs/adr/ADR-002-zero-dependencies.md)).
 - Keep PHPStan level 9 and Psalm level 3 clean without a baseline or a suppression, and do not lower a
-  gate to make a change pass.
+  gate to make a change pass. The one exception is the `InternalMethod` suppression of
+  `testsPerLine()` in `resources/quality/coverage-evidence.php`: it reads data that php-code-coverage
+  marks internal and that no public API of it gives
+  ([ADR-021](docs/adr/ADR-021-devkit-gates-itself.md)).
 - Give every behavior change its tests and update the documentation it affects in the same change.
 - Write code, comments, documentation and commit messages in English; commits follow Conventional
   Commits.
