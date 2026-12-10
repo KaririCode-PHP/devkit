@@ -26,6 +26,8 @@ use Throwable;
  * @phpstan-import-type Control from AssurancePlan
  * @phpstan-import-type Result from AssuranceSummary
  * @phpstan-import-type Evidence from AssuranceSummary
+ * @phpstan-import-type Context from AssuranceSummary
+ * @phpstan-import-type Decision from AssuranceSummary
  * @phpstan-import-type Tools from AssuranceSummary
  */
 final class AssureCommand extends AbstractCommand
@@ -105,20 +107,8 @@ final class AssureCommand extends AbstractCommand
             return $this->verify($options);
         }
 
-        try {
-            $plan = AssurancePlan::resolve($devkit->context()->assurance, $options['profile'] ?? null);
-        } catch (ConfigurationException $refusal) {
-            $this->error($refusal->getMessage());
-
-            return 2;
-        } catch (DevkitException) {
-            $this->error('No Composer project found: run inside a directory tree that has a valid composer.json.');
-
-            return 2;
-        } catch (InvalidArgumentException $refusal) {
-            // Fixed text of the plan: it names the entry of devkit.php that is not accepted, never its value.
-            $this->error($refusal->getMessage());
-
+        $plan = $this->resolvePlan($devkit, $options);
+        if (! $plan instanceof AssurancePlan) {
             return 2;
         }
         if (isset($options['plan'])) {
@@ -147,6 +137,26 @@ final class AssureCommand extends AbstractCommand
 
     /**
      * @param array<string, string> $options
+     * @return AssurancePlan|null The plan of the selected profile; null, once the refusal is printed, when there is none
+     */
+    private function resolvePlan(Devkit $devkit, array $options): ?AssurancePlan
+    {
+        try {
+            return AssurancePlan::resolve($devkit->context()->assurance, $options['profile'] ?? null);
+        } catch (ConfigurationException $refusal) {
+            $this->error($refusal->getMessage());
+        } catch (DevkitException) {
+            $this->error('No Composer project found: run inside a directory tree that has a valid composer.json.');
+        } catch (InvalidArgumentException $refusal) {
+            // Fixed text of the plan: it names the entry of devkit.php that is not accepted, never its value.
+            $this->error($refusal->getMessage());
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string, string> $options
      */
     private function assure(Devkit $devkit, AssurancePlan $plan, array $options, ?string $directory): int
     {
@@ -156,9 +166,7 @@ final class AssureCommand extends AbstractCommand
             return 2;
         }
         $this->line(\sprintf('Assurance run, profile %s', $plan->profile));
-        $this->line(isset($options['revision'])
-            ? \sprintf('Source: revision %s (%s), as declared by the caller.', $options['revision'], 'dirty' === $options['state'] ? 'with uncommitted changes' : 'clean')
-            : 'Source: none declared.');
+        $this->line($this->source($options));
         $this->line();
 
         $results = [];
@@ -169,8 +177,35 @@ final class AssureCommand extends AbstractCommand
         if ([] !== $plan->disabled) {
             $this->line('Removed by the project configuration: ' . implode(', ', $plan->disabled));
         }
+        $this->line($this->conclusion($decision));
+        if (null !== $directory) {
+            $context = ['revision' => $options['revision'], 'source_sha256' => $options['source-sha256'], 'dirty' => 'dirty' === $options['state']];
+            $bytes = AssuranceSummary::create($this->project($devkit), $context, $plan, $results, $this->tools($devkit));
+            if (! $this->record($directory, $bytes, $context, $options)) {
+                return 2;
+            }
+        }
+
+        return $this->exitStatus($decision['outcome']);
+    }
+
+    /** @param array<string, string> $options */
+    private function source(array $options): string
+    {
+        return isset($options['revision'])
+            ? \sprintf('Source: revision %s (%s), as declared by the caller.', $options['revision'], 'dirty' === $options['state'] ? 'with uncommitted changes' : 'clean')
+            : 'Source: none declared.';
+    }
+
+    /**
+     * The line that states a decision and how many controls led to it.
+     * @param Decision $decision
+     */
+    private function conclusion(array $decision): string
+    {
         $count = static fn (string $prefix): int => \count(array_filter($decision['reasons'], static fn (string $reason): bool => str_starts_with($reason, $prefix)));
-        $this->line(match ($decision['outcome']) {
+
+        return match ($decision['outcome']) {
             'passed' => 'Result: passed. Every selected control passed, or is optional and not available here.',
             'failed' => \sprintf('Result: failed. %d control(s) reported findings.', $count('control_failed:')),
             default => \sprintf(
@@ -178,28 +213,40 @@ final class AssureCommand extends AbstractCommand
                 \count($decision['reasons']) - $count('control_failed:'),
                 $count('control_failed:'),
             ),
-        });
-        if (null !== $directory) {
-            $context = ['revision' => $options['revision'], 'source_sha256' => $options['source-sha256'], 'dirty' => 'dirty' === $options['state']];
-            $bytes = AssuranceSummary::create($this->project($devkit), $context, $plan, $results, $this->tools($devkit));
-            $summary = $directory . '/' . AssuranceSummary::FILE;
-            if (! DocumentFile::write($summary, $bytes)) {
-                $this->error('The summary could not be written; the result above is not recorded.');
+        };
+    }
 
-                return 2;
-            }
-            // The run holds its own export to the check a consumer makes, so it records nothing that check refuses.
-            $verification = AssuranceSummary::verify($directory, hash('sha256', $bytes), $context, ...($this->documents($options) ?? [null, null]));
-            if (! $verification['verified']) {
-                @unlink($summary);
-                $this->error(\sprintf('The reports of this run do not verify (%s), so no summary is recorded. %s', $verification['reason'], self::REFUSALS[$verification['reason']] ?? ''));
+    /**
+     * Writes the summary of a run, then verifies it as a consumer does.
+     * @param Context $context
+     * @param array<string, string> $options
+     * @return bool Whether the summary is recorded; when it is not, the refusal is printed and no verified summary is left
+     */
+    private function record(string $directory, string $bytes, array $context, array $options): bool
+    {
+        $summary = $directory . '/' . AssuranceSummary::FILE;
+        if (! DocumentFile::write($summary, $bytes)) {
+            $this->error('The summary could not be written; the result above is not recorded.');
 
-                return 2;
-            }
-            $this->line('Summary SHA-256: ' . hash('sha256', $bytes));
+            return false;
         }
+        // The run holds its own export to the check a consumer makes, so it records nothing that check refuses.
+        $verification = AssuranceSummary::verify($directory, hash('sha256', $bytes), $context, ...($this->documents($options) ?? [null, null]));
+        if (! $verification['verified']) {
+            @unlink($summary);
+            $this->error(\sprintf('The reports of this run do not verify (%s), so no summary is recorded. %s', $verification['reason'], self::REFUSALS[$verification['reason']] ?? ''));
 
-        return match ($decision['outcome']) {
+            return false;
+        }
+        $this->line('Summary SHA-256: ' . hash('sha256', $bytes));
+
+        return true;
+    }
+
+    /** The exit status of a decision: 0 when it passed, 1 when it failed, 2 when it is incomplete. */
+    private function exitStatus(string $outcome): int
+    {
+        return match ($outcome) {
             'passed' => 0,
             'failed' => 1,
             default => 2,
@@ -217,38 +264,18 @@ final class AssureCommand extends AbstractCommand
         $id = $control['id'];
         $execution = AssurancePlan::execution($id);
         $reports = AssurancePlan::REPORTS[$id] ?? [];
-        $missing = null;
-        foreach ($execution['runners'] as $runner) {
-            $missing = $devkit->isToolAvailable($runner) ? $missing : 'tool-not-installed';
-        }
-        if ('security-scan' === $id && ! isset($options['security-config'], $options['revision'])) {
-            $missing = 'inputs-not-supplied';
-        }
+        $missing = $this->missing($devkit, $id, $execution['runners'], $options);
         if (null !== $missing) {
             return $this->report($control, ['id' => $id, 'status' => 'unavailable', 'reason' => $missing, 'exit_code' => null, 'duration_ms' => 0, 'evidence' => []], '');
         }
-        $command = 'security-scan' === $id ? [...$control['command'], ...$this->scanArguments($options)] : $control['command'];
-        foreach ($reports as $file => $source) {
-            if (null !== $directory && 'stdout' !== $source) {
-                $command[] = $source . '=' . $directory . '/' . $file;
-            }
-        }
+        $command = $this->command($control, $reports, $options, $directory);
         $executor = $devkit->executor();
         $run = $executor->execute($id, [PHP_BINARY, $this->launcher, $executor->isContainerized() && ! $execution['host'] ? '--docker' : '--no-docker', ...$command], false);
-        [$status, $reason] = match (true) {
-            0 === $run->exitCode => ['passed', 'completed'],
-            127 === $run->exitCode => ['unavailable', 'tool-not-installed'],
-            \in_array($run->exitCode, $execution['findings'], true) => ['failed', 'findings'],
-            default => ['error', 'unexpected-exit-status'],
-        };
         $printsReport = \in_array('stdout', $reports, true);
-        // A command that completed prints its report; anything else on its standard output is a failure of the command.
-        if ($printsReport && \in_array($status, ['passed', 'failed'], true) && ! json_validate($run->stdout)) {
-            [$status, $reason] = ['error', 'report-not-admitted'];
-        }
+        [$status, $reason] = $this->outcome($run, $execution['findings'], $printsReport);
         $evidence = [];
         if (null !== $directory && 'unavailable' !== $status) {
-            [$status, $reason, $evidence] = $this->evidence($directory, $reports, $run, $status, $reason);
+            [$status, $reason, $evidence] = $this->evidence($directory, $reports, $run, [$status, $reason]);
         }
 
         return $this->report(
@@ -259,13 +286,71 @@ final class AssureCommand extends AbstractCommand
     }
 
     /**
+     * @param list<string> $runners
+     * @param array<string, string> $options
+     * @return string|null Why the control cannot run here; null when it can
+     */
+    private function missing(Devkit $devkit, string $id, array $runners, array $options): ?string
+    {
+        $missing = null;
+        foreach ($runners as $runner) {
+            $missing = $devkit->isToolAvailable($runner) ? $missing : 'tool-not-installed';
+        }
+        if ('security-scan' === $id && ! isset($options['security-config'], $options['revision'])) {
+            $missing = 'inputs-not-supplied';
+        }
+
+        return $missing;
+    }
+
+    /**
+     * @param Control $control
+     * @param array<string, string> $reports
+     * @param array<string, string> $options
+     * @return list<string> The arguments of the kcode command of the control, with the files it writes its reports to
+     */
+    private function command(array $control, array $reports, array $options, ?string $directory): array
+    {
+        $command = 'security-scan' === $control['id'] ? [...$control['command'], ...$this->scanArguments($options)] : $control['command'];
+        foreach ($reports as $file => $source) {
+            if (null !== $directory && 'stdout' !== $source) {
+                $command[] = $source . '=' . $directory . '/' . $file;
+            }
+        }
+
+        return $command;
+    }
+
+    /**
+     * @param list<int> $findings The exit statuses by which the command reports findings
+     * @return array{string, string} The status of the control and its reason
+     */
+    private function outcome(ToolResult $run, array $findings, bool $printsReport): array
+    {
+        [$status, $reason] = match (true) {
+            0 === $run->exitCode => ['passed', 'completed'],
+            127 === $run->exitCode => ['unavailable', 'tool-not-installed'],
+            \in_array($run->exitCode, $findings, true) => ['failed', 'findings'],
+            default => ['error', 'unexpected-exit-status'],
+        };
+        // A command that completed prints its report; anything else on its standard output is a failure of the command.
+        if ($printsReport && \in_array($status, ['passed', 'failed'], true) && ! json_validate($run->stdout)) {
+            return ['error', 'report-not-admitted'];
+        }
+
+        return [$status, $reason];
+    }
+
+    /**
      * Names by digest the reports a control left in the evidence directory. A control that completed has to
      * leave every one of them; one that did not may leave what it wrote.
      * @param array<string, string> $reports File name and its origin: `stdout`, or the option that writes it
+     * @param array{string, string} $outcome The status of the control and its reason
      * @return array{string, string, list<Evidence>} The status and its reason, which a missing report changes, and the reports
      */
-    private function evidence(string $directory, array $reports, ToolResult $run, string $status, string $reason): array
+    private function evidence(string $directory, array $reports, ToolResult $run, array $outcome): array
     {
+        [$status, $reason] = $outcome;
         $evidence = [];
         foreach ($reports as $file => $source) {
             $path = $directory . '/' . $file;
@@ -375,11 +460,7 @@ final class AssureCommand extends AbstractCommand
         }
         $this->line(\sprintf('Result: %s, as the summary records it.', $decision['outcome']));
 
-        return match ($decision['outcome']) {
-            'passed' => 0,
-            'failed' => 1,
-            default => 2,
-        };
+        return $this->exitStatus($decision['outcome']);
     }
 
     /**
@@ -408,6 +489,17 @@ final class AssureCommand extends AbstractCommand
      */
     private function options(array $arguments): ?array
     {
+        $options = $this->parse($arguments);
+
+        return null !== $options && $this->admissible($options) ? $options : null;
+    }
+
+    /**
+     * @param list<string> $arguments
+     * @return array<string, string>|null Every option at most once and in its format
+     */
+    private function parse(array $arguments): ?array
+    {
         $options = [];
         foreach ($arguments as $argument) {
             if ('--plan' === $argument) {
@@ -422,6 +514,13 @@ final class AssureCommand extends AbstractCommand
             }
             $options[$key] = $value;
         }
+
+        return $options;
+    }
+
+    /** @param array<string, string> $options */
+    private function admissible(array $options): bool
+    {
         $given = static fn (array $names): int => \count(array_intersect_key($options, array_flip($names)));
         $source = $given(self::SOURCE);
         $documents = $given(self::DOCUMENTS);
@@ -432,7 +531,7 @@ final class AssureCommand extends AbstractCommand
             isset($options['verify']) => 3 === $source && isset($options['sha256']) && 0 === $given(['profile', 'plan', 'evidence']),
             isset($options['plan']) => \count($options) === 1 + $given(['profile']),
             default => ! isset($options['sha256']) && (! isset($options['evidence']) || 3 === $source),
-        } ? $options : null;
+        };
     }
 
     /** @return string|false The directory by its full path; false when it cannot receive the files of a run */
@@ -473,28 +572,60 @@ final class AssureCommand extends AbstractCommand
         $context = $devkit->context();
         $lock = DocumentFile::read($context->configPath('composer.lock'), 16_777_216);
         $manifest = json_decode((string) DocumentFile::read($context->configPath('composer.json'), 1_048_576), true);
-        $resolved = json_decode((string) $lock, true);
-        $required = \is_array($manifest) && \is_array($manifest['require'] ?? null) ? $manifest['require'] : [];
-        $packages = [];
-        foreach (['packages', 'packages-dev'] as $section) {
-            foreach (\is_array($resolved) && \is_array($resolved[$section] ?? null) ? $resolved[$section] : [] as $package) {
-                $name = \is_array($package) ? $package['name'] ?? null : null;
-                $version = \is_array($package) ? $package['version'] ?? null : null;
-                if (\is_string($name) && \is_string($version) && isset($required[$name])
-                    && 1 === preg_match('~\A[a-z0-9][a-z0-9_.-]{0,99}/[a-z0-9][a-z0-9_.-]{0,99}\z~', $name) && 1 === preg_match('/\A[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}\z/', $version)) {
-                    $packages[$name] = ['name' => $name, 'version' => $version];
-                }
-            }
-        }
-        ksort($packages, SORT_STRING);
+        $packages = $this->packages(json_decode((string) $lock, true), $this->member($manifest, 'require'));
 
         return [
             'kcode' => Devkit::version(),
             'php' => PHP_VERSION,
             'execution' => $devkit->executor()->isContainerized() ? 'docker' : 'host',
             'toolchain_lock_sha256' => null === $lock ? null : hash('sha256', $lock),
-            'packages' => array_values($packages),
+            'packages' => $packages,
         ];
+    }
+
+    /**
+     * @param array<mixed> $required The packages the toolchain manifest requires, by name
+     * @return list<array{name: string, version: string}> The required packages the lock resolves, ordered by name
+     */
+    private function packages(mixed $resolved, array $required): array
+    {
+        $packages = [];
+        foreach (['packages', 'packages-dev'] as $section) {
+            foreach ($this->member($resolved, $section) as $package) {
+                $locked = $this->package($package, $required);
+                if (null !== $locked) {
+                    $packages[$locked['name']] = $locked;
+                }
+            }
+        }
+        ksort($packages, SORT_STRING);
+
+        return array_values($packages);
+    }
+
+    /**
+     * @param array<mixed> $required
+     * @return array{name: string, version: string}|null The package of a lock, when the manifest requires it and its name and version are in their format
+     */
+    private function package(mixed $package, array $required): ?array
+    {
+        if (! \is_array($package)) {
+            return null;
+        }
+        $name = $package['name'] ?? null;
+        $version = $package['version'] ?? null;
+        if (\is_string($name) && \is_string($version) && isset($required[$name])
+            && 1 === preg_match('~\A[a-z0-9][a-z0-9_.-]{0,99}/[a-z0-9][a-z0-9_.-]{0,99}\z~', $name) && 1 === preg_match('/\A[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}\z/', $version)) {
+            return ['name' => $name, 'version' => $version];
+        }
+
+        return null;
+    }
+
+    /** @return array<mixed> What a decoded JSON document holds under a key, when that is an array; an empty array otherwise */
+    private function member(mixed $document, string $key): array
+    {
+        return \is_array($document) && \is_array($document[$key] ?? null) ? $document[$key] : [];
     }
 
     #[Override]
