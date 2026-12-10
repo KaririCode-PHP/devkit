@@ -42,45 +42,73 @@ final readonly class DocumentationLint
     /** @return list<string> */
     private function documentIssues(string $root, string $path, string $text): array
     {
-        $issues = [];
-        $fence = '';
-        $headings = 0;
         $lines = preg_split('~\R~', $text);
         if (false === $lines) {
             throw new RuntimeException('Cannot split Markdown source: ' . $path);
         }
 
-        foreach ($lines as $index => $line) {
-            if (1 === preg_match('~^ {0,3}(' . \chr(96) . '{3,}|\\x7e{3,})(.*)$~', $line, $match)) {
-                if ('' === $fence) {
-                    $fence = $match[1];
-
-                    continue;
-                }
-                if ($fence[0] === $match[1][0] && \strlen($match[1]) >= \strlen($fence) && '' === trim($match[2])) {
-                    $fence = '';
-                }
-
-                continue;
-            }
-            if ('' !== $fence) {
-                continue;
-            }
-
-            if (1 === preg_match('~^ {0,3}#\s+\S~', $line)) {
-                ++$headings;
-            }
-            array_push($issues, ...$this->linkIssues($root, $path, $line, $index + 1));
+        $prose = $this->prose($lines);
+        $issues = [];
+        foreach ($prose['lines'] as $number => $line) {
+            array_push($issues, ...$this->linkIssues($root, $path, $line, $number));
         }
-
-        if ('' !== $fence) {
+        if ($prose['unclosed']) {
             $issues[] = $path . ': unclosed fenced code block';
         }
-        if (\in_array($path, ['README.md', 'README.pt-br.md'], true) && 1 !== $headings) {
+        if (\in_array($path, ['README.md', 'README.pt-br.md'], true) && 1 !== $this->headings($prose['lines'])) {
             $issues[] = $path . ': expected exactly one ATX level-one heading';
         }
 
         return $issues;
+    }
+
+    /**
+     * The lines outside fenced code blocks, by line number, and whether the last fence is
+     * left open.
+     *
+     * @param list<string> $lines
+     * @return array{lines: array<int, string>, unclosed: bool}
+     */
+    private function prose(array $lines): array
+    {
+        $prose = [];
+        $fence = '';
+        foreach ($lines as $index => $line) {
+            if (1 === preg_match('~^ {0,3}(' . \chr(96) . '{3,}|\\x7e{3,})(.*)$~', $line, $match)) {
+                $fence = $this->fence($fence, $match[1], $match[2]);
+
+                continue;
+            }
+            if ('' === $fence) {
+                $prose[$index + 1] = $line;
+            }
+        }
+
+        return ['lines' => $prose, 'unclosed' => '' !== $fence];
+    }
+
+    /**
+     * The fence that is open after a fence line. The line opens a fence when none is open,
+     * and closes the open one when it repeats its character at least as many times and
+     * carries no info string.
+     */
+    private function fence(string $open, string $marker, string $info): string
+    {
+        if ('' === $open) {
+            return $marker;
+        }
+
+        return $open[0] === $marker[0] && \strlen($marker) >= \strlen($open) && '' === trim($info) ? '' : $open;
+    }
+
+    /**
+     * The ATX level-one headings among the lines.
+     *
+     * @param array<int, string> $lines
+     */
+    private function headings(array $lines): int
+    {
+        return \count(array_filter($lines, static fn (string $line): bool => 1 === preg_match('~^ {0,3}#\s+\S~', $line)));
     }
 
     /** @return list<string> */
