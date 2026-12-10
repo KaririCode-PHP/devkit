@@ -27,10 +27,36 @@ final readonly class DocumentationTraceability
     /** @return array{schemaVersion: string, configured: bool, manifestSha256: ?string, sources: list<Endpoint>, contracts: list<Endpoint>, links: list<Link>, issues: list<string>} */
     public function build(string $root, bool $required = false): array
     {
+        $files = $this->files($root);
+        $declarations = $this->declarations($root);
+        $manifest = $files['byPath'][self::MANIFEST] ?? null;
+        $result = match (true) {
+            null !== $manifest => $this->links($root, $manifest['sha256'], $files['byPath'], $declarations['byName']),
+            $required => ['links' => [], 'issues' => ['Missing required traceability manifest: ' . self::MANIFEST]],
+            default => ['links' => [], 'issues' => []],
+        };
+
+        return [
+            'schemaVersion' => '1.0',
+            'configured' => null !== $manifest,
+            'manifestSha256' => $manifest['sha256'] ?? null,
+            'sources' => $files['sources'],
+            'contracts' => $declarations['contracts'],
+            'links' => $result['links'],
+            'issues' => $result['issues'],
+        ];
+    }
+
+    /**
+     * The inventoried files by path, and the specifications, decisions, evidence and tests
+     * among them.
+     *
+     * @return array{byPath: array<string, Endpoint>, sources: list<Endpoint>}
+     */
+    private function files(string $root): array
+    {
         $files = [];
         $sources = [];
-        $contracts = [];
-        $symbols = [];
         foreach ($this->inventory->discover($root)['sources'] as $source) {
             $endpoint = [
                 'kind' => 'file',
@@ -45,6 +71,19 @@ final readonly class DocumentationTraceability
                 $sources[] = $endpoint;
             }
         }
+
+        return ['byPath' => $files, 'sources' => $sources];
+    }
+
+    /**
+     * The declared symbols by lowercase name, and the interfaces among them.
+     *
+     * @return array{byName: array<string, list<Endpoint>>, contracts: list<Endpoint>}
+     */
+    private function declarations(string $root): array
+    {
+        $symbols = [];
+        $contracts = [];
         foreach ($this->symbols->extract($root)['symbols'] as $symbol) {
             $endpoint = [
                 'kind' => 'symbol',
@@ -60,62 +99,85 @@ final readonly class DocumentationTraceability
             }
         }
 
-        $manifest = $files[self::MANIFEST] ?? null;
-        $issues = [];
+        return ['byName' => $symbols, 'contracts' => $contracts];
+    }
+
+    /**
+     * The links of the manifest that resolve, in order, with an issue for each other one.
+     *
+     * @param array<string, Endpoint> $files
+     * @param array<string, list<Endpoint>> $symbols
+     * @return array{links: list<Link>, issues: list<string>}
+     */
+    private function links(string $root, string $sha256, array $files, array $symbols): array
+    {
         $links = [];
-        if (null === $manifest) {
-            if ($required) {
-                $issues[] = 'Missing required traceability manifest: ' . self::MANIFEST;
-            }
-        } else {
-            $bytes = file_get_contents($root . '/' . self::MANIFEST);
-            if (false === $bytes || hash('sha256', $bytes) !== $manifest['sha256']) {
-                throw new RuntimeException('Cannot read stable traceability manifest.');
-            }
-            $data = json_decode($bytes, true, 512, JSON_THROW_ON_ERROR);
-            if (! \is_array($data) || '1.0' !== ($data['schemaVersion'] ?? null) || ! \is_array($data['links'] ?? null) || ! array_is_list($data['links'])) {
-                throw new RuntimeException('Invalid traceability manifest: expected schemaVersion 1.0 and a links list.');
-            }
-            $seen = [];
-            foreach ($data['links'] as $index => $record) {
-                $number = $index + 1;
-                if (! \is_array($record) || ! \is_string($record['relation'] ?? null) || ! \in_array($record['relation'], self::RELATIONS, true)) {
-                    $issues[] = 'Link ' . $number . ': invalid relation.';
+        $issues = [];
+        $seen = [];
+        foreach ($this->records($root, $sha256) as $index => $record) {
+            $link = $this->link($record, $files, $symbols);
+            if (\is_string($link)) {
+                $issues[] = 'Link ' . ($index + 1) . ': ' . $link;
 
-                    continue;
-                }
-                $from = $this->resolve($record['from'] ?? null, $files, $symbols);
-                $to = $this->resolve($record['to'] ?? null, $files, $symbols);
-                if (null === $from || null === $to) {
-                    $issues[] = 'Link ' . $number . ': unresolved or ambiguous endpoint.';
-
-                    continue;
-                }
-                if ($from === $to) {
-                    $issues[] = 'Link ' . $number . ': identical endpoints.';
-
-                    continue;
-                }
-                $key = $from['kind'] . ':' . $from['id'] . "\0" . $record['relation'] . "\0" . $to['kind'] . ':' . $to['id'];
-                if (isset($seen[$key])) {
-                    $issues[] = 'Link ' . $number . ': duplicate link.';
-
-                    continue;
-                }
-                $seen[$key] = true;
-                $links[] = ['relation' => $record['relation'], 'from' => $from, 'to' => $to];
+                continue;
             }
+            $key = $link['from']['kind'] . ':' . $link['from']['id'] . "\0" . $link['relation'] . "\0" . $link['to']['kind'] . ':' . $link['to']['id'];
+            if (isset($seen[$key])) {
+                $issues[] = 'Link ' . ($index + 1) . ': duplicate link.';
+
+                continue;
+            }
+            $seen[$key] = true;
+            $links[] = $link;
         }
 
-        return [
-            'schemaVersion' => '1.0',
-            'configured' => null !== $manifest,
-            'manifestSha256' => $manifest['sha256'] ?? null,
-            'sources' => $sources,
-            'contracts' => $contracts,
-            'links' => $links,
-            'issues' => $issues,
-        ];
+        return ['links' => $links, 'issues' => $issues];
+    }
+
+    /**
+     * The link records of the manifest, read from the bytes the inventory hashed.
+     *
+     * @return list<mixed>
+     */
+    private function records(string $root, string $sha256): array
+    {
+        $bytes = file_get_contents($root . '/' . self::MANIFEST);
+        if (false === $bytes || hash('sha256', $bytes) !== $sha256) {
+            throw new RuntimeException('Cannot read stable traceability manifest.');
+        }
+        $manifest = DocumentationJsonFields::of(json_decode($bytes, true, 512, JSON_THROW_ON_ERROR));
+        $links = $manifest?->list('links');
+        if ('1.0' !== $manifest?->value('schemaVersion') || null === $links) {
+            throw new RuntimeException('Invalid traceability manifest: expected schemaVersion 1.0 and a links list.');
+        }
+
+        return $links;
+    }
+
+    /**
+     * The link a manifest record declares, or the reason it cannot be kept.
+     *
+     * @param array<string, Endpoint> $files
+     * @param array<string, list<Endpoint>> $symbols
+     * @return Link|string
+     */
+    private function link(mixed $record, array $files, array $symbols): array|string
+    {
+        $fields = DocumentationJsonFields::of($record);
+        $relation = $fields?->value('relation');
+        if (! $fields instanceof DocumentationJsonFields || ! \in_array($relation, self::RELATIONS, true)) {
+            return 'invalid relation.';
+        }
+        $from = $this->resolve($fields->value('from'), $files, $symbols);
+        $to = $this->resolve($fields->value('to'), $files, $symbols);
+        if (null === $from || null === $to) {
+            return 'unresolved or ambiguous endpoint.';
+        }
+        if ($from === $to) {
+            return 'identical endpoints.';
+        }
+
+        return ['relation' => $relation, 'from' => $from, 'to' => $to];
     }
 
     /**
@@ -125,17 +187,28 @@ final readonly class DocumentationTraceability
      */
     private function resolve(mixed $reference, array $files, array $symbols): ?array
     {
-        if (! \is_array($reference) || ! \is_string($reference['id'] ?? null)) {
+        $fields = DocumentationJsonFields::of($reference);
+        $id = $fields?->string('id');
+        if (null === $id) {
             return null;
         }
-        $id = $reference['id'];
-        if ('file' === ($reference['kind'] ?? null)) {
-            return $files[$id] ?? null;
-        }
-        if ('symbol' !== ($reference['kind'] ?? null)) {
-            return null;
-        }
-        $matches = $symbols[strtolower(ltrim($id, '\\'))] ?? [];
+
+        return match ($fields?->value('kind')) {
+            'file' => $files[$id] ?? null,
+            'symbol' => $this->symbol($symbols, $id),
+            default => null,
+        };
+    }
+
+    /**
+     * The one symbol declared under a name, in any case and without a leading backslash.
+     *
+     * @param array<string, list<Endpoint>> $symbols
+     * @return Endpoint|null
+     */
+    private function symbol(array $symbols, string $name): ?array
+    {
+        $matches = $symbols[strtolower(ltrim($name, '\\'))] ?? [];
 
         return 1 === \count($matches) ? $matches[0] : null;
     }
