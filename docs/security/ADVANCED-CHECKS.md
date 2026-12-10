@@ -249,7 +249,7 @@ trivy image --scanners=vuln --format=json --quiet --exit-code=3 --timeout=6m0s -
   image without any inventory. The fourth names a public image pinned by digest, the Docker official
   image `alpine:3.10.2`; nothing of it is stored in the repository.
 - PHPUnit: `ImageSelectionTest` (32 tests), `TrivyImageAdapterTest` (76 tests, with report shapes taken
-  from real Trivy output) and `SecurityImageCommandTest` (52 tests, with a stand-in executable in place
+  from real Trivy output) and `SecurityImageCommandTest` (55 tests, with a stand-in executable in place
   of Trivy).
 - `tests/security-image-real.php` runs 28 checks with a real Trivy through the source launcher or the
   PHAR: the vulnerable image fails with every labeled vulnerability and none on the safe package; the
@@ -579,7 +579,7 @@ jobs:
   link and redirect to another origin that no scan may reach. They hold no real data.
 - PHPUnit: `LoopbackTargetTest` (36 tests), `ActiveScanAuthorizationTest` (31 tests),
   `ZapDastAdapterTest` (106 tests, with report shapes taken from real ZAP output) and
-  `SecurityDastCommandTest` (58 tests, with a stand-in launcher in place of ZAP).
+  `SecurityDastCommandTest` (60 tests, with a stand-in launcher in place of ZAP).
 - `tests/security-dast-real.php` runs 30 checks with a real ZAP through the source launcher or the
   PHAR. It serves the fixtures on a loopback port with the PHP built-in server, and a second listener
   whose port extends the port of the target and that must receive no request. The application with

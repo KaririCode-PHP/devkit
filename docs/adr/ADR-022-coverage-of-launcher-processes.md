@@ -41,7 +41,10 @@ counts that of the processes it isolates a test in.
 
 - The coverage of a command is the coverage of the tests that run it as a user does. The coverage report
   shows which integration test covered each line of a command. The same tests cover 92.9% of the lines
-  of `src/` instead of 67%.
+  of `src/` instead of 67%, and the tests added with this decision for the lines still not covered take
+  it to 99.3%. The 51 lines left are guards no test reaches without a change to `src/`: a system call
+  that fails, a file that changes between two reads, data that was already validated, a PHP without
+  PCOV, or a host unlike the test host, such as one without Composer where the devkit looks first.
 - A launcher that a test starts runs slightly slower while coverage is collected. Without PCOV, with
   Xdebug for instance, the children are not measured and the figure is lower than in CI.
 - CI resolves the toolchain anew on each run. A PHPUnit release that changes one of the internal classes
