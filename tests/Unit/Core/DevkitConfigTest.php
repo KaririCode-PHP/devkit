@@ -118,11 +118,33 @@ final class DevkitConfigTest extends TestCase
     }
 
     #[Test]
+    public function unreadableConfigFileThrowsConfigurationException(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        file_put_contents($this->tmpDir . '/devkit.php', '<?php return [];');
+        chmod($this->tmpDir . '/devkit.php', 0o000);
+
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionMessage('Configuration file not readable: ' . $this->tmpDir . '/devkit.php');
+        new DevkitConfig($this->tmpDir);
+    }
+
+    #[Test]
     public function toolVersionsReturnsEmptyArrayWhenNotConfigured(): void
     {
         $config = new DevkitConfig($this->tmpDir);
 
         $this->assertSame([], $config->toolVersions());
+    }
+
+    #[Test]
+    public function toolVersionsReturnsEmptyArrayWhenToolsIsNotAnArray(): void
+    {
+        file_put_contents($this->tmpDir . '/devkit.php', "<?php return ['tools' => 'phpunit'];");
+
+        $this->assertSame([], new DevkitConfig($this->tmpDir)->toolVersions());
     }
 
     #[Test]

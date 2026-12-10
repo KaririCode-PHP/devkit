@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
+use KaririCode\Devkit\Core\DocumentationApiDeclaration;
 use KaririCode\Devkit\Core\DocumentationApiSurface;
 use KaririCode\Devkit\Core\DocumentationSymbols;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationApiSurface::class)]
+#[CoversClass(DocumentationApiDeclaration::class)]
 final class DocumentationApiSurfaceTest extends DocumentationProjectTestCase
 {
     #[Test]

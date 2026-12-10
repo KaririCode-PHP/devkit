@@ -153,6 +153,25 @@ final class DocumentationPortalContentTest extends DocumentationProjectTestCase
     }
 
     #[Test]
+    public function skipsTheMembersThatAnExportDoesNotDescribeAsMembers(): void
+    {
+        $export = $this->export();
+        $symbols = self::listAt($export, ['sections', 'declarations', 'symbols']);
+        $symbol = array_search('Example\\Service', array_column($symbols, 'name'), true);
+        $this->assertIsInt($symbol);
+        $declaration = ['sections', 'declarations', 'symbols', $symbol];
+        $export = self::with($export, [...$declaration, 'methods'], 'run, create');
+        $export = self::with($export, [...$declaration, 'members', 0, 'line'], '8');
+        $export = self::with($export, [...$declaration, 'members', 2, 'name'], ['name']);
+        $content = new DocumentationPortalContent()->build($this->root, $this->encode($this->reseal($export)), false);
+
+        $this->assertSame([], $content['issues']);
+        $service = $this->pages($content)['Example\\Service'];
+        $this->assertSame([], $service['methods']);
+        $this->assertSame(['count', 'instance'], array_column($service['members'], 'name'));
+    }
+
+    #[Test]
     public function reportsAnApiRouteWithoutItsDeclaration(): void
     {
         $export = $this->export();

@@ -1,6 +1,6 @@
 # ADR-021: The devkit runs its own gates on itself
 
-**Status:** Accepted
+**Status:** Accepted — amended on `main` by [ADR-022](ADR-022-coverage-of-launcher-processes.md): the coverage counts the launcher processes the tests start
 **Date:** 2026-12-10
 
 ## Context

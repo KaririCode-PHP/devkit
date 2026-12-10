@@ -45,6 +45,13 @@ final class WorkspaceTest extends TestCase
     }
 
     #[Test]
+    public function createsNothingUnderADirectoryThatDoesNotExist(): void
+    {
+        $this->assertNull(Workspace::create('kcode-workspace-test-missing/'));
+        $this->assertSame([], glob(sys_get_temp_dir() . '/kcode-workspace-test-missing*'));
+    }
+
+    #[Test]
     public function removesWhatTheDirectoryHoldsWithoutFollowingLinks(): void
     {
         $outside = $this->create(['kept']);
@@ -75,6 +82,25 @@ final class WorkspaceTest extends TestCase
         $this->assertTrue(is_link($directory . '/link'));
         $this->assertDirectoryExists($directory . '/target');
         $this->assertSame('kept', file_get_contents($directory . '/file'));
+    }
+
+    #[Test]
+    public function leavesBehindADirectoryItCannotRead(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every directory.');
+        }
+        $directory = $this->create(['locked']);
+        file_put_contents($directory . '/locked/file', 'kept');
+        chmod($directory . '/locked', 0o000);
+
+        try {
+            Workspace::remove($directory);
+        } finally {
+            chmod($directory . '/locked', 0o700);
+        }
+
+        $this->assertSame('kept', file_get_contents($directory . '/locked/file'));
     }
 
     /** @param list<string> $subdirectories */

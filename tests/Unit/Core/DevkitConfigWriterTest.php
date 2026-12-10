@@ -97,6 +97,18 @@ final class DevkitConfigWriterTest extends TestCase
     }
 
     #[Test]
+    public function leavesAFileThatDoesNotLoadUntouched(): void
+    {
+        foreach (["<?php\n\nreturn [\n", "<?php\n\nthrow new RuntimeException('Broken.');\n", "<?php\n\nreturn 'not an array';\n"] as $original) {
+            file_put_contents($this->root . '/devkit.php', $original);
+
+            $this->assertFalse($this->writer->enableRootConfigs($this->root));
+            $this->assertFalse($this->writer->addTools($this->root, ['mockery/mockery' => '^1.6']));
+            $this->assertSame($original, file_get_contents($this->root . '/devkit.php'));
+        }
+    }
+
+    #[Test]
     public function enableRootConfigsWritesAMinimalFile(): void
     {
         $this->assertTrue($this->writer->enableRootConfigs($this->root));

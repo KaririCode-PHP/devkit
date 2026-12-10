@@ -72,6 +72,36 @@ final class DocumentationPortalTest extends KcodeTestCase
         $this->assertSame('/components/example/library/v1.2.3/', $report['components'][0]['route']);
     }
 
+    #[Test]
+    public function printsItsUsageAndPurpose(): void
+    {
+        $result = $this->kcode(['docs:portal', '--help']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stderr']);
+        $this->assertSame("Usage: kcode docs:portal [--preview] FILE [FILE...]\n\nProject admitted exports into a versioned portal catalog (host, JSON)\n", $result['stdout']);
+    }
+
+    #[Test]
+    public function refusesToBuildACatalogWithoutEveryArtifactItNames(): void
+    {
+        file_put_contents($this->projectRoot . '/knowledge.json', '{}');
+        $refusals = [
+            'Expected knowledge artifact file paths.' => [[], ['--preview']],
+            'Cannot read knowledge artifact: missing.json' => [['missing.json'], ['--preview', 'knowledge.json', 'missing.json']],
+            'Cannot read knowledge artifact: src' => [['src']],
+        ];
+
+        foreach ($refusals as $message => $invocations) {
+            foreach ($invocations as $arguments) {
+                $result = $this->kcode(['docs:portal', ...$arguments]);
+
+                $this->assertSame(1, $result['exitCode'], implode(' ', $arguments));
+                $this->assertSame('', $result['stdout']);
+                $this->assertStringContainsString($message, $result['stderr']);
+            }
+        }
+    }
+
     private function fixture(): void
     {
         $this->writeComposerJson(['name' => 'example/library', 'require' => ['php' => '^8.4']]);

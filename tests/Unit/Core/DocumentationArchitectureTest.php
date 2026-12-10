@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationArchitecture;
+use KaririCode\Devkit\Core\DocumentationDependencySite;
 use KaririCode\Devkit\Core\DocumentationSymbols;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationArchitecture::class)]
+#[CoversClass(DocumentationDependencySite::class)]
 final class DocumentationArchitectureTest extends DocumentationProjectTestCase
 {
     #[Test]

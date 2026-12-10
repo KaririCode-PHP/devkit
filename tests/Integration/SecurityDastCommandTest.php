@@ -532,6 +532,29 @@ final class SecurityDastCommandTest extends KcodeTestCase
         $this->assertSame(['Command/SecurityDastCommand.php', 'Security/ZapDastAdapter.php'], $naming);
     }
 
+    #[Test]
+    public function isListedWithItsDescription(): void
+    {
+        $catalog = json_decode($this->kcode(['--help', '--json'], \dirname($this->projectRoot))['stdout'], true, 64, JSON_THROW_ON_ERROR);
+        $this->assertIsArray($catalog);
+        $this->assertIsArray($catalog['commands']);
+
+        $this->assertSame(
+            'Attack one authorized application on the loopback interface with a pinned OWASP ZAP release (trusted Linux host)',
+            array_column($catalog['commands'], 'description', 'name')['security:dast'] ?? null,
+        );
+    }
+
+    #[Test]
+    public function startsNoScanOfALauncherNamedThroughADotSegment(): void
+    {
+        $result = $this->dast(['zap' => $this->directory . '/zap/../zap/zap.sh', 'json' => $this->directory . '/out/evidence.json']);
+
+        // The path is not canonical. Whether it is refused as a value or ZAP is reported unavailable, nothing starts.
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertFileDoesNotExist($this->directory . '/log/arguments');
+    }
+
     /**
      * @param array<string, string|null> $overrides
      * @param array<string, string> $environment

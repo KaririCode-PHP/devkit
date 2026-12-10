@@ -10,6 +10,8 @@ use const JSON_THROW_ON_ERROR;
 
 use KaririCode\Devkit\Command\AbstractCommand;
 use KaririCode\Devkit\Command\Application;
+use KaririCode\Devkit\Command\CleanCommand;
+use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -21,9 +23,11 @@ use SplFileInfo;
  * `kcode <command> --help` prints the usage line and the description of the command and runs nothing: it
  * installs no toolchain, starts no container and writes no file. A command that hands its arguments to
  * another program (`run`, `exec`, `evidence`) takes only a `--help` right after its name as its own.
+ * Without a command, kcode prints its version, every command with its description and the global options.
  */
 #[CoversClass(Application::class)]
 #[CoversClass(AbstractCommand::class)]
+#[CoversClass(CleanCommand::class)]
 final class HelpTest extends KcodeTestCase
 {
     #[Test]
@@ -100,6 +104,52 @@ final class HelpTest extends KcodeTestCase
         $this->assertSame(0, $exec['exitCode'], $exec['stderr']);
         $this->assertStringContainsString($this->execOptions() . ' php --help', $this->dockerCalls());
         $this->assertStringNotContainsString('Usage: kcode exec', $exec['stdout']);
+    }
+
+    #[Test]
+    public function theGlobalHelpListsEveryCommandAndTheGlobalOptions(): void
+    {
+        $catalog = json_decode($this->kcode(['--help', '--json'])['stdout'], true, 64, JSON_THROW_ON_ERROR);
+        $this->assertIsArray($catalog);
+        $this->assertIsArray($catalog['commands']);
+        $commands = [];
+        foreach ($catalog['commands'] as $command) {
+            $this->assertIsArray($command);
+            $this->assertIsString($command['name']);
+            $this->assertIsString($command['description']);
+            $commands[$command['name']] = $command['description'];
+        }
+        // The descriptions start in one column, two spaces after the longest name.
+        $width = max(array_map(strlen(...), array_keys($commands)));
+        $listing = '';
+        foreach ($commands as $name => $description) {
+            $listing .= \sprintf("  %-{$width}s  %s\n", $name, $description);
+        }
+
+        $result = $this->kcode(['--help']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stderr']);
+        $this->assertSame('', $result['stderr']);
+        $this->assertSame(
+            'KaririCode Devkit ' . Devkit::version() . "\n\n"
+            . "Usage:\n  kcode <command> [options] [arguments]\n\n"
+            . "Available commands:\n" . $listing . "\n"
+            . "Options:\n"
+            . "  -h, --help     Show this help\n"
+            . "  -V, --version  Show version\n"
+            . "  --docker       Run tools inside the PHP container (KCODE_DOCKER=1)\n"
+            . "  --no-docker    Run tools on the host even when devkit.php enables Docker\n",
+            $this->plain($result['stdout']),
+        );
+        foreach ([[], ['-h'], ['help']] as $arguments) {
+            $this->assertSame($result['stdout'], $this->kcode($arguments)['stdout'], implode(' ', $arguments));
+        }
+    }
+
+    /** The text of an output without its terminal colors. */
+    private function plain(string $output): string
+    {
+        return (string) preg_replace('/\e\[[0-9;]*m/', '', $output);
     }
 
     /** @return list<string> The paths under the project, relative to it and sorted */

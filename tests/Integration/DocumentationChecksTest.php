@@ -71,4 +71,32 @@ final class DocumentationChecksTest extends KcodeTestCase
         $this->assertStringContainsString('Source does not match revision: docs/untracked.md', $result['stdout']);
         $this->assertStringContainsString('Tracked source missing from inventory: docs/guide.md', $result['stdout']);
     }
+
+    #[Test]
+    public function eachCommandPrintsItsUsageAndPurpose(): void
+    {
+        $helps = [
+            'docs:lint' => "Usage: kcode docs:lint\n\nCheck supported Markdown structure and local links (host, JSON)\n",
+            'docs:provenance' => "Usage: kcode docs:provenance\n\nVerify documentation source bytes against Git HEAD (host, JSON)\n",
+        ];
+
+        foreach ($helps as $command => $help) {
+            $result = $this->kcode([$command, '--help']);
+
+            $this->assertSame(0, $result['exitCode'], $result['stderr']);
+            $this->assertSame($help, $result['stdout'], $command);
+        }
+    }
+
+    #[Test]
+    public function eachCheckRefusesArguments(): void
+    {
+        foreach (['docs:lint', 'docs:provenance'] as $command) {
+            $result = $this->kcode([$command, 'README.md']);
+
+            $this->assertSame(1, $result['exitCode'], $command);
+            $this->assertSame('', $result['stdout'], $command);
+            $this->assertStringContainsString('Unexpected documentation check arguments.', $result['stderr']);
+        }
+    }
 }

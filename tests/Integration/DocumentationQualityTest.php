@@ -75,4 +75,32 @@ final class DocumentationQualityTest extends KcodeTestCase
         $this->assertSame('', $this->composerCalls());
         $this->assertSame('', $this->dockerCalls());
     }
+
+    #[Test]
+    public function eachCommandPrintsItsUsageAndPurpose(): void
+    {
+        $helps = [
+            'docs:coverage' => "Usage: kcode docs:coverage [--min=0..100]\n\nMeasure direct API candidate PHPDoc presence (host, JSON)\n",
+            'docs:examples:verify' => "Usage: kcode docs:examples:verify [--require-complete]\n\nGate PHP example tokenizer syntax without execution (host, JSON)\n",
+        ];
+
+        foreach ($helps as $command => $help) {
+            $result = $this->kcode([$command, '--help']);
+
+            $this->assertSame(0, $result['exitCode'], $result['stderr']);
+            $this->assertSame($help, $result['stdout'], $command);
+        }
+    }
+
+    #[Test]
+    public function exampleGateRefusesAnArgumentItDoesNotTake(): void
+    {
+        foreach ([['--strict'], ['--require-complete', '--require-complete']] as $arguments) {
+            $result = $this->kcode(['docs:examples:verify', ...$arguments]);
+
+            $this->assertSame(1, $result['exitCode'], implode(' ', $arguments));
+            $this->assertSame('', $result['stdout']);
+            $this->assertStringContainsString('Expected --require-complete or no arguments.', $result['stderr']);
+        }
+    }
 }

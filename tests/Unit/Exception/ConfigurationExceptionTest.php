@@ -6,41 +6,33 @@ namespace KaririCode\Devkit\Tests\Unit\Exception;
 
 use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
-use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-#[CoversNothing]
+#[CoversClass(ConfigurationException::class)]
 final class ConfigurationExceptionTest extends TestCase
 {
     #[Test]
-    public function invalidOverrideContainsKeyAndReasonInMessage(): void
+    public function invalidOverrideNamesTheKeyAndTheReason(): void
     {
-        $key = 'phpstan_level';
-        $reason = 'Expected integer, got string.';
+        $exception = ConfigurationException::invalidOverride('phpstan_level', 'Expected integer, got string.');
 
-        $ex = ConfigurationException::invalidOverride($key, $reason);
-
-        $this->assertInstanceOf(ConfigurationException::class, $ex);
-        $this->assertStringContainsString($key, $ex->getMessage());
-        $this->assertStringContainsString($reason, $ex->getMessage());
+        $this->assertSame('Invalid devkit.php key "phpstan_level": Expected integer, got string.', $exception->getMessage());
     }
 
     #[Test]
-    public function fileNotReadableContainsPathInMessage(): void
+    public function fileNotReadableNamesThePath(): void
     {
-        $path = '/etc/shadow';
-        $ex = ConfigurationException::fileNotReadable($path);
+        $exception = ConfigurationException::fileNotReadable('/etc/shadow');
 
-        $this->assertInstanceOf(ConfigurationException::class, $ex);
-        $this->assertStringContainsString($path, $ex->getMessage());
+        $this->assertSame('Configuration file not readable: /etc/shadow', $exception->getMessage());
     }
 
     #[Test]
-    public function exceptionExtendsDevkitException(): void
+    public function isADevkitException(): void
     {
-        $ex = ConfigurationException::invalidOverride('key', 'reason');
-
-        $this->assertInstanceOf(DevkitException::class, $ex);
+        $this->assertInstanceOf(DevkitException::class, ConfigurationException::invalidOverride('key', 'reason'));
+        $this->assertInstanceOf(DevkitException::class, ConfigurationException::fileNotReadable('/path'));
     }
 }

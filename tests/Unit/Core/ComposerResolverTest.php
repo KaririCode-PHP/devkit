@@ -73,4 +73,29 @@ final class ComposerResolverTest extends TestCase
             putenv('COMPOSER_BINARY=' . $originalEnv);
         }
     }
+
+    #[Test]
+    public function looksInTheKnownInstallLocationsWhenComposerIsNotOnThePath(): void
+    {
+        $known = array_values(array_filter(['/usr/local/bin/composer', '/usr/bin/composer'], is_executable(...)));
+        if ([] === $known) {
+            $this->markTestSkipped('Composer is not installed in a known location here.');
+        }
+        $empty = sys_get_temp_dir() . '/devkit_composer_path_' . bin2hex(random_bytes(6));
+        mkdir($empty);
+        $environment = ['COMPOSER_BINARY' => getenv('COMPOSER_BINARY'), 'PATH' => getenv('PATH')];
+        putenv('COMPOSER_BINARY');
+        putenv('PATH=' . $empty);
+
+        try {
+            $resolved = new ComposerResolver()->resolve();
+        } finally {
+            foreach ($environment as $name => $value) {
+                putenv(false === $value ? $name : $name . '=' . $value);
+            }
+            rmdir($empty);
+        }
+
+        $this->assertSame($known[0], $resolved);
+    }
 }

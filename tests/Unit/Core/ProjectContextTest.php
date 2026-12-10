@@ -57,6 +57,13 @@ final class ProjectContextTest extends TestCase
     }
 
     #[Test]
+    public function rootPathReturnsAbsolutePathInTheProjectRoot(): void
+    {
+        $this->assertSame('/var/www/my-project/devkit.lock', $this->context->rootPath('devkit.lock'));
+        $this->assertSame('/var/www/my-project/vendor/autoload.php', $this->context->rootPath('vendor/autoload.php'));
+    }
+
+    #[Test]
     public function buildPathWithFilenameReturnsFullPath(): void
     {
         $path = $this->context->buildPath('kcode.phar');

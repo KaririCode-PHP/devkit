@@ -174,7 +174,7 @@ archives of the [corpus](../../tests/Fixtures/security-corpus/README.md#configur
 PHPUnit covers what needs no tool: `ConfigurationScopeTest` (15 tests) for the file selection, the
 excluded directories, symbolic links, unsupported names and limits; `SemgrepAdapterTest` (80 tests, 10
 of them for the configuration provider) for the arguments, the two rule files and the report checks;
-`SecurityScanCommandTest` (84 tests, 11 of them for the configuration provider and the malformed
+`SecurityScanCommandTest` (85 tests, 11 of them for the configuration provider and the malformed
 manifest) for the command with a stand-in executable.
 
 ## P3.2 — Container image scan
@@ -217,7 +217,7 @@ schema.
 PHPUnit covers what needs no tool: `ImageSelectionTest` (32 tests) for the reference grammar and the
 measurement of an archive; `TrivyImageAdapterTest` (76 tests) for the arguments, the report checks, the
 normalization and the limits, with report shapes taken from the output of both releases;
-`SecurityImageCommandTest` (52 tests) for the command with a stand-in executable, among them the
+`SecurityImageCommandTest` (55 tests) for the command with a stand-in executable, among them the
 explicit environment, the empty private working directory, eleven kinds of tool failure and the reports
 that are too large to list.
 
@@ -302,7 +302,7 @@ PHPUnit covers what needs no tool: `LoopbackTargetTest` (36 tests) for the targe
 belongs to an origin; `ActiveScanAuthorizationTest` (31 tests) for the authorization document, its
 admission by digest and its published schema; `ZapDastAdapterTest` (106 tests) for the arguments, the
 plan, the environment, the installation checks, the report checks, the normalization and the limits,
-with report shapes taken from real ZAP output; `SecurityDastCommandTest` (58 tests) for the command
+with report shapes taken from real ZAP output; `SecurityDastCommandTest` (60 tests) for the command
 with a stand-in launcher, among them the explicit environment, the time limit, twelve kinds of run
 that give no admissible report, the reports that name another site, and that no other command and no
 other source file can start the scan.
@@ -341,8 +341,8 @@ python3 tests/json-schema-check.py docs/schema/assurance-summary-1.0.schema.json
 
 The PHPUnit classes cover [`kcode assure`](../CLI.md#unified-assurance-run) without a real
 tool: `AssurancePlanTest` (29 tests) for the two profiles and the settings of `devkit.php`,
-`AssuranceSummaryTest` (65 tests) for the decision, the summary and its verification, and
-`AssureCommandTest` (53 tests) for the command with stand-in tools: every exit status of every
+`AssuranceSummaryTest` (69 tests) for the decision, the summary and its verification, and
+`AssureCommandTest` (58 tests) for the command with stand-in tools: every exit status of every
 control, missing tools, missing scan inputs, refused settings and arguments, the files of an evidence
 directory, every refusal of the verification and the container mode.
 

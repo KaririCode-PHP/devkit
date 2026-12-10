@@ -65,4 +65,13 @@ final class DocumentationReferencesTest extends DocumentationProjectTestCase
 
         $this->assertSame(['schemaVersion' => '1.0', 'checked' => 0, 'skipped' => 3, 'issues' => []], new DocumentationReferences()->check($this->root));
     }
+
+    #[Test]
+    public function skipsALinkWhoseDecodedPathIsAbsoluteOrHoldsABackslashOrANullByte(): void
+    {
+        $this->write('README.md', "# Example\n\n[slash](%2Fdocs%2Fguide.md#install) [backslash](docs%5Cguide.md#install) [null](docs/guide.md%00#install) [plain](docs/guide.md#install)\n");
+        $this->write('docs/guide.md', "# Guide\n\n## Install\n");
+
+        $this->assertSame(['schemaVersion' => '1.0', 'checked' => 1, 'skipped' => 3, 'issues' => []], new DocumentationReferences()->check($this->root));
+    }
 }

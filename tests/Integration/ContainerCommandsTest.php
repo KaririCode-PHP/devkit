@@ -13,6 +13,7 @@ use KaririCode\Devkit\Command\ShellCommand;
 use KaririCode\Devkit\Command\UpCommand;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -141,6 +142,66 @@ final class ContainerCommandsTest extends KcodeTestCase
     }
 
     #[Test]
+    #[DataProvider('commands')]
+    public function printsTheUsageAndThePurposeOfACommandWithoutRunningIt(string $command, string $usage, string $purpose): void
+    {
+        $result = $this->kcode([$command, '--help']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stderr']);
+        $this->assertSame("Usage: {$usage}\n\n{$purpose}\n", $result['stdout']);
+        $this->assertSame('', $this->dockerCalls());
+        $this->assertDirectoryDoesNotExist($this->projectRoot . '/.kcode');
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function commands(): iterable
+    {
+        yield 'up' => ['up', 'kcode up [--build]', 'Start the PHP container (--build to rebuild the image)'];
+        yield 'down' => ['down', 'kcode down [--volumes]', 'Stop and remove the PHP container (--volumes to drop volumes)'];
+        yield 'ps' => ['ps', 'kcode ps [docker compose ps options...]', 'Show the state of the project containers'];
+        yield 'logs' => ['logs', 'kcode logs [--follow] [<service>]', 'Show container logs (--follow, or a service name)'];
+        yield 'exec' => ['exec', 'kcode exec <command> [arguments...]', 'Run a command in the PHP container (e.g. kcode exec composer update)'];
+        yield 'shell' => ['shell', 'kcode shell [<shell>]', 'Open a shell in the PHP container (default: sh)'];
+    }
+
+    #[Test]
+    public function upReportsAContainerThatDoesNotStart(): void
+    {
+        $result = $this->kcode(['up'], null, $this->dockerThatCannotStart());
+
+        $this->assertSame(4, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringContainsString('docker compose up failed (exit 4).', $result['stderr']);
+        $this->assertStringNotContainsString('Container running', $result['stdout']);
+    }
+
+    #[Test]
+    public function execAndShellRunNothingWhenTheContainerDoesNotStart(): void
+    {
+        $environment = $this->dockerThatCannotStart();
+
+        $exec = $this->kcode(['exec', 'php', '-v'], null, $environment);
+        $shell = $this->kcode(['shell'], null, $environment);
+
+        $this->assertSame([4, 4], [$exec['exitCode'], $shell['exitCode']], $exec['stderr'] . $shell['stderr']);
+        $this->assertSame(2, substr_count($this->dockerCalls(), "{$this->composePrefix()} up --detach --wait\n"));
+        $this->assertStringNotContainsString(' exec ', $this->dockerCalls());
+    }
+
+    #[Test]
+    public function execAndShellUseTheContainerOfADockerRun(): void
+    {
+        $this->markContainerRunning();
+
+        $exec = $this->kcode(['--docker', 'exec', 'php', '-v']);
+        $shell = $this->kcode(['--docker', 'shell', 'bash']);
+
+        $this->assertSame([0, 0], [$exec['exitCode'], $shell['exitCode']], $exec['stderr'] . $shell['stderr']);
+        $this->assertStringContainsString("{$this->composePrefix()} {$this->execOptions()} php -v\n", $this->dockerCalls());
+        $this->assertStringContainsString("{$this->composePrefix()} {$this->execOptions()} bash\n", $this->dockerCalls());
+        $this->assertStringNotContainsString(' up ', $this->dockerCalls());
+    }
+
+    #[Test]
     public function dockerFlagRunsToolCommandsInTheContainer(): void
     {
         mkdir($this->projectRoot . '/.kcode/vendor/bin', 0o777, true);
@@ -157,5 +218,19 @@ final class ContainerCommandsTest extends KcodeTestCase
             "php {$this->projectRoot}/.kcode/vendor/bin/phpunit --configuration {$this->projectRoot}/.kcode/phpunit.xml.dist",
             $calls,
         );
+    }
+
+    /**
+     * A stand-in for docker that logs like the default one, reports no running container and fails to start one.
+     *
+     * @return array<string, string> The environment of a run that uses it
+     */
+    private function dockerThatCannotStart(): array
+    {
+        $path = \dirname($this->projectRoot) . '/docker-that-cannot-start';
+        file_put_contents($path, "#!/bin/sh\necho \"docker \$*\" >> \"\$KCODE_FAKE_DOCKER_LOG\"\ncase \" \$* \" in *\" up \"*) exit 4 ;; esac\nexit 0\n");
+        chmod($path, 0o755);
+
+        return ['KCODE_DOCKER_BINARY' => $path];
     }
 }

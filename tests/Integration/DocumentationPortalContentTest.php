@@ -63,4 +63,34 @@ final class DocumentationPortalContentTest extends KcodeTestCase
         $this->assertSame([], $report['pages']);
         $this->assertStringContainsString('inventory does not match', $report['issues'][0]);
     }
+
+    #[Test]
+    public function printsItsUsageAndPurpose(): void
+    {
+        $result = $this->kcode(['docs:portal:content', '--help']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stderr']);
+        $this->assertSame("Usage: kcode docs:portal:content [--preview] FILE\n\nHydrate portal pages from an admitted artifact and local source hashes (host, JSON)\n", $result['stdout']);
+    }
+
+    #[Test]
+    public function refusesAnythingButOneReadableArtifact(): void
+    {
+        file_put_contents($this->projectRoot . '/knowledge.json', '{}');
+        $refusals = [
+            'Expected one knowledge artifact file.' => [[], ['--preview'], ['knowledge.json', 'knowledge.json']],
+            'Cannot read knowledge artifact: missing.json' => [['missing.json'], ['--preview', 'missing.json']],
+            'Cannot read knowledge artifact: src' => [['src']],
+        ];
+
+        foreach ($refusals as $message => $invocations) {
+            foreach ($invocations as $arguments) {
+                $result = $this->kcode(['docs:portal:content', ...$arguments]);
+
+                $this->assertSame(1, $result['exitCode'], implode(' ', $arguments));
+                $this->assertSame('', $result['stdout']);
+                $this->assertStringContainsString($message, $result['stderr']);
+            }
+        }
+    }
 }

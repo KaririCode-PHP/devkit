@@ -55,6 +55,7 @@ final class ReleaseProvenanceTest extends TestCase
             case "$1 $2" in
               'attestation trusted-root')
                 [ -f "$here/roots.status" ] && exit "$(cat "$here/roots.status")"
+                [ -f "$here/bundle.blocked" ] && mkdir bundle.json
                 [ -f "$here/roots.empty" ] || echo '{"mediaType":"application/vnd.dev.sigstore.trustedroot+json;version=0.1"}'
                 ;;
               'attestation verify')
@@ -293,6 +294,16 @@ final class ReleaseProvenanceTest extends TestCase
         unlink($this->directory . '/roots.status');
         touch($this->directory . '/roots.empty');
         $this->assertSame(['status' => 'incomplete', 'reason' => 'trust-roots-unavailable', 'attested' => null], $this->verify());
+    }
+
+    #[Test]
+    public function isIncompleteWhenTheBundleCannotBeHandedToTheTool(): void
+    {
+        // The stand-in leaves a directory in the working directory where the copy of the bundle goes.
+        touch($this->directory . '/bundle.blocked');
+
+        $this->assertSame(['status' => 'incomplete', 'reason' => 'tool-error', 'attested' => null], $this->verify());
+        $this->assertSame("attestation trusted-root\n", file_get_contents($this->directory . '/calls'));
     }
 
     #[Test]

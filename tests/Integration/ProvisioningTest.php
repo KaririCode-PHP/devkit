@@ -203,6 +203,22 @@ final class ProvisioningTest extends KcodeTestCase
     }
 
     #[Test]
+    public function cleanEmptiesTheBuildDirectoryAndKeepsTheToolchain(): void
+    {
+        $this->kcode(['test']);
+        mkdir($this->projectRoot . '/.kcode/build/coverage');
+        file_put_contents($this->projectRoot . '/.kcode/build/coverage/index.html', '<html></html>');
+
+        $result = $this->kcode(['clean']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringContainsString('Build directory cleaned: .kcode/build/', $result['stdout']);
+        $this->assertSame(['.', '..'], scandir($this->projectRoot . '/.kcode/build'));
+        $this->assertFileExists($this->projectRoot . '/.kcode/phpunit.xml.dist');
+        $this->assertDirectoryExists($this->projectRoot . '/.kcode/vendor/bin');
+    }
+
+    #[Test]
     public function cleanAllRemovesTheWholeKcodeDirectory(): void
     {
         $this->kcode(['test']);
