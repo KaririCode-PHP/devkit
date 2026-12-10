@@ -63,6 +63,27 @@ final readonly class AssurancePlan
      */
     public static function resolve(array $settings, ?string $profile = null): self
     {
+        [$default, $changes] = self::configuration($settings);
+        $profile ??= $default;
+        if (! isset(self::PROFILES[$profile])) {
+            throw new InvalidArgumentException('Unknown profile: the profiles are fast and standard.');
+        }
+
+        [$controls, $disabled] = self::selection($profile, $changes[$profile] ?? []);
+
+        return new self($profile, $controls, $disabled);
+    }
+
+    /**
+     * The default profile of the project and what it changes in each profile. Every profile is checked, so a
+     * mistake in one does not wait for the day that profile is selected.
+     *
+     * @param array<array-key, mixed> $settings The `assurance` entry of devkit.php
+     *
+     * @return array{string, array<string, array<string, false|array{required?: bool, arguments?: list<string>}>>}
+     */
+    private static function configuration(array $settings): array
+    {
         self::known($settings, ['profile', 'profiles'], 'assurance');
         $default = $settings['profile'] ?? self::DEFAULT_PROFILE;
         $profiles = $settings['profiles'] ?? [];
@@ -70,21 +91,29 @@ final readonly class AssurancePlan
             throw new InvalidArgumentException('assurance: "profile" is fast or standard, and "profiles" is an array.');
         }
         self::known($profiles, array_keys(self::PROFILES), 'assurance.profiles');
-        // Every profile is checked, so a mistake in one does not wait for the day that profile is selected.
         $changes = [];
         foreach (array_keys(self::PROFILES) as $name) {
             $changes[$name] = self::changes($profiles[$name] ?? [], 'assurance.profiles.' . $name);
         }
-        $profile ??= $default;
-        if (! isset(self::PROFILES[$profile])) {
-            throw new InvalidArgumentException('Unknown profile: the profiles are fast and standard.');
-        }
 
+        return [$default, $changes];
+    }
+
+    /**
+     * The controls of the profile after the changes of the project, in the order of a run, and the controls of
+     * the profile that the project removes.
+     *
+     * @param array<string, false|array{required?: bool, arguments?: list<string>}> $changes
+     *
+     * @return array{list<Control>, list<string>}
+     */
+    private static function selection(string $profile, array $changes): array
+    {
         $controls = [];
         $disabled = [];
-        foreach (self::CONTROLS as $id => [$category, $command]) {
+        foreach (self::CONTROLS as $id => $definition) {
             $preset = self::PROFILES[$profile][$id] ?? null;
-            $change = $changes[$profile][$id] ?? null;
+            $change = $changes[$id] ?? null;
             if (false === $change) {
                 if (null !== $preset) {
                     $disabled[] = $id;
@@ -95,17 +124,30 @@ final readonly class AssurancePlan
             if (null === $preset && null === $change) {
                 continue;
             }
-            $controls[] = [
-                'id' => $id,
-                'category' => $category,
-                'command' => [...$command, ...($change['arguments'] ?? [])],
-                // A control the project adds is required unless the project says otherwise.
-                'required' => $change['required'] ?? $preset ?? true,
-                'origin' => null === $change ? 'profile' : 'project',
-            ];
+            $controls[] = self::control($id, $definition, $preset, $change);
         }
 
-        return new self($profile, $controls, $disabled);
+        return [$controls, $disabled];
+    }
+
+    /**
+     * @param array{string, list<string>, list<string>, list<int>, bool} $definition The entry of the control in CONTROLS
+     * @param array{required?: bool, arguments?: list<string>}|null $change What the project changes, if anything
+     *
+     * @return Control
+     */
+    private static function control(string $id, array $definition, ?bool $preset, ?array $change): array
+    {
+        [$category, $command] = $definition;
+
+        return [
+            'id' => $id,
+            'category' => $category,
+            'command' => [...$command, ...($change['arguments'] ?? [])],
+            // A control the project adds is required unless the project says otherwise.
+            'required' => $change['required'] ?? $preset ?? true,
+            'origin' => null === $change ? 'profile' : 'project',
+        ];
     }
 
     /** @return array{runners: list<string>, findings: list<int>, host: bool} */
