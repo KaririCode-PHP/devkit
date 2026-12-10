@@ -38,7 +38,7 @@ GitHub and Slack tokens, a user and a password in a URL, and a long quoted
 value given to a name such as `password` or `api_key`. An IP address or
 `localhost` and a port before the `@` of a URL, as in
 `http://127.0.0.1:8080@example.com`, are a host and not a credential, and are
-not reported (unreleased). No marker in a file silences a finding.
+not reported (since 1.5.0). No marker in a file silences a finding.
 
 An SBOM does not prove that no vulnerability is present.
 [Supply-chain assurance](security/SUPPLY-CHAIN.md) describes what the SBOM
@@ -181,7 +181,7 @@ expects, obtained apart from the directory, and the command checks that:
 - `knowledge.json` passes the integrity check of the knowledge export, is bound to the declared
   revision when `docs:export --provenance` bound it to a commit, and says what the summary records
   for the control. The bytes inspected are held to the recorded SHA-256 once more, so an export
-  replaced after its digest was checked is refused (unreleased).
+  replaced after its digest was checked is refused (since 1.5.0).
 
 `security.sarif` and `architecture.json` are held to their digests only. A verified summary repeats
 its decision: exit 0 for `passed`, 1 for `failed`, 2 for `incomplete`. A summary that does not verify

@@ -1,6 +1,6 @@
 # ADR-008: On-Demand Toolchain Provisioning for a Global `kcode`
 
-**Status:** Accepted — amended on `main` by [ADR-010](ADR-010-consumer-independence.md) (unreleased; see the amendment)
+**Status:** Accepted — amended in 1.4.0 by [ADR-010](ADR-010-consumer-independence.md) (see the amendment)
 **Date:** 2026-11-25
 **Deciders:** Walmir Silva
 **Context:** KaririCode Framework Devkit v1.2.0

@@ -1,6 +1,6 @@
 # SPEC-001: Project Detection and Configuration Merging
 
-**Version:** 1.4.0
+**Version:** 1.5.0
 **Status:** Normative
 **Date:** 2025-02-28 (revised 2026-12-10)
 **Author:** Walmir Silva
@@ -268,7 +268,7 @@ LevelSetList::UP_TO_PHP_84, SetList::CODE_QUALITY, SetList::DEAD_CODE,
 SetList::TYPE_DECLARATION
 ```
 
-Up to 1.4.0 the list also named `SetList::EARLY_RETURN`. Rector removed that set when it moved the early-return rules into `SetList::CODE_QUALITY`, and a generated configuration that names a removed set stops Rector before it reads a file. The list no longer names it (unreleased).
+Up to 1.4.0 the list also named `SetList::EARLY_RETURN`. Rector removed that set when it moved the early-return rules into `SetList::CODE_QUALITY`, and a generated configuration that names a removed set stops Rector before it reads a file. The list no longer names it (since 1.5.0).
 
 ### 7.3 Default exclusions
 

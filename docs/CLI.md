@@ -17,7 +17,7 @@ prints its version; neither reads the project. A command marked
 | `--docker` | Run the command's tools in the generated PHP container. |
 | `--no-docker` | Run them on the host, even when `devkit.php` enables Docker. |
 | `--untrusted` | Start in untrusted mode: see [startup trust mode](#startup-trust-mode). |
-| `-h`, `--help` | List the commands; with `--json` (unreleased), as one [JSON document](#json-output-unreleased). After a command name, print the help of that command (unreleased). |
+| `-h`, `--help` | List the commands; with `--json` (since 1.5.0), as one [JSON document](#json-output). After a command name, print the help of that command (since 1.5.0). |
 | `-V`, `--version` | Print the version. |
 
 The command-line flag takes precedence over the `KCODE_DOCKER` environment
@@ -27,7 +27,7 @@ after a literal `--` are passed on unread: `kcode exec -- php script.php
 
 `kcode <command> --help`, or `-h`, prints the usage line and the description
 of the command and exits 0. It installs no toolchain, starts no container and
-writes no file (unreleased). `run`, `exec` and `evidence` hand their arguments
+writes no file (since 1.5.0). `run`, `exec` and `evidence` hand their arguments
 to another program, so for them only a `--help` right after the command name
 asks for their help: `kcode run infection --help` shows the help of Infection.
 A `--help` after a literal `--` is passed on like any other argument.
@@ -58,8 +58,8 @@ kcode cs:fix --check
 kcode rector
 ```
 
-`quality`, `test`, `analyse`, `cs:fix` and `rector` also accept `--json` (unreleased), which prints a
-[JSON report](#json-output-unreleased) instead of the human output.
+`quality`, `test`, `analyse`, `cs:fix` and `rector` also accept `--json` (since 1.5.0), which prints a
+[JSON report](#json-output) instead of the human output.
 
 `kcode run` takes a binary name, not a path. It looks in `.kcode/vendor/bin/`
 first and then in the project's `vendor/bin/`, and exits with 127 when neither
@@ -93,9 +93,9 @@ readiness: see [Evidence](EVIDENCE.md) and [Mutation testing](MUTATION.md).
 
 | Command | Behavior and options |
 |---|---|
-| `complexity [source-dir [baseline.json]]` | Check the complexity budgets of methods and classes; exit 1 on a hard violation. Since the unreleased version an option, a third argument or a missing source directory exits 2. |
-| `secret:scan` | Scan the project files for credential patterns; `--self-test` checks that a planted key is found. Since the unreleased version any other argument exits 2. |
-| `sbom [output]` | Write a CycloneDX 1.5 document from the Composer locks. Since 1.4.0 it also records scopes, the dependency graph and unresolved requirements. Since the unreleased version an option or a second argument exits 2 and writes nothing, where 1.4.0 and earlier wrote the document to a file of that name. |
+| `complexity [source-dir [baseline.json]]` | Check the complexity budgets of methods and classes; exit 1 on a hard violation. Since 1.5.0 an option, a third argument or a missing source directory exits 2. |
+| `secret:scan` | Scan the project files for credential patterns; `--self-test` checks that a planted key is found. Since 1.5.0 any other argument exits 2. |
+| `sbom [output]` | Write a CycloneDX 1.5 document from the Composer locks. Since 1.4.0 it also records scopes, the dependency graph and unresolved requirements. Since 1.5.0 an option or a second argument exits 2 and writes nothing, where 1.4.0 and earlier wrote the document to a file of that name. |
 | `coverage:evidence <coverage.php> <repository> <revision> <run-id> <output.json>` | Export trusted PHPUnit line-coverage evidence. |
 | `evidence <operation>` | Analyze mutation and coverage evidence with host Python; without an operation it lists them. |
 
@@ -105,8 +105,8 @@ readiness: see [Evidence](EVIDENCE.md) and [Mutation testing](MUTATION.md).
 
 | Command | Behavior |
 |---|---|
-| `agent:skill` (unreleased) | Print the Agent Skill (`SKILL.md`) that teaches an AI agent to use `kcode`; it writes no file. See [AI agents](AI-AGENTS.md). |
-| `mcp` (unreleased) | Serve the safe commands to AI agents over the Model Context Protocol, on standard input and output, until the client closes standard input. See [AI agents](AI-AGENTS.md#mcp-server). |
+| `agent:skill` | Print the Agent Skill (`SKILL.md`) that teaches an AI agent to use `kcode`; it writes no file. See [AI agents](AI-AGENTS.md). |
+| `mcp` | Serve the safe commands to AI agents over the Model Context Protocol, on standard input and output, until the client closes standard input. See [AI agents](AI-AGENTS.md#mcp-server). |
 
 ### Security
 
@@ -122,7 +122,7 @@ readiness: see [Evidence](EVIDENCE.md) and [Mutation testing](MUTATION.md).
 | `security:release` | [Release admission](#release-admission) of a built artifact. |
 | `assure` | [Unified assurance run](#unified-assurance-run) of the controls a profile selects. |
 
-## JSON output (unreleased)
+## JSON output
 
 `kcode --help --json` prints the command list as one JSON document: `schema_version`, `name`,
 `version`, the global `options` and, for each command, its `name`, `description`, whether it prepares

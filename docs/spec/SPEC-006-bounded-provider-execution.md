@@ -10,7 +10,7 @@ This specification defines how KaririCode Devkit runs the executable of a securi
 
 ## 2. Scope
 
-Covers `BoundedExecutor`, `BoundedResult`, `ExecutionBudget` and `ExecutionOutcome` in `src/Security/`. They exist since 1.4.0, except `ExecutionBudget` (unreleased): in 1.4.0 `execute()` took the two budgets as two integers.
+Covers `BoundedExecutor`, `BoundedResult`, `ExecutionBudget` and `ExecutionOutcome` in `src/Security/`. They exist since 1.4.0, except `ExecutionBudget` (since 1.5.0): in 1.4.0 `execute()` took the two budgets as two integers.
 
 The executor serves a trusted launcher and runtime that start a provider the owner trusts independently, on a Linux host. It is not safe for arbitrary executable input. [SPEC-007](SPEC-007-provider-admission.md) admits the executable before this executor starts it, and [SPEC-014](SPEC-014-security-orchestration.md) turns the result into a provider report. The earlier commands, such as `kcode test` and `kcode security`, do not use it: they run tools through `ProcessExecutor` ([SPEC-003](SPEC-003-tool-runner.md)).
 

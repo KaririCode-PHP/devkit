@@ -29,7 +29,7 @@ flowchart TD
 | `src/Configuration` | Render the tool configs, the toolchain manifest and the Docker files |
 | `src/Runner` | Resolve a tool's executable, select its config and build its arguments |
 | `src/Security` | Bounded execution, pinned provider adapters, policy, findings, evidence and release admission |
-| `src/Mcp` (unreleased) | The MCP server of `kcode mcp`: the protocol, the stdio transport and the catalog of exposed tools |
+| `src/Mcp` | The MCP server of `kcode mcp`: the protocol, the stdio transport and the catalog of exposed tools |
 | `src/ValueObject` | Immutable settings and results |
 | `src/Exception` | The exceptions `kcode` raises |
 | `resources/quality` | The PHP scripts of `complexity`, `secret:scan`, `sbom` and `coverage:evidence` |
@@ -97,9 +97,9 @@ flowchart TD
 
 A tool runner looks for its executable in `.kcode/vendor/bin/`, then in the
 project's `vendor/bin/` and, on the host only, on `PATH`, searched without a
-shell and skipping its empty and relative entries (unreleased). `kcode run` checks the two
+shell and skipping its empty and relative entries (since 1.5.0). `kcode run` checks the two
 vendor directories only. On the host the Composer audit runs the Composer that
-`COMPOSER_BINARY` names (unreleased; see
+`COMPOSER_BINARY` names (since 1.5.0; see
 [Configuration](CONFIGURATION.md#environment-variables)), then `composer` on
 `PATH`, then the vendor binary. See
 [ADR-023](adr/ADR-023-path-search-without-a-shell.md). A root tool config

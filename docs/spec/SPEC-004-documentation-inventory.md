@@ -9,7 +9,7 @@
 Provide a dependency-free, read-only source inventory for documentation
 portals and other consumers, such as the KaririCode Engineering Portal. The
 repository remains authoritative. The commands this specification describes
-exist only on the `main` branch.
+exist since 1.4.0.
 
 ## Contract
 

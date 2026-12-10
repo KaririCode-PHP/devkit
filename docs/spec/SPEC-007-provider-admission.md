@@ -10,7 +10,7 @@ This specification defines the check that admits the executable of a security pr
 
 ## 2. Scope
 
-Covers `ExecutableVerifier`, `ExecutableAdmission`, `PinnedProviderExecutor` and `ProviderPin` in `src/Security/`. They exist since 1.4.0, except `ProviderPin` (unreleased): in 1.4.0 `execute()` took the path, the digest and the two budgets as separate arguments.
+Covers `ExecutableVerifier`, `ExecutableAdmission`, `PinnedProviderExecutor` and `ProviderPin` in `src/Security/`. They exist since 1.4.0, except `ProviderPin` (since 1.5.0): in 1.4.0 `execute()` took the path, the digest and the two budgets as separate arguments.
 
 Admission is explicit and pinned. An installation of the tool that is protected independently is a prerequisite the caller meets: Devkit installs no provider (§7). The orchestrator of [SPEC-014](SPEC-014-security-orchestration.md) starts every provider through this check, and `kcode security:release` admits the GitHub CLI the same way ([Supply-chain assurance](../security/SUPPLY-CHAIN.md)).
 
