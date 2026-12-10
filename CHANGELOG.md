@@ -14,6 +14,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `kcode agent:skill` prints an Agent Skill (`SKILL.md`) that teaches an AI agent which command answers which question, how to read the JSON results and exit codes, and which commands to run only when the user asks. It writes no file. The repository gains an `AGENTS.md` for agents that change Devkit. See [AI agents](docs/AI-AGENTS.md).
 - `kcode mcp` serves fifteen safe commands to AI agents over the Model Context Protocol on stdio: the quality pipeline, the tests, static analysis, the code style check, the Rector preview, the assurance plan and run, the dependency audit, the secret scan, the complexity budgets, four documentation checks and the command list. It implements the stateless revision 2026-07-28 and the `initialize` handshake of older clients up to 2025-11-25. Each call runs one existing command as a child of the same launcher and returns its exit code, its bounded output and, when the command prints one, its JSON report. No tool changes source files, runs an arbitrary program, manages containers or scans an image or an application, and the untrusted startup mode refuses the server. See [AI agents](docs/AI-AGENTS.md#mcp-server).
 
+### Fixed
+
+- `kcode rector` and `kcode format` run again with current Rector releases on the `kariricode` profile, the default of every `kariricode/*` package. Its default sets no longer name `SetList::EARLY_RETURN`, which Rector removed when it moved the early-return rules into `SetList::CODE_QUALITY`, and which stopped Rector with "Undefined constant" before it read a file. A project that lists the set under `rector_sets` in `devkit.php` removes it there.
+
 ---
 
 ## [1.4.0] — 2026-12-09
