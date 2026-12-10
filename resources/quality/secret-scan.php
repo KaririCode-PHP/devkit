@@ -27,11 +27,11 @@ $scan = static function (string $root) use ($patterns): array {
     $findings = [];
     $files = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
         new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
-        static fn(SplFileInfo $entry): bool => !in_array($entry->getFilename(), ['vendor', 'build', '.git'], true),
+        static fn (SplFileInfo|string $entry): bool => ! in_array($entry instanceof SplFileInfo ? $entry->getFilename() : basename($entry), ['vendor', 'build', '.git'], true),
     ));
 
     foreach ($files as $file) {
-        if (!$file instanceof SplFileInfo || $file->isLink() || !$file->isFile() || $file->getSize() > 1_048_576) {
+        if (! $file instanceof SplFileInfo || $file->isLink() || ! $file->isFile() || $file->getSize() > 1_048_576) {
             continue;
         }
 
@@ -67,7 +67,7 @@ $scan = static function (string $root) use ($patterns): array {
 };
 
 $arguments = array_slice($argv, 1);
-if (!in_array($arguments, [[], ['--self-test']], true)) {
+if (! in_array($arguments, [[], ['--self-test']], true)) {
     fwrite(STDERR, "Usage: kcode secret:scan [--self-test]\n");
     exit(2);
 }

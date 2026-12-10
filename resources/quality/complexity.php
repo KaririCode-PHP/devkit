@@ -29,7 +29,11 @@ use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\NodeFinder;
 use PhpParser\ParserFactory;
 
-require getcwd() . '/.kcode/vendor/autoload.php';
+$workingDirectory = getcwd();
+if ($workingDirectory === false) {
+    throw new RuntimeException('Project directory unavailable.');
+}
+require $workingDirectory . '/.kcode/vendor/autoload.php';
 
 const BUDGETS = ['cyclomatic' => 10, 'nesting' => 3, 'parameters' => 4];
 const MAX_PUBLIC = 10;
@@ -49,7 +53,7 @@ const NESTERS = [
 
 function cyclomatic(ClassMethod $method): int
 {
-    $nodes = (new NodeFinder())->find($method->stmts ?? [], static fn(Node $node): bool => in_array($node::class, DECISIONS, true));
+    $nodes = new NodeFinder()->find($method->stmts ?? [], static fn (Node $node): bool => in_array($node::class, DECISIONS, true));
 
     return 1 + count($nodes);
 }
@@ -68,7 +72,7 @@ function nesting(array $nodes, int $depth = 0): int
             continue;
         }
 
-        if (!$node instanceof Node) {
+        if (! $node instanceof Node) {
             continue;
         }
 
@@ -88,7 +92,7 @@ function isParameterObjectConstructor(Node\Stmt\ClassLike $type, ClassMethod $me
     return $method->name->toString() === '__construct'
         && $type instanceof Node\Stmt\Class_
         && $type->isReadonly()
-        && array_all($method->params, static fn(Node\Param $param): bool => $param->flags !== 0);
+        && array_all($method->params, static fn (Node\Param $param): bool => $param->flags !== 0);
 }
 
 /**
@@ -101,17 +105,17 @@ function baseline(string $file): array
         throw new RuntimeException('Cannot read complexity baseline: ' . $file);
     }
     $data = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
-    if (!is_array($data)) {
+    if (! is_array($data)) {
         throw new RuntimeException('Complexity baseline must be a JSON object.');
     }
     $baseline = [];
 
     foreach ($data as $metric => $entries) {
-        if (!is_string($metric) || !isset(BUDGETS[$metric]) || !is_array($entries)) {
+        if (! is_string($metric) || ! isset(BUDGETS[$metric]) || ! is_array($entries)) {
             throw new RuntimeException('Invalid complexity baseline metric.');
         }
         foreach ($entries as $where => $reason) {
-            if (!is_string($where) || !is_string($reason) || trim($reason) === '') {
+            if (! is_string($where) || ! is_string($reason) || trim($reason) === '') {
                 throw new RuntimeException('Invalid complexity baseline entry.');
             }
             $baseline[$metric][$where] = $reason;
@@ -122,17 +126,17 @@ function baseline(string $file): array
 }
 
 $arguments = array_slice($argv, 1);
-if (count($arguments) > 2 || array_any($arguments, static fn(string $argument): bool => str_starts_with($argument, '-'))) {
+if (count($arguments) > 2 || array_any($arguments, static fn (string $argument): bool => str_starts_with($argument, '-'))) {
     fwrite(STDERR, "Usage: kcode complexity [<source-dir> [<baseline.json>]]\n");
     exit(2);
 }
 
 $directory = $arguments[0] ?? 'src';
-if (!is_dir($directory)) {
+if (! is_dir($directory)) {
     fwrite(STDERR, sprintf("complexity: the source directory %s does not exist.\n", $directory));
     exit(2);
 }
-$parser = (new ParserFactory())->createForHostVersion();
+$parser = new ParserFactory()->createForHostVersion();
 $accepted = isset($arguments[1]) ? baseline($arguments[1]) : [];
 $breaches = [];
 $violations = [];
@@ -141,13 +145,13 @@ $methods = 0;
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS));
 
 foreach ($files as $file) {
-    if (!$file instanceof SplFileInfo || $file->getExtension() !== 'php') {
+    if (! $file instanceof SplFileInfo || $file->getExtension() !== 'php') {
         continue;
     }
 
     $ast = $parser->parse((string) file_get_contents($file->getPathname())) ?? [];
 
-    foreach ((new NodeFinder())->findInstanceOf($ast, Node\Stmt\ClassLike::class) as $type) {
+    foreach (new NodeFinder()->findInstanceOf($ast, Node\Stmt\ClassLike::class) as $type) {
         $name = $type->name?->toString() ?? '(anonymous)';
         $public = 0;
 
@@ -169,7 +173,7 @@ foreach ($files as $file) {
 
                 $breaches[$metric][$where] = true;
 
-                if (!isset($accepted[$metric][$where])) {
+                if (! isset($accepted[$metric][$where])) {
                     $violations[] = sprintf('%s %s %d > %d', $where, $metric, $value, BUDGETS[$metric]);
                 }
             }
@@ -183,7 +187,7 @@ foreach ($files as $file) {
 
 foreach ($accepted as $metric => $entries) {
     foreach (array_keys($entries) as $where) {
-        if (!isset($breaches[$metric][$where])) {
+        if (! isset($breaches[$metric][$where])) {
             $violations[] = sprintf('%s: the baseline accepts a %s breach that no longer exists; remove the entry', $where, $metric);
         }
     }

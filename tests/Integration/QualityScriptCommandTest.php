@@ -373,6 +373,57 @@ final class QualityScriptCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function coverageEvidenceMapsEveryExecutableLineToTheTestsThatCoveredIt(): void
+    {
+        if (! \extension_loaded('pcov') && ! \extension_loaded('xdebug')) {
+            $this->markTestSkipped('Writing a coverage report needs pcov or Xdebug.');
+        }
+        $environment = $this->useTheDevelopmentAutoloader();
+        $this->writeCoverageReport();
+
+        $result = $this->kcode(['coverage:evidence', 'coverage.php', '.', 'abc123', 'run-1', 'evidence.json'], environment: $environment);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $evidence = json_decode((string) file_get_contents($this->projectRoot . '/evidence.json'), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertIsArray($evidence);
+        $this->assertSame(['abc123', 'run-1'], [$evidence['revision'], $evidence['run_id']]);
+        $this->assertIsArray($evidence['lines']);
+        $this->assertSame(['src/Calculator.php', 'src/Sign.php'], array_keys($evidence['lines']));
+        $calculator = $evidence['lines']['src/Calculator.php'];
+        $this->assertIsArray($calculator);
+        $this->assertSame([['class_name' => 'Demo\Tests\CalculatorTest', 'test' => 'testAdds']], $calculator['11']);
+        // An executable line that no test covered: the public reports of php-code-coverage leave it out.
+        $this->assertSame([], $calculator['16']);
+        $this->assertArrayNotHasKey('9', $calculator);
+        // The method of an enum, which the Clover and Cobertura reports leave out, and a data set, whose ID stays unresolved.
+        $sign = $evidence['lines']['src/Sign.php'];
+        $this->assertIsArray($sign);
+        $this->assertSame([['class_name' => '@unresolved-coverage-id', 'test' => 'Demo\Tests\CalculatorTest::testSigns#0']], $sign['13']);
+        $this->assertSame(['Demo\Tests\CalculatorTest::testSigns#0'], $evidence['unresolved_test_ids']);
+    }
+
+    #[Test]
+    public function coverageEvidenceRefusesAnIncompleteInvocationAndASourceOutsideTheRepository(): void
+    {
+        $environment = $this->useTheDevelopmentAutoloader();
+        $usage = $this->kcode(['coverage:evidence', 'coverage.php', '.'], environment: $environment);
+
+        $this->assertSame(2, $usage['exitCode']);
+        $this->assertSame("Usage: kcode coverage:evidence <coverage.php> <repository> <revision> <run_id> <output.json>\n", $usage['stderr']);
+
+        if (! \extension_loaded('pcov') && ! \extension_loaded('xdebug')) {
+            return;
+        }
+        $this->writeCoverageReport();
+        mkdir($this->projectRoot . '/other/src', 0o777, true);
+        $outside = $this->kcode(['coverage:evidence', 'coverage.php', 'other', 'abc123', 'run-1', 'evidence.json'], environment: $environment);
+
+        $this->assertNotSame(0, $outside['exitCode']);
+        $this->assertStringContainsString('Coverage source outside repository src', $outside['stderr']);
+        $this->assertFileDoesNotExist($this->projectRoot . '/evidence.json');
+    }
+
+    #[Test]
     public function complexityRejectsMissingAndStaleBaselines(): void
     {
         $environment = $this->useTheDevelopmentAutoloader();
@@ -400,6 +451,113 @@ final class QualityScriptCommandTest extends KcodeTestCase
         file_put_contents($this->projectRoot . '/.kcode/vendor/autoload.php', '<?php require ' . var_export($autoload, true) . ';');
 
         return ['KCODE_NO_PROVISION' => '1'];
+    }
+
+    /**
+     * Run the PHPUnit of the development dependencies with coverage on a project of a class, an enum and a
+     * test case, and write its PHP coverage report to coverage.php.
+     */
+    private function writeCoverageReport(): void
+    {
+        file_put_contents($this->projectRoot . '/src/Calculator.php', <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            namespace Demo;
+
+            final class Calculator
+            {
+                public function add(int $left, int $right): int
+                {
+                    return $left + $right;
+                }
+
+                public function unused(): int
+                {
+                    return 0;
+                }
+            }
+
+            PHP);
+        file_put_contents($this->projectRoot . '/src/Sign.php', <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            namespace Demo;
+
+            enum Sign
+            {
+                case Positive;
+
+                public static function of(int $value): self
+                {
+                    return self::Positive;
+                }
+            }
+
+            PHP);
+        file_put_contents($this->projectRoot . '/tests/Unit/CalculatorTest.php', <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            namespace Demo\Tests;
+
+            require_once __DIR__ . '/../../src/Calculator.php';
+            require_once __DIR__ . '/../../src/Sign.php';
+
+            use Demo\Calculator;
+            use Demo\Sign;
+            use PHPUnit\Framework\Attributes\TestWith;
+            use PHPUnit\Framework\TestCase;
+
+            final class CalculatorTest extends TestCase
+            {
+                public function testAdds(): void
+                {
+                    self::assertSame(3, new Calculator()->add(1, 2));
+                }
+
+                #[TestWith([1])]
+                public function testSigns(int $value): void
+                {
+                    self::assertSame(Sign::Positive, Sign::of($value));
+                }
+            }
+
+            PHP);
+        file_put_contents($this->projectRoot . '/phpunit.xml', <<<'XML'
+            <?xml version="1.0"?>
+            <phpunit cacheResult="false">
+                <testsuites>
+                    <testsuite name="unit"><directory>tests/Unit</directory></testsuite>
+                </testsuites>
+                <source>
+                    <include><directory>src</directory></include>
+                </source>
+            </phpunit>
+
+            XML);
+
+        $driver = \extension_loaded('pcov')
+            ? ['-d', 'pcov.enabled=1', '-d', 'pcov.directory=' . $this->projectRoot . '/src']
+            : ['-d', 'xdebug.mode=coverage'];
+        $process = proc_open(
+            [PHP_BINARY, ...$driver, \dirname(__DIR__, 2) . '/vendor/bin/phpunit', '--coverage-php', 'coverage.php', '--no-progress'],
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+            $this->projectRoot,
+        );
+        $this->assertIsResource($process);
+        fclose($pipes[0]);
+        $output = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+
+        $this->assertSame(0, proc_close($process), $output);
+        $this->assertFileExists($this->projectRoot . '/coverage.php');
     }
 
     /** @return array<array-key, mixed> */

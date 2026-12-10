@@ -34,7 +34,7 @@ $read = static function (string $file): array {
     return is_array($data) ? $data : throw new RuntimeException($file . ' is not a JSON object.');
 };
 
-$text = static fn(mixed $value): string => is_scalar($value) ? (string) $value : '';
+$text = static fn (mixed $value): string => is_scalar($value) ? (string) $value : '';
 
 $spdx = [];
 foreach (preg_split('/\s+/', trim(spdxLicenseIds())) ?: [] as $id) {
@@ -55,9 +55,19 @@ $licenses = static function (mixed $declared) use ($spdx, $text): array {
     return $entries;
 };
 
-$purl = static fn(string $name, string $version): string => sprintf('pkg:composer/%s@%s', strtolower($name), str_replace('%3A', ':', rawurlencode($version)));
+$purl = static fn (string $name, string $version): string => sprintf('pkg:composer/%s@%s', strtolower($name), str_replace('%3A', ':', rawurlencode($version)));
 
-$property = static fn(string $name, string $value): array => ['name' => $name, 'value' => $value];
+$property = static fn (string $name, string $value): array => ['name' => $name, 'value' => $value];
+
+// The vendor and the package of a name in the vendor/package form the callers have checked.
+$split = static function (string $name): array {
+    $slash = strpos($name, '/');
+    if ($slash === false) {
+        throw new RuntimeException('A package name has no vendor: ' . $name);
+    }
+
+    return [substr($name, 0, $slash), substr($name, $slash + 1)];
+};
 
 $components = [];
 $scopes = [];
@@ -65,7 +75,7 @@ $edges = [];
 $unresolved = [];
 
 // Adds the packages of one lock section and returns their references by lowercase package name.
-$inventory = static function (array $packages, string $scope) use (&$components, &$scopes, $licenses, $purl, $property, $text): array {
+$inventory = static function (array $packages, string $scope) use (&$components, &$scopes, $licenses, $purl, $property, $split, $text): array {
     $references = [];
     foreach ($packages as $package) {
         $package = (array) $package;
@@ -80,7 +90,7 @@ $inventory = static function (array $packages, string $scope) use (&$components,
         if (isset($components[$reference])) {
             continue;
         }
-        [$group, $short] = explode('/', $name, 2);
+        [$group, $short] = $split($name);
         $entry = ['type' => 'library', 'bom-ref' => $reference, 'group' => $group, 'name' => $short, 'version' => $version, 'scope' => 'excluded', 'purl' => $reference];
         $declared = $licenses($package['license'] ?? []);
         if ($declared !== []) {
@@ -126,7 +136,7 @@ $link = static function (string $from, mixed $requirements, array $references, a
 
 $composer = $read($root . '/composer.json');
 $lock = $read($root . '/composer.lock');
-$version = ltrim((string) (getenv('COMPOSER_ROOT_VERSION') ?: 'dev-main'), 'v');
+$version = ltrim(getenv('COMPOSER_ROOT_VERSION') ?: 'dev-main', 'v');
 $name = $text($composer['name'] ?? '');
 // A project without a package name has no package URL; the directory names it.
 $named = preg_match('~\A[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*\z~', $name) === 1;
@@ -138,7 +148,7 @@ $resolve = static function (array $sections, array $manifest, array $references,
     $packages = [];
     foreach ($sections as $scope => $section) {
         $references += $inventory((array) $section, $scope);
-        $packages = [...$packages, ...array_map(static fn(mixed $package): array => (array) $package, (array) $section)];
+        $packages = [...$packages, ...array_map(static fn (mixed $package): array => (array) $package, (array) $section)];
     }
     $providers = [];
     $offer = static function (array $package, ?string $provider) use (&$providers): void {
@@ -182,7 +192,7 @@ foreach ($components as $reference => $entry) {
     foreach ($found as $scope) {
         ++$count[$scope];
     }
-    $labels = array_map(static fn(string $scope): array => $property('kariricode:devkit:scope', $scope), $found);
+    $labels = array_map(static fn (string $scope): array => $property('kariricode:devkit:scope', $scope), $found);
     if (isset($scopes[$reference]['runtime'])) {
         $entry['scope'] = 'required';
     } elseif (isset($scopes[$reference]['development'])) {
@@ -195,9 +205,12 @@ foreach ($components as $reference => $entry) {
     $components[$reference] = $entry;
 }
 
-$main = $named
-    ? ['type' => 'library', 'bom-ref' => $self, 'group' => explode('/', $name, 2)[0], 'name' => explode('/', $name, 2)[1], 'version' => $version, 'purl' => $self]
-    : ['type' => 'library', 'bom-ref' => $self, 'name' => basename($root), 'version' => $version];
+if ($named) {
+    [$group, $short] = $split($name);
+    $main = ['type' => 'library', 'bom-ref' => $self, 'group' => $group, 'name' => $short, 'version' => $version, 'purl' => $self];
+} else {
+    $main = ['type' => 'library', 'bom-ref' => $self, 'name' => basename($root), 'version' => $version];
+}
 $main['licenses'] = $licenses($composer['license'] ?? []);
 foreach (array_unique($unresolved[$self] ?? []) as $requirement) {
     $main['properties'][] = $property('kariricode:devkit:unresolvedRequirement', $requirement);
@@ -255,7 +268,7 @@ fwrite(STDOUT, sprintf(
     $count['development'],
     $count['toolchain'],
     $edgeCount,
-    array_sum(array_map(static fn(array $names): int => count(array_unique($names)), $unresolved)),
+    array_sum(array_map(static fn (array $names): int => count(array_unique($names)), $unresolved)),
     $toolchain === 'inventoried' ? '' : ', toolchain ' . str_replace('-', ' ', $toolchain),
 ));
 
