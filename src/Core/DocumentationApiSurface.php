@@ -21,13 +21,15 @@ final class DocumentationApiSurface
     {
         $surfaces = [];
         foreach ($symbols as $symbol) {
-            $items = [$this->item($symbol['kind'], $symbol['name'], $symbol['line'], $symbol['phpDoc'], $symbol['internal'], true)];
+            $items = [$this->item(new DocumentationApiDeclaration($symbol['kind'], $symbol['name'], $symbol['line'], $symbol['phpDoc']), $symbol['internal'], true)];
             foreach ($symbol['methods'] as $method) {
-                $items[] = $this->item('method', $method['name'], $method['line'], $method['phpDoc'], $symbol['internal'] || $method['internal'], 'public' === $method['visibility']);
+                $declaration = new DocumentationApiDeclaration('method', $method['name'], $method['line'], $method['phpDoc']);
+                $items[] = $this->item($declaration, $symbol['internal'] || $method['internal'], 'public' === $method['visibility']);
             }
             foreach ($symbol['members'] as $member) {
                 $public = ! \in_array('private', $member['modifiers'], true) && ! \in_array('protected', $member['modifiers'], true);
-                $items[] = $this->item($member['kind'], $member['name'], $member['line'], $member['phpDoc'], $symbol['internal'] || $member['internal'], $public);
+                $declaration = new DocumentationApiDeclaration($member['kind'], $member['name'], $member['line'], $member['phpDoc']);
+                $items[] = $this->item($declaration, $symbol['internal'] || $member['internal'], $public);
             }
             $candidates = 0;
             $documented = 0;
@@ -53,8 +55,9 @@ final class DocumentationApiSurface
     }
 
     /** @return Item */
-    private function item(string $kind, string $name, int $line, ?string $doc, bool $internal, bool $public): array
+    private function item(DocumentationApiDeclaration $declaration, bool $internal, bool $public): array
     {
+        $doc = $declaration->phpDoc;
         $status = match (true) {
             $internal => 'internal',
             ! $public => 'non-public',
@@ -62,6 +65,6 @@ final class DocumentationApiSurface
             default => 'candidate',
         };
 
-        return ['kind' => $kind, 'name' => $name, 'line' => $line, 'status' => $status, 'documented' => null !== $doc];
+        return ['kind' => $declaration->kind, 'name' => $declaration->name, 'line' => $declaration->line, 'status' => $status, 'documented' => null !== $doc];
     }
 }
