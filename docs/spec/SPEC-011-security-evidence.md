@@ -2,7 +2,7 @@
 
 **Version:** 1.0
 **Status:** Normative
-**Date:** 2026-12-08
+**Date:** 2026-12-08 (revised 2026-12-10)
 
 ## 1. Purpose
 
@@ -54,6 +54,8 @@ The canonical encoding is PHP `json_encode()` with `JSON_THROW_ON_ERROR` and `JS
 | `verify()` | Checks the bytes against the expected SHA-256, restores the reports, rebuilds the canonical bytes under the expected context, compares them exactly and returns the recomputed decision. |
 | `reports()` | Reads the reports an evidence document records. It bounds the bytes, the depth and the counts, and it does not verify. |
 | `declaredContext()` | Reads the revision, the source digest, the dirty flag and the run id a document declares. It does not verify. |
+
+`scope()`, `create()` and `verify()` take the context as one `EvidenceContext` (unreleased; in 1.4.0 they took its values as separate arguments): the owner configuration and policy, the `ScannedSource` of [SPEC-014](SPEC-014-security-orchestration.md) and the run id.
 
 `verify()` returns the recomputed decision or raises `InvalidArgumentException`. A caller must not map any error to a pass. The value the caller supplies as the expected digest is the SHA-256 of the complete canonical envelope, obtained apart from the evidence.
 

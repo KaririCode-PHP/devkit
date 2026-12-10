@@ -56,6 +56,28 @@ final class DependencyInventoryTest extends TestCase
         $this->assertSame('(unnamed project)', $named('projeto-ação'));
         $this->assertSame('(unnamed project)', $named(str_repeat('a', 129)));
         $this->assertSame('(unnamed project)', $named(''));
+        $this->assertSame('(unnamed project)', $named(['shop']));
+        $this->assertSame('(unnamed project)', $named(7));
+        $this->assertSame('(unnamed project)', $named(null));
+    }
+
+    #[Test]
+    public function readsTheMostPropertiesAndLicensesItAcceptsAndFieldsSetToNull(): void
+    {
+        $component = self::component('vendor', 'library', '1.0.0', ['runtime'], [
+            ...array_fill(0, 62, ['license' => ['id' => 'MIT']]),
+            ['license' => ['id' => 'Apache-2.0', 'name' => null]],
+            ['license' => ['id' => null, 'name' => 'Custom']],
+        ]);
+        $component['properties'] = [...$component['properties'], ...array_fill(0, 999, ['name' => 'other:property', 'value' => 'any'])];
+        $document = self::document([$component]);
+        $document['metadata']['component']['properties'] = null;
+        $inventory = DependencyInventory::fromCycloneDx(json_encode($document, JSON_THROW_ON_ERROR));
+
+        $this->assertSame([], $inventory->unresolved);
+        $this->assertSame(['runtime'], $inventory->packages[0]['scopes']);
+        $this->assertSame([...array_fill(0, 62, 'MIT'), 'Apache-2.0'], $inventory->packages[0]['licenses']);
+        $this->assertSame(['Custom'], $inventory->packages[0]['unidentified']);
     }
 
     #[Test]
@@ -90,63 +112,108 @@ final class DependencyInventoryTest extends TestCase
 
     #[Test]
     #[DataProvider('unsupportedDocuments')]
-    public function refusesADocumentItDoesNotFullyUnderstand(string $bytes): void
+    public function refusesADocumentItDoesNotFullyUnderstand(string $bytes, string $message): void
     {
-        $this->expectException(InvalidArgumentException::class);
-
-        DependencyInventory::fromCycloneDx($bytes);
+        try {
+            DependencyInventory::fromCycloneDx($bytes);
+            $this->fail('The document was read.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertSame($message, $exception->getMessage());
+        }
     }
 
-    /** @return iterable<string, array{string}> */
+    /** @return iterable<string, array{string, string}> */
     public static function unsupportedDocuments(): iterable
     {
         $valid = self::component('vendor', 'library', '1.0.0', ['runtime'], []);
         $with = static fn (array $change): array => array_replace($valid, $change);
         $labelled = static fn (array $properties): array => $with(['properties' => $properties]);
         $document = static fn (array $change): string => json_encode(array_replace(self::document([$valid]), $change), JSON_THROW_ON_ERROR);
+        $untold = static fn (array $change): string => json_encode(array_replace(self::document([$valid], [], null), $change), JSON_THROW_ON_ERROR);
+        $stated = static fn (mixed $properties): string => $document(['metadata' => ['component' => ['group' => 'acme', 'name' => 'shop', 'version' => '1.0.0'], 'properties' => $properties]]);
+        $scope = ['name' => 'kariricode:devkit:scope', 'value' => 'runtime'];
+        $format = 'Not a CycloneDX 1.5 SBOM of kcode sbom.';
+        $toolchain = 'The SBOM does not state whether the toolchain was inventoried.';
+        $identity = 'An SBOM component has no usable name or version.';
+        $scoped = 'An SBOM component has no supported scope or is listed twice.';
+        $license = 'Invalid SBOM license.';
 
-        yield 'not JSON' => ['{'];
-        yield 'not an object' => ['"CycloneDX"'];
-        yield 'nested too deeply' => [str_repeat('[', 40) . str_repeat(']', 40)];
-        yield 'over the size limit' => [str_repeat(' ', 16_777_217)];
-        yield 'another format' => [$document(['bomFormat' => 'SPDX'])];
-        yield 'another specification version' => [$document(['specVersion' => '1.6'])];
-        yield 'no metadata' => [$document(['metadata' => null])];
-        yield 'no described component' => [$document(['metadata' => ['properties' => [['name' => 'kariricode:devkit:toolchain', 'value' => 'inventoried']]]])];
-        yield 'components that are not a list' => [$document(['components' => ['a' => $valid]])];
-        yield 'no components' => [$document(['components' => null])];
-        yield 'too many components' => [self::sbom(array_map(static fn (int $index): array => self::component('vendor', 'p' . $index, '1.0.0', ['runtime'], []), range(1, 20_001)))];
-        yield 'toolchain state missing' => [self::sbom([$valid], [], null)];
-        yield 'toolchain state unknown' => [self::sbom([$valid], [], 'partly')];
-        yield 'toolchain state given twice' => [$document(['metadata' => ['component' => ['group' => 'acme', 'name' => 'shop', 'version' => '1.0.0'], 'properties' => [
+        yield 'not JSON' => ['{', 'Invalid SBOM JSON.'];
+        yield 'not an object' => ['"CycloneDX"', $format];
+        yield 'nested too deeply' => [str_repeat('[', 40) . str_repeat(']', 40), 'Invalid SBOM JSON.'];
+        yield 'over the size limit' => [str_repeat(' ', 16_777_217), 'SBOM exceeds size limit.'];
+        yield 'another format' => [$document(['bomFormat' => 'SPDX']), $format];
+        yield 'another format without a toolchain state' => [$untold(['bomFormat' => 'SPDX']), $format];
+        yield 'another specification version' => [$document(['specVersion' => '1.6']), $format];
+        yield 'no metadata' => [$document(['metadata' => null]), $format];
+        yield 'metadata that is not an object' => [$document(['metadata' => 'acme/shop']), $format];
+        yield 'no described component' => [$document(['metadata' => ['properties' => [['name' => 'kariricode:devkit:toolchain', 'value' => 'inventoried']]]]), $format];
+        yield 'components that are not a list' => [$document(['components' => ['a' => $valid]]), $format];
+        yield 'components that are not a list, without a toolchain state' => [$untold(['components' => ['a' => $valid]]), $format];
+        yield 'no components' => [$document(['components' => null]), $format];
+        yield 'too many components' => [self::sbom(array_map(static fn (int $index): array => self::component('vendor', 'p' . $index, '1.0.0', ['runtime'], []), range(1, 20_001))), $format];
+        yield 'toolchain state missing' => [self::sbom([$valid], [], null), $toolchain];
+        yield 'toolchain state unknown' => [self::sbom([$valid], [], 'partly'), $toolchain];
+        yield 'toolchain state given twice' => [$stated([
             ['name' => 'kariricode:devkit:toolchain', 'value' => 'inventoried'], ['name' => 'kariricode:devkit:toolchain', 'value' => 'not-inventoried'],
-        ]]])];
-        yield 'project without a version' => [self::sbom([$valid], ['version' => null])];
-        yield 'project name that is not text' => [self::sbom([$valid], ['name' => ['shop']])];
+        ]), $toolchain];
+        yield 'document properties set to null' => [$stated(null), $toolchain];
+        yield 'document properties that are not a list' => [$stated('toolchain=inventoried'), 'Invalid SBOM properties.'];
+        yield 'document property that is not an object before the toolchain state' => [$stated(['inventoried', ['name' => 'kariricode:devkit:toolchain', 'value' => 'inventoried']]), 'Invalid SBOM property.'];
+        yield 'toolchain state with a control character' => [$stated([['name' => 'kariricode:devkit:toolchain', 'value' => "inventoried\n"]]), 'Invalid SBOM property value.'];
+        yield 'project without a version' => [self::sbom([$valid], ['version' => null]), $identity];
+        yield 'project without a version or a toolchain state' => [self::sbom([$valid], ['version' => null], null), $toolchain];
+        yield 'project without a group or a version' => [self::sbom([$valid], ['group' => null, 'version' => null]), $identity];
+        yield 'project name that is not text' => [self::sbom([$valid], ['name' => ['shop']]), $identity];
+        yield 'project group that is not text' => [self::sbom([$valid], ['group' => 7]), $identity];
+        yield 'project without a version before a component that is not an object' => [self::sbom(['vendor/library'], ['version' => null]), $identity];
+        yield 'project properties that are not a list' => [self::sbom([$valid], ['properties' => 'vendor/missing']), 'Invalid SBOM properties.'];
+        yield 'project unresolved requirement with a control character' => [self::sbom([$valid], ['properties' => [
+            ['name' => 'kariricode:devkit:unresolvedRequirement', 'value' => "vendor/absent\u{1b}[0m"],
+        ]]), 'Invalid SBOM property value.'];
 
-        yield 'component that is not an object' => [self::sbom(['vendor/library'])];
-        yield 'component without a scope' => [self::sbom([$labelled([])])];
-        yield 'component without properties' => [self::sbom([array_diff_key($valid, ['properties' => true])])];
-        yield 'component with an unknown scope' => [self::sbom([$labelled([['name' => 'kariricode:devkit:scope', 'value' => 'production']])])];
-        yield 'component with a scope given twice' => [self::sbom([self::component('vendor', 'library', '1.0.0', ['runtime', 'runtime'], [])])];
-        yield 'component listed twice' => [self::sbom([$valid, $with(['group' => 'Vendor'])])];
-        yield 'component without a name' => [self::sbom([array_diff_key($valid, ['name' => true])])];
-        yield 'component name with a separator' => [self::sbom([$with(['name' => 'library/extra'])])];
-        yield 'component name with a control character' => [self::sbom([$with(['name' => "library\n"])])];
-        yield 'component group that is not text' => [self::sbom([$with(['group' => 7])])];
-        yield 'component without a version' => [self::sbom([array_diff_key($valid, ['version' => true])])];
-        yield 'component version with a space' => [self::sbom([$with(['version' => '1.0 beta'])])];
-        yield 'component version over the limit' => [self::sbom([$with(['version' => str_repeat('1', 129)])])];
-        yield 'properties that are not a list' => [self::sbom([$labelled(['scope' => 'runtime'])])];
-        yield 'property that is not an object' => [self::sbom([$labelled(['kariricode:devkit:scope=runtime'])])];
-        yield 'property without a value' => [self::sbom([$labelled([['name' => 'kariricode:devkit:scope']])])];
-        yield 'property value that is not text' => [self::sbom([$labelled([['name' => 'kariricode:devkit:scope', 'value' => true]])])];
-        yield 'unresolved requirement with a control character' => [self::sbom([self::component('vendor', 'library', '1.0.0', ['runtime'], [], ["vendor/absent\u{1b}[0m"])])];
-        yield 'licenses that are not a list' => [self::sbom([$with(['licenses' => ['license' => ['id' => 'MIT']]])])];
-        yield 'license entry without a license' => [self::sbom([$with(['licenses' => [['expression' => 'MIT OR Apache-2.0']]])])];
-        yield 'license with an identifier and a name' => [self::sbom([$with(['licenses' => [['license' => ['id' => 'MIT', 'name' => 'MIT License']]]])])];
-        yield 'license identifier with a space' => [self::sbom([$with(['licenses' => [['license' => ['id' => 'MIT License']]]])])];
-        yield 'license name that is not text' => [self::sbom([$with(['licenses' => [['license' => ['name' => ['MIT']]]]])])];
+        yield 'component that is not an object' => [self::sbom(['vendor/library']), 'Invalid SBOM component.'];
+        yield 'component that is not an object before project properties that are not a list' => [self::sbom(['vendor/library'], ['properties' => 'vendor/missing']), 'Invalid SBOM component.'];
+        yield 'component listed twice before project properties that are not a list' => [self::sbom([$valid, $valid], ['properties' => 'vendor/missing']), $scoped];
+        yield 'component without a scope' => [self::sbom([$labelled([])]), $scoped];
+        yield 'component without properties' => [self::sbom([array_diff_key($valid, ['properties' => true])]), $scoped];
+        yield 'component properties set to null' => [self::sbom([$with(['properties' => null])]), $scoped];
+        yield 'component with an unknown scope' => [self::sbom([$labelled([['name' => 'kariricode:devkit:scope', 'value' => 'production']])]), $scoped];
+        yield 'component with a scope given twice' => [self::sbom([self::component('vendor', 'library', '1.0.0', ['runtime', 'runtime'], [])]), $scoped];
+        yield 'component listed twice' => [self::sbom([$valid, $with(['group' => 'Vendor'])]), $scoped];
+        yield 'component without a name' => [self::sbom([array_diff_key($valid, ['name' => true])]), $identity];
+        yield 'component without a name or a scope' => [self::sbom([array_diff_key($labelled([]), ['name' => true])]), $identity];
+        yield 'component name with a separator' => [self::sbom([$with(['name' => 'library/extra'])]), $identity];
+        yield 'component name with a control character' => [self::sbom([$with(['name' => "library\n"])]), $identity];
+        yield 'component group that is not text' => [self::sbom([$with(['group' => 7])]), $identity];
+        yield 'component without a version' => [self::sbom([array_diff_key($valid, ['version' => true])]), $identity];
+        yield 'component version with a space' => [self::sbom([$with(['version' => '1.0 beta'])]), $identity];
+        yield 'component version over the limit' => [self::sbom([$with(['version' => str_repeat('1', 129)])]), $identity];
+        yield 'component with an unknown scope and licenses that are not a list' => [self::sbom([[...$labelled([['name' => 'kariricode:devkit:scope', 'value' => 'production']]), 'licenses' => 'MIT']]), $scoped];
+        yield 'component listed twice with licenses that are not a list' => [self::sbom([$valid, $with(['licenses' => 'MIT'])]), $scoped];
+        yield 'properties that are not a list' => [self::sbom([$labelled(['scope' => 'runtime'])]), 'Invalid SBOM properties.'];
+        yield 'properties that are not a list, of a component without a name' => [self::sbom([array_diff_key($labelled(['scope' => 'runtime']), ['name' => true])]), 'Invalid SBOM properties.'];
+        yield 'more properties than are read' => [self::sbom([$labelled([...array_fill(0, 1_000, ['name' => 'other:property', 'value' => 'any']), $scope])]), 'Invalid SBOM properties.'];
+        yield 'property that is not an object' => [self::sbom([$labelled(['kariricode:devkit:scope=runtime'])]), 'Invalid SBOM property.'];
+        yield 'property without a value' => [self::sbom([$labelled([['name' => 'kariricode:devkit:scope']])]), 'Invalid SBOM property.'];
+        yield 'property value that is not text' => [self::sbom([$labelled([['name' => 'kariricode:devkit:scope', 'value' => true]])]), 'Invalid SBOM property.'];
+        yield 'property of another namespace whose value is not text' => [self::sbom([$labelled([$scope, ['name' => 'other:property', 'value' => 7]])]), 'Invalid SBOM property.'];
+        yield 'property name that is not text' => [self::sbom([$labelled([$scope, ['name' => 7, 'value' => 'runtime']])]), 'Invalid SBOM property.'];
+        yield 'property value with a control character before a property that is not an object' => [self::sbom([$labelled([['name' => 'kariricode:devkit:scope', 'value' => "runtime\n"], 'x'])]), 'Invalid SBOM property value.'];
+        yield 'property that is not an object before a value with a control character' => [self::sbom([$labelled(['x', ['name' => 'kariricode:devkit:scope', 'value' => "runtime\n"]])]), 'Invalid SBOM property.'];
+        yield 'unresolved requirement with a control character' => [self::sbom([self::component('vendor', 'library', '1.0.0', ['runtime'], [], ["vendor/absent\u{1b}[0m"])]), 'Invalid SBOM property value.'];
+        yield 'unresolved requirement with a control character, of a component without a name' => [self::sbom([array_diff_key(self::component('vendor', 'library', '1.0.0', ['runtime'], [], ["vendor/absent\u{1b}[0m"]), ['name' => true])]), 'Invalid SBOM property value.'];
+        yield 'licenses that are not a list' => [self::sbom([$with(['licenses' => ['license' => ['id' => 'MIT']]])]), 'Invalid SBOM license list.'];
+        yield 'more licenses than are read' => [self::sbom([$with(['licenses' => array_fill(0, 65, ['license' => ['id' => 'MIT']])])]), 'Invalid SBOM license list.'];
+        yield 'license entry without a license' => [self::sbom([$with(['licenses' => [['expression' => 'MIT OR Apache-2.0']]])]), $license];
+        yield 'license entry that is not an object' => [self::sbom([$with(['licenses' => ['MIT']])]), $license];
+        yield 'license that is not an object' => [self::sbom([$with(['licenses' => [['license' => 'MIT']]])]), $license];
+        yield 'license without an identifier or a name' => [self::sbom([$with(['licenses' => [['license' => []]]])]), $license];
+        yield 'license with an identifier and a name' => [self::sbom([$with(['licenses' => [['license' => ['id' => 'MIT', 'name' => 'MIT License']]]])]), $license];
+        yield 'license identifier with a space' => [self::sbom([$with(['licenses' => [['license' => ['id' => 'MIT License']]]])]), $license];
+        yield 'license identifier that is not text' => [self::sbom([$with(['licenses' => [['license' => ['id' => 7]]]])]), $license];
+        yield 'license name that is not text' => [self::sbom([$with(['licenses' => [['license' => ['name' => ['MIT']]]]])]), $license];
+        yield 'invalid license after an accepted one' => [self::sbom([$with(['licenses' => [['license' => ['id' => 'MIT']], ['license' => ['id' => 'MIT', 'name' => 'MIT']]]])]), $license];
     }
 
     /**

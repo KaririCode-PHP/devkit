@@ -49,6 +49,12 @@ final class MigrateCommand extends AbstractCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode migrate [--dry-run] [--no-interaction] [--keep-configs]';
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
         $this->banner('KaririCode Devkit — Migrate');
@@ -73,13 +79,7 @@ final class MigrateCommand extends AbstractCommand
         $this->renderReport($report, $keepConfigs);
 
         if ($enableRootConfigs) {
-            $this->section("Root tool configs kept — devkit.php → 'root_configs' => true");
-
-            foreach ($keptConfigs as $file) {
-                $this->line("    \033[32m✓\033[0m {$file}");
-            }
-
-            $this->line();
+            $this->renderKeptConfigs($keptConfigs);
         }
 
         if ($dryRun) {
@@ -88,58 +88,118 @@ final class MigrateCommand extends AbstractCommand
             return 0;
         }
 
-        $removedPaths = 0;
+        $removedPaths = $this->removeDockerScaffolding($report, $noInteraction);
+        $removedPaths += $this->removeConfigFiles($report, $noInteraction);
+        $manifest = $this->updateManifest($report, $noInteraction);
+        $rootConfigsEnabled = $enableRootConfigs && $this->enableRootConfigs($report, $noInteraction);
 
-        // ── Docker scaffolding ────────────────────────────────────
-        if ($report->hasDockerPaths()) {
-            if ($noInteraction || $this->confirm('Remove the Docker scaffolding? (kcode up replaces it)')) {
-                $removed = $this->service->removeDockerScaffolding($report);
-                $removedPaths += $removed;
-                $this->info("Removed {$removed} Docker file(s)/directory(ies).");
-            } else {
-                $this->warning('Kept the Docker scaffolding.');
-            }
+        $this->summarize($report, $removedPaths, $manifest, $rootConfigsEnabled);
+
+        return 0;
+    }
+
+    /** @param list<string> $keptConfigs */
+    private function renderKeptConfigs(array $keptConfigs): void
+    {
+        $this->section("Root tool configs kept — devkit.php → 'root_configs' => true");
+
+        foreach ($keptConfigs as $file) {
+            $this->line("    \033[32m✓\033[0m {$file}");
         }
 
-        // ── Config files & caches ─────────────────────────────────
-        if ($report->hasConfigFiles() || $report->hasCachePaths()) {
-            if ($noInteraction || $this->confirm('Remove these config files and cache paths?')) {
-                $removed = $this->service->removeFiles($report);
-                $removedPaths += $removed;
-                $this->info("Removed {$removed} file(s)/directory(ies).");
-            } else {
-                $this->warning('Skipped file removal.');
-            }
+        $this->line();
+    }
+
+    /** Whether the user agreed, or --no-interaction answers yes for them. */
+    private function approves(bool $noInteraction, string $question): bool
+    {
+        return $noInteraction || $this->confirm($question);
+    }
+
+    /** Remove the Docker scaffolding once approved, and return the number of paths removed. */
+    private function removeDockerScaffolding(MigrationReport $report, bool $noInteraction): int
+    {
+        if (! $report->hasDockerPaths()) {
+            return 0;
         }
 
-        // ── composer.json ─────────────────────────────────────────
-        $manifest = ['packages' => [], 'scripts' => [], 'relocated' => true];
+        if ($this->approves($noInteraction, 'Remove the Docker scaffolding? (kcode up replaces it)')) {
+            $removed = $this->service->removeDockerScaffolding($report);
+            $this->info("Removed {$removed} Docker file(s)/directory(ies).");
 
-        if ($report->changesComposerManifest()) {
-            if ($noInteraction || $this->confirm('Update composer.json (require-dev and scripts)?')) {
-                $manifest = $this->service->updateComposerManifest($report);
-                $this->renderManifestChanges($report, $manifest);
-            } else {
-                $this->warning('Skipped composer.json modification.');
-            }
+            return $removed;
         }
 
-        // ── devkit.php root_configs ───────────────────────────────
-        $rootConfigsEnabled = false;
+        $this->warning('Kept the Docker scaffolding.');
 
-        if ($enableRootConfigs) {
-            if ($noInteraction || $this->confirm("Set 'root_configs' => true in devkit.php so kcode uses the kept configs?")) {
-                $rootConfigsEnabled = $this->service->enableRootConfigs($report);
+        return 0;
+    }
 
-                $rootConfigsEnabled
-                    ? $this->info("devkit.php: 'root_configs' => true — kcode runs the tools with the root configs.")
-                    : $this->warning("Could not update devkit.php — add 'root_configs' => true yourself.");
-            } else {
-                $this->warning('Root configs kept but not enabled: kcode keeps using the generated .kcode/ configs.');
-            }
+    /** Remove the redundant config files and cache paths once approved, and return the number removed. */
+    private function removeConfigFiles(MigrationReport $report, bool $noInteraction): int
+    {
+        if (! $report->hasConfigFiles() && ! $report->hasCachePaths()) {
+            return 0;
         }
 
-        // ── Summary ──────────────────────────────────────────────
+        if ($this->approves($noInteraction, 'Remove these config files and cache paths?')) {
+            $removed = $this->service->removeFiles($report);
+            $this->info("Removed {$removed} file(s)/directory(ies).");
+
+            return $removed;
+        }
+
+        $this->warning('Skipped file removal.');
+
+        return 0;
+    }
+
+    /**
+     * Update require-dev and the scripts of composer.json once approved.
+     *
+     * @return array{packages: list<string>, scripts: list<string>, relocated: bool}
+     */
+    private function updateManifest(MigrationReport $report, bool $noInteraction): array
+    {
+        $unchanged = ['packages' => [], 'scripts' => [], 'relocated' => true];
+
+        if (! $report->changesComposerManifest()) {
+            return $unchanged;
+        }
+
+        if ($this->approves($noInteraction, 'Update composer.json (require-dev and scripts)?')) {
+            $manifest = $this->service->updateComposerManifest($report);
+            $this->renderManifestChanges($report, $manifest);
+
+            return $manifest;
+        }
+
+        $this->warning('Skipped composer.json modification.');
+
+        return $unchanged;
+    }
+
+    /** Set 'root_configs' => true in devkit.php once approved, and say whether it was written. */
+    private function enableRootConfigs(MigrationReport $report, bool $noInteraction): bool
+    {
+        if (! $this->approves($noInteraction, "Set 'root_configs' => true in devkit.php so kcode uses the kept configs?")) {
+            $this->warning('Root configs kept but not enabled: kcode keeps using the generated .kcode/ configs.');
+
+            return false;
+        }
+
+        $enabled = $this->service->enableRootConfigs($report);
+
+        $enabled
+            ? $this->info("devkit.php: 'root_configs' => true — kcode runs the tools with the root configs.")
+            : $this->warning("Could not update devkit.php — add 'root_configs' => true yourself.");
+
+        return $enabled;
+    }
+
+    /** @param array{packages: list<string>, scripts: list<string>, relocated: bool} $manifest */
+    private function summarize(MigrationReport $report, int $removedPaths, array $manifest, bool $rootConfigsEnabled): void
+    {
         $this->section('Summary');
 
         $totalActioned = $removedPaths
@@ -150,7 +210,7 @@ final class MigrateCommand extends AbstractCommand
         if (0 === $totalActioned) {
             $this->warning('No changes applied.');
 
-            return 0;
+            return;
         }
 
         $this->info("{$totalActioned} item(s) migrated.");
@@ -166,8 +226,6 @@ final class MigrateCommand extends AbstractCommand
         if ($report->hasDockerPaths()) {
             $this->line("    \033[1mkcode up\033[0m          starts the shared PHP container (.kcode/docker/)");
         }
-
-        return 0;
     }
 
     private function renderReport(MigrationReport $report, bool $keepConfigs): void
@@ -179,27 +237,17 @@ final class MigrateCommand extends AbstractCommand
 
         if ($report->hasDockerPaths()) {
             $this->section('Docker scaffolding (replaced by kcode up / .kcode/docker/)');
-
-            foreach ($report->legacyDockerPaths as $path) {
-                $suffix = is_dir($report->projectRoot . DIRECTORY_SEPARATOR . $path) ? '/' : '';
-                $this->line("    \033[31m✗\033[0m {$path}{$suffix}");
-            }
+            $this->renderPaths($report, $report->legacyDockerPaths);
         }
 
         if ($report->hasPackages()) {
             $this->section('composer.json require-dev (installed into .kcode/vendor/ or superseded)');
-
-            foreach ($report->redundantPackages as $package => $version) {
-                $this->line("    \033[31m✗\033[0m {$package}: {$version}");
-            }
+            $this->renderPackages($report->redundantPackages, "\033[31m✗\033[0m");
         }
 
         if ($report->hasRelocatedPackages()) {
             $this->section("composer.json require-dev → devkit.php 'tools'");
-
-            foreach ($report->relocatedPackages as $package => $version) {
-                $this->line("    \033[33m→\033[0m {$package}: {$version}");
-            }
+            $this->renderPackages($report->relocatedPackages, "\033[33m→\033[0m");
         }
 
         if ($report->hasConfigFiles()) {
@@ -212,28 +260,48 @@ final class MigrateCommand extends AbstractCommand
 
         if ($report->hasCachePaths()) {
             $this->section('Root-level cache paths');
-
-            foreach ($report->redundantCachePaths as $cachePath) {
-                $isDir = is_dir($report->projectRoot . DIRECTORY_SEPARATOR . $cachePath);
-                $suffix = $isDir ? '/' : '';
-                $this->line("    \033[31m✗\033[0m {$cachePath}{$suffix}");
-            }
+            $this->renderPaths($report, $report->redundantCachePaths);
         }
 
         if ($report->hasScriptRewrites()) {
             $this->section('composer.json scripts → kcode');
-
-            foreach ($report->scriptRewrites as $name => $rewrite) {
-                $this->line(\sprintf(
-                    "    \033[33m~\033[0m %s: %s \033[2m→\033[0m %s",
-                    $name,
-                    $this->describe($rewrite['from']),
-                    $this->describe($rewrite['to']),
-                ));
-            }
+            $this->renderScriptRewrites($report);
         }
 
         $this->line();
+    }
+
+    /**
+     * List paths relative to the project root that go, a directory with a trailing slash.
+     *
+     * @param list<string> $paths
+     */
+    private function renderPaths(MigrationReport $report, array $paths): void
+    {
+        foreach ($paths as $path) {
+            $suffix = is_dir($report->projectRoot . DIRECTORY_SEPARATOR . $path) ? '/' : '';
+            $this->line("    \033[31m✗\033[0m {$path}{$suffix}");
+        }
+    }
+
+    /** @param array<string, string> $packages package → constraint */
+    private function renderPackages(array $packages, string $marker): void
+    {
+        foreach ($packages as $package => $version) {
+            $this->line("    {$marker} {$package}: {$version}");
+        }
+    }
+
+    private function renderScriptRewrites(MigrationReport $report): void
+    {
+        foreach ($report->scriptRewrites as $name => $rewrite) {
+            $this->line(\sprintf(
+                "    \033[33m~\033[0m %s: %s \033[2m→\033[0m %s",
+                $name,
+                $this->describe($rewrite['from']),
+                $this->describe($rewrite['to']),
+            ));
+        }
     }
 
     /** @param array{packages: list<string>, scripts: list<string>, relocated: bool} $manifest */

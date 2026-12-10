@@ -9,6 +9,7 @@ use KaririCode\Devkit\Contract\ConfigGenerator;
 use KaririCode\Devkit\Contract\ToolRunner;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DevkitConfig;
+use KaririCode\Devkit\Core\GitIgnoreChange;
 use KaririCode\Devkit\Core\ProjectContext;
 use KaririCode\Devkit\Core\ProjectDetector;
 use KaririCode\Devkit\Core\ProjectLocator;
@@ -16,6 +17,7 @@ use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\ValueObject\QualityReport;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
@@ -33,6 +35,8 @@ use SplFileInfo;
 #[UsesClass(ToolResult::class)]
 final class DevkitTest extends TestCase
 {
+    private const string DEVKIT_ENTRY = "# KaririCode Devkit — generated configs and build artifacts\n.kcode/\n";
+
     private string $tmpDir;
     private ProjectDetector $detector;
     private Devkit $devkit;
@@ -244,28 +248,69 @@ final class DevkitTest extends TestCase
     public function initCreatesGitIgnore(): void
     {
         $this->devkit->init($this->tmpDir);
-        $gitignore = $this->tmpDir . '/.gitignore';
-        $this->assertFileExists($gitignore);
-        $this->assertStringContainsString('.kcode/', file_get_contents($gitignore));
+
+        $this->assertSame(self::DEVKIT_ENTRY, file_get_contents($this->tmpDir . '/.gitignore'));
     }
 
     #[Test]
-    public function initUpdatesExistingGitIgnoreWithLegacyEntry(): void
+    public function ignoringTheToolchainDirectoryReportsWhatItChanged(): void
     {
-        file_put_contents($this->tmpDir . '/.gitignore', ".kcode/build/\n");
+        $this->assertSame(GitIgnoreChange::Created, $this->devkit->ignoreToolchainDirectory($this->tmpDir));
+        $this->assertSame(GitIgnoreChange::Unchanged, $this->devkit->ignoreToolchainDirectory($this->tmpDir));
+        $this->assertSame(self::DEVKIT_ENTRY, file_get_contents($this->tmpDir . '/.gitignore'));
+    }
+
+    /** The line earlier releases wrote ignores the build directory only: the toolchain beside it showed up in git. */
+    #[Test]
+    #[DataProvider('legacyEntries')]
+    public function initReplacesTheLegacyBuildEntry(string $before, string $after): void
+    {
+        file_put_contents($this->tmpDir . '/.gitignore', $before);
+
+        $this->assertSame(GitIgnoreChange::Migrated, $this->devkit->ignoreToolchainDirectory($this->tmpDir));
         $this->devkit->init($this->tmpDir);
-        $content = file_get_contents($this->tmpDir . '/.gitignore');
-        $this->assertStringContainsString('.kcode/', $content);
+
+        $this->assertSame($after, file_get_contents($this->tmpDir . '/.gitignore'));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function legacyEntries(): iterable
+    {
+        yield 'relative' => [".kcode/build/\n", ".kcode/\n"];
+        yield 'anchored, among other lines' => ["vendor/\n/.kcode/build/\ncomposer.lock\n", "vendor/\n/.kcode/\ncomposer.lock\n"];
+        yield 'without a trailing slash, CRLF' => ["vendor/\r\n.kcode/build\r\n", "vendor/\r\n.kcode/\r\n"];
     }
 
     #[Test]
-    public function initSkipsGitIgnoreEntryIfAlreadyPresent(): void
+    #[DataProvider('entriesOfTheDirectory')]
+    public function initLeavesAGitIgnoreThatAlreadyIgnoresTheDirectory(string $content): void
     {
-        file_put_contents($this->tmpDir . '/.gitignore', ".kcode/\n");
+        file_put_contents($this->tmpDir . '/.gitignore', $content);
+
+        $this->assertSame(GitIgnoreChange::Unchanged, $this->devkit->ignoreToolchainDirectory($this->tmpDir));
         $this->devkit->init($this->tmpDir);
-        $content = file_get_contents($this->tmpDir . '/.gitignore');
-        // Should not duplicate the entry
-        $this->assertSame(1, substr_count($content, '.kcode/'));
+
+        $this->assertSame($content, file_get_contents($this->tmpDir . '/.gitignore'));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function entriesOfTheDirectory(): iterable
+    {
+        yield 'relative' => [".kcode/\n"];
+        yield 'anchored' => ["/vendor/\n/.kcode/\n"];
+        yield 'without a slash' => ['.kcode'];
+        yield 'beside the legacy line' => [".kcode/build/\n.kcode/\n"];
+    }
+
+    #[Test]
+    public function aLineThatOnlyMentionsTheDirectoryIsNotItsEntry(): void
+    {
+        $content = "# .kcode/ holds generated files\nsrc/.kcode/\nvendor/";
+        file_put_contents($this->tmpDir . '/.gitignore', $content);
+
+        $this->assertSame(GitIgnoreChange::Appended, $this->devkit->ignoreToolchainDirectory($this->tmpDir));
+
+        $this->assertSame($content . "\n" . self::DEVKIT_ENTRY, file_get_contents($this->tmpDir . '/.gitignore'));
     }
 
     #[Test]

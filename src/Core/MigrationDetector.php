@@ -26,7 +26,7 @@ use KaririCode\Devkit\ValueObject\MigrationReport;
  *
  * @since 1.0.0
  */
-final class MigrationDetector
+final readonly class MigrationDetector
 {
     /** Composer packages that the kcode toolchain installs into `.kcode/vendor/`. */
     private const array REPLACED_PACKAGES = [
@@ -115,7 +115,7 @@ final class MigrationDetector
     private const array LEGACY_ENV_VARIABLES = ['KARIRI_APP_ENV', 'KARIRI_PHP_VERSION', 'KARIRI_PHP_PORT'];
 
     public function __construct(
-        private readonly ComposerScriptRewriter $scriptRewriter = new ComposerScriptRewriter(),
+        private ComposerScriptRewriter $scriptRewriter = new ComposerScriptRewriter(),
     ) {
     }
 

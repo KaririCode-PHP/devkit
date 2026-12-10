@@ -2,7 +2,7 @@
 
 **Version:** 1.0
 **Status:** Normative
-**Date:** 2026-12-08
+**Date:** 2026-12-08 (revised 2026-12-10)
 
 ## 1. Purpose
 
@@ -30,7 +30,7 @@ The required providers come from `SecurityConfiguration` ([SPEC-008](SPEC-008-se
 
 ## 4. Provider report
 
-A `ProviderScanReport` holds `provider`, `version`, `sha256`, `scope`, `status` and `findings`. Its constructor raises `InvalidArgumentException` unless the provider matches `[a-z][a-z0-9-]{0,63}`, the version matches `[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}`, `sha256` and `scope` are 64 lowercase hexadecimal characters, and `findings` is a list of at most 10000 `SecurityFinding` objects ([SPEC-009](SPEC-009-security-finding.md)).
+A `ProviderScanReport` holds `provider`, `version`, `sha256`, `scope`, `status` and `findings`. Its constructor takes the first four as one `ReportOrigin` (unreleased; in 1.4.0 they were four arguments), then the status and the findings, and raises `InvalidArgumentException` unless the provider matches `[a-z][a-z0-9-]{0,63}`, the version matches `[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}`, `sha256` and `scope` are 64 lowercase hexadecimal characters, and `findings` is a list of at most 10000 `SecurityFinding` objects ([SPEC-009](SPEC-009-security-finding.md)).
 
 The status is an adapter-level value. It is not the exit code of a process and not a policy verdict:
 

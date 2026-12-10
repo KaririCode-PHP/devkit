@@ -43,7 +43,7 @@ final readonly class ConfigurationScope
     /** @param string $root Canonical path of the project root */
     public function __construct(string $root)
     {
-        $this->found = self::scan($root);
+        $this->found = $this->scan($root);
     }
 
     /** Fixed, printable reason the scope cannot be established; null when it can. */
@@ -59,37 +59,19 @@ final readonly class ConfigurationScope
     }
 
     /** @return list<string>|string */
-    private static function scan(string $root): array|string
+    private function scan(string $root): array|string
     {
         if (! is_dir($root) || realpath($root) !== $root) {
             return 'The project root is missing or is not a canonical directory.';
         }
-        $files = [];
 
         try {
-            $tree = new RecursiveCallbackFilterIterator(
-                new RecursiveDirectoryIterator($root, FilesystemIterator::CURRENT_AS_FILEINFO | FilesystemIterator::SKIP_DOTS),
-                static fn (mixed $entry): bool => $entry instanceof SplFileInfo && ! $entry->isLink()
-                    && ! ($entry->isDir() && \in_array($entry->getFilename(), self::EXCLUDED, true)),
-            );
-            /** @var iterable<SplFileInfo> $entries */
-            $entries = new RecursiveIteratorIterator($tree);
-            foreach ($entries as $entry) {
-                $path = substr($entry->getPathname(), \strlen($root) + 1);
-                if (! $entry->isFile() || ! self::selects($path)) {
-                    continue;
-                }
-                // A name is given to the tool as an argument and kept as the subject of a finding.
-                if (1 !== preg_match('~\A(?:[A-Za-z0-9._+@-]+/)*[A-Za-z0-9._+@-]+\z~', $path) || str_starts_with($path, '-')) {
-                    return 'A configuration file has a name outside the characters A-Z a-z 0-9 . _ + @ - or starts with a hyphen.';
-                }
-                $files[] = $path;
-                if (\count($files) > self::MAX_FILES) {
-                    return 'The project holds more than 20000 configuration files.';
-                }
-            }
+            $files = $this->select($root);
         } catch (UnexpectedValueException) {
             return 'A project directory cannot be read.';
+        }
+        if (\is_string($files)) {
+            return $files;
         }
         if ([] === $files) {
             return 'No configuration file was found in the project.';
@@ -99,14 +81,47 @@ final readonly class ConfigurationScope
         return $files;
     }
 
-    private static function selects(string $path): bool
+    /**
+     * The configuration files under the root, in the order they are found.
+     * @return list<string>|string The files, or the reason the scope is refused
+     * @throws UnexpectedValueException When a directory cannot be read
+     */
+    private function select(string $root): array|string
     {
-        foreach (self::SELECTED as $pattern) {
-            if (1 === preg_match($pattern, $path)) {
-                return true;
+        $tree = new RecursiveCallbackFilterIterator(
+            new RecursiveDirectoryIterator($root, FilesystemIterator::CURRENT_AS_FILEINFO | FilesystemIterator::SKIP_DOTS),
+            $this->traversed(...),
+        );
+        /** @var iterable<SplFileInfo> $entries */
+        $entries = new RecursiveIteratorIterator($tree);
+        $files = [];
+        foreach ($entries as $entry) {
+            $path = substr($entry->getPathname(), \strlen($root) + 1);
+            if (! $entry->isFile() || ! $this->selects($path)) {
+                continue;
+            }
+            // A name is given to the tool as an argument and kept as the subject of a finding.
+            if (1 !== preg_match('~\A(?:[A-Za-z0-9._+@-]+/)*[A-Za-z0-9._+@-]+\z~', $path) || str_starts_with($path, '-')) {
+                return 'A configuration file has a name outside the characters A-Z a-z 0-9 . _ + @ - or starts with a hyphen.';
+            }
+            $files[] = $path;
+            if (\count($files) > self::MAX_FILES) {
+                return 'The project holds more than 20000 configuration files.';
             }
         }
 
-        return false;
+        return $files;
+    }
+
+    /** Whether the walk enters or lists an entry: never a symbolic link, nor a directory left out by its name. */
+    private function traversed(mixed $entry): bool
+    {
+        return $entry instanceof SplFileInfo && ! $entry->isLink()
+            && (! $entry->isDir() || ! \in_array($entry->getFilename(), self::EXCLUDED, true));
+    }
+
+    private function selects(string $path): bool
+    {
+        return array_any(self::SELECTED, fn (string $pattern): bool => 1 === preg_match($pattern, $path));
     }
 }

@@ -30,14 +30,14 @@ final class DocumentationQualityCommand extends AbstractCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode ' . $this->name() . ($this->examples ? ' [--require-complete]' : ' [--min=0..100]');
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if (['--help'] === $arguments || ['-h'] === $arguments) {
-            $this->line('Usage: kcode ' . $this->name() . ($this->examples ? ' [--require-complete]' : ' [--min=0..100]'));
-
-            return 0;
-        }
-
         $root = $devkit->context()->projectRoot;
         $quality = new DocumentationQuality();
         if ($this->examples) {

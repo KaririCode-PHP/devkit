@@ -406,7 +406,7 @@ final class AssureCommandTest extends KcodeTestCase
 
         $bytes = (string) file_get_contents($this->evidence . '/assurance.json');
         $this->assertStringEndsWith("\nSummary SHA-256: " . hash('sha256', $bytes) . "\n", $result['stdout']);
-        $summary = self::decode($bytes);
+        $summary = $this->decode($bytes);
         $this->assertSame(['schema_version', 'project', 'context', 'profile', 'policy', 'results', 'tools', 'decision', 'limitations'], array_keys($summary));
         $this->assertSame(['1.0', ['name' => 'kariricode/demo'], 'standard'], [$summary['schema_version'], $summary['project'], $summary['profile']]);
         $this->assertSame(['revision' => self::REVISION, 'source_sha256' => self::SOURCE, 'dirty' => false], $summary['context']);
@@ -430,8 +430,8 @@ final class AssureCommandTest extends KcodeTestCase
         }
         $this->assertSame(['architecture' => ['architecture.json'], 'documentation' => ['knowledge.json'], 'security-scan' => ['security-evidence.json', 'security.sarif']], $files);
         // The reports are the ones the commands give on their own.
-        $this->assertSame('kariricode/demo', self::decode((string) file_get_contents($this->evidence . '/knowledge.json'))['package']['name']);
-        $this->assertSame(self::REVISION, self::decode((string) file_get_contents($this->evidence . '/security-evidence.json'))['context']['revision']);
+        $this->assertSame('kariricode/demo', $this->decode((string) file_get_contents($this->evidence . '/knowledge.json'))['package']['name']);
+        $this->assertSame(self::REVISION, $this->decode((string) file_get_contents($this->evidence . '/security-evidence.json'))['context']['revision']);
 
         $this->assertSame([Devkit::version(), PHP_VERSION, 'host'], [$summary['tools']['kcode'], $summary['tools']['php'], $summary['tools']['execution']]);
         $this->assertSame(hash_file('sha256', $this->projectRoot . '/.kcode/composer.lock'), $summary['tools']['toolchain_lock_sha256']);
@@ -462,7 +462,7 @@ final class AssureCommandTest extends KcodeTestCase
 
         $this->assertSame(1, $failed['exitCode'], $failed['stdout'] . $failed['stderr']);
         $this->assertStringContainsString("\nSource: revision " . self::REVISION . " (with uncommitted changes), as declared by the caller.\n", $failed['stdout']);
-        $summary = self::decode((string) file_get_contents($this->evidence . '/assurance.json'));
+        $summary = $this->decode((string) file_get_contents($this->evidence . '/assurance.json'));
         $this->assertTrue($summary['context']['dirty']);
         $this->assertSame(['outcome' => 'failed', 'reasons' => ['control_failed:tests']], $summary['decision']);
         $this->assertSame(['id' => 'tests', 'status' => 'failed', 'reason' => 'findings', 'exit_code' => 1], \array_slice($summary['results'][2], 0, 4));
@@ -478,7 +478,7 @@ final class AssureCommandTest extends KcodeTestCase
         $incomplete = $this->launch(['assure', '--evidence=' . $this->evidence, ...$this->source()]);
 
         $this->assertSame(2, $incomplete['exitCode'], $incomplete['stdout'] . $incomplete['stderr']);
-        $summary = self::decode((string) file_get_contents($this->evidence . '/assurance.json'));
+        $summary = $this->decode((string) file_get_contents($this->evidence . '/assurance.json'));
         $this->assertSame(['outcome' => 'incomplete', 'reasons' => ['required_control_unavailable:style', 'control_failed:tests']], $summary['decision']);
 
         $verification = $this->verify($incomplete['stdout']);
@@ -509,7 +509,7 @@ final class AssureCommandTest extends KcodeTestCase
 
         $this->assertSame(2, $incomplete['exitCode'], $incomplete['stdout'] . $incomplete['stderr']);
         $this->assertControl($incomplete['stdout'], 'security-scan', 'error', 'the command did not complete (exit status 2)');
-        $summary = self::decode((string) file_get_contents($this->evidence . '/assurance.json'));
+        $summary = $this->decode((string) file_get_contents($this->evidence . '/assurance.json'));
         $this->assertSame(['outcome' => 'incomplete', 'reasons' => ['control_error:security-scan']], $summary['decision']);
         $this->assertSame(['security-evidence.json', 'security.sarif'], array_column($summary['results'][4]['evidence'], 'file'));
         $verification = $this->verify($incomplete['stdout'], $documents);
@@ -560,7 +560,7 @@ final class AssureCommandTest extends KcodeTestCase
         $this->assertStringContainsString('The configuration or the policy was not admitted', $other['stderr']);
 
         // Evidence produced under another policy than the one the consumer holds.
-        file_put_contents($this->directory . '/other-policy.json', self::policy('critical'));
+        file_put_contents($this->directory . '/other-policy.json', $this->policy('critical'));
         $refused('evidence-not-verified', $this->verify($run['stdout'], [
             ...\array_slice($documents, 0, 2),
             '--security-policy=' . $this->directory . '/other-policy.json',
@@ -609,7 +609,7 @@ final class AssureCommandTest extends KcodeTestCase
         $bound = $this->launch(['assure', '--profile=fast', '--evidence=' . $this->evidence, ...$this->source(['revision' => $revision])]);
 
         $this->assertSame(0, $bound['exitCode'], $bound['stdout'] . $bound['stderr']);
-        $this->assertSame($revision, self::decode((string) file_get_contents($this->evidence . '/knowledge.json'))['revision']);
+        $this->assertSame($revision, $this->decode((string) file_get_contents($this->evidence . '/knowledge.json'))['revision']);
         $this->assertSame(0, $this->verify($bound['stdout'], [], ['revision' => $revision])['exitCode']);
 
         // The caller declares another commit than the one the export was measured for.
@@ -633,7 +633,7 @@ final class AssureCommandTest extends KcodeTestCase
         $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $this->assertControl($result['stdout'], 'architecture', 'error', 'the command gave no admissible report');
         $this->assertSame(['assurance.json'], $this->entries($this->evidence));
-        $summary = self::decode((string) file_get_contents($this->evidence . '/assurance.json'));
+        $summary = $this->decode((string) file_get_contents($this->evidence . '/assurance.json'));
         $this->assertSame(['outcome' => 'incomplete', 'reasons' => ['control_error:architecture']], $summary['decision']);
         $this->assertSame(['error', 'report-not-admitted', 0, []], [$summary['results'][2]['status'], $summary['results'][2]['reason'], $summary['results'][2]['exit_code'], $summary['results'][2]['evidence']]);
     }
@@ -687,7 +687,7 @@ final class AssureCommandTest extends KcodeTestCase
         // No tool ran on the host, and the control of the host gave its report without the container.
         $this->assertSame([], $this->started());
         $this->assertNotNull(json_decode((string) file_get_contents($this->evidence . '/architecture.json'), true));
-        $this->assertSame('docker', self::decode((string) file_get_contents($this->evidence . '/assurance.json'))['tools']['execution']);
+        $this->assertSame('docker', $this->decode((string) file_get_contents($this->evidence . '/assurance.json'))['tools']['execution']);
     }
 
     /**
@@ -788,7 +788,7 @@ final class AssureCommandTest extends KcodeTestCase
     /** @return list<string> The packages the toolchain manifest requires, in byte order */
     private function required(): array
     {
-        $manifest = self::decode((string) file_get_contents($this->projectRoot . '/.kcode/composer.json'));
+        $manifest = $this->decode((string) file_get_contents($this->projectRoot . '/.kcode/composer.json'));
         $required = array_map(strval(...), array_keys($manifest['require']));
         sort($required, SORT_STRING);
 
@@ -826,7 +826,7 @@ final class AssureCommandTest extends KcodeTestCase
             ]],
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
         $policy = $this->directory . '/policy.json';
-        file_put_contents($policy, self::policy('high'));
+        file_put_contents($policy, $this->policy('high'));
 
         return [
             '--security-config=' . $configuration,
@@ -836,7 +836,7 @@ final class AssureCommandTest extends KcodeTestCase
         ];
     }
 
-    private static function policy(string $threshold): string
+    private function policy(string $threshold): string
     {
         return json_encode(['minimum_blocking_severity' => $threshold, 'schema_version' => '1.0'], JSON_THROW_ON_ERROR);
     }
@@ -850,7 +850,7 @@ final class AssureCommandTest extends KcodeTestCase
     }
 
     /** @return array<string, mixed> */
-    private static function decode(string $bytes): array
+    private function decode(string $bytes): array
     {
         $decoded = json_decode($bytes, true, 64, JSON_THROW_ON_ERROR);
         self::assertIsArray($decoded);

@@ -33,14 +33,9 @@ final readonly class ActiveScanAuthorization
         } catch (JsonException) {
             throw new InvalidArgumentException('Invalid authorization JSON.');
         }
-        $targets = \is_array($data) ? ($data['authorized_targets'] ?? null) : null;
-        if (! \is_array($data) || '1.0' !== ($data['schema_version'] ?? null)
-            || ! \is_array($targets) || ! array_is_list($targets) || [] === $targets || \count($targets) > self::MAX_TARGETS) {
-            throw new InvalidArgumentException('Invalid authorization document.');
-        }
         $authorized = [];
-        foreach ($targets as $target) {
-            if (! \is_string($target) || null === LoopbackTarget::fromOrigin($target) || ([] !== $authorized && strcmp($authorized[array_key_last($authorized)], $target) >= 0)) {
+        foreach (self::listedTargets($data) as $target) {
+            if (! \is_string($target) || ! LoopbackTarget::fromOrigin($target) instanceof LoopbackTarget || ([] !== $authorized && strcmp($authorized[array_key_last($authorized)], $target) >= 0)) {
                 throw new InvalidArgumentException('Invalid authorized target.');
             }
             $authorized[] = $target;
@@ -52,6 +47,22 @@ final readonly class ActiveScanAuthorization
         }
 
         return new self($authorized);
+    }
+
+    /**
+     * The targets a document of schema 1.0 lists, not checked yet: one to sixteen values.
+     * @return non-empty-list<mixed>
+     * @throws InvalidArgumentException When the document has another schema or no such list
+     */
+    private static function listedTargets(mixed $data): array
+    {
+        $targets = \is_array($data) ? ($data['authorized_targets'] ?? null) : null;
+        if (! \is_array($data) || '1.0' !== ($data['schema_version'] ?? null)
+            || ! \is_array($targets) || ! array_is_list($targets) || [] === $targets || \count($targets) > self::MAX_TARGETS) {
+            throw new InvalidArgumentException('Invalid authorization document.');
+        }
+
+        return $targets;
     }
 
     public function allows(LoopbackTarget $target): bool

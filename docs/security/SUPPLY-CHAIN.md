@@ -334,8 +334,8 @@ The third runs the gate with a read-only token.
   `gh_2.106.1_linux_amd64.tar.gz` of the GitHub CLI v2.106.1 release. With it the release admission is
   tested against a real attestation, the real CLI and the real trust roots, without attesting anything.
 - PHPUnit: `QualityScriptCommandTest` (generator), `DependencyInventoryTest`, `DependencyReviewTest`
-  and `SecurityDependenciesCommandTest`; for the release admission `ReleaseProvenanceTest` (39 tests,
-  with a stand-in for the CLI), `ReleaseAdmissionTest` (65), `WorkspaceTest` (4) and
+  and `SecurityDependenciesCommandTest`; for the release admission `ReleaseProvenanceTest` (58 tests,
+  with a stand-in for the CLI), `ReleaseAdmissionTest` (74), `WorkspaceTest` (4) and
   `SecurityReleaseCommandTest` (62).
 - `tests/supply-chain-real.php` runs 13 checks through the source launcher or the PHAR: the reference
   project, a project whose locks hold packages with known advisories audited by a real Composer, and

@@ -12,6 +12,7 @@ namespace KaririCode\Devkit\Core;
  * @phpstan-import-type Graph from DocumentationNamespaceGraph
  * @phpstan-type Edge array{from: string, to: string, relation: string, path: string, line: int, member: ?string, status: string}
  * @phpstan-type Node array{name: string, kind: string, abstract: bool, path: string, line: int, sha256: string, incoming: int, outgoing: int, external: int, ambiguous: int}
+ * @phpstan-type Links array{edges: list<Edge>, adjacency: array<string, array<string, true>>, incoming: array<string, array<string, true>>, external: array<string, array<string, true>>, uncertain: array<string, array<string, true>>}
  */
 final class DocumentationArchitecture
 {
@@ -21,12 +22,7 @@ final class DocumentationArchitecture
      */
     public function build(array $symbols): array
     {
-        $index = [];
-        foreach ($symbols as $symbol) {
-            $index[strtolower($symbol['name'])][] = $symbol;
-        }
-        ksort($index, SORT_STRING);
-
+        $index = $this->index($symbols);
         $edges = [];
         $ambiguous = [];
         foreach ($index as $group) {
@@ -38,6 +34,40 @@ final class DocumentationArchitecture
             array_push($edges, ...$this->edges($group[0]));
         }
 
+        $links = $this->link($edges, $index);
+        $nodes = $this->nodes($index, $links);
+        $cycles = new DocumentationDependencyCycles()->find(array_column($nodes, 'name'), $links['adjacency']);
+
+        return ['schemaVersion' => '1.1', 'nodes' => $nodes, 'edges' => $links['edges'], 'cycles' => $cycles, 'ambiguous' => $ambiguous, 'namespaces' => new DocumentationNamespaceGraph()->build($nodes, $links['edges'])];
+    }
+
+    /**
+     * Group the declarations by their case-insensitive name, in name order.
+     *
+     * @param list<Symbol> $symbols
+     * @return array<string, non-empty-list<Symbol>>
+     */
+    private function index(array $symbols): array
+    {
+        $index = [];
+        foreach ($symbols as $symbol) {
+            $index[strtolower($symbol['name'])][] = $symbol;
+        }
+        ksort($index, SORT_STRING);
+
+        return $index;
+    }
+
+    /**
+     * Classify the target of each edge: outside the inventory, ambiguous, or internal under its declared name.
+     * The coupling maps hold each distinct pair once, keyed by lower-case name.
+     *
+     * @param list<Edge> $edges
+     * @param array<string, non-empty-list<Symbol>> $index
+     * @return Links
+     */
+    private function link(array $edges, array $index): array
+    {
         $adjacency = [];
         $incoming = [];
         $external = [];
@@ -61,6 +91,18 @@ final class DocumentationArchitecture
         }
         unset($edge);
 
+        return ['edges' => $edges, 'adjacency' => $adjacency, 'incoming' => $incoming, 'external' => $external, 'uncertain' => $uncertain];
+    }
+
+    /**
+     * Describe each declaration whose name is unique, with its coupling.
+     *
+     * @param array<string, non-empty-list<Symbol>> $index
+     * @param Links $links
+     * @return list<Node>
+     */
+    private function nodes(array $index, array $links): array
+    {
         $nodes = [];
         foreach ($index as $key => $group) {
             if (1 !== \count($group)) {
@@ -74,16 +116,14 @@ final class DocumentationArchitecture
                 'path' => $symbol['path'],
                 'line' => $symbol['line'],
                 'sha256' => $symbol['sha256'],
-                'incoming' => \count($incoming[$key] ?? []),
-                'outgoing' => \count($adjacency[$key] ?? []),
-                'external' => \count($external[$key] ?? []),
-                'ambiguous' => \count($uncertain[$key] ?? []),
+                'incoming' => \count($links['incoming'][$key] ?? []),
+                'outgoing' => \count($links['adjacency'][$key] ?? []),
+                'external' => \count($links['external'][$key] ?? []),
+                'ambiguous' => \count($links['uncertain'][$key] ?? []),
             ];
         }
 
-        $cycles = new DocumentationDependencyCycles()->find(array_column($nodes, 'name'), $adjacency);
-
-        return ['schemaVersion' => '1.1', 'nodes' => $nodes, 'edges' => $edges, 'cycles' => $cycles, 'ambiguous' => $ambiguous, 'namespaces' => new DocumentationNamespaceGraph()->build($nodes, $edges)];
+        return $nodes;
     }
 
     /**
@@ -96,23 +136,26 @@ final class DocumentationArchitecture
         $relationships = $symbol['resolvedRelationships'];
         foreach (['extends', 'implements'] as $relation) {
             foreach ($relationships[$relation] as $target) {
-                $edges[] = $this->edge($symbol, $target, $relation, $symbol['line'], null);
+                $edges[] = $this->edge($symbol, $target, new DocumentationDependencySite($relation, $symbol['line']));
             }
         }
         foreach ($relationships['traitUses'] as $position => $group) {
+            $site = new DocumentationDependencySite('trait-use', $symbol['relationships']['traitUses'][$position]['line'] ?? $symbol['line']);
             foreach ($group as $target) {
-                $edges[] = $this->edge($symbol, $target, 'trait-use', $symbol['relationships']['traitUses'][$position]['line'] ?? $symbol['line'], null);
+                $edges[] = $this->edge($symbol, $target, $site);
             }
         }
         foreach ($symbol['methods'] as $position => $method) {
             $types = $symbol['typeResolutions']['methods'][$position];
-            array_push($edges, ...$this->typeEdges($symbol, $types['returnType'], 'return-type', $method['line'], $method['name']));
+            array_push($edges, ...$this->typeEdges($symbol, $types['returnType'], new DocumentationDependencySite('return-type', $method['line'], $method['name'])));
             foreach ($method['parameterDetails'] as $parameterPosition => $parameter) {
-                array_push($edges, ...$this->typeEdges($symbol, $types['parameters'][$parameterPosition], 'parameter-type', $parameter['line'], $method['name'] . ':$' . $parameter['name']));
+                $site = new DocumentationDependencySite('parameter-type', $parameter['line'], $method['name'] . ':$' . $parameter['name']);
+                array_push($edges, ...$this->typeEdges($symbol, $types['parameters'][$parameterPosition], $site));
             }
         }
         foreach ($symbol['members'] as $position => $member) {
-            array_push($edges, ...$this->typeEdges($symbol, $symbol['typeResolutions']['members'][$position], $member['kind'] . '-type', $member['line'], $member['name']));
+            $site = new DocumentationDependencySite($member['kind'] . '-type', $member['line'], $member['name']);
+            array_push($edges, ...$this->typeEdges($symbol, $symbol['typeResolutions']['members'][$position], $site));
         }
 
         return $edges;
@@ -123,14 +166,14 @@ final class DocumentationArchitecture
      * @param TypeResolution|null $resolution
      * @return list<Edge>
      */
-    private function typeEdges(array $symbol, ?array $resolution, string $relation, int $line, string $member): array
+    private function typeEdges(array $symbol, ?array $resolution, DocumentationDependencySite $site): array
     {
         $edges = [];
         foreach ($resolution['atoms'] ?? [] as $atom) {
             if ('builtin' === $atom['kind'] || null === $atom['target'] || 0 === strcasecmp($symbol['name'], $atom['target'])) {
                 continue;
             }
-            $edges[] = $this->edge($symbol, $atom['target'], $relation, $line, $member);
+            $edges[] = $this->edge($symbol, $atom['target'], $site);
         }
 
         return $edges;
@@ -140,15 +183,15 @@ final class DocumentationArchitecture
      * @param Symbol $symbol
      * @return Edge
      */
-    private function edge(array $symbol, string $target, string $relation, int $line, ?string $member): array
+    private function edge(array $symbol, string $target, DocumentationDependencySite $site): array
     {
         return [
             'from' => $symbol['name'],
             'to' => $target,
-            'relation' => $relation,
+            'relation' => $site->relation,
             'path' => $symbol['path'],
-            'line' => $line,
-            'member' => $member,
+            'line' => $site->line,
+            'member' => $site->member,
             'status' => 'unclassified',
         ];
     }

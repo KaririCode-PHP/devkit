@@ -8,7 +8,10 @@ use const JSON_THROW_ON_ERROR;
 
 use KaririCode\Devkit\Command\SecurityDependenciesCommand;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\EvidenceContext;
 use KaririCode\Devkit\Security\ProviderScanReport;
+use KaririCode\Devkit\Security\ReportOrigin;
+use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
@@ -108,14 +111,14 @@ final class SecurityDependenciesCommandTest extends KcodeTestCase
     {
         $evidence = $this->evidence([
             'composer-audit' => [
-                self::finding('composer-audit', 'fixture/uri', 'PKSA-aaaa-bbbb-cccc', 'high', 'CVE-2024-0001'),
-                self::finding('composer-audit', 'fixture/assert', 'composer-abandoned', 'unknown'),
+                $this->finding('composer-audit', 'fixture/uri', 'PKSA-aaaa-bbbb-cccc', 'high', 'CVE-2024-0001'),
+                $this->finding('composer-audit', 'fixture/assert', 'composer-abandoned', 'unknown'),
                 // The lock spells this package "Fixture/Legacy"; Composer reports names in lowercase.
-                self::finding('composer-audit', 'fixture/legacy', 'PKSA-dddd-eeee-ffff', 'medium'),
+                $this->finding('composer-audit', 'fixture/legacy', 'PKSA-dddd-eeee-ffff', 'medium'),
             ],
             'composer-audit-toolchain' => [
-                self::finding('composer-audit-toolchain', 'fixture/assert', 'composer-abandoned', 'unknown'),
-                self::finding('composer-audit-toolchain', 'fixture/uri', 'PKSA-gggg-hhhh-iiii', 'low'),
+                $this->finding('composer-audit-toolchain', 'fixture/assert', 'composer-abandoned', 'unknown'),
+                $this->finding('composer-audit-toolchain', 'fixture/uri', 'PKSA-gggg-hhhh-iiii', 'low'),
             ],
         ]);
         $sbomDigest = hash_file('sha256', $this->sbom);
@@ -207,7 +210,7 @@ final class SecurityDependenciesCommandTest extends KcodeTestCase
     public function saysWhichAuditDidNotCompleteInsteadOfCountingItsPackagesAsClean(): void
     {
         $evidence = $this->evidence(
-            ['composer-audit' => [], 'composer-audit-toolchain' => [self::finding('composer-audit-toolchain', 'fixture/uri', 'PKSA-gggg-hhhh-iiii', 'low')]],
+            ['composer-audit' => [], 'composer-audit-toolchain' => [$this->finding('composer-audit-toolchain', 'fixture/uri', 'PKSA-gggg-hhhh-iiii', 'low')]],
             ['composer-audit-toolchain' => ScanStatus::Timeout],
             dirty: true,
         );
@@ -227,10 +230,10 @@ final class SecurityDependenciesCommandTest extends KcodeTestCase
     {
         $evidence = $this->evidence([
             'composer-audit' => [
-                self::finding('composer-audit', 'fixture/uri', 'PKSA-aaaa-bbbb-cccc', 'high'),
-                self::finding('composer-audit', 'other/package', 'PKSA-dddd-eeee-ffff', 'high'),
+                $this->finding('composer-audit', 'fixture/uri', 'PKSA-aaaa-bbbb-cccc', 'high'),
+                $this->finding('composer-audit', 'other/package', 'PKSA-dddd-eeee-ffff', 'high'),
                 // A tool only: the project lock, which this audit covers, does not hold it.
-                self::finding('composer-audit', 'fixture/analyser', 'PKSA-gggg-hhhh-iiii', 'low'),
+                $this->finding('composer-audit', 'fixture/analyser', 'PKSA-gggg-hhhh-iiii', 'low'),
             ],
         ]);
 
@@ -451,18 +454,18 @@ final class SecurityDependenciesCommandTest extends KcodeTestCase
         );
         $configuration = SecurityConfiguration::fromJson(json_encode(['schema_version' => '1.0', 'required' => array_keys($findings), 'providers' => $entries], JSON_THROW_ON_ERROR));
         $policy = SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']);
-        $context = [self::REVISION, str_repeat('b', 64), $dirty, str_repeat('c', 32)];
-        $scope = SecurityEvidence::scope($configuration, $policy, ...$context);
+        $context = new EvidenceContext($configuration, $policy, new ScannedSource(self::REVISION, str_repeat('b', 64), $dirty), str_repeat('c', 32));
+        $scope = SecurityEvidence::scope($context);
         $reports = [];
         foreach ($findings as $id => $list) {
-            $reports[] = new ProviderScanReport($id, '2.11.3', str_repeat('a', 64), $scope, $statuses[$id] ?? ScanStatus::Complete, $list);
+            $reports[] = new ProviderScanReport(new ReportOrigin($id, '2.11.3', str_repeat('a', 64), $scope), $statuses[$id] ?? ScanStatus::Complete, $list);
         }
-        file_put_contents($this->out . '/evidence.json', SecurityEvidence::create($configuration, $policy, ...[...$context, $reports]));
+        file_put_contents($this->out . '/evidence.json', SecurityEvidence::create($context, $reports));
 
         return $this->out . '/evidence.json';
     }
 
-    private static function finding(string $provider, string $package, string $rule, string $severity, ?string $cve = null): SecurityFinding
+    private function finding(string $provider, string $package, string $rule, string $severity, ?string $cve = null): SecurityFinding
     {
         return SecurityFinding::fromArray([
             'schema_version' => '1.0', 'provider' => $provider, 'provider_version' => '2.11.3', 'provider_sha256' => str_repeat('a', 64),

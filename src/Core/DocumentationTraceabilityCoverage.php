@@ -21,56 +21,95 @@ final class DocumentationTraceabilityCoverage
      */
     public function build(array $sources, array $contracts, array $links, bool $strict = false): array
     {
+        $rows = [];
+        foreach ($this->targets($sources, $contracts) as $target) {
+            $rows[] = ['target' => $target, 'implemented' => $this->implemented($target, $links), 'verified' => $this->verified($target, $links)];
+        }
+        $total = \count($rows);
+        $linked = \count(array_filter($rows, static fn (array $row): bool => $row['implemented'] && $row['verified']));
+
+        return [
+            'schemaVersion' => '1.0',
+            'targets' => $rows,
+            'total' => $total,
+            'implemented' => \count(array_filter(array_column($rows, 'implemented'))),
+            'verified' => \count(array_filter(array_column($rows, 'verified'))),
+            'linked' => $linked,
+            'percentage' => 0 === $total ? null : round(100.0 * (float) $linked / (float) $total, 2),
+            'issues' => $strict ? $this->issues($rows) : [],
+        ];
+    }
+
+    /**
+     * The specifications among the sources, then the contracts.
+     *
+     * @param list<Endpoint> $sources
+     * @param list<Endpoint> $contracts
+     * @return list<Endpoint>
+     */
+    private function targets(array $sources, array $contracts): array
+    {
         $targets = [];
         foreach ($sources as $source) {
             if ('specification' === $source['role']) {
                 $targets[] = $source;
             }
         }
-        array_push($targets, ...$contracts);
 
-        $rows = [];
-        $implemented = 0;
-        $verified = 0;
-        $linked = 0;
+        return [...$targets, ...$contracts];
+    }
+
+    /**
+     * Whether an implementation file or a class is linked as implementing the target.
+     *
+     * @param Endpoint $target
+     * @param list<Link> $links
+     */
+    private function implemented(array $target, array $links): bool
+    {
+        return array_any($links, fn (array $link): bool => $link['to'] === $target && 'implements' === $link['relation'] && $this->implementation($link['from']));
+    }
+
+    /**
+     * Whether an endpoint is an implementation file or a class.
+     *
+     * @param Endpoint $origin
+     */
+    private function implementation(array $origin): bool
+    {
+        return 'implementation' === $origin['role'] || ('symbol' === $origin['kind'] && 'class' === $origin['role']);
+    }
+
+    /**
+     * Whether a test is linked as verifying the target.
+     *
+     * @param Endpoint $target
+     * @param list<Link> $links
+     */
+    private function verified(array $target, array $links): bool
+    {
+        return array_any($links, static fn (array $link): bool => $link['to'] === $target && 'verifies' === $link['relation'] && 'test' === $link['from']['role']);
+    }
+
+    /**
+     * An issue for each target that is not both implemented and verified, or for an
+     * empty scope.
+     *
+     * @param list<Row> $rows
+     * @return list<string>
+     */
+    private function issues(array $rows): array
+    {
         $issues = [];
-        foreach ($targets as $target) {
-            $hasImplementation = false;
-            $hasVerification = false;
-            foreach ($links as $link) {
-                if ($link['to'] !== $target) {
-                    continue;
-                }
-                $origin = $link['from'];
-                if ('implements' === $link['relation'] && ('implementation' === $origin['role'] || ('symbol' === $origin['kind'] && 'class' === $origin['role']))) {
-                    $hasImplementation = true;
-                }
-                if ('verifies' === $link['relation'] && 'test' === $origin['role']) {
-                    $hasVerification = true;
-                }
-            }
-            $implemented += (int) $hasImplementation;
-            $verified += (int) $hasVerification;
-            $linked += (int) ($hasImplementation && $hasVerification);
-            $rows[] = ['target' => $target, 'implemented' => $hasImplementation, 'verified' => $hasVerification];
-            if ($strict && (! $hasImplementation || ! $hasVerification)) {
-                $issues[] = 'Missing explicit implementation or verification link: ' . $target['id'];
+        foreach ($rows as $row) {
+            if (! $row['implemented'] || ! $row['verified']) {
+                $issues[] = 'Missing explicit implementation or verification link: ' . $row['target']['id'];
             }
         }
-        $total = \count($rows);
-        if ($strict && 0 === $total) {
+        if ([] === $rows) {
             $issues[] = 'No specification or contract targets in scope.';
         }
 
-        return [
-            'schemaVersion' => '1.0',
-            'targets' => $rows,
-            'total' => $total,
-            'implemented' => $implemented,
-            'verified' => $verified,
-            'linked' => $linked,
-            'percentage' => 0 === $total ? null : round(100.0 * (float) $linked / (float) $total, 2),
-            'issues' => $issues,
-        ];
+        return $issues;
     }
 }

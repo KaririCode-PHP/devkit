@@ -25,13 +25,14 @@ final class DocumentationArchitectureCommand extends AbstractCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode docs:architecture [--forbid=SourceNamespace:TargetNamespace]';
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if (['--help'] === $arguments || ['-h'] === $arguments) {
-            $this->line('Usage: kcode docs:architecture [--forbid=SourceNamespace:TargetNamespace]');
-
-            return 0;
-        }
         $boundaries = new DocumentationArchitectureBoundaries();
         $rules = $boundaries->parse($arguments);
 

@@ -34,25 +34,67 @@ final class DocumentationPolicyCommand extends AbstractCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode ' . $this->name() . ($this->referencesOnly ? '' : ' [--min=0..100] [--require-complete] [--provenance]');
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if (['--help'] === $arguments || ['-h'] === $arguments) {
-            $this->line('Usage: kcode ' . $this->name() . ($this->referencesOnly ? '' : ' [--min=0..100] [--require-complete] [--provenance]'));
-
-            return 0;
-        }
         $root = $devkit->context()->projectRoot;
-        $references = new DocumentationReferences();
         if ($this->referencesOnly) {
-            if ([] !== $arguments) {
-                throw new InvalidArgumentException('Unexpected reference check arguments.');
-            }
-            $report = $references->check($root);
-            $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
-
-            return [] === $report['issues'] ? 0 : 1;
+            return $this->references($root, $arguments);
         }
 
+        $options = $this->options($arguments);
+        $quality = new DocumentationQuality();
+        $checks = [
+            'structure' => new DocumentationInventory()->discover($root),
+            'lint' => new DocumentationLint()->check($root),
+            'references' => new DocumentationReferences()->check($root),
+            'coverage' => $quality->coverage($root, $options['minimum']),
+            'examples' => $quality->verifyExamples($root, $options['strict']),
+        ];
+        if ($options['provenance']) {
+            $checks['provenance'] = new DocumentationProvenance()->verify($root);
+        }
+        $failed = [];
+        foreach ($checks as $name => $check) {
+            if ([] !== $check['issues']) {
+                $failed[] = $name;
+            }
+        }
+        $this->line(json_encode(['schemaVersion' => '1.0', 'passed' => [] === $failed, 'failed' => $failed, 'checks' => $checks], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+
+        return [] === $failed ? 0 : 1;
+    }
+
+    /**
+     * Print the reference check alone, which takes no argument.
+     *
+     * @param list<string> $arguments
+     */
+    private function references(string $root, array $arguments): int
+    {
+        if ([] !== $arguments) {
+            throw new InvalidArgumentException('Unexpected reference check arguments.');
+        }
+        $report = new DocumentationReferences()->check($root);
+        $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+
+        return [] === $report['issues'] ? 0 : 1;
+    }
+
+    /**
+     * Read the policy options, each at most once, and refuse any other argument.
+     *
+     * @param list<string> $arguments
+     *
+     * @return array{minimum: ?int, strict: bool, provenance: bool}
+     */
+    private function options(array $arguments): array
+    {
         $minimum = null;
         $strict = false;
         $provenance = false;
@@ -68,25 +110,6 @@ final class DocumentationPolicyCommand extends AbstractCommand
             }
         }
 
-        $quality = new DocumentationQuality();
-        $checks = [
-            'structure' => new DocumentationInventory()->discover($root),
-            'lint' => new DocumentationLint()->check($root),
-            'references' => $references->check($root),
-            'coverage' => $quality->coverage($root, $minimum),
-            'examples' => $quality->verifyExamples($root, $strict),
-        ];
-        if ($provenance) {
-            $checks['provenance'] = new DocumentationProvenance()->verify($root);
-        }
-        $failed = [];
-        foreach ($checks as $name => $check) {
-            if ([] !== $check['issues']) {
-                $failed[] = $name;
-            }
-        }
-        $this->line(json_encode(['schemaVersion' => '1.0', 'passed' => [] === $failed, 'failed' => $failed, 'checks' => $checks], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
-
-        return [] === $failed ? 0 : 1;
+        return ['minimum' => $minimum, 'strict' => $strict, 'provenance' => $provenance];
     }
 }

@@ -29,6 +29,12 @@ final class LogsCommand extends AbstractContainerCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode logs [--follow] [<service>]';
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
         $runtime = $this->runtime($devkit);

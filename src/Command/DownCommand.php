@@ -27,6 +27,12 @@ final class DownCommand extends AbstractContainerCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode down [--volumes]';
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
         $this->banner('KaririCode Devkit — Down');

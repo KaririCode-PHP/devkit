@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Tests\Integration;
 
 use const JSON_THROW_ON_ERROR;
 
+use KaririCode\Devkit\Command\AbstractSecurityScanCommand;
 use KaririCode\Devkit\Command\SecurityImageCommand;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -16,6 +17,7 @@ use PHPUnit\Framework\Attributes\Test;
  * CLI contract of `security:image` with a stand-in executable in place of Trivy.
  * Real Trivy releases are exercised by tests/security-image-real.php.
  */
+#[CoversClass(AbstractSecurityScanCommand::class)]
 #[CoversClass(SecurityImageCommand::class)]
 final class SecurityImageCommandTest extends KcodeTestCase
 {

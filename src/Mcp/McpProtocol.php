@@ -70,7 +70,7 @@ final class McpProtocol
         try {
             $message = json_decode($line, true, 64, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
-            return $this->encode(self::error(null, -32700, 'Parse error.'));
+            return $this->encode($this->error(null, -32700, 'Parse error.'));
         }
 
         $response = $this->handle($message);
@@ -81,14 +81,14 @@ final class McpProtocol
     /** The encoded response to a line longer than the server reads. */
     public function oversized(): string
     {
-        return $this->encode(self::error(null, -32600, 'Invalid Request: a message is limited to 1 MiB.'));
+        return $this->encode($this->error(null, -32600, 'Invalid Request: a message is limited to 1 MiB.'));
     }
 
     /** @return Response|null */
     private function handle(mixed $message): ?array
     {
         if (! \is_array($message) || array_is_list($message)) {
-            return self::error(null, -32600, 'Invalid Request: send one JSON-RPC object per line; batches are not supported.');
+            return $this->error(null, -32600, 'Invalid Request: send one JSON-RPC object per line; batches are not supported.');
         }
 
         // A notification is never answered, whatever its method.
@@ -106,12 +106,12 @@ final class McpProtocol
         $params = $message['params'] ?? [];
 
         if (null === $id || '2.0' !== ($message['jsonrpc'] ?? null) || ! \is_string($method)) {
-            return self::error($id, -32600, 'Invalid Request.');
+            return $this->error($id, -32600, 'Invalid Request.');
         }
 
         return \is_array($params)
             ? $this->request($method, $params, $id)
-            : self::error($id, -32602, 'Invalid params: params must be an object.');
+            : $this->error($id, -32602, 'Invalid params: params must be an object.');
     }
 
     /**
@@ -122,10 +122,10 @@ final class McpProtocol
     {
         return match ($method) {
             'initialize' => $this->initialize($params, $id),
-            'ping' => self::result($id, new stdClass()),
-            'server/discover' => self::result($id, $this->discover()),
+            'ping' => $this->result($id, new stdClass()),
+            'server/discover' => $this->result($id, $this->discover()),
             'tools/list', 'tools/call' => $this->tools($method, $params, $id),
-            default => self::error($id, -32601, "Method not found: {$method}"),
+            default => $this->error($id, -32601, "Method not found: {$method}"),
         };
     }
 
@@ -138,7 +138,7 @@ final class McpProtocol
         $requested = $params['protocolVersion'] ?? null;
         $this->initialized = true;
 
-        return self::result($id, [
+        return $this->result($id, [
             'protocolVersion' => \in_array($requested, self::HANDSHAKE_REVISIONS, true) ? $requested : self::HANDSHAKE_REVISIONS[0],
             'capabilities' => ['tools' => ['listChanged' => false]],
             'serverInfo' => $this->serverInfo(),
@@ -166,7 +166,7 @@ final class McpProtocol
      */
     private function tools(string $method, array $params, int|string $id): array
     {
-        $stateless = self::isStateless($params);
+        $stateless = $this->isStateless($params);
         $problem = $this->problem($method, $params, $id, $stateless);
 
         if (null !== $problem) {
@@ -175,7 +175,7 @@ final class McpProtocol
 
         $result = 'tools/list' === $method ? ['tools' => $this->catalog->tools()] : $this->call($params);
 
-        return self::result($id, $stateless ? $this->decorate($method, $result) : $result);
+        return $this->result($id, $stateless ? $this->decorate($method, $result) : $result);
     }
 
     /**
@@ -193,13 +193,13 @@ final class McpProtocol
         }
 
         if (! $stateless && ! $this->initialized) {
-            return self::error($id, -32602, 'Invalid params: send initialize first, or the _meta of protocol version ' . self::REVISION . '.');
+            return $this->error($id, -32602, 'Invalid params: send initialize first, or the _meta of protocol version ' . self::REVISION . '.');
         }
 
         $name = $params['name'] ?? null;
         $known = \is_string($name) && $this->catalog->has($name);
 
-        return 'tools/list' === $method || $known ? null : self::error($id, -32602, 'Unknown tool: ' . (\is_string($name) ? $name : 'no name'));
+        return 'tools/list' === $method || $known ? null : $this->error($id, -32602, 'Unknown tool: ' . (\is_string($name) ? $name : 'no name'));
     }
 
     /**
@@ -214,12 +214,12 @@ final class McpProtocol
         $version = $meta[self::META_VERSION] ?? null;
 
         if (self::REVISION !== $version) {
-            return self::error($id, -32022, 'Unsupported protocol version', ['supported' => [self::REVISION], 'requested' => $version]);
+            return $this->error($id, -32022, 'Unsupported protocol version', ['supported' => [self::REVISION], 'requested' => $version]);
         }
 
         return \is_array($meta[self::META_CAPABILITIES] ?? null)
             ? null
-            : self::error($id, -32602, 'Invalid params: _meta must carry ' . self::META_CAPABILITIES . '.');
+            : $this->error($id, -32602, 'Invalid params: _meta must carry ' . self::META_CAPABILITIES . '.');
     }
 
     /**
@@ -258,14 +258,14 @@ final class McpProtocol
     {
         $report = $this->catalog->printsJson($name) ? json_decode($result->stdout, true) : null;
         $keep = \is_array($report) && \strlen($result->stdout) <= self::REPORT_LIMIT;
-        [$output, $truncated] = self::bounded(trim(ToolReport::plain($keep ? $result->stderr : $result->stdout . "\n" . $result->stderr)));
+        [$output, $truncated] = $this->bounded(trim(ToolReport::plain($keep ? $result->stderr : $result->stdout . "\n" . $result->stderr)));
         $structured = ['exit_code' => $result->exitCode, 'passed' => $result->success, 'output' => $output, 'truncated' => $truncated];
 
         return $keep ? [...$structured, 'report' => $report] : $structured;
     }
 
     /** @param array<array-key, mixed> $params */
-    private static function isStateless(array $params): bool
+    private function isStateless(array $params): bool
     {
         return \is_array($params['_meta'] ?? null) && \array_key_exists(self::META_VERSION, $params['_meta']);
     }
@@ -282,7 +282,7 @@ final class McpProtocol
     }
 
     /** @return array{string, bool} The text, keeping its end when it is too long, and whether it was cut */
-    private static function bounded(string $text): array
+    private function bounded(string $text): array
     {
         if (\strlen($text) <= self::OUTPUT_LIMIT) {
             return [$text, false];
@@ -292,13 +292,13 @@ final class McpProtocol
     }
 
     /** @return Response */
-    private static function result(int|string $id, mixed $result): array
+    private function result(int|string $id, mixed $result): array
     {
         return ['jsonrpc' => '2.0', 'id' => $id, 'result' => $result];
     }
 
     /** @return Response */
-    private static function error(int|string|null $id, int $code, string $message, mixed $data = null): array
+    private function error(int|string|null $id, int $code, string $message, mixed $data = null): array
     {
         $error = null === $data ? ['code' => $code, 'message' => $message] : ['code' => $code, 'message' => $message, 'data' => $data];
 

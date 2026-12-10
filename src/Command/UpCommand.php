@@ -31,6 +31,12 @@ final class UpCommand extends AbstractContainerCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode up [--build]';
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
         $this->banner('KaririCode Devkit — Up');

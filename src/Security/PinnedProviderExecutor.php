@@ -18,13 +18,13 @@ final readonly class PinnedProviderExecutor
      * @param array<string, string> $environment
      * @return ExecutableAdmission|BoundedResult Denial reason or operational result; never a policy verdict
      */
-    public function execute(string $path, string $sha256, array $arguments, string $directory, array $environment, int $timeoutMs, int $outputBytes): ExecutableAdmission|BoundedResult
+    public function execute(ProviderPin $pin, array $arguments, string $directory, array $environment): ExecutableAdmission|BoundedResult
     {
-        $admission = $this->verifier->verify($path, $sha256);
+        $admission = $this->verifier->verify($pin->path, $pin->sha256);
         if (ExecutableAdmission::Verified !== $admission) {
             return $admission;
         }
 
-        return $this->executor->execute([$path, ...$arguments], $directory, $environment, $timeoutMs, $outputBytes);
+        return $this->executor->execute([$pin->path, ...$arguments], $directory, $environment, $pin->budget);
     }
 }

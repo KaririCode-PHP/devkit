@@ -1,0 +1,171 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Tests\Unit\Core;
+
+use Closure;
+use KaririCode\Devkit\Core\DocumentationKnowledgeIntegrity;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+
+#[CoversClass(DocumentationKnowledgeIntegrity::class)]
+final class DocumentationKnowledgeIntegrityTest extends DocumentationProjectTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->write('src/Service.php', '<?php namespace Example; interface Contract {} class Service implements Contract { public \Vendor\Thing $thing; public Twin $twin; }');
+        $this->write('src/First.php', '<?php namespace Example; class Twin {}');
+        $this->write('src/Second.php', '<?php namespace Example; class TWIN {}');
+    }
+
+    #[Test]
+    public function admitsAnExportAsItWasWritten(): void
+    {
+        $inspection = new DocumentationKnowledgeIntegrity()->inspect($this->encode($this->export()));
+        $digest = hash_file('sha256', $this->root . '/src/Service.php');
+
+        $this->assertSame('example/library', $inspection['package']);
+        $this->assertNull($inspection['revision']);
+        $this->assertNull($inspection['tag']);
+        $this->assertTrue($inspection['passed']);
+        $this->assertFalse($inspection['publicationEligible']);
+        $this->assertSame([], $inspection['issues']);
+        $this->assertSame([
+            ['name' => 'Example\\Twin', 'path' => 'src/First.php', 'sha256' => hash_file('sha256', $this->root . '/src/First.php'), 'line' => 1],
+            ['name' => 'Example\\TWIN', 'path' => 'src/Second.php', 'sha256' => hash_file('sha256', $this->root . '/src/Second.php'), 'line' => 1],
+            ['name' => 'Example\\Contract', 'path' => 'src/Service.php', 'sha256' => $digest, 'line' => 1],
+            ['name' => 'Example\\Service', 'path' => 'src/Service.php', 'sha256' => $digest, 'line' => 1],
+        ], $inspection['symbols']);
+        $this->assertSame([
+            ['from' => 'Example\\Service', 'to' => 'Example\\Contract', 'relation' => 'implements', 'status' => 'internal', 'path' => 'src/Service.php', 'line' => 1],
+            ['from' => 'Example\\Service', 'to' => 'Vendor\\Thing', 'relation' => 'property-type', 'status' => 'outside-inventory', 'path' => 'src/Service.php', 'line' => 1],
+            ['from' => 'Example\\Service', 'to' => 'Example\\Twin', 'relation' => 'property-type', 'status' => 'ambiguous', 'path' => 'src/Service.php', 'line' => 1],
+        ], $inspection['references']);
+    }
+
+    #[Test]
+    public function refusesBytesThatAreNotJson(): void
+    {
+        $this->assertSame(
+            ['package' => null, 'revision' => null, 'tag' => null, 'passed' => false, 'publicationEligible' => false, 'symbols' => [], 'references' => [], 'issues' => ['Invalid JSON.']],
+            new DocumentationKnowledgeIntegrity()->inspect('{'),
+        );
+    }
+
+    /**
+     * @param Closure(array<array-key, mixed>): array<array-key, mixed> $tamper
+     * @param list<string> $issues
+     */
+    #[Test]
+    #[DataProvider('tamperedExports')]
+    public function reportsEveryTamperedPartInTheOrderOfItsChecks(Closure $tamper, bool $reseal, array $issues): void
+    {
+        $export = $tamper($this->export());
+        $inspection = new DocumentationKnowledgeIntegrity()->inspect($this->encode($reseal ? $this->reseal($export) : $export));
+
+        $this->assertSame($issues, $inspection['issues']);
+        $this->assertFalse($inspection['passed']);
+        $this->assertFalse($inspection['publicationEligible']);
+    }
+
+    /** @return iterable<string, array{Closure(array<array-key, mixed>): array<array-key, mixed>, bool, list<string>}> */
+    public static function tamperedExports(): iterable
+    {
+        $set = static fn (array $path, mixed $value): Closure => static fn (array $export): array => self::with($export, $path, $value);
+        $drop = static fn (array $path): Closure => static fn (array $export): array => self::without($export, $path);
+
+        yield 'an envelope of another version' => [$set(['schemaVersion'], '2.0'), false, ['Unsupported knowledge envelope.']];
+        yield 'sections that are not an object' => [$set(['sections'], 'sections'), false, ['Unsupported knowledge envelope.']];
+        yield 'no section manifest' => [$drop(['manifest']), false, ['Unsupported knowledge envelope.']];
+        yield 'inventory sources that are not a list' => [$set(['sections', 'inventory', 'sources'], ['a' => 1]), false, ['Invalid inventory section.']];
+        yield 'no inventory' => [$drop(['sections', 'inventory']), true, ['Invalid inventory section.']];
+        yield 'package metadata that is not an object' => [$set(['sections', 'inventory', 'package'], 'example/library'), false, ['Invalid package metadata.']];
+        yield 'an invalid package name' => [$set(['sections', 'inventory', 'package', 'name'], 'Example'), true, ['Invalid package identity.']];
+        yield 'no PHP constraint' => [$drop(['sections', 'inventory', 'package', 'php']), true, ['Invalid package identity.']];
+        yield 'another source count' => [$set(['sourceCount'], 7), false, ['Inventory envelope mismatch.']];
+        yield 'another package' => [$set(['package', 'php'], '^8.5'), false, ['Inventory envelope mismatch.']];
+        yield 'another inventory digest' => [$set(['inventorySha256'], str_repeat('0', 64)), false, ['Inventory envelope mismatch.']];
+        yield 'another sections digest' => [$set(['sectionsSha256'], str_repeat('0', 64)), false, ['Section manifest or digest mismatch.']];
+        yield 'a manifest out of order' => [static fn (array $export): array => self::with($export, ['manifest'], array_reverse(self::listAt($export, ['manifest']))), false, ['Section manifest or digest mismatch.']];
+        yield 'a section of another version' => [$set(['sections', 'lint', 'schemaVersion'], '2.0'), true, ['Missing or unsupported section: lint', 'Section manifest or digest mismatch.']];
+        yield 'a missing gate section' => [$drop(['sections', 'examples']), true, ['Missing or unsupported section: examples', 'Invalid gate report: examples']];
+        yield 'a duplicate source' => [static fn (array $export): array => self::with($export, ['sections', 'inventory', 'sources'], [...self::listAt($export, ['sections', 'inventory', 'sources']), self::listAt($export, ['sections', 'inventory', 'sources'])[0]]), true, ['Invalid or duplicate source identity.']];
+        yield 'a source path outside the project' => [$set(['sections', 'inventory', 'sources', 0, 'path'], '../LICENSE'), true, ['Invalid or duplicate source identity.']];
+        yield 'a source path with a backslash' => [$set(['sections', 'inventory', 'sources', 0, 'path'], 'docs\\LICENSE'), true, ['Invalid or duplicate source identity.']];
+        yield 'a source digest that is not lowercase hex' => [$set(['sections', 'inventory', 'sources', 0, 'sha256'], str_repeat('A', 64)), true, ['Invalid or duplicate source identity.']];
+        yield 'a source without a role' => [$drop(['sections', 'inventory', 'sources', 0, 'role']), true, ['Invalid or duplicate source identity.']];
+        yield 'a declaration index that is not a list' => [$set(['sections', 'declarations', 'symbols'], ['a' => 1]), true, ['Invalid declaration index.', 'Invalid architectural reference.', 'Invalid architectural reference.', 'Invalid architectural reference.']];
+        yield 'a declaration on line zero' => [$set(['sections', 'declarations', 'symbols', 3, 'line'], 0), true, ['Invalid declaration source identity.', 'Invalid architectural reference.', 'Invalid architectural reference.', 'Invalid architectural reference.']];
+        yield 'a declaration without a name' => [$set(['sections', 'declarations', 'symbols', 2, 'name'], ''), true, ['Invalid declaration source identity.', 'Architectural reference status or owner mismatch.']];
+        yield 'a declaration of another digest' => [$set(['sections', 'declarations', 'symbols', 0, 'sha256'], str_repeat('0', 64)), true, ['Invalid declaration source identity.', 'Architectural reference status or owner mismatch.']];
+        yield 'an edge index that is not a list' => [$set(['sections', 'architecture', 'edges'], 'edges'), true, ['Invalid architectural edge index.']];
+        yield 'an edge of an unknown status' => [$set(['sections', 'architecture', 'edges', 0, 'status'], 'external'), true, ['Invalid architectural reference.']];
+        yield 'an edge in a file its declaration is not in' => [$set(['sections', 'architecture', 'edges', 0, 'path'], 'src/First.php'), true, ['Invalid architectural reference.']];
+        yield 'an edge to nothing' => [$set(['sections', 'architecture', 'edges', 0, 'to'], ''), true, ['Invalid architectural reference.']];
+        yield 'an edge on line zero' => [$set(['sections', 'architecture', 'edges', 0, 'line'], 0), true, ['Invalid architectural reference.']];
+        yield 'an edge that claims another status' => [$set(['sections', 'architecture', 'edges', 1, 'status'], 'internal'), true, ['Architectural reference status or owner mismatch.']];
+        yield 'an edge from an ambiguous declaration' => [$set(['sections', 'architecture', 'edges', 2, 'from'], 'Example\\Twin'), true, ['Invalid architectural reference.']];
+        yield 'a gate report without a list of issues' => [$set(['sections', 'lint', 'issues'], 'none'), true, ['Invalid gate report: lint']];
+        yield 'a gate diagnostic that is not text' => [$set(['sections', 'references', 'issues'], [7]), true, ['Invalid gate diagnostic: references']];
+        yield 'another gate status' => [$set(['passed'], false), false, ['Gate status mismatch.']];
+        yield 'other gate issues' => [$set(['issues'], ['lint: invented']), false, ['Gate status mismatch.']];
+        yield 'provenance requested without its section' => [$set(['provenanceRequested'], true), false, ['Invalid provenance identity.']];
+        yield 'an unknown provenance request' => [$set(['provenanceRequested'], 'yes'), false, ['Unexpected provenance state.']];
+        yield 'a revision without provenance' => [$set(['revision'], str_repeat('a', 40)), false, ['Unexpected provenance state.']];
+        yield 'a release without provenance' => [$set(['sections', 'release'], ['schemaVersion' => '1.0', 'tag' => 'v1.0.0', 'revision' => null, 'issues' => []]), true, ['Invalid release identity.']];
+        yield 'several parts at once' => [static fn (array $export): array => self::with(self::with($export, ['sourceCount'], 0), ['passed'], false), false, ['Inventory envelope mismatch.', 'Gate status mismatch.']];
+    }
+
+    #[Test]
+    public function reportsTheRecordedGateIssuesAfterItsOwnFindings(): void
+    {
+        $this->write('README.md', "# Example\n[Broken](missing.md)\n");
+        $export = $this->export();
+        $integrity = new DocumentationKnowledgeIntegrity();
+
+        $inspection = $integrity->inspect($this->encode($export));
+        $this->assertFalse($inspection['passed']);
+        $this->assertSame(['lint: README.md:2: missing or external local link: missing.md'], $inspection['issues']);
+
+        $inspection = $integrity->inspect($this->encode(self::with($export, ['sourceCount'], 0)));
+        $this->assertSame(['Inventory envelope mismatch.', 'lint: README.md:2: missing or external local link: missing.md'], $inspection['issues']);
+    }
+
+    #[Test]
+    public function admitsForPublicationOnlyAnExportBoundToAReleaseTag(): void
+    {
+        $this->commit('v1.0.0');
+        $integrity = new DocumentationKnowledgeIntegrity();
+        $release = $this->export(true, 'v1.0.0');
+
+        $inspection = $integrity->inspect($this->encode($release));
+        $this->assertSame([], $inspection['issues']);
+        $this->assertTrue($inspection['passed']);
+        $this->assertTrue($inspection['publicationEligible']);
+        $this->assertSame('v1.0.0', $inspection['tag']);
+        $this->assertSame($release['revision'], $inspection['revision']);
+
+        $provenance = $integrity->inspect($this->encode($this->export(true)));
+        $this->assertTrue($provenance['passed']);
+        $this->assertFalse($provenance['publicationEligible']);
+        $this->assertNull($provenance['tag']);
+
+        $tampered = $integrity->inspect($this->encode(self::with($release, ['revision'], 'abc')));
+        $this->assertSame(['Invalid provenance identity.', 'Invalid release identity.'], $tampered['issues']);
+        $this->assertNull($tampered['tag']);
+        $this->assertSame('abc', $tampered['revision']);
+
+        $tampered = $integrity->inspect($this->encode($this->reseal(self::with($release, ['sections', 'release', 'tag'], 'not a tag'))));
+        $this->assertSame(['Invalid release identity.'], $tampered['issues']);
+        $this->assertFalse($tampered['publicationEligible']);
+
+        $tampered = $integrity->inspect($this->encode($this->reseal(self::with($release, ['sections', 'provenance', 'checked'], 0))));
+        $this->assertSame(['Invalid provenance identity.'], $tampered['issues']);
+
+        $tampered = $integrity->inspect($this->encode($this->reseal(self::without($release, ['sections', 'provenance']))));
+        $this->assertSame(['Invalid provenance identity.'], $tampered['issues']);
+    }
+}

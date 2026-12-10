@@ -35,10 +35,10 @@ use stdClass;
  *
  * @since 1.0.0
  */
-final class MigrationService
+final readonly class MigrationService
 {
     public function __construct(
-        private readonly DevkitConfigWriter $configWriter = new DevkitConfigWriter(),
+        private DevkitConfigWriter $configWriter = new DevkitConfigWriter(),
     ) {
     }
 
@@ -133,29 +133,8 @@ final class MigrationService
             return $none;
         }
 
-        $removed = [];
-        $requireDev = $composer->{'require-dev'} ?? null;
-
-        if ($requireDev instanceof stdClass) {
-            foreach ($packages as $package) {
-                if (property_exists($requireDev, $package)) {
-                    unset($requireDev->{$package});
-                    $removed[] = $package;
-                }
-            }
-        }
-
-        $rewritten = [];
-        $definitions = $composer->scripts ?? null;
-
-        if ($definitions instanceof stdClass) {
-            foreach ($scripts as $name => $definition) {
-                if (property_exists($definitions, $name)) {
-                    $definitions->{$name} = $definition;
-                    $rewritten[] = $name;
-                }
-            }
-        }
+        $removed = $this->dropDevPackages($composer, $packages);
+        $rewritten = $this->rewriteScripts($composer, $scripts);
 
         if ([] === $removed && [] === $rewritten) {
             return $none;
@@ -170,6 +149,58 @@ final class MigrationService
         file_put_contents($composerManifestPath, $this->reindent($encoded, $raw) . PHP_EOL);
 
         return ['packages' => $removed, 'scripts' => $rewritten];
+    }
+
+    /**
+     * Remove the packages from the require-dev of the manifest, and name those it held.
+     *
+     * @param list<string> $packages
+     *
+     * @return list<string>
+     */
+    private function dropDevPackages(stdClass $composer, array $packages): array
+    {
+        $removed = [];
+        $requireDev = $composer->{'require-dev'} ?? null;
+
+        if (! $requireDev instanceof stdClass) {
+            return $removed;
+        }
+
+        foreach ($packages as $package) {
+            if (property_exists($requireDev, $package)) {
+                unset($requireDev->{$package});
+                $removed[] = $package;
+            }
+        }
+
+        return $removed;
+    }
+
+    /**
+     * Replace the definitions of the scripts the manifest already has, and name them.
+     *
+     * @param array<string, string|list<string>> $scripts
+     *
+     * @return list<string>
+     */
+    private function rewriteScripts(stdClass $composer, array $scripts): array
+    {
+        $rewritten = [];
+        $definitions = $composer->scripts ?? null;
+
+        if (! $definitions instanceof stdClass) {
+            return $rewritten;
+        }
+
+        foreach ($scripts as $name => $definition) {
+            if (property_exists($definitions, $name)) {
+                $definitions->{$name} = $definition;
+                $rewritten[] = $name;
+            }
+        }
+
+        return $rewritten;
     }
 
     /**

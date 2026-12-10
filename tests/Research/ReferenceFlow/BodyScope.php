@@ -4,10 +4,55 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Research\ReferenceFlow;
 
-use KaririCode\Parser\AST\Decl;
-use KaririCode\Parser\AST\Expr;
+use KaririCode\Parser\AST\Decl\ClassNode;
+use KaririCode\Parser\AST\Decl\FunctionNode;
+use KaririCode\Parser\AST\Expr\ArrayAccessNode;
+use KaririCode\Parser\AST\Expr\ArrayItemNode;
+use KaririCode\Parser\AST\Expr\ArrayLiteralNode;
+use KaririCode\Parser\AST\Expr\ArrowFunctionNode;
+use KaririCode\Parser\AST\Expr\AssignNode;
+use KaririCode\Parser\AST\Expr\BinaryNode;
+use KaririCode\Parser\AST\Expr\CastNode;
+use KaririCode\Parser\AST\Expr\ClassConstAccessNode;
+use KaririCode\Parser\AST\Expr\ClosureNode;
+use KaririCode\Parser\AST\Expr\CoalesceNode;
+use KaririCode\Parser\AST\Expr\EmptyNode;
+use KaririCode\Parser\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\AST\Expr\InterpolatedStringNode;
+use KaririCode\Parser\AST\Expr\IssetNode;
+use KaririCode\Parser\AST\Expr\ListNode;
+use KaririCode\Parser\AST\Expr\LiteralNode;
+use KaririCode\Parser\AST\Expr\MethodCallNode;
+use KaririCode\Parser\AST\Expr\NamedArgumentNode;
+use KaririCode\Parser\AST\Expr\NameNode;
+use KaririCode\Parser\AST\Expr\NewNode;
+use KaririCode\Parser\AST\Expr\PrintNode;
+use KaririCode\Parser\AST\Expr\PropertyAccessNode;
+use KaririCode\Parser\AST\Expr\SpreadNode;
+use KaririCode\Parser\AST\Expr\StaticCallNode;
+use KaririCode\Parser\AST\Expr\TernaryNode;
+use KaririCode\Parser\AST\Expr\UnaryNode;
+use KaririCode\Parser\AST\Expr\VariableNode;
 use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\AST\Stmt;
+use KaririCode\Parser\AST\Stmt\BlockNode;
+use KaririCode\Parser\AST\Stmt\BreakNode;
+use KaririCode\Parser\AST\Stmt\CatchNode;
+use KaririCode\Parser\AST\Stmt\ContinueNode;
+use KaririCode\Parser\AST\Stmt\DoWhileNode;
+use KaririCode\Parser\AST\Stmt\EchoNode;
+use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\AST\Stmt\FinallyNode;
+use KaririCode\Parser\AST\Stmt\ForEachNode;
+use KaririCode\Parser\AST\Stmt\ForStmtNode;
+use KaririCode\Parser\AST\Stmt\IfNode;
+use KaririCode\Parser\AST\Stmt\NopNode;
+use KaririCode\Parser\AST\Stmt\ReturnNode;
+use KaririCode\Parser\AST\Stmt\SwitchCaseNode;
+use KaririCode\Parser\AST\Stmt\SwitchNode;
+use KaririCode\Parser\AST\Stmt\ThrowNode;
+use KaririCode\Parser\AST\Stmt\TryCatchNode;
+use KaririCode\Parser\AST\Stmt\UnsetNode;
+use KaririCode\Parser\AST\Stmt\WhileNode;
 use KaririCode\Parser\Enum\TokenKind;
 
 /**
@@ -25,19 +70,19 @@ final class BodyScope
 
     /** Node classes followed without a rule of their own. */
     private const array MODELLED = [
-        Stmt\BlockNode::class => true, Stmt\ExpressionStmtNode::class => true, Stmt\EchoNode::class => true,
-        Stmt\IfNode::class => true, Stmt\WhileNode::class => true, Stmt\DoWhileNode::class => true,
-        Stmt\ForStmtNode::class => true, Stmt\SwitchNode::class => true, Stmt\SwitchCaseNode::class => true,
-        Stmt\BreakNode::class => true, Stmt\ContinueNode::class => true, Stmt\ReturnNode::class => true,
-        Stmt\ThrowNode::class => true, Stmt\TryCatchNode::class => true, Stmt\CatchNode::class => true,
-        Stmt\FinallyNode::class => true, Stmt\UnsetNode::class => true, Stmt\NopNode::class => true,
-        Expr\ArrayAccessNode::class => true, Expr\ArrayLiteralNode::class => true, Expr\ArrayItemNode::class => true,
-        Expr\BinaryNode::class => true, Expr\UnaryNode::class => true, Expr\CastNode::class => true,
-        Expr\CoalesceNode::class => true, Expr\TernaryNode::class => true, Expr\LiteralNode::class => true,
-        Expr\NameNode::class => true, Expr\InterpolatedStringNode::class => true, Expr\IssetNode::class => true,
-        Expr\EmptyNode::class => true, Expr\PrintNode::class => true, Expr\FunctionCallNode::class => true,
-        Expr\MethodCallNode::class => true, Expr\StaticCallNode::class => true, Expr\NewNode::class => true,
-        Expr\PropertyAccessNode::class => true, Expr\NamedArgumentNode::class => true, Expr\SpreadNode::class => true,
+        BlockNode::class => true, ExpressionStmtNode::class => true, EchoNode::class => true,
+        IfNode::class => true, WhileNode::class => true, DoWhileNode::class => true,
+        ForStmtNode::class => true, SwitchNode::class => true, SwitchCaseNode::class => true,
+        BreakNode::class => true, ContinueNode::class => true, ReturnNode::class => true,
+        ThrowNode::class => true, TryCatchNode::class => true, CatchNode::class => true,
+        FinallyNode::class => true, UnsetNode::class => true, NopNode::class => true,
+        ArrayAccessNode::class => true, ArrayLiteralNode::class => true, ArrayItemNode::class => true,
+        BinaryNode::class => true, UnaryNode::class => true, CastNode::class => true,
+        CoalesceNode::class => true, TernaryNode::class => true, LiteralNode::class => true,
+        NameNode::class => true, InterpolatedStringNode::class => true, IssetNode::class => true,
+        EmptyNode::class => true, PrintNode::class => true, FunctionCallNode::class => true,
+        MethodCallNode::class => true, StaticCallNode::class => true, NewNode::class => true,
+        PropertyAccessNode::class => true, NamedArgumentNode::class => true, SpreadNode::class => true,
     ];
 
     /** Functions that read or write local variables by name. */
@@ -88,7 +133,7 @@ final class BodyScope
     /** The name of a plain local variable, or null for anything else. */
     public static function local(?Node $node): ?string
     {
-        if (! $node instanceof Expr\VariableNode || null !== $node->nameExpression()) {
+        if (! $node instanceof VariableNode || null !== $node->nameExpression()) {
             return null;
         }
         $name = $node->name();
@@ -101,7 +146,7 @@ final class BodyScope
 
     public static function isReference(?Node $node): bool
     {
-        return $node instanceof Expr\UnaryNode && TokenKind::Ampersand === $node->operator();
+        return $node instanceof UnaryNode && TokenKind::Ampersand === $node->operator();
     }
 
     private function refuse(string $construct): void
@@ -111,7 +156,7 @@ final class BodyScope
 
     private function visit(Node $node): void
     {
-        if ($node instanceof Expr\ClosureNode) {
+        if ($node instanceof ClosureNode) {
             foreach ($node->uses() as $use) {
                 $this->binds = $this->binds || self::isReference($use);
             }
@@ -119,32 +164,32 @@ final class BodyScope
 
             return;
         }
-        if ($node instanceof Expr\ArrowFunctionNode || $node instanceof Decl\FunctionNode || $node instanceof Decl\ClassNode) {
-            $this->refuse($node instanceof Expr\ArrowFunctionNode ? 'an arrow function' : ($node instanceof Decl\ClassNode ? 'an anonymous class' : 'a nested function'));
+        if ($node instanceof ArrowFunctionNode || $node instanceof FunctionNode || $node instanceof ClassNode) {
+            $this->refuse($node instanceof ArrowFunctionNode ? 'an arrow function' : ($node instanceof ClassNode ? 'an anonymous class' : 'a nested function'));
 
             return;
         }
-        if ($node instanceof Expr\AssignNode) {
+        if ($node instanceof AssignNode) {
             $this->assignment($node);
 
             return;
         }
-        if ($node instanceof Stmt\ForEachNode) {
+        if ($node instanceof ForEachNode) {
             $this->loop($node);
 
             return;
         }
-        if ($node instanceof Expr\VariableNode) {
+        if ($node instanceof VariableNode) {
             if (null === self::local($node) && ! isset(self::SOURCES[$node->name()]) && ! isset(self::UNKNOWN[$node->name()]) && '$this' !== $node->name()) {
                 $this->refuse('$GLOBALS' === $node->name() ? '$GLOBALS' : 'a variable variable');
             }
 
             return;
         }
-        if ($node instanceof Expr\ClassConstAccessNode) {
+        if ($node instanceof ClassConstAccessNode) {
             // The member of a static property is a name, not a local variable.
             foreach ([$node->class_(), $node->nameExpression()] as $part) {
-                if (null !== $part && ! $part instanceof Expr\NameNode && ! ($part === $node->nameExpression() && $part instanceof Expr\VariableNode)) {
+                if (null !== $part && ! $part instanceof NameNode && ($part !== $node->nameExpression() || ! $part instanceof VariableNode)) {
                     $this->visit($part);
                 }
             }
@@ -157,26 +202,26 @@ final class BodyScope
 
             return;
         }
-        if ($node instanceof Stmt\EchoNode || $node instanceof Expr\PrintNode) {
+        if ($node instanceof EchoNode || $node instanceof PrintNode) {
             $this->sinks[$node->span()->start->line] = true;
         }
-        if ($node instanceof Expr\ArrayItemNode && self::isReference($node->value())) {
+        if ($node instanceof ArrayItemNode && self::isReference($node->value())) {
             $this->binds = true;
             $this->refuse('a reference in an array');
 
             return;
         }
-        if ($node instanceof Expr\FunctionCallNode) {
+        if ($node instanceof FunctionCallNode) {
             $callee = $node->callee();
-            if ($callee instanceof Expr\NameNode && isset(self::SCOPE_FUNCTIONS[strtolower(ltrim($callee->name(), '\\'))])) {
+            if ($callee instanceof NameNode && isset(self::SCOPE_FUNCTIONS[strtolower(ltrim($callee->name(), '\\'))])) {
                 $this->refuse(strtolower(ltrim($callee->name(), '\\')) . '()');
             }
         }
-        if ($node instanceof Expr\BinaryNode && TokenKind::PipeForward === $node->operator()) {
+        if ($node instanceof BinaryNode && TokenKind::PipeForward === $node->operator()) {
             $this->refuse('the pipe operator');
         }
         if (! isset(self::MODELLED[$node::class])) {
-            $this->refuse(self::construct($node));
+            $this->refuse($this->construct($node));
 
             return;
         }
@@ -187,11 +232,11 @@ final class BodyScope
         }
     }
 
-    private function assignment(Expr\AssignNode $node): void
+    private function assignment(AssignNode $node): void
     {
         $target = $node->target();
         $value = $node->value();
-        if ($value instanceof Expr\UnaryNode && self::isReference($value)) {
+        if ($value instanceof UnaryNode && self::isReference($value)) {
             $this->binds = true;
             $to = self::local($target);
             $from = self::local($value->operand());
@@ -205,25 +250,25 @@ final class BodyScope
 
             return;
         }
-        if ($target instanceof Expr\ArrayLiteralNode || $target instanceof Expr\ListNode) {
+        if ($target instanceof ArrayLiteralNode || $target instanceof ListNode) {
             $this->refuse('array destructuring');
             foreach ($target->children() as $item) {
-                $this->binds = $this->binds || ($item instanceof Expr\ArrayItemNode && self::isReference($item->value()));
+                $this->binds = $this->binds || ($item instanceof ArrayItemNode && self::isReference($item->value()));
             }
-        } elseif (! $target instanceof Expr\VariableNode && ! $target instanceof Expr\ArrayAccessNode && ! $target instanceof Expr\PropertyAccessNode && ! $target instanceof Expr\ClassConstAccessNode) {
-            $this->refuse('an assignment to ' . self::construct($target));
+        } elseif (! $target instanceof VariableNode && ! $target instanceof ArrayAccessNode && ! $target instanceof PropertyAccessNode && ! $target instanceof ClassConstAccessNode) {
+            $this->refuse('an assignment to ' . $this->construct($target));
         } else {
             $this->visit($target);
         }
         $this->visit($value);
     }
 
-    private function loop(Stmt\ForEachNode $node): void
+    private function loop(ForEachNode $node): void
     {
         $value = $node->valueVariable();
         $key = $node->keyVariable();
         $array = null;
-        if ($value instanceof Expr\UnaryNode && self::isReference($value)) {
+        if ($value instanceof UnaryNode && self::isReference($value)) {
             $this->binds = true;
             $name = self::local($value->operand());
             $array = self::local($node->iterable());
@@ -241,7 +286,7 @@ final class BodyScope
         } elseif (null === self::local($value)) {
             $this->refuse('a loop that does not assign its value to a local variable');
             foreach ($value->children() as $item) {
-                $this->binds = $this->binds || ($item instanceof Expr\ArrayItemNode && self::isReference($item->value()));
+                $this->binds = $this->binds || ($item instanceof ArrayItemNode && self::isReference($item->value()));
             }
         }
         if (null !== $key && null === self::local($key)) {
@@ -257,7 +302,7 @@ final class BodyScope
         }
     }
 
-    private static function construct(Node $node): string
+    private function construct(Node $node): string
     {
         $class = $node::class;
         $short = substr($class, (int) strrpos($class, '\\') + 1);

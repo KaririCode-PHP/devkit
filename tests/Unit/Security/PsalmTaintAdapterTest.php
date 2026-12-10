@@ -169,43 +169,53 @@ final class PsalmTaintAdapterTest extends TestCase
     /** @param array<string, mixed>|list<mixed>|string $report */
     #[Test]
     #[DataProvider('inadmissibleResults')]
-    public function rejectsAResultItCannotTrust(ExecutionOutcome $outcome, ?int $exitCode, array|string $report, string $stderr): void
+    public function rejectsAResultItCannotTrust(ExecutionOutcome $outcome, ?int $exitCode, array|string $report, string $stderr, string $message, string $class = InvalidArgumentException::class): void
     {
         $stdout = \is_string($report) ? $report : str_replace('ROOT', $this->root, json_encode($report, JSON_THROW_ON_ERROR));
 
-        $rejected = false;
-
         try {
             $this->adapter()->normalize(new BoundedResult($outcome, $exitCode, $stdout, $stderr));
-        } catch (InvalidArgumentException|JsonException) {
-            $rejected = true;
+            $this->fail('An inadmissible result was admitted.');
+        } catch (InvalidArgumentException|JsonException $exception) {
+            $this->assertSame([$class, $message], [$exception::class, $exception->getMessage()]);
         }
-
-        $this->assertTrue($rejected);
     }
 
-    /** @return iterable<string, array{ExecutionOutcome, ?int, array<string, mixed>|list<mixed>|string, string}> */
+    /** @return iterable<string, array{0: ExecutionOutcome, 1: ?int, 2: array<string, mixed>|list<mixed>|string, 3: string, 4: string, 5?: string}> */
     public static function inadmissibleResults(): iterable
     {
         $issue = self::issueAt('TaintedSql', 'ROOT/src/Page.php', 13, 21, 13, 77);
+        $refused = 'Psalm did not produce an admissible result.';
+        $contradicts = 'Psalm exit status contradicts its report.';
+        $unsupported = 'Unsupported Psalm issue.';
+        $location = 'Invalid Psalm issue location.';
+        $outside = 'Psalm reported an issue outside the analysed source.';
 
-        yield 'timeout' => [ExecutionOutcome::Timeout, null, '', ''];
-        yield 'analysis failure' => [ExecutionOutcome::Completed, 1, '', ''];
-        yield 'unknown exit status' => [ExecutionOutcome::Completed, 255, '[]', ''];
-        yield 'diagnostic on the error stream' => [ExecutionOutcome::Completed, 0, '[]', 'Warning: stderr-canary'];
-        yield 'issues with a success status' => [ExecutionOutcome::Completed, 0, [$issue], ''];
-        yield 'no issue with a failure status' => [ExecutionOutcome::Completed, 2, [], ''];
-        yield 'report cut short' => [ExecutionOutcome::Completed, 2, '[{"type":"TaintedSql"', ''];
-        yield 'report is not a list' => [ExecutionOutcome::Completed, 2, ['issues' => [$issue]], ''];
-        yield 'issue is not an object' => [ExecutionOutcome::Completed, 2, ['TaintedSql'], ''];
-        yield 'issue that is not a taint issue' => [ExecutionOutcome::Completed, 2, [['type' => 'ParseError'] + $issue], ''];
-        yield 'issue without a type' => [ExecutionOutcome::Completed, 2, [array_diff_key($issue, ['type' => true])], ''];
-        yield 'file outside the project' => [ExecutionOutcome::Completed, 2, [['file_path' => '/etc/passwd'] + $issue], ''];
-        yield 'file outside the analysed source' => [ExecutionOutcome::Completed, 2, [['file_path' => 'ROOT/vendor/autoload.php'] + $issue], ''];
-        yield 'file path missing' => [ExecutionOutcome::Completed, 2, [array_diff_key($issue, ['file_path' => true])], ''];
-        yield 'line missing' => [ExecutionOutcome::Completed, 2, [array_diff_key($issue, ['line_from' => true])], ''];
-        yield 'line zero' => [ExecutionOutcome::Completed, 2, [['line_from' => 0] + $issue], ''];
-        yield 'column is text' => [ExecutionOutcome::Completed, 2, [['column_to' => '77'] + $issue], ''];
+        yield 'timeout' => [ExecutionOutcome::Timeout, null, '', '', $refused];
+        yield 'analysis failure' => [ExecutionOutcome::Completed, 1, '', '', $refused];
+        yield 'unknown exit status' => [ExecutionOutcome::Completed, 255, '[]', '', $refused];
+        yield 'diagnostic on the error stream' => [ExecutionOutcome::Completed, 0, '[]', 'Warning: stderr-canary', $refused];
+        yield 'blank error stream' => [ExecutionOutcome::Completed, 2, '{', " \n", 'Syntax error', JsonException::class];
+        yield 'issues with a success status' => [ExecutionOutcome::Completed, 0, [$issue], '', $contradicts];
+        yield 'no issue with a failure status' => [ExecutionOutcome::Completed, 2, [], '', $contradicts];
+        yield 'report cut short' => [ExecutionOutcome::Completed, 2, '[{"type":"TaintedSql"', '', 'Syntax error', JsonException::class];
+        yield 'report is not a list' => [ExecutionOutcome::Completed, 2, ['issues' => [$issue]], '', $contradicts];
+        yield 'report is an object with a success status' => [ExecutionOutcome::Completed, 0, '{}', '', $contradicts];
+        yield 'issue is not an object' => [ExecutionOutcome::Completed, 2, ['TaintedSql'], '', $unsupported];
+        yield 'issue that is not a taint issue' => [ExecutionOutcome::Completed, 2, [['type' => 'ParseError'] + $issue], '', $unsupported];
+        yield 'taint issue with a long name' => [ExecutionOutcome::Completed, 2, [['type' => 'Tainted' . str_repeat('A', 61)] + $issue], '', $unsupported];
+        yield 'issue without a type' => [ExecutionOutcome::Completed, 2, [array_diff_key($issue, ['type' => true])], '', $unsupported];
+        yield 'file outside the project' => [ExecutionOutcome::Completed, 2, [['file_path' => '/etc/passwd'] + $issue], '', $unsupported];
+        yield 'file outside the analysed source' => [ExecutionOutcome::Completed, 2, [['file_path' => 'ROOT/vendor/autoload.php'] + $issue], '', $outside];
+        yield 'file path missing' => [ExecutionOutcome::Completed, 2, [array_diff_key($issue, ['file_path' => true])], '', $unsupported];
+        yield 'file path that is not text' => [ExecutionOutcome::Completed, 2, [['file_path' => 7] + $issue], '', $unsupported];
+        yield 'line missing' => [ExecutionOutcome::Completed, 2, [array_diff_key($issue, ['line_from' => true])], '', $location];
+        yield 'line zero' => [ExecutionOutcome::Completed, 2, [['line_from' => 0] + $issue], '', $location];
+        yield 'column is text' => [ExecutionOutcome::Completed, 2, [['column_to' => '77'] + $issue], '', $location];
+        yield 'location before the analysed source' => [ExecutionOutcome::Completed, 2, [['file_path' => 'ROOT/vendor/autoload.php', 'column_from' => 0] + $issue], '', $location];
+        yield 'type before location' => [ExecutionOutcome::Completed, 2, [['type' => 'ParseError', 'line_to' => 0] + $issue], '', $unsupported];
+        yield 'first issue decides' => [ExecutionOutcome::Completed, 2, [['file_path' => 'ROOT/vendor/autoload.php'] + $issue, 'TaintedSql'], '', $outside];
+        yield 'later issue is refused too' => [ExecutionOutcome::Completed, 2, [$issue, ['line_to' => -1] + $issue], '', $location];
     }
 
     private function adapter(): PsalmTaintAdapter

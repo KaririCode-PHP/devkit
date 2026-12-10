@@ -27,69 +27,25 @@ final class ProjectDetector
 {
     public function detect(string $workingDirectory): ProjectContext
     {
-        $composerPath = $workingDirectory . DIRECTORY_SEPARATOR . 'composer.json';
-
-        if (! is_file($composerPath)) {
-            throw DevkitException::projectNotDetected($workingDirectory);
-        }
-
-        $raw = file_get_contents($composerPath);
-
-        if (false === $raw) {
-            throw DevkitException::projectNotDetected($workingDirectory);
-        }
-
-        try {
-            $composer = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            throw DevkitException::invalidManifest($workingDirectory);
-        }
-        if (! \is_array($composer)) {
-            throw DevkitException::invalidManifest($workingDirectory);
-        }
-        /** @var array<string, mixed> $composer */
+        $composer = $this->manifest($workingDirectory);
 
         // Load overrides from project root devkit.php (not from .kcode/)
         $config = new DevkitConfig($workingDirectory);
 
-        /** @var array<string, array<string, string|list<string>>> $autoload */
-        $autoload = \is_array($composer['autoload'] ?? null) ? $composer['autoload'] : [];
-        /** @var array<string, array<string, string|list<string>>> $autoloadDev */
-        $autoloadDev = \is_array($composer['autoload-dev'] ?? null) ? $composer['autoload-dev'] : [];
-
-        /** @var array<string, string|list<string>> $psr4Source */
-        $psr4Source = \is_array($autoload['psr-4'] ?? null) ? $autoload['psr-4'] : [];
-        /** @var array<string, string|list<string>> $psr4Test */
-        $psr4Test = \is_array($autoloadDev['psr-4'] ?? null) ? $autoloadDev['psr-4'] : [];
-
         $sourceDirs = $config->get('source_dirs', null)
-            ?? $this->detectPsr4Dirs($workingDirectory, $psr4Source, ['src']);
+            ?? $this->detectPsr4Dirs($workingDirectory, $this->psr4($composer, 'autoload'), ['src']);
 
         $testDirs = $config->get('test_dirs', null)
-            ?? $this->detectPsr4Dirs($workingDirectory, $psr4Test, ['tests']);
+            ?? $this->detectPsr4Dirs($workingDirectory, $this->psr4($composer, 'autoload-dev'), ['tests']);
 
-        $projectName = isset($composer['name']) && \is_string($composer['name'])
-            ? $composer['name']
-            : basename($workingDirectory);
-
+        $projectName = $this->projectName($composer, $workingDirectory);
         $phpVersion = $config->get('php_version', $this->detectPhpVersion($composer));
 
         // Legacy prefix detection is only a compatibility bridge.
         $legacyComponent = str_starts_with(strtolower($projectName), self::LEGACY_VENDOR);
-        $profile = $config->get('quality_profile', $legacyComponent ? 'kariricode' : 'generic');
-
-        if (! \in_array($profile, ['generic', 'kariricode'], true)) {
-            throw ConfigurationException::invalidOverride('quality_profile', 'Expected generic or kariricode.');
-        }
-
+        $profile = $this->qualityProfile($config, $legacyComponent);
         $legacyProfile = 'kariricode' === $profile;
-        $autoProvision = $config->get(
-            'auto_provision',
-            $config->exists
-                || is_file($workingDirectory . DIRECTORY_SEPARATOR . ToolchainState::LOCK_FILE)
-                || is_dir($workingDirectory . DIRECTORY_SEPARATOR . '.kcode')
-                || $legacyComponent,
-        );
+        $autoProvision = $this->autoProvision($config, $workingDirectory, $legacyComponent);
 
         return new ProjectContext(
             projectRoot: $workingDirectory,
@@ -117,15 +73,93 @@ final class ProjectDetector
 
     // ── Detection helpers ─────────────────────────────────────────
 
-    /** @param array<string, mixed> $composer */
-    private function detectNamespace(array $composer): string
+    /**
+     * The decoded composer.json of the project.
+     *
+     * @return array<string, mixed>
+     */
+    private function manifest(string $workingDirectory): array
     {
-        $autoload = \is_array($composer['autoload'] ?? null) ? $composer['autoload'] : [];
+        $composerPath = $workingDirectory . DIRECTORY_SEPARATOR . 'composer.json';
+
+        if (! is_file($composerPath)) {
+            throw DevkitException::projectNotDetected($workingDirectory);
+        }
+
+        $raw = file_get_contents($composerPath);
+
+        if (false === $raw) {
+            throw DevkitException::projectNotDetected($workingDirectory);
+        }
+
+        try {
+            $composer = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            throw DevkitException::invalidManifest($workingDirectory);
+        }
+        if (! \is_array($composer)) {
+            throw DevkitException::invalidManifest($workingDirectory);
+        }
+        /** @var array<string, mixed> $composer */
+
+        return $composer;
+    }
+
+    /**
+     * The PSR-4 map of one autoload section of composer.json, "autoload" or "autoload-dev".
+     *
+     * @param array<string, mixed> $composer
+     *
+     * @return array<string, string|list<string>>
+     */
+    private function psr4(array $composer, string $section): array
+    {
+        $autoload = \is_array($composer[$section] ?? null) ? $composer[$section] : [];
 
         /** @var array<string, string|list<string>> $psr4 */
         $psr4 = \is_array($autoload['psr-4'] ?? null) ? $autoload['psr-4'] : [];
 
-        foreach ($psr4 as $ns => $path) {
+        return $psr4;
+    }
+
+    /** @param array<string, mixed> $composer */
+    private function projectName(array $composer, string $workingDirectory): string
+    {
+        return isset($composer['name']) && \is_string($composer['name'])
+            ? $composer['name']
+            : basename($workingDirectory);
+    }
+
+    private function qualityProfile(DevkitConfig $config, bool $legacyComponent): string
+    {
+        $profile = $config->get('quality_profile', $legacyComponent ? 'kariricode' : 'generic');
+
+        if (! \in_array($profile, ['generic', 'kariricode'], true)) {
+            throw ConfigurationException::invalidOverride('quality_profile', 'Expected generic or kariricode.');
+        }
+
+        return $profile;
+    }
+
+    /**
+     * Whether the toolchain is installed on demand. By default it is for a project that adopted Devkit
+     * (a devkit.php, a toolchain lock or a .kcode/ directory) and for a legacy component.
+     */
+    private function autoProvision(DevkitConfig $config, string $workingDirectory, bool $legacyComponent): bool
+    {
+        return $config->get(
+            'auto_provision',
+            $config->exists
+                || is_file($workingDirectory . DIRECTORY_SEPARATOR . ToolchainState::LOCK_FILE)
+                || is_dir($workingDirectory . DIRECTORY_SEPARATOR . '.kcode')
+                || $legacyComponent,
+        );
+    }
+
+    /** @param array<string, mixed> $composer */
+    private function detectNamespace(array $composer): string
+    {
+        foreach ($this->psr4($composer, 'autoload') as $ns => $path) {
             return rtrim((string) $ns, '\\');
         }
 
@@ -239,7 +273,6 @@ final class ProjectDetector
         'LevelSetList::UP_TO_PHP_84',
         'SetList::CODE_QUALITY',
         'SetList::DEAD_CODE',
-        'SetList::EARLY_RETURN',
         'SetList::TYPE_DECLARATION',
     ];
 }

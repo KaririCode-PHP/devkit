@@ -2,7 +2,7 @@
 
 **Version:** 1.0
 **Status:** Normative
-**Date:** 2026-12-08
+**Date:** 2026-12-08 (revised 2026-12-10)
 
 ## 1. Purpose
 
@@ -10,7 +10,7 @@ This specification defines how KaririCode Devkit admits the owner documents of a
 
 ## 2. Scope
 
-Covers `TrustedPolicyLoader`, `SecurityProviderAdapter` and `SecurityOrchestrator` in `src/Security/`. They exist since 1.4.0.
+Covers `TrustedPolicyLoader`, `SecurityProviderAdapter`, `SecurityOrchestrator`, `ScannedSource` and `ExecutionPlan` in `src/Security/`. They exist since 1.4.0, except `ScannedSource` and `ExecutionPlan` (unreleased): in 1.4.0 `run()` took their values as separate arguments.
 
 This is an API for a trusted Linux host. It is not a command and not a sandbox. The commands that call the orchestrator are `kcode security:sca`, `security:scan`, `security:image` and `security:dast`; the guides under References describe them.
 
@@ -52,15 +52,17 @@ The adapters of real tools are `ComposerAuditAdapter`, `PsalmTaintAdapter`, `Git
 ## 5. Run
 
 ```php
-public function run(SecurityConfiguration $configuration, SecurityPolicy $policy, string $directory, string $revision, string $sourceDigest, bool $dirty, array $adapters, array $environment = []): array
+public function run(SecurityConfiguration $configuration, SecurityPolicy $policy, ScannedSource $source, ExecutionPlan $plan): array
 ```
 
-`run()` raises `InvalidArgumentException` unless the host is Linux, `$directory` is the canonical absolute path of an existing directory, and `$adapters` is a list of at most 64 adapters, each naming a configured provider once.
+`ScannedSource` holds what the caller declares about the source: `revision`, `sha256` and `dirty`. `ExecutionPlan` holds what the run executes: `directory`, `adapters` and `environment`, which defaults to an empty one.
+
+`run()` raises `InvalidArgumentException` unless the host is Linux, the directory of the plan is the canonical absolute path of an existing directory, and its adapters are a list of at most 64 adapters, each naming a configured provider once.
 
 For a valid plan the orchestrator:
 
 1. Generates a fresh run id of 32 hexadecimal characters and computes the scope of the run ([SPEC-011](SPEC-011-security-evidence.md)).
-2. Runs the adapters one after another, in the order of their ids. It takes the path, the version, the pin and the limits of each provider from the owner configuration, and it starts the executable through `PinnedProviderExecutor` ([SPEC-007](SPEC-007-provider-admission.md), [SPEC-006](SPEC-006-bounded-provider-execution.md)) in `$directory`. The child receives `$environment` and nothing else: the default is an empty environment.
+2. Runs the adapters one after another, in the order of their ids. It takes the path, the version, the pin and the limits of each provider from the owner configuration, and it starts the executable through `PinnedProviderExecutor` ([SPEC-007](SPEC-007-provider-admission.md), [SPEC-006](SPEC-006-bounded-provider-execution.md)) in the directory of the plan. The child receives the environment of the plan and nothing else: the default is an empty environment.
 3. Records one report for each adapter, with the status of the table below. The orchestrator assigns the identity of the report, and the policy checks the origin of each finding ([SPEC-010](SPEC-010-security-policy-engine.md)).
 4. Creates the evidence, computes its SHA-256 and verifies the evidence it created.
 

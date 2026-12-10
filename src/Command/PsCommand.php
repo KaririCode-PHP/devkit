@@ -27,6 +27,12 @@ final class PsCommand extends AbstractContainerCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode ps [docker compose ps options...]';
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
         $runtime = $this->runtime($devkit);

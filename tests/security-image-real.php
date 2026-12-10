@@ -25,7 +25,7 @@ declare(strict_types=1);
     }
     $trivy = realpath($options['trivy'] ?? '');
     $cache = realpath($options['cache'] ?? '');
-    $launcher = realpath($options['kcode'] ?? dirname(__DIR__) . '/bin/kcode');
+    $launcher = realpath($options['kcode'] ?? __DIR__ . '/../bin/kcode');
     if ('Linux' !== PHP_OS_FAMILY || false === $trivy || false === $cache || false === $launcher || count($options) !== count($argv) - 1) {
         fwrite(STDERR, "Usage: php tests/security-image-real.php --trivy=<file> --cache=<directory> [--kcode=<launcher>] [--report=<directory>] (Linux)\n");
         exit(2);
@@ -127,13 +127,13 @@ declare(strict_types=1);
     $image = static function (string $name, array $files) use ($tar, $sandbox): array {
         $layer = $tar($files);
         $diff = hash('sha256', $layer);
-        $configuration = (string) json_encode([
+        $configuration = json_encode([
             'architecture' => 'amd64', 'os' => 'linux', 'config' => new stdClass(), 'created' => '1970-01-01T00:00:00Z',
             'rootfs' => ['type' => 'layers', 'diff_ids' => ['sha256:' . $diff]],
             'history' => [['created' => '1970-01-01T00:00:00Z', 'created_by' => 'kcode security-image fixture']],
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         $id = hash('sha256', $configuration);
-        $manifest = (string) json_encode([['Config' => $id . '.json', 'RepoTags' => ['kcode-fixture:' . $name], 'Layers' => [$diff . '/layer.tar']]], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        $manifest = json_encode([['Config' => $id . '.json', 'RepoTags' => ['kcode-fixture:' . $name], 'Layers' => [$diff . '/layer.tar']]], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         $path = $sandbox . '/' . $name . '.tar';
         file_put_contents($path, $tar([$id . '.json' => $configuration, $diff . '/layer.tar' => $layer, 'manifest.json' => $manifest]));
 

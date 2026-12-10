@@ -89,6 +89,22 @@ final readonly class PsalmTaintAdapter implements ScanProvider
     #[\Override]
     public function normalize(BoundedResult $result): array
     {
+        $issues = $this->issues($result);
+        $scope = array_flip($this->scope->files());
+        $findings = [];
+        foreach ($issues as $issue) {
+            $findings[] = $this->finding($issue, $scope);
+        }
+
+        return FindingSet::normalize($findings);
+    }
+
+    /**
+     * The issues of a completed analysis, once its exit status agrees with the report.
+     * @return list<mixed>
+     */
+    private function issues(BoundedResult $result): array
+    {
         // Psalm exits 0 without issues, 2 with issues and 1 when it could not analyse.
         if (ExecutionOutcome::Completed !== $result->outcome || ! \in_array($result->exitCode, [0, 2], true) || '' !== trim($result->stderr)) {
             throw new InvalidArgumentException('Psalm did not produce an admissible result.');
@@ -97,38 +113,48 @@ final readonly class PsalmTaintAdapter implements ScanProvider
         if (! \is_array($issues) || ! array_is_list($issues) || (0 === $result->exitCode) !== ([] === $issues)) {
             throw new InvalidArgumentException('Psalm exit status contradicts its report.');
         }
-        $scope = array_flip($this->scope->files());
+
+        return $issues;
+    }
+
+    /** @param array<string, int> $scope The files of the analysed source, as keys */
+    private function finding(mixed $issue, array $scope): SecurityFinding
+    {
         $prefix = $this->scope->root . '/';
-        $findings = [];
-        foreach ($issues as $issue) {
-            if (! $issue instanceof stdClass || ! \is_string($issue->type ?? null) || 1 !== preg_match('/\ATainted[A-Za-z]{1,60}\z/', $issue->type)
-                || ! \is_string($issue->file_path ?? null) || ! str_starts_with($issue->file_path, $prefix)) {
-                throw new InvalidArgumentException('Unsupported Psalm issue.');
-            }
-            $file = substr($issue->file_path, \strlen($prefix));
-            $position = [];
-            foreach (['line_from', 'column_from', 'line_to', 'column_to'] as $field) {
-                $value = $issue->{$field} ?? null;
-                if (! \is_int($value) || $value < 1) {
-                    throw new InvalidArgumentException('Invalid Psalm issue location.');
-                }
-                $position[] = $value;
-            }
-            if (! isset($scope[$file])) {
-                throw new InvalidArgumentException('Psalm reported an issue outside the analysed source.');
-            }
-            $findings[] = SecurityFinding::fromArray([
-                'schema_version' => '1.0', 'provider' => self::ID, 'provider_version' => $this->version,
-                'provider_sha256' => $this->sha256, 'category' => 'sast', 'subject_kind' => 'source',
-                'subject' => $file, 'line' => $position[0], 'rule' => $issue->type,
-                'occurrence' => \sprintf('%d:%d-%d:%d', ...$position),
-                // Psalm grades no security severity; unknown always blocks.
-                'severity' => 'unknown', 'confidence' => 'unknown', 'cve' => null, 'cwe' => null,
-                'cvss_tenths' => null, 'cvss_vector' => null,
-            ]);
+        if (! $issue instanceof stdClass || ! \is_string($issue->type ?? null) || 1 !== preg_match('/\ATainted[A-Za-z]{1,60}\z/', $issue->type)
+            || ! \is_string($issue->file_path ?? null) || ! str_starts_with($issue->file_path, $prefix)) {
+            throw new InvalidArgumentException('Unsupported Psalm issue.');
+        }
+        $file = substr($issue->file_path, \strlen($prefix));
+        $position = $this->position($issue);
+        if (! isset($scope[$file])) {
+            throw new InvalidArgumentException('Psalm reported an issue outside the analysed source.');
         }
 
-        return FindingSet::normalize($findings);
+        return SecurityFinding::fromArray([
+            'schema_version' => '1.0', 'provider' => self::ID, 'provider_version' => $this->version,
+            'provider_sha256' => $this->sha256, 'category' => 'sast', 'subject_kind' => 'source',
+            'subject' => $file, 'line' => $position[0], 'rule' => $issue->type,
+            'occurrence' => \sprintf('%d:%d-%d:%d', ...$position),
+            // Psalm grades no security severity; unknown always blocks.
+            'severity' => 'unknown', 'confidence' => 'unknown', 'cve' => null, 'cwe' => null,
+            'cvss_tenths' => null, 'cvss_vector' => null,
+        ]);
+    }
+
+    /** @return non-empty-list<int> First line, first column, last line and last column of an issue */
+    private function position(stdClass $issue): array
+    {
+        $position = [];
+        foreach (['line_from', 'column_from', 'line_to', 'column_to'] as $field) {
+            $value = $issue->{$field} ?? null;
+            if (! \is_int($value) || $value < 1) {
+                throw new InvalidArgumentException('Invalid Psalm issue location.');
+            }
+            $position[] = $value;
+        }
+
+        return $position;
     }
 
     /** Paths are relative to the project root, where the orchestrator starts Psalm. */

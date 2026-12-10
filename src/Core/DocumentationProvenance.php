@@ -20,21 +20,8 @@ final readonly class DocumentationProvenance
     public function verify(string $root): array
     {
         $executor = new ProcessExecutor($root);
-        if ('' !== trim($this->git($executor, ['rev-parse', '--show-prefix']))) {
-            throw new RuntimeException('Composer project must be the Git repository root.');
-        }
-
-        $format = trim($this->git($executor, ['rev-parse', '--show-object-format']));
-        if (! \in_array($format, ['sha1', 'sha256'], true)) {
-            throw new RuntimeException('Unsupported Git object format.');
-        }
-
-        $revision = trim($this->git($executor, ['rev-parse', '--verify', 'HEAD^{commit}']));
-        if (1 !== preg_match('~^[0-9a-f]{40}([0-9a-f]{24})?$~D', $revision)) {
-            throw new RuntimeException('Invalid Git revision.');
-        }
-
-        $tree = $this->tree($executor, $revision);
+        $head = $this->head($executor);
+        $tree = $this->tree($executor, $head['revision']);
         $report = $this->inventory->discover($root);
         $issues = $report['issues'];
         $seen = [];
@@ -42,7 +29,7 @@ final readonly class DocumentationProvenance
             $path = $source['path'];
             $seen[$path] = true;
             $expected = $tree[$path] ?? null;
-            if (null === $expected || ! $this->matches($root, $source, $expected, $format)) {
+            if (null === $expected || ! $this->matches($root, $source, $expected, $head['format'])) {
                 $issues[] = 'Source does not match revision: ' . $path;
             }
         }
@@ -57,11 +44,35 @@ final readonly class DocumentationProvenance
 
         return [
             'schemaVersion' => '1.0',
-            'revision' => $revision,
-            'objectFormat' => $format,
+            'revision' => $head['revision'],
+            'objectFormat' => $head['format'],
             'checked' => \count($seen),
             'issues' => $issues,
         ];
+    }
+
+    /**
+     * The object format and the commit of HEAD, in a repository whose root is the project root.
+     *
+     * @return array{format: string, revision: string}
+     */
+    private function head(ProcessExecutor $executor): array
+    {
+        if ('' !== trim($this->git($executor, ['rev-parse', '--show-prefix']))) {
+            throw new RuntimeException('Composer project must be the Git repository root.');
+        }
+
+        $format = trim($this->git($executor, ['rev-parse', '--show-object-format']));
+        if (! \in_array($format, ['sha1', 'sha256'], true)) {
+            throw new RuntimeException('Unsupported Git object format.');
+        }
+
+        $revision = trim($this->git($executor, ['rev-parse', '--verify', 'HEAD^{commit}']));
+        if (1 !== preg_match('~^[0-9a-f]{40}([0-9a-f]{24})?$~D', $revision)) {
+            throw new RuntimeException('Invalid Git revision.');
+        }
+
+        return ['format' => $format, 'revision' => $revision];
     }
 
     /** @param list<string> $arguments */

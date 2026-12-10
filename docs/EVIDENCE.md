@@ -25,9 +25,24 @@ nikic/php-parser, which the default toolchain installs.
 
 `kcode coverage:evidence` loads the PHP coverage report PHPUnit wrote, and
 loading it executes it: give it only a report that your own trusted run
-produced. `kcode secret:scan` is heuristic, and an SBOM does not prove that no
-vulnerability is present. [Supply-chain assurance](security/SUPPLY-CHAIN.md)
-describes what the SBOM states and what it leaves out.
+produced. It reads the report with the php-code-coverage of the toolchain, so
+the report must come from the PHPUnit of the toolchain, for example from
+`kcode test --coverage-php coverage.php`. It takes the lines from the per-line
+data that php-code-coverage marks internal: no public report of php-code-coverage
+keeps both the executable lines that no test covered and the methods of an enum.
+The tests of Devkit run it on a report of the toolchain version, so a change of
+that data fails there first.
+
+`kcode secret:scan` is heuristic. It reports private keys, AWS access key ids,
+GitHub and Slack tokens, a user and a password in a URL, and a long quoted
+value given to a name such as `password` or `api_key`. An IP address or
+`localhost` and a port before the `@` of a URL, as in
+`http://127.0.0.1:8080@example.com`, are a host and not a credential, and are
+not reported (unreleased). No marker in a file silences a finding.
+
+An SBOM does not prove that no vulnerability is present.
+[Supply-chain assurance](security/SUPPLY-CHAIN.md) describes what the SBOM
+states and what it leaves out.
 
 ## Evidence analysis
 

@@ -13,7 +13,6 @@ use InvalidArgumentException;
  *
  * @phpstan-import-type Expected from ReleaseProvenance
  * @phpstan-import-type Attested from ReleaseProvenance
- * @phpstan-import-type Result from ReleaseProvenance
  * @phpstan-type Artifact array{name: string, sha256: string|null, bytes: int|null}
  * @phpstan-type Control array{id: string, status: string, reason: string, remediation: string|null}
  */
@@ -85,49 +84,30 @@ final readonly class ReleaseAdmission
     /**
      * @param Artifact $artifact `sha256` and `bytes` are null when the artifact could not be read
      * @param Expected $expected
-     * @param string|null $checksum Bytes of the checksum file
-     * @param array{tool_sha256: string, bundle_sha256: string|null, result: Result|null} $provenance `result` is null when no verification was run
-     * @param string|null $sbom Bytes of the SBOM
-     * @param array{bytes: string|null, sha256: string, configuration: SecurityConfiguration|null, policy: SecurityPolicy|null} $evidence
      */
-    public static function evaluate(array $artifact, array $expected, ?string $checksum, array $provenance, ?string $sbom, array $evidence): self
+    public static function evaluate(array $artifact, array $expected, ReleaseRecords $records): self
     {
-        try {
-            $inventory = null === $sbom ? null : DependencyInventory::fromCycloneDx($sbom);
-        } catch (InvalidArgumentException) {
-            $inventory = null;
-        }
-        $verification = $provenance['result'] ?? [
+        $inventory = self::inventory($records->sbom);
+        $verification = $records->provenance['result'] ?? [
             'status' => 'incomplete', 'reason' => null === $artifact['sha256'] ? 'artifact-unreadable' : 'bundle-missing', 'attested' => null,
         ];
-        $scan = self::scan($evidence, $expected['revision'], $inventory);
+        $scan = self::scan($records->evidence, $expected['revision'], $inventory);
         // Only evidence that verified says anything about the packages of the inventory.
-        $review = null === $inventory ? null : DependencyReview::create($inventory, hash('sha256', (string) $sbom), null === $scan['evidence'] ? null : $evidence['bytes']);
-        $licensed = null === $review ? 0 : \count(array_filter($review->packages, static fn (array $package): bool => 'identified' === $package['license']));
+        $review = $inventory instanceof DependencyInventory ? DependencyReview::create($inventory, hash('sha256', (string) $records->sbom), null === $scan['evidence'] ? null : $records->evidence['bytes']) : null;
         $controls = [
-            self::control('artifact-integrity', ...self::integrity($artifact, $checksum)),
+            self::control('artifact-integrity', ...self::integrity($artifact, $records->checksum)),
             self::control('provenance', $verification['status'], $verification['reason']),
             self::control('security-scan', $scan['status'], $scan['reason']),
-            self::control('dependency-inventory', ...match (true) {
-                null === $review => ['incomplete', 'sbom-not-admitted'],
-                [] !== $review->unresolved => ['incomplete', 'unresolved-requirements'],
-                $review->unmatched > 0 => ['incomplete', 'evidence-mismatch'],
-                default => ['passed', 'complete'],
-            }),
-            // The licenses are reported, never judged: whether one is acceptable is not decided here.
-            self::control('license-review', ...match (true) {
-                null === $review => ['incomplete', 'sbom-not-admitted'],
-                default => ['reported', \count($review->packages) === $licensed ? 'all-identified' : 'not-all-identified'],
-            }),
+            self::control('dependency-inventory', ...self::inventoried($review)),
+            self::control('license-review', ...self::licensing($review)),
         ];
-        $statuses = array_column($controls, 'status');
 
         return new self(
-            \in_array('incomplete', $statuses, true) ? 'incomplete' : (\in_array('failed', $statuses, true) ? 'rejected' : 'admitted'),
+            self::verdict($controls),
             $artifact,
             $expected,
             $controls,
-            ['tool_sha256' => $provenance['tool_sha256'], 'bundle_sha256' => $provenance['bundle_sha256'], 'attested' => $verification['attested']],
+            ['tool_sha256' => $records->provenance['tool_sha256'], 'bundle_sha256' => $records->provenance['bundle_sha256'], 'attested' => $verification['attested']],
             $scan['evidence'],
             $review,
         );
@@ -154,67 +134,104 @@ final readonly class ReleaseAdmission
             'controls' => $this->controls,
             'provenance' => $this->provenance,
             'evidence' => $this->evidence,
-            'inventory' => null === $this->review ? null : [
+            'inventory' => $this->review instanceof DependencyReview ? [
                 'sbom_sha256' => $this->review->sbomDigest,
                 'subject' => $this->review->subject,
                 'toolchain' => $this->review->toolchain,
                 'scopes' => $this->review->scopes,
                 'unresolved_requirements' => \count($this->review->unresolved),
                 'unmatched_findings' => $this->review->unmatched,
-            ],
+            ] : null,
         ];
     }
 
     public function summary(): string
     {
-        $attested = $this->provenance['attested'];
-        $lines = [
+        $lines = [...$this->header(), '', ...$this->table()];
+        if ($this->review instanceof DependencyReview) {
+            array_push($lines, '', ...$this->review->scopeTable());
+        }
+        $lines[] = '';
+        $lines[] = self::RESULT[$this->result] ?? 'Result: incomplete.';
+        $advice = $this->advice();
+        if ([] !== $advice) {
+            array_push($lines, '', 'What to do:', ...$advice);
+        }
+        $lines[] = '';
+        $lines[] = 'An admission says the artifact is the attested build of the expected source and that its evidence is';
+        $lines[] = 'complete under the owner policy. It is not proof of security, the license review is not a statement';
+        $lines[] = 'of compliance, and no SLSA level is claimed.';
+
+        return implode("\n", $lines) . "\n";
+    }
+
+    /** @return list<string> The artifact and the expected source, and what the attestation, the evidence and the inventory say */
+    private function header(): array
+    {
+        return [
             'Release admission of ' . $this->artifact['name'],
             null === $this->artifact['sha256'] ? 'Artifact: not readable.' : \sprintf('Artifact: SHA-256 %s, %d bytes.', $this->artifact['sha256'], $this->artifact['bytes'] ?? 0),
             \sprintf('Expected: %s at revision %s on %s, built by %s.', $this->expected['repository'], $this->expected['revision'], $this->expected['ref'], $this->expected['workflow']),
-            null === $attested ? 'Attested: no verified attestation.' : \sprintf(
-                'Attested: revision %s on %s, signed by %s, run %s.',
-                $attested['revision'] ?? '(not shown)',
-                $attested['ref'] ?? '(not shown)',
-                $attested['signer'] ?? '(not shown)',
-                $attested['run'] ?? '(not shown)',
-            ),
+            $this->attestation(),
             null === $this->evidence ? 'Evidence: not verified.' : \sprintf('Evidence: SHA-256 %s, %d finding(s), %d blocking.', $this->evidence['sha256'], $this->evidence['findings'], $this->evidence['blocking']),
-            null === $this->review ? 'Inventory: not admitted.' : \sprintf(
+            $this->review instanceof DependencyReview ? \sprintf(
                 'Inventory: %s %s, %d package(s), toolchain %s; SBOM SHA-256 %s.',
                 $this->review->subject['name'],
                 $this->review->subject['version'],
                 \count($this->review->packages),
                 str_replace('-', ' ', $this->review->toolchain),
                 $this->review->sbomDigest,
-            ),
-            '',
-            \sprintf('  %-22s %-12s %s', 'CONTROL', 'RESULT', 'REASON'),
+            ) : 'Inventory: not admitted.',
         ];
-        $advice = [];
+    }
+
+    /** What the verified certificate says; `(not shown)` stands for a field it left out. */
+    private function attestation(): string
+    {
+        $attested = $this->provenance['attested'];
+
+        return null === $attested ? 'Attested: no verified attestation.' : \sprintf(
+            'Attested: revision %s on %s, signed by %s, run %s.',
+            $attested['revision'] ?? '(not shown)',
+            $attested['ref'] ?? '(not shown)',
+            $attested['signer'] ?? '(not shown)',
+            $attested['run'] ?? '(not shown)',
+        );
+    }
+
+    /** @return list<string> A header and one line for each control: its result and its reason */
+    private function table(): array
+    {
+        $lines = [\sprintf('  %-22s %-12s %s', 'CONTROL', 'RESULT', 'REASON')];
         foreach ($this->controls as $control) {
             $lines[] = \sprintf('  %-22s %-12s %s', $control['id'], $control['status'], $control['reason']);
+        }
+
+        return $lines;
+    }
+
+    /** @return list<string> What to do about each control that did not pass */
+    private function advice(): array
+    {
+        $advice = [];
+        foreach ($this->controls as $control) {
             if (null !== $control['remediation']) {
                 // Two controls can fail for one reason, such as an unreadable artifact; the advice is given once.
                 $advice[$control['remediation']] ??= \sprintf('  %s: %s', $control['id'], $control['remediation']);
             }
         }
-        if (null !== $this->review) {
-            array_push($lines, '', ...$this->review->scopeTable());
-        }
-        array_push($lines, '', self::RESULT[$this->result] ?? 'Result: incomplete.');
-        if ([] !== $advice) {
-            array_push($lines, '', 'What to do:', ...array_values($advice));
-        }
-        array_push(
-            $lines,
-            '',
-            'An admission says the artifact is the attested build of the expected source and that its evidence is',
-            'complete under the owner policy. It is not proof of security, the license review is not a statement',
-            'of compliance, and no SLSA level is claimed.',
-        );
 
-        return implode("\n", $lines) . "\n";
+        return array_values($advice);
+    }
+
+    /** The inventory of the SBOM; null when there is none or it is not admitted. */
+    private static function inventory(?string $sbom): ?DependencyInventory
+    {
+        try {
+            return null === $sbom ? null : DependencyInventory::fromCycloneDx($sbom);
+        } catch (InvalidArgumentException) {
+            return null;
+        }
     }
 
     /**
@@ -272,35 +289,82 @@ final readonly class ReleaseAdmission
             if ($declared['revision'] !== $revision || $declared['dirty']) {
                 return $refused($declared['revision'] !== $revision ? 'evidence-revision-mismatch' : 'evidence-uncommitted-changes');
             }
-            $decision = SecurityEvidence::verify($bytes, $evidence['sha256'], $evidence['configuration'], $evidence['policy'], $revision, $declared['source_sha256'], false, $declared['run_id']);
+            $decision = SecurityEvidence::verify($bytes, $evidence['sha256'], new EvidenceContext($evidence['configuration'], $evidence['policy'], new ScannedSource($revision, $declared['source_sha256'], false), $declared['run_id']));
             $reports = SecurityEvidence::reports($bytes);
         } catch (InvalidArgumentException) {
             return $refused('evidence-not-verified');
         }
+        [$status, $reason] = self::judged($decision, $reports, $inventory);
+
+        return ['status' => $status, 'reason' => $reason, 'evidence' => [
+            'sha256' => $evidence['sha256'],
+            'findings' => array_sum(array_map(static fn (ProviderScanReport $report): int => \count($report->findings), $reports)),
+            'blocking' => \count(array_filter($decision['reasons'], static fn (string $entry): bool => str_starts_with($entry, 'blocking_finding:'))),
+        ]];
+    }
+
+    /**
+     * Whether verified evidence admits the release: the scan is complete under the policy, the dependency audit
+     * of each lock the inventory covers completed, and no finding blocks.
+     * @param array{passed: bool, reasons: list<string>} $decision
+     * @param list<ProviderScanReport> $reports
+     * @return array{string, string} Status and reason
+     */
+    private static function judged(array $decision, array $reports, ?DependencyInventory $inventory): array
+    {
         $audited = [];
-        $findings = 0;
         foreach ($reports as $report) {
-            $findings += \count($report->findings);
             if (ScanStatus::Complete === $report->status) {
                 $audited[] = $report->provider;
             }
         }
-        $required = null === $inventory || 'not-inventoried' === $inventory->toolchain
+        $required = ! $inventory instanceof DependencyInventory || 'not-inventoried' === $inventory->toolchain
             ? [ComposerAuditAdapter::PROJECT]
             : [ComposerAuditAdapter::PROJECT, ComposerAuditAdapter::TOOLCHAIN];
         $outcome = SecurityReport::outcome($decision);
-        [$status, $reason] = match (true) {
+
+        return match (true) {
             'incomplete' === $outcome => ['incomplete', 'scan-incomplete'],
             [] !== array_diff($required, $audited) => ['incomplete', 'audit-not-performed'],
             'failed' === $outcome => ['failed', 'blocking-findings'],
             default => ['passed', 'no-blocking-findings'],
         };
+    }
 
-        return ['status' => $status, 'reason' => $reason, 'evidence' => [
-            'sha256' => $evidence['sha256'],
-            'findings' => $findings,
-            'blocking' => \count(array_filter($decision['reasons'], static fn (string $entry): bool => str_starts_with($entry, 'blocking_finding:'))),
-        ]];
+    /** @return array{string, string} Status and reason of the dependency inventory */
+    private static function inventoried(?DependencyReview $review): array
+    {
+        return match (true) {
+            ! $review instanceof DependencyReview => ['incomplete', 'sbom-not-admitted'],
+            [] !== $review->unresolved => ['incomplete', 'unresolved-requirements'],
+            $review->unmatched > 0 => ['incomplete', 'evidence-mismatch'],
+            default => ['passed', 'complete'],
+        };
+    }
+
+    /**
+     * The licenses are reported, never judged: whether one is acceptable is not decided here.
+     * @return array{string, string} Status and reason of the license review
+     */
+    private static function licensing(?DependencyReview $review): array
+    {
+        if (! $review instanceof DependencyReview) {
+            return ['incomplete', 'sbom-not-admitted'];
+        }
+        $licensed = \count(array_filter($review->packages, static fn (array $package): bool => 'identified' === $package['license']));
+
+        return ['reported', \count($review->packages) === $licensed ? 'all-identified' : 'not-all-identified'];
+    }
+
+    /**
+     * @param list<Control> $controls
+     * @return string `incomplete` when a control could not be evaluated, else `rejected` when one failed, else `admitted`
+     */
+    private static function verdict(array $controls): string
+    {
+        $statuses = array_column($controls, 'status');
+
+        return \in_array('incomplete', $statuses, true) ? 'incomplete' : (\in_array('failed', $statuses, true) ? 'rejected' : 'admitted');
     }
 
     /** @return Control */

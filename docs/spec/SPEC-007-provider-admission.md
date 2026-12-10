@@ -2,7 +2,7 @@
 
 **Version:** 1.0
 **Status:** Normative
-**Date:** 2026-12-08
+**Date:** 2026-12-08 (revised 2026-12-10)
 
 ## 1. Purpose
 
@@ -10,7 +10,7 @@ This specification defines the check that admits the executable of a security pr
 
 ## 2. Scope
 
-Covers `ExecutableVerifier`, `ExecutableAdmission` and `PinnedProviderExecutor` in `src/Security/`. They exist since 1.4.0.
+Covers `ExecutableVerifier`, `ExecutableAdmission`, `PinnedProviderExecutor` and `ProviderPin` in `src/Security/`. They exist since 1.4.0, except `ProviderPin` (unreleased): in 1.4.0 `execute()` took the path, the digest and the two budgets as separate arguments.
 
 Admission is explicit and pinned. An installation of the tool that is protected independently is a prerequisite the caller meets: Devkit installs no provider (§7). The orchestrator of [SPEC-014](SPEC-014-security-orchestration.md) starts every provider through this check, and `kcode security:release` admits the GitHub CLI the same way ([Supply-chain assurance](../security/SUPPLY-CHAIN.md)).
 
@@ -19,8 +19,10 @@ Admission is explicit and pinned. An installation of the tool that is protected 
 ```php
 public function verify(string $path, string $sha256): ExecutableAdmission
 
-public function execute(string $path, string $sha256, array $arguments, string $directory, array $environment, int $timeoutMs, int $outputBytes): ExecutableAdmission|BoundedResult
+public function execute(ProviderPin $pin, array $arguments, string $directory, array $environment): ExecutableAdmission|BoundedResult
 ```
+
+`ProviderPin` has three public properties: `path`, the executable, `sha256`, the digest it is admitted by, and `budget`, the `ExecutionBudget` of the run ([SPEC-006](SPEC-006-bounded-provider-execution.md)).
 
 `ExecutableVerifier::verify()` returns one admission outcome (§5). `PinnedProviderExecutor::execute()` returns that outcome when it is not `verified`, and otherwise the `BoundedResult` of the run ([SPEC-006](SPEC-006-bounded-provider-execution.md)). Neither value is a pass of a security policy.
 

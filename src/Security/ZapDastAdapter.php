@@ -30,22 +30,13 @@ final class ZapDastAdapter implements ScanProvider
     private bool $strayed = false;
     private bool $tooLarge = false;
 
-    /**
-     * @param string $launcher Canonical path of the zap.sh of an extracted ZAP release
-     * @param string $workspace Private directory of this run that holds `home`, `tmp` and `zap`; ZAP reads its plan from it and writes its report to it
-     * @param int $port Free loopback port for the proxy ZAP always starts
-     * @param string|null $javaHome Java installation to run ZAP with; null takes `java` from /usr/bin or /bin
-     */
     public function __construct(
         private readonly string $version,
         private readonly string $sha256,
         private readonly LoopbackTarget $target,
-        private readonly string $launcher,
-        private readonly string $workspace,
-        private readonly int $port,
-        private readonly ?string $javaHome = null,
+        private readonly ZapRuntime $runtime,
     ) {
-        if (! self::supports($version) || $port < 1 || $port > 65_535 || $port === $target->port) {
+        if (! self::supports($version) || $runtime->port < 1 || $runtime->port > 65_535 || $runtime->port === $target->port) {
             throw new InvalidArgumentException('Unsupported ZAP version or proxy port.');
         }
     }
@@ -92,17 +83,16 @@ final class ZapDastAdapter implements ScanProvider
     public function refusal(): ?string
     {
         clearstatcache(true);
-        $installation = \dirname($this->launcher);
-        if ('zap.sh' !== basename($this->launcher) || ! self::owned($installation, true) || ! self::owned($installation . '/lib', true)
-            || ! self::owned($installation . '/plugin', true) || ! self::owned($installation . '/zap-' . $this->version . '.jar', false)) {
+        if (! $this->installed()) {
             return 'The ZAP launcher must be the zap.sh of an extracted release of the declared version, in an installation only its owner can write: zap-<version>.jar, lib and plugin are expected beside it.';
         }
-        if (null !== $this->javaHome && (realpath($this->javaHome) !== $this->javaHome || ! is_file($this->javaHome . '/bin/java') || ! is_executable($this->javaHome . '/bin/java'))) {
+        $javaHome = $this->runtime->javaHome;
+        if (null !== $javaHome && (realpath($javaHome) !== $javaHome || ! is_file($javaHome . '/bin/java') || ! is_executable($javaHome . '/bin/java'))) {
             return '--java-home must be the canonical path of a directory that holds an executable bin/java.';
         }
 
         // The Java options below are split at spaces, and a quote would end one early.
-        return 1 === preg_match('~\A/[A-Za-z0-9._/+-]{1,3000}\z~', $this->workspace)
+        return 1 === preg_match('~\A/[A-Za-z0-9._/+-]{1,3000}\z~', $this->runtime->workspace)
             ? null
             : 'The temporary directory cannot be passed to Java: its path may hold letters, digits and the characters / . _ + - only.';
     }
@@ -114,15 +104,15 @@ final class ZapDastAdapter implements ScanProvider
      */
     public function environment(): array
     {
-        $home = $this->workspace . '/home';
-        $temporary = $this->workspace . '/tmp';
+        $home = $this->runtime->workspace . '/home';
+        $temporary = $this->runtime->workspace . '/tmp';
 
         return [
             'PATH' => '/usr/bin:/bin', 'HOME' => $home, 'TMPDIR' => $temporary,
             // Java reads neither HOME nor TMPDIR. Without these options ZAP keeps preferences in the home
             // directory of the user, and the JVM a performance file in /tmp.
             'JAVA_TOOL_OPTIONS' => \sprintf('-Duser.home=%s -Djava.io.tmpdir=%s -XX:-UsePerfData', $home, $temporary),
-            ...(null === $this->javaHome ? [] : ['JAVA_HOME' => $this->javaHome]),
+            ...(null === $this->runtime->javaHome ? [] : ['JAVA_HOME' => $this->runtime->javaHome]),
         ];
     }
 
@@ -155,7 +145,7 @@ final class ZapDastAdapter implements ScanProvider
                     'policyDefinition' => ['rules' => [['id' => 40026, 'name' => 'DOM XSS', 'threshold' => 'Off']]],
                 ],
                 ['type' => 'passiveScan-wait', 'parameters' => new stdClass()],
-                ['type' => 'report', 'parameters' => ['template' => 'traditional-json', 'reportDir' => $this->workspace, 'reportFile' => 'report.json']],
+                ['type' => 'report', 'parameters' => ['template' => 'traditional-json', 'reportDir' => $this->runtime->workspace, 'reportFile' => 'report.json']],
             ],
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
     }
@@ -169,12 +159,12 @@ final class ZapDastAdapter implements ScanProvider
 
         return [
             // Run the plan and end; make no request ZAP was not asked for, such as its check for updates.
-            '-cmd', '-silent', '-dir', $this->workspace . '/zap',
+            '-cmd', '-silent', '-dir', $this->runtime->workspace . '/zap',
             // ZAP listens while it scans: its proxy, its API and the receiver of out-of-band callbacks, which
             // listens on every interface unless told otherwise. All stay on the loopback, and the API is off.
-            '-host', '127.0.0.1', '-port', (string) $this->port, '-config', 'api.enabled=false',
+            '-host', '127.0.0.1', '-port', (string) $this->runtime->port, '-config', 'api.enabled=false',
             '-config', 'oast.callback.localaddr=127.0.0.1', '-config', 'oast.callback.remoteaddr=127.0.0.1',
-            '-autorun', $this->workspace . '/plan.yaml',
+            '-autorun', $this->runtime->workspace . '/plan.yaml',
         ];
     }
 
@@ -187,38 +177,9 @@ final class ZapDastAdapter implements ScanProvider
         if (ExecutionOutcome::Completed !== $result->outcome || 0 !== $result->exitCode) {
             throw new InvalidArgumentException('ZAP did not complete its plan.');
         }
-        $file = $this->workspace . '/report.json';
-        clearstatcache(true, $file);
-        $size = is_file($file) ? filesize($file) : false;
-        $this->tooLarge = false !== $size && ($size > self::REPORT_BYTES || ! DocumentFile::fits($size, self::MEMORY_FACTOR));
-        $bytes = false === $size || $this->tooLarge ? null : DocumentFile::read($file, self::REPORT_BYTES);
-        if (null === $bytes) {
-            throw new InvalidArgumentException('ZAP wrote no report, or one too large to read.');
-        }
-        $report = json_decode($bytes, false, 32, JSON_THROW_ON_ERROR);
-        unset($bytes);
-        $sites = $report instanceof stdClass ? ($report->site ?? null) : null;
-        if (! $report instanceof stdClass || 'ZAP' !== ($report->{'@programName'} ?? null) || $this->version !== ($report->{'@version'} ?? null)
-            || ! \is_array($sites) || ! array_is_list($sites)) {
-            throw new InvalidArgumentException('Unsupported ZAP report, or the launcher is not the declared release.');
-        }
-        // ZAP lists every site it holds a request for: no site means that nothing was scanned.
-        if ([] === $sites) {
-            throw new InvalidArgumentException('ZAP reports no request to the target.');
-        }
         $findings = [];
-        foreach ($sites as $site) {
-            $alerts = $site instanceof stdClass ? ($site->alerts ?? null) : null;
-            if (! $site instanceof stdClass || ! \is_array($alerts) || ! array_is_list($alerts)) {
-                throw new InvalidArgumentException('Invalid ZAP site.');
-            }
-            // Another site than the target means that requests left it.
-            if ($this->target->origin !== ($site->{'@name'} ?? null)) {
-                $this->strayed = true;
-
-                throw new InvalidArgumentException('ZAP reports a site that is not the target.');
-            }
-            foreach ($alerts as $alert) {
+        foreach ($this->sites($this->read()) as $site) {
+            foreach ($this->alerts($site) as $alert) {
                 foreach ($this->alert($alert) as $finding) {
                     $findings[] = $finding;
                 }
@@ -252,69 +213,164 @@ final class ZapDastAdapter implements ScanProvider
         return $this->tooLarge;
     }
 
+    /**
+     * Whether the launcher is the zap.sh of an installation that holds the program file of the declared
+     * release, and that only its owner can write.
+     */
+    private function installed(): bool
+    {
+        $installation = \dirname($this->runtime->launcher);
+
+        return 'zap.sh' === basename($this->runtime->launcher) && $this->owned($installation, true) && $this->owned($installation . '/lib', true)
+            && $this->owned($installation . '/plugin', true) && $this->owned($installation . '/zap-' . $this->version . '.jar', false);
+    }
+
+    /** The report ZAP was told to write; what the run printed is never read as one. */
+    private function read(): string
+    {
+        $file = $this->runtime->workspace . '/report.json';
+        clearstatcache(true, $file);
+        $size = is_file($file) ? filesize($file) : false;
+        $this->tooLarge = false !== $size && ($size > self::REPORT_BYTES || ! DocumentFile::fits($size, self::MEMORY_FACTOR));
+        $bytes = false === $size || $this->tooLarge ? null : DocumentFile::read($file, self::REPORT_BYTES);
+        if (null === $bytes) {
+            throw new InvalidArgumentException('ZAP wrote no report, or one too large to read.');
+        }
+
+        return $bytes;
+    }
+
+    /**
+     * The sites of a report of the declared release, in the order ZAP lists them.
+     * @return non-empty-list<mixed>
+     */
+    private function sites(string $bytes): array
+    {
+        $report = json_decode($bytes, false, 32, JSON_THROW_ON_ERROR);
+        $sites = $this->member($report, 'site');
+        if (! $report instanceof stdClass || 'ZAP' !== ($report->{'@programName'} ?? null) || $this->version !== ($report->{'@version'} ?? null)
+            || ! \is_array($sites) || ! array_is_list($sites)) {
+            throw new InvalidArgumentException('Unsupported ZAP report, or the launcher is not the declared release.');
+        }
+        // ZAP lists every site it holds a request for: no site means that nothing was scanned.
+        if ([] === $sites) {
+            throw new InvalidArgumentException('ZAP reports no request to the target.');
+        }
+
+        return $sites;
+    }
+
+    /**
+     * The alerts of a site, once the site is the target.
+     * @return list<mixed>
+     */
+    private function alerts(mixed $site): array
+    {
+        $alerts = $this->member($site, 'alerts');
+        if (! $site instanceof stdClass || ! \is_array($alerts) || ! array_is_list($alerts)) {
+            throw new InvalidArgumentException('Invalid ZAP site.');
+        }
+        // Another site than the target means that requests left it.
+        if ($this->target->origin !== ($site->{'@name'} ?? null)) {
+            $this->strayed = true;
+
+            throw new InvalidArgumentException('ZAP reports a site that is not the target.');
+        }
+
+        return $alerts;
+    }
+
     /** @return list<SecurityFinding> One finding for each request the alert names */
     private function alert(mixed $alert): array
     {
-        $rule = $alert instanceof stdClass ? ($alert->alertRef ?? null) : null;
-        // The risk ZAP grades an alert with: it has no grade above high.
-        $severity = match ($alert instanceof stdClass ? ($alert->riskcode ?? null) : null) {
-            '0' => 'info', '1' => 'low', '2' => 'medium', '3' => 'high', default => null,
-        };
-        // 4 marks an alert a person confirmed; 0, a false positive, is never written to a report.
-        $confidence = match ($alert instanceof stdClass ? ($alert->confidence ?? null) : null) {
-            '1' => 'low', '2' => 'medium', '3', '4' => 'high', default => null,
-        };
-        $weakness = $alert instanceof stdClass ? ($alert->cweid ?? null) : null;
-        $instances = $alert instanceof stdClass ? ($alert->instances ?? null) : null;
-        if (! \is_string($rule) || 1 !== preg_match('/\A[0-9]{1,9}(?:-[0-9]{1,4})?\z/', $rule) || null === $severity || null === $confidence
-            || ! \is_string($weakness) || 1 !== preg_match('/\A(?:-1|0|[1-9][0-9]{0,8})\z/', $weakness)
+        $rule = $this->member($alert, 'alertRef');
+        $classification = $this->classification($alert);
+        $instances = $this->member($alert, 'instances');
+        if (! \is_string($rule) || 1 !== preg_match('/\A[0-9]{1,9}(?:-[0-9]{1,4})?\z/', $rule) || ! $classification instanceof FindingClassification
             || ! \is_array($instances) || ! array_is_list($instances) || [] === $instances) {
             throw new InvalidArgumentException('Invalid ZAP alert.');
         }
         $findings = [];
         foreach ($instances as $instance) {
-            $url = $instance instanceof stdClass ? ($instance->uri ?? null) : null;
-            $method = $instance instanceof stdClass ? ($instance->method ?? null) : null;
-            $input = $instance instanceof stdClass ? ($instance->param ?? null) : null;
-            if (! \is_string($url) || ! \is_string($method) || 1 !== preg_match('/\A[A-Z]{1,16}\z/', $method) || ! \is_string($input)) {
-                throw new InvalidArgumentException('Invalid ZAP alert instance.');
-            }
-            $path = $this->target->path($url);
-            if (null === $path) {
-                $this->strayed = true;
-
-                throw new InvalidArgumentException('ZAP reports a request outside the target.');
-            }
-            // The query is left out: it holds the attack, and can hold a token of the application.
-            $subject = $method . ':' . self::token($path) . ('' === $input ? '' : '@' . self::token($input));
-            // A longer request cannot be named, and leaving it out would hide a finding.
-            if (\strlen($subject) > self::SUBJECT_BYTES) {
-                $this->tooLarge = true;
-
-                throw new InvalidArgumentException('ZAP reports a request too long to name.');
-            }
-            $findings[] = SecurityFinding::fromArray([
-                'schema_version' => '1.0', 'provider' => self::ID, 'provider_version' => $this->version,
-                'provider_sha256' => $this->sha256, 'category' => 'other', 'subject_kind' => 'control',
-                'subject' => $subject,
-                'line' => null, 'rule' => $rule, 'occurrence' => $rule,
-                'severity' => $severity, 'confidence' => $confidence,
-                'cve' => null, 'cwe' => \in_array($weakness, ['-1', '0'], true) ? null : 'CWE-' . $weakness,
-                'cvss_tenths' => null, 'cvss_vector' => null,
-            ]);
+            $findings[] = $this->finding($this->subject($instance), $rule, $classification);
         }
 
         return $findings;
     }
 
+    /** How ZAP classifies the alert; null when it gives a risk, a confidence or a weakness that ZAP does not write. */
+    private function classification(mixed $alert): ?FindingClassification
+    {
+        // The risk ZAP grades an alert with: it has no grade above high.
+        $severity = match ($this->member($alert, 'riskcode')) {
+            '0' => 'info', '1' => 'low', '2' => 'medium', '3' => 'high', default => null,
+        };
+        // 4 marks an alert a person confirmed; 0, a false positive, is never written to a report.
+        $confidence = match ($this->member($alert, 'confidence')) {
+            '1' => 'low', '2' => 'medium', '3', '4' => 'high', default => null,
+        };
+        $weakness = $this->member($alert, 'cweid');
+        if (null === $severity || null === $confidence || ! \is_string($weakness) || 1 !== preg_match('/\A(?:-1|0|[1-9][0-9]{0,8})\z/', $weakness)) {
+            return null;
+        }
+
+        return new FindingClassification($severity, $confidence, cwe: \in_array($weakness, ['-1', '0'], true) ? null : 'CWE-' . $weakness);
+    }
+
+    /** The subject of a request the alert names: its method, its path and the name of its input. */
+    private function subject(mixed $instance): string
+    {
+        $url = $this->member($instance, 'uri');
+        $method = $this->member($instance, 'method');
+        $input = $this->member($instance, 'param');
+        if (! \is_string($url) || ! \is_string($method) || 1 !== preg_match('/\A[A-Z]{1,16}\z/', $method) || ! \is_string($input)) {
+            throw new InvalidArgumentException('Invalid ZAP alert instance.');
+        }
+        $path = $this->target->path($url);
+        if (null === $path) {
+            $this->strayed = true;
+
+            throw new InvalidArgumentException('ZAP reports a request outside the target.');
+        }
+        // The query is left out: it holds the attack, and can hold a token of the application.
+        $subject = $method . ':' . $this->token($path) . ('' === $input ? '' : '@' . $this->token($input));
+        // A longer request cannot be named, and leaving it out would hide a finding.
+        if (\strlen($subject) > self::SUBJECT_BYTES) {
+            $this->tooLarge = true;
+
+            throw new InvalidArgumentException('ZAP reports a request too long to name.');
+        }
+
+        return $subject;
+    }
+
+    private function finding(string $subject, string $rule, FindingClassification $classification): SecurityFinding
+    {
+        return SecurityFinding::fromArray([
+            'schema_version' => '1.0', 'provider' => self::ID, 'provider_version' => $this->version,
+            'provider_sha256' => $this->sha256, 'category' => 'other', 'subject_kind' => 'control',
+            'subject' => $subject,
+            'line' => null, 'rule' => $rule, 'occurrence' => $rule,
+            'severity' => $classification->severity, 'confidence' => $classification->confidence,
+            'cve' => $classification->cve, 'cwe' => $classification->cwe,
+            'cvss_tenths' => $classification->cvssTenths, 'cvss_vector' => $classification->cvssVector,
+        ]);
+    }
+
+    /** The named member of an object of the report; null when the member is missing, or the value is no object. */
+    private function member(mixed $object, string $name): mixed
+    {
+        return $object instanceof stdClass ? ($object->{$name} ?? null) : null;
+    }
+
     /** A path or an input name ZAP reports, as part of a subject: a byte outside the subject alphabet becomes an underscore. */
-    private static function token(string $value): string
+    private function token(string $value): string
     {
         return (string) preg_replace('~[^A-Za-z0-9._:/@+\~-]~', '_', $value);
     }
 
     /** Whether the path is a directory, or a regular file, that only its owner can write; a link is neither. */
-    private static function owned(string $path, bool $directory): bool
+    private function owned(string $path, bool $directory): bool
     {
         $status = @lstat($path);
 

@@ -2,7 +2,7 @@
 
 **Version:** 1.4.0
 **Status:** Normative
-**Date:** 2025-02-28 (revised 2026-12-09)
+**Date:** 2025-02-28 (revised 2026-12-10)
 **Author:** Walmir Silva
 
 ## 1. Purpose
@@ -265,8 +265,10 @@ not_operator_with_successor_space
 
 ```text
 LevelSetList::UP_TO_PHP_84, SetList::CODE_QUALITY, SetList::DEAD_CODE,
-SetList::EARLY_RETURN, SetList::TYPE_DECLARATION
+SetList::TYPE_DECLARATION
 ```
+
+Up to 1.4.0 the list also named `SetList::EARLY_RETURN`. Rector removed that set when it moved the early-return rules into `SetList::CODE_QUALITY`, and a generated configuration that names a removed set stops Rector before it reads a file. The list no longer names it (unreleased).
 
 ### 7.3 Default exclusions
 

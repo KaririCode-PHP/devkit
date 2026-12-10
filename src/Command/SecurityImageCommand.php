@@ -6,15 +6,19 @@ namespace KaririCode\Devkit\Command;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
-use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\ExecutionPlan;
 use KaririCode\Devkit\Security\ImageSelection;
+use KaririCode\Devkit\Security\ProviderScanReport;
+use KaririCode\Devkit\Security\ScannedSource;
+use KaririCode\Devkit\Security\ScanResult;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\SecurityReport;
+use KaririCode\Devkit\Security\TrivyFiles;
 use KaririCode\Devkit\Security\TrivyImageAdapter;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
 use KaririCode\Devkit\Security\Workspace;
@@ -26,7 +30,7 @@ use Throwable;
  * Nothing else starts it: no other command scans an image, and it needs no container engine.
  * Everything printed is fixed text, a value of the command line or a normalized report field.
  */
-final class SecurityImageCommand extends AbstractCommand
+final class SecurityImageCommand extends AbstractSecurityScanCommand
 {
     private const string FILE = '~\A[^\x00-\x1f\x7f]{1,4095}\z~';
     private const string PATH = '~\A/[^\x00-\x1f\x7f]{1,4095}\z~';
@@ -78,51 +82,25 @@ final class SecurityImageCommand extends AbstractCommand
     #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if ($this->hasFlag($arguments, '--help', '-h')) {
-            $this->help();
-
-            return 0;
-        }
         $options = $this->options($arguments);
         if (null === $options) {
             $this->error('Invalid arguments; see kcode security:image --help.');
 
             return 2;
         }
-
-        try {
-            $devkit->context();
-            $refusal = $devkit->executor()->isContainerized() ? 'security:image runs on the trusted host only; pass --no-docker.' : $this->unwritable($options);
-        } catch (DevkitException) {
-            $refusal = 'No Composer project found: run inside a directory tree that has a valid composer.json.';
-        }
+        $refusal = $this->refusal($devkit, $options);
         if (null !== $refusal) {
             $this->error($refusal);
 
             return 2;
         }
-
-        try {
-            $policy = TrustedPolicyLoader::policy(DocumentFile::read($options['policy'], 65_536) ?? throw new InvalidArgumentException('Unreadable policy.'), $options['policy-sha256']);
-        } catch (InvalidArgumentException) {
-            $this->error('The policy was not admitted: the file must exist, hold at most 64 KiB, match its SHA-256 and follow its schema.');
+        $admitted = $this->admit($options);
+        if (\is_string($admitted)) {
+            $this->error($admitted);
 
             return 2;
         }
-        $image = isset($options['image']) ? ImageSelection::reference($options['image']) : ImageSelection::archive($options['archive']);
-        if (null === $image) {
-            $this->error(isset($options['image'])
-                ? 'The image reference is not valid: select the image by digest, as <repository>@sha256:<64 hexadecimal characters>. A tag is not accepted, because it can name another image later.'
-                : 'The image archive must be an existing regular file given by its canonical path.');
-
-            return 2;
-        }
-
-        if (! TrivyImageAdapter::supports($options['trivy-version'])) {
-            $this->error('Unsupported Trivy version: a stable 0.x release, 0.71.1 or newer, is required.');
-
-            return 2;
-        }
+        [$policy, $image] = $admitted;
         $workspace = Workspace::create('kcode-image-', ['home', 'tmp', 'work']);
         if (null === $workspace) {
             $this->error('The image scan could not be started; verify the temporary directory.');
@@ -131,15 +109,7 @@ final class SecurityImageCommand extends AbstractCommand
         }
 
         try {
-            $adapter = new TrivyImageAdapter($options['trivy-version'], $options['trivy-sha256'], $image, $options['trivy-cache'], $workspace . '/report.json');
-            $refusal = $adapter->refusal();
-            if (null !== $refusal) {
-                $this->error($refusal);
-
-                return 2;
-            }
-
-            return $this->scan($options, $policy, $image, $adapter, $workspace);
+            return $this->scan($options, $policy, $image, $workspace);
         } catch (Throwable) {
             $this->error('The image scan could not be started; verify the supplied values and the temporary directory.');
 
@@ -149,30 +119,89 @@ final class SecurityImageCommand extends AbstractCommand
         }
     }
 
-    /** @param array<string, string> $options */
-    private function scan(array $options, SecurityPolicy $policy, ImageSelection $image, TrivyImageAdapter $adapter, string $workspace): int
+    /**
+     * The policy and the image, once the policy, the image selection and the Trivy version are admitted;
+     * otherwise the fixed reason one of them is not.
+     *
+     * @param array<string, string> $options
+     * @return array{SecurityPolicy, ImageSelection}|string
+     */
+    private function admit(array $options): array|string
     {
-        $configuration = SecurityConfiguration::fromJson(json_encode([
+        try {
+            $policy = TrustedPolicyLoader::policy(DocumentFile::read($options['policy'], 65_536) ?? throw new InvalidArgumentException('Unreadable policy.'), $options['policy-sha256']);
+        } catch (InvalidArgumentException) {
+            return 'The policy was not admitted: the file must exist, hold at most 64 KiB, match its SHA-256 and follow its schema.';
+        }
+        $image = isset($options['image']) ? ImageSelection::reference($options['image']) : ImageSelection::archive($options['archive']);
+        if (! $image instanceof ImageSelection) {
+            return isset($options['image'])
+                ? 'The image reference is not valid: select the image by digest, as <repository>@sha256:<64 hexadecimal characters>. A tag is not accepted, because it can name another image later.'
+                : 'The image archive must be an existing regular file given by its canonical path.';
+        }
+
+        return TrivyImageAdapter::supports($options['trivy-version']) ? [$policy, $image] : 'Unsupported Trivy version: a stable 0.x release, 0.71.1 or newer, is required.';
+    }
+
+    /**
+     * Scan the image with Trivy from the private workspace, and report the scan.
+     *
+     * @param array<string, string> $options
+     */
+    private function scan(array $options, SecurityPolicy $policy, ImageSelection $image, string $workspace): int
+    {
+        $adapter = new TrivyImageAdapter($options['trivy-version'], $options['trivy-sha256'], $image, new TrivyFiles($options['trivy-cache'], $workspace . '/report.json'));
+        $refusal = $adapter->refusal();
+        if (null !== $refusal) {
+            $this->error($refusal);
+
+            return 2;
+        }
+        // The evidence is bound to the image: its registry digest, or the SHA-256 of its archive.
+        $source = new ScannedSource($options['revision'], $image->sha256, 'dirty' === $options['state']);
+        $result = new SecurityOrchestrator()->run(
+            $this->configuration($options),
+            $policy,
+            $source,
+            new ExecutionPlan(
+                // Trivy runs in an empty private directory: a trivy.yaml or .trivyignore of the project cannot reach it.
+                $workspace . '/work',
+                [$adapter],
+                // Explicit child environment: no registry credential, proxy, Trivy setting or container socket is inherited.
+                ['PATH' => '/usr/bin:/bin', 'HOME' => $workspace . '/home', 'TMPDIR' => $workspace . '/tmp'],
+            ),
+        );
+        $scan = new ScanResult(SecurityEvidence::reports($result['evidence']), $result['decision'], $source, $result['sha256']);
+        $notes = $this->notes($scan->reports, $adapter);
+        $this->describe($image, $adapter);
+        $this->line(rtrim(SecurityReport::summary($scan, $policy, [TrivyImageAdapter::ID => $options['trivy-version']], $notes)));
+
+        return $this->record($options, $result['evidence'], $scan);
+    }
+
+    /**
+     * The configuration of the one provider this command runs: the Trivy executable the options pin.
+     *
+     * @param array<string, string> $options
+     */
+    private function configuration(array $options): SecurityConfiguration
+    {
+        return SecurityConfiguration::fromJson(json_encode([
             'schema_version' => '1.0', 'required' => [TrivyImageAdapter::ID], 'providers' => [[
                 'id' => TrivyImageAdapter::ID, 'version' => $options['trivy-version'], 'path' => $options['trivy'],
                 'sha256' => $options['trivy-sha256'], 'timeout_ms' => self::TIMEOUT_MS, 'output_bytes' => self::OUTPUT_BYTES,
             ]],
         ], JSON_THROW_ON_ERROR));
-        $dirty = 'dirty' === $options['state'];
-        $result = new SecurityOrchestrator()->run(
-            $configuration,
-            $policy,
-            // Trivy runs in an empty private directory: a trivy.yaml or .trivyignore of the project cannot reach it.
-            $workspace . '/work',
-            $options['revision'],
-            // The evidence is bound to the image: its registry digest, or the SHA-256 of its archive.
-            $image->sha256,
-            $dirty,
-            [$adapter],
-            // Explicit child environment: no registry credential, proxy, Trivy setting or container socket is inherited.
-            ['PATH' => '/usr/bin:/bin', 'HOME' => $workspace . '/home', 'TMPDIR' => $workspace . '/tmp'],
-        );
-        $reports = SecurityEvidence::reports($result['evidence']);
+    }
+
+    /**
+     * Why each provider that did not complete gave no admissible report, by provider id.
+     *
+     * @param list<ProviderScanReport> $reports
+     * @return array<string, string>
+     */
+    private function notes(array $reports, TrivyImageAdapter $adapter): array
+    {
         $notes = [];
         foreach ($reports as $report) {
             if (ScanStatus::Complete !== $report->status) {
@@ -181,6 +210,13 @@ final class SecurityImageCommand extends AbstractCommand
                     : self::INCOMPLETE[$report->status->value] ?? 'the scan did not complete.';
             }
         }
+
+        return $notes;
+    }
+
+    /** Name the image, and what Trivy found it to be when it could inspect it. */
+    private function describe(ImageSelection $image, TrivyImageAdapter $adapter): void
+    {
         $this->line($image->archive ? 'Image archive, SHA-256 ' . $image->sha256 : 'Image ' . $image->target);
         $inspected = $adapter->inspected();
         if (null !== $inspected) {
@@ -189,20 +225,6 @@ final class SecurityImageCommand extends AbstractCommand
             $this->line('  Package inventories checked: ' . implode(', ', $inspected['inventories']));
         }
         $this->line('');
-        $this->line(rtrim(SecurityReport::summary($reports, $result['decision'], $policy, [TrivyImageAdapter::ID => $options['trivy-version']], $notes, $options['revision'], $dirty, $result['sha256'])));
-        $written = (! isset($options['json']) || DocumentFile::write($options['json'], $result['evidence']))
-            && (! isset($options['sarif']) || DocumentFile::write($options['sarif'], SecurityReport::sarif($reports, [], $options['revision'], $image->sha256, $dirty, $result['sha256'])));
-        if (! $written) {
-            $this->error('A report file could not be written; the result above is not recorded.');
-
-            return 2;
-        }
-
-        return match (SecurityReport::outcome($result['decision'])) {
-            'passed' => 0,
-            'failed' => 1,
-            default => 2,
-        };
     }
 
     /**
@@ -211,39 +233,13 @@ final class SecurityImageCommand extends AbstractCommand
      */
     private function options(array $arguments): ?array
     {
-        $options = [];
-        foreach ($arguments as $argument) {
-            if (1 !== preg_match('/\A--([a-z0-9-]+)=(.*)\z/s', $argument, $match)) {
-                return null;
-            }
-            [, $key, $value] = $match;
-            $pattern = self::REQUIRED[$key] ?? self::OPTIONAL[$key] ?? null;
-            if (null === $pattern || isset($options[$key]) || 1 !== preg_match($pattern, $value)) {
-                return null;
-            }
-            $options[$key] = $value;
-        }
+        $options = $this->parse($arguments, self::REQUIRED, self::OPTIONAL);
 
-        return [] === array_diff_key(self::REQUIRED, $options) && (isset($options['image']) xor isset($options['archive'])) ? $options : null;
+        return null !== $options && (isset($options['image']) xor isset($options['archive'])) ? $options : null;
     }
 
-    /**
-     * @param array<string, string> $options
-     * @return string|null Fixed reason a report file cannot be written; null when both can
-     */
-    private function unwritable(array $options): ?string
-    {
-        foreach (['json', 'sarif'] as $name) {
-            $path = $options[$name] ?? null;
-            if (null !== $path && ! DocumentFile::writable($path)) {
-                return \sprintf('--%s must name a file in an existing directory, not a directory or a symbolic link.', $name);
-            }
-        }
-
-        return isset($options['json'], $options['sarif']) && $options['json'] === $options['sarif'] ? '--json and --sarif must name different files.' : null;
-    }
-
-    private function help(): void
+    #[Override]
+    public function help(): void
     {
         $this->line(<<<'TEXT'
             Usage: kcode [--no-docker] security:image (--image=<repository>@sha256:<digest> | --archive=<file>)

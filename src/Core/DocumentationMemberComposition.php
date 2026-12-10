@@ -60,31 +60,57 @@ final class DocumentationMemberComposition
         }
 
         $active[$key] = true;
-        $relationships = $node['resolvedRelationships'];
-        if ([] !== $relationships['traitUses'] || [] !== $relationships['implements'] || ('interface' === $node['kind'] && [] !== $relationships['extends'])) {
+        if ($this->hasTraitOrInterfaceMembers($node)) {
             $issues[] = 'trait-or-interface-members-unresolved: ' . $node['name'];
 
             return $own;
         }
 
         $selected = [];
-        foreach ($relationships['extends'] as $target) {
+        foreach ($node['resolvedRelationships']['extends'] as $target) {
             $matches = $index[strtolower($target)] ?? [];
             if (1 !== \count($matches) || 'class' !== $matches[0]['kind']) {
                 $issues[] = 'parent-unresolved: ' . $target;
 
                 continue;
             }
-            foreach ($this->select($matches[0], $index, $active, $issues) as $memberKey => $entry) {
-                if ('private' === $entry['visibility']) {
-                    continue;
-                }
-                $entry['origin'] = 'inherited';
-                $selected[$memberKey] = $entry;
-            }
+            $selected = array_replace($selected, $this->inherited($this->select($matches[0], $index, $active, $issues)));
         }
 
         return array_replace($selected, $own);
+    }
+
+    /**
+     * Whether the node may take members from a trait or an interface, which this selection does not
+     * resolve: it uses a trait, implements an interface or is an interface that extends another.
+     *
+     * @param Node $node
+     */
+    private function hasTraitOrInterfaceMembers(array $node): bool
+    {
+        $relationships = $node['resolvedRelationships'];
+
+        return [] !== $relationships['traitUses'] || [] !== $relationships['implements'] || ('interface' === $node['kind'] && [] !== $relationships['extends']);
+    }
+
+    /**
+     * The members of a parent class that its children inherit: all but the private ones.
+     *
+     * @param array<string, Entry> $members
+     * @return array<string, Entry>
+     */
+    private function inherited(array $members): array
+    {
+        $inherited = [];
+        foreach ($members as $memberKey => $entry) {
+            if ('private' === $entry['visibility']) {
+                continue;
+            }
+            $entry['origin'] = 'inherited';
+            $inherited[$memberKey] = $entry;
+        }
+
+        return $inherited;
     }
 
     /**

@@ -27,6 +27,12 @@ final class RectorCommand extends AbstractCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode rector [--fix] [--json] [Rector options...]';
+    }
+
+    #[Override]
     public function requiresToolchain(): bool
     {
         return true;

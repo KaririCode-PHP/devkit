@@ -166,9 +166,9 @@ final class FlowState
     public function equals(self $other): bool
     {
         return $this->escaped === $other->escaped
-            && self::sorted($this->levels) === self::sorted($other->levels)
-            && self::sorted($this->pending) === self::sorted($other->pending)
-            && self::sorted(array_map(self::sorted(...), $this->bound)) === self::sorted(array_map(self::sorted(...), $other->bound))
+            && $this->sorted($this->levels) === $this->sorted($other->levels)
+            && $this->sorted($this->pending) === $this->sorted($other->pending)
+            && $this->sorted(array_map($this->sorted(...), $this->bound)) === $this->sorted(array_map($this->sorted(...), $other->bound))
             && $this->aliases->equivalent($other->aliases);
     }
 
@@ -224,7 +224,7 @@ final class FlowState
      *
      * @return array<string, T>
      */
-    private static function sorted(array $values): array
+    private function sorted(array $values): array
     {
         ksort($values);
 

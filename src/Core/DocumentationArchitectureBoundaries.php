@@ -60,12 +60,6 @@ final class DocumentationArchitectureBoundaries
 
     private function valid(string $prefix): bool
     {
-        foreach (explode('\\', $prefix) as $segment) {
-            if (1 !== preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $segment)) {
-                return false;
-            }
-        }
-
-        return true;
+        return array_all(explode('\\', $prefix), fn ($segment): bool => 1 === preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $segment));
     }
 }

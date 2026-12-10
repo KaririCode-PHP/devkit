@@ -2,7 +2,7 @@
 
 **Version:** 1.0
 **Status:** Normative
-**Date:** 2026-12-08
+**Date:** 2026-12-08 (revised 2026-12-10)
 
 ## 1. Purpose
 
@@ -10,7 +10,7 @@ This specification defines how KaririCode Devkit runs the executable of a securi
 
 ## 2. Scope
 
-Covers `BoundedExecutor`, `BoundedResult` and `ExecutionOutcome` in `src/Security/`. They exist since 1.4.0.
+Covers `BoundedExecutor`, `BoundedResult`, `ExecutionBudget` and `ExecutionOutcome` in `src/Security/`. They exist since 1.4.0, except `ExecutionBudget` (unreleased): in 1.4.0 `execute()` took the two budgets as two integers.
 
 The executor serves a trusted launcher and runtime that start a provider the owner trusts independently, on a Linux host. It is not safe for arbitrary executable input. [SPEC-007](SPEC-007-provider-admission.md) admits the executable before this executor starts it, and [SPEC-014](SPEC-014-security-orchestration.md) turns the result into a provider report. The earlier commands, such as `kcode test` and `kcode security`, do not use it: they run tools through `ProcessExecutor` ([SPEC-003](SPEC-003-tool-runner.md)).
 
@@ -19,10 +19,10 @@ The executor serves a trusted launcher and runtime that start a provider the own
 ```php
 public function __construct(private ?Closure $cancel = null)
 
-public function execute(array $command, string $directory, array $environment, int $timeoutMs, int $outputBytes): BoundedResult
+public function execute(array $command, string $directory, array $environment, ExecutionBudget $budget): BoundedResult
 ```
 
-`$command` is a non-empty list: the absolute path of the executable, then its arguments. `$environment` maps variable names to values. `BoundedResult` has four public properties: `outcome` (an `ExecutionOutcome`), `exitCode` (`?int`), `stdout` and `stderr`.
+`$command` is a non-empty list: the absolute path of the executable, then its arguments. `$environment` maps variable names to values. `ExecutionBudget` has two public properties: `timeoutMs`, the time limit, and `outputBytes`, the bytes that `stdout` and `stderr` may hold together. `BoundedResult` has four public properties: `outcome` (an `ExecutionOutcome`), `exitCode` (`?int`), `stdout` and `stderr`.
 
 ## 4. Requirements
 

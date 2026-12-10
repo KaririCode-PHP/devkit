@@ -21,7 +21,8 @@ use Throwable;
  * Zero-dependency CLI application router.
  *
  * Parses `argv`, resolves command by name, and dispatches execution.
- * Handles `--help`, `--version`, and unknown-command fallback.
+ * Handles `--help`, `--version`, and unknown-command fallback. After a
+ * command name, `--help` prints that command's help and runs nothing.
  *
  * @since 1.0.0
  */
@@ -77,6 +78,12 @@ final class Application
         }
 
         try {
+            if ($this->asksForHelp($command, $argv)) {
+                $command->help();
+
+                return 0;
+            }
+
             $preparationExitCode = $this->prepare($command, $argv);
 
             if (0 !== $preparationExitCode) {
@@ -126,6 +133,21 @@ final class Application
     private function progressOnStderr(string $message): void
     {
         fwrite(STDERR, "⚙ {$message}" . PHP_EOL);
+    }
+
+    /**
+     * Whether the arguments of a command ask for its help: `--help` or `-h` before a `--`, or only first for a
+     * command that forwards its arguments to another program.
+     *
+     * @param list<string> $argv The arguments after the command name
+     */
+    private function asksForHelp(AbstractCommand $command, array $argv): bool
+    {
+        $end = array_search('--', $argv, true);
+        $options = false === $end ? $argv : \array_slice($argv, 0, $end);
+        $asking = $command->forwardsArguments() ? \array_slice($options, 0, 1) : $options;
+
+        return [] !== array_intersect($asking, ['--help', '-h']);
     }
 
     /** @param list<string> $argv */

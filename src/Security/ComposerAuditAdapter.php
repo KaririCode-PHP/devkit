@@ -61,6 +61,12 @@ final readonly class ComposerAuditAdapter implements ScanProvider
                 : 'A composer.json of at most 1 MiB and a composer.lock are required in the project root.';
         }
 
+        return $this->manifestRefusal($manifest);
+    }
+
+    /** Why the manifest could change what the audit reports, or null when it cannot. */
+    private function manifestRefusal(string $manifest): ?string
+    {
         try {
             $project = json_decode($manifest, false, 64, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
@@ -73,7 +79,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
         if (! $config instanceof stdClass || property_exists($config, 'audit') || property_exists($config, 'policy')) {
             return 'The audited composer.json sets config.audit or config.policy; custom audit policies are not supported.';
         }
-        if (self::disablesPackagist($project->repositories ?? null)) {
+        if ($this->disablesPackagist($project->repositories ?? null)) {
             return 'The audited composer.json disables packagist.org; advisory coverage cannot be established.';
         }
 
@@ -103,48 +109,95 @@ final readonly class ComposerAuditAdapter implements ScanProvider
         if ('' !== trim($result->stderr)) {
             throw new InvalidArgumentException('Composer audit did not produce an admissible result.');
         }
-        $data = json_decode($result->stdout, false, 32, JSON_THROW_ON_ERROR);
-        if (! $data instanceof stdClass || ! property_exists($data, 'advisories') || ! property_exists($data, 'abandoned')) {
+        $report = $this->report($result->stdout);
+        $advisories = $this->map($report->advisories);
+        $findings = $this->advisories($advisories);
+        $abandoned = $this->map($report->abandoned);
+        $findings = [...$findings, ...$this->abandoned($abandoned)];
+        if ($result->exitCode !== $this->expectedExit(\count($advisories), \count($abandoned))) {
+            throw new InvalidArgumentException('Composer audit exit status contradicts its report.');
+        }
+
+        return FindingSet::normalize($findings);
+    }
+
+    /** The decoded report, once it holds its advisories and abandoned packages, and nothing that hides one. */
+    private function report(string $stdout): stdClass
+    {
+        $report = json_decode($stdout, false, 32, JSON_THROW_ON_ERROR);
+        if (! $report instanceof stdClass || ! property_exists($report, 'advisories') || ! property_exists($report, 'abandoned')) {
             throw new InvalidArgumentException('Composer audit report is incomplete.');
         }
-        foreach (get_object_vars($data) as $key => $value) {
-            if (! \in_array($key, ['advisories', 'abandoned'], true) && (! \in_array($key, ['ignored-advisories', 'unreachable-repositories', 'filter', 'cooldown'], true) || ! self::emptyMap($value))) {
+        foreach (get_object_vars($report) as $key => $value) {
+            if (! \in_array($key, ['advisories', 'abandoned'], true) && (! \in_array($key, ['ignored-advisories', 'unreachable-repositories', 'filter', 'cooldown'], true) || ! $this->emptyMap($value))) {
                 throw new InvalidArgumentException('Unsupported or incomplete Composer audit report.');
             }
         }
+
+        return $report;
+    }
+
+    /**
+     * @param array<string, mixed> $advisories The advisory list of each package
+     * @return list<SecurityFinding>
+     */
+    private function advisories(array $advisories): array
+    {
         $findings = [];
-        $advisories = self::map($data->advisories);
         foreach ($advisories as $package => $entries) {
             if (! \is_array($entries) || [] === $entries) {
                 throw new InvalidArgumentException('Invalid Composer advisory list.');
             }
             foreach ($entries as $advisory) {
-                if (! $advisory instanceof stdClass || ($advisory->packageName ?? null) !== $package || ! \is_string($advisory->advisoryId ?? null)) {
-                    throw new InvalidArgumentException('Invalid Composer advisory identity.');
-                }
-                $severity = $advisory->severity ?? 'unknown';
-                if (! \is_string($severity) || ! \in_array($severity, ['low', 'medium', 'high', 'critical', 'unknown'], true)) {
-                    $severity = 'unknown';
-                }
-                $cve = $advisory->cve ?? null;
-                if (null !== $cve && (! \is_string($cve) || 1 !== preg_match('/\ACVE-[0-9]{4}-[0-9]{4,16}\z/', $cve))) {
-                    throw new InvalidArgumentException('Invalid Composer advisory CVE.');
-                }
-                $findings[] = $this->finding($package, $advisory->advisoryId, $severity, $cve);
+                $findings[] = $this->advisory($package, $advisory);
             }
         }
-        $abandoned = self::map($data->abandoned);
+
+        return $findings;
+    }
+
+    private function advisory(string $package, mixed $advisory): SecurityFinding
+    {
+        if (! $advisory instanceof stdClass || ($advisory->packageName ?? null) !== $package || ! \is_string($advisory->advisoryId ?? null)) {
+            throw new InvalidArgumentException('Invalid Composer advisory identity.');
+        }
+        $severity = $this->severity($advisory->severity ?? 'unknown');
+        $cve = $this->cve($advisory->cve ?? null);
+
+        return $this->finding($package, $advisory->advisoryId, $severity, $cve);
+    }
+
+    /** Composer grades an advisory from low to critical; any other grade is unknown. */
+    private function severity(mixed $declared): string
+    {
+        return \is_string($declared) && \in_array($declared, ['low', 'medium', 'high', 'critical', 'unknown'], true) ? $declared : 'unknown';
+    }
+
+    /** The CVE an advisory names, if any; anything but a CVE identifier is refused. */
+    private function cve(mixed $declared): ?string
+    {
+        if (null !== $declared && (! \is_string($declared) || 1 !== preg_match('/\ACVE-[0-9]{4}-[0-9]{4,16}\z/', $declared))) {
+            throw new InvalidArgumentException('Invalid Composer advisory CVE.');
+        }
+
+        return $declared;
+    }
+
+    /**
+     * @param array<string, mixed> $abandoned The replacement Composer names for each abandoned package, if any
+     * @return list<SecurityFinding>
+     */
+    private function abandoned(array $abandoned): array
+    {
+        $findings = [];
         foreach ($abandoned as $package => $replacement) {
             if (null !== $replacement && ! \is_string($replacement)) {
                 throw new InvalidArgumentException('Invalid abandoned package report.');
             }
             $findings[] = $this->finding($package, 'composer-abandoned', 'unknown', null);
         }
-        if ($result->exitCode !== $this->expectedExit(\count($advisories), \count($abandoned))) {
-            throw new InvalidArgumentException('Composer audit exit status contradicts its report.');
-        }
 
-        return FindingSet::normalize($findings);
+        return $findings;
     }
 
     /**
@@ -164,7 +217,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     }
 
     /** Composer accepts `"packagist.org": false` as a map entry or as a one-key list entry; `packagist` is the legacy name. */
-    private static function disablesPackagist(mixed $repositories): bool
+    private function disablesPackagist(mixed $repositories): bool
     {
         if (! $repositories instanceof stdClass && ! \is_array($repositories)) {
             return false;
@@ -181,15 +234,15 @@ final readonly class ComposerAuditAdapter implements ScanProvider
         return false;
     }
 
-    private static function emptyMap(mixed $value): bool
+    private function emptyMap(mixed $value): bool
     {
         return [] === $value || ($value instanceof stdClass && [] === get_object_vars($value));
     }
 
     /** @return array<string, mixed> */
-    private static function map(mixed $value): array
+    private function map(mixed $value): array
     {
-        if (self::emptyMap($value)) {
+        if ($this->emptyMap($value)) {
             return [];
         }
         if (! $value instanceof stdClass) {

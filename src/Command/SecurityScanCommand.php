@@ -6,13 +6,15 @@ namespace KaririCode\Devkit\Command;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
-use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
 use KaririCode\Devkit\Security\ConfigurationScope;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\ExecutionPlan;
 use KaririCode\Devkit\Security\GitleaksAdapter;
 use KaririCode\Devkit\Security\PsalmTaintAdapter;
+use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanProvider;
+use KaririCode\Devkit\Security\ScanResult;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
@@ -30,7 +32,7 @@ use Throwable;
  * One run of the configured security providers, with a readable summary, canonical evidence JSON and SARIF.
  * Everything printed is fixed text or a normalized report field: never what a tool or an exception wrote.
  */
-final class SecurityScanCommand extends AbstractCommand
+final class SecurityScanCommand extends AbstractSecurityScanCommand
 {
     private const string FILE = '~\A[^\x00]{1,4095}\z~';
     private const string DIGEST = '/\A[0-9a-f]{64}\z/';
@@ -82,50 +84,30 @@ final class SecurityScanCommand extends AbstractCommand
     #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if ($this->hasFlag($arguments, '--help', '-h')) {
-            $this->help();
-
-            return 0;
-        }
-        $options = $this->options($arguments);
+        $options = $this->parse($arguments, self::REQUIRED, self::OPTIONAL);
         if (null === $options) {
             $this->error('Invalid arguments; see kcode security:scan --help.');
 
             return 2;
         }
-
-        try {
-            $context = $devkit->context();
-            $refusal = $devkit->executor()->isContainerized() ? 'security:scan runs on the trusted host only; pass --no-docker.' : $this->unwritable($options);
-        } catch (DevkitException) {
-            $this->error('No Composer project found: run inside a directory tree that has a valid composer.json.');
-
-            return 2;
-        }
+        $refusal = $this->refusal($devkit, $options);
         if (null !== $refusal) {
             $this->error($refusal);
 
             return 2;
         }
-
-        try {
-            $configuration = TrustedPolicyLoader::configuration($this->document($options['config']), $options['config-sha256']);
-            $policy = TrustedPolicyLoader::policy($this->document($options['policy']), $options['policy-sha256']);
-        } catch (InvalidArgumentException) {
-            $this->error('The configuration or the policy was not admitted: each file must exist, hold at most 64 KiB, match its SHA-256 and follow its schema.');
+        $documents = $this->admit($options);
+        if (\is_string($documents)) {
+            $this->error($documents);
 
             return 2;
         }
-        $selected = $this->selection($configuration, $options['only'] ?? null);
-        if (\is_string($selected)) {
-            $this->error($selected);
-
-            return 2;
-        }
+        // refusal() has read the project context, which Devkit keeps: reading it again cannot fail.
+        $context = $devkit->context();
         $workspace = sys_get_temp_dir() . '/kcode-scan-' . bin2hex(random_bytes(8));
 
         try {
-            return $this->scan($options, $configuration, $policy, $selected, $context->projectRoot, new SourceScope($context->projectRoot, $context->relativeSourceDirs()), $workspace);
+            return $this->scan($options, $documents, new SourceScope($context->projectRoot, $context->relativeSourceDirs()), $workspace);
         } catch (Throwable) {
             $this->error('The scan could not be run; verify the project root, the temporary directory and the supplied values.');
 
@@ -136,145 +118,155 @@ final class SecurityScanCommand extends AbstractCommand
     }
 
     /**
+     * The owner configuration and policy, once both are admitted and the providers they select can run;
+     * otherwise the fixed reason they cannot.
+     *
      * @param array<string, string> $options
-     * @param list<string> $selected
+     * @return array{SecurityConfiguration, SecurityPolicy}|string
      */
-    private function scan(array $options, SecurityConfiguration $configuration, SecurityPolicy $policy, array $selected, string $root, SourceScope $scope, string $workspace): int
+    private function admit(array $options): array|string
     {
-        $adapters = [];
-        $artifacts = [];
-        $notes = [];
-        foreach ($configuration->providers as $id => $pin) {
-            $required = \in_array($id, $configuration->required, true);
-            if (! \in_array($id, $selected, true)) {
-                $notes[$id] = $required ? 'required provider left out by --only; the result is incomplete.' : 'optional provider left out by --only.';
+        try {
+            $configuration = TrustedPolicyLoader::configuration($this->document($options['config']), $options['config-sha256']);
+            $policy = TrustedPolicyLoader::policy($this->document($options['policy']), $options['policy-sha256']);
+        } catch (InvalidArgumentException) {
+            return 'The configuration or the policy was not admitted: each file must exist, hold at most 64 KiB, match its SHA-256 and follow its schema.';
+        }
 
-                continue;
-            }
-            // An optional tool that is not installed is left out; one that is installed has to complete like any other.
-            if (! $required && ! isset($options['only']) && ! file_exists($pin['path']) && ! is_link($pin['path'])) {
-                $notes[$id] = 'optional provider not run: its configured executable is not installed.';
+        return $this->selection($configuration, $options['only'] ?? null) ?? [$configuration, $policy];
+    }
 
-                continue;
-            }
-
-            try {
-                $adapters[$id] = $this->adapter($id, $pin['version'], $pin['sha256'], $root, $scope, $workspace);
-            } catch (InvalidArgumentException) {
-                $this->error(\sprintf('The configuration pins a version of %s this command does not support: %s is required.', $id, self::PROVIDERS[$id]));
-
-                return 2;
-            }
-            if ($adapters[$id] instanceof ComposerAuditAdapter) {
-                $artifacts[$id] = $adapters[$id]->lock();
-            }
+    /**
+     * Run the providers the owner configuration selects over the source scope, from the private workspace, and
+     * report the run.
+     *
+     * @param array<string, string> $options
+     * @param array{SecurityConfiguration, SecurityPolicy} $documents The owner configuration and policy
+     */
+    private function scan(array $options, array $documents, SourceScope $scope, string $workspace): int
+    {
+        [$configuration, $policy] = $documents;
+        $notes = $this->omitted($configuration, $options['only'] ?? null);
+        $adapters = $this->adapters($configuration, $notes, $scope, $workspace);
+        if (null === $adapters) {
+            return 2;
         }
         $this->prepare($workspace);
+        $source = new ScannedSource($options['revision'], $options['source-sha256'], 'dirty' === $options['state']);
         $result = new SecurityOrchestrator()->run(
             $configuration,
             $policy,
-            $root,
-            $options['revision'],
-            $options['source-sha256'],
-            'dirty' === $options['state'],
-            array_values($adapters),
-            // Explicit child environment: this PHP for the launchers, system tools after it, private home directories.
-            [
-                'PATH' => $workspace . '/bin:/usr/bin:/bin', 'HOME' => $workspace . '/home',
-                'COMPOSER_HOME' => $workspace . '/composer', 'COMPOSER_ROOT_VERSION' => '1.0.0',
-            ],
+            $source,
+            new ExecutionPlan(
+                $scope->root,
+                array_values($adapters),
+                // Explicit child environment: this PHP for the launchers, system tools after it, private home directories.
+                [
+                    'PATH' => $workspace . '/bin:/usr/bin:/bin', 'HOME' => $workspace . '/home',
+                    'COMPOSER_HOME' => $workspace . '/composer', 'COMPOSER_ROOT_VERSION' => '1.0.0',
+                ],
+            ),
         );
-        $reports = SecurityEvidence::reports($result['evidence']);
-        foreach ($reports as $report) {
+        $scan = new ScanResult(SecurityEvidence::reports($result['evidence']), $result['decision'], $source, $result['sha256']);
+        foreach ($scan->reports as $report) {
             if (ScanStatus::Complete !== $report->status) {
                 $adapter = $adapters[$report->provider] ?? null;
                 $notes[$report->provider] = $adapter?->refusal() ?? self::INCOMPLETE[$report->status->value] ?? 'the scan did not complete.';
             }
         }
         $versions = array_map(static fn (array $pin): string => $pin['version'], $configuration->providers);
-        $this->line(rtrim(SecurityReport::summary($reports, $result['decision'], $policy, $versions, $notes, $options['revision'], 'dirty' === $options['state'], $result['sha256'])));
-        $written = (! isset($options['json']) || DocumentFile::write($options['json'], $result['evidence']))
-            && (! isset($options['sarif']) || DocumentFile::write($options['sarif'], SecurityReport::sarif($reports, $artifacts, $options['revision'], $options['source-sha256'], 'dirty' === $options['state'], $result['sha256'])));
-        if (! $written) {
-            $this->error('A report file could not be written; the result above is not recorded.');
+        $this->line(rtrim(SecurityReport::summary($scan, $policy, $versions, $notes)));
 
-            return 2;
-        }
-
-        return match (SecurityReport::outcome($result['decision'])) {
-            'passed' => 0,
-            'failed' => 1,
-            default => 2,
-        };
+        return $this->record($options, $result['evidence'], $scan, $this->artifacts($adapters));
     }
 
-    private function adapter(string $id, string $version, string $sha256, string $root, SourceScope $scope, string $workspace): ScanProvider
+    /**
+     * Why each configured provider is left out of the run, by provider id: --only leaves it out, or it is
+     * optional and its executable is not installed.
+     *
+     * @return array<string, string>
+     */
+    private function omitted(SecurityConfiguration $configuration, ?string $only): array
+    {
+        $selected = null === $only ? array_keys($configuration->providers) : explode(',', $only);
+        $notes = [];
+        foreach ($configuration->providers as $id => $pin) {
+            $required = \in_array($id, $configuration->required, true);
+            if (! \in_array($id, $selected, true)) {
+                $notes[$id] = $required ? 'required provider left out by --only; the result is incomplete.' : 'optional provider left out by --only.';
+            } elseif (! $required && null === $only && ! file_exists($pin['path']) && ! is_link($pin['path'])) {
+                // An optional tool that is not installed is left out; one that is installed has to complete like any other.
+                $notes[$id] = 'optional provider not run: its configured executable is not installed.';
+            }
+        }
+
+        return $notes;
+    }
+
+    /**
+     * The adapter of each provider the run executes, by provider id, in the order of the configuration; null
+     * once the refusal of a provider version this command does not support is printed.
+     *
+     * @param array<string, string> $omitted Why each provider left out of the run is left out, by provider id
+     * @return array<string, ScanProvider>|null
+     */
+    private function adapters(SecurityConfiguration $configuration, array $omitted, SourceScope $scope, string $workspace): ?array
+    {
+        $adapters = [];
+        foreach (array_diff_key($configuration->providers, $omitted) as $id => $pin) {
+            try {
+                $adapters[$id] = $this->adapter($id, $pin, $scope, $workspace);
+            } catch (InvalidArgumentException) {
+                $this->error(\sprintf('The configuration pins a version of %s this command does not support: %s is required.', $id, self::PROVIDERS[$id]));
+
+                return null;
+            }
+        }
+
+        return $adapters;
+    }
+
+    /** @param array{version: string, path: string, sha256: string, timeout_ms: int, output_bytes: int} $pin */
+    private function adapter(string $id, array $pin, SourceScope $scope, string $workspace): ScanProvider
     {
         return match ($id) {
-            ComposerAuditAdapter::PROJECT => new ComposerAuditAdapter($version, $sha256, $root),
-            ComposerAuditAdapter::TOOLCHAIN => new ComposerAuditAdapter($version, $sha256, $root, true),
-            GitleaksAdapter::ID => new GitleaksAdapter($version, $sha256, $root, $workspace),
-            PsalmTaintAdapter::ID => new PsalmTaintAdapter($version, $sha256, $scope, $workspace),
-            SemgrepAdapter::ID => new SemgrepAdapter($version, $sha256, $scope, $workspace),
-            SemgrepAdapter::CONFIGURATION => new SemgrepAdapter($version, $sha256, new ConfigurationScope($root), $workspace),
+            ComposerAuditAdapter::PROJECT => new ComposerAuditAdapter($pin['version'], $pin['sha256'], $scope->root),
+            ComposerAuditAdapter::TOOLCHAIN => new ComposerAuditAdapter($pin['version'], $pin['sha256'], $scope->root, true),
+            GitleaksAdapter::ID => new GitleaksAdapter($pin['version'], $pin['sha256'], $scope->root, $workspace),
+            PsalmTaintAdapter::ID => new PsalmTaintAdapter($pin['version'], $pin['sha256'], $scope, $workspace),
+            SemgrepAdapter::ID => new SemgrepAdapter($pin['version'], $pin['sha256'], $scope, $workspace),
+            SemgrepAdapter::CONFIGURATION => new SemgrepAdapter($pin['version'], $pin['sha256'], new ConfigurationScope($scope->root), $workspace),
             default => throw new InvalidArgumentException('Unsupported provider.'),
         };
     }
 
     /**
-     * @param list<string> $arguments
-     * @return array<string, string>|null Every required option once and any optional one at most once, each in its format
+     * The lock file each Composer audit reads, by provider id: the SARIF names it as the artifact of its findings.
+     *
+     * @param array<string, ScanProvider> $adapters
+     * @return array<string, string>
      */
-    private function options(array $arguments): ?array
+    private function artifacts(array $adapters): array
     {
-        $options = [];
-        foreach ($arguments as $argument) {
-            if (1 !== preg_match('/\A--([a-z0-9-]+)=(.*)\z/s', $argument, $match)) {
-                return null;
+        $artifacts = [];
+        foreach ($adapters as $id => $adapter) {
+            if ($adapter instanceof ComposerAuditAdapter) {
+                $artifacts[$id] = $adapter->lock();
             }
-            [, $key, $value] = $match;
-            $pattern = self::REQUIRED[$key] ?? self::OPTIONAL[$key] ?? null;
-            if (null === $pattern || isset($options[$key]) || 1 !== preg_match($pattern, $value)) {
-                return null;
-            }
-            $options[$key] = $value;
         }
 
-        return [] === array_diff_key(self::REQUIRED, $options) ? $options : null;
+        return $artifacts;
     }
 
-    /** @return list<string>|string Provider ids to run, or the fixed reason the selection is refused */
-    private function selection(SecurityConfiguration $configuration, ?string $only): array|string
+    /** The fixed reason the providers the configuration and --only select cannot run; null when they can. */
+    private function selection(SecurityConfiguration $configuration, ?string $only): ?string
     {
         $configured = array_keys($configuration->providers);
         if ([] !== array_diff($configured, array_keys(self::PROVIDERS))) {
             return 'The configuration names a provider this command does not run. Supported: ' . implode(', ', array_keys(self::PROVIDERS)) . '.';
         }
-        if (null === $only) {
-            return $configured;
-        }
-        $selected = array_values(array_unique(explode(',', $only)));
-        if ([] !== array_diff($selected, $configured)) {
-            return '--only names a provider the configuration does not hold.';
-        }
 
-        return $selected;
-    }
-
-    /**
-     * @param array<string, string> $options
-     * @return string|null Fixed reason a report file cannot be written; null when both can
-     */
-    private function unwritable(array $options): ?string
-    {
-        foreach (['json', 'sarif'] as $name) {
-            $path = $options[$name] ?? null;
-            if (null !== $path && ! DocumentFile::writable($path)) {
-                return \sprintf('--%s must name a file in an existing directory, not a directory or a symbolic link.', $name);
-            }
-        }
-
-        return isset($options['json'], $options['sarif']) && $options['json'] === $options['sarif'] ? '--json and --sarif must name different files.' : null;
+        return null !== $only && [] !== array_diff(explode(',', $only), $configured) ? '--only names a provider the configuration does not hold.' : null;
     }
 
     /** Bytes of an owner document; the loader checks their digest and schema. */
@@ -296,7 +288,8 @@ final class SecurityScanCommand extends AbstractCommand
         }
     }
 
-    private function help(): void
+    #[Override]
+    public function help(): void
     {
         $this->line(<<<'TEXT'
             Usage: kcode [--no-docker] security:scan --config=<file> --config-sha256=<sha256> --policy=<file> --policy-sha256=<sha256>

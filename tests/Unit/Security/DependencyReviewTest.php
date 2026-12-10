@@ -7,7 +7,10 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 use InvalidArgumentException;
 use KaririCode\Devkit\Security\DependencyInventory;
 use KaririCode\Devkit\Security\DependencyReview;
+use KaririCode\Devkit\Security\EvidenceContext;
 use KaririCode\Devkit\Security\ProviderScanReport;
+use KaririCode\Devkit\Security\ReportOrigin;
+use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
@@ -29,17 +32,17 @@ final class DependencyReviewTest extends TestCase
     {
         $evidence = self::evidence([
             'composer-audit' => [
-                self::finding('composer-audit', 'vendor/uri', 'PKSA-aaaa-bbbb-cccc', 'high', 'CVE-2024-0001'),
-                self::finding('composer-audit', 'Vendor/Assert', 'composer-abandoned', 'unknown'),
+                $this->finding('composer-audit', 'vendor/uri', 'PKSA-aaaa-bbbb-cccc', 'high', 'CVE-2024-0001'),
+                $this->finding('composer-audit', 'Vendor/Assert', 'composer-abandoned', 'unknown'),
             ],
             'composer-audit-toolchain' => [
-                self::finding('composer-audit-toolchain', 'vendor/uri', 'PKSA-dddd-eeee-ffff', 'low'),
-                self::finding('composer-audit-toolchain', 'vendor/assert', 'composer-abandoned', 'unknown'),
-                self::finding('composer-audit-toolchain', 'vendor/tool', 'PKSA-gggg-hhhh-iiii', 'critical', 'CVE-2025-12345'),
+                $this->finding('composer-audit-toolchain', 'vendor/uri', 'PKSA-dddd-eeee-ffff', 'low'),
+                $this->finding('composer-audit-toolchain', 'vendor/assert', 'composer-abandoned', 'unknown'),
+                $this->finding('composer-audit-toolchain', 'vendor/tool', 'PKSA-gggg-hhhh-iiii', 'critical', 'CVE-2025-12345'),
             ],
         ]);
 
-        $review = DependencyReview::create(self::inventory(), self::SBOM, $evidence);
+        $review = DependencyReview::create($this->inventory(), self::SBOM, $evidence);
 
         $this->assertSame(0, $review->unmatched);
         $this->assertSame(
@@ -73,10 +76,10 @@ final class DependencyReviewTest extends TestCase
     {
         $evidence = self::evidence([
             'composer-audit' => [
-                self::finding('composer-audit', 'vendor/uri', 'PKSA-aaaa-bbbb-cccc', 'high', 'CVE-2024-0001'),
-                self::finding('composer-audit', 'vendor/assert', 'composer-abandoned', 'unknown'),
+                $this->finding('composer-audit', 'vendor/uri', 'PKSA-aaaa-bbbb-cccc', 'high', 'CVE-2024-0001'),
+                $this->finding('composer-audit', 'vendor/assert', 'composer-abandoned', 'unknown'),
             ],
-            'composer-audit-toolchain' => [self::finding('composer-audit-toolchain', 'vendor/assert', 'composer-abandoned', 'unknown')],
+            'composer-audit-toolchain' => [$this->finding('composer-audit-toolchain', 'vendor/assert', 'composer-abandoned', 'unknown')],
         ], dirty: true);
         $digest = hash('sha256', $evidence);
         $revision = self::REVISION;
@@ -108,13 +111,13 @@ final class DependencyReviewTest extends TestCase
 
             This review repeats declared metadata. It is not a statement of license compliance: 2 package(s) have no identified license.
 
-            TEXT, DependencyReview::create(self::inventory(), self::SBOM, $evidence)->summary());
+            TEXT, DependencyReview::create($this->inventory(), self::SBOM, $evidence)->summary());
     }
 
     #[Test]
     public function saysThatNoFindingIsKnownWithoutEvidence(): void
     {
-        $review = DependencyReview::create(self::inventory(), self::SBOM, null);
+        $review = DependencyReview::create($this->inventory(), self::SBOM, null);
 
         $this->assertNull($review->evidence);
         foreach ($review->scopes as $scope) {
@@ -132,11 +135,11 @@ final class DependencyReviewTest extends TestCase
     {
         // The toolchain audit failed; whatever its report holds is not a result.
         $evidence = self::evidence(
-            ['composer-audit-toolchain' => [self::finding('composer-audit-toolchain', 'vendor/tool', 'PKSA-gggg-hhhh-iiii', 'critical')]],
+            ['composer-audit-toolchain' => [$this->finding('composer-audit-toolchain', 'vendor/tool', 'PKSA-gggg-hhhh-iiii', 'critical')]],
             ['composer-audit-toolchain' => ScanStatus::Error],
         );
 
-        $review = DependencyReview::create(self::inventory(), self::SBOM, $evidence);
+        $review = DependencyReview::create($this->inventory(), self::SBOM, $evidence);
 
         $this->assertSame(0, $review->unmatched);
         $this->assertSame(['not_assessed', 'not_assessed', 'error'], array_column($review->scopes, 'audit'));
@@ -148,14 +151,14 @@ final class DependencyReviewTest extends TestCase
     #[Test]
     public function countsFindingsForPackagesTheInventoryDoesNotListInThatScope(): void
     {
-        $review = DependencyReview::create(self::inventory(), self::SBOM, self::evidence([
+        $review = DependencyReview::create($this->inventory(), self::SBOM, self::evidence([
             'composer-audit' => [
-                self::finding('composer-audit', 'vendor/unknown', 'PKSA-aaaa-bbbb-cccc', 'high'),
-                self::finding('composer-audit', 'vendor/unknown', 'PKSA-dddd-eeee-ffff', 'low'),
+                $this->finding('composer-audit', 'vendor/unknown', 'PKSA-aaaa-bbbb-cccc', 'high'),
+                $this->finding('composer-audit', 'vendor/unknown', 'PKSA-dddd-eeee-ffff', 'low'),
                 // In the inventory, but only as a tool: the project lock does not hold it.
-                self::finding('composer-audit', 'vendor/tool', 'PKSA-gggg-hhhh-iiii', 'low'),
+                $this->finding('composer-audit', 'vendor/tool', 'PKSA-gggg-hhhh-iiii', 'low'),
             ],
-            'composer-audit-toolchain' => [self::finding('composer-audit-toolchain', 'vendor/http', 'PKSA-gggg-hhhh-iiii', 'low')],
+            'composer-audit-toolchain' => [$this->finding('composer-audit-toolchain', 'vendor/http', 'PKSA-gggg-hhhh-iiii', 'low')],
         ]));
 
         $this->assertSame(3, $review->unmatched);
@@ -169,13 +172,13 @@ final class DependencyReviewTest extends TestCase
     #[Test]
     public function leavesTheFindingsOfOtherProvidersOut(): void
     {
-        $source = SecurityFinding::fromArray(array_replace(self::finding('semgrep', 'vendor/http', 'kcode.php.eval', 'high')->toArray(), [
+        $source = SecurityFinding::fromArray(array_replace($this->finding('semgrep', 'vendor/http', 'kcode.php.eval', 'high')->toArray(), [
             'category' => 'sast', 'subject_kind' => 'source', 'subject' => 'src/Http.php', 'line' => 7,
         ]));
 
-        $review = DependencyReview::create(self::inventory(), self::SBOM, self::evidence([
+        $review = DependencyReview::create($this->inventory(), self::SBOM, self::evidence([
             'composer-audit' => [],
-            'semgrep' => [$source, self::finding('semgrep', 'vendor/http', 'kcode.php.package', 'high')],
+            'semgrep' => [$source, $this->finding('semgrep', 'vendor/http', 'kcode.php.package', 'high')],
         ]));
 
         $this->assertSame(0, $review->unmatched);
@@ -186,9 +189,9 @@ final class DependencyReviewTest extends TestCase
     #[Test]
     public function exportsTheReviewAsOneDocument(): void
     {
-        $evidence = self::evidence(['composer-audit' => [self::finding('composer-audit', 'vendor/uri', 'PKSA-aaaa-bbbb-cccc', 'high', 'CVE-2024-0001')]]);
+        $evidence = self::evidence(['composer-audit' => [$this->finding('composer-audit', 'vendor/uri', 'PKSA-aaaa-bbbb-cccc', 'high', 'CVE-2024-0001')]]);
 
-        $document = DependencyReview::create(self::inventory(), self::SBOM, $evidence)->toArray();
+        $document = DependencyReview::create($this->inventory(), self::SBOM, $evidence)->toArray();
 
         $this->assertSame(['schema_version', 'subject', 'sbom_sha256', 'toolchain', 'evidence', 'scopes', 'packages', 'unresolved', 'unmatched_findings'], array_keys($document));
         $this->assertSame('1.0', $document['schema_version']);
@@ -222,7 +225,7 @@ final class DependencyReviewTest extends TestCase
             range(1, 130),
         );
 
-        $summary = DependencyReview::create(self::inventory($components), self::SBOM, null)->summary();
+        $summary = DependencyReview::create($this->inventory($components), self::SBOM, null)->summary();
 
         $this->assertStringContainsString("License not identified: 130 package(s)\n", $summary);
         $this->assertStringContainsString("vendor/p100 1.0.0: no license declared\n  ... and 30 more; the JSON report lists all of them.\n", $summary);
@@ -234,7 +237,7 @@ final class DependencyReviewTest extends TestCase
     #[Test]
     public function doesNotAddACaveatCountWhenEveryLicenseIsIdentified(): void
     {
-        $summary = DependencyReview::create(self::inventory([self::component('vendor/library', '1.0.0', ['runtime'], ['MIT'])], []), self::SBOM, null)->summary();
+        $summary = DependencyReview::create($this->inventory([self::component('vendor/library', '1.0.0', ['runtime'], ['MIT'])], []), self::SBOM, null)->summary();
 
         $this->assertStringEndsWith("\nThis review repeats declared metadata. It is not a statement of license compliance.\n", $summary);
         $this->assertStringNotContainsString('License not identified', $summary);
@@ -242,24 +245,77 @@ final class DependencyReviewTest extends TestCase
     }
 
     #[Test]
-    #[DataProvider('unreadableEvidence')]
-    public function refusesEvidenceItCannotRead(string $evidence): void
+    public function matchesEachAuditWithTheFirstPackageOfANameInTheInventoryOnce(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $evidence = self::evidence(['composer-audit' => [
+            $this->finding('composer-audit', 'vendor/uri', 'PKSA-aaaa-bbbb-cccc', 'high'),
+            $this->finding('composer-audit', 'Vendor/URI', 'PKSA-dddd-eeee-ffff', 'low', 'CVE-2024-0002'),
+        ]]);
+        $digest = hash('sha256', $evidence);
+        $revision = self::REVISION;
+        $sbom = self::SBOM;
 
-        DependencyReview::create(self::inventory(), self::SBOM, $evidence);
+        // Both scopes of the first package come from the project lock, which is audited once for that name.
+        $review = DependencyReview::create($this->inventory([
+            self::component('vendor/uri', '2.0.0', ['runtime', 'development'], ['MIT', 'MIT'], ['Custom'], ['zeta/x']),
+            self::component('vendor/uri', '1.4.2', ['runtime'], ['Apache-2.0'], [], ['alpha/y']),
+            self::component('vendor/http', '1.0.0', ['development'], ['Apache-2.0', 'MIT']),
+        ], []), self::SBOM, $evidence);
+
+        $this->assertSame(0, $review->unmatched);
+        $this->assertSame(
+            [[], [], ['PKSA-dddd-eeee-ffff', 'PKSA-aaaa-bbbb-cccc']],
+            array_map(static fn (array $package): array => array_column($package['findings'], 'rule'), $review->packages),
+        );
+        $this->assertSame(<<<TEXT
+            Dependency and license review of acme/shop 1.0.0
+            Inventory: 3 package(s), toolchain inventoried; SBOM SHA-256 {$sbom}.
+            Findings: evidence of revision {$revision} (clean), SHA-256 {$digest}.
+
+              SCOPE        PACKAGES SPDX LICENSE OTHER LICENSE NO LICENSE WITH FINDINGS  DEPENDENCY AUDIT
+              runtime             2            1             1          0             1  complete
+              development         2            1             1          0             1  complete
+              toolchain           0            0             0          0             -  not assessed
+
+            Declared SPDX licenses: Apache-2.0 2, MIT 2
+
+            License not identified: 1 package(s)
+              runtime+development      vendor/uri 2.0.0: declares "Custom", not an SPDX identifier
+
+            Packages with findings: 1
+              runtime+development      vendor/uri 2.0.0: PKSA-dddd-eeee-ffff (low, CVE-2024-0002); PKSA-aaaa-bbbb-cccc (high)
+
+            Unresolved requirements: 2
+              vendor/uri 2.0.0 requires zeta/x, which no locked package satisfies
+              vendor/uri 1.4.2 requires alpha/y, which no locked package satisfies
+
+            This review repeats declared metadata. It is not a statement of license compliance: 1 package(s) have no identified license.
+
+            TEXT, $review->summary());
     }
 
-    /** @return iterable<string, array{string}> */
+    #[Test]
+    #[DataProvider('unreadableEvidence')]
+    public function refusesEvidenceItCannotRead(string $evidence, string $message): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        DependencyReview::create($this->inventory(), self::SBOM, $evidence);
+    }
+
+    /** @return iterable<string, array{string, string}> */
     public static function unreadableEvidence(): iterable
     {
         $valid = json_decode(self::evidence(['composer-audit' => []]), true, 16, JSON_THROW_ON_ERROR);
         \assert(\is_array($valid));
 
-        yield 'not JSON' => ['{'];
-        yield 'no context' => [json_encode(array_diff_key($valid, ['context' => true]), JSON_THROW_ON_ERROR)];
-        yield 'no reports' => [json_encode(array_diff_key($valid, ['reports' => true]), JSON_THROW_ON_ERROR)];
-        yield 'an SBOM' => ['{"bomFormat":"CycloneDX","specVersion":"1.5","components":[]}'];
+        yield 'not JSON' => ['{', 'Invalid evidence context.'];
+        yield 'no context' => [json_encode(array_diff_key($valid, ['context' => true]), JSON_THROW_ON_ERROR), 'Invalid evidence context.'];
+        yield 'no reports' => [json_encode(array_diff_key($valid, ['reports' => true]), JSON_THROW_ON_ERROR), 'Invalid evidence reports.'];
+        // The context is read before the reports.
+        yield 'no context and no reports' => [json_encode(array_diff_key($valid, ['context' => true, 'reports' => true]), JSON_THROW_ON_ERROR), 'Invalid evidence context.'];
+        yield 'an SBOM' => ['{"bomFormat":"CycloneDX","specVersion":"1.5","components":[]}', 'Invalid evidence context.'];
     }
 
     /**
@@ -274,17 +330,17 @@ final class DependencyReviewTest extends TestCase
         );
         $configuration = SecurityConfiguration::fromJson(json_encode(['schema_version' => '1.0', 'required' => array_keys($findings), 'providers' => $entries], JSON_THROW_ON_ERROR));
         $policy = SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']);
-        $context = [self::REVISION, str_repeat('b', 64), $dirty, str_repeat('c', 32)];
-        $scope = SecurityEvidence::scope($configuration, $policy, ...$context);
+        $context = new EvidenceContext($configuration, $policy, new ScannedSource(self::REVISION, str_repeat('b', 64), $dirty), str_repeat('c', 32));
+        $scope = SecurityEvidence::scope($context);
         $reports = [];
         foreach ($findings as $id => $list) {
-            $reports[] = new ProviderScanReport($id, '1.0.0', str_repeat('a', 64), $scope, $statuses[$id] ?? ScanStatus::Complete, $list);
+            $reports[] = new ProviderScanReport(new ReportOrigin($id, '1.0.0', str_repeat('a', 64), $scope), $statuses[$id] ?? ScanStatus::Complete, $list);
         }
 
-        return SecurityEvidence::create($configuration, $policy, ...[...$context, $reports]);
+        return SecurityEvidence::create($context, $reports);
     }
 
-    private static function finding(string $provider, string $package, string $rule, string $severity, ?string $cve = null): SecurityFinding
+    private function finding(string $provider, string $package, string $rule, string $severity, ?string $cve = null): SecurityFinding
     {
         return SecurityFinding::fromArray([
             'schema_version' => '1.0', 'provider' => $provider, 'provider_version' => '1.0.0', 'provider_sha256' => str_repeat('a', 64),
@@ -298,7 +354,7 @@ final class DependencyReviewTest extends TestCase
      * @param list<array<string, mixed>>|null $components
      * @param list<string> $unresolved Unresolved requirements of the project itself
      */
-    private static function inventory(?array $components = null, array $unresolved = ['vendor/absent']): DependencyInventory
+    private function inventory(?array $components = null, array $unresolved = ['vendor/absent']): DependencyInventory
     {
         $components ??= [
             self::component('vendor/http', '2.1.0', ['runtime'], ['MIT'], [], ['vendor/missing']),

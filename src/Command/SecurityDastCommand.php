@@ -6,9 +6,12 @@ namespace KaririCode\Devkit\Command;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
-use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\ExecutionPlan;
 use KaririCode\Devkit\Security\LoopbackTarget;
+use KaririCode\Devkit\Security\ProviderScanReport;
+use KaririCode\Devkit\Security\ScannedSource;
+use KaririCode\Devkit\Security\ScanResult;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
@@ -18,6 +21,7 @@ use KaririCode\Devkit\Security\SecurityReport;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
 use KaririCode\Devkit\Security\Workspace;
 use KaririCode\Devkit\Security\ZapDastAdapter;
+use KaririCode\Devkit\Security\ZapRuntime;
 use Override;
 use RuntimeException;
 use Throwable;
@@ -28,7 +32,7 @@ use Throwable;
  * loopback interface only. Everything printed is fixed text, a value of the command line or a normalized
  * report field.
  */
-final class SecurityDastCommand extends AbstractCommand
+final class SecurityDastCommand extends AbstractSecurityScanCommand
 {
     private const string FILE = '~\A[^\x00-\x1f\x7f]{1,4095}\z~';
     private const string PATH = '~\A/[^\x00-\x1f\x7f]{1,4095}\z~';
@@ -84,61 +88,25 @@ final class SecurityDastCommand extends AbstractCommand
     #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if ($this->hasFlag($arguments, '--help', '-h')) {
-            $this->help();
-
-            return 0;
-        }
-        $options = $this->options($arguments);
+        $options = $this->parse($arguments, self::REQUIRED, self::OPTIONAL);
         if (null === $options) {
             $this->error('Invalid arguments; see kcode security:dast --help.');
 
             return 2;
         }
-
-        try {
-            $devkit->context();
-            $refusal = $devkit->executor()->isContainerized() ? 'security:dast runs on the trusted host only; pass --no-docker.' : $this->unwritable($options);
-        } catch (DevkitException) {
-            $refusal = 'No Composer project found: run inside a directory tree that has a valid composer.json.';
-        }
+        $refusal = $this->refusal($devkit, $options);
         if (null !== $refusal) {
             $this->error($refusal);
 
             return 2;
         }
-
-        try {
-            $policy = TrustedPolicyLoader::policy(DocumentFile::read($options['policy'], 65_536) ?? throw new InvalidArgumentException('Unreadable policy.'), $options['policy-sha256']);
-        } catch (InvalidArgumentException) {
-            $this->error('The policy was not admitted: the file must exist, hold at most 64 KiB, match its SHA-256 and follow its schema.');
+        $admitted = $this->admit($options);
+        if (\is_string($admitted)) {
+            $this->error($admitted);
 
             return 2;
         }
-        $target = LoopbackTarget::fromOrigin($options['target']);
-        if (null === $target) {
-            $this->error('The target is not valid: give the origin of an application that listens on the loopback interface of this host, as http://127.0.0.1:<port>, with a port from 1024 to 65535 and without a path. No other address can be scanned.');
-
-            return 2;
-        }
-
-        try {
-            $authorization = TrustedPolicyLoader::authorization(DocumentFile::read($options['authorization'], 65_536) ?? throw new InvalidArgumentException('Unreadable authorization.'), $options['authorization-sha256']);
-        } catch (InvalidArgumentException) {
-            $this->error('The authorization was not admitted: the file must exist, hold at most 64 KiB, match its SHA-256 and be the canonical JSON of its schema, such as {"authorized_targets":["http://127.0.0.1:8080"],"schema_version":"1.0"}.');
-
-            return 2;
-        }
-        if (! $authorization->allows($target)) {
-            $this->error('The target is not authorized: the authorization document does not list it. Nothing was scanned.');
-
-            return 2;
-        }
-        if (! ZapDastAdapter::supports($options['zap-version'])) {
-            $this->error('Unsupported ZAP version: a stable 2.x release, 2.17.1 or newer, is required.');
-
-            return 2;
-        }
+        [$policy, $target] = $admitted;
         $workspace = Workspace::create('kcode-dast-', ['home', 'tmp', 'work', 'zap']);
         if (null === $workspace) {
             $this->error('The scan could not be started; verify the temporary directory.');
@@ -147,19 +115,7 @@ final class SecurityDastCommand extends AbstractCommand
         }
 
         try {
-            $port = ZapDastAdapter::proxyPort($target) ?? throw new RuntimeException('No free loopback port.');
-            $adapter = new ZapDastAdapter($options['zap-version'], $options['zap-sha256'], $target, $options['zap'], $workspace, $port, $options['java-home'] ?? null);
-            $refusal = $adapter->refusal();
-            if (null !== $refusal) {
-                $this->error($refusal);
-
-                return 2;
-            }
-            if (false === @file_put_contents($workspace . '/plan.yaml', $adapter->plan())) {
-                throw new RuntimeException('The plan cannot be written.');
-            }
-
-            return $this->scan($options, $policy, $target, $adapter, $workspace);
+            return $this->scan($options, $policy, $target, $workspace);
         } catch (Throwable) {
             $this->error('The scan could not be started; verify the supplied values, the temporary directory and that a loopback port is free.');
 
@@ -169,30 +125,111 @@ final class SecurityDastCommand extends AbstractCommand
         }
     }
 
-    /** @param array<string, string> $options */
-    private function scan(array $options, SecurityPolicy $policy, LoopbackTarget $target, ZapDastAdapter $adapter, string $workspace): int
+    /**
+     * The policy and the target, once the policy, the target, its authorization and the ZAP version are
+     * admitted; otherwise the fixed reason one of them is not.
+     *
+     * @param array<string, string> $options
+     * @return array{SecurityPolicy, LoopbackTarget}|string
+     */
+    private function admit(array $options): array|string
     {
+        try {
+            $policy = TrustedPolicyLoader::policy(DocumentFile::read($options['policy'], 65_536) ?? throw new InvalidArgumentException('Unreadable policy.'), $options['policy-sha256']);
+        } catch (InvalidArgumentException) {
+            return 'The policy was not admitted: the file must exist, hold at most 64 KiB, match its SHA-256 and follow its schema.';
+        }
+        $target = LoopbackTarget::fromOrigin($options['target']);
+        if (! $target instanceof LoopbackTarget) {
+            return 'The target is not valid: give the origin of an application that listens on the loopback interface of this host, as http://127.0.0.1:<port>, with a port from 1024 to 65535 and without a path. No other address can be scanned.';
+        }
+
+        try {
+            $authorization = TrustedPolicyLoader::authorization(DocumentFile::read($options['authorization'], 65_536) ?? throw new InvalidArgumentException('Unreadable authorization.'), $options['authorization-sha256']);
+        } catch (InvalidArgumentException) {
+            return 'The authorization was not admitted: the file must exist, hold at most 64 KiB, match its SHA-256 and be the canonical JSON of its schema, such as {"authorized_targets":["http://127.0.0.1:8080"],"schema_version":"1.0"}.';
+        }
+        if (! $authorization->allows($target)) {
+            return 'The target is not authorized: the authorization document does not list it. Nothing was scanned.';
+        }
+
+        return ZapDastAdapter::supports($options['zap-version']) ? [$policy, $target] : 'Unsupported ZAP version: a stable 2.x release, 2.17.1 or newer, is required.';
+    }
+
+    /**
+     * Start ZAP against the target from the private workspace, and report the scan.
+     *
+     * @param array<string, string> $options
+     */
+    private function scan(array $options, SecurityPolicy $policy, LoopbackTarget $target, string $workspace): int
+    {
+        $adapter = $this->adapter($options, $target, $workspace);
+        $refusal = $adapter->refusal();
+        if (null !== $refusal) {
+            $this->error($refusal);
+
+            return 2;
+        }
+        if (false === @file_put_contents($workspace . '/plan.yaml', $adapter->plan())) {
+            throw new RuntimeException('The plan cannot be written.');
+        }
         $seconds = (int) ($options['max-seconds'] ?? self::MAX_SECONDS);
-        $configuration = SecurityConfiguration::fromJson(json_encode([
+        // The evidence is bound to the target: the SHA-256 of its origin.
+        $source = new ScannedSource($options['revision'], $target->sha256, 'dirty' === $options['state']);
+        $result = new SecurityOrchestrator()->run(
+            $this->configuration($options, $seconds),
+            $policy,
+            $source,
+            // ZAP is started in an empty private directory, and moves to its own installation.
+            new ExecutionPlan($workspace . '/work', [$adapter], $adapter->environment()),
+        );
+        $scan = new ScanResult(SecurityEvidence::reports($result['evidence']), $result['decision'], $source, $result['sha256']);
+        $notes = $this->notes($scan->reports, $adapter, $seconds);
+        $this->line('Active scan of ' . $target->origin);
+        $this->line('  Target SHA-256: ' . $target->sha256);
+        $this->line('  Authorization SHA-256: ' . $options['authorization-sha256']);
+        $this->line('');
+        $this->line(rtrim(SecurityReport::summary($scan, $policy, [ZapDastAdapter::ID => $options['zap-version']], $notes)));
+
+        return $this->record($options, $result['evidence'], $scan);
+    }
+
+    /**
+     * The ZAP adapter for the target, with its proxy on a free loopback port.
+     *
+     * @param array<string, string> $options
+     */
+    private function adapter(array $options, LoopbackTarget $target, string $workspace): ZapDastAdapter
+    {
+        $port = ZapDastAdapter::proxyPort($target) ?? throw new RuntimeException('No free loopback port.');
+
+        return new ZapDastAdapter($options['zap-version'], $options['zap-sha256'], $target, new ZapRuntime($options['zap'], $workspace, $port, $options['java-home'] ?? null));
+    }
+
+    /**
+     * The configuration of the one provider this command runs: the ZAP launcher the options pin, within the
+     * time limit of the scan.
+     *
+     * @param array<string, string> $options
+     */
+    private function configuration(array $options, int $seconds): SecurityConfiguration
+    {
+        return SecurityConfiguration::fromJson(json_encode([
             'schema_version' => '1.0', 'required' => [ZapDastAdapter::ID], 'providers' => [[
                 'id' => ZapDastAdapter::ID, 'version' => $options['zap-version'], 'path' => $options['zap'],
                 'sha256' => $options['zap-sha256'], 'timeout_ms' => $seconds * 1000, 'output_bytes' => self::OUTPUT_BYTES,
             ]],
         ], JSON_THROW_ON_ERROR));
-        $dirty = 'dirty' === $options['state'];
-        $result = new SecurityOrchestrator()->run(
-            $configuration,
-            $policy,
-            // ZAP is started in an empty private directory, and moves to its own installation.
-            $workspace . '/work',
-            $options['revision'],
-            // The evidence is bound to the target: the SHA-256 of its origin.
-            $target->sha256,
-            $dirty,
-            [$adapter],
-            $adapter->environment(),
-        );
-        $reports = SecurityEvidence::reports($result['evidence']);
+    }
+
+    /**
+     * Why each provider that did not complete gave no admissible report, by provider id.
+     *
+     * @param list<ProviderScanReport> $reports
+     * @return array<string, string>
+     */
+    private function notes(array $reports, ZapDastAdapter $adapter, int $seconds): array
+    {
         $notes = [];
         foreach ($reports as $report) {
             if (ScanStatus::Complete !== $report->status) {
@@ -203,65 +240,12 @@ final class SecurityDastCommand extends AbstractCommand
                 };
             }
         }
-        $this->line('Active scan of ' . $target->origin);
-        $this->line('  Target SHA-256: ' . $target->sha256);
-        $this->line('  Authorization SHA-256: ' . $options['authorization-sha256']);
-        $this->line('');
-        $this->line(rtrim(SecurityReport::summary($reports, $result['decision'], $policy, [ZapDastAdapter::ID => $options['zap-version']], $notes, $options['revision'], $dirty, $result['sha256'])));
-        $written = (! isset($options['json']) || DocumentFile::write($options['json'], $result['evidence']))
-            && (! isset($options['sarif']) || DocumentFile::write($options['sarif'], SecurityReport::sarif($reports, [], $options['revision'], $target->sha256, $dirty, $result['sha256'])));
-        if (! $written) {
-            $this->error('A report file could not be written; the result above is not recorded.');
 
-            return 2;
-        }
-
-        return match (SecurityReport::outcome($result['decision'])) {
-            'passed' => 0,
-            'failed' => 1,
-            default => 2,
-        };
+        return $notes;
     }
 
-    /**
-     * @param list<string> $arguments
-     * @return array<string, string>|null Every required option once, each in its declared format
-     */
-    private function options(array $arguments): ?array
-    {
-        $options = [];
-        foreach ($arguments as $argument) {
-            if (1 !== preg_match('/\A--([a-z0-9-]+)=(.*)\z/s', $argument, $match)) {
-                return null;
-            }
-            [, $key, $value] = $match;
-            $pattern = self::REQUIRED[$key] ?? self::OPTIONAL[$key] ?? null;
-            if (null === $pattern || isset($options[$key]) || 1 !== preg_match($pattern, $value)) {
-                return null;
-            }
-            $options[$key] = $value;
-        }
-
-        return [] === array_diff_key(self::REQUIRED, $options) ? $options : null;
-    }
-
-    /**
-     * @param array<string, string> $options
-     * @return string|null Fixed reason a report file cannot be written; null when both can
-     */
-    private function unwritable(array $options): ?string
-    {
-        foreach (['json', 'sarif'] as $name) {
-            $path = $options[$name] ?? null;
-            if (null !== $path && ! DocumentFile::writable($path)) {
-                return \sprintf('--%s must name a file in an existing directory, not a directory or a symbolic link.', $name);
-            }
-        }
-
-        return isset($options['json'], $options['sarif']) && $options['json'] === $options['sarif'] ? '--json and --sarif must name different files.' : null;
-    }
-
-    private function help(): void
+    #[Override]
+    public function help(): void
     {
         $this->line(<<<'TEXT'
             Usage: kcode [--no-docker] security:dast --target=http://127.0.0.1:<port>

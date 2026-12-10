@@ -30,13 +30,14 @@ final class DocumentationEngineeringCommand extends AbstractCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode ' . $this->name() . ' [--strict]';
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if (['--help'] === $arguments || ['-h'] === $arguments) {
-            $this->line('Usage: kcode ' . $this->name() . ' [--strict]');
-
-            return 0;
-        }
         if ([] !== $arguments && ['--strict'] !== $arguments) {
             throw new InvalidArgumentException('Expected --strict or no arguments.');
         }

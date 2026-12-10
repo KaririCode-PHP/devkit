@@ -27,6 +27,12 @@ final class CsFixCommand extends AbstractCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode cs:fix [--check] [--json] [PHP-CS-Fixer options...]';
+    }
+
+    #[Override]
     public function requiresToolchain(): bool
     {
         return true;

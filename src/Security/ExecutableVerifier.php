@@ -14,6 +14,18 @@ final readonly class ExecutableVerifier
         }
 
         clearstatcache(true);
+        $before = $this->inspect($path);
+
+        return $before instanceof ExecutableAdmission ? $before : $this->measure($path, $sha256, $before);
+    }
+
+    /**
+     * The status of the file when it is canonical, regular, executable, of 1 byte to 512 MiB, without the setuid
+     * or setgid bit and not writable by group or others; the reason it is refused otherwise.
+     * @return array<array-key, int>|ExecutableAdmission
+     */
+    private function inspect(string $path): array|ExecutableAdmission
+    {
         $resolved = realpath($path);
         if (false === $resolved) {
             return ExecutableAdmission::Missing;
@@ -33,6 +45,15 @@ final readonly class ExecutableVerifier
             return ExecutableAdmission::UnsafeMode;
         }
 
+        return $before;
+    }
+
+    /**
+     * Hashes the inspected file, and admits it when it is still that file and has the pinned digest.
+     * @param array<array-key, int> $before Status of the file when it was inspected
+     */
+    private function measure(string $path, string $sha256, array $before): ExecutableAdmission
+    {
         $digest = @hash_file('sha256', $path);
         clearstatcache(true);
         $after = @lstat($path);
@@ -52,12 +73,6 @@ final readonly class ExecutableVerifier
      */
     private function sameIdentity(array $before, array $after): bool
     {
-        foreach (['dev', 'ino', 'mode', 'uid', 'gid', 'size', 'mtime', 'ctime'] as $field) {
-            if ($before[$field] !== $after[$field]) {
-                return false;
-            }
-        }
-
-        return true;
+        return array_all(['dev', 'ino', 'mode', 'uid', 'gid', 'size', 'mtime', 'ctime'], fn (string $field): bool => $before[$field] === $after[$field]);
     }
 }

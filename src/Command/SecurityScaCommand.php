@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Command;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
+use KaririCode\Devkit\Security\ExecutionPlan;
+use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
 use KaririCode\Devkit\Security\SecurityPolicy;
@@ -49,11 +51,6 @@ final class SecurityScaCommand extends AbstractCommand
     #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if ($this->hasFlag($arguments, '--help', '-h')) {
-            $this->help();
-
-            return 0;
-        }
         $options = $this->options($arguments);
         if (null === $options) {
             $this->error('Invalid arguments; see kcode security:sca --help.');
@@ -94,19 +91,31 @@ final class SecurityScaCommand extends AbstractCommand
             $result = new SecurityOrchestrator()->run(
                 $configuration,
                 $policy,
-                $root,
-                $options['revision'],
-                $options['source-sha256'],
-                'dirty' === $options['state'],
-                [$adapter],
-                // Explicit child environment: the PHP runtime for the launcher, no git lookup of the root version.
-                ['PATH' => \dirname(PHP_BINARY), 'COMPOSER_HOME' => $options['composer-home'], 'COMPOSER_ROOT_VERSION' => '1.0.0'],
+                new ScannedSource($options['revision'], $options['source-sha256'], 'dirty' === $options['state']),
+                new ExecutionPlan(
+                    $root,
+                    [$adapter],
+                    // Explicit child environment: the PHP runtime for the launcher, no git lookup of the root version.
+                    ['PATH' => \dirname(PHP_BINARY), 'COMPOSER_HOME' => $options['composer-home'], 'COMPOSER_ROOT_VERSION' => '1.0.0'],
+                ),
             );
         } catch (Throwable) {
             $this->error('Composer audit could not be started; verify the project root and the supplied values.');
 
             return 2;
         }
+
+        return $this->report($result);
+    }
+
+    /**
+     * Print the evidence of the audit and why it is incomplete when it is, and give its exit status: 0 no
+     * finding blocks, 1 a finding blocks, 2 the audit is incomplete.
+     *
+     * @param array{run_id: string, evidence: string, sha256: string, decision: array{passed: bool, reasons: list<string>}} $result
+     */
+    private function report(array $result): int
+    {
         $this->line($result['evidence']);
         $exitCode = $result['decision']['passed'] ? 0 : 1;
         foreach ($result['decision']['reasons'] as $reason) {
@@ -162,7 +171,8 @@ final class SecurityScaCommand extends AbstractCommand
         return null;
     }
 
-    private function help(): void
+    #[Override]
+    public function help(): void
     {
         $this->line(<<<'TEXT'
             Usage: kcode [--no-docker] security:sca --composer=<path> --composer-version=<x.y.z> --composer-sha256=<sha256>

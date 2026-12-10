@@ -33,11 +33,6 @@ final class DocumentationExtractCommand extends AbstractCommand
     #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if (['--help'] === $arguments || ['-h'] === $arguments) {
-            $this->line('Usage: kcode ' . $this->name());
-
-            return 0;
-        }
         if ([] !== $arguments) {
             throw new InvalidArgumentException('Unexpected documentation extraction arguments.');
         }

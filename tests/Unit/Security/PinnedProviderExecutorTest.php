@@ -7,8 +7,10 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ExecutableAdmission;
 use KaririCode\Devkit\Security\ExecutableVerifier;
+use KaririCode\Devkit\Security\ExecutionBudget;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\PinnedProviderExecutor;
+use KaririCode\Devkit\Security\ProviderPin;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -16,6 +18,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(ExecutableAdmission::class)]
 #[CoversClass(ExecutableVerifier::class)]
 #[CoversClass(PinnedProviderExecutor::class)]
+#[CoversClass(ProviderPin::class)]
 final class PinnedProviderExecutorTest extends TestCase
 {
     private ?string $directory = null;
@@ -77,16 +80,38 @@ final class PinnedProviderExecutorTest extends TestCase
     }
 
     #[Test]
+    public function rejectsAnEmptyFileAndAPathWithANulByte(): void
+    {
+        $verifier = new ExecutableVerifier();
+        $this->assertSame(ExecutableAdmission::InvalidPin, $verifier->verify($this->path . "\0", $this->digest));
+
+        file_put_contents($this->path, '');
+        $this->assertSame(ExecutableAdmission::UnsafeMode, $verifier->verify($this->path, hash('sha256', '')));
+    }
+
+    #[Test]
+    public function reportsAnExecutableItCannotRead(): void
+    {
+        chmod($this->path, 0o100);
+        clearstatcache(true);
+        if (is_readable($this->path)) {
+            $this->markTestSkipped('The file stays readable to this user, as it does to root.');
+        }
+
+        $this->assertSame(ExecutableAdmission::Unreadable, new ExecutableVerifier()->verify($this->path, $this->digest));
+    }
+
+    #[Test]
     public function denialNeverRunsTheProviderAndTamperingInvalidatesAdmission(): void
     {
         $executor = new PinnedProviderExecutor();
         $directory = (string) $this->directory;
         $marker = $directory . '/ran';
-        $result = $executor->execute($this->path, str_repeat('0', 64), ['hello', $marker], $directory, [], 1000, 1024);
+        $result = $executor->execute(new ProviderPin($this->path, str_repeat('0', 64), new ExecutionBudget(1000, 1024)), ['hello', $marker], $directory, []);
         $this->assertSame(ExecutableAdmission::DigestMismatch, $result);
         $this->assertFileDoesNotExist($marker);
 
-        $result = $executor->execute($this->path, $this->digest, ['hello', $marker], $directory, [], 1000, 1024);
+        $result = $executor->execute(new ProviderPin($this->path, $this->digest, new ExecutionBudget(1000, 1024)), ['hello', $marker], $directory, []);
         $this->assertInstanceOf(BoundedResult::class, $result);
         $this->assertSame(ExecutionOutcome::Completed, $result->outcome);
         $this->assertSame(7, $result->exitCode);
@@ -95,7 +120,7 @@ final class PinnedProviderExecutorTest extends TestCase
 
         unlink($marker);
         file_put_contents($this->path, "\n# changed\n", FILE_APPEND);
-        $result = $executor->execute($this->path, $this->digest, ['hello', $marker], $directory, [], 1000, 1024);
+        $result = $executor->execute(new ProviderPin($this->path, $this->digest, new ExecutionBudget(1000, 1024)), ['hello', $marker], $directory, []);
         $this->assertSame(ExecutableAdmission::DigestMismatch, $result);
         $this->assertFileDoesNotExist($marker);
     }

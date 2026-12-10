@@ -48,18 +48,29 @@ final readonly class SecurityFinding
             || ! \in_array($input['subject_kind'], ['source', 'package', 'control'], true)) {
             throw new InvalidArgumentException('Invalid finding origin.');
         }
-        $subject = $input['subject'];
+        self::validateSubject($input['subject'], $input['subject_kind'], $input['line']);
+    }
+
+    /** A source finding names a project file and a line; any other finding names a package or a control, without a line. */
+    private static function validateSubject(mixed $subject, mixed $kind, mixed $line): void
+    {
         if (! \is_string($subject) || '' === $subject || \strlen($subject) > 1024) {
             throw new InvalidArgumentException('Invalid finding subject.');
         }
-        if ('source' === $input['subject_kind']) {
-            if (! self::matches($subject, '~\A(?:[A-Za-z0-9._+@-]+/)*[A-Za-z0-9._+@-]+\z~')
-                || \in_array('.', explode('/', $subject), true) || \in_array('..', explode('/', $subject), true)
-                || ! \is_int($input['line']) || $input['line'] < 1 || $input['line'] > 2_147_483_647) {
-                throw new InvalidArgumentException('Invalid source location.');
-            }
-        } elseif (null !== $input['line'] || ! self::matches($subject, '~\A[A-Za-z0-9][A-Za-z0-9._:/@+\~-]{0,1023}\z~D')) {
+        if ('source' === $kind) {
+            self::validateSourceLocation($subject, $line);
+        } elseif (null !== $line || ! self::matches($subject, '~\A[A-Za-z0-9][A-Za-z0-9._:/@+\~-]{0,1023}\z~D')) {
             throw new InvalidArgumentException('Invalid non-source subject.');
+        }
+    }
+
+    /** A relative path that stays inside the project, and a line from 1 to the largest 32-bit integer. */
+    private static function validateSourceLocation(string $subject, mixed $line): void
+    {
+        if (! self::matches($subject, '~\A(?:[A-Za-z0-9._+@-]+/)*[A-Za-z0-9._+@-]+\z~')
+            || \in_array('.', explode('/', $subject), true) || \in_array('..', explode('/', $subject), true)
+            || ! \is_int($line) || $line < 1 || $line > 2_147_483_647) {
+            throw new InvalidArgumentException('Invalid source location.');
         }
     }
 
@@ -70,14 +81,18 @@ final readonly class SecurityFinding
             || ! \in_array($input['confidence'], ['unknown', 'low', 'medium', 'high'], true)) {
             throw new InvalidArgumentException('Invalid finding classification.');
         }
-        if ((null !== $input['cwe'] && ! self::matches($input['cwe'], '/\ACWE-[1-9][0-9]{0,8}\z/'))
-            || (null !== $input['cve'] && ! self::matches($input['cve'], '/\ACVE-[0-9]{4}-[0-9]{4,16}\z/'))) {
+        if (! self::absentOrMatches($input['cwe'], '/\ACWE-[1-9][0-9]{0,8}\z/')
+            || ! self::absentOrMatches($input['cve'], '/\ACVE-[0-9]{4}-[0-9]{4,16}\z/')) {
             throw new InvalidArgumentException('Invalid vulnerability identifier.');
         }
-        $score = $input['cvss_tenths'];
-        $vector = $input['cvss_vector'];
+        self::validateCvss($input['cvss_tenths'], $input['cvss_vector']);
+    }
+
+    /** A score is reported in tenths from 0 to 100, and only together with the vector it was computed from. */
+    private static function validateCvss(mixed $score, mixed $vector): void
+    {
         if ((null !== $score && (! \is_int($score) || $score < 0 || $score > 100))
-            || (null !== $vector && ! self::matches($vector, '~\ACVSS:(?:3\.[01]|4\.0)(?:/[A-Z]{1,4}:[A-Z0-9]{1,4}){1,40}\z~'))
+            || ! self::absentOrMatches($vector, '~\ACVSS:(?:3\.[01]|4\.0)(?:/[A-Z]{1,4}:[A-Z0-9]{1,4}){1,40}\z~')
             || (null !== $score && null === $vector)) {
             throw new InvalidArgumentException('Invalid reported CVSS metadata.');
         }
@@ -87,6 +102,12 @@ final readonly class SecurityFinding
     private static function matches(mixed $value, string $pattern): bool
     {
         return \is_string($value) && 1 === preg_match($pattern, $value);
+    }
+
+    /** @param non-empty-string $pattern */
+    private static function absentOrMatches(mixed $value, string $pattern): bool
+    {
+        return null === $value || self::matches($value, $pattern);
     }
 
     /** @return array<string, string|int|null> */

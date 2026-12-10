@@ -6,7 +6,11 @@ namespace KaririCode\Devkit\Core;
 
 use RuntimeException;
 
-/** Compare explicitly pinned evidence bytes to the source inventory. */
+/**
+ * Compare explicitly pinned evidence bytes to the source inventory.
+ *
+ * @phpstan-type Source array{path: string, role: string, sha256: string}
+ */
 final readonly class DocumentationEvidenceIntegrity
 {
     private const string MANIFEST = 'docs/evidence-manifest.json';
@@ -23,52 +27,106 @@ final readonly class DocumentationEvidenceIntegrity
             $sources[$source['path']] = $source;
         }
         $manifest = $sources[self::MANIFEST] ?? null;
+        $result = match (true) {
+            null !== $manifest => $this->check($root, $manifest['sha256'], $sources, $required),
+            $required => ['checked' => 0, 'issues' => ['Missing required evidence manifest: ' . self::MANIFEST]],
+            default => ['checked' => 0, 'issues' => []],
+        };
+
+        return ['schemaVersion' => '1.0', 'configured' => null !== $manifest, 'manifestSha256' => $manifest['sha256'] ?? null, 'checked' => $result['checked'], 'issues' => $result['issues']];
+    }
+
+    /**
+     * Check each artifact the manifest pins, in order, against the inventory.
+     *
+     * @param array<string, Source> $sources
+     * @return array{checked: int, issues: list<string>}
+     */
+    private function check(string $root, string $sha256, array $sources, bool $required): array
+    {
         $issues = [];
+        $seen = [];
         $checked = 0;
-        if (null === $manifest) {
-            if ($required) {
-                $issues[] = 'Missing required evidence manifest: ' . self::MANIFEST;
-            }
-        } else {
-            $bytes = file_get_contents($root . '/' . self::MANIFEST);
-            if (false === $bytes || hash('sha256', $bytes) !== $manifest['sha256']) {
-                throw new RuntimeException('Cannot read stable evidence manifest.');
-            }
-            $data = json_decode($bytes, true, 512, JSON_THROW_ON_ERROR);
-            if (! \is_array($data) || '1.0' !== ($data['schemaVersion'] ?? null) || ! \is_array($data['artifacts'] ?? null) || ! array_is_list($data['artifacts'])) {
-                throw new RuntimeException('Expected evidence manifest schemaVersion 1.0 and an artifacts list.');
-            }
+        foreach ($this->artifacts($root, $sha256) as $index => $artifact) {
+            $entry = $this->entry($artifact);
+            if (null === $entry) {
+                $issues[] = 'Invalid evidence entry: ' . ($index + 1);
 
-            $seen = [];
-            foreach ($data['artifacts'] as $index => $artifact) {
-                if (! \is_array($artifact) || ! \is_string($artifact['path'] ?? null) || ! \is_string($artifact['sha256'] ?? null) || 1 !== preg_match('/^[0-9a-f]{64}$/D', $artifact['sha256'])) {
-                    $issues[] = 'Invalid evidence entry: ' . ($index + 1);
-
-                    continue;
-                }
-                $path = $artifact['path'];
-                if (isset($seen[$path])) {
-                    $issues[] = 'Duplicate evidence entry: ' . $path;
-
-                    continue;
-                }
-                $seen[$path] = true;
-                $source = $sources[$path] ?? null;
-                if (null === $source || 'evidence' !== $source['role']) {
-                    $issues[] = 'Evidence source outside scope: ' . $path;
-
-                    continue;
-                }
-                ++$checked;
-                if ($artifact['sha256'] !== $source['sha256']) {
-                    $issues[] = 'Evidence digest mismatch: ' . $path;
-                }
+                continue;
             }
-            if ($required && 0 === $checked) {
-                $issues[] = 'No evidence artifacts checked.';
+            $path = $entry['path'];
+            if (isset($seen[$path])) {
+                $issues[] = 'Duplicate evidence entry: ' . $path;
+
+                continue;
+            }
+            $seen[$path] = true;
+            $source = $this->evidence($sources, $path);
+            if (null === $source) {
+                $issues[] = 'Evidence source outside scope: ' . $path;
+
+                continue;
+            }
+            ++$checked;
+            if ($entry['sha256'] !== $source['sha256']) {
+                $issues[] = 'Evidence digest mismatch: ' . $path;
             }
         }
+        if ($required && 0 === $checked) {
+            $issues[] = 'No evidence artifacts checked.';
+        }
 
-        return ['schemaVersion' => '1.0', 'configured' => null !== $manifest, 'manifestSha256' => $manifest['sha256'] ?? null, 'checked' => $checked, 'issues' => $issues];
+        return ['checked' => $checked, 'issues' => $issues];
+    }
+
+    /**
+     * The artifacts of the manifest, read from the bytes the inventory hashed.
+     *
+     * @return list<mixed>
+     */
+    private function artifacts(string $root, string $sha256): array
+    {
+        $bytes = file_get_contents($root . '/' . self::MANIFEST);
+        if (false === $bytes || hash('sha256', $bytes) !== $sha256) {
+            throw new RuntimeException('Cannot read stable evidence manifest.');
+        }
+        $manifest = DocumentationJsonFields::of(json_decode($bytes, true, 512, JSON_THROW_ON_ERROR));
+        $artifacts = $manifest?->list('artifacts');
+        if ('1.0' !== $manifest?->value('schemaVersion') || null === $artifacts) {
+            throw new RuntimeException('Expected evidence manifest schemaVersion 1.0 and an artifacts list.');
+        }
+
+        return $artifacts;
+    }
+
+    /**
+     * The path and the lowercase hexadecimal SHA-256 digest of a manifest entry; null for
+     * an invalid entry.
+     *
+     * @return array{path: string, sha256: string}|null
+     */
+    private function entry(mixed $artifact): ?array
+    {
+        $fields = DocumentationJsonFields::of($artifact);
+        $path = $fields?->string('path');
+        $sha256 = $fields?->string('sha256');
+        if (null === $path || null === $sha256 || 1 !== preg_match('/^[0-9a-f]{64}$/D', $sha256)) {
+            return null;
+        }
+
+        return ['path' => $path, 'sha256' => $sha256];
+    }
+
+    /**
+     * The inventory source at the path when its role is evidence.
+     *
+     * @param array<string, Source> $sources
+     * @return Source|null
+     */
+    private function evidence(array $sources, string $path): ?array
+    {
+        $source = $sources[$path] ?? null;
+
+        return null !== $source && 'evidence' === $source['role'] ? $source : null;
     }
 }

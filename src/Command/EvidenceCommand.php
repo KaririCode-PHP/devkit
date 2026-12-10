@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Command;
 
 use FilesystemIterator;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\ProcessExecutor;
 use Override;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -65,12 +66,25 @@ final class EvidenceCommand extends AbstractCommand
     }
 
     #[Override]
+    public function help(): void
+    {
+        $this->line('Usage: kcode evidence <operation> [arguments...]');
+        $this->line('Operations: ' . implode(', ', [...array_keys(self::TOOLS), 'self-test']));
+    }
+
+    /** The arguments after the operation go to its Python script, `--help` included. */
+    #[Override]
+    public function forwardsArguments(): bool
+    {
+        return true;
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
         $operation = array_shift($arguments);
-        if (null === $operation || \in_array($operation, ['--help', '-h'], true)) {
-            $this->line('Usage: kcode evidence <operation> [arguments...]');
-            $this->line('Operations: ' . implode(', ', [...array_keys(self::TOOLS), 'self-test']));
+        if (null === $operation) {
+            $this->help();
 
             return 0;
         }
@@ -102,17 +116,29 @@ final class EvidenceCommand extends AbstractCommand
         try {
             $this->materialize($directory);
             $scripts = 'self-test' === $operation ? self::TESTS : [self::TOOLS[$operation]];
-            foreach ($scripts as $script) {
-                $code = $executor->passthru(['python3', '-B', $directory . '/' . $script, ...$arguments], inContainer: false);
-                if (0 !== $code) {
-                    return $code;
-                }
-            }
 
-            return 0;
+            return $this->runScripts($executor, $directory, $scripts, $arguments);
         } finally {
             $this->removeWorkspace($directory);
         }
+    }
+
+    /**
+     * Run the scripts in the workspace in order, and stop at the first that fails.
+     *
+     * @param list<string> $scripts
+     * @param list<string> $arguments
+     */
+    private function runScripts(ProcessExecutor $executor, string $directory, array $scripts, array $arguments): int
+    {
+        foreach ($scripts as $script) {
+            $code = $executor->passthru(['python3', '-B', $directory . '/' . $script, ...$arguments], inContainer: false);
+            if (0 !== $code) {
+                return $code;
+            }
+        }
+
+        return 0;
     }
 
     private function materialize(string $directory): void

@@ -95,58 +95,128 @@ final readonly class SemgrepAdapter implements ScanProvider
         if (ExecutionOutcome::Completed !== $result->outcome || ! \in_array($result->exitCode, [0, 1], true) || '' !== trim($result->stderr)) {
             throw new InvalidArgumentException('Semgrep did not produce an admissible result.');
         }
-        $report = json_decode($result->stdout, false, 64, JSON_THROW_ON_ERROR);
-        if (! $report instanceof stdClass || ($report->version ?? null) !== $this->version
-            || [] !== ($report->errors ?? null) || [] !== ($report->skipped_rules ?? [])
-            || ! \is_array($report->results ?? null) || ! array_is_list($report->results)
-            || ! ($report->paths ?? null) instanceof stdClass || ! \is_array($report->paths->scanned ?? null)) {
-            throw new InvalidArgumentException('Semgrep report is partial, failed or from another version.');
-        }
-        $scanned = [];
-        foreach ($report->paths->scanned as $path) {
-            if (! \is_string($path)) {
-                throw new InvalidArgumentException('Invalid Semgrep scanned path.');
-            }
-            $scanned[$path] = true;
-        }
+        [$results, $scanned] = $this->report($result->stdout);
         $scope = array_flip($this->scope->files());
         // Semgrep can drop a file without an error: every file in scope must be listed as scanned.
-        if ([] === $scope || [] !== array_diff_key($scope, $scanned) || (0 === $result->exitCode) !== ([] === $report->results)) {
+        if ([] === $scope || [] !== array_diff_key($scope, $scanned) || (0 === $result->exitCode) !== ([] === $results)) {
             throw new InvalidArgumentException('Semgrep did not scan every file in scope, or its exit status contradicts its report.');
         }
         $findings = [];
-        foreach ($report->results as $match) {
-            if (! $match instanceof stdClass || ! \is_string($match->check_id ?? null) || ! \is_string($match->path ?? null) || ! isset($scope[$match->path])
-                || ! ($match->start ?? null) instanceof stdClass || ! ($match->end ?? null) instanceof stdClass || ! ($match->extra ?? null) instanceof stdClass) {
-                throw new InvalidArgumentException('Unsupported Semgrep finding.');
-            }
-            $position = [];
-            foreach ([$match->start->line ?? null, $match->start->col ?? null, $match->end->line ?? null, $match->end->col ?? null] as $value) {
-                if (! \is_int($value) || $value < 1) {
-                    throw new InvalidArgumentException('Invalid Semgrep finding location.');
-                }
-                $position[] = $value;
-            }
-            $metadata = $match->extra->metadata ?? null;
-            $severity = $match->extra->severity ?? null;
-            $confidence = $metadata instanceof stdClass ? ($metadata->confidence ?? null) : null;
-            $findings[] = SecurityFinding::fromArray([
-                'schema_version' => '1.0', 'provider' => $this->id(), 'provider_version' => $this->version,
-                'provider_sha256' => $this->sha256, 'category' => $this->scope instanceof ConfigurationScope ? 'configuration' : 'sast', 'subject_kind' => 'source',
-                'subject' => $match->path, 'line' => $position[0], 'rule' => $match->check_id,
-                'occurrence' => \sprintf('%d:%d-%d:%d', ...$position),
-                'severity' => \is_string($severity) ? (self::SEVERITIES[$severity] ?? 'unknown') : 'unknown',
-                'confidence' => \is_string($confidence) && \in_array($confidence, ['LOW', 'MEDIUM', 'HIGH'], true) ? strtolower($confidence) : 'unknown',
-                'cve' => null, 'cwe' => self::cwe($metadata instanceof stdClass ? ($metadata->cwe ?? null) : null),
-                'cvss_tenths' => null, 'cvss_vector' => null,
-            ]);
+        foreach ($results as $match) {
+            $findings[] = $this->finding($match, $scope);
         }
 
         return FindingSet::normalize($findings);
     }
 
+    /**
+     * The results of a complete report of the pinned version, and the files it lists as scanned.
+     *
+     * @return array{list<mixed>, array<string, true>}
+     */
+    private function report(string $stdout): array
+    {
+        $report = json_decode($stdout, false, 64, JSON_THROW_ON_ERROR);
+        if (! $report instanceof stdClass || ! $this->complete($report)
+            || ! \is_array($report->results ?? null) || ! array_is_list($report->results)
+            || ! ($report->paths ?? null) instanceof stdClass || ! \is_array($report->paths->scanned ?? null)) {
+            throw new InvalidArgumentException('Semgrep report is partial, failed or from another version.');
+        }
+
+        return [$report->results, $this->scanned($report->paths->scanned)];
+    }
+
+    /** Whether the pinned version made the report, without an error and without skipping a rule. */
+    private function complete(stdClass $report): bool
+    {
+        return ($report->version ?? null) === $this->version && [] === ($report->errors ?? null) && [] === ($report->skipped_rules ?? []);
+    }
+
+    /**
+     * @param array<mixed> $paths
+     * @return array<string, true> The scanned files, as keys
+     */
+    private function scanned(array $paths): array
+    {
+        $scanned = [];
+        foreach ($paths as $path) {
+            if (! \is_string($path)) {
+                throw new InvalidArgumentException('Invalid Semgrep scanned path.');
+            }
+            $scanned[$path] = true;
+        }
+
+        return $scanned;
+    }
+
+    /** @param array<string, int> $scope */
+    private function finding(mixed $match, array $scope): SecurityFinding
+    {
+        if (! $match instanceof stdClass || ! $this->identified($match, $scope)
+            || ! ($match->start ?? null) instanceof stdClass || ! ($match->end ?? null) instanceof stdClass || ! ($match->extra ?? null) instanceof stdClass) {
+            throw new InvalidArgumentException('Unsupported Semgrep finding.');
+        }
+        $position = $this->position($match->start, $match->end);
+
+        return SecurityFinding::fromArray([
+            'schema_version' => '1.0', 'provider' => $this->id(), 'provider_version' => $this->version,
+            'provider_sha256' => $this->sha256, 'category' => $this->scope instanceof ConfigurationScope ? 'configuration' : 'sast', 'subject_kind' => 'source',
+            'subject' => $match->path, 'line' => $position[0], 'rule' => $match->check_id,
+            'occurrence' => \sprintf('%d:%d-%d:%d', ...$position),
+            ...$this->classification($match->extra),
+        ]);
+    }
+
+    /**
+     * Whether a match names its rule and a file of the scope.
+     *
+     * @param array<string, int> $scope
+     */
+    private function identified(stdClass $match, array $scope): bool
+    {
+        return \is_string($match->check_id ?? null) && \is_string($match->path ?? null) && isset($scope[$match->path]);
+    }
+
+    /** @return non-empty-list<int> Start line, start column, end line and end column of a match */
+    private function position(stdClass $start, stdClass $end): array
+    {
+        $position = [];
+        foreach ([$start->line ?? null, $start->col ?? null, $end->line ?? null, $end->col ?? null] as $value) {
+            if (! \is_int($value) || $value < 1) {
+                throw new InvalidArgumentException('Invalid Semgrep finding location.');
+            }
+            $position[] = $value;
+        }
+
+        return $position;
+    }
+
+    /**
+     * Severity, confidence and weakness as the rule declares them; Semgrep names no CVE and no CVSS score.
+     *
+     * @return array{severity: string, confidence: string, cve: null, cwe: ?string, cvss_tenths: null, cvss_vector: null}
+     */
+    private function classification(stdClass $extra): array
+    {
+        $metadata = $extra->metadata ?? null;
+        $severity = $extra->severity ?? null;
+
+        return [
+            'severity' => \is_string($severity) ? (self::SEVERITIES[$severity] ?? 'unknown') : 'unknown',
+            'confidence' => $this->confidence($metadata instanceof stdClass ? ($metadata->confidence ?? null) : null),
+            'cve' => null, 'cwe' => $this->cwe($metadata instanceof stdClass ? ($metadata->cwe ?? null) : null),
+            'cvss_tenths' => null, 'cvss_vector' => null,
+        ];
+    }
+
+    /** Rules grade their confidence as LOW, MEDIUM or HIGH; anything else stays unknown. */
+    private function confidence(mixed $declared): string
+    {
+        return \is_string($declared) && \in_array($declared, ['LOW', 'MEDIUM', 'HIGH'], true) ? strtolower($declared) : 'unknown';
+    }
+
     /** Rules name a CWE as "CWE-89: title", alone or first in a list; anything else stays unclassified. */
-    private static function cwe(mixed $declared): ?string
+    private function cwe(mixed $declared): ?string
     {
         $first = \is_array($declared) ? ($declared[0] ?? null) : $declared;
 

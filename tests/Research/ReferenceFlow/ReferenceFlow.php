@@ -4,9 +4,15 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Research\ReferenceFlow;
 
-use KaririCode\Parser\AST\Decl;
+use KaririCode\Parser\AST\Decl\ClassNode;
+use KaririCode\Parser\AST\Decl\EnumNode;
+use KaririCode\Parser\AST\Decl\FunctionNode;
+use KaririCode\Parser\AST\Decl\InterfaceNode;
+use KaririCode\Parser\AST\Decl\MethodNode;
+use KaririCode\Parser\AST\Decl\TraitNode;
 use KaririCode\Parser\AST\Node;
 use KaririCode\Parser\AST\Stmt;
+use KaririCode\Parser\AST\Stmt\BlockNode;
 use KaririCode\Parser\Parser\PhpParser;
 use KaririCode\Parser\Semantic\ControlFlowBuilder;
 use KaririCode\Parser\Semantic\DataFlowSolver;
@@ -17,7 +23,7 @@ use KaririCode\Parser\Semantic\DataFlowSolver;
  * alias relations of KaririCode Parser. Research code, not a DevKit feature: see
  * docs/research/PHP-SECURITY-RESEARCH.md for the model, its limits and the decision about it.
  */
-final class ReferenceFlow
+final readonly class ReferenceFlow
 {
     public const string NOT_APPLICABLE = 'not-applicable';
 
@@ -30,7 +36,7 @@ final class ReferenceFlow
     /** The status of a body the experiment followed to the end; its sinks hold the verdicts. */
     public const string ANALYSED = 'analysed';
 
-    private readonly PhpParser $parser;
+    private PhpParser $parser;
 
     public function __construct()
     {
@@ -51,9 +57,8 @@ final class ReferenceFlow
         $bodies = [];
         $declared = [];
         self::collect($result->ast, '', $bodies, $declared);
-        $bodies = array_map(fn (array $body): array => $this->body($body[0], $body[1], $body[2], $declared, $result->hasErrors()), $bodies);
 
-        return $bodies;
+        return array_map(fn (array $body): array => $this->body($body[0], $body[1], $body[2], $declared, $result->hasErrors()), $bodies);
     }
 
     /**
@@ -62,14 +67,14 @@ final class ReferenceFlow
      */
     private static function collect(Node $node, string $class, array &$bodies, array &$declared): void
     {
-        if ($node instanceof Decl\ClassNode || $node instanceof Decl\TraitNode || $node instanceof Decl\EnumNode || $node instanceof Decl\InterfaceNode) {
+        if ($node instanceof ClassNode || $node instanceof TraitNode || $node instanceof EnumNode || $node instanceof InterfaceNode) {
             $class = $node->name() . '::';
         }
-        if ($node instanceof Decl\FunctionNode) {
+        if ($node instanceof FunctionNode) {
             $declared[strtolower($node->name())] = true;
         }
-        if (($node instanceof Decl\FunctionNode || $node instanceof Decl\MethodNode) && $node->body() instanceof Stmt\BlockNode) {
-            $bodies[] = [($node instanceof Decl\MethodNode ? $class : '') . $node->name(), $node, $node->body()];
+        if (($node instanceof FunctionNode || $node instanceof MethodNode) && $node->body() instanceof BlockNode) {
+            $bodies[] = [($node instanceof MethodNode ? $class : '') . $node->name(), $node, $node->body()];
         }
         foreach ($node->children() as $child) {
             if ($child instanceof Node) {
@@ -83,7 +88,7 @@ final class ReferenceFlow
      *
      * @return array{name: string, from: int, to: int, status: string, reason: ?string, sinks: array<int, string>}
      */
-    private function body(string $name, Node $declaration, Stmt\BlockNode $body, array $declared, bool $broken): array
+    private function body(string $name, Node $declaration, BlockNode $body, array $declared, bool $broken): array
     {
         $scope = BodyScope::of($body);
         $lines = array_keys($scope->sinks);

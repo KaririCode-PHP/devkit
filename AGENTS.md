@@ -24,22 +24,43 @@ Run all of them before you propose a change; CI runs the same ones.
 ```bash
 php bin/kcode cs:fix --check
 php -d default_socket_timeout=600 bin/kcode analyse
-php bin/kcode test
+php bin/kcode rector
+php bin/kcode complexity src
+php bin/kcode secret:scan
+php bin/kcode docs:lint
+php bin/kcode test --fail-on-risky --fail-on-warning
 php tests/security-regression.php
 php tests/security-orchestrator.php
 php tests/security-composer.php
-php bin/kcode docs:lint
 php -d phar.readonly=0 bin/build-phar.php && php build/kcode.phar --version
 ```
 
-`php bin/kcode complexity src` lists the methods over the complexity budgets; a change must not add one.
+The bundled scripts, the PHAR builder and the launcher are outside `src/`; CI checks them with the
+generated configurations.
+
+```bash
+php bin/kcode run phpstan analyse --configuration=.kcode/phpstan.neon --no-progress resources/quality bin/build-phar.php bin/kcode
+php bin/kcode run psalm --config=.kcode/psalm.xml --no-progress resources/quality bin/build-phar.php bin/kcode
+php bin/kcode run php-cs-fixer fix --config=.kcode/php-cs-fixer.php --dry-run --diff resources/quality bin/build-phar.php bin/kcode
+php bin/kcode run rector process --config=.kcode/rector.php --dry-run resources/quality bin/build-phar.php bin/kcode
+```
+
+CI runs the tests with `--coverage` and pcov; without pcov or Xdebug, the test of `coverage:evidence` is
+skipped.
+
+The complexity budgets have no baseline: a method over a budget fails the gate, so split it in the
+change that makes it.
 
 ## Rules
 
 - Add no runtime dependency: the `require` of `composer.json` holds PHP only
   ([ADR-002](docs/adr/ADR-002-zero-dependencies.md)).
 - Keep PHPStan level 9 and Psalm level 3 clean without a baseline or a suppression, and do not lower a
-  gate to make a change pass.
+  gate to make a change pass. The suppressions that exist mark code that does on purpose what Psalm
+  forbids, with the reason beside each: `ForbiddenCode` on the `shell_exec` binary lookups, and
+  `InternalMethod` on `testsPerLine()` in `resources/quality/coverage-evidence.php`, which reads data
+  that php-code-coverage marks internal and that no public API of it gives
+  ([ADR-021](docs/adr/ADR-021-devkit-gates-itself.md)). Do not add another to make a change pass.
 - Give every behavior change its tests and update the documentation it affects in the same change.
 - Write code, comments, documentation and commit messages in English; commits follow Conventional
   Commits.

@@ -6,9 +6,11 @@ namespace KaririCode\Devkit\Command;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Security\ArtifactAttestation;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\ReleaseAdmission;
 use KaririCode\Devkit\Security\ReleaseProvenance;
+use KaririCode\Devkit\Security\ReleaseRecords;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
@@ -65,11 +67,6 @@ final class SecurityReleaseCommand extends AbstractCommand
     #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if ($this->hasFlag($arguments, '--help', '-h')) {
-            $this->help();
-
-            return 0;
-        }
         $options = $this->options($arguments);
         if (null === $options || 1 !== preg_match(self::ARTIFACT_NAME, basename($options['artifact']))) {
             $this->error('Invalid arguments; see kcode security:release --help.');
@@ -107,16 +104,14 @@ final class SecurityReleaseCommand extends AbstractCommand
         $expected = ['repository' => $options['repository'], 'revision' => $options['revision'], 'ref' => $options['ref'], 'workflow' => $options['workflow']];
         $bundle = DocumentFile::read($options['provenance'], 4_194_304);
 
-        return ReleaseAdmission::evaluate(
-            $artifact,
-            $expected,
+        return ReleaseAdmission::evaluate($artifact, $expected, new ReleaseRecords(
             DocumentFile::read($options['checksum'], 65_536),
             [
                 'tool_sha256' => $options['gh-sha256'],
                 'bundle_sha256' => null === $bundle ? null : hash('sha256', $bundle),
                 'result' => null === $file || null === $bundle
                     ? null
-                    : new ReleaseProvenance()->verify($options['gh'], $options['gh-sha256'], $file['path'], $file['sha256'], $bundle, $expected),
+                    : new ReleaseProvenance()->verify($options['gh'], $options['gh-sha256'], new ArtifactAttestation($file['path'], $file['sha256'], $bundle), $expected),
             ],
             DocumentFile::read($options['sbom'], 16_777_216),
             [
@@ -125,7 +120,7 @@ final class SecurityReleaseCommand extends AbstractCommand
                 'configuration' => $this->configuration($options['config'], $options['config-sha256']),
                 'policy' => $this->policy($options['policy'], $options['policy-sha256']),
             ],
-        );
+        ));
     }
 
     /** @return array{path: string, sha256: string, bytes: int}|null The artifact file by its canonical path, or null when it cannot be read */
@@ -181,7 +176,8 @@ final class SecurityReleaseCommand extends AbstractCommand
         return [] === array_diff_key(self::REQUIRED, $options) ? $options : null;
     }
 
-    private function help(): void
+    #[Override]
+    public function help(): void
     {
         $this->line(<<<'TEXT'
             Usage: kcode security:release --artifact=<file> --checksum=<file> --provenance=<file> --gh=<file> --gh-sha256=<sha256>

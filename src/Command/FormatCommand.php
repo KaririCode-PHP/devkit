@@ -27,6 +27,12 @@ final class FormatCommand extends AbstractCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode format [options for PHP-CS-Fixer and Rector...]';
+    }
+
+    #[Override]
     public function requiresToolchain(): bool
     {
         return true;

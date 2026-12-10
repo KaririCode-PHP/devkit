@@ -116,10 +116,20 @@ final class Devkit
             ++$count;
         }
 
-        $this->appendGitIgnore($context);
+        $this->updateGitIgnore($context);
         $this->state->recordConfigs($context);
 
         return $count;
+    }
+
+    /**
+     * Keep `.kcode/` out of version control, and say what changed in the project's `.gitignore`. Only a line
+     * that names the directory itself counts as its entry: a comment or a longer path that mentions it does
+     * not. Repeating the call changes nothing.
+     */
+    public function ignoreToolchainDirectory(?string $workingDirectory = null): GitIgnoreChange
+    {
+        return $this->updateGitIgnore($this->context($workingDirectory));
     }
 
     /**
@@ -514,48 +524,42 @@ final class Devkit
         }
     }
 
-    private function appendGitIgnore(ProjectContext $context): void
+    private function updateGitIgnore(ProjectContext $context): GitIgnoreChange
     {
         $gitignore = $context->projectRoot . DIRECTORY_SEPARATOR . '.gitignore';
-        $entry = '.kcode/';
+        $entry = '# KaririCode Devkit — generated configs and build artifacts' . PHP_EOL . '.kcode/' . PHP_EOL;
 
-        // Create .gitignore if it doesn't exist
         if (! is_file($gitignore)) {
-            file_put_contents(
-                $gitignore,
-                '# KaririCode Devkit — generated configs and build artifacts' . PHP_EOL
-                . $entry . PHP_EOL,
-            );
+            $this->writeGitIgnore($gitignore, $entry);
 
-            return;
+            return GitIgnoreChange::Created;
         }
 
         $content = file_get_contents($gitignore);
 
-        if (false === $content) {
-            return;
+        if (false === $content || 1 === preg_match('~^/?\.kcode/?[ \t\r]*$~m', $content)) {
+            return GitIgnoreChange::Unchanged;
         }
 
-        // Already covered
-        if (str_contains($content, $entry)) {
-            return;
+        // The line earlier releases wrote ignores only the build directory, not the toolchain beside it.
+        $migrated = preg_replace('~^(/?)\.kcode/build/?([ \t\r]*)$~m', '$1.kcode/$2', $content, 1, $replaced);
+
+        if (null !== $migrated && $replaced > 0) {
+            $this->writeGitIgnore($gitignore, $migrated);
+
+            return GitIgnoreChange::Migrated;
         }
 
-        // Migrate: if old .kcode/build/ entry exists, replace with .kcode/
-        $legacyEntry = '.kcode/build/';
-        if (str_contains($content, $legacyEntry)) {
-            $content = str_replace($legacyEntry, $entry, $content);
-            file_put_contents($gitignore, $content);
+        $this->writeGitIgnore($gitignore, PHP_EOL . $entry, FILE_APPEND);
 
-            return;
+        return GitIgnoreChange::Appended;
+    }
+
+    private function writeGitIgnore(string $path, string $content, int $flags = 0): void
+    {
+        if (false === file_put_contents($path, $content, $flags)) {
+            throw DevkitException::directoryNotWritable($path);
         }
-
-        file_put_contents(
-            $gitignore,
-            PHP_EOL . '# KaririCode Devkit — generated configs and build artifacts' . PHP_EOL
-            . $entry . PHP_EOL,
-            FILE_APPEND,
-        );
     }
 
     private function removeRecursive(string $directoryPath): void

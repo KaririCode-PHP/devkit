@@ -21,7 +21,11 @@ final readonly class SecurityPolicyEngine
         $seen = [];
         $reasons = [];
         foreach ($reports as $report) {
-            $this->inspect($report, $configuration, $policy, $scope, $seen, $reasons);
+            if (isset($seen[$report->provider])) {
+                $reasons[] = 'duplicate:' . $report->provider;
+            }
+            $seen[$report->provider] = true;
+            array_push($reasons, ...$this->inspect($report, $configuration, $policy, $scope));
         }
         foreach ($configuration->required as $id) {
             if (! isset($seen[$id])) {
@@ -35,16 +39,13 @@ final readonly class SecurityPolicyEngine
     }
 
     /**
-     * @param array<string, bool> $seen
-     * @param list<string> $reasons
+     * The reasons one report fails the policy: its pin, its scope, its status and its findings.
+     * @return list<string>
      */
-    private function inspect(ProviderScanReport $report, SecurityConfiguration $configuration, SecurityPolicy $policy, string $scope, array &$seen, array &$reasons): void
+    private function inspect(ProviderScanReport $report, SecurityConfiguration $configuration, SecurityPolicy $policy, string $scope): array
     {
         $id = $report->provider;
-        if (isset($seen[$id])) {
-            $reasons[] = 'duplicate:' . $id;
-        }
-        $seen[$id] = true;
+        $reasons = [];
         $pin = $configuration->providers[$id] ?? null;
         if (null === $pin) {
             $reasons[] = 'unregistered:' . $id;
@@ -57,6 +58,18 @@ final readonly class SecurityPolicyEngine
         if (ScanStatus::Complete !== $report->status) {
             $reasons[] = 'incomplete:' . $id . ':' . $report->status->value;
         }
+
+        return [...$reasons, ...$this->inspectFindings($report, $policy)];
+    }
+
+    /**
+     * The reasons the findings of one report give: a finding of another provider or pin, and a finding the policy blocks.
+     * @return list<string>
+     */
+    private function inspectFindings(ProviderScanReport $report, SecurityPolicy $policy): array
+    {
+        $id = $report->provider;
+        $reasons = [];
         foreach ($report->findings as $finding) {
             $record = $finding->toArray();
             if ($id !== $record['provider'] || $report->version !== $record['provider_version'] || $report->sha256 !== $record['provider_sha256']) {
@@ -66,5 +79,7 @@ final readonly class SecurityPolicyEngine
                 $reasons[] = 'blocking_finding:' . $id . ':' . hash('sha256', $finding->canonicalJson());
             }
         }
+
+        return $reasons;
     }
 }

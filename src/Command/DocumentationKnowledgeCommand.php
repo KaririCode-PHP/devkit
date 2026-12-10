@@ -26,32 +26,25 @@ final class DocumentationKnowledgeCommand extends AbstractCommand
     #[Override]
     public function description(): string
     {
-        return 'Inspect exported knowledge artifacts without executing source code (host, JSON)';
+        return $this->federation
+            ? 'Build a cross-component index from admitted knowledge artifacts (host, JSON)'
+            : 'Inspect an exported knowledge artifact without executing source code (host, JSON)';
+    }
+
+    #[Override]
+    protected function usage(): string
+    {
+        return 'kcode ' . $this->name() . ' [--publication] FILE' . ($this->federation ? ' [FILE...]' : '');
     }
 
     #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if (['--help'] === $arguments || ['-h'] === $arguments) {
-            $this->line('Usage: kcode ' . $this->name() . ' [--publication] FILE' . ($this->federation ? ' [FILE...]' : ''));
-
-            return 0;
-        }
         $publication = '--publication' === ($arguments[0] ?? null);
         if ($publication) {
             array_shift($arguments);
         }
-        if ([] === $arguments || (! $this->federation && 1 !== \count($arguments))) {
-            throw new InvalidArgumentException('Expected knowledge artifact file paths.');
-        }
-
-        $artifacts = [];
-        foreach ($arguments as $path) {
-            if (! is_file($path) || false === ($bytes = file_get_contents($path))) {
-                throw new RuntimeException('Cannot read knowledge artifact: ' . $path);
-            }
-            $artifacts[] = $bytes;
-        }
+        $artifacts = $this->artifacts($arguments);
         if ($this->federation) {
             $report = new DocumentationKnowledgeFederation()->build($artifacts, $publication);
             $passed = true === $report['passed'];
@@ -62,5 +55,29 @@ final class DocumentationKnowledgeCommand extends AbstractCommand
         $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
         return $passed ? 0 : 1;
+    }
+
+    /**
+     * Read the artifact files in order: exactly one to verify, one or more to federate.
+     *
+     * @param list<string> $paths
+     *
+     * @return non-empty-list<string>
+     */
+    private function artifacts(array $paths): array
+    {
+        if ([] === $paths || (! $this->federation && 1 !== \count($paths))) {
+            throw new InvalidArgumentException('Expected knowledge artifact file paths.');
+        }
+
+        $artifacts = [];
+        foreach ($paths as $path) {
+            if (! is_file($path) || false === ($bytes = file_get_contents($path))) {
+                throw new RuntimeException('Cannot read knowledge artifact: ' . $path);
+            }
+            $artifacts[] = $bytes;
+        }
+
+        return $artifacts;
     }
 }

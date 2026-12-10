@@ -55,18 +55,21 @@ final readonly class ComposerResolver
             }
         }
 
-        // 4. User-level Composer PHAR
+        // 4. User-level Composer PHAR, then 5. assume PATH fallback — let the OS fail with a clear error
+        return $this->userPhar() ?? 'composer';
+    }
+
+    /** The user-level Composer PHAR, when it is executable. */
+    private function userPhar(): ?string
+    {
         $home = getenv('HOME');
 
-        if (\is_string($home) && '' !== $home) {
-            $userPhar = $home . '/.composer/composer';
-
-            if (is_executable($userPhar)) {
-                return $userPhar;
-            }
+        if (! \is_string($home) || '' === $home) {
+            return null;
         }
 
-        // 5. Assume PATH fallback — let the OS fail with a clear error
-        return 'composer';
+        $userPhar = $home . '/.composer/composer';
+
+        return is_executable($userPhar) ? $userPhar : null;
     }
 }

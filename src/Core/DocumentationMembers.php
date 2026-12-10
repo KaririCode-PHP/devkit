@@ -230,12 +230,21 @@ final readonly class DocumentationMembers
         }
 
         return [
-            'type' => null !== $typeStart && 'enum-case' !== $kind ? $this->slice($typeStart, $name - 1) : null,
+            'type' => $this->type($typeStart, $kind, $name),
             'modifiers' => $modifiers,
             'attributes' => $attributes,
             'phpDoc' => $doc,
             'internal' => null !== $doc && 1 === preg_match('~(?:^|\s|\*)@internal(?:\s|\*|$)~i', $doc),
         ];
+    }
+
+    /**
+     * The declared type of a member: the tokens from the first one after its modifiers to its name.
+     * An enum case has none.
+     */
+    private function type(?int $start, string $kind, int $name): ?string
+    {
+        return null !== $start && 'enum-case' !== $kind ? $this->slice($start, $name - 1) : null;
     }
 
     private function slice(int $start, int $end): string

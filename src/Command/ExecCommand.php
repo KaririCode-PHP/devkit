@@ -31,6 +31,19 @@ final class ExecCommand extends AbstractContainerCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode exec <command> [arguments...]';
+    }
+
+    /** The arguments after the command are the command's own, `--help` included. */
+    #[Override]
+    public function forwardsArguments(): bool
+    {
+        return true;
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
         $command = $this->commandArguments($arguments);

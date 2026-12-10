@@ -12,6 +12,7 @@ use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\ValueObject\DockerSettings;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
@@ -236,6 +237,31 @@ final class ProjectDetectorTest extends TestCase
         $this->assertTrue($context->autoProvision);
         $this->assertSame('kariricode', $context->qualityProfile);
         $this->assertSame(['src/Contract'], $context->excludeDirs);
+    }
+
+    /**
+     * The generated rector.php names every default set as a constant of the installed Rector, so a set that a
+     * Rector release removes stops `kcode rector` and `kcode format` before they read a file. Rector removed
+     * SetList::EARLY_RETURN when it moved those rules into SetList::CODE_QUALITY.
+     */
+    #[Test]
+    #[DataProvider('packagesOfEachProfile')]
+    public function everyDefaultRectorSetExistsInTheInstalledRector(string $package): void
+    {
+        $this->writeComposer(['name' => $package]);
+        $context = $this->detector->detect($this->tmpDir);
+
+        $this->assertNotSame([], $context->rectorSets);
+        foreach ($context->rectorSets as $set) {
+            $this->assertTrue(\defined('Rector\\Set\\ValueObject\\' . $set), "The installed Rector defines no {$set}.");
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function packagesOfEachProfile(): iterable
+    {
+        yield 'kariricode profile' => ['kariricode/validator'];
+        yield 'generic profile' => ['acme/library'];
     }
 
     #[Test]

@@ -23,6 +23,18 @@ final readonly class SecurityConfiguration
 
     public static function fromJson(string $json): self
     {
+        [$ids, $entries] = self::lists(self::decode($json));
+        $providers = self::providers($entries);
+        $required = self::required($ids, $providers);
+        sort($required, SORT_STRING);
+        ksort($providers, SORT_STRING);
+
+        return new self($required, $providers);
+    }
+
+    /** The decoded document, once its size, its syntax and the uniqueness of its member names are checked. */
+    private static function decode(string $json): mixed
+    {
         if (\strlen($json) > 65_536) {
             throw new InvalidArgumentException('Security configuration exceeds size limit.');
         }
@@ -34,6 +46,16 @@ final readonly class SecurityConfiguration
         }
 
         self::rejectDuplicateKeys($json);
+
+        return $root;
+    }
+
+    /**
+     * The required ids and the provider entries of a version 1.0 envelope, not checked yet.
+     * @return array{non-empty-array<mixed>, array<mixed>}
+     */
+    private static function lists(mixed $root): array
+    {
         if (! $root instanceof stdClass || ! self::hasKeys($root, ['schema_version', 'required', 'providers']) || '1.0' !== $root->schema_version) {
             throw new InvalidArgumentException('Invalid security configuration envelope.');
         }
@@ -41,8 +63,17 @@ final readonly class SecurityConfiguration
             throw new InvalidArgumentException('Invalid provider or required-control list.');
         }
 
+        return [$root->required, $root->providers];
+    }
+
+    /**
+     * @param array<mixed> $entries
+     * @return array<string, array{version: string, path: string, sha256: string, timeout_ms: int, output_bytes: int}> By provider id
+     */
+    private static function providers(array $entries): array
+    {
         $providers = [];
-        foreach ($root->providers as $entry) {
+        foreach ($entries as $entry) {
             [$id, $provider] = self::parseProvider($entry);
             if (isset($providers[$id])) {
                 throw new InvalidArgumentException('Duplicate provider identifier.');
@@ -50,18 +81,25 @@ final readonly class SecurityConfiguration
             $providers[$id] = $provider;
         }
 
+        return $providers;
+    }
+
+    /**
+     * @param array<mixed> $ids
+     * @param array<string, mixed> $providers
+     * @return list<string>
+     */
+    private static function required(array $ids, array $providers): array
+    {
         $required = [];
-        foreach ($root->required as $id) {
+        foreach ($ids as $id) {
             if (! \is_string($id) || ! isset($providers[$id]) || \in_array($id, $required, true)) {
                 throw new InvalidArgumentException('Unknown or duplicate required provider.');
             }
             $required[] = $id;
         }
 
-        sort($required, SORT_STRING);
-        ksort($providers, SORT_STRING);
-
-        return new self($required, $providers);
+        return $required;
     }
 
     /**
@@ -72,23 +110,48 @@ final readonly class SecurityConfiguration
         if (! $entry instanceof stdClass || ! self::hasKeys($entry, ['id', 'version', 'path', 'sha256', 'timeout_ms', 'output_bytes'])) {
             throw new InvalidArgumentException('Invalid provider fields.');
         }
-        if (! \is_string($entry->id) || 1 !== preg_match('/\A[a-z][a-z0-9-]{0,63}\z/', $entry->id)
-            || ! \is_string($entry->version) || 1 !== preg_match('/\A[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}\z/', $entry->version)
-            || ! \is_string($entry->path) || \strlen($entry->path) > 4096 || 1 !== preg_match('~\A/(?:[^/\x00-\x1f\x7f]+/)*[^/\x00-\x1f\x7f]+\z~', $entry->path)
-            || \in_array('.', explode('/', $entry->path), true) || \in_array('..', explode('/', $entry->path), true)
-            || ! \is_string($entry->sha256) || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $entry->sha256)
-            || ! \is_int($entry->timeout_ms) || $entry->timeout_ms < 1 || $entry->timeout_ms > 300_000
-            || ! \is_int($entry->output_bytes) || $entry->output_bytes < 1 || $entry->output_bytes > 16_777_216) {
+
+        return [self::text($entry->id, '/\A[a-z][a-z0-9-]{0,63}\z/'), [
+            'version' => self::text($entry->version, '/\A[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}\z/'),
+            'path' => self::executablePath($entry->path),
+            'sha256' => self::text($entry->sha256, '/\A[0-9a-f]{64}\z/'),
+            'timeout_ms' => self::limit($entry->timeout_ms, 300_000),
+            'output_bytes' => self::limit($entry->output_bytes, 16_777_216),
+        ]];
+    }
+
+    /**
+     * A provider value that is text of the pattern.
+     * @param non-empty-string $pattern
+     */
+    private static function text(mixed $value, string $pattern): string
+    {
+        if (! \is_string($value) || 1 !== preg_match($pattern, $value)) {
             throw new InvalidArgumentException('Invalid provider configuration.');
         }
 
-        return [$entry->id, [
-            'version' => $entry->version,
-            'path' => $entry->path,
-            'sha256' => $entry->sha256,
-            'timeout_ms' => $entry->timeout_ms,
-            'output_bytes' => $entry->output_bytes,
-        ]];
+        return $value;
+    }
+
+    /** A provider path: absolute, of at most 4096 bytes, without control characters or `.` and `..` segments. */
+    private static function executablePath(mixed $value): string
+    {
+        if (! \is_string($value) || \strlen($value) > 4096 || 1 !== preg_match('~\A/(?:[^/\x00-\x1f\x7f]+/)*[^/\x00-\x1f\x7f]+\z~', $value)
+            || \in_array('.', explode('/', $value), true) || \in_array('..', explode('/', $value), true)) {
+            throw new InvalidArgumentException('Invalid provider configuration.');
+        }
+
+        return $value;
+    }
+
+    /** A provider limit: an integer from 1 to the maximum. */
+    private static function limit(mixed $value, int $maximum): int
+    {
+        if (! \is_int($value) || $value < 1 || $value > $maximum) {
+            throw new InvalidArgumentException('Invalid provider configuration.');
+        }
+
+        return $value;
     }
 
     /** @param list<string> $expected */
@@ -113,27 +176,55 @@ final readonly class SecurityConfiguration
             } elseif ('}' === $char || ']' === $char) {
                 array_pop($stack);
             } elseif ('"' === $char) {
-                $start = $i++;
-                while ('"' !== $json[$i]) {
-                    if ('\\' === $json[$i]) {
-                        ++$i;
-                    }
-                    ++$i;
-                }
-                $next = $i + 1 + strspn($json, " \t\r\n", $i + 1);
-                if (':' === ($json[$next] ?? '')) {
-                    $decoded = json_decode(substr($json, $start, $i - $start + 1), false, 16, JSON_THROW_ON_ERROR);
-                    if (! \is_string($decoded)) {
-                        throw new InvalidArgumentException('Invalid security configuration property.');
-                    }
-                    $key = ':' . $decoded;
-                    $index = \count($stack) - 1;
-                    if (isset($stack[$index][$key])) {
-                        throw new InvalidArgumentException('Duplicate security configuration property.');
-                    }
-                    $stack[$index][$key] = true;
-                }
+                $start = $i;
+                $i = self::closingQuote($json, $start);
+                self::remember($stack, self::memberName($json, $start, $i));
             }
         }
+    }
+
+    /** Position of the quote that ends the string token opening at `$start`. */
+    private static function closingQuote(string $json, int $start): int
+    {
+        $i = $start + 1;
+        while ('"' !== $json[$i]) {
+            if ('\\' === $json[$i]) {
+                ++$i;
+            }
+            ++$i;
+        }
+
+        return $i;
+    }
+
+    /** The decoded name, marked with a colon, when the string token is a member name; null when it is a value. */
+    private static function memberName(string $json, int $start, int $end): ?string
+    {
+        $next = $end + 1 + strspn($json, " \t\r\n", $end + 1);
+        if (':' !== ($json[$next] ?? '')) {
+            return null;
+        }
+        $decoded = json_decode(substr($json, $start, $end - $start + 1), false, 16, JSON_THROW_ON_ERROR);
+        if (! \is_string($decoded)) {
+            throw new InvalidArgumentException('Invalid security configuration property.');
+        }
+
+        return ':' . $decoded;
+    }
+
+    /**
+     * Records a member name in the innermost open object; a name it already holds is a duplicate.
+     * @param array<int, array<string, true>> $stack The names of each open object or array, innermost last
+     */
+    private static function remember(array &$stack, ?string $name): void
+    {
+        if (null === $name) {
+            return;
+        }
+        $index = \count($stack) - 1;
+        if (isset($stack[$index][$name])) {
+            throw new InvalidArgumentException('Duplicate security configuration property.');
+        }
+        $stack[$index][$name] = true;
     }
 }

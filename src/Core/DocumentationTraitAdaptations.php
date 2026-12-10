@@ -139,27 +139,11 @@ final readonly class DocumentationTraitAdaptations
                 continue;
             }
             $method = $rule['method'];
-            $trait = $rule['trait'] ?? $this->uniqueProvider($original, $method);
-            if (null === $trait || ! isset($original[$trait][$method])) {
+            $trait = $this->provider($rule, $original);
+            if (null === $trait) {
                 return false;
             }
-            $entry = $original[$trait][$method];
-            $parts = explode(' ', $rule['tail']);
-            $visibilityChanged = false;
-            $finalChanged = false;
-            while ([] !== $parts) {
-                $modifier = strtolower($parts[0]);
-                if (\in_array($modifier, ['public', 'protected', 'private'], true) && ! $visibilityChanged) {
-                    $entry['visibility'] = $modifier;
-                    $visibilityChanged = true;
-                } elseif ('final' === $modifier && ! $finalChanged) {
-                    $entry['final'] = true;
-                    $finalChanged = true;
-                } else {
-                    break;
-                }
-                array_shift($parts);
-            }
+            [$entry, $parts] = $this->modifiers($original[$trait][$method], explode(' ', $rule['tail']));
             if ([] === $parts) {
                 if (! isset($selected[$trait][$method]) || isset($changed[$trait][$method])) {
                     return false;
@@ -169,11 +153,8 @@ final readonly class DocumentationTraitAdaptations
 
                 continue;
             }
-            if (1 !== \count($parts) || \in_array(strtolower($parts[0]), ['final', 'public', 'protected', 'private'], true)) {
-                return false;
-            }
-            $alias = strtolower($parts[0]);
-            if ($alias === $method || isset($aliases[$alias])) {
+            $alias = $this->alias($parts, $method, $aliases);
+            if (null === $alias) {
                 return false;
             }
             $entry['name'] = $parts[0];
@@ -181,6 +162,66 @@ final readonly class DocumentationTraitAdaptations
         }
 
         return true;
+    }
+
+    /**
+     * The trait whose method an alias rule adapts: the trait it names, or else the only trait that
+     * provides the method; null when that trait does not provide it.
+     *
+     * @param Rule $rule
+     * @param Candidates $original
+     */
+    private function provider(array $rule, array $original): ?string
+    {
+        $trait = $rule['trait'] ?? $this->uniqueProvider($original, $rule['method']);
+
+        return null !== $trait && isset($original[$trait][$rule['method']]) ? $trait : null;
+    }
+
+    /**
+     * Apply the leading visibility and final modifiers of an alias rule to the method, each at most
+     * once, and keep the words that follow them.
+     *
+     * @param Entry $entry
+     * @param list<string> $parts
+     * @return array{Entry, list<string>}
+     */
+    private function modifiers(array $entry, array $parts): array
+    {
+        $visibilityChanged = false;
+        $finalChanged = false;
+        while ([] !== $parts) {
+            $modifier = strtolower($parts[0]);
+            if (\in_array($modifier, ['public', 'protected', 'private'], true) && ! $visibilityChanged) {
+                $entry['visibility'] = $modifier;
+                $visibilityChanged = true;
+            } elseif ('final' === $modifier && ! $finalChanged) {
+                $entry['final'] = true;
+                $finalChanged = true;
+            } else {
+                break;
+            }
+            array_shift($parts);
+        }
+
+        return [$entry, $parts];
+    }
+
+    /**
+     * The lower-case alias that the rest of an alias rule names: a single word that is not a
+     * modifier, differs from the method and is not taken yet; null for anything else.
+     *
+     * @param non-empty-list<string> $parts
+     * @param array<string, Entry> $aliases
+     */
+    private function alias(array $parts, string $method, array $aliases): ?string
+    {
+        if (1 !== \count($parts) || \in_array(strtolower($parts[0]), ['final', 'public', 'protected', 'private'], true)) {
+            return null;
+        }
+        $alias = strtolower($parts[0]);
+
+        return $alias === $method || isset($aliases[$alias]) ? null : $alias;
     }
 
     /** @param Candidates $candidates */

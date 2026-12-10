@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Integration;
 use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
+use KaririCode\Devkit\Command\AbstractSecurityScanCommand;
 use KaririCode\Devkit\Command\SecurityDastCommand;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -17,6 +18,7 @@ use PHPUnit\Framework\Attributes\Test;
  * CLI contract of `security:dast` with a stand-in launcher in place of ZAP: nothing here sends a request.
  * A real ZAP release is exercised by tests/security-dast-real.php.
  */
+#[CoversClass(AbstractSecurityScanCommand::class)]
 #[CoversClass(SecurityDastCommand::class)]
 final class SecurityDastCommandTest extends KcodeTestCase
 {
@@ -237,7 +239,7 @@ final class SecurityDastCommandTest extends KcodeTestCase
         yield 'plan that ended with a warning' => [self::baseReport([$alert]), 2, 'log-canary'];
         yield 'no Java' => [null, 127, '/usr/bin/env: java: No such file or directory log-canary'];
         yield 'plan that succeeded without a report' => [null, 0, '', 'Automation plan succeeded! output-canary'];
-        yield 'report printed and not written' => [null, 0, '', (string) json_encode(self::baseReport([$alert]), JSON_THROW_ON_ERROR)];
+        yield 'report printed and not written' => [null, 0, '', json_encode(self::baseReport([$alert]), JSON_THROW_ON_ERROR)];
         yield 'empty report file' => ['', 0, ''];
         yield 'report that is no JSON' => ['<html>report-canary</html>', 0, ''];
         yield 'report of another release' => [[...self::baseReport([$alert]), '@version' => '2.16.1'], 0, ''];
