@@ -62,7 +62,7 @@ final readonly class ReleaseAdmission
     ];
 
     /**
-     * @param string $result `admitted`, `rejected` or `incomplete`
+     * @param 'admitted'|'rejected'|'incomplete' $result
      * @param Artifact $artifact
      * @param Expected $expected
      * @param list<Control> $controls
@@ -152,7 +152,7 @@ final readonly class ReleaseAdmission
             array_push($lines, '', ...$this->review->scopeTable());
         }
         $lines[] = '';
-        $lines[] = self::RESULT[$this->result] ?? 'Result: incomplete.';
+        $lines[] = self::RESULT[$this->result];
         $advice = $this->advice();
         if ([] !== $advice) {
             array_push($lines, '', 'What to do:', ...$advice);
@@ -358,7 +358,7 @@ final readonly class ReleaseAdmission
 
     /**
      * @param list<Control> $controls
-     * @return string `incomplete` when a control could not be evaluated, else `rejected` when one failed, else `admitted`
+     * @return 'admitted'|'rejected'|'incomplete' `incomplete` when a control could not be evaluated, else `rejected` when one failed, else `admitted`
      */
     private static function verdict(array $controls): string
     {
