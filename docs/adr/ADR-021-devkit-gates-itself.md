@@ -39,10 +39,11 @@ list in `AGENTS.md` names the same commands: the style check, static analysis, `
   `CodeCoverage::getData()->lineCoverage()`, which php-code-coverage marks internal, and no public API of
   php-code-coverage gives the same data: the XML report leaves out the executable lines that no test
   covered, and the Clover and Cobertura reports leave out the methods of an enum. The call sits alone in
-  the function `testsPerLine()`, which suppresses the `InternalMethod` issue of Psalm, and the rule of
-  `AGENTS.md` against suppressions names this exception. Leaving the file out of Psalm was rejected:
-  Psalm would then check none of the script. Its test has PHPUnit write a coverage report of a small
-  project and checks the evidence the script derives from it; CI runs that test with pcov.
+  the function `testsPerLine()`, which suppresses the `InternalMethod` issue of Psalm. `AGENTS.md` lists
+  it with the `ForbiddenCode` suppressions of the `shell_exec` binary lookups, which `src/` already had,
+  as code that does on purpose what Psalm forbids. Leaving the file out of Psalm was rejected: Psalm
+  would then check none of the script. Its test has PHPUnit write a coverage report of a small project
+  and checks the evidence the script derives from it; CI runs that test with pcov.
 - **Complexity baseline.** `tools/complexity-baseline.json` records the 143 breaches that remained after
   the other changes of 2026-12-10, each as debt with the value measured that day, not as an accepted
   design. The baseline can only shrink: a new breach fails, and so does an entry that no longer breaches.

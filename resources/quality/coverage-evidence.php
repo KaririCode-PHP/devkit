@@ -24,8 +24,8 @@ use SebastianBergmann\CodeCoverage\CodeCoverage;
  * Every line of each file in the report: null when the line is not executable, otherwise the IDs
  * of the tests that covered it, an empty list when none did.
  *
- * This is the one call to the internal API described above. Its suppression is the exception that
- * the AGENTS.md rule on suppressions names (ADR-021).
+ * This is the one call to the internal API described above. AGENTS.md lists its suppression with
+ * the others that mark code doing on purpose what Psalm forbids (ADR-021).
  *
  * @return array<string, array<int, null|list<string>>>
  *

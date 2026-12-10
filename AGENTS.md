@@ -57,10 +57,11 @@ brings a method under its budget, remove the entry, or the gate fails.
 - Add no runtime dependency: the `require` of `composer.json` holds PHP only
   ([ADR-002](docs/adr/ADR-002-zero-dependencies.md)).
 - Keep PHPStan level 9 and Psalm level 3 clean without a baseline or a suppression, and do not lower a
-  gate to make a change pass. The one exception is the `InternalMethod` suppression of
-  `testsPerLine()` in `resources/quality/coverage-evidence.php`: it reads data that php-code-coverage
-  marks internal and that no public API of it gives
-  ([ADR-021](docs/adr/ADR-021-devkit-gates-itself.md)).
+  gate to make a change pass. The suppressions that exist mark code that does on purpose what Psalm
+  forbids, with the reason beside each: `ForbiddenCode` on the `shell_exec` binary lookups, and
+  `InternalMethod` on `testsPerLine()` in `resources/quality/coverage-evidence.php`, which reads data
+  that php-code-coverage marks internal and that no public API of it gives
+  ([ADR-021](docs/adr/ADR-021-devkit-gates-itself.md)). Do not add another to make a change pass.
 - Give every behavior change its tests and update the documentation it affects in the same change.
 - Write code, comments, documentation and commit messages in English; commits follow Conventional
   Commits.
