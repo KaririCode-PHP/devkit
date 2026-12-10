@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Command;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Security\ArtifactAttestation;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\ReleaseAdmission;
 use KaririCode\Devkit\Security\ReleaseProvenance;
@@ -111,7 +112,7 @@ final class SecurityReleaseCommand extends AbstractCommand
                 'bundle_sha256' => null === $bundle ? null : hash('sha256', $bundle),
                 'result' => null === $file || null === $bundle
                     ? null
-                    : new ReleaseProvenance()->verify($options['gh'], $options['gh-sha256'], $file['path'], $file['sha256'], $bundle, $expected),
+                    : new ReleaseProvenance()->verify($options['gh'], $options['gh-sha256'], new ArtifactAttestation($file['path'], $file['sha256'], $bundle), $expected),
             ],
             DocumentFile::read($options['sbom'], 16_777_216),
             [
