@@ -44,17 +44,7 @@ final class DocumentationKnowledgeCommand extends AbstractCommand
         if ($publication) {
             array_shift($arguments);
         }
-        if ([] === $arguments || (! $this->federation && 1 !== \count($arguments))) {
-            throw new InvalidArgumentException('Expected knowledge artifact file paths.');
-        }
-
-        $artifacts = [];
-        foreach ($arguments as $path) {
-            if (! is_file($path) || false === ($bytes = file_get_contents($path))) {
-                throw new RuntimeException('Cannot read knowledge artifact: ' . $path);
-            }
-            $artifacts[] = $bytes;
-        }
+        $artifacts = $this->artifacts($arguments);
         if ($this->federation) {
             $report = new DocumentationKnowledgeFederation()->build($artifacts, $publication);
             $passed = true === $report['passed'];
@@ -65,5 +55,29 @@ final class DocumentationKnowledgeCommand extends AbstractCommand
         $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
         return $passed ? 0 : 1;
+    }
+
+    /**
+     * Read the artifact files in order: exactly one to verify, one or more to federate.
+     *
+     * @param list<string> $paths
+     *
+     * @return non-empty-list<string>
+     */
+    private function artifacts(array $paths): array
+    {
+        if ([] === $paths || (! $this->federation && 1 !== \count($paths))) {
+            throw new InvalidArgumentException('Expected knowledge artifact file paths.');
+        }
+
+        $artifacts = [];
+        foreach ($paths as $path) {
+            if (! is_file($path) || false === ($bytes = file_get_contents($path))) {
+                throw new RuntimeException('Cannot read knowledge artifact: ' . $path);
+            }
+            $artifacts[] = $bytes;
+        }
+
+        return $artifacts;
     }
 }

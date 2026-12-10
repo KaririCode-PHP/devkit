@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Tests\Integration;
 
 use KaririCode\Devkit\Command\DocumentationPolicyCommand;
 use KaririCode\Devkit\Core\DocumentationReferences;
+use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -39,5 +40,38 @@ final class DocumentationPolicyTest extends KcodeTestCase
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $this->assertTrue(json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR)['passed']);
         $this->assertSame(1, $this->kcode(['docs:quality', '--min=80', '--min=90'])['exitCode']);
+    }
+
+    #[Test]
+    public function addsTheProvenanceGateOnlyOnRequest(): void
+    {
+        $executor = new ProcessExecutor($this->projectRoot);
+        if (! $executor->execute('git', ['git', '--version'], false)->success) {
+            $this->markTestSkipped('Git unavailable.');
+        }
+        file_put_contents($this->projectRoot . '/README.md', "# Demo\n[Broken](#missing)\n");
+        file_put_contents($this->projectRoot . '/LICENSE', 'MIT');
+        foreach ([
+            ['init'],
+            ['add', 'composer.json', 'README.md', 'LICENSE'],
+            ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-m', 'Fixture'],
+        ] as $arguments) {
+            $result = $executor->execute('git', ['git', ...$arguments], false);
+            $this->assertTrue($result->success, $result->stderr);
+        }
+        file_put_contents($this->projectRoot . '/LICENSE', 'Changed license');
+
+        $result = $this->kcode(['docs:quality']);
+        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(['structure', 'lint', 'references', 'coverage', 'examples'], array_keys($report['checks']));
+        $this->assertSame(['references'], $report['failed']);
+
+        $result = $this->kcode(['docs:quality', '--provenance', '--min=100']);
+        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(['structure', 'lint', 'references', 'coverage', 'examples', 'provenance'], array_keys($report['checks']));
+        $this->assertSame(['references', 'coverage', 'provenance'], $report['failed']);
+        $this->assertSame(['Source does not match revision: LICENSE'], $report['checks']['provenance']['issues']);
     }
 }
