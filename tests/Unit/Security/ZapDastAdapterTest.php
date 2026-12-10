@@ -12,6 +12,7 @@ use KaririCode\Devkit\Security\LoopbackTarget;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\SecurityFinding;
 use KaririCode\Devkit\Security\ZapDastAdapter;
+use KaririCode\Devkit\Security\ZapRuntime;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -20,6 +21,7 @@ use PHPUnit\Framework\TestCase;
 
 /** Report shapes are the ones real ZAP 2.17.1 wrote with the `traditional-json` template. */
 #[CoversClass(ZapDastAdapter::class)]
+#[CoversClass(ZapRuntime::class)]
 final class ZapDastAdapterTest extends TestCase
 {
     private const string ORIGIN = 'http://127.0.0.1:8080';
@@ -75,7 +77,8 @@ final class ZapDastAdapterTest extends TestCase
     public function cannotBeBuiltForAnotherReleaseOrWithoutAProxyPortOfItsOwn(array $arguments): void
     {
         $this->expectException(InvalidArgumentException::class);
-        new ZapDastAdapter($arguments[0], str_repeat('a', 64), $this->target(), $this->launcher, $this->workspace, $arguments[1]);
+        $this->expectExceptionMessage('Unsupported ZAP version or proxy port.');
+        new ZapDastAdapter($arguments[0], str_repeat('a', 64), $this->target(), new ZapRuntime($this->launcher, $this->workspace, $arguments[1]));
     }
 
     /** @return iterable<string, array{array{0: string, 1: int}}> */
@@ -237,7 +240,7 @@ final class ZapDastAdapterTest extends TestCase
     public function refusesATemporaryDirectoryJavaOptionsCannotCarry(string $name): void
     {
         $workspace = $this->directory . '/' . $name;
-        $adapter = new ZapDastAdapter('2.17.1', str_repeat('a', 64), $this->target(), $this->launcher, $workspace, 39_001);
+        $adapter = new ZapDastAdapter('2.17.1', str_repeat('a', 64), $this->target(), new ZapRuntime($this->launcher, $workspace, 39_001));
 
         $this->assertSame('The temporary directory cannot be passed to Java: its path may hold letters, digits and the characters / . _ + - only.', $adapter->refusal());
         $this->expectException(InvalidArgumentException::class);
@@ -252,6 +255,19 @@ final class ZapDastAdapterTest extends TestCase
         yield 'single quote' => ["a'b"];
         yield 'line break' => ["a\nb"];
         yield 'another option after a tab' => ["a\t-Dhttp.proxyHost=example.com"];
+    }
+
+    #[Test]
+    public function namesTheInstallationThenTheJavaHomeThenTheTemporaryDirectory(): void
+    {
+        $adapter = new ZapDastAdapter('2.17.1', str_repeat('a', 64), $this->target(), new ZapRuntime($this->launcher, $this->directory . '/my files', 39_001, $this->directory . '/missing'));
+
+        $this->assertSame('--java-home must be the canonical path of a directory that holds an executable bin/java.', $adapter->refusal());
+        rename($this->directory . '/zap/zap-2.17.1.jar', $this->directory . '/zap/zap-2.17.2.jar');
+        $this->assertSame(
+            'The ZAP launcher must be the zap.sh of an extracted release of the declared version, in an installation only its owner can write: zap-<version>.jar, lib and plugin are expected beside it.',
+            $adapter->refusal(),
+        );
     }
 
     #[Test]
@@ -312,61 +328,75 @@ final class ZapDastAdapterTest extends TestCase
     /** @param array<string, mixed>|list<mixed> $report */
     #[Test]
     #[DataProvider('inadmissibleReports')]
-    public function refusesAReportItCannotTrust(array $report): void
+    public function refusesAReportItCannotTrust(array $report, string $message): void
     {
         $adapter = $this->adapter();
 
         try {
             $adapter->normalize($this->completed($report));
             $this->fail('The report was admitted.');
-        } catch (InvalidArgumentException) {
+        } catch (InvalidArgumentException $exception) {
+            $this->assertSame($message, $exception->getMessage());
             $this->assertFalse($adapter->strayed());
             $this->assertFalse($adapter->tooLarge());
         }
     }
 
-    /** @return iterable<string, array{array<string, mixed>|list<mixed>}> */
+    /** @return iterable<string, array{array<string, mixed>|list<mixed>, string}> */
     public static function inadmissibleReports(): iterable
     {
         $instance = ['uri' => self::ORIGIN . '/item?id=1', 'method' => 'GET', 'param' => 'id'];
         $alert = ['alertRef' => '40018', 'riskcode' => '3', 'confidence' => '2', 'cweid' => '89', 'instances' => [$instance]];
         $report = static fn (array $alerts): array => ['@programName' => 'ZAP', '@version' => '2.17.1', 'site' => [['@name' => self::ORIGIN, 'alerts' => $alerts]]];
+        $unsupported = 'Unsupported ZAP report, or the launcher is not the declared release.';
+        $site = 'Invalid ZAP site.';
+        $invalid = 'Invalid ZAP alert.';
+        $instanceRefused = 'Invalid ZAP alert instance.';
 
-        yield 'a list' => [[['@programName' => 'ZAP']]];
-        yield 'another program' => [['@programName' => 'Other'] + $report([])];
-        yield 'no program name' => [array_diff_key($report([]), ['@programName' => true])];
-        yield 'another release than the declared one' => [['@version' => '2.17.2'] + $report([])];
-        yield 'no version' => [array_diff_key($report([]), ['@version' => true])];
-        yield 'no site list' => [['@programName' => 'ZAP', '@version' => '2.17.1']];
-        yield 'no site, which means that nothing was requested' => [['@programName' => 'ZAP', '@version' => '2.17.1', 'site' => []]];
-        yield 'sites by name' => [['@programName' => 'ZAP', '@version' => '2.17.1', 'site' => ['first' => ['@name' => self::ORIGIN, 'alerts' => []]]]];
-        yield 'site that is no object' => [['@programName' => 'ZAP', '@version' => '2.17.1', 'site' => [self::ORIGIN]]];
-        yield 'site without alerts' => [['@programName' => 'ZAP', '@version' => '2.17.1', 'site' => [['@name' => self::ORIGIN]]]];
-        yield 'alerts by name' => [['@programName' => 'ZAP', '@version' => '2.17.1', 'site' => [['@name' => self::ORIGIN, 'alerts' => ['first' => $alert]]]]];
-        yield 'alert that is no object' => [$report(['40018'])];
+        yield 'a list' => [[['@programName' => 'ZAP']], $unsupported];
+        yield 'another program' => [['@programName' => 'Other'] + $report([]), $unsupported];
+        yield 'no program name' => [array_diff_key($report([]), ['@programName' => true]), $unsupported];
+        yield 'another release than the declared one' => [['@version' => '2.17.2'] + $report([]), $unsupported];
+        yield 'no version' => [array_diff_key($report([]), ['@version' => true]), $unsupported];
+        yield 'no site list' => [['@programName' => 'ZAP', '@version' => '2.17.1'], $unsupported];
+        yield 'another release that requested nothing' => [['@programName' => 'ZAP', '@version' => '2.17.2', 'site' => []], $unsupported];
+        yield 'no site, which means that nothing was requested' => [['@programName' => 'ZAP', '@version' => '2.17.1', 'site' => []], 'ZAP reports no request to the target.'];
+        yield 'sites by name' => [['@programName' => 'ZAP', '@version' => '2.17.1', 'site' => ['first' => ['@name' => self::ORIGIN, 'alerts' => []]]], $unsupported];
+        yield 'site list given as text' => [['@programName' => 'ZAP', '@version' => '2.17.1', 'site' => self::ORIGIN], $unsupported];
+        yield 'site that is no object' => [['@programName' => 'ZAP', '@version' => '2.17.1', 'site' => [self::ORIGIN]], $site];
+        yield 'site without alerts' => [['@programName' => 'ZAP', '@version' => '2.17.1', 'site' => [['@name' => self::ORIGIN]]], $site];
+        yield 'site without alerts that is not the target' => [['@programName' => 'ZAP', '@version' => '2.17.1', 'site' => [['@name' => 'http://example.com']]], $site];
+        yield 'alerts by name' => [['@programName' => 'ZAP', '@version' => '2.17.1', 'site' => [['@name' => self::ORIGIN, 'alerts' => ['first' => $alert]]]], $site];
+        yield 'invalid alert before a site that is not the target' => [['@programName' => 'ZAP', '@version' => '2.17.1', 'site' => [['@name' => self::ORIGIN, 'alerts' => ['40018']], ['@name' => 'http://example.com', 'alerts' => []]]], $invalid];
+        yield 'alert that is no object' => [$report(['40018']), $invalid];
         foreach (['alertRef', 'riskcode', 'confidence', 'cweid', 'instances'] as $field) {
-            yield 'alert without ' . $field => [$report([array_diff_key($alert, [$field => true])])];
+            yield 'alert without ' . $field => [$report([array_diff_key($alert, [$field => true])]), $invalid];
         }
         $values = [
             'alertRef' => ['', 'sql-injection', '40018 ', '40018-', '-1', '1234567890', 40_018, '40018-1-2'],
             'riskcode' => ['4', '-1', '', 'High', 3, '03', ' 3'],
             'confidence' => ['0', '5', '', 'Medium', 2, '02'],
             'cweid' => ['', 'CWE-89', '-2', '089', '1234567890', 89, '89 '],
-            'instances' => [[], 'none', ['first' => $instance], [[]]],
+            'instances' => [[], 'none', ['first' => $instance]],
         ];
-        foreach ($values as $field => $invalid) {
-            foreach ($invalid as $index => $value) {
-                yield \sprintf('alert with %s that is not one ZAP writes (%d)', $field, $index + 1) => [$report([[...$alert, $field => $value]])];
+        foreach ($values as $field => $unwritten) {
+            foreach ($unwritten as $index => $value) {
+                yield \sprintf('alert with %s that is not one ZAP writes (%d)', $field, $index + 1) => [$report([[...$alert, $field => $value]]), $invalid];
             }
         }
-        yield 'instance that is no object' => [$report([[...$alert, 'instances' => ['GET /item']]])];
+        yield 'alert with a weakness ZAP does not write and a request outside the target' => [$report([[...$alert, 'cweid' => 'CWE-89', 'instances' => [[...$instance, 'uri' => 'http://example.com/item']]]]), $invalid];
+        yield 'instance that is an empty list' => [$report([[...$alert, 'instances' => [[]]]]), $instanceRefused];
+        yield 'instance that is no object' => [$report([[...$alert, 'instances' => ['GET /item']]]), $instanceRefused];
         foreach (['uri', 'method', 'param'] as $field) {
-            yield 'instance without ' . $field => [$report([[...$alert, 'instances' => [array_diff_key($instance, [$field => true])]]])];
-            yield 'instance with ' . $field . ' that is no text' => [$report([[...$alert, 'instances' => [[...$instance, $field => 7]]]])];
+            yield 'instance without ' . $field => [$report([[...$alert, 'instances' => [array_diff_key($instance, [$field => true])]]]), $instanceRefused];
+            yield 'instance with ' . $field . ' that is no text' => [$report([[...$alert, 'instances' => [[...$instance, $field => 7]]]]), $instanceRefused];
         }
         foreach (['get', '', 'GET ', 'GET/1', 'ABCDEFGHIJKLMNOPQ'] as $index => $method) {
-            yield \sprintf('instance with a method that is no method name (%d)', $index + 1) => [$report([[...$alert, 'instances' => [[...$instance, 'method' => $method]]]])];
+            yield \sprintf('instance with a method that is no method name (%d)', $index + 1) => [$report([[...$alert, 'instances' => [[...$instance, 'method' => $method]]]]), $instanceRefused];
         }
+        yield 'request outside the target with a method that is no method name' => [$report([[...$alert, 'instances' => [['uri' => 'http://example.com/item', 'method' => 'get', 'param' => '']]]]), $instanceRefused];
+        yield 'invalid instance before a request outside the target' => [$report([[...$alert, 'instances' => [[...$instance, 'param' => 7], [...$instance, 'uri' => 'http://example.com/item']]]]), $instanceRefused];
+        yield 'invalid instance before a request too long to name' => [$report([[...$alert, 'instances' => [[...$instance, 'param' => 7], [...$instance, 'param' => str_repeat('p', 1024)]]]]), $instanceRefused];
     }
 
     #[Test]
@@ -394,6 +424,15 @@ final class ZapDastAdapterTest extends TestCase
                 $this->assertFalse($adapter->strayed(), $label);
             }
         }
+
+        // A request too long to name is refused before the next request of the alert is read.
+        try {
+            $adapter->normalize($this->completed($this->report([$this->alert('40018', '3', '2', '89', [$requests['input'], ['get', '/login', '']])])));
+            $this->fail('A request too long to name was admitted before an invalid one.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertSame('ZAP reports a request too long to name.', $exception->getMessage());
+            $this->assertTrue($adapter->tooLarge());
+        }
         // The next report of the same adapter starts without that mark.
         $this->assertSame([], $adapter->normalize($this->completed($this->report([]))));
         $this->assertFalse($adapter->tooLarge());
@@ -402,14 +441,15 @@ final class ZapDastAdapterTest extends TestCase
     /** @param array<string, mixed> $report */
     #[Test]
     #[DataProvider('strayedReports')]
-    public function refusesAReportThatNamesAnythingOutsideTheTargetAndSaysSo(array $report): void
+    public function refusesAReportThatNamesAnythingOutsideTheTargetAndSaysSo(array $report, string $message): void
     {
         $adapter = $this->adapter();
 
         try {
             $adapter->normalize($this->completed($report));
             $this->fail('The report was admitted.');
-        } catch (InvalidArgumentException) {
+        } catch (InvalidArgumentException $exception) {
+            $this->assertSame($message, $exception->getMessage());
             $this->assertTrue($adapter->strayed());
             $this->assertFalse($adapter->tooLarge());
         }
@@ -418,22 +458,28 @@ final class ZapDastAdapterTest extends TestCase
         $this->assertFalse($adapter->strayed());
     }
 
-    /** @return iterable<string, array{array<string, mixed>}> */
+    /** @return iterable<string, array{array<string, mixed>, string}> */
     public static function strayedReports(): iterable
     {
         $alert = static fn (string $url): array => ['alertRef' => '10038-1', 'riskcode' => '2', 'confidence' => '3', 'cweid' => '693', 'instances' => [['uri' => $url, 'method' => 'GET', 'param' => '']]];
         $report = static fn (array $sites): array => ['@programName' => 'ZAP', '@version' => '2.17.1', 'site' => $sites];
         $own = ['@name' => self::ORIGIN, 'alerts' => [$alert(self::ORIGIN . '/')]];
+        $site = 'ZAP reports a site that is not the target.';
+        $request = 'ZAP reports a request outside the target.';
 
-        yield 'second site whose port starts like the target port' => [$report([$own, ['@name' => 'http://127.0.0.1:80801', 'alerts' => [$alert('http://127.0.0.1:80801/')]]])];
-        yield 'second site without an alert' => [$report([['@name' => 'http://127.0.0.1:9090', 'alerts' => []], $own])];
-        yield 'site on another machine' => [$report([['@name' => 'http://example.com', 'alerts' => []]])];
-        yield 'target over TLS' => [$report([['@name' => 'https://127.0.0.1:8080', 'alerts' => []]])];
-        yield 'site name with a final slash' => [$report([['@name' => self::ORIGIN . '/', 'alerts' => []]])];
-        yield 'site without a name' => [$report([['alerts' => []]])];
-        yield 'request on another machine under the target site' => [$report([['@name' => self::ORIGIN, 'alerts' => [$alert('http://example.com/item')]]])];
-        yield 'request on a port that starts like the target port' => [$report([['@name' => self::ORIGIN, 'alerts' => [$alert('http://127.0.0.1:80801/item')]]])];
-        yield 'request that only mentions the target' => [$report([['@name' => self::ORIGIN, 'alerts' => [$alert('http://example.com/?next=' . self::ORIGIN . '/')]]])];
+        yield 'second site whose port starts like the target port' => [$report([$own, ['@name' => 'http://127.0.0.1:80801', 'alerts' => [$alert('http://127.0.0.1:80801/')]]]), $site];
+        yield 'second site without an alert' => [$report([['@name' => 'http://127.0.0.1:9090', 'alerts' => []], $own]), $site];
+        yield 'site on another machine' => [$report([['@name' => 'http://example.com', 'alerts' => []]]), $site];
+        yield 'site on another machine with an alert ZAP does not write' => [$report([['@name' => 'http://example.com', 'alerts' => ['40018']]]), $site];
+        yield 'site on another machine before an invalid site' => [$report([['@name' => 'http://example.com', 'alerts' => []], ['@name' => self::ORIGIN]]), $site];
+        yield 'target over TLS' => [$report([['@name' => 'https://127.0.0.1:8080', 'alerts' => []]]), $site];
+        yield 'site name with a final slash' => [$report([['@name' => self::ORIGIN . '/', 'alerts' => []]]), $site];
+        yield 'site without a name' => [$report([['alerts' => []]]), $site];
+        yield 'request on another machine under the target site' => [$report([['@name' => self::ORIGIN, 'alerts' => [$alert('http://example.com/item')]]]), $request];
+        yield 'request on a port that starts like the target port' => [$report([['@name' => self::ORIGIN, 'alerts' => [$alert('http://127.0.0.1:80801/item')]]]), $request];
+        yield 'request that only mentions the target' => [$report([['@name' => self::ORIGIN, 'alerts' => [$alert('http://example.com/?next=' . self::ORIGIN . '/')]]]), $request];
+        yield 'request too long to name outside the target' => [$report([['@name' => self::ORIGIN, 'alerts' => [$alert('http://example.com/' . str_repeat('a', 1100))]]]), $request];
+        yield 'request outside the target before an invalid alert' => [$report([['@name' => self::ORIGIN, 'alerts' => [$alert('http://example.com/item'), '40018']]]), $request];
     }
 
     #[Test]
@@ -460,13 +506,22 @@ final class ZapDastAdapterTest extends TestCase
                 $this->assertSame('ZAP did not complete its plan.', $exception->getMessage());
             }
         }
-        foreach (['', '[]', '"text"', 'null', substr($report, 0, -10)] as $written) {
-            file_put_contents($this->workspace . '/report.json', $written);
+        $unsupported = [InvalidArgumentException::class, 'Unsupported ZAP report, or the launcher is not the declared release.'];
+        // The cut report ends inside a string, which the JSON parser names a control character error.
+        $written = [
+            '' => [JsonException::class, 'Syntax error'], '[]' => $unsupported, '"text"' => $unsupported, 'null' => $unsupported,
+            substr($report, 0, -10) => [JsonException::class, 'Control character error, possibly incorrectly encoded'],
+            substr($report, 0, -1) => [JsonException::class, 'Syntax error'],
+            str_repeat('[', 33) . str_repeat(']', 33) => [JsonException::class, 'Maximum stack depth exceeded'],
+        ];
+        foreach ($written as $bytes => $expected) {
+            file_put_contents($this->workspace . '/report.json', $bytes);
 
             try {
                 $adapter->normalize(new BoundedResult(ExecutionOutcome::Completed, 0, '', ''));
-                $this->fail($written);
-            } catch (InvalidArgumentException|JsonException) {
+                $this->fail($bytes);
+            } catch (InvalidArgumentException|JsonException $exception) {
+                $this->assertSame($expected, [$exception::class, $exception->getMessage()]);
                 $this->assertFalse($adapter->strayed());
                 $this->assertFalse($adapter->tooLarge());
             }
@@ -554,7 +609,7 @@ final class ZapDastAdapterTest extends TestCase
 
     private function adapter(?string $javaHome = null): ZapDastAdapter
     {
-        return new ZapDastAdapter('2.17.1', str_repeat('a', 64), $this->target(), $this->launcher, $this->workspace, 39_001, $javaHome);
+        return new ZapDastAdapter('2.17.1', str_repeat('a', 64), $this->target(), new ZapRuntime($this->launcher, $this->workspace, 39_001, $javaHome));
     }
 
     /**

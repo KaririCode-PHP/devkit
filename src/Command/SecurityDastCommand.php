@@ -21,6 +21,7 @@ use KaririCode\Devkit\Security\SecurityReport;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
 use KaririCode\Devkit\Security\Workspace;
 use KaririCode\Devkit\Security\ZapDastAdapter;
+use KaririCode\Devkit\Security\ZapRuntime;
 use Override;
 use RuntimeException;
 use Throwable;
@@ -146,7 +147,7 @@ final class SecurityDastCommand extends AbstractCommand
 
         try {
             $port = ZapDastAdapter::proxyPort($target) ?? throw new RuntimeException('No free loopback port.');
-            $adapter = new ZapDastAdapter($options['zap-version'], $options['zap-sha256'], $target, $options['zap'], $workspace, $port, $options['java-home'] ?? null);
+            $adapter = new ZapDastAdapter($options['zap-version'], $options['zap-sha256'], $target, new ZapRuntime($options['zap'], $workspace, $port, $options['java-home'] ?? null));
             $refusal = $adapter->refusal();
             if (null !== $refusal) {
                 $this->error($refusal);
