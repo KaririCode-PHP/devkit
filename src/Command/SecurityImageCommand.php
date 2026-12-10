@@ -11,6 +11,7 @@ use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\ExecutionPlan;
 use KaririCode\Devkit\Security\ImageSelection;
 use KaririCode\Devkit\Security\ScannedSource;
+use KaririCode\Devkit\Security\ScanResult;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
@@ -186,9 +187,9 @@ final class SecurityImageCommand extends AbstractCommand
             $this->line('  Package inventories checked: ' . implode(', ', $inspected['inventories']));
         }
         $this->line('');
-        $this->line(rtrim(SecurityReport::summary($reports, $result['decision'], $policy, [TrivyImageAdapter::ID => $options['trivy-version']], $notes, $options['revision'], $dirty, $result['sha256'])));
+        $this->line(rtrim(SecurityReport::summary(new ScanResult($reports, $result['decision'], new ScannedSource($options['revision'], $image->sha256, $dirty), $result['sha256']), $policy, [TrivyImageAdapter::ID => $options['trivy-version']], $notes)));
         $written = (! isset($options['json']) || DocumentFile::write($options['json'], $result['evidence']))
-            && (! isset($options['sarif']) || DocumentFile::write($options['sarif'], SecurityReport::sarif($reports, [], $options['revision'], $image->sha256, $dirty, $result['sha256'])));
+            && (! isset($options['sarif']) || DocumentFile::write($options['sarif'], SecurityReport::sarif(new ScanResult($reports, $result['decision'], new ScannedSource($options['revision'], $image->sha256, $dirty), $result['sha256']), [])));
         if (! $written) {
             $this->error('A report file could not be written; the result above is not recorded.');
 
