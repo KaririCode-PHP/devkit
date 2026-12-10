@@ -15,6 +15,7 @@ use PHPUnit\Framework\TestCase;
 
 #[CoversClass(BoundedExecutor::class)]
 #[CoversClass(BoundedResult::class)]
+#[CoversClass(ExecutionBudget::class)]
 #[CoversClass(ExecutionOutcome::class)]
 final class BoundedExecutorTest extends TestCase
 {

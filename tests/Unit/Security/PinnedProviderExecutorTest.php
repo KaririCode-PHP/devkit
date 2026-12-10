@@ -18,6 +18,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(ExecutableAdmission::class)]
 #[CoversClass(ExecutableVerifier::class)]
 #[CoversClass(PinnedProviderExecutor::class)]
+#[CoversClass(ProviderPin::class)]
 final class PinnedProviderExecutorTest extends TestCase
 {
     private ?string $directory = null;
