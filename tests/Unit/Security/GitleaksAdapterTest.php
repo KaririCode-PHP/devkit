@@ -123,46 +123,58 @@ final class GitleaksAdapterTest extends TestCase
     /** @param list<mixed>|array<string, mixed>|string $report */
     #[Test]
     #[DataProvider('inadmissibleResults')]
-    public function rejectsAResultItCannotTrust(ExecutionOutcome $outcome, ?int $exitCode, array|string $report, string $stderr): void
+    public function rejectsAResultItCannotTrust(ExecutionOutcome $outcome, ?int $exitCode, array|string $report, string $stderr, string $message, string $class = InvalidArgumentException::class): void
     {
-        $rejected = false;
-
         try {
             $this->adapter()->normalize(new BoundedResult($outcome, $exitCode, \is_string($report) ? $report : json_encode($report, JSON_THROW_ON_ERROR), $stderr));
-        } catch (InvalidArgumentException|JsonException) {
-            $rejected = true;
+            $this->fail('An inadmissible result was admitted.');
+        } catch (InvalidArgumentException|JsonException $exception) {
+            $this->assertSame([$class, $message], [$exception::class, $exception->getMessage()]);
         }
-
-        $this->assertTrue($rejected);
     }
 
-    /** @return iterable<string, array{ExecutionOutcome, ?int, list<mixed>|array<string, mixed>|string, string}> */
+    /** @return iterable<string, array{0: ExecutionOutcome, 1: ?int, 2: list<mixed>|array<string, mixed>|string, 3: string, 4: string, 5?: string}> */
     public static function inadmissibleResults(): iterable
     {
         $leak = self::leak('github-pat', 'config/app.env', 2);
         $found = "9:40AM WRN leaks found: 1\n";
+        $refused = 'Gitleaks did not produce an admissible result.';
+        $contradicts = 'Gitleaks exit status or log contradicts its report.';
+        $unsupported = 'Unsupported or unredacted Gitleaks finding.';
+        $location = 'Invalid Gitleaks finding location.';
 
-        yield 'timeout' => [ExecutionOutcome::Timeout, null, '', ''];
-        yield 'tool failure' => [ExecutionOutcome::Completed, 1, '[]', "9:40AM ERR stderr-canary\n"];
-        yield 'unknown option' => [ExecutionOutcome::Completed, 126, '', 'Error: unknown flag'];
-        yield 'leaks with a success status' => [ExecutionOutcome::Completed, 0, [$leak], $found];
-        yield 'no leak with the leak status' => [ExecutionOutcome::Completed, 3, [], ''];
-        yield 'skipped directory' => [ExecutionOutcome::Completed, 0, [], "9:40AM WRN skipping directory error=\"permission denied\" path=locked\n"];
-        yield 'skipped file next to leaks' => [ExecutionOutcome::Completed, 3, [$leak], "9:40AM WRN skipping file: permission denied path=secret\n" . $found];
-        yield 'log without the leak count' => [ExecutionOutcome::Completed, 3, [$leak], ''];
-        yield 'leak count that differs from the report' => [ExecutionOutcome::Completed, 3, [$leak], "9:40AM WRN leaks found: 2\n"];
-        yield 'report cut short' => [ExecutionOutcome::Completed, 3, '[{"RuleID":"github-pat"', $found];
-        yield 'report is not a list' => [ExecutionOutcome::Completed, 3, ['leaks' => [$leak]], $found];
-        yield 'leak is not an object' => [ExecutionOutcome::Completed, 3, ['github-pat'], $found];
-        yield 'secret that is not redacted' => [ExecutionOutcome::Completed, 3, [['Secret' => 'secret-canary'] + $leak], $found];
-        yield 'secret missing' => [ExecutionOutcome::Completed, 3, [array_diff_key($leak, ['Secret' => true])], $found];
-        yield 'leak behind a symbolic link' => [ExecutionOutcome::Completed, 3, [['SymlinkFile' => 'link'] + $leak], $found];
-        yield 'rule missing' => [ExecutionOutcome::Completed, 3, [array_diff_key($leak, ['RuleID' => true])], $found];
-        yield 'file outside the project' => [ExecutionOutcome::Completed, 3, [['File' => '../outside.env'] + $leak], $found];
-        yield 'absolute file' => [ExecutionOutcome::Completed, 3, [['File' => '/etc/passwd'] + $leak], $found];
-        yield 'line zero' => [ExecutionOutcome::Completed, 3, [['StartLine' => 0] + $leak], $found];
-        yield 'negative column' => [ExecutionOutcome::Completed, 3, [['StartColumn' => -1] + $leak], $found];
-        yield 'line is text' => [ExecutionOutcome::Completed, 3, [['EndLine' => '2'] + $leak], $found];
+        yield 'timeout' => [ExecutionOutcome::Timeout, null, '', '', $refused];
+        yield 'tool failure' => [ExecutionOutcome::Completed, 1, '[]', "9:40AM ERR stderr-canary\n", $refused];
+        yield 'unknown option' => [ExecutionOutcome::Completed, 126, '', 'Error: unknown flag', $refused];
+        yield 'tool failure before its output is read' => [ExecutionOutcome::Completed, 1, '{', '', $refused];
+        yield 'leaks with a success status' => [ExecutionOutcome::Completed, 0, [$leak], $found, $contradicts];
+        yield 'no leak with the leak status' => [ExecutionOutcome::Completed, 3, [], '', $contradicts];
+        yield 'skipped directory' => [ExecutionOutcome::Completed, 0, [], "9:40AM WRN skipping directory error=\"permission denied\" path=locked\n", $contradicts];
+        yield 'skipped file next to leaks' => [ExecutionOutcome::Completed, 3, [$leak], "9:40AM WRN skipping file: permission denied path=secret\n" . $found, $contradicts];
+        yield 'log without the leak count' => [ExecutionOutcome::Completed, 3, [$leak], '', $contradicts];
+        yield 'leak count that differs from the report' => [ExecutionOutcome::Completed, 3, [$leak], "9:40AM WRN leaks found: 2\n", $contradicts];
+        yield 'leak count with a three-digit hour' => [ExecutionOutcome::Completed, 3, [$leak], "100:40AM WRN leaks found: 1\n", $contradicts];
+        yield 'report cut short' => [ExecutionOutcome::Completed, 3, '[{"RuleID":"github-pat"', $found, 'Syntax error', JsonException::class];
+        yield 'report nested too deep' => [ExecutionOutcome::Completed, 3, str_repeat('[', 17) . str_repeat(']', 17), $found, 'Maximum stack depth exceeded', JsonException::class];
+        yield 'report is not a list' => [ExecutionOutcome::Completed, 3, ['leaks' => [$leak]], $found, 'Invalid Gitleaks report.'];
+        yield 'report is not a list and the log is wrong' => [ExecutionOutcome::Completed, 0, '{}', 'skipped', 'Invalid Gitleaks report.'];
+        yield 'leak is not an object' => [ExecutionOutcome::Completed, 3, ['github-pat'], $found, $unsupported];
+        yield 'secret that is not redacted' => [ExecutionOutcome::Completed, 3, [['Secret' => 'secret-canary'] + $leak], $found, $unsupported];
+        yield 'secret missing' => [ExecutionOutcome::Completed, 3, [array_diff_key($leak, ['Secret' => true])], $found, $unsupported];
+        yield 'leak behind a symbolic link' => [ExecutionOutcome::Completed, 3, [['SymlinkFile' => 'link'] + $leak], $found, $unsupported];
+        yield 'symbolic link that is not text' => [ExecutionOutcome::Completed, 3, [['SymlinkFile' => 7] + $leak], $found, $unsupported];
+        yield 'rule missing' => [ExecutionOutcome::Completed, 3, [array_diff_key($leak, ['RuleID' => true])], $found, $unsupported];
+        yield 'file that is not text' => [ExecutionOutcome::Completed, 3, [['File' => 7] + $leak], $found, $unsupported];
+        yield 'file outside the project' => [ExecutionOutcome::Completed, 3, [['File' => '../outside.env'] + $leak], $found, 'Invalid source location.'];
+        yield 'absolute file' => [ExecutionOutcome::Completed, 3, [['File' => '/etc/passwd'] + $leak], $found, 'Invalid source location.'];
+        yield 'line zero' => [ExecutionOutcome::Completed, 3, [['StartLine' => 0] + $leak], $found, 'Invalid source location.'];
+        yield 'negative column' => [ExecutionOutcome::Completed, 3, [['StartColumn' => -1] + $leak], $found, $location];
+        yield 'line is text' => [ExecutionOutcome::Completed, 3, [['EndLine' => '2'] + $leak], $found, $location];
+        yield 'column missing' => [ExecutionOutcome::Completed, 3, [array_diff_key($leak, ['EndColumn' => true])], $found, $location];
+        yield 'unredacted secret before a wrong location' => [ExecutionOutcome::Completed, 3, [['Secret' => 'x', 'StartLine' => -1] + $leak], $found, $unsupported];
+        yield 'wrong location before a file outside the project' => [ExecutionOutcome::Completed, 3, [['EndColumn' => -1, 'File' => '../x'] + $leak], $found, $location];
+        yield 'first leak decides' => [ExecutionOutcome::Completed, 3, [['StartColumn' => -1] + $leak, 'github-pat'], "9:40AM WRN leaks found: 2\n", $location];
+        yield 'later leak is refused too' => [ExecutionOutcome::Completed, 3, [$leak, ['File' => '/etc/passwd'] + $leak], "9:40AM WRN leaks found: 2\n", 'Invalid source location.'];
     }
 
     private function adapter(): GitleaksAdapter

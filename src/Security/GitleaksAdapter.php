@@ -79,6 +79,20 @@ final readonly class GitleaksAdapter implements ScanProvider
     #[\Override]
     public function normalize(BoundedResult $result): array
     {
+        $findings = [];
+        foreach ($this->leaks($result) as $leak) {
+            $findings[] = $this->finding($leak);
+        }
+
+        return FindingSet::normalize($findings);
+    }
+
+    /**
+     * The leaks of a completed scan, once its exit status and its log agree with the report.
+     * @return list<mixed>
+     */
+    private function leaks(BoundedResult $result): array
+    {
         if (ExecutionOutcome::Completed !== $result->outcome || ! \in_array($result->exitCode, [0, self::LEAKS], true)) {
             throw new InvalidArgumentException('Gitleaks did not produce an admissible result.');
         }
@@ -92,31 +106,41 @@ final readonly class GitleaksAdapter implements ScanProvider
         if ($stderr !== $expected || (0 === $result->exitCode) !== ([] === $leaks)) {
             throw new InvalidArgumentException('Gitleaks exit status or log contradicts its report.');
         }
-        $findings = [];
-        foreach ($leaks as $leak) {
-            if (! $leak instanceof stdClass || ! \is_string($leak->RuleID ?? null) || ! \is_string($leak->File ?? null)
-                || 'REDACTED' !== ($leak->Secret ?? null) || '' !== ($leak->SymlinkFile ?? '')) {
-                throw new InvalidArgumentException('Unsupported or unredacted Gitleaks finding.');
+
+        return $leaks;
+    }
+
+    private function finding(mixed $leak): SecurityFinding
+    {
+        if (! $leak instanceof stdClass || ! \is_string($leak->RuleID ?? null) || ! \is_string($leak->File ?? null)
+            || 'REDACTED' !== ($leak->Secret ?? null) || '' !== ($leak->SymlinkFile ?? '')) {
+            throw new InvalidArgumentException('Unsupported or unredacted Gitleaks finding.');
+        }
+        $position = $this->position($leak);
+
+        return SecurityFinding::fromArray([
+            'schema_version' => '1.0', 'provider' => self::ID, 'provider_version' => $this->version,
+            'provider_sha256' => $this->sha256, 'category' => 'secret', 'subject_kind' => 'source',
+            'subject' => $leak->File, 'line' => $position[0], 'rule' => $leak->RuleID,
+            'occurrence' => \sprintf('%d:%d-%d:%d', ...$position),
+            // Gitleaks grades no severity; unknown always blocks.
+            'severity' => 'unknown', 'confidence' => 'unknown', 'cve' => null, 'cwe' => null,
+            'cvss_tenths' => null, 'cvss_vector' => null,
+        ]);
+    }
+
+    /** @return non-empty-list<int> Start line, start column, end line and end column of a leak */
+    private function position(stdClass $leak): array
+    {
+        $position = [];
+        foreach (['StartLine', 'StartColumn', 'EndLine', 'EndColumn'] as $field) {
+            $value = $leak->{$field} ?? null;
+            if (! \is_int($value) || $value < 0) {
+                throw new InvalidArgumentException('Invalid Gitleaks finding location.');
             }
-            $position = [];
-            foreach (['StartLine', 'StartColumn', 'EndLine', 'EndColumn'] as $field) {
-                $value = $leak->{$field} ?? null;
-                if (! \is_int($value) || $value < 0) {
-                    throw new InvalidArgumentException('Invalid Gitleaks finding location.');
-                }
-                $position[] = $value;
-            }
-            $findings[] = SecurityFinding::fromArray([
-                'schema_version' => '1.0', 'provider' => self::ID, 'provider_version' => $this->version,
-                'provider_sha256' => $this->sha256, 'category' => 'secret', 'subject_kind' => 'source',
-                'subject' => $leak->File, 'line' => $position[0], 'rule' => $leak->RuleID,
-                'occurrence' => \sprintf('%d:%d-%d:%d', ...$position),
-                // Gitleaks grades no severity; unknown always blocks.
-                'severity' => 'unknown', 'confidence' => 'unknown', 'cve' => null, 'cwe' => null,
-                'cvss_tenths' => null, 'cvss_vector' => null,
-            ]);
+            $position[] = $value;
         }
 
-        return FindingSet::normalize($findings);
+        return $position;
     }
 }
