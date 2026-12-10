@@ -690,13 +690,106 @@ final class AssureCommandTest extends KcodeTestCase
         $this->assertSame('docker', $this->decode((string) file_get_contents($this->evidence . '/assurance.json'))['tools']['execution']);
     }
 
+    #[Test]
+    public function runsNoControlWhenTheToolchainCannotBePrepared(): void
+    {
+        $composer = $this->directory . '/composer-that-fails';
+        file_put_contents($composer, "#!/bin/sh\nexit 1\n");
+        chmod($composer, 0o755);
+        $result = $this->launch(['assure', '--profile=fast', '--evidence=' . $this->evidence, ...$this->source()], null, ['COMPOSER_BINARY' => $composer]);
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringContainsString("Installing the toolchain into .kcode/vendor/ ...\n", $result['stdout']);
+        $this->assertStringNotContainsString('Assurance run', $result['stdout']);
+        $this->assertStringContainsString('The toolchain could not be prepared; no control was run.', $result['stderr']);
+        $this->assertSame([], $this->entries($this->evidence));
+        $this->assertSame([], $this->started());
+    }
+
+    #[Test]
+    public function recordsNothingWhenItsSummaryWouldBeLargerThanAConsumerReads(): void
+    {
+        $this->install();
+        foreach (['php-cs-fixer', 'psalm', 'phpunit'] as $tool) {
+            $this->remove($tool);
+        }
+        // JSON writes each of these characters in 12 bytes, so each control of the plan takes about 384 KiB of the summary.
+        $change = ['required' => false, 'arguments' => array_fill(0, 32, str_repeat("\u{1F600}", 1024))];
+        $this->project(['profiles' => ['fast' => ['style' => $change, 'static-analysis' => $change, 'tests' => $change]]]);
+        $result = $this->launch(['assure', '--profile=fast', '--evidence=' . $this->evidence, ...$this->source()]);
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        // The decision is printed, but no summary carries it.
+        $this->assertStringEndsWith("\nResult: passed. Every selected control passed, or is optional and not available here.\n", $result['stdout']);
+        $this->assertStringContainsString('The run could not be completed; nothing is recorded.', $result['stderr']);
+        $this->assertSame([], $this->entries($this->evidence));
+        $this->assertSame([], $this->started());
+    }
+
+    #[Test]
+    public function recordsNoResultWhenItsSummaryCannotBeWritten(): void
+    {
+        $this->install();
+        // The name of the summary is taken during the run, after the directory was admitted.
+        $this->tool('phpstan', 0, 'mkdir ' . escapeshellarg($this->evidence . '/assurance.json'));
+        $result = $this->launch(['assure', '--profile=fast', '--evidence=' . $this->evidence, ...$this->source()]);
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringEndsWith("\nResult: passed. Every selected control passed, or is optional and not available here.\n", $result['stdout']);
+        $this->assertStringContainsString('The summary could not be written; the result above is not recorded.', $result['stderr']);
+        // Nothing is left beside what took the name, not even a partial summary.
+        $this->assertSame(['assurance.json'], $this->entries($this->evidence));
+        $this->assertDirectoryExists($this->evidence . '/assurance.json');
+    }
+
+    #[Test]
+    public function countsAControlWhoseReportCannotBeWrittenAsNotCompleted(): void
+    {
+        $this->install();
+        $this->fixture();
+        $this->project(['profiles' => ['fast' => ['architecture' => true]]]);
+        // The analyser runs before the architecture control and takes the name of its report.
+        $this->tool('phpstan', 0, 'mkdir ' . escapeshellarg($this->evidence . '/architecture.json'));
+        $result = $this->launch(['assure', '--profile=fast', '--evidence=' . $this->evidence, ...$this->source()]);
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertControl($result['stdout'], 'architecture', 'error', 'a report of the command was not written');
+        $this->assertSame(['architecture.json', 'assurance.json'], $this->entries($this->evidence));
+        $summary = $this->decode((string) file_get_contents($this->evidence . '/assurance.json'));
+        $this->assertSame(['outcome' => 'incomplete', 'reasons' => ['control_error:architecture']], $summary['decision']);
+        $this->assertSame(['error', 'report-not-written', 0, []], [$summary['results'][2]['status'], $summary['results'][2]['reason'], $summary['results'][2]['exit_code'], $summary['results'][2]['evidence']]);
+        // The summary is recorded and verifies: it says the control did not complete.
+        $verification = $this->verify($result['stdout']);
+        $this->assertSame(2, $verification['exitCode'], $verification['stdout'] . $verification['stderr']);
+        $this->assertStringEndsWith("\nVerification: verified. The summary and every report it names match their digests and the given source.\n  control_error:architecture\nResult: incomplete, as the summary records it.\n", $verification['stdout']);
+    }
+
+    #[Test]
+    public function describesOnlyTheLockedPackagesThatAreInTheirFormat(): void
+    {
+        $this->install();
+        $packages = array_map(static fn (string $name): array => ['name' => $name, 'version' => '9.9.9'], $this->required());
+        file_put_contents($this->projectRoot . '/.kcode/composer.lock', json_encode(
+            ['packages' => ['not a package', 42, null, ...$packages], 'packages-dev' => 'not a list'],
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
+        ));
+        $result = $this->launch(['assure', '--profile=fast', '--evidence=' . $this->evidence, ...$this->source()]);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $tools = $this->decode((string) file_get_contents($this->evidence . '/assurance.json'))['tools'];
+        $this->assertSame($this->required(), array_column($tools['packages'], 'name'));
+        $this->assertSame(['9.9.9'], array_values(array_unique(array_column($tools['packages'], 'version'))));
+        $this->assertSame(hash_file('sha256', $this->projectRoot . '/.kcode/composer.lock'), $tools['toolchain_lock_sha256']);
+    }
+
     /**
      * @param list<string> $arguments
+     * @param array<string, string> $environment Variables that replace the ones of a run
      * @return array{exitCode: int, stdout: string, stderr: string}
      */
-    private function launch(array $arguments, ?string $workingDirectory = null): array
+    private function launch(array $arguments, ?string $workingDirectory = null, array $environment = []): array
     {
-        return $this->kcode($arguments, $workingDirectory, ['PATH' => $this->directory . '/bin', 'TMPDIR' => $this->directory . '/tmp']);
+        return $this->kcode($arguments, $workingDirectory, ['PATH' => $this->directory . '/bin', 'TMPDIR' => $this->directory . '/tmp', ...$environment]);
     }
 
     /**
@@ -733,13 +826,17 @@ final class AssureCommandTest extends KcodeTestCase
         }
     }
 
-    /** A stand-in for a tool: it logs how it was started, prints a line no export may hold, and ends with the given status. */
-    private function tool(string $name, int $exitCode = 0): void
+    /**
+     * A stand-in for a tool: it logs how it was started, runs the given shell command, prints a line no export may
+     * hold, and ends with the given status.
+     */
+    private function tool(string $name, int $exitCode = 0, string $command = ''): void
     {
         $path = 'composer' === $name ? $this->directory . '/bin/composer' : $this->projectRoot . '/.kcode/vendor/bin/' . $name;
         file_put_contents($path, \sprintf(
-            "#!/bin/sh\nprintf '%%s\\n' \"\$*\" >> %s\necho output-canary-%s\nexit %d\n",
+            "#!/bin/sh\nprintf '%%s\\n' \"\$*\" >> %s\n%secho output-canary-%s\nexit %d\n",
             escapeshellarg($this->directory . '/log/' . $name),
+            '' === $command ? '' : $command . "\n",
             $name,
             $exitCode,
         ));

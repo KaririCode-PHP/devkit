@@ -782,6 +782,19 @@ final class SecurityScanCommandTest extends KcodeTestCase
         yield 'null' => ['null'];
     }
 
+    #[Test]
+    public function startsNoToolWhenItCannotGiveThemThisPhp(): void
+    {
+        // The launcher reads its code, the project and the workspace, and not the PHP executable it gives the tools.
+        $result = $this->scan([], $this->withUnreadable(PHP_BINARY));
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame('', $result['stdout']);
+        $this->assertStringContainsString('The scan could not be run; verify the project root, the temporary directory and the supplied values.', $result['stderr']);
+        $this->assertSame([], $this->started());
+        $this->assertSame([], $this->entries($this->temporary));
+    }
+
     /**
      * @param array<string, string> $overrides
      * @param array<string, string> $environment

@@ -242,6 +242,104 @@ final class MigrateTest extends KcodeTestCase
         );
     }
 
+    #[Test]
+    public function printsItsUsageAndPurposeWithoutTouchingFiles(): void
+    {
+        $result = $this->kcode(['migrate', '--help']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stderr']);
+        $this->assertSame(
+            "Usage: kcode migrate [--dry-run] [--no-interaction] [--keep-configs]\n\n"
+            . "Remove Docker scaffolding, QA tools in require-dev and root configs (--keep-configs)\n",
+            $result['stdout'],
+        );
+        $this->assertDirectoryExists($this->projectRoot . '/.docker');
+        $this->assertFileDoesNotExist($this->projectRoot . '/devkit.php');
+    }
+
+    #[Test]
+    public function keepConfigsWithNothingElseToMigrateOnlyEnablesRootConfigs(): void
+    {
+        $this->leaveOnlyTheRootConfig();
+        $before = (string) file_get_contents($this->projectRoot . '/composer.json');
+
+        $result = $this->kcode(['migrate', '--no-interaction', '--keep-configs']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        // No other step has anything to do, so none asks or reports.
+        $this->assertStringEndsWith(
+            "  Root tool configs kept — devkit.php → 'root_configs' => true\n\n"
+            . "    ✓ phpunit.xml\n\n"
+            . "✓ devkit.php: 'root_configs' => true — kcode runs the tools with the root configs.\n\n"
+            . "  Summary\n\n✓ 1 item(s) migrated.\n\n  Next steps:\n"
+            . "    kcode quality     provisions .kcode/ and runs the full pipeline\n",
+            $this->plain($result['stdout']),
+        );
+        $this->assertStringContainsString("'root_configs' => true", (string) file_get_contents($this->projectRoot . '/devkit.php'));
+        $this->assertSame($before, file_get_contents($this->projectRoot . '/composer.json'));
+        $this->assertFileExists($this->projectRoot . '/phpunit.xml');
+    }
+
+    #[Test]
+    public function leavesRootConfigsTheProjectTurnedOffToTheUser(): void
+    {
+        $this->leaveOnlyTheRootConfig();
+        $devkit = "<?php\n\nreturn [\n    'root_configs' => false,\n];\n";
+        file_put_contents($this->projectRoot . '/devkit.php', $devkit);
+
+        $result = $this->kcode(['migrate', '--no-interaction', '--keep-configs']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringEndsWith(
+            "⚠ Could not update devkit.php — add 'root_configs' => true yourself.\n\n  Summary\n\n⚠ No changes applied.\n",
+            $this->plain($result['stdout']),
+        );
+        $this->assertSame($devkit, file_get_contents($this->projectRoot . '/devkit.php'));
+    }
+
+    #[Test]
+    public function leavesAPackageToTheUserWhenDevkitPhpAlreadyListsTools(): void
+    {
+        $devkit = "<?php\n\nreturn [\n    'tools' => ['infection/infection' => '^0.29'],\n];\n";
+        file_put_contents($this->projectRoot . '/devkit.php', $devkit);
+
+        $result = $this->kcode(['migrate', '--no-interaction']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringEndsWith(
+            '✓ Removed 5 package(s) from require-dev: phpunit/phpunit, phpstan/phpstan, friendsofphp/php-cs-fixer, '
+            . "squizlabs/php_codesniffer, enlightn/security-checker\n"
+            . "⚠ devkit.php already defines 'tools' — add these and remove them from require-dev yourself:\n"
+            . "    'mockery/mockery' => '^1.6',\n"
+            . "✓ Rewrote composer script(s): test, check-style, fix-style, analyse\n\n"
+            . "  Summary\n\n✓ 17 item(s) migrated.\n\n  Next steps:\n"
+            . "    composer update   drop the removed packages from composer.lock and vendor/\n"
+            . "    kcode quality     provisions .kcode/ and runs the full pipeline\n"
+            . "    kcode up          starts the shared PHP container (.kcode/docker/)\n",
+            $this->plain($result['stdout']),
+        );
+        $this->assertSame($devkit, file_get_contents($this->projectRoot . '/devkit.php'));
+        /** @var array{require-dev: array<string, string>} $composer */
+        $composer = json_decode((string) file_get_contents($this->projectRoot . '/composer.json'), true);
+        // The package stays in require-dev until the user lists it in devkit.php.
+        $this->assertSame(['mockery/mockery' => '^1.6'], $composer['require-dev']);
+    }
+
+    /** Reduce the legacy layout to one root tool config: no Docker scaffolding, QA tool, script, other config or cache path. */
+    private function leaveOnlyTheRootConfig(): void
+    {
+        $this->writeComposerJson([
+            'name' => 'kariricode/validator',
+            'require' => ['php' => '^8.3'],
+            'autoload' => ['psr-4' => ['KaririCode\\Validator\\' => 'src/']],
+        ]);
+        foreach (['.docker/php/Dockerfile', '.docker/php/kariricode-php.ini', 'docker-compose.yml', '.env.example', 'Makefile', 'phpcs.xml', 'phpinsights.php', '.php-cs-fixer.cache'] as $file) {
+            unlink($this->projectRoot . '/' . $file);
+        }
+        rmdir($this->projectRoot . '/.docker/php');
+        rmdir($this->projectRoot . '/.docker');
+    }
+
     /** The output without its colour codes. */
     private function plain(string $output): string
     {

@@ -438,6 +438,109 @@ final class QualityScriptCommandTest extends KcodeTestCase
         $this->assertStringContainsString('baseline accepts a parameters breach that no longer exists', $result['stderr']);
     }
 
+    #[Test]
+    #[DataProvider('scripts')]
+    public function printsTheUsageAndThePurposeOfAScriptWithoutRunningIt(string $command, string $usage, string $purpose): void
+    {
+        $result = $this->kcode([$command, '--help']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame("Usage: kcode {$command} {$usage}\n\n{$purpose}\n", $result['stdout']);
+        $this->assertSame('', $this->composerCalls());
+        $this->assertDirectoryDoesNotExist($this->projectRoot . '/.kcode');
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function scripts(): iterable
+    {
+        yield 'complexity' => ['complexity', '[<source-dir> [<baseline.json>]]', 'Check architectural complexity budgets [source-dir [baseline.json]]'];
+        yield 'secret:scan' => ['secret:scan', '[--self-test]', 'Scan project files for credential patterns [--self-test]'];
+        yield 'sbom' => ['sbom', '[<output>]', 'Generate CycloneDX 1.5 from Composer locks [output]'];
+        yield 'coverage:evidence' => ['coverage:evidence', '<coverage.php> <repository> <revision> <run_id> <output.json>', 'Export trusted PHPUnit line-coverage evidence'];
+    }
+
+    #[Test]
+    public function runsNoScriptWithoutATemporaryDirectory(): void
+    {
+        $file = \dirname($this->projectRoot) . '/file';
+        file_put_contents($file, '');
+        $result = $this->kcode(['secret:scan', '--self-test'], null, ['TMPDIR' => $file . '/temporary']);
+
+        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringContainsString('Cannot create quality-script directory.', $result['stderr']);
+        $this->assertStringNotContainsString('secret-scan self-test: ok', $result['stdout']);
+    }
+
+    #[Test]
+    public function runsNoScriptWhereItCannotCreateOne(): void
+    {
+        $temporary = \dirname($this->projectRoot) . '/temporary';
+        mkdir($temporary, 0o700);
+        $this->makeReadOnly($temporary);
+
+        try {
+            $result = $this->kcode(['secret:scan', '--self-test'], null, ['TMPDIR' => $temporary]);
+        } finally {
+            chmod($temporary, 0o700);
+        }
+
+        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringContainsString('Cannot allocate quality-script file.', $result['stderr']);
+        $this->assertStringNotContainsString('secret-scan self-test: ok', $result['stdout']);
+        $this->assertSame(['.', '..'], scandir($temporary));
+    }
+
+    #[Test]
+    public function runsNoScriptThatWouldBeOutsideTheMountedProject(): void
+    {
+        $this->markContainerRunning();
+        $first = $this->kcode(['secret:scan', '--self-test', '--docker']);
+        $this->assertSame(0, $first['exitCode'], $first['stdout'] . $first['stderr']);
+        $temporary = \dirname($this->projectRoot) . '/temporary';
+        mkdir($temporary, 0o700);
+        // The container sees the project only: a script the system's temporary directory would take in is not run.
+        $this->makeReadOnly($this->projectRoot . '/.kcode');
+
+        try {
+            $result = $this->kcode(['secret:scan', '--self-test', '--docker'], null, ['TMPDIR' => $temporary]);
+        } finally {
+            chmod($this->projectRoot . '/.kcode', 0o755);
+        }
+
+        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringContainsString('Quality-script allocation escaped its requested directory.', $result['stderr']);
+        $this->assertSame(1, substr_count($this->dockerCalls(), ' php ' . $this->projectRoot . '/.kcode/kcode-quality-'));
+        $this->assertSame(['.', '..'], scandir($temporary));
+        $this->assertSame([], glob($this->projectRoot . '/.kcode/kcode-quality-*'));
+    }
+
+    #[Test]
+    public function runsNoScriptItCannotCopyFromTheBundle(): void
+    {
+        $directory = \dirname($this->projectRoot);
+        mkdir($directory . '/temporary', 0o700);
+        $result = $this->kcode(['secret:scan', '--self-test'], null, [
+            ...$this->withUnreadable(\dirname(__DIR__, 2) . '/resources'),
+            'TMPDIR' => $directory . '/temporary',
+        ]);
+
+        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame('', $result['stdout']);
+        $this->assertStringContainsString('Cannot materialize bundled quality script.', $result['stderr']);
+        $this->assertSame(['.', '..'], scandir($directory . '/temporary'));
+    }
+
+    /** Takes the write permission of a directory from its owner; skips the test when this run can write it anyway, as root can. */
+    private function makeReadOnly(string $directory): void
+    {
+        chmod($directory, 0o500);
+        clearstatcache();
+        if (is_writable($directory)) {
+            chmod($directory, 0o700);
+            $this->markTestSkipped('This run can write a directory whose mode makes it read-only.');
+        }
+    }
+
     /**
      * Point the toolchain autoloader at the installed development one, not at the fake Composer stub, for
      * the scripts that parse code.

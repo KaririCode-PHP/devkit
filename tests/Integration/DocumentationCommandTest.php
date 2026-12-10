@@ -60,4 +60,20 @@ final class DocumentationCommandTest extends KcodeTestCase
         $this->assertSame(1, $result['exitCode']);
         $this->assertStringContainsString('symbolic link', $result['stderr']);
     }
+
+    #[Test]
+    public function eachCommandPrintsItsUsageAndPurpose(): void
+    {
+        $helps = [
+            'docs:discover' => "Usage: kcode docs:discover\n\nInventory documentation sources with SHA-256 hashes (host, JSON)\n",
+            'docs:verify' => "Usage: kcode docs:verify\n\nCheck minimum documentation source structure (host, JSON)\n",
+        ];
+
+        foreach ($helps as $command => $help) {
+            $result = $this->kcode([$command, '--help']);
+
+            $this->assertSame(0, $result['exitCode'], $result['stderr']);
+            $this->assertSame($help, $result['stdout'], $command);
+        }
+    }
 }

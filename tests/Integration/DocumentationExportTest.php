@@ -78,6 +78,60 @@ final class DocumentationExportTest extends KcodeTestCase
         $this->assertContains('provenance: Source does not match revision: src/Service.php', $report['issues']);
     }
 
+    #[Test]
+    public function printsItsUsageAndPurpose(): void
+    {
+        $result = $this->kcode(['docs:export', '--help']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stderr']);
+        $this->assertSame("Usage: kcode docs:export [--provenance | --release=TAG]\n\nExport versioned documentation knowledge and section hashes (host, JSON)\n", $result['stdout']);
+    }
+
+    #[Test]
+    public function refusesArgumentsOtherThanOneOfItsOptions(): void
+    {
+        foreach ([['--unknown'], ['--provenance', '--provenance'], ['--provenance', '--release=v1.2.3'], ['--release']] as $arguments) {
+            $result = $this->kcode(['docs:export', ...$arguments]);
+
+            $this->assertSame(1, $result['exitCode'], implode(' ', $arguments));
+            $this->assertSame('', $result['stdout']);
+            $this->assertStringContainsString('Expected --provenance, --release=TAG or no arguments.', $result['stderr']);
+        }
+    }
+
+    #[Test]
+    public function bindsAReleaseExportToTheRevisionOfItsLocalTag(): void
+    {
+        $executor = new ProcessExecutor($this->projectRoot);
+        if (! $executor->execute('git', ['git', '--version'], false)->success) {
+            $this->markTestSkipped('Git is unavailable.');
+        }
+        $this->fixture();
+        foreach ([
+            ['init'],
+            ['add', 'composer.json', 'README.md', 'LICENSE', 'src/Service.php'],
+            ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-m', 'Fixture'],
+            ['-c', 'tag.gpgsign=false', 'tag', 'v1.2.3'],
+        ] as $arguments) {
+            $result = $executor->execute('git', ['git', ...$arguments], false);
+            $this->assertTrue($result->success, $result->stderr);
+        }
+        $revision = trim($executor->execute('git', ['git', 'rev-parse', 'HEAD'], false)->stdout);
+
+        $result = $this->kcode(['docs:export', '--release=v1.2.3']);
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+        $this->assertTrue($report['passed']);
+        $this->assertTrue($report['provenanceRequested']);
+        $this->assertSame($revision, $report['revision']);
+
+        $result = $this->kcode(['docs:export', '--release=v9.9.9']);
+        $this->assertSame(1, $result['exitCode']);
+        $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+        $this->assertFalse($report['passed']);
+        $this->assertContains('release: Local release tag does not resolve to the inspected revision: v9.9.9', $report['issues']);
+    }
+
     private function fixture(): void
     {
         file_put_contents($this->projectRoot . '/README.md', "# Demo\n");

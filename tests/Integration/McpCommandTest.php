@@ -74,6 +74,41 @@ final class McpCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function servesOutsideAProjectAndLetsEachToolReportWhatItNeeds(): void
+    {
+        $outside = \dirname($this->projectRoot);
+        $result = $this->kcode(['mcp'], $outside, [], $this->lines([
+            ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => ['protocolVersion' => '2025-11-25', 'capabilities' => [], 'clientInfo' => ['name' => 'test', 'version' => '1']]],
+            ['jsonrpc' => '2.0', 'method' => 'notifications/initialized'],
+            ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/call', 'params' => ['name' => 'quality', 'arguments' => []]],
+            ['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'commands', 'arguments' => []]],
+        ]));
+
+        $this->assertSame(0, $result['exitCode'], $result['stderr']);
+        [, $quality, $commands] = $this->responses($result['stdout']);
+        // The command that needs a project is started all the same, in the directory of the server, and says why it stops.
+        $this->assertSame([1, false], [$quality['result']['structuredContent']['exit_code'], $quality['result']['structuredContent']['passed']]);
+        $this->assertStringContainsString(\sprintf('No composer.json found in "%s". Run from a PHP project root.', $outside), $quality['result']['structuredContent']['output']);
+        $this->assertSame(0, $commands['result']['structuredContent']['exit_code']);
+        $this->assertContains('mcp', array_column($commands['result']['structuredContent']['report']['commands'], 'name'));
+        $this->assertSame('', $this->composerCalls());
+    }
+
+    #[Test]
+    public function printsItsUsageAndTheProtocolRevisionsItSpeaks(): void
+    {
+        $result = $this->kcode(['mcp', '--help']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stderr']);
+        $this->assertSame(
+            "Usage: kcode [--docker|--no-docker] mcp\n"
+            . "Serves MCP on standard input and output until the client closes standard input.\n"
+            . \sprintf("Protocol revisions: %s, and the handshake of %s.\n", McpProtocol::REVISION, implode(', ', McpProtocol::HANDSHAKE_REVISIONS)),
+            $result['stdout'],
+        );
+    }
+
+    #[Test]
     public function exposesOnlyCommandsTheLauncherLists(): void
     {
         $catalog = json_decode($this->kcode(['--help', '--json'], \dirname($this->projectRoot))['stdout'], true, 64, JSON_THROW_ON_ERROR);

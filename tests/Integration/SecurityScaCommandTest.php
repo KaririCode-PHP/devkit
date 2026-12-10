@@ -333,6 +333,29 @@ final class SecurityScaCommandTest extends KcodeTestCase
         $this->assertFileDoesNotExist($this->home . '/environment');
     }
 
+    #[Test]
+    public function isListedWithItsDescription(): void
+    {
+        $catalog = json_decode($this->kcode(['--help', '--json'], \dirname($this->projectRoot))['stdout'], true, 64, JSON_THROW_ON_ERROR);
+        $this->assertIsArray($catalog);
+        $this->assertIsArray($catalog['commands']);
+
+        $this->assertSame(
+            'Audit the project or toolchain lock with a pinned Composer executable (trusted Linux host)',
+            array_column($catalog['commands'], 'description', 'name')['security:sca'] ?? null,
+        );
+    }
+
+    #[Test]
+    public function startsNoAuditOfAnExecutableNamedThroughADotSegment(): void
+    {
+        $result = $this->sca(['composer' => $this->home . '/../composer']);
+
+        // The path is not canonical. Whether it is refused as a value or Composer is reported unavailable, nothing starts.
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertFileDoesNotExist($this->home . '/environment');
+    }
+
     /**
      * @param array<string, string> $overrides
      * @param array<string, string> $environment

@@ -456,6 +456,41 @@ final class SecurityImageCommandTest extends KcodeTestCase
         $this->assertFileDoesNotExist($this->directory . '/log/arguments');
     }
 
+    #[Test]
+    public function isListedWithItsDescription(): void
+    {
+        $catalog = json_decode($this->kcode(['--help', '--json'], \dirname($this->projectRoot))['stdout'], true, 64, JSON_THROW_ON_ERROR);
+        $this->assertIsArray($catalog);
+        $this->assertIsArray($catalog['commands']);
+
+        $this->assertSame(
+            'Scan one selected container image for known vulnerabilities with a pinned Trivy executable (trusted Linux host)',
+            array_column($catalog['commands'], 'description', 'name')['security:image'] ?? null,
+        );
+    }
+
+    #[Test]
+    public function startsNoScanWithoutAPrivateDirectory(): void
+    {
+        $result = $this->image(['json' => $this->directory . '/out/evidence.json'], ['TMPDIR' => $this->directory . '/missing']);
+
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertSame('', $result['stdout']);
+        $this->assertStringContainsString('The image scan could not be started; verify the temporary directory.', $result['stderr']);
+        $this->assertFileDoesNotExist($this->directory . '/log/arguments');
+        $this->assertSame(['.', '..'], scandir($this->directory . '/out'));
+    }
+
+    #[Test]
+    public function startsNoScanOfAnExecutableNamedThroughADotSegment(): void
+    {
+        $result = $this->image(['trivy' => $this->directory . '/log/../trivy', 'json' => $this->directory . '/out/evidence.json']);
+
+        // The path is not canonical. Whether it is refused as a value or Trivy is reported unavailable, nothing starts.
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertFileDoesNotExist($this->directory . '/log/arguments');
+    }
+
     /**
      * @param array<string, string|null> $overrides
      * @param array<string, string> $environment

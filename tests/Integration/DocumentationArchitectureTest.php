@@ -105,4 +105,13 @@ final class DocumentationArchitectureTest extends KcodeTestCase
         $this->assertSame(0, $this->kcode(['docs:architecture'])['exitCode']);
         $this->assertSame(1, $this->kcode(['docs:architecture', '--forbid=Invalid'])['exitCode']);
     }
+
+    #[Test]
+    public function printsItsUsageAndPurpose(): void
+    {
+        $result = $this->kcode(['docs:architecture', '--help']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stderr']);
+        $this->assertSame("Usage: kcode docs:architecture [--forbid=SourceNamespace:TargetNamespace]\n\nIndex declaration dependencies, coupling and cycles (host, JSON)\n", $result['stdout']);
+    }
 }

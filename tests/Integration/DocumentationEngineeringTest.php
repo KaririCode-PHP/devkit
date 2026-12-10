@@ -63,4 +63,32 @@ final class DocumentationEngineeringTest extends KcodeTestCase
         $this->assertSame(1, $result['exitCode']);
         $this->assertStringContainsString('Evidence digest mismatch', $result['stdout']);
     }
+
+    #[Test]
+    public function eachCommandPrintsItsUsageAndPurpose(): void
+    {
+        $helps = [
+            'docs:traceability:coverage' => "Usage: kcode docs:traceability:coverage [--strict]\n\nMeasure explicit implementation and verification links (host, JSON)\n",
+            'docs:evidence:verify' => "Usage: kcode docs:evidence:verify [--strict]\n\nVerify pinned evidence digests (host, JSON)\n",
+        ];
+
+        foreach ($helps as $command => $help) {
+            $result = $this->kcode([$command, '--help']);
+
+            $this->assertSame(0, $result['exitCode'], $result['stderr']);
+            $this->assertSame($help, $result['stdout'], $command);
+        }
+    }
+
+    #[Test]
+    public function eachCommandRefusesAnArgumentItDoesNotTake(): void
+    {
+        foreach ([['docs:traceability:coverage', '--all'], ['docs:evidence:verify', '--strict', '--strict']] as $arguments) {
+            $result = $this->kcode($arguments);
+
+            $this->assertSame(1, $result['exitCode'], implode(' ', $arguments));
+            $this->assertSame('', $result['stdout']);
+            $this->assertStringContainsString('Expected --strict or no arguments.', $result['stderr']);
+        }
+    }
 }
