@@ -80,12 +80,13 @@ abstract class KcodeTestCase extends TestCase
             'NO_COLOR' => '1',
         ], $environment);
 
+        $coverage = ChildCoverage::start();
         $process = proc_open(
-            ['php', $binary, ...$arguments],
+            ['php', ...$coverage?->options() ?? [], $binary, ...$arguments],
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
             $workingDirectory ?? $this->projectRoot,
-            $variables,
+            [...$variables, ...$coverage?->environment() ?? []],
         );
 
         $this->assertIsResource($process);
@@ -96,8 +97,10 @@ abstract class KcodeTestCase extends TestCase
         $stderr = (string) stream_get_contents($pipes[2]);
         fclose($pipes[1]);
         fclose($pipes[2]);
+        $exitCode = proc_close($process);
+        $coverage?->finish($this);
 
-        return ['exitCode' => proc_close($process), 'stdout' => $stdout, 'stderr' => $stderr];
+        return ['exitCode' => $exitCode, 'stdout' => $stdout, 'stderr' => $stderr];
     }
 
     /**
