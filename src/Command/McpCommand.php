@@ -48,16 +48,16 @@ final class McpCommand extends AbstractCommand
     }
 
     #[Override]
+    public function help(): void
+    {
+        $this->line('Usage: kcode [--docker|--no-docker] mcp');
+        $this->line('Serves MCP on standard input and output until the client closes standard input.');
+        $this->line(\sprintf('Protocol revisions: %s, and the handshake of %s.', McpProtocol::REVISION, implode(', ', McpProtocol::HANDSHAKE_REVISIONS)));
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if ($this->hasFlag($arguments, '--help', '-h')) {
-            $this->line('Usage: kcode [--docker|--no-docker] mcp');
-            $this->line('Serves MCP on standard input and output until the client closes standard input.');
-            $this->line(\sprintf('Protocol revisions: %s, and the handshake of %s.', McpProtocol::REVISION, implode(', ', McpProtocol::HANDSHAKE_REVISIONS)));
-
-            return 0;
-        }
-
         if ([] !== $arguments) {
             $this->error('mcp takes no argument; see kcode mcp --help.');
 

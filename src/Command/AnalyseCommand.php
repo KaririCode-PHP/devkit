@@ -31,6 +31,12 @@ final class AnalyseCommand extends AbstractCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode analyse [--json]';
+    }
+
+    #[Override]
     public function requiresToolchain(): bool
     {
         return true;

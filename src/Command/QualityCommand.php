@@ -28,6 +28,12 @@ final class QualityCommand extends AbstractCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode quality [--json]';
+    }
+
+    #[Override]
     public function requiresToolchain(): bool
     {
         return true;

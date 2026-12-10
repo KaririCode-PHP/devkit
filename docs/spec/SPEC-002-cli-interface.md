@@ -2,7 +2,7 @@
 
 **Version:** 1.4.0
 **Status:** Normative
-**Date:** 2025-02-28 (revised 2026-12-09)
+**Date:** 2025-02-28 (revised 2026-12-10)
 **Author:** Walmir Silva
 
 ## 1. Purpose
@@ -14,6 +14,7 @@ This specification defines the CLI interface, command dispatch, argument parsing
 ```text
 kcode <command> [options] [arguments]
 kcode --help | -h | help
+kcode <command> --help | -h               (unreleased)
 kcode --version | -V
 kcode <command> --docker | --no-docker   (since 1.2.0)
 kcode --untrusted security:doctor        (since 1.4.0)
@@ -134,10 +135,12 @@ No command-specific options. Runs the pipeline: `cs-fixer --dry-run → phpstan 
 `Command\Application` maps command names to `AbstractCommand` instances:
 
 ```text
-argv → strip script name → match command → prepare (§4.4) → execute(Devkit, arguments) → exit code
+argv → strip script name → match command → help, or prepare (§4.4) → execute(Devkit, arguments) → exit code
 ```
 
 Unknown commands produce exit code 1 with a help suggestion.
+
+When the arguments of a command hold `--help` or `-h` before a literal `--`, `Application` calls `help()` on the command instead of preparing and executing it, and returns `0` (unreleased). `help()` prints `Usage: ` followed by `usage()`, a blank line and `description()`; a command overrides `usage()` with its synopsis, or `help()` when it has more to show. A command whose `forwardsArguments()` returns `true` (`run`, `exec`, `evidence`) takes the flag only as its first argument, and hands a later one to the program it runs.
 
 ### 4.2 Argument parsing
 

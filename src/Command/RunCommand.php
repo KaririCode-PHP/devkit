@@ -35,6 +35,19 @@ final class RunCommand extends AbstractCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode run <binary> [arguments...]';
+    }
+
+    /** The arguments after the binary name are the binary's own, `--help` included. */
+    #[Override]
+    public function forwardsArguments(): bool
+    {
+        return true;
+    }
+
+    #[Override]
     public function requiresToolchain(): bool
     {
         return true;

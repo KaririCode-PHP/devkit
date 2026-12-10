@@ -25,13 +25,14 @@ final class DocumentationPortalContentCommand extends AbstractCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode docs:portal:content [--preview] FILE';
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if (['--help'] === $arguments || ['-h'] === $arguments) {
-            $this->line('Usage: kcode docs:portal:content [--preview] FILE');
-
-            return 0;
-        }
         $preview = '--preview' === ($arguments[0] ?? null);
         if ($preview) {
             array_shift($arguments);

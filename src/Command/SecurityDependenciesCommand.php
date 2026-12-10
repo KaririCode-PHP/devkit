@@ -34,11 +34,6 @@ final class SecurityDependenciesCommand extends AbstractCommand
     #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if ($this->hasFlag($arguments, '--help', '-h')) {
-            $this->help();
-
-            return 0;
-        }
         $options = $this->options($arguments);
         if (null === $options) {
             $this->error('Invalid arguments; see kcode security:dependencies --help.');
@@ -95,7 +90,8 @@ final class SecurityDependenciesCommand extends AbstractCommand
         return isset($options['sbom']) ? $options : null;
     }
 
-    private function help(): void
+    #[Override]
+    public function help(): void
     {
         $this->line(<<<'TEXT'
             Usage: kcode security:dependencies --sbom=<file> [--evidence=<file>] [--json=<file>]

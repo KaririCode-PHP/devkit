@@ -30,13 +30,14 @@ final class DocumentationKnowledgeCommand extends AbstractCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode ' . $this->name() . ' [--publication] FILE' . ($this->federation ? ' [FILE...]' : '');
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if (['--help'] === $arguments || ['-h'] === $arguments) {
-            $this->line('Usage: kcode ' . $this->name() . ' [--publication] FILE' . ($this->federation ? ' [FILE...]' : ''));
-
-            return 0;
-        }
         $publication = '--publication' === ($arguments[0] ?? null);
         if ($publication) {
             array_shift($arguments);

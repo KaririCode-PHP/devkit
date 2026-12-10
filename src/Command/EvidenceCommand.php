@@ -65,12 +65,25 @@ final class EvidenceCommand extends AbstractCommand
     }
 
     #[Override]
+    public function help(): void
+    {
+        $this->line('Usage: kcode evidence <operation> [arguments...]');
+        $this->line('Operations: ' . implode(', ', [...array_keys(self::TOOLS), 'self-test']));
+    }
+
+    /** The arguments after the operation go to its Python script, `--help` included. */
+    #[Override]
+    public function forwardsArguments(): bool
+    {
+        return true;
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
         $operation = array_shift($arguments);
-        if (null === $operation || \in_array($operation, ['--help', '-h'], true)) {
-            $this->line('Usage: kcode evidence <operation> [arguments...]');
-            $this->line('Operations: ' . implode(', ', [...array_keys(self::TOOLS), 'self-test']));
+        if (null === $operation) {
+            $this->help();
 
             return 0;
         }

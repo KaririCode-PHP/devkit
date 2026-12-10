@@ -84,11 +84,6 @@ final class SecurityDastCommand extends AbstractCommand
     #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if ($this->hasFlag($arguments, '--help', '-h')) {
-            $this->help();
-
-            return 0;
-        }
         $options = $this->options($arguments);
         if (null === $options) {
             $this->error('Invalid arguments; see kcode security:dast --help.');
@@ -261,7 +256,8 @@ final class SecurityDastCommand extends AbstractCommand
         return isset($options['json'], $options['sarif']) && $options['json'] === $options['sarif'] ? '--json and --sarif must name different files.' : null;
     }
 
-    private function help(): void
+    #[Override]
+    public function help(): void
     {
         $this->line(<<<'TEXT'
             Usage: kcode [--no-docker] security:dast --target=http://127.0.0.1:<port>

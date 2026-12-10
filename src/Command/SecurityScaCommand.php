@@ -49,11 +49,6 @@ final class SecurityScaCommand extends AbstractCommand
     #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if ($this->hasFlag($arguments, '--help', '-h')) {
-            $this->help();
-
-            return 0;
-        }
         $options = $this->options($arguments);
         if (null === $options) {
             $this->error('Invalid arguments; see kcode security:sca --help.');
@@ -162,7 +157,8 @@ final class SecurityScaCommand extends AbstractCommand
         return null;
     }
 
-    private function help(): void
+    #[Override]
+    public function help(): void
     {
         $this->line(<<<'TEXT'
             Usage: kcode [--no-docker] security:sca --composer=<path> --composer-version=<x.y.z> --composer-sha256=<sha256>

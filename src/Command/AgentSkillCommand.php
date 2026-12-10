@@ -32,15 +32,15 @@ final class AgentSkillCommand extends AbstractCommand
     }
 
     #[Override]
+    public function help(): void
+    {
+        $this->line('Usage: kcode agent:skill > <skills directory>/kcode/SKILL.md');
+        $this->line('Prints the skill on standard output; kcode writes no file.');
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if ($this->hasFlag($arguments, '--help', '-h')) {
-            $this->line('Usage: kcode agent:skill > <skills directory>/kcode/SKILL.md');
-            $this->line('Prints the skill on standard output; kcode writes no file.');
-
-            return 0;
-        }
-
         if ([] !== $arguments) {
             $this->error('agent:skill takes no argument; see kcode agent:skill --help.');
 

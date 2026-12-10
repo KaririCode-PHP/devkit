@@ -78,11 +78,6 @@ final class SecurityImageCommand extends AbstractCommand
     #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if ($this->hasFlag($arguments, '--help', '-h')) {
-            $this->help();
-
-            return 0;
-        }
         $options = $this->options($arguments);
         if (null === $options) {
             $this->error('Invalid arguments; see kcode security:image --help.');
@@ -243,7 +238,8 @@ final class SecurityImageCommand extends AbstractCommand
         return isset($options['json'], $options['sarif']) && $options['json'] === $options['sarif'] ? '--json and --sarif must name different files.' : null;
     }
 
-    private function help(): void
+    #[Override]
+    public function help(): void
     {
         $this->line(<<<'TEXT'
             Usage: kcode [--no-docker] security:image (--image=<repository>@sha256:<digest> | --archive=<file>)

@@ -32,6 +32,12 @@ final class ShellCommand extends AbstractContainerCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode shell [<shell>]';
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
         $runtime = $this->runtime($devkit);

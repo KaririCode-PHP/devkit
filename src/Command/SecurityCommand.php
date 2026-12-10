@@ -26,6 +26,12 @@ final class SecurityCommand extends AbstractCommand
         return 'Run composer audit for security vulnerabilities';
     }
 
+    #[Override]
+    protected function usage(): string
+    {
+        return 'kcode security [composer audit options...]';
+    }
+
     /** composer audit needs no .kcode/ tools, but must reach the container in --docker mode. */
     #[Override]
     public function requiresContainer(): bool

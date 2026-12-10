@@ -29,6 +29,12 @@ final class TestCommand extends AbstractCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode test [--coverage] [--suite=<name>] [--json] [PHPUnit options...]';
+    }
+
+    #[Override]
     public function requiresToolchain(): bool
     {
         return true;

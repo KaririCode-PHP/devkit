@@ -15,14 +15,15 @@ use RuntimeException;
  */
 final class QualityScriptCommand extends AbstractCommand
 {
+    /** Per command: the script, the description, whether it needs the toolchain, and the synopsis of its arguments. */
     private const array SCRIPTS = [
-        'complexity' => ['complexity.php', 'Check architectural complexity budgets [source-dir [baseline.json]]', true],
-        'secret:scan' => ['secret-scan.php', 'Scan project files for credential patterns [--self-test]', false],
-        'sbom' => ['sbom.php', 'Generate CycloneDX 1.5 from Composer locks [output]', false],
-        'coverage:evidence' => ['coverage-evidence.php', 'Export trusted PHPUnit line-coverage evidence', true],
+        'complexity' => ['complexity.php', 'Check architectural complexity budgets [source-dir [baseline.json]]', true, '[<source-dir> [<baseline.json>]]'],
+        'secret:scan' => ['secret-scan.php', 'Scan project files for credential patterns [--self-test]', false, '[--self-test]'],
+        'sbom' => ['sbom.php', 'Generate CycloneDX 1.5 from Composer locks [output]', false, '[<output>]'],
+        'coverage:evidence' => ['coverage-evidence.php', 'Export trusted PHPUnit line-coverage evidence', true, '<coverage.php> <repository> <revision> <run_id> <output.json>'],
     ];
 
-    /** @var array{string, string, bool} */
+    /** @var array{string, string, bool, string} */
     private readonly array $definition;
 
     public function __construct(private readonly string $commandName)
@@ -40,6 +41,12 @@ final class QualityScriptCommand extends AbstractCommand
     public function description(): string
     {
         return $this->definition[1];
+    }
+
+    #[Override]
+    protected function usage(): string
+    {
+        return 'kcode ' . $this->commandName . ' ' . $this->definition[3];
     }
 
     #[Override]

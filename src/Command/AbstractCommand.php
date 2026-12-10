@@ -63,6 +63,33 @@ abstract class AbstractCommand
         return false;
     }
 
+    /**
+     * Print what `kcode <command> --help` shows: the usage line and the description. Application calls it
+     * instead of execute() whenever the arguments ask for help, before it prepares a toolchain or a container,
+     * so asking for help never runs the command.
+     */
+    public function help(): void
+    {
+        $this->line('Usage: ' . $this->usage());
+        $this->line();
+        $this->line($this->description());
+    }
+
+    /**
+     * Whether the command hands its arguments to another program, as `run`, `exec` and `evidence` do. For such
+     * a command only a `--help` right after its name asks for its help; a later one belongs to that program.
+     */
+    public function forwardsArguments(): bool
+    {
+        return false;
+    }
+
+    /** The synopsis that follows "Usage:" in the help, such as `kcode clean [--all]`. */
+    protected function usage(): string
+    {
+        return 'kcode ' . $this->name();
+    }
+
     // ── Output Helpers ────────────────────────────────────────────
 
     protected function info(string $message): void

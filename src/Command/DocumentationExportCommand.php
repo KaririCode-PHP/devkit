@@ -24,13 +24,14 @@ final class DocumentationExportCommand extends AbstractCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode docs:export [--provenance | --release=TAG]';
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if (['--help'] === $arguments || ['-h'] === $arguments) {
-            $this->line('Usage: kcode docs:export [--provenance | --release=TAG]');
-
-            return 0;
-        }
         $tag = null;
         if (1 === \count($arguments) && str_starts_with($arguments[0], '--release=')) {
             $tag = substr($arguments[0], 10);

@@ -65,11 +65,6 @@ final class SecurityReleaseCommand extends AbstractCommand
     #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if ($this->hasFlag($arguments, '--help', '-h')) {
-            $this->help();
-
-            return 0;
-        }
         $options = $this->options($arguments);
         if (null === $options || 1 !== preg_match(self::ARTIFACT_NAME, basename($options['artifact']))) {
             $this->error('Invalid arguments; see kcode security:release --help.');
@@ -181,7 +176,8 @@ final class SecurityReleaseCommand extends AbstractCommand
         return [] === array_diff_key(self::REQUIRED, $options) ? $options : null;
     }
 
-    private function help(): void
+    #[Override]
+    public function help(): void
     {
         $this->line(<<<'TEXT'
             Usage: kcode security:release --artifact=<file> --checksum=<file> --provenance=<file> --gh=<file> --gh-sha256=<sha256>

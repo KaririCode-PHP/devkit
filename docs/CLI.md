@@ -17,13 +17,20 @@ prints its version; neither reads the project. A command marked
 | `--docker` | Run the command's tools in the generated PHP container. |
 | `--no-docker` | Run them on the host, even when `devkit.php` enables Docker. |
 | `--untrusted` | Start in untrusted mode: see [startup trust mode](#startup-trust-mode). |
-| `-h`, `--help` | List the commands; with `--json` (unreleased), as one [JSON document](#json-output-unreleased). |
+| `-h`, `--help` | List the commands; with `--json` (unreleased), as one [JSON document](#json-output-unreleased). After a command name, print the help of that command (unreleased). |
 | `-V`, `--version` | Print the version. |
 
 The command-line flag takes precedence over the `KCODE_DOCKER` environment
 variable, and that variable over `docker.enabled` in `devkit.php`. Arguments
 after a literal `--` are passed on unread: `kcode exec -- php script.php
 --docker` hands `--docker` to the script.
+
+`kcode <command> --help`, or `-h`, prints the usage line and the description
+of the command and exits 0. It installs no toolchain, starts no container and
+writes no file (unreleased). `run`, `exec` and `evidence` hand their arguments
+to another program, so for them only a `--help` right after the command name
+asks for their help: `kcode run infection --help` shows the help of Infection.
+A `--help` after a literal `--` is passed on like any other argument.
 
 ## Commands
 

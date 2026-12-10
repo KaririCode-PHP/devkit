@@ -49,6 +49,12 @@ final class MigrateCommand extends AbstractCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode migrate [--dry-run] [--no-interaction] [--keep-configs]';
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
         $this->banner('KaririCode Devkit — Migrate');

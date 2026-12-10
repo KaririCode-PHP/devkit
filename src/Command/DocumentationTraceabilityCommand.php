@@ -24,13 +24,14 @@ final class DocumentationTraceabilityCommand extends AbstractCommand
     }
 
     #[Override]
+    protected function usage(): string
+    {
+        return 'kcode docs:traceability [--require-manifest]';
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        if (['--help'] === $arguments || ['-h'] === $arguments) {
-            $this->line('Usage: kcode docs:traceability [--require-manifest]');
-
-            return 0;
-        }
         if ([] !== $arguments && ['--require-manifest'] !== $arguments) {
             throw new InvalidArgumentException('Expected --require-manifest or no arguments.');
         }
