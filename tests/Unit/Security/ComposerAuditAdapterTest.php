@@ -85,28 +85,40 @@ final class ComposerAuditAdapterTest extends TestCase
         }
         $adapter = new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root, $toolchain);
 
-        $this->assertStringContainsString($reason, (string) $adapter->refusal());
+        $this->assertSame($reason, $adapter->refusal());
         $this->assertNull(new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root, ! $toolchain)->refusal());
         $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The Composer lock cannot be audited reliably.');
         $adapter->arguments();
     }
 
     /** @return iterable<string, array{bool, ?string, bool, string}> */
     public static function unreliableTargets(): iterable
     {
-        yield 'project manifest missing' => [false, null, true, 'composer.lock are required in the project root'];
-        yield 'project lock missing' => [false, '{}', false, 'composer.lock are required in the project root'];
-        yield 'project manifest too large' => [false, '{"description":"' . str_repeat('a', 1_048_576) . '"}', true, 'at most 1 MiB'];
-        yield 'toolchain manifest missing' => [true, null, true, 'run kcode init first'];
-        yield 'toolchain lock missing' => [true, '{}', false, 'run kcode init first'];
-        yield 'manifest is not JSON' => [false, '{', true, 'not a valid JSON object'];
-        yield 'manifest is a list' => [true, '[]', true, 'not a valid JSON object'];
-        yield 'config is not an object' => [false, '{"config":[]}', true, 'config.audit or config.policy'];
-        yield 'ignored advisories' => [false, '{"config":{"audit":{"ignore":["PKSA-x5pn-v2gj-rt1g"]}}}', true, 'config.audit or config.policy'];
-        yield 'custom policy in the toolchain' => [true, '{"config":{"policy":{}}}', true, 'config.audit or config.policy'];
-        yield 'packagist disabled in a list' => [false, '{"repositories":[{"packagist.org":false}]}', true, 'disables packagist.org'];
-        yield 'packagist disabled in a map' => [true, '{"repositories":{"packagist.org":false}}', true, 'disables packagist.org'];
-        yield 'packagist disabled by its legacy name' => [false, '{"repositories":[{"type":"vcs","url":"https://example.org/r.git"},{"packagist":false}]}', true, 'disables packagist.org'];
+        $project = 'A composer.json of at most 1 MiB and a composer.lock are required in the project root.';
+        $toolchain = 'The toolchain lock is missing: .kcode/composer.json and .kcode/composer.lock are required; run kcode init first.';
+        $json = 'The audited composer.json is not a valid JSON object.';
+        $policy = 'The audited composer.json sets config.audit or config.policy; custom audit policies are not supported.';
+        $packagist = 'The audited composer.json disables packagist.org; advisory coverage cannot be established.';
+
+        yield 'project manifest missing' => [false, null, true, $project];
+        yield 'project lock missing' => [false, '{}', false, $project];
+        yield 'project manifest too large' => [false, '{"description":"' . str_repeat('a', 1_048_576) . '"}', true, $project];
+        yield 'toolchain manifest missing' => [true, null, true, $toolchain];
+        yield 'toolchain lock missing' => [true, '{}', false, $toolchain];
+        yield 'manifest that is not JSON, without a lock' => [false, '{', false, $project];
+        yield 'manifest is not JSON' => [false, '{', true, $json];
+        yield 'manifest nested too deep' => [false, str_repeat('[', 65) . str_repeat(']', 65), true, $json];
+        yield 'manifest is a list' => [true, '[]', true, $json];
+        yield 'manifest is text' => [true, '"composer"', true, $json];
+        yield 'config is not an object' => [false, '{"config":[]}', true, $policy];
+        yield 'config is text' => [false, '{"config":"audit"}', true, $policy];
+        yield 'ignored advisories' => [false, '{"config":{"audit":{"ignore":["PKSA-x5pn-v2gj-rt1g"]}}}', true, $policy];
+        yield 'custom policy in the toolchain' => [true, '{"config":{"policy":{}}}', true, $policy];
+        yield 'custom audit next to a disabled packagist' => [false, '{"repositories":{"packagist.org":false},"config":{"audit":{}}}', true, $policy];
+        yield 'packagist disabled in a list' => [false, '{"repositories":[{"packagist.org":false}]}', true, $packagist];
+        yield 'packagist disabled in a map' => [true, '{"repositories":{"packagist.org":false}}', true, $packagist];
+        yield 'packagist disabled by its legacy name' => [false, '{"repositories":[{"type":"vcs","url":"https://example.org/r.git"},{"packagist":false}]}', true, $packagist];
     }
 
     #[Test]
@@ -116,6 +128,10 @@ final class ComposerAuditAdapterTest extends TestCase
 
         $this->assertNull(new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root)->refusal());
         file_put_contents($this->root . '/composer.json', '{"repositories":"not-a-map"}');
+        $this->assertNull(new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root)->refusal());
+        file_put_contents($this->root . '/composer.json', '{"repositories":null,"config":null}');
+        $this->assertNull(new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root)->refusal());
+        file_put_contents($this->root . '/composer.json', '{"description":"' . str_repeat('a', 1_048_576 - 18) . '"}');
         $this->assertNull(new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root)->refusal());
     }
 
@@ -176,6 +192,10 @@ final class ComposerAuditAdapterTest extends TestCase
         $this->assertSame('unknown', $bySubject['paragonie/random_compat'][0]['severity']);
         $unlisted = str_replace('"severity":"high"', '"severity":"catastrophic"', self::ONE_ADVISORY);
         $this->assertSame('unknown', $this->normalize('2.11.3', $unlisted, 1)[0]->toArray()['severity']);
+        $graded = str_replace('"severity":"high"', '"severity":["high"]', self::ONE_ADVISORY);
+        $this->assertSame('unknown', $this->normalize('2.11.3', $graded, 1)[0]->toArray()['severity']);
+        $bare = '{"advisories":{"erusev/parsedown":[{"advisoryId":"PKSA-x5pn-v2gj-rt1g","packageName":"erusev/parsedown"}]},"abandoned":[]}';
+        $this->assertSame(['unknown', null], [$this->normalize('2.11.3', $bare, 1)[0]->toArray()['severity'], $this->normalize('2.11.3', $bare, 1)[0]->toArray()['cve']]);
     }
 
     #[Test]
@@ -237,41 +257,77 @@ final class ComposerAuditAdapterTest extends TestCase
     {
         $this->assertSame([], $this->normalize('2.10.3', '{"advisories":[],"abandoned":[],"filter":[]}', 0));
         $this->assertSame([], $this->normalize('2.11.3', '{"advisories":{},"abandoned":{},"filter":[],"cooldown":[]}', 0));
+        $this->assertSame([], $this->normalize('2.11.3', '{"advisories":[],"abandoned":[],"ignored-advisories":{},"unreachable-repositories":[]}', 0));
         $this->assertSame([], $this->normalize('2.11.3', '', 0, "No packages - skipping audit.\n"));
     }
 
     #[Test]
     #[DataProvider('inadmissibleResults')]
-    public function rejectsInadmissibleResults(string $report, int $exitCode, string $stderr): void
+    public function rejectsInadmissibleResults(string $report, int $exitCode, string $stderr, string $message, string $class = InvalidArgumentException::class): void
     {
-        $this->expectException(InvalidArgumentException::class);
-        $this->normalize('2.11.3', $report, $exitCode, $stderr);
+        try {
+            $this->normalize('2.11.3', $report, $exitCode, $stderr);
+            $this->fail('An inadmissible result was admitted.');
+        } catch (InvalidArgumentException|JsonException $exception) {
+            $this->assertSame([$class, $message], [$exception::class, $exception->getMessage()]);
+        }
     }
 
-    /** @return iterable<string, array{string, int, string}> */
+    /** @return iterable<string, array{0: string, 1: int, 2: string, 3: string, 4?: string}> */
     public static function inadmissibleResults(): iterable
     {
-        yield 'warning on stderr' => [self::CLEAN, 0, 'Composer could not detect the root package version'];
-        yield 'no-package notice with a failure status' => ['', 1, 'No packages - skipping audit.'];
-        yield 'no-package notice with a report' => [self::CLEAN, 0, 'No packages - skipping audit.'];
-        yield 'report without advisories' => ['{"abandoned":[]}', 0, ''];
-        yield 'report without abandoned' => ['{"advisories":[]}', 0, ''];
-        yield 'report is a list' => ['[]', 0, ''];
-        yield 'ignored advisories' => ['{"advisories":[],"ignored-advisories":{"erusev/parsedown":[]},"abandoned":[]}', 0, ''];
-        yield 'unreachable repositories' => ['{"advisories":[],"unreachable-repositories":["https://example.org"],"abandoned":[]}', 0, ''];
-        yield 'filter match' => ['{"advisories":[],"abandoned":[],"filter":{"erusev/parsedown":[]},"cooldown":[]}', 1, ''];
-        yield 'cooldown match' => ['{"advisories":[],"abandoned":[],"filter":[],"cooldown":{"erusev/parsedown":{}}}', 1, ''];
-        yield 'unknown section' => ['{"advisories":[],"abandoned":[],"licenses":[]}', 0, ''];
-        yield 'advisories is a list' => ['{"advisories":["erusev/parsedown"],"abandoned":[]}', 1, ''];
-        yield 'numeric package name' => ['{"advisories":{"123":[{"advisoryId":"PKSA-1","packageName":"123"}]},"abandoned":[]}', 1, ''];
-        yield 'package name without vendor' => ['{"advisories":[],"abandoned":{"faker":null}}', 1, ''];
-        yield 'uppercase package name' => ['{"advisories":[],"abandoned":{"Fzaninotto/Faker":null}}', 1, ''];
-        yield 'empty advisory list' => ['{"advisories":{"erusev/parsedown":[]},"abandoned":[]}', 1, ''];
-        yield 'advisory for another package' => [str_replace('"packageName":"erusev/parsedown"', '"packageName":"other/package"', self::ONE_ADVISORY), 1, ''];
-        yield 'advisory without identifier' => ['{"advisories":{"erusev/parsedown":[{"packageName":"erusev/parsedown"}]},"abandoned":[]}', 1, ''];
-        yield 'advisory identifier with a space' => [str_replace('PKSA-x5pn-v2gj-rt1g', 'PKSA x5pn', self::ONE_ADVISORY), 1, ''];
-        yield 'malformed CVE' => [str_replace('CVE-2019-10905', 'cve-2019', self::ONE_ADVISORY), 1, ''];
-        yield 'abandoned replacement is not a name' => ['{"advisories":[],"abandoned":{"fzaninotto/faker":{"name":"x"}}}', 1, ''];
+        $refused = 'Composer audit did not produce an admissible result.';
+        $incomplete = 'Composer audit report is incomplete.';
+        $unsupported = 'Unsupported or incomplete Composer audit report.';
+        $map = 'Invalid Composer audit map.';
+        $name = 'Invalid Composer package name.';
+        $list = 'Invalid Composer advisory list.';
+        $identity = 'Invalid Composer advisory identity.';
+        $cve = 'Invalid Composer advisory CVE.';
+        $abandoned = 'Invalid abandoned package report.';
+        $contradicts = 'Composer audit exit status contradicts its report.';
+
+        yield 'warning on stderr' => [self::CLEAN, 0, 'Composer could not detect the root package version', $refused];
+        yield 'no-package notice with a failure status' => ['', 1, 'No packages - skipping audit.', $refused];
+        yield 'no-package notice with a report' => [self::CLEAN, 0, 'No packages - skipping audit.', $refused];
+        yield 'warning next to output that is not JSON' => ['{', 0, 'warning', $refused];
+        yield 'output that is not JSON' => ['In JsonFile.php line 401:', 1, '', 'Syntax error', JsonException::class];
+        yield 'report nested too deep' => [str_repeat('[', 33) . str_repeat(']', 33), 0, '', 'Maximum stack depth exceeded', JsonException::class];
+        yield 'report without advisories' => ['{"abandoned":[]}', 0, '', $incomplete];
+        yield 'report without abandoned' => ['{"advisories":[]}', 0, '', $incomplete];
+        yield 'report is a list' => ['[]', 0, '', $incomplete];
+        yield 'unknown section in a report without abandoned' => ['{"licenses":[],"advisories":[]}', 0, '', $incomplete];
+        yield 'ignored advisories' => ['{"advisories":[],"ignored-advisories":{"erusev/parsedown":[]},"abandoned":[]}', 0, '', $unsupported];
+        yield 'unreachable repositories' => ['{"advisories":[],"unreachable-repositories":["https://example.org"],"abandoned":[]}', 0, '', $unsupported];
+        yield 'filter match' => ['{"advisories":[],"abandoned":[],"filter":{"erusev/parsedown":[]},"cooldown":[]}', 1, '', $unsupported];
+        yield 'cooldown match' => ['{"advisories":[],"abandoned":[],"filter":[],"cooldown":{"erusev/parsedown":{}}}', 1, '', $unsupported];
+        yield 'unknown section' => ['{"advisories":[],"abandoned":[],"licenses":[]}', 0, '', $unsupported];
+        yield 'unknown section next to invalid advisories' => ['{"advisories":["erusev/parsedown"],"abandoned":[],"licenses":[]}', 1, '', $unsupported];
+        yield 'advisories is a list' => ['{"advisories":["erusev/parsedown"],"abandoned":[]}', 1, '', $map];
+        yield 'advisories is text' => ['{"advisories":"none","abandoned":[]}', 1, '', $map];
+        yield 'advisories and abandoned are lists' => ['{"advisories":["erusev/parsedown"],"abandoned":["fzaninotto/faker"]}', 1, '', $map];
+        yield 'numeric package name' => ['{"advisories":{"123":[{"advisoryId":"PKSA-1","packageName":"123"}]},"abandoned":[]}', 1, '', $name];
+        yield 'package name without vendor' => ['{"advisories":[],"abandoned":{"faker":null}}', 1, '', $name];
+        yield 'uppercase package name' => ['{"advisories":[],"abandoned":{"Fzaninotto/Faker":null}}', 1, '', $name];
+        yield 'empty advisory list' => ['{"advisories":{"erusev/parsedown":[]},"abandoned":[]}', 1, '', $list];
+        yield 'advisory list that is a map' => ['{"advisories":{"erusev/parsedown":{"first":{}}},"abandoned":[]}', 1, '', $list];
+        yield 'empty advisory list next to an abandoned list' => ['{"advisories":{"erusev/parsedown":[]},"abandoned":["fzaninotto/faker"]}', 1, '', $list];
+        yield 'advisory list after a package name without vendor' => ['{"advisories":{"erusev/parsedown":[],"faker":[]},"abandoned":[]}', 1, '', $name];
+        yield 'advisory that is not an object' => ['{"advisories":{"erusev/parsedown":["PKSA-x5pn-v2gj-rt1g"]},"abandoned":[]}', 1, '', $identity];
+        yield 'advisory for another package' => [str_replace('"packageName":"erusev/parsedown"', '"packageName":"other/package"', self::ONE_ADVISORY), 1, '', $identity];
+        yield 'advisory without a package name' => [str_replace('"packageName":"erusev/parsedown",', '', self::ONE_ADVISORY), 1, '', $identity];
+        yield 'advisory without identifier' => ['{"advisories":{"erusev/parsedown":[{"packageName":"erusev/parsedown"}]},"abandoned":[]}', 1, '', $identity];
+        yield 'advisory identifier that is a number' => [str_replace('"PKSA-x5pn-v2gj-rt1g"', '7', self::ONE_ADVISORY), 1, '', $identity];
+        yield 'advisory identifier with a space' => [str_replace('PKSA-x5pn-v2gj-rt1g', 'PKSA x5pn', self::ONE_ADVISORY), 1, '', 'Invalid finding identity.'];
+        yield 'malformed CVE' => [str_replace('CVE-2019-10905', 'cve-2019', self::ONE_ADVISORY), 1, '', $cve];
+        yield 'CVE that is a number' => [str_replace('"CVE-2019-10905"', '2019', self::ONE_ADVISORY), 1, '', $cve];
+        yield 'malformed CVE for another package' => [str_replace(['CVE-2019-10905', '"packageName":"erusev/parsedown"'], ['cve-2019', '"packageName":"other/package"'], self::ONE_ADVISORY), 1, '', $identity];
+        yield 'malformed CVE with an identifier with a space' => [str_replace(['CVE-2019-10905', 'PKSA-x5pn-v2gj-rt1g'], ['cve-2019', 'PKSA x5pn'], self::ONE_ADVISORY), 1, '', $cve];
+        yield 'second advisory for another package' => [str_replace('"packageName":"erusev/parsedown","cve":"CVE-2018-1000162"', '"packageName":"other/package","cve":"CVE-2018-1000162"', self::TWO_PACKAGES), 1, '', $identity];
+        yield 'abandoned replacement is not a name' => ['{"advisories":[],"abandoned":{"fzaninotto/faker":{"name":"x"}}}', 1, '', $abandoned];
+        yield 'abandoned replacement is a number, with a success status' => ['{"advisories":[],"abandoned":{"fzaninotto/faker":7}}', 0, '', $abandoned];
+        yield 'abandoned package after an invalid advisory' => [str_replace('"abandoned":[]', '"abandoned":{"fzaninotto/faker":7}', str_replace('CVE-2019-10905', 'cve-2019', self::ONE_ADVISORY)), 1, '', $cve];
+        yield 'findings with a success status' => [self::MIXED, 0, '', $contradicts];
     }
 
     #[Test]
@@ -285,9 +341,14 @@ final class ComposerAuditAdapterTest extends TestCase
         } catch (JsonException) {
             $this->addToAssertionCount(1);
         }
-
-        $this->expectException(InvalidArgumentException::class);
-        $adapter->normalize(new BoundedResult(ExecutionOutcome::Timeout, null, '', ''));
+        foreach ([[ExecutionOutcome::Timeout, null, ''], [ExecutionOutcome::Completed, null, ''], [ExecutionOutcome::Cancelled, 0, 'No packages - skipping audit.']] as [$outcome, $exitCode, $stderr]) {
+            try {
+                $adapter->normalize(new BoundedResult($outcome, $exitCode, '', $stderr));
+                $this->fail('A process that did not complete was accepted.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertSame('Composer audit did not complete.', $exception->getMessage());
+            }
+        }
     }
 
     /** @return list<SecurityFinding> */
