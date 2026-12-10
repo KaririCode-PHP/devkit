@@ -40,7 +40,7 @@ final readonly class ActiveScanAuthorization
         }
         $authorized = [];
         foreach ($targets as $target) {
-            if (! \is_string($target) || null === LoopbackTarget::fromOrigin($target) || ([] !== $authorized && strcmp($authorized[array_key_last($authorized)], $target) >= 0)) {
+            if (! \is_string($target) || ! LoopbackTarget::fromOrigin($target) instanceof LoopbackTarget || ([] !== $authorized && strcmp($authorized[array_key_last($authorized)], $target) >= 0)) {
                 throw new InvalidArgumentException('Invalid authorized target.');
             }
             $authorized[] = $target;

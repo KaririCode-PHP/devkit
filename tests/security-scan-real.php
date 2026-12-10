@@ -29,7 +29,7 @@ declare(strict_types=1);
     foreach (['composer', 'psalm', 'gitleaks', 'semgrep'] as $name) {
         $tools[$name] = realpath($options[$name] ?? '');
     }
-    $launcher = realpath($options['kcode'] ?? dirname(__DIR__) . '/bin/kcode');
+    $launcher = realpath($options['kcode'] ?? __DIR__ . '/../bin/kcode');
     if ('Linux' !== PHP_OS_FAMILY || in_array(false, $tools, true) || false === $launcher || count($options) !== count($argv) - 1) {
         fwrite(STDERR, "Usage: php tests/security-scan-real.php --composer=<file> --psalm=<file> --gitleaks=<file> --semgrep=<file> [--kcode=<launcher>] [--report=<directory>] (Linux)\n");
         exit(2);
@@ -54,7 +54,7 @@ declare(strict_types=1);
     /** @param list<string> $command */
     $version = static function (array $command, string $pattern) use ($sandbox): string {
         $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $sandbox, ['PATH' => dirname(PHP_BINARY) . ':/usr/bin:/bin', 'HOME' => $sandbox . '/home']);
-        $output = is_resource($process) ? (string) stream_get_contents($pipes[1]) . (string) stream_get_contents($pipes[2]) : '';
+        $output = is_resource($process) ? stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]) : '';
         if (! is_resource($process) || 0 !== proc_close($process) || 1 !== preg_match($pattern, $output, $match)) {
             throw new RuntimeException('Cannot read a tool version: ' . basename($command[count($command) - 2]));
         }

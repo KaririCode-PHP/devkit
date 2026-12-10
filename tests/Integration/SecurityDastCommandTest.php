@@ -237,7 +237,7 @@ final class SecurityDastCommandTest extends KcodeTestCase
         yield 'plan that ended with a warning' => [self::baseReport([$alert]), 2, 'log-canary'];
         yield 'no Java' => [null, 127, '/usr/bin/env: java: No such file or directory log-canary'];
         yield 'plan that succeeded without a report' => [null, 0, '', 'Automation plan succeeded! output-canary'];
-        yield 'report printed and not written' => [null, 0, '', (string) json_encode(self::baseReport([$alert]), JSON_THROW_ON_ERROR)];
+        yield 'report printed and not written' => [null, 0, '', json_encode(self::baseReport([$alert]), JSON_THROW_ON_ERROR)];
         yield 'empty report file' => ['', 0, ''];
         yield 'report that is no JSON' => ['<html>report-canary</html>', 0, ''];
         yield 'report of another release' => [[...self::baseReport([$alert]), '@version' => '2.16.1'], 0, ''];

@@ -31,7 +31,7 @@ final readonly class BoundedExecutor
             return new BoundedResult(ExecutionOutcome::SpawnError, null, '', '');
         }
 
-        if (null !== $this->cancel && ($this->cancel)()) {
+        if ($this->cancel instanceof \Closure && ($this->cancel)()) {
             return new BoundedResult(ExecutionOutcome::Cancelled, null, '', '');
         }
 
@@ -78,7 +78,7 @@ final readonly class BoundedExecutor
     private function collect($process, $out, $err, int $deadline, int $limit, string &$stdout, string &$stderr): array
     {
         while (true) {
-            if (null !== $this->cancel && ($this->cancel)()) {
+            if ($this->cancel instanceof \Closure && ($this->cancel)()) {
                 return [ExecutionOutcome::Cancelled, null];
             }
             if (hrtime(true) >= $deadline) {

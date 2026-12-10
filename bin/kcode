@@ -83,9 +83,6 @@ declare(strict_types=1);
 
     if (null !== $context) {
         $devkit->useExecutor($executor);
-    }
-
-    if (null !== $context) {
         $devkit->addRunner(new \KaririCode\Devkit\Runner\PhpUnitRunner($executor, $context));
         $devkit->addRunner(new \KaririCode\Devkit\Runner\PhpStanRunner($executor, $context));
         $devkit->addRunner(new \KaririCode\Devkit\Runner\CsFixerRunner($executor, $context));

@@ -143,7 +143,7 @@ final class TrivyImageAdapter implements ScanProvider
                 || ! \is_array($vulnerabilities) || ! array_is_list($vulnerabilities)) {
                 throw new InvalidArgumentException('Unsupported Trivy result.');
             }
-            $inventories[] = \sprintf('%s (%s)', self::token($type), $class);
+            $inventories[] = \sprintf('%s (%s)', $this->token($type), $class);
             foreach ($vulnerabilities as $vulnerability) {
                 $findings[] = $this->vulnerability($type, $vulnerability);
             }
@@ -161,7 +161,7 @@ final class TrivyImageAdapter implements ScanProvider
             if (! \is_string($family) || '' === $family || ! \is_string($name) || '' === $name) {
                 throw new InvalidArgumentException('Invalid Trivy operating system report.');
             }
-            $release = self::token($family) . ' ' . self::token($name);
+            $release = $this->token($family) . ' ' . $this->token($name);
             $ended = true === ($os->EOSL ?? false);
         }
         if (null !== $release && $ended) {
@@ -212,13 +212,8 @@ final class TrivyImageAdapter implements ScanProvider
         if (! \is_array($digests)) {
             return false;
         }
-        foreach ($digests as $digest) {
-            if (\is_string($digest) && str_ends_with($digest, '@sha256:' . $this->image->sha256)) {
-                return true;
-            }
-        }
 
-        return false;
+        return array_any($digests, fn ($digest): bool => \is_string($digest) && str_ends_with($digest, '@sha256:' . $this->image->sha256));
     }
 
     private function vulnerability(string $type, mixed $vulnerability): SecurityFinding
@@ -242,12 +237,12 @@ final class TrivyImageAdapter implements ScanProvider
         }
 
         return $this->finding(
-            self::token($type) . '/' . self::token($package) . '@' . self::token($installed),
+            $this->token($type) . '/' . $this->token($package) . '@' . $this->token($installed),
             $id,
             self::SEVERITIES[$severity],
             1 === preg_match('/\ACVE-[0-9]{4}-[0-9]{4,16}\z/', $id) ? $id : null,
             $cwe,
-            self::cvss($vulnerability),
+            $this->cvss($vulnerability),
         );
     }
 
@@ -255,7 +250,7 @@ final class TrivyImageAdapter implements ScanProvider
      * The CVSS of the source Trivy took the severity from, so score and severity never come from two sources.
      * @return array{?int, ?string} Score in tenths and vector; both null when that source gives no version 3 or 4 vector
      */
-    private static function cvss(stdClass $vulnerability): array
+    private function cvss(stdClass $vulnerability): array
     {
         $source = $vulnerability->SeveritySource ?? null;
         $sources = $vulnerability->CVSS ?? null;
@@ -275,7 +270,7 @@ final class TrivyImageAdapter implements ScanProvider
     }
 
     /** A name Trivy reports, as part of a subject: a byte outside the subject alphabet becomes an underscore. */
-    private static function token(string $value): string
+    private function token(string $value): string
     {
         return (string) preg_replace('~[^A-Za-z0-9._:/@+\~-]~', '_', $value);
     }

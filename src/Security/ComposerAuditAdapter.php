@@ -73,7 +73,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
         if (! $config instanceof stdClass || property_exists($config, 'audit') || property_exists($config, 'policy')) {
             return 'The audited composer.json sets config.audit or config.policy; custom audit policies are not supported.';
         }
-        if (self::disablesPackagist($project->repositories ?? null)) {
+        if ($this->disablesPackagist($project->repositories ?? null)) {
             return 'The audited composer.json disables packagist.org; advisory coverage cannot be established.';
         }
 
@@ -108,12 +108,12 @@ final readonly class ComposerAuditAdapter implements ScanProvider
             throw new InvalidArgumentException('Composer audit report is incomplete.');
         }
         foreach (get_object_vars($data) as $key => $value) {
-            if (! \in_array($key, ['advisories', 'abandoned'], true) && (! \in_array($key, ['ignored-advisories', 'unreachable-repositories', 'filter', 'cooldown'], true) || ! self::emptyMap($value))) {
+            if (! \in_array($key, ['advisories', 'abandoned'], true) && (! \in_array($key, ['ignored-advisories', 'unreachable-repositories', 'filter', 'cooldown'], true) || ! $this->emptyMap($value))) {
                 throw new InvalidArgumentException('Unsupported or incomplete Composer audit report.');
             }
         }
         $findings = [];
-        $advisories = self::map($data->advisories);
+        $advisories = $this->map($data->advisories);
         foreach ($advisories as $package => $entries) {
             if (! \is_array($entries) || [] === $entries) {
                 throw new InvalidArgumentException('Invalid Composer advisory list.');
@@ -133,7 +133,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
                 $findings[] = $this->finding($package, $advisory->advisoryId, $severity, $cve);
             }
         }
-        $abandoned = self::map($data->abandoned);
+        $abandoned = $this->map($data->abandoned);
         foreach ($abandoned as $package => $replacement) {
             if (null !== $replacement && ! \is_string($replacement)) {
                 throw new InvalidArgumentException('Invalid abandoned package report.');
@@ -164,7 +164,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     }
 
     /** Composer accepts `"packagist.org": false` as a map entry or as a one-key list entry; `packagist` is the legacy name. */
-    private static function disablesPackagist(mixed $repositories): bool
+    private function disablesPackagist(mixed $repositories): bool
     {
         if (! $repositories instanceof stdClass && ! \is_array($repositories)) {
             return false;
@@ -181,15 +181,15 @@ final readonly class ComposerAuditAdapter implements ScanProvider
         return false;
     }
 
-    private static function emptyMap(mixed $value): bool
+    private function emptyMap(mixed $value): bool
     {
         return [] === $value || ($value instanceof stdClass && [] === get_object_vars($value));
     }
 
     /** @return array<string, mixed> */
-    private static function map(mixed $value): array
+    private function map(mixed $value): array
     {
-        if (self::emptyMap($value)) {
+        if ($this->emptyMap($value)) {
             return [];
         }
         if (! $value instanceof stdClass) {

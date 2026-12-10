@@ -508,7 +508,7 @@ final class ZapDastAdapterTest extends TestCase
         }
 
         file_put_contents($file, $report . str_repeat(' ', 4_194_304 - \strlen($report)));
-        $limit = (string) \ini_get('memory_limit');
+        $limit = \ini_get('memory_limit');
         // Twelve mebibytes are free: less than the five times its size that reading a report of four may take.
         ini_set('memory_limit', (string) (memory_get_usage(true) + 12_582_912));
 

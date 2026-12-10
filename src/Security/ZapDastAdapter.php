@@ -93,8 +93,8 @@ final class ZapDastAdapter implements ScanProvider
     {
         clearstatcache(true);
         $installation = \dirname($this->launcher);
-        if ('zap.sh' !== basename($this->launcher) || ! self::owned($installation, true) || ! self::owned($installation . '/lib', true)
-            || ! self::owned($installation . '/plugin', true) || ! self::owned($installation . '/zap-' . $this->version . '.jar', false)) {
+        if ('zap.sh' !== basename($this->launcher) || ! $this->owned($installation, true) || ! $this->owned($installation . '/lib', true)
+            || ! $this->owned($installation . '/plugin', true) || ! $this->owned($installation . '/zap-' . $this->version . '.jar', false)) {
             return 'The ZAP launcher must be the zap.sh of an extracted release of the declared version, in an installation only its owner can write: zap-<version>.jar, lib and plugin are expected beside it.';
         }
         if (null !== $this->javaHome && (realpath($this->javaHome) !== $this->javaHome || ! is_file($this->javaHome . '/bin/java') || ! is_executable($this->javaHome . '/bin/java'))) {
@@ -286,7 +286,7 @@ final class ZapDastAdapter implements ScanProvider
                 throw new InvalidArgumentException('ZAP reports a request outside the target.');
             }
             // The query is left out: it holds the attack, and can hold a token of the application.
-            $subject = $method . ':' . self::token($path) . ('' === $input ? '' : '@' . self::token($input));
+            $subject = $method . ':' . $this->token($path) . ('' === $input ? '' : '@' . $this->token($input));
             // A longer request cannot be named, and leaving it out would hide a finding.
             if (\strlen($subject) > self::SUBJECT_BYTES) {
                 $this->tooLarge = true;
@@ -308,13 +308,13 @@ final class ZapDastAdapter implements ScanProvider
     }
 
     /** A path or an input name ZAP reports, as part of a subject: a byte outside the subject alphabet becomes an underscore. */
-    private static function token(string $value): string
+    private function token(string $value): string
     {
         return (string) preg_replace('~[^A-Za-z0-9._:/@+\~-]~', '_', $value);
     }
 
     /** Whether the path is a directory, or a regular file, that only its owner can write; a link is neither. */
-    private static function owned(string $path, bool $directory): bool
+    private function owned(string $path, bool $directory): bool
     {
         $status = @lstat($path);
 

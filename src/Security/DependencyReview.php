@@ -185,9 +185,9 @@ final readonly class DependencyReview
             array_keys($declared),
             $declared,
         )));
-        self::section($lines, \sprintf('License not identified: %d package(s)', \count($unlicensed)), $unlicensed);
-        self::section($lines, \sprintf('Packages with findings: %d', \count($flagged)), $flagged);
-        self::section($lines, \sprintf('Unresolved requirements: %d', \count($this->unresolved)), array_map(
+        $this->section($lines, \sprintf('License not identified: %d package(s)', \count($unlicensed)), $unlicensed);
+        $this->section($lines, \sprintf('Packages with findings: %d', \count($flagged)), $flagged);
+        $this->section($lines, \sprintf('Unresolved requirements: %d', \count($this->unresolved)), array_map(
             static fn (array $entry): string => \sprintf('  %s %s requires %s, which no locked package satisfies', $entry['package'], $entry['version'], $entry['requirement']),
             $this->unresolved,
         ));
@@ -226,7 +226,7 @@ final readonly class DependencyReview
      * @param list<string> $lines
      * @param list<string> $entries
      */
-    private static function section(array &$lines, string $title, array $entries): void
+    private function section(array &$lines, string $title, array $entries): void
     {
         if ([] === $entries) {
             return;

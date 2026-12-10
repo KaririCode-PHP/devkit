@@ -175,7 +175,7 @@ final readonly class AssuranceSummary
         $decision = self::record($document['decision'] ?? null, ['outcome', 'reasons']);
         $controls = self::controls($policy['controls'] ?? null);
         $reasons = self::strings($decision['reasons'] ?? null);
-        if (null === $document || null === $context || null === $policy || null === $decision || null === $controls || null === $reasons
+        if (! \is_array($document) || ! \is_array($context) || ! \is_array($policy) || ! \is_array($decision) || ! \is_array($controls) || ! \is_array($reasons)
             || '1.0' !== $document['schema_version'] || self::LIMITATIONS !== $document['limitations']
             || ! self::described($document['project'], $document['profile'], $policy['disabled'], $document['tools'], array_column($controls, 'id'))
             || ! \is_string($context['revision']) || ! \is_string($context['source_sha256']) || ! \is_bool($context['dirty']) || ! \is_string($decision['outcome'])) {
@@ -200,10 +200,10 @@ final readonly class AssuranceSummary
         $project = self::record($project, ['name']);
         $tools = self::record($tools, ['kcode', 'php', 'execution', 'toolchain_lock_sha256', 'packages']);
         $disabled = self::strings($disabled);
-        if (null === $project || null === $tools || null === $disabled || ! \in_array($profile, AssurancePlan::profiles(), true)
-            || ! (null === $project['name'] || \is_string($project['name'])) || ! \is_string($tools['kcode']) || ! \is_string($tools['php'])
+        if (! \is_array($project) || ! \is_array($tools) || ! \is_array($disabled) || ! \in_array($profile, AssurancePlan::profiles(), true)
+            || null !== $project['name'] && ! \is_string($project['name']) || ! \is_string($tools['kcode']) || ! \is_string($tools['php'])
             || ! \in_array($tools['execution'], ['host', 'docker'], true) || ! \is_array($tools['packages']) || ! array_is_list($tools['packages'])
-            || ! (null === $tools['toolchain_lock_sha256'] || (\is_string($tools['toolchain_lock_sha256']) && 1 === preg_match('/\A[0-9a-f]{64}\z/', $tools['toolchain_lock_sha256'])))) {
+            || null !== $tools['toolchain_lock_sha256'] && (! \is_string($tools['toolchain_lock_sha256']) || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $tools['toolchain_lock_sha256']))) {
             return false;
         }
         foreach ($disabled as $id) {
@@ -261,7 +261,7 @@ final readonly class AssuranceSummary
             $evidence = self::evidence($entry['evidence'] ?? null, $id);
             if (null === $entry || $id !== $entry['id'] || ! \is_string($status) || null === $evidence
                 || ! \in_array($entry['reason'], self::REASONS[$status] ?? [], true)
-                || ! (null === $code || \is_int($code)) || ! \is_int($entry['duration_ms'])
+                || null !== $code && ! \is_int($code) || ! \is_int($entry['duration_ms'])
                 // A control that completed left every report it writes.
                 || (\in_array($status, ['passed', 'failed'], true) && \count($evidence) !== \count(AssurancePlan::REPORTS[$id] ?? []))) {
                 return null;
@@ -335,7 +335,7 @@ final readonly class AssuranceSummary
      */
     private static function scan(string $path, string $digest, string $status, array $context, ?SecurityConfiguration $configuration, ?SecurityPolicy $policy): ?string
     {
-        if (null === $configuration || null === $policy) {
+        if (! $configuration instanceof SecurityConfiguration || ! $policy instanceof SecurityPolicy) {
             return 'owner-documents-not-admitted';
         }
         $bytes = (string) DocumentFile::read($path, self::MAX_SCAN_BYTES);

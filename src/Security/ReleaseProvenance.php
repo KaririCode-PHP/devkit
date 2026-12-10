@@ -43,11 +43,11 @@ final readonly class ReleaseProvenance
     public function verify(string $tool, string $toolDigest, string $artifact, string $artifactDigest, string $bundle, array $expected): array
     {
         if ('Linux' !== PHP_OS_FAMILY) {
-            return self::result('incomplete', 'unsupported-platform');
+            return $this->result('incomplete', 'unsupported-platform');
         }
         $workspace = Workspace::create('kcode-release-', ['home']);
         if (null === $workspace) {
-            return self::result('incomplete', 'tool-error');
+            return $this->result('incomplete', 'tool-error');
         }
 
         try {
@@ -70,16 +70,16 @@ final readonly class ReleaseProvenance
         ];
         $fetched = $this->run($tool, $toolDigest, ['attestation', 'trusted-root'], $workspace, $environment);
         if (\is_string($fetched)) {
-            return self::result('incomplete', $fetched);
+            return $this->result('incomplete', $fetched);
         }
         $roots = $workspace . '/trusted_root.jsonl';
         if (0 !== $fetched->exitCode || '' === $fetched->stdout || false === @file_put_contents($roots, $fetched->stdout)) {
-            return self::result('incomplete', 'trust-roots-unavailable');
+            return $this->result('incomplete', 'trust-roots-unavailable');
         }
         // The CLI reads the bundle format from the file name: one document is `.json`, one for each line is `.jsonl`.
         $copy = $workspace . (json_validate($bundle) ? '/bundle.json' : '/bundle.jsonl');
         if (false === @file_put_contents($copy, $bundle)) {
-            return self::result('incomplete', 'tool-error');
+            return $this->result('incomplete', 'tool-error');
         }
         // With the trust roots in a file this run reads local files only: when it fails, the attestation did not verify.
         $verified = $this->run($tool, $toolDigest, [
@@ -87,27 +87,27 @@ final readonly class ReleaseProvenance
             '--custom-trusted-root', $roots, '--deny-self-hosted-runners', '--format', 'json',
         ], $workspace, $environment);
         if (\is_string($verified)) {
-            return self::result('incomplete', $verified);
+            return $this->result('incomplete', $verified);
         }
         if (1 === $verified->exitCode) {
-            return self::result('failed', 'not-verified');
+            return $this->result('failed', 'not-verified');
         }
         if (0 !== $verified->exitCode) {
-            return self::result('incomplete', 'tool-error');
+            return $this->result('incomplete', 'tool-error');
         }
 
         try {
-            $attestations = self::attestations($verified->stdout);
+            $attestations = $this->attestations($verified->stdout);
         } catch (InvalidArgumentException) {
-            return self::result('incomplete', 'unsupported-output');
+            return $this->result('incomplete', 'unsupported-output');
         }
         $mismatch = null;
         foreach ($attestations as $attestation) {
-            $reason = self::mismatch($attestation, $artifactDigest, $expected);
+            $reason = $this->mismatch($attestation, $artifactDigest, $expected);
             if (null === $reason) {
-                return self::result('passed', 'verified', self::attested($attestation['certificate']));
+                return $this->result('passed', 'verified', $this->attested($attestation['certificate']));
             }
-            $mismatch ??= self::result('failed', $reason, self::attested($attestation['certificate']));
+            $mismatch ??= $this->result('failed', $reason, $this->attested($attestation['certificate']));
         }
 
         return $mismatch;
@@ -136,7 +136,7 @@ final readonly class ReleaseProvenance
      * certificate, and the predicate type and SHA-256 subjects of the statement.
      * @return non-empty-list<array{certificate: array<string, string>, predicate: string, subjects: list<string>}>
      */
-    private static function attestations(string $output): array
+    private function attestations(string $output): array
     {
         try {
             $entries = json_decode($output, true, 64, JSON_THROW_ON_ERROR);
@@ -181,7 +181,7 @@ final readonly class ReleaseProvenance
      * @param Expected $expected
      * @return string|null The first expectation the verified attestation does not meet
      */
-    private static function mismatch(array $attestation, string $artifactDigest, array $expected): ?string
+    private function mismatch(array $attestation, string $artifactDigest, array $expected): ?string
     {
         $certificate = $attestation['certificate'];
         // GitHub compares owner and repository names without regard to case; everything else is exact.
@@ -209,13 +209,13 @@ final readonly class ReleaseProvenance
      * @param array<string, string> $certificate
      * @return Attested
      */
-    private static function attested(array $certificate): array
+    private function attested(array $certificate): array
     {
         return [
-            'revision' => self::field($certificate, 'sourceRepositoryDigest', '/\A[0-9a-f]{40}\z/'),
-            'ref' => self::field($certificate, 'sourceRepositoryRef', self::REF),
-            'signer' => self::field($certificate, 'subjectAlternativeName', self::SIGNER),
-            'run' => self::field($certificate, 'runInvocationURI', self::RUN),
+            'revision' => $this->field($certificate, 'sourceRepositoryDigest', '/\A[0-9a-f]{40}\z/'),
+            'ref' => $this->field($certificate, 'sourceRepositoryRef', self::REF),
+            'signer' => $this->field($certificate, 'subjectAlternativeName', self::SIGNER),
+            'run' => $this->field($certificate, 'runInvocationURI', self::RUN),
         ];
     }
 
@@ -223,7 +223,7 @@ final readonly class ReleaseProvenance
      * @param array<string, string> $certificate
      * @param non-empty-string $pattern
      */
-    private static function field(array $certificate, string $name, string $pattern): ?string
+    private function field(array $certificate, string $name, string $pattern): ?string
     {
         $value = $certificate[$name] ?? '';
 
@@ -234,7 +234,7 @@ final readonly class ReleaseProvenance
      * @param Attested|null $attested
      * @return Result
      */
-    private static function result(string $status, string $reason, ?array $attested = null): array
+    private function result(string $status, string $reason, ?array $attested = null): array
     {
         return ['status' => $status, 'reason' => $reason, 'attested' => $attested];
     }

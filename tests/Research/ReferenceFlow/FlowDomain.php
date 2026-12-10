@@ -4,9 +4,38 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Research\ReferenceFlow;
 
-use KaririCode\Parser\AST\Expr;
+use KaririCode\Parser\AST\Expr\ArrayAccessNode;
+use KaririCode\Parser\AST\Expr\ArrayItemNode;
+use KaririCode\Parser\AST\Expr\ArrayLiteralNode;
+use KaririCode\Parser\AST\Expr\AssignNode;
+use KaririCode\Parser\AST\Expr\BinaryNode;
+use KaririCode\Parser\AST\Expr\CastNode;
+use KaririCode\Parser\AST\Expr\ClassConstAccessNode;
+use KaririCode\Parser\AST\Expr\CoalesceNode;
+use KaririCode\Parser\AST\Expr\EmptyNode;
+use KaririCode\Parser\AST\Expr\FunctionCallNode;
+use KaririCode\Parser\AST\Expr\InterpolatedStringNode;
+use KaririCode\Parser\AST\Expr\IssetNode;
+use KaririCode\Parser\AST\Expr\LiteralNode;
+use KaririCode\Parser\AST\Expr\MethodCallNode;
+use KaririCode\Parser\AST\Expr\NamedArgumentNode;
+use KaririCode\Parser\AST\Expr\NameNode;
+use KaririCode\Parser\AST\Expr\NewNode;
+use KaririCode\Parser\AST\Expr\PrintNode;
+use KaririCode\Parser\AST\Expr\PropertyAccessNode;
+use KaririCode\Parser\AST\Expr\SpreadNode;
+use KaririCode\Parser\AST\Expr\StaticCallNode;
+use KaririCode\Parser\AST\Expr\TernaryNode;
+use KaririCode\Parser\AST\Expr\UnaryNode;
+use KaririCode\Parser\AST\Expr\VariableNode;
 use KaririCode\Parser\AST\Node;
-use KaririCode\Parser\AST\Stmt;
+use KaririCode\Parser\AST\Stmt\CatchNode;
+use KaririCode\Parser\AST\Stmt\EchoNode;
+use KaririCode\Parser\AST\Stmt\ExpressionStmtNode;
+use KaririCode\Parser\AST\Stmt\ForEachNode;
+use KaririCode\Parser\AST\Stmt\ReturnNode;
+use KaririCode\Parser\AST\Stmt\ThrowNode;
+use KaririCode\Parser\AST\Stmt\UnsetNode;
 use KaririCode\Parser\Contract\DataFlowDomain;
 use KaririCode\Parser\Enum\FlowEdgeKind;
 use KaririCode\Parser\Enum\InterpolationKind;
@@ -62,7 +91,7 @@ final class FlowDomain implements DataFlowDomain
     #[\Override]
     public function transfer(?Node $node, object $input, FlowEdgeKind $edge): FlowState
     {
-        if (null === $node) {
+        if (! $node instanceof Node) {
             return $input;
         }
         $this->state = clone $input;
@@ -109,24 +138,24 @@ final class FlowDomain implements DataFlowDomain
     {
         if (isset($this->loops[spl_object_id($node)])) {
             $this->state->enterLoop($this->loops[spl_object_id($node)]);
-        } elseif ($node instanceof Stmt\ForEachNode) {
+        } elseif ($node instanceof ForEachNode) {
             $this->advance($node, $edge);
-        } elseif ($node instanceof Stmt\ExpressionStmtNode) {
+        } elseif ($node instanceof ExpressionStmtNode) {
             $this->level($node->expression());
-        } elseif ($node instanceof Stmt\EchoNode) {
+        } elseif ($node instanceof EchoNode) {
             foreach ($node->expressions() as $expression) {
                 $this->sink($node, $this->level($expression));
             }
-        } elseif ($node instanceof Stmt\UnsetNode) {
+        } elseif ($node instanceof UnsetNode) {
             foreach ($node->variables() as $variable) {
                 $name = BodyScope::local($variable);
                 null === $name ? $this->level($variable) : $this->state->drop($name);
             }
-        } elseif ($node instanceof Stmt\ReturnNode && null !== $node->value()) {
+        } elseif ($node instanceof ReturnNode && null !== $node->value()) {
             $this->level($node->value());
-        } elseif ($node instanceof Stmt\ThrowNode && null !== $node->expression()) {
+        } elseif ($node instanceof ThrowNode && null !== $node->expression()) {
             $this->level($node->expression());
-        } elseif ($node instanceof Stmt\CatchNode) {
+        } elseif ($node instanceof CatchNode) {
             if (FlowEdgeKind::CatchMatch === $edge && null !== $node->variable()) {
                 $this->state->write($node->variable(), $this->outside());
             }
@@ -135,14 +164,14 @@ final class FlowDomain implements DataFlowDomain
         }
     }
 
-    private function advance(Stmt\ForEachNode $loop, FlowEdgeKind $edge): void
+    private function advance(ForEachNode $loop, FlowEdgeKind $edge): void
     {
         $value = $loop->valueVariable();
         $key = BodyScope::local($loop->keyVariable());
-        if ($value instanceof Expr\UnaryNode) {
-            $array = self::name($loop->iterable());
+        if ($value instanceof UnaryNode) {
+            $array = $this->name($loop->iterable());
             match ($edge) {
-                FlowEdgeKind::Iterate => $this->state->iterate($array, self::name($value->operand()), $key),
+                FlowEdgeKind::Iterate => $this->state->iterate($array, $this->name($value->operand()), $key),
                 FlowEdgeKind::Exhausted => $this->state->exhaust($array),
                 default => null,
             };
@@ -153,7 +182,7 @@ final class FlowDomain implements DataFlowDomain
             return;
         }
         $level = $this->level($loop->iterable());
-        $this->state->write(self::name($value), $level);
+        $this->state->write($this->name($value), $level);
         if (null !== $key) {
             $this->state->write($key, $level);
         }
@@ -163,29 +192,29 @@ final class FlowDomain implements DataFlowDomain
     private function level(Node $node): int
     {
         return match (true) {
-            $node instanceof Expr\LiteralNode, $node instanceof Expr\NameNode => FlowState::CLEAN,
-            $node instanceof Expr\VariableNode => $this->variable($node->name()),
-            $node instanceof Expr\ArrayAccessNode => $this->element($node),
-            $node instanceof Expr\ArrayLiteralNode => $this->highest($node->items()),
-            $node instanceof Expr\ArrayItemNode => max(null === $node->key() ? FlowState::CLEAN : $this->level($node->key()), $this->level($node->value())),
-            $node instanceof Expr\AssignNode => $this->assign($node),
-            $node instanceof Expr\BinaryNode => $this->binary($node),
-            $node instanceof Expr\UnaryNode => $this->plain($this->level($node->operand()), $node->operator()->name . (TokenKind::Plus === $node->operator() ? ':unary' : '')),
-            $node instanceof Expr\CastNode => isset(self::PLAIN_CAST[$node->castKind()->name]) ? $this->discard($node->operand()) : $this->level($node->operand()),
-            $node instanceof Expr\CoalesceNode => $this->alternatives([$node->right()], true, $this->level($node->left())),
-            $node instanceof Expr\TernaryNode => $this->ternary($node),
-            $node instanceof Expr\InterpolatedStringNode => $this->interpolation($node),
-            $node instanceof Expr\IssetNode => $this->discard(...$node->variables()),
-            $node instanceof Expr\EmptyNode => $this->discard($node->expression()),
-            $node instanceof Expr\PrintNode => $this->sink($node, $this->level($node->operand())),
-            $node instanceof Expr\FunctionCallNode => $this->call($node),
-            $node instanceof Expr\MethodCallNode => $this->opaque([$node->object(), $node->nameExpression()], $node->arguments()),
-            $node instanceof Expr\StaticCallNode => $this->opaque([$node->class_(), $node->nameExpression()], $node->arguments()),
-            $node instanceof Expr\NewNode => $this->opaque([$node->class_()], $node->arguments()),
-            $node instanceof Expr\PropertyAccessNode => $this->opaque([$node->object(), $node->nameExpression()], []),
-            $node instanceof Expr\ClassConstAccessNode => $this->classMember($node),
-            $node instanceof Expr\NamedArgumentNode => $this->level($node->value()),
-            $node instanceof Expr\SpreadNode => $this->level($node->operand()),
+            $node instanceof LiteralNode, $node instanceof NameNode => FlowState::CLEAN,
+            $node instanceof VariableNode => $this->variable($node->name()),
+            $node instanceof ArrayAccessNode => $this->element($node),
+            $node instanceof ArrayLiteralNode => $this->highest($node->items()),
+            $node instanceof ArrayItemNode => max(null === $node->key() ? FlowState::CLEAN : $this->level($node->key()), $this->level($node->value())),
+            $node instanceof AssignNode => $this->assign($node),
+            $node instanceof BinaryNode => $this->binary($node),
+            $node instanceof UnaryNode => $this->plain($this->level($node->operand()), $node->operator()->name . (TokenKind::Plus === $node->operator() ? ':unary' : '')),
+            $node instanceof CastNode => isset(self::PLAIN_CAST[$node->castKind()->name]) ? $this->discard($node->operand()) : $this->level($node->operand()),
+            $node instanceof CoalesceNode => $this->alternatives([$node->right()], true, $this->level($node->left())),
+            $node instanceof TernaryNode => $this->ternary($node),
+            $node instanceof InterpolatedStringNode => $this->interpolation($node),
+            $node instanceof IssetNode => $this->discard(...$node->variables()),
+            $node instanceof EmptyNode => $this->discard($node->expression()),
+            $node instanceof PrintNode => $this->sink($node, $this->level($node->operand())),
+            $node instanceof FunctionCallNode => $this->call($node),
+            $node instanceof MethodCallNode => $this->opaque([$node->object(), $node->nameExpression()], $node->arguments()),
+            $node instanceof StaticCallNode => $this->opaque([$node->class_(), $node->nameExpression()], $node->arguments()),
+            $node instanceof NewNode => $this->opaque([$node->class_()], $node->arguments()),
+            $node instanceof PropertyAccessNode => $this->opaque([$node->object(), $node->nameExpression()], []),
+            $node instanceof ClassConstAccessNode => $this->classMember($node),
+            $node instanceof NamedArgumentNode => $this->level($node->value()),
+            $node instanceof SpreadNode => $this->level($node->operand()),
             default => throw new \LogicException('A node outside the model reached the analysis: ' . $node::class),
         };
     }
@@ -200,7 +229,7 @@ final class FlowDomain implements DataFlowDomain
         };
     }
 
-    private function element(Expr\ArrayAccessNode $node): int
+    private function element(ArrayAccessNode $node): int
     {
         $level = $this->level($node->array());
         if (null !== $node->index()) {
@@ -210,14 +239,14 @@ final class FlowDomain implements DataFlowDomain
         return $level;
     }
 
-    private function assign(Expr\AssignNode $node): int
+    private function assign(AssignNode $node): int
     {
         $target = $node->target();
         $value = $node->value();
-        if ($value instanceof Expr\UnaryNode && BodyScope::isReference($value)) {
-            $this->state->alias(self::name($target), self::name($value->operand()));
+        if ($value instanceof UnaryNode && BodyScope::isReference($value)) {
+            $this->state->alias($this->name($target), $this->name($value->operand()));
 
-            return $this->state->read(self::name($target));
+            return $this->state->read($this->name($target));
         }
         $level = match ($node->operator()) {
             TokenKind::Assign => $this->level($value),
@@ -233,7 +262,7 @@ final class FlowDomain implements DataFlowDomain
     private function store(Node $target, int $level): void
     {
         $base = $target;
-        while ($base instanceof Expr\ArrayAccessNode) {
+        while ($base instanceof ArrayAccessNode) {
             if (null !== $base->index()) {
                 $this->level($base->index());
             }
@@ -245,7 +274,7 @@ final class FlowDomain implements DataFlowDomain
 
             return;
         }
-        if ($base instanceof Expr\VariableNode && isset(BodyScope::SOURCES[$base->name()])) {
+        if ($base instanceof VariableNode && isset(BodyScope::SOURCES[$base->name()])) {
             return;
         }
         // A property, a static property, a superglobal that is not a source or the result of a call.
@@ -253,7 +282,7 @@ final class FlowDomain implements DataFlowDomain
         $this->state->escaped = $this->state->escaped || FlowState::CLEAN !== $level;
     }
 
-    private function binary(Expr\BinaryNode $node): int
+    private function binary(BinaryNode $node): int
     {
         $operator = $node->operator()->name;
         if (isset(self::SHORT_CIRCUIT[$operator])) {
@@ -266,7 +295,7 @@ final class FlowDomain implements DataFlowDomain
         return $this->plain(max($this->level($node->left()), $this->level($node->right())), $operator);
     }
 
-    private function ternary(Expr\TernaryNode $node): int
+    private function ternary(TernaryNode $node): int
     {
         $condition = $this->level($node->condition());
 
@@ -275,7 +304,7 @@ final class FlowDomain implements DataFlowDomain
             : $this->alternatives([$node->thenBranch(), $node->elseBranch()], false, FlowState::CLEAN);
     }
 
-    private function interpolation(Expr\InterpolatedStringNode $node): int
+    private function interpolation(InterpolatedStringNode $node): int
     {
         $level = $this->highest($node->parts());
         if (InterpolationKind::ShellExec !== $node->interpolationKind()) {
@@ -286,12 +315,12 @@ final class FlowDomain implements DataFlowDomain
         return $this->outside();
     }
 
-    private function call(Expr\FunctionCallNode $node): int
+    private function call(FunctionCallNode $node): int
     {
         $callee = $node->callee();
-        $name = $callee instanceof Expr\NameNode ? strtolower(ltrim($callee->name(), '\\')) : null;
+        $name = $callee instanceof NameNode ? strtolower(ltrim($callee->name(), '\\')) : null;
         if (null === $name || str_contains($name, '\\') || isset($this->declared[$name]) || ! \function_exists($name)) {
-            return $this->opaque([$callee instanceof Expr\NameNode ? null : $callee], $node->arguments());
+            return $this->opaque([$callee instanceof NameNode ? null : $callee], $node->arguments());
         }
         $function = new \ReflectionFunction($name);
         if (! $function->isInternal()) {
@@ -314,19 +343,19 @@ final class FlowDomain implements DataFlowDomain
     private function opaque(array $parts, array $arguments, ?\ReflectionFunction $function = null): int
     {
         foreach ($parts as $part) {
-            if (null !== $part && ! $part instanceof Expr\NameNode) {
+            if (null !== $part && ! $part instanceof NameNode) {
                 $this->level($part);
             }
         }
         $given = FlowState::CLEAN;
         foreach ($arguments as $position => $argument) {
             $given = max($given, $this->level($argument));
-            if (! self::mayBind($function, $argument, $position)) {
+            if (! $this->mayBind($function, $argument, $position)) {
                 continue;
             }
-            $base = $argument instanceof Expr\NamedArgumentNode ? $argument->value() : ($argument instanceof Expr\SpreadNode ? $argument->operand() : $argument);
+            $base = $argument instanceof NamedArgumentNode ? $argument->value() : ($argument instanceof SpreadNode ? $argument->operand() : $argument);
             $whole = true;
-            while ($base instanceof Expr\ArrayAccessNode) {
+            while ($base instanceof ArrayAccessNode) {
                 $base = $base->array();
                 $whole = false;
             }
@@ -341,23 +370,23 @@ final class FlowDomain implements DataFlowDomain
     }
 
     /** Whether the callee may take this argument by reference: PHP tells for a built-in function, anything else may. */
-    private static function mayBind(?\ReflectionFunction $function, Node $argument, int $position): bool
+    private function mayBind(?\ReflectionFunction $function, Node $argument, int $position): bool
     {
-        if (null === $function) {
+        if (! $function instanceof \ReflectionFunction) {
             return true;
         }
         $parameters = $function->getParameters();
-        if ($argument instanceof Expr\SpreadNode) {
+        if ($argument instanceof SpreadNode) {
             return [] !== array_filter($parameters, static fn (\ReflectionParameter $parameter): bool => $parameter->isPassedByReference());
         }
         foreach ($parameters as $index => $parameter) {
-            $named = $argument instanceof Expr\NamedArgumentNode;
+            $named = $argument instanceof NamedArgumentNode;
             if ($named ? $parameter->getName() === $argument->name() : ($index === $position || ($parameter->isVariadic() && $index < $position))) {
                 return $parameter->isPassedByReference();
             }
         }
 
-        return $argument instanceof Expr\NamedArgumentNode;
+        return $argument instanceof NamedArgumentNode;
     }
 
     /** The value of something the experiment does not follow. */
@@ -379,7 +408,7 @@ final class FlowDomain implements DataFlowDomain
         foreach ($nodes as $node) {
             $this->state = clone $start;
             $level = max($level, $this->level($node));
-            $joined = null === $joined ? $this->state : $joined->join($this->state);
+            $joined = $joined?->join($this->state) ?? $this->state;
         }
         $this->state = $joined ?? $start;
 
@@ -401,7 +430,7 @@ final class FlowDomain implements DataFlowDomain
     private function discard(?Node ...$nodes): int
     {
         foreach ($nodes as $node) {
-            if (null !== $node) {
+            if ($node instanceof Node) {
                 $this->level($node);
             }
         }
@@ -426,15 +455,15 @@ final class FlowDomain implements DataFlowDomain
     }
 
     /** A class constant holds no request data; a static property is outside the local variables. */
-    private function classMember(Expr\ClassConstAccessNode $node): int
+    private function classMember(ClassConstAccessNode $node): int
     {
         $name = $node->nameExpression();
-        $level = $this->opaque([$node->class_(), $name instanceof Expr\VariableNode ? null : $name], []);
+        $level = $this->opaque([$node->class_(), $name instanceof VariableNode ? null : $name], []);
 
         return null === $name && ! str_starts_with($node->member(), '$') ? FlowState::CLEAN : $level;
     }
 
-    private static function name(Node $node): string
+    private function name(Node $node): string
     {
         return BodyScope::local($node) ?? throw new \LogicException('A local variable was expected.');
     }

@@ -26,7 +26,7 @@ declare(strict_types=1);
         }
     }
     $zap = realpath($options['zap'] ?? '');
-    $launcher = realpath($options['kcode'] ?? dirname(__DIR__) . '/bin/kcode');
+    $launcher = realpath($options['kcode'] ?? __DIR__ . '/../bin/kcode');
     $jars = false === $zap ? [] : (array) glob(dirname($zap) . '/zap-*.jar');
     if ('Linux' !== PHP_OS_FAMILY || ! extension_loaded('pdo_sqlite') || false === $zap || false === $launcher || 1 !== count($jars)
         || 1 !== preg_match('~/zap-([0-9.]+)\.jar\z~', (string) $jars[0], $match) || count($options) !== count($argv) - 1) {

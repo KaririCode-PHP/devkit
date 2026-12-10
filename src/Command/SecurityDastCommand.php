@@ -111,7 +111,7 @@ final class SecurityDastCommand extends AbstractCommand
             return 2;
         }
         $target = LoopbackTarget::fromOrigin($options['target']);
-        if (null === $target) {
+        if (! $target instanceof LoopbackTarget) {
             $this->error('The target is not valid: give the origin of an application that listens on the loopback interface of this host, as http://127.0.0.1:<port>, with a port from 1024 to 65535 and without a path. No other address can be scanned.');
 
             return 2;

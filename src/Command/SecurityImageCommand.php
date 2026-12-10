@@ -105,7 +105,7 @@ final class SecurityImageCommand extends AbstractCommand
             return 2;
         }
         $image = isset($options['image']) ? ImageSelection::reference($options['image']) : ImageSelection::archive($options['archive']);
-        if (null === $image) {
+        if (! $image instanceof ImageSelection) {
             $this->error(isset($options['image'])
                 ? 'The image reference is not valid: select the image by digest, as <repository>@sha256:<64 hexadecimal characters>. A tag is not accepted, because it can name another image later.'
                 : 'The image archive must be an existing regular file given by its canonical path.');

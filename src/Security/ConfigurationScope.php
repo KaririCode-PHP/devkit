@@ -43,7 +43,7 @@ final readonly class ConfigurationScope
     /** @param string $root Canonical path of the project root */
     public function __construct(string $root)
     {
-        $this->found = self::scan($root);
+        $this->found = $this->scan($root);
     }
 
     /** Fixed, printable reason the scope cannot be established; null when it can. */
@@ -59,7 +59,7 @@ final readonly class ConfigurationScope
     }
 
     /** @return list<string>|string */
-    private static function scan(string $root): array|string
+    private function scan(string $root): array|string
     {
         if (! is_dir($root) || realpath($root) !== $root) {
             return 'The project root is missing or is not a canonical directory.';
@@ -70,13 +70,13 @@ final readonly class ConfigurationScope
             $tree = new RecursiveCallbackFilterIterator(
                 new RecursiveDirectoryIterator($root, FilesystemIterator::CURRENT_AS_FILEINFO | FilesystemIterator::SKIP_DOTS),
                 static fn (mixed $entry): bool => $entry instanceof SplFileInfo && ! $entry->isLink()
-                    && ! ($entry->isDir() && \in_array($entry->getFilename(), self::EXCLUDED, true)),
+                    && (! $entry->isDir() || ! \in_array($entry->getFilename(), self::EXCLUDED, true)),
             );
             /** @var iterable<SplFileInfo> $entries */
             $entries = new RecursiveIteratorIterator($tree);
             foreach ($entries as $entry) {
                 $path = substr($entry->getPathname(), \strlen($root) + 1);
-                if (! $entry->isFile() || ! self::selects($path)) {
+                if (! $entry->isFile() || ! $this->selects($path)) {
                     continue;
                 }
                 // A name is given to the tool as an argument and kept as the subject of a finding.
@@ -99,14 +99,8 @@ final readonly class ConfigurationScope
         return $files;
     }
 
-    private static function selects(string $path): bool
+    private function selects(string $path): bool
     {
-        foreach (self::SELECTED as $pattern) {
-            if (1 === preg_match($pattern, $path)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(self::SELECTED, fn (string $pattern): bool => 1 === preg_match($pattern, $path));
     }
 }

@@ -48,7 +48,10 @@ final class SecurityDependenciesCommand extends AbstractCommand
         $sbom = DocumentFile::read($options['sbom'], 16_777_216);
 
         try {
-            $inventory = DependencyInventory::fromCycloneDx($sbom ?? throw new InvalidArgumentException('Unreadable SBOM.'));
+            if (null === $sbom) {
+                throw new InvalidArgumentException('Unreadable SBOM.');
+            }
+            $inventory = DependencyInventory::fromCycloneDx($sbom);
         } catch (InvalidArgumentException) {
             $this->error('The SBOM was not admitted: it must be a CycloneDX 1.5 file written by kcode sbom of this DevKit release, of at most 16 MiB.');
 
@@ -57,7 +60,7 @@ final class SecurityDependenciesCommand extends AbstractCommand
         $evidence = isset($options['evidence']) ? DocumentFile::read($options['evidence'], 8_388_608) : null;
 
         try {
-            $review = DependencyReview::create($inventory, hash('sha256', (string) $sbom), isset($options['evidence']) ? $evidence ?? throw new InvalidArgumentException('Unreadable evidence.') : null);
+            $review = DependencyReview::create($inventory, hash('sha256', $sbom), isset($options['evidence']) ? $evidence ?? throw new InvalidArgumentException('Unreadable evidence.') : null);
         } catch (InvalidArgumentException) {
             $this->error('The evidence was not admitted: it must be the evidence JSON of kcode security:scan or security:sca, of at most 8 MiB.');
 

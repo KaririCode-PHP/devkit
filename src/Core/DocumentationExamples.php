@@ -22,7 +22,7 @@ final readonly class DocumentationExamples
         foreach ($this->inventory->discover($root)['sources'] as $source) {
             $path = $source['path'];
             $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-            if ('md' !== $extension && ! ('php' === $extension && ('example' === $source['role'] || str_starts_with($path, 'docs/')))) {
+            if ('md' !== $extension && ('php' !== $extension || 'example' !== $source['role'] && ! str_starts_with($path, 'docs/'))) {
                 continue;
             }
 

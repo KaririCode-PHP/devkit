@@ -22,7 +22,7 @@ declare(strict_types=1);
  */
 
 (static function (array $argv): void {
-    $options = ['kcode' => dirname(__DIR__) . '/bin/kcode', 'project' => null, 'runs' => '3', 'report' => null];
+    $options = ['kcode' => __DIR__ . '/../bin/kcode', 'project' => null, 'runs' => '3', 'report' => null];
     $docker = false;
     $usage = false;
     foreach (array_slice($argv, 1) as $argument) {
@@ -119,9 +119,7 @@ declare(strict_types=1);
     };
 
     /** @return array{string, string} The status and the note of a control in the output of a run */
-    $line = static function (string $output, string $control): array {
-        return 1 === preg_match(sprintf('/^  %s +([a-z]+) +[0-9.]+s(?:  (.+))?$/m', preg_quote($control, '/')), $output, $match) ? [$match[1], $match[2] ?? ''] : ['', ''];
-    };
+    $line = (static fn (string $output, string $control): array => 1 === preg_match(sprintf('/^  %s +([a-z]+) +[0-9.]+s(?:  (.+))?$/m', preg_quote($control, '/')), $output, $match) ? [$match[1], $match[2] ?? ''] : ['', '']);
 
     exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($composer) . ' --version --no-ansi 2>/dev/null', $lines);
     if (1 !== preg_match('/^Composer version (\d+\.\d+\.\d+)\b/m', implode("\n", $lines), $match)) {

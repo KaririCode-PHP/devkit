@@ -44,11 +44,11 @@ final class ReleaseAdmissionTest extends TestCase
         $evidence = self::evidence();
         $sbom = self::sbom();
 
-        $admission = ReleaseAdmission::evaluate(self::ARTIFACT, self::EXPECTED, self::DIGEST . "  kcode.phar\n", self::provenance(), $sbom, $evidence);
+        $admission = ReleaseAdmission::evaluate(self::ARTIFACT, self::EXPECTED, self::DIGEST . "  kcode.phar\n", $this->provenance(), $sbom, $evidence);
 
         $this->assertSame('admitted', $admission->result);
         $this->assertSame(0, $admission->exitCode());
-        $this->assertSame(self::PASSED, self::controls($admission));
+        $this->assertSame(self::PASSED, $this->controls($admission));
         $this->assertSame([null, null, null, null, null], array_column($admission->controls, 'remediation'));
         $this->assertSame(
             [
@@ -114,17 +114,17 @@ final class ReleaseAdmissionTest extends TestCase
             complete under the owner policy. It is not proof of security, the license review is not a statement
             of compliance, and no SLSA level is claimed.
 
-            TEXT, ReleaseAdmission::evaluate(self::ARTIFACT, self::EXPECTED, self::DIGEST . "  kcode.phar\n", self::provenance(), $sbom, $evidence)->summary());
+            TEXT, ReleaseAdmission::evaluate(self::ARTIFACT, self::EXPECTED, self::DIGEST . "  kcode.phar\n", $this->provenance(), $sbom, $evidence)->summary());
     }
 
     #[Test]
     public function rejectsAnArtifactThatIsNotTheOneTheChecksumWasWrittenFor(): void
     {
-        $admission = self::admission(checksum: str_repeat('0', 64) . "  kcode.phar\n", provenance: ['status' => 'failed', 'reason' => 'not-verified', 'attested' => null]);
+        $admission = $this->admission(checksum: str_repeat('0', 64) . "  kcode.phar\n", provenance: ['status' => 'failed', 'reason' => 'not-verified', 'attested' => null]);
 
         $this->assertSame('rejected', $admission->result);
         $this->assertSame(1, $admission->exitCode());
-        $this->assertSame(array_replace(self::PASSED, ['artifact-integrity' => 'failed sha256-mismatch', 'provenance' => 'failed not-verified']), self::controls($admission));
+        $this->assertSame(array_replace(self::PASSED, ['artifact-integrity' => 'failed sha256-mismatch', 'provenance' => 'failed not-verified']), $this->controls($admission));
         $summary = $admission->summary();
         $this->assertStringContainsString("\nAttested: no verified attestation.\n", $summary);
         $this->assertStringContainsString(
@@ -139,7 +139,7 @@ final class ReleaseAdmissionTest extends TestCase
     #[DataProvider('checksums')]
     public function readsTheChecksumOfTheArtifactFromSha256sumOutput(?string $checksum, string $expected): void
     {
-        $this->assertSame($expected, self::controls(self::admission(checksum: $checksum))['artifact-integrity']);
+        $this->assertSame($expected, $this->controls($this->admission(checksum: $checksum))['artifact-integrity']);
     }
 
     /** @return iterable<string, array{string|null, string}> */
@@ -167,11 +167,11 @@ final class ReleaseAdmissionTest extends TestCase
     #[Test]
     public function isIncompleteForAnArtifactThatCannotBeReadAndSaysSoOnce(): void
     {
-        $admission = self::admission(artifact: ['name' => 'kcode.phar', 'sha256' => null, 'bytes' => null], provenance: null);
+        $admission = $this->admission(artifact: ['name' => 'kcode.phar', 'sha256' => null, 'bytes' => null], provenance: null);
 
         $this->assertSame('incomplete', $admission->result);
         $this->assertSame(2, $admission->exitCode());
-        $this->assertSame(array_replace(self::PASSED, ['artifact-integrity' => 'incomplete artifact-unreadable', 'provenance' => 'incomplete artifact-unreadable']), self::controls($admission));
+        $this->assertSame(array_replace(self::PASSED, ['artifact-integrity' => 'incomplete artifact-unreadable', 'provenance' => 'incomplete artifact-unreadable']), $this->controls($admission));
         $summary = $admission->summary();
         $this->assertStringContainsString("\nArtifact: not readable.\n", $summary);
         $this->assertSame(1, substr_count($summary, 'The artifact could not be read.'));
@@ -181,10 +181,10 @@ final class ReleaseAdmissionTest extends TestCase
     #[Test]
     public function isIncompleteWithoutAnAttestation(): void
     {
-        $admission = self::admission(provenance: null, bundle: null);
+        $admission = $this->admission(provenance: null, bundle: null);
 
         $this->assertSame('incomplete', $admission->result);
-        $this->assertSame(array_replace(self::PASSED, ['provenance' => 'incomplete bundle-missing']), self::controls($admission));
+        $this->assertSame(array_replace(self::PASSED, ['provenance' => 'incomplete bundle-missing']), $this->controls($admission));
         $this->assertSame(['tool_sha256' => self::TOOL, 'bundle_sha256' => null, 'attested' => null], $admission->toArray()['provenance']);
         $this->assertStringContainsString('  provenance: No attestation was read. Pass the Sigstore bundle the build workflow wrote for this artifact', $admission->summary());
     }
@@ -195,10 +195,10 @@ final class ReleaseAdmissionTest extends TestCase
     {
         $attested = ['revision' => str_repeat('1', 40), 'ref' => null, 'signer' => self::SIGNER, 'run' => null];
 
-        $admission = self::admission(provenance: ['status' => $status, 'reason' => $reason, 'attested' => 'failed' === $status ? $attested : null]);
+        $admission = $this->admission(provenance: ['status' => $status, 'reason' => $reason, 'attested' => 'failed' === $status ? $attested : null]);
 
         $this->assertSame($result, $admission->result);
-        $this->assertSame(array_replace(self::PASSED, ['provenance' => $status . ' ' . $reason]), self::controls($admission));
+        $this->assertSame(array_replace(self::PASSED, ['provenance' => $status . ' ' . $reason]), $this->controls($admission));
         $this->assertStringContainsString("\n  provenance: " . $advice, $admission->summary());
         if ('failed' === $status) {
             $this->assertStringContainsString(\sprintf("\nAttested: revision %s on (not shown), signed by %s, run (not shown).\n", str_repeat('1', 40), self::SIGNER), $admission->summary());
@@ -229,14 +229,14 @@ final class ReleaseAdmissionTest extends TestCase
     public function rejectsFindingsThatBlockUnderThePolicy(): void
     {
         $evidence = self::evidence([
-            'composer-audit' => [self::finding('composer-audit', 'vendor/http', 'PKSA-aaaa-bbbb-cccc', 'critical'), self::finding('composer-audit', 'vendor/assert', 'PKSA-dddd-eeee-ffff', 'low')],
-            'composer-audit-toolchain' => [self::finding('composer-audit-toolchain', 'vendor/tool', 'PKSA-gggg-hhhh-iiii', 'high')],
+            'composer-audit' => [$this->finding('composer-audit', 'vendor/http', 'PKSA-aaaa-bbbb-cccc', 'critical'), $this->finding('composer-audit', 'vendor/assert', 'PKSA-dddd-eeee-ffff', 'low')],
+            'composer-audit-toolchain' => [$this->finding('composer-audit-toolchain', 'vendor/tool', 'PKSA-gggg-hhhh-iiii', 'high')],
         ]);
 
-        $admission = self::admission(evidence: $evidence);
+        $admission = $this->admission(evidence: $evidence);
 
         $this->assertSame('rejected', $admission->result);
-        $this->assertSame(array_replace(self::PASSED, ['security-scan' => 'failed blocking-findings']), self::controls($admission));
+        $this->assertSame(array_replace(self::PASSED, ['security-scan' => 'failed blocking-findings']), $this->controls($admission));
         $this->assertSame(['sha256' => $evidence['sha256'], 'findings' => 3, 'blocking' => 2], $admission->evidence);
         $summary = $admission->summary();
         $this->assertStringContainsString(\sprintf("\nEvidence: SHA-256 %s, 3 finding(s), 2 blocking.\n", $evidence['sha256']), $summary);
@@ -247,9 +247,9 @@ final class ReleaseAdmissionTest extends TestCase
     #[Test]
     public function admitsFindingsThePolicyDoesNotBlock(): void
     {
-        $evidence = self::evidence(['composer-audit' => [self::finding('composer-audit', 'vendor/http', 'PKSA-aaaa-bbbb-cccc', 'medium')], 'composer-audit-toolchain' => []]);
+        $evidence = self::evidence(['composer-audit' => [$this->finding('composer-audit', 'vendor/http', 'PKSA-aaaa-bbbb-cccc', 'medium')], 'composer-audit-toolchain' => []]);
 
-        $admission = self::admission(evidence: $evidence);
+        $admission = $this->admission(evidence: $evidence);
 
         $this->assertSame('admitted', $admission->result);
         $this->assertSame(['sha256' => $evidence['sha256'], 'findings' => 1, 'blocking' => 0], $admission->evidence);
@@ -260,10 +260,10 @@ final class ReleaseAdmissionTest extends TestCase
     #[DataProvider('unusableEvidence')]
     public function isIncompleteWithoutVerifiedEvidenceOfACompleteScanOfTheRevision(array $evidence, string $reason, string $advice, bool $verified = false): void
     {
-        $admission = self::admission(evidence: $evidence);
+        $admission = $this->admission(evidence: $evidence);
 
         $this->assertSame('incomplete', $admission->result);
-        $this->assertSame(array_replace(self::PASSED, ['security-scan' => 'incomplete ' . $reason]), self::controls($admission));
+        $this->assertSame(array_replace(self::PASSED, ['security-scan' => 'incomplete ' . $reason]), $this->controls($admission));
         $this->assertSame($verified, null !== $admission->evidence);
         $this->assertStringContainsString("\n  security-scan: " . $advice, $admission->summary());
         if (! $verified) {
@@ -304,7 +304,7 @@ final class ReleaseAdmissionTest extends TestCase
     {
         $sbom = self::sbom([self::component('vendor/http', '2.1.0', ['runtime'], ['MIT'])], toolchain: 'not-inventoried');
 
-        $admission = self::admission(sbom: $sbom, evidence: self::evidence(['composer-audit' => []]));
+        $admission = $this->admission(sbom: $sbom, evidence: self::evidence(['composer-audit' => []]));
 
         $this->assertSame('admitted', $admission->result);
         $this->assertStringContainsString("\nInventory: acme/shop 1.0.0, 1 package(s), toolchain not inventoried; SBOM SHA-256 " . hash('sha256', $sbom) . ".\n", $admission->summary());
@@ -314,14 +314,14 @@ final class ReleaseAdmissionTest extends TestCase
     #[Test]
     public function countsTheBlockingFindingsOfEveryProviderOfTheScan(): void
     {
-        $source = SecurityFinding::fromArray(array_replace(self::finding('semgrep', 'vendor/http', 'kcode.php.eval', 'high')->toArray(), [
+        $source = SecurityFinding::fromArray(array_replace($this->finding('semgrep', 'vendor/http', 'kcode.php.eval', 'high')->toArray(), [
             'category' => 'sast', 'subject_kind' => 'source', 'subject' => 'src/Http.php', 'line' => 7,
         ]));
 
-        $admission = self::admission(evidence: self::evidence(self::AUDITS + ['semgrep' => [$source]]));
+        $admission = $this->admission(evidence: self::evidence(self::AUDITS + ['semgrep' => [$source]]));
 
         $this->assertSame('rejected', $admission->result);
-        $this->assertSame('failed blocking-findings', self::controls($admission)['security-scan']);
+        $this->assertSame('failed blocking-findings', $this->controls($admission)['security-scan']);
         $this->assertSame(['findings' => 1, 'blocking' => 1], array_diff_key((array) $admission->evidence, ['sha256' => true]));
     }
 
@@ -329,12 +329,12 @@ final class ReleaseAdmissionTest extends TestCase
     #[DataProvider('unusableInventories')]
     public function isIncompleteWithoutACompleteInventoryOfTheSameLocks(?string $sbom, string $inventory, string $licenses, string $advice): void
     {
-        $evidence = self::evidence(['composer-audit' => [self::finding('composer-audit', 'vendor/http', 'PKSA-aaaa-bbbb-cccc', 'low')], 'composer-audit-toolchain' => []]);
+        $evidence = self::evidence(['composer-audit' => [$this->finding('composer-audit', 'vendor/http', 'PKSA-aaaa-bbbb-cccc', 'low')], 'composer-audit-toolchain' => []]);
 
-        $admission = self::admission(sbom: $sbom, evidence: $evidence);
+        $admission = $this->admission(sbom: $sbom, evidence: $evidence);
 
         $this->assertSame('incomplete', $admission->result);
-        $this->assertSame(array_replace(self::PASSED, ['dependency-inventory' => $inventory, 'license-review' => $licenses]), self::controls($admission));
+        $this->assertSame(array_replace(self::PASSED, ['dependency-inventory' => $inventory, 'license-review' => $licenses]), $this->controls($admission));
         $this->assertSame(1, substr_count($admission->summary(), $advice));
         $this->assertSame('incomplete sbom-not-admitted' === $inventory, null === $admission->toArray()['inventory']);
         $this->assertSame('incomplete sbom-not-admitted' === $inventory, str_contains($admission->summary(), "\nInventory: not admitted.\n"));
@@ -379,10 +379,10 @@ final class ReleaseAdmissionTest extends TestCase
             self::component('vendor/tool', '3.0.0', ['toolchain'], []),
         ]);
 
-        $admission = self::admission(sbom: $sbom);
+        $admission = $this->admission(sbom: $sbom);
 
         $this->assertSame('admitted', $admission->result);
-        $this->assertSame(array_replace(self::PASSED, ['license-review' => 'reported not-all-identified']), self::controls($admission));
+        $this->assertSame(array_replace(self::PASSED, ['license-review' => 'reported not-all-identified']), $this->controls($admission));
         $this->assertNull($admission->controls[4]['remediation']);
         $this->assertStringContainsString("\n  runtime             2            1             1          0             0  complete\n", $admission->summary());
         $this->assertStringContainsString("\n  toolchain           1            0             0          1             0  complete\n", $admission->summary());
@@ -391,13 +391,13 @@ final class ReleaseAdmissionTest extends TestCase
     #[Test]
     public function isIncompleteRatherThanRejectedWhenAControlFailedAndAnotherCouldNotBeEvaluated(): void
     {
-        $admission = self::admission(checksum: str_repeat('0', 64) . "  kcode.phar\n", sbom: null);
+        $admission = $this->admission(checksum: str_repeat('0', 64) . "  kcode.phar\n", sbom: null);
 
         $this->assertSame('incomplete', $admission->result);
         $this->assertSame(2, $admission->exitCode());
         $this->assertSame(
             array_replace(self::PASSED, ['artifact-integrity' => 'failed sha256-mismatch', 'dependency-inventory' => 'incomplete sbom-not-admitted', 'license-review' => 'incomplete sbom-not-admitted']),
-            self::controls($admission),
+            $this->controls($admission),
         );
         $this->assertStringContainsString("\nWhat to do:\n  artifact-integrity: The artifact is not the file the checksum was written for.", $admission->summary());
         $this->assertStringContainsString("\n  dependency-inventory: The SBOM was not admitted.", $admission->summary());
@@ -407,7 +407,7 @@ final class ReleaseAdmissionTest extends TestCase
     #[Test]
     public function givesEveryControlThatDidNotPassItsFixedAdvice(): void
     {
-        $admission = self::admission(artifact: ['name' => 'kcode.phar', 'sha256' => null, 'bytes' => null], provenance: null, sbom: null, evidence: ['bytes' => null] + self::evidence());
+        $admission = $this->admission(artifact: ['name' => 'kcode.phar', 'sha256' => null, 'bytes' => null], provenance: null, sbom: null, evidence: ['bytes' => null] + self::evidence());
 
         foreach ($admission->controls as $control) {
             $this->assertSame('incomplete', $control['status']);
@@ -423,7 +423,7 @@ final class ReleaseAdmissionTest extends TestCase
      * @param array{status: string, reason: string, attested: array{revision: string|null, ref: string|null, signer: string|null, run: string|null}|null}|null $provenance
      * @param array{bytes: string|null, sha256: string, configuration: SecurityConfiguration|null, policy: SecurityPolicy|null}|null $evidence
      */
-    private static function admission(
+    private function admission(
         array $artifact = self::ARTIFACT,
         ?string $checksum = self::DIGEST . "  kcode.phar\n",
         ?array $provenance = self::VERIFIED,
@@ -431,20 +431,20 @@ final class ReleaseAdmissionTest extends TestCase
         ?string $sbom = '',
         ?array $evidence = null,
     ): ReleaseAdmission {
-        return ReleaseAdmission::evaluate($artifact, self::EXPECTED, $checksum, self::provenance($provenance, $bundle), '' === $sbom ? self::sbom() : $sbom, $evidence ?? self::evidence());
+        return ReleaseAdmission::evaluate($artifact, self::EXPECTED, $checksum, $this->provenance($provenance, $bundle), '' === $sbom ? self::sbom() : $sbom, $evidence ?? self::evidence());
     }
 
     /**
      * @param array{status: string, reason: string, attested: array{revision: string|null, ref: string|null, signer: string|null, run: string|null}|null}|null $result
      * @return array{tool_sha256: string, bundle_sha256: string|null, result: array{status: string, reason: string, attested: array{revision: string|null, ref: string|null, signer: string|null, run: string|null}|null}|null}
      */
-    private static function provenance(?array $result = self::VERIFIED, ?string $bundle = self::BUNDLE): array
+    private function provenance(?array $result = self::VERIFIED, ?string $bundle = self::BUNDLE): array
     {
         return ['tool_sha256' => self::TOOL, 'bundle_sha256' => $bundle, 'result' => $result];
     }
 
     /** @return array<string, string> Status and reason by control, in the order of the report */
-    private static function controls(ReleaseAdmission $admission): array
+    private function controls(ReleaseAdmission $admission): array
     {
         $controls = [];
         foreach ($admission->controls as $control) {
@@ -481,7 +481,7 @@ final class ReleaseAdmissionTest extends TestCase
         return ['bytes' => $bytes, 'sha256' => hash('sha256', $bytes), 'configuration' => $configuration, 'policy' => $policy];
     }
 
-    private static function finding(string $provider, string $package, string $rule, string $severity): SecurityFinding
+    private function finding(string $provider, string $package, string $rule, string $severity): SecurityFinding
     {
         return SecurityFinding::fromArray([
             'schema_version' => '1.0', 'provider' => $provider, 'provider_version' => '1.0.0', 'provider_sha256' => str_repeat('a', 64),

@@ -14,7 +14,7 @@ use KaririCode\Devkit\Security\SecurityPolicy;
 spl_autoload_register(static function (string $class): void {
     $prefix = 'KaririCode\\Devkit\\Security\\';
     if (str_starts_with($class, $prefix)) {
-        require dirname(__DIR__) . '/src/Security/' . substr($class, strlen($prefix)) . '.php';
+        require __DIR__ . '/../src/Security/' . substr($class, strlen($prefix)) . '.php';
     }
 });
 
@@ -50,11 +50,11 @@ spl_autoload_register(static function (string $class): void {
     $check('composer-abandoned' === $normalize('2.11.3', $abandoned, 1)[0]->toArray()['rule'], 'abandoned package reported');
     $check([] === $normalize('2.11.3', '{"advisories":{},"abandoned":{},"filter":[],"cooldown":[]}'), 'empty optional sections');
     $check([] === $normalize('2.11.3', '', 0, "No packages - skipping audit.\n"), 'lock without packages');
-    $check(1 === count($normalize('2.8.3', $abandoned, 1)) && $rejects(static fn () => $normalize('2.8.3', $abandoned, 2)), 'package-count exit up to 2.8.3');
-    $check(1 === count($normalize('2.9.8', $abandoned, 2)) && $rejects(static fn () => $normalize('2.9.8', $abandoned, 1)), 'bitmask exit from 2.8.4');
-    $check(1 === count($normalize('2.10.0', $abandoned, 1)) && $rejects(static fn () => $normalize('2.10.0', $abandoned, 2)), 'boolean exit from 2.10.0');
+    $check(1 === count($normalize('2.8.3', $abandoned, 1)) && $rejects(static fn (): array => $normalize('2.8.3', $abandoned, 2)), 'package-count exit up to 2.8.3');
+    $check(1 === count($normalize('2.9.8', $abandoned, 2)) && $rejects(static fn (): array => $normalize('2.9.8', $abandoned, 1)), 'bitmask exit from 2.8.4');
+    $check(1 === count($normalize('2.10.0', $abandoned, 1)) && $rejects(static fn (): array => $normalize('2.10.0', $abandoned, 2)), 'boolean exit from 2.10.0');
     foreach (['2.7.9', '3.0.0', '2.10.0-RC1'] as $version) {
-        $check(! ComposerAuditAdapter::supports($version) && $rejects(static fn () => new ComposerAuditAdapter($version, str_repeat('a', 64), __DIR__)), 'unsupported version ' . $version);
+        $check(! ComposerAuditAdapter::supports($version) && $rejects(static fn (): ComposerAuditAdapter => new ComposerAuditAdapter($version, str_repeat('a', 64), __DIR__)), 'unsupported version ' . $version);
     }
     $invalid = [
         'failure status without findings' => [$clean, 1, ''],
@@ -70,7 +70,7 @@ spl_autoload_register(static function (string $class): void {
         'numeric package name' => ['{"advisories":[],"abandoned":{"123":null}}', 1, ''],
     ];
     foreach ($invalid as $label => [$json, $code, $stderr]) {
-        $check($rejects(static fn () => $normalize('2.11.3', $json, $code, $stderr)), 'rejected: ' . $label);
+        $check($rejects(static fn (): array => $normalize('2.11.3', $json, $code, $stderr)), 'rejected: ' . $label);
     }
 
     $root = sys_get_temp_dir() . '/kcode-composer-' . bin2hex(random_bytes(16));
@@ -94,7 +94,7 @@ spl_autoload_register(static function (string $class): void {
     $print = static fn (string $json, int $code): string => "printf '%s' " . escapeshellarg($json) . "\nexit " . $code;
 
     try {
-        $check(true === $run($print($clean, 0))['decision']['passed'], 'pinned process: clean passes');
+        $check($run($print($clean, 0))['decision']['passed'], 'pinned process: clean passes');
         $blocked = $run($print($vulnerable, 1));
         $check(false === $blocked['decision']['passed'] && str_starts_with($blocked['decision']['reasons'][0], 'blocking_finding:composer-audit:'), 'pinned process: advisory blocks');
         $check(! str_contains($blocked['evidence'], 'secret-canary'), 'pinned process: evidence omits the title');
@@ -110,7 +110,7 @@ spl_autoload_register(static function (string $class): void {
         $check(str_starts_with($toolchain['decision']['reasons'][0] ?? '', 'blocking_finding:composer-audit-toolchain:') && str_contains($toolchain['evidence'], '"provider":"composer-audit-toolchain"'), 'toolchain: finding is attributed to its own provider');
         file_put_contents($root . '/composer.json', '{"config":{"audit":{"ignore":["PKSA-test-1234-5678"]}}}');
         $check(['incomplete:composer-audit:error'] === $run($print($clean, 0))['decision']['reasons'], 'pinned process: a manifest that can hide findings is incomplete');
-        $check(true === $run($print($clean, 0), null, 5000, true)['decision']['passed'], 'toolchain: unaffected by the project manifest');
+        $check($run($print($clean, 0), null, 5000, true)['decision']['passed'], 'toolchain: unaffected by the project manifest');
         file_put_contents($root . '/composer.json', '{}');
         $pin = (string) hash_file('sha256', $path);
         unlink($path);

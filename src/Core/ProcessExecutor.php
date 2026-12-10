@@ -55,7 +55,7 @@ final readonly class ProcessExecutor
     /** Whether commands run inside the project's PHP container. */
     public function isContainerized(): bool
     {
-        return null !== $this->container;
+        return $this->container instanceof ContainerRuntime;
     }
 
     /**
@@ -137,7 +137,7 @@ final readonly class ProcessExecutor
      */
     public function ensureContainer(): int
     {
-        if (null === $this->container) {
+        if (! $this->container instanceof ContainerRuntime) {
             return 0;
         }
 
@@ -175,7 +175,7 @@ final readonly class ProcessExecutor
             return $localBin;
         }
 
-        if (null !== $this->container) {
+        if ($this->container instanceof ContainerRuntime) {
             return null;
         }
 
@@ -195,7 +195,7 @@ final readonly class ProcessExecutor
      */
     private function prepare(array $command, bool $inContainer, bool $interactive): array
     {
-        return $inContainer && null !== $this->container
+        return $inContainer && $this->container instanceof ContainerRuntime
             ? $this->container->exec($command, $interactive)
             : $command;
     }

@@ -53,7 +53,7 @@ final class SecurityReleaseCommandTest extends KcodeTestCase
             $this->markTestSkipped('Release admission supports Linux only.');
         }
         $sandbox = \dirname($this->projectRoot);
-        $fixture = \dirname(__DIR__) . '/Fixtures/composer-audit/clean/';
+        $fixture = __DIR__ . '/../Fixtures/composer-audit/clean/';
         mkdir($this->projectRoot . '/.kcode', 0o700);
         foreach (['' => $this->projectRoot, '.kcode/' => $this->projectRoot] as $directory => $root) {
             copy($fixture . 'manifest.json', $root . '/' . $directory . 'composer.json');
@@ -323,7 +323,7 @@ final class SecurityReleaseCommandTest extends KcodeTestCase
     #[Test]
     public function rejectsACandidateWhoseScanHoldsBlockingFindings(): void
     {
-        $this->evidence(['composer-audit' => [self::finding('composer-audit', 'psr/log', 'PKSA-aaaa-bbbb-cccc', 'critical')], 'composer-audit-toolchain' => []]);
+        $this->evidence(['composer-audit' => [$this->finding('composer-audit', 'psr/log', 'PKSA-aaaa-bbbb-cccc', 'critical')], 'composer-audit-toolchain' => []]);
 
         $result = $this->release(['json' => $this->out . '/admission.json']);
 
@@ -338,7 +338,7 @@ final class SecurityReleaseCommandTest extends KcodeTestCase
     #[Test]
     public function isIncompleteWhenTheEvidenceIsNotOfTheLocksOfTheSbom(): void
     {
-        $this->evidence(['composer-audit' => [self::finding('composer-audit', 'vendor/elsewhere', 'PKSA-aaaa-bbbb-cccc', 'low')], 'composer-audit-toolchain' => []]);
+        $this->evidence(['composer-audit' => [$this->finding('composer-audit', 'vendor/elsewhere', 'PKSA-aaaa-bbbb-cccc', 'low')], 'composer-audit-toolchain' => []]);
 
         $result = $this->release(['json' => $this->out . '/admission.json']);
 
@@ -536,7 +536,7 @@ final class SecurityReleaseCommandTest extends KcodeTestCase
         file_put_contents($this->candidate . '/evidence.json', SecurityEvidence::create($configuration, $policy, ...[...$context, $reports]));
     }
 
-    private static function finding(string $provider, string $package, string $rule, string $severity): SecurityFinding
+    private function finding(string $provider, string $package, string $rule, string $severity): SecurityFinding
     {
         return SecurityFinding::fromArray([
             'schema_version' => '1.0', 'provider' => $provider, 'provider_version' => '2.11.3', 'provider_sha256' => str_repeat('a', 64),

@@ -198,9 +198,10 @@ final readonly class SecurityReport
         $where = 'source' === $record['subject_kind']
             ? \sprintf('%s:%d', (string) $record['subject'], (int) $record['line'])
             : \sprintf('%s %s', (string) $record['subject_kind'], (string) $record['subject']);
-        $facts = 'severity ' . (string) $record['severity'];
+        $facts = 'severity ' . ($record['severity'] ?? '');
         foreach (['cwe', 'cve'] as $field) {
-            $facts .= null === $record[$field] ? '' : ', ' . (string) $record[$field];
+            $value = $record[$field];
+            $facts .= null === $value ? '' : ', ' . $value;
         }
 
         return \sprintf('%s: %s in %s (%s)', (string) $record['provider'], (string) $record['rule'], $where, $facts);

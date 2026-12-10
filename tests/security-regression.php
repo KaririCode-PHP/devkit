@@ -19,7 +19,7 @@ use KaririCode\Devkit\Security\SecurityPolicy;
 spl_autoload_register(static function (string $class): void {
     $prefix = 'KaririCode\\Devkit\\Security\\';
     if (str_starts_with($class, $prefix)) {
-        require dirname(__DIR__) . '/src/Security/' . substr($class, strlen($prefix)) . '.php';
+        require __DIR__ . '/../src/Security/' . substr($class, strlen($prefix)) . '.php';
     }
 });
 
@@ -61,9 +61,7 @@ spl_autoload_register(static function (string $class): void {
     $run = bin2hex(random_bytes(16));
     $scope = SecurityEvidence::scope($configuration, $policy, $revision, $source, false, $run);
     $executor = new PinnedProviderExecutor();
-    $runFixture = static function (string $code, int $timeout = 5000, int $budget = 4096, ?string $digest = null) use ($executor, $path, $pin): ExecutableAdmission|BoundedResult {
-        return $executor->execute($path, $digest ?? $pin, ['-n', '-r', $code], __DIR__, [], $timeout, $budget);
-    };
+    $runFixture = (static fn (string $code, int $timeout = 5000, int $budget = 4096, ?string $digest = null): ExecutableAdmission|BoundedResult => $executor->execute($path, $digest ?? $pin, ['-n', '-r', $code], __DIR__, [], $timeout, $budget));
     $finding = static fn (string $severity): SecurityFinding => SecurityFinding::fromArray([
         'schema_version' => '1.0', 'provider' => 'fixture', 'provider_version' => '1.0', 'provider_sha256' => $pin,
         'rule' => 'fixture-rule', 'category' => 'sast', 'subject_kind' => 'source', 'subject' => 'src/Fixture.php',
@@ -126,9 +124,9 @@ spl_autoload_register(static function (string $class): void {
         $check(false === $verify($failed, hash('sha256', $failed))['passed'], [] === $reports ? 'missing required report blocks' : 'duplicate report blocks');
     }
     $check(2 === count(FindingSet::normalize([$finding('high'), $finding('high'), $finding('low')])), 'dedup preserves conflicting classification');
-    $reject(static fn () => $verify($bytes . ' ', $digest), 'changed bytes rejected');
+    $reject(static fn (): array => $verify($bytes . ' ', $digest), 'changed bytes rejected');
     $forged = str_replace('"passed":true', '"passed":false', $bytes);
-    $reject(static fn () => $verify($forged, hash('sha256', $forged)), 'forged verdict rejected with new digest');
-    $reject(static fn () => SecurityEvidence::verify($bytes, $digest, $configuration, $policy, $revision, $source, false, str_repeat('0', 32)), 'different run rejected');
+    $reject(static fn (): array => $verify($forged, hash('sha256', $forged)), 'forged verdict rejected with new digest');
+    $reject(static fn (): array => SecurityEvidence::verify($bytes, $digest, $configuration, $policy, $revision, $source, false, str_repeat('0', 32)), 'different run rejected');
     fwrite(STDOUT, sprintf("Security integration preflight: %d checks passed (%s).\n", $checks, PHP_VERSION));
 })();

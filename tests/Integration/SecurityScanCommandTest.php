@@ -58,7 +58,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
         mkdir($this->temporary, 0o700, true);
         mkdir($this->directory . '/log', 0o700);
         mkdir($this->directory . '/out', 0o700);
-        file_put_contents($this->directory . '/policy.json', self::policy('high'));
+        file_put_contents($this->directory . '/policy.json', $this->policy('high'));
 
         file_put_contents($this->projectRoot . '/src/Page.php', "<?php\n\ndeclare(strict_types=1);\n\necho 'page';\n");
         file_put_contents($this->projectRoot . '/composer.lock', '{"packages":[],"packages-dev":[]}');
@@ -120,7 +120,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
 
         $bytes = (string) file_get_contents($json);
         $this->assertStringEndsWith('Evidence SHA-256: ' . hash('sha256', $bytes) . "\n", $result['stdout']);
-        $evidence = self::decode($bytes);
+        $evidence = $this->decode($bytes);
         $this->assertSame(['passed' => true, 'reasons' => []], $evidence['decision']);
         $this->assertSame(array_keys(self::VERSIONS), array_column($evidence['reports'], 'provider'));
         $this->assertSame(['complete'], array_values(array_unique(array_column($evidence['reports'], 'status'))));
@@ -137,7 +137,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
             $evidence['context']['run_id'],
         ));
 
-        $document = self::decode((string) file_get_contents($sarif));
+        $document = $this->decode((string) file_get_contents($sarif));
         $this->assertSame('2.1.0', $document['version']);
         $this->assertSame(array_keys(self::VERSIONS), array_map(static fn (array $run): string => $run['tool']['driver']['name'], $document['runs']));
         foreach ($document['runs'] as $run) {
@@ -154,7 +154,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
 
         $this->assertSame(0, $result['exitCode']);
         $this->assertStringStartsWith('Security scan of revision ' . str_repeat('c', 64) . " (with uncommitted changes)\n", $result['stdout']);
-        $this->assertTrue(self::decode((string) file_get_contents($json))['context']['dirty']);
+        $this->assertTrue($this->decode((string) file_get_contents($json))['context']['dirty']);
     }
 
     #[Test]
@@ -191,8 +191,8 @@ final class SecurityScanCommandTest extends KcodeTestCase
     {
         $this->tool('composer-audit', self::ADVISORY, 1);
         $this->tool('gitleaks', self::LEAK, 3, "9:40AM WRN leaks found: 1\n");
-        $this->tool('psalm-taint', self::issue($this->projectRoot), 2);
-        $this->tool('semgrep', self::semgrep([self::match('HIGH')]), 1);
+        $this->tool('psalm-taint', $this->issue($this->projectRoot), 2);
+        $this->tool('semgrep', self::semgrep([$this->match('HIGH')]), 1);
         $json = $this->directory . '/out/evidence.json';
         $sarif = $this->directory . '/out/scan.sarif';
         $result = $this->scan(['json' => $json, 'sarif' => $sarif]);
@@ -208,11 +208,11 @@ final class SecurityScanCommandTest extends KcodeTestCase
 
             Result: failed. 4 finding(s) block.
             TEXT, $result['stdout']);
-        $evidence = self::decode((string) file_get_contents($json));
+        $evidence = $this->decode((string) file_get_contents($json));
         $this->assertFalse($evidence['decision']['passed']);
         $this->assertCount(4, $evidence['decision']['reasons']);
         $this->assertSame([1, 0, 1, 1, 1], array_map(static fn (array $report): int => \count($report['findings']), $evidence['reports']));
-        $document = self::decode((string) file_get_contents($sarif));
+        $document = $this->decode((string) file_get_contents($sarif));
         $this->assertSame([1, 0, 1, 1, 1], array_map(static fn (array $run): int => \count($run['results']), $document['runs']));
         $this->assertSame('composer.lock', $document['runs'][0]['results'][0]['locations'][0]['physicalLocation']['artifactLocation']['uri']);
         $this->assertSame(['uri' => 'src/Page.php', 'uriBaseId' => '%SRCROOT%'], $document['runs'][4]['results'][0]['locations'][0]['physicalLocation']['artifactLocation']);
@@ -226,8 +226,8 @@ final class SecurityScanCommandTest extends KcodeTestCase
     #[DataProvider('thresholds')]
     public function appliesThePolicyThreshold(string $threshold, string $severity, int $expected, string $line): void
     {
-        file_put_contents($this->directory . '/policy.json', self::policy($threshold));
-        $this->tool('semgrep', self::semgrep([self::match($severity)]), 1);
+        file_put_contents($this->directory . '/policy.json', $this->policy($threshold));
+        $this->tool('semgrep', self::semgrep([$this->match($severity)]), 1);
         $result = $this->scan();
 
         $this->assertSame($expected, $result['exitCode'], $result['stdout'] . $result['stderr']);
@@ -258,7 +258,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
         $this->assertMatchesRegularExpression(\sprintf('/^  %s +[0-9.]+ +error +- +-$/m', preg_quote($id, '/')), $result['stdout']);
         $this->assertStringContainsString(\sprintf("Notes:\n  %s: the tool gave no admissible report: it failed, or its output was malformed, partial or over its limit.\n", $id), $result['stdout']);
         $this->assertStringContainsString("\nResult: incomplete. 1 required or selected control(s) did not complete; 0 finding(s) block.\n", $result['stdout']);
-        $evidence = self::decode((string) file_get_contents($json));
+        $evidence = $this->decode((string) file_get_contents($json));
         $this->assertSame(['incomplete:' . $id . ':error'], $evidence['decision']['reasons']);
         $this->assertStringNotContainsString('canary', $result['stdout'] . $result['stderr'] . file_get_contents($json) . file_get_contents($sarif));
         $this->assertSame([], $this->entries($this->temporary));
@@ -390,7 +390,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
             $this->logged('semgrep-config', 'arguments'),
         );
         $this->assertStringNotContainsString('--scan-unknown-extensions', $this->logged('semgrep', 'arguments'));
-        $this->assertSame(['passed' => true, 'reasons' => []], self::decode((string) file_get_contents($json))['decision']);
+        $this->assertSame(['passed' => true, 'reasons' => []], $this->decode((string) file_get_contents($json))['decision']);
     }
 
     #[Test]
@@ -409,8 +409,8 @@ final class SecurityScanCommandTest extends KcodeTestCase
     public function reportsConfigurationFindingsUnderTheirOwnProvider(): void
     {
         $this->configurationScan(self::semgrep([
-            self::configurationMatch('kcode.config.dockerfile.remote-script-piped-to-interpreter', 'Dockerfile', 3, 'HIGH', 'CWE-494'),
-            self::configurationMatch('kcode.config.composer.all-plugins-allowed', 'composer.json', 1, 'MEDIUM', 'CWE-829'),
+            $this->configurationMatch('kcode.config.dockerfile.remote-script-piped-to-interpreter', 'Dockerfile', 3, 'HIGH', 'CWE-494'),
+            $this->configurationMatch('kcode.config.composer.all-plugins-allowed', 'composer.json', 1, 'MEDIUM', 'CWE-829'),
         ], ['Dockerfile', 'composer.json']), 1, ['Dockerfile' => "FROM php:8.4-cli\n\nRUN curl -fsSL https://example.test/install.sh | sh\n"]);
         $json = $this->directory . '/out/evidence.json';
         $sarif = $this->directory . '/out/scan.sarif';
@@ -426,13 +426,13 @@ final class SecurityScanCommandTest extends KcodeTestCase
 
             Result: failed. 1 finding(s) block.
             TEXT, $result['stdout']);
-        $reports = array_column(self::decode((string) file_get_contents($json))['reports'], null, 'provider');
+        $reports = array_column($this->decode((string) file_get_contents($json))['reports'], null, 'provider');
         $this->assertSame([], $reports['semgrep']['findings']);
         $this->assertSame(
             [['configuration', 'source', 'Dockerfile', 3, 'semgrep-config'], ['configuration', 'source', 'composer.json', 1, 'semgrep-config']],
             array_map(static fn (array $finding): array => [$finding['category'], $finding['subject_kind'], $finding['subject'], $finding['line'], $finding['provider']], $reports['semgrep-config']['findings']),
         );
-        $run = self::decode((string) file_get_contents($sarif))['runs'][5];
+        $run = $this->decode((string) file_get_contents($sarif))['runs'][5];
         $this->assertSame('semgrep-config', $run['tool']['driver']['name']);
         $this->assertSame(['error', 'warning'], array_column($run['results'], 'level'));
         $this->assertSame(['uri' => 'Dockerfile', 'uriBaseId' => '%SRCROOT%'], $run['results'][0]['locations'][0]['physicalLocation']['artifactLocation']);
@@ -450,14 +450,14 @@ final class SecurityScanCommandTest extends KcodeTestCase
         $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $this->assertMatchesRegularExpression('/^  semgrep-config +1\.188\.0 +error +- +-$/m', $result['stdout']);
         $this->assertStringContainsString("Notes:\n  semgrep-config: the tool gave no admissible report: it failed, or its output was malformed, partial or over its limit.\n", $result['stdout']);
-        $this->assertSame(['incomplete:semgrep-config:error'], self::decode((string) file_get_contents($json))['decision']['reasons']);
+        $this->assertSame(['incomplete:semgrep-config:error'], $this->decode((string) file_get_contents($json))['decision']['reasons']);
         $this->assertStringNotContainsString('canary', $result['stdout'] . $result['stderr'] . file_get_contents($json));
 
         // A Dockerfile the report does not list as scanned: no rule read it, so nothing is known about it.
         $this->configurationScan(self::semgrep([], ['.github/workflows/ci.yml', 'composer.json']), 0, ['.github/workflows/ci.yml' => "on: push\n", 'Dockerfile' => "FROM php\n"]);
         $skipped = $this->scan(['json' => $json]);
         $this->assertSame(2, $skipped['exitCode'], $skipped['stdout'] . $skipped['stderr']);
-        $this->assertSame(['incomplete:semgrep-config:error'], self::decode((string) file_get_contents($json))['decision']['reasons']);
+        $this->assertSame(['incomplete:semgrep-config:error'], $this->decode((string) file_get_contents($json))['decision']['reasons']);
     }
 
     #[Test]
@@ -497,14 +497,14 @@ final class SecurityScanCommandTest extends KcodeTestCase
         $this->assertMatchesRegularExpression('/^  semgrep +1\.188\.0 +not run +- +-$/m', $result['stdout']);
         $this->assertStringContainsString("Notes:\n  semgrep: optional provider not run: its configured executable is not installed.\n", $result['stdout']);
         $this->assertStringContainsString("\nResult: passed. Every required provider completed and no finding blocks.\n", $result['stdout']);
-        $this->assertSame(['composer-audit', 'composer-audit-toolchain', 'gitleaks', 'psalm-taint'], array_column(self::decode((string) file_get_contents($json))['reports'], 'provider'));
+        $this->assertSame(['composer-audit', 'composer-audit-toolchain', 'gitleaks', 'psalm-taint'], array_column($this->decode((string) file_get_contents($json))['reports'], 'provider'));
     }
 
     #[Test]
     public function holdsAnInstalledOptionalProviderToTheSameRules(): void
     {
         $this->required = ['composer-audit'];
-        $this->tool('semgrep', self::semgrep([self::match('HIGH')]), 1);
+        $this->tool('semgrep', self::semgrep([$this->match('HIGH')]), 1);
         $blocking = $this->scan();
         $this->assertSame(1, $blocking['exitCode'], $blocking['stdout'] . $blocking['stderr']);
         $this->assertStringContainsString("\nResult: failed. 1 finding(s) block.\n", $blocking['stdout']);
@@ -536,7 +536,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
         $this->assertStringContainsString("\nResult: incomplete. 4 required or selected control(s) did not complete; 0 finding(s) block.\n", $result['stdout']);
         $this->assertSame(
             ['missing:composer-audit', 'missing:composer-audit-toolchain', 'missing:psalm-taint', 'missing:semgrep'],
-            self::decode((string) file_get_contents($json))['decision']['reasons'],
+            $this->decode((string) file_get_contents($json))['decision']['reasons'],
         );
     }
 
@@ -660,7 +660,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
             'policy that is not canonical' => $this->document('policy', "{\n  \"minimum_blocking_severity\": \"high\",\n  \"schema_version\": \"1.0\"\n}\n"),
             'policy with an unknown threshold' => $this->document('policy', '{"minimum_blocking_severity":"severe","schema_version":"1.0"}'),
             'configuration without a required provider' => $this->document('config', '{"schema_version":"1.0","required":[],"providers":[]}'),
-            'configuration over the size limit' => $this->document('config', (string) file_get_contents($this->directory . '/config.json') . str_repeat(' ', 65_536)),
+            'configuration over the size limit' => $this->document('config', file_get_contents($this->directory . '/config.json') . str_repeat(' ', 65_536)),
         };
         $result = $this->scan($overrides, [], false);
 
@@ -891,7 +891,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
         return array_values(array_diff((array) scandir($directory), ['.', '..']));
     }
 
-    private static function policy(string $threshold): string
+    private function policy(string $threshold): string
     {
         return json_encode(['minimum_blocking_severity' => $threshold, 'schema_version' => '1.0'], JSON_THROW_ON_ERROR);
     }
@@ -925,7 +925,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
     }
 
     /** @return array<string, mixed> */
-    private static function configurationMatch(string $rule, string $path, int $line, string $severity, string $weakness): array
+    private function configurationMatch(string $rule, string $path, int $line, string $severity, string $weakness): array
     {
         return [
             'check_id' => $rule, 'path' => $path,
@@ -935,7 +935,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
     }
 
     /** @return array<string, mixed> */
-    private static function match(string $severity): array
+    private function match(string $severity): array
     {
         return [
             'check_id' => 'kcode.php.eval-of-dynamic-code', 'path' => 'src/Page.php',
@@ -944,7 +944,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
         ];
     }
 
-    private static function issue(string $root): string
+    private function issue(string $root): string
     {
         return json_encode([[
             'severity' => 'error', 'line_from' => 5, 'line_to' => 5, 'type' => 'TaintedHtml', 'message' => 'message-canary',
@@ -955,7 +955,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
     }
 
     /** @return array<string, mixed> */
-    private static function decode(string $json): array
+    private function decode(string $json): array
     {
         /** @var array<string, mixed> */
         return json_decode($json, true, 32, JSON_THROW_ON_ERROR);

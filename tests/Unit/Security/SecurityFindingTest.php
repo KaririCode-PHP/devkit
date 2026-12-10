@@ -54,7 +54,6 @@ final class SecurityFindingTest extends TestCase
         $input = $this->fixture();
         $input['severity'] = &$severity;
         $finding = SecurityFinding::fromArray($input);
-        $severity = 'critical';
         $this->assertSame('high', $finding->toArray()['severity']);
         $copy = $finding->toArray();
         $copy['severity'] = 'low';

@@ -137,7 +137,7 @@ final readonly class SemgrepAdapter implements ScanProvider
                 'occurrence' => \sprintf('%d:%d-%d:%d', ...$position),
                 'severity' => \is_string($severity) ? (self::SEVERITIES[$severity] ?? 'unknown') : 'unknown',
                 'confidence' => \is_string($confidence) && \in_array($confidence, ['LOW', 'MEDIUM', 'HIGH'], true) ? strtolower($confidence) : 'unknown',
-                'cve' => null, 'cwe' => self::cwe($metadata instanceof stdClass ? ($metadata->cwe ?? null) : null),
+                'cve' => null, 'cwe' => $this->cwe($metadata instanceof stdClass ? ($metadata->cwe ?? null) : null),
                 'cvss_tenths' => null, 'cvss_vector' => null,
             ]);
         }
@@ -146,7 +146,7 @@ final readonly class SemgrepAdapter implements ScanProvider
     }
 
     /** Rules name a CWE as "CWE-89: title", alone or first in a list; anything else stays unclassified. */
-    private static function cwe(mixed $declared): ?string
+    private function cwe(mixed $declared): ?string
     {
         $first = \is_array($declared) ? ($declared[0] ?? null) : $declared;
 

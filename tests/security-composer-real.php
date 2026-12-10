@@ -14,7 +14,7 @@ declare(strict_types=1);
 
 (static function (array $argv): void {
     $composer = realpath($argv[1] ?? '');
-    $launcher = realpath($argv[2] ?? dirname(__DIR__) . '/bin/kcode');
+    $launcher = realpath($argv[2] ?? __DIR__ . '/../bin/kcode');
     if ('Linux' !== PHP_OS_FAMILY || false === $composer || ! is_file($composer) || false === $launcher) {
         fwrite(STDERR, "Usage: php tests/security-composer-real.php <composer-executable> [<kcode-launcher>] (Linux)\n");
         exit(2);
@@ -88,16 +88,8 @@ declare(strict_types=1);
         ];
     };
     /** @param list<array<string, mixed>> $findings */
-    $has = static function (array $findings, string $package, string $rule, ?string $cve): bool {
-        foreach ($findings as $finding) {
-            if ($package === $finding['subject'] && $rule === $finding['rule'] && $cve === $finding['cve']
-                && 'sca' === $finding['category'] && 'package' === $finding['subject_kind']) {
-                return true;
-            }
-        }
-
-        return false;
-    };
+    $has = (static fn (array $findings, string $package, string $rule, ?string $cve): bool => array_any($findings, fn ($finding): bool => $package === $finding['subject'] && $rule === $finding['rule'] && $cve === $finding['cve']
+        && 'sca' === $finding['category'] && 'package' === $finding['subject_kind']));
 
     $started = hrtime(true);
 

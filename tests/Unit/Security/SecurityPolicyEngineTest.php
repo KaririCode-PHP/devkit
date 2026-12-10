@@ -115,7 +115,7 @@ final class SecurityPolicyEngineTest extends TestCase
         $finding = $this->finding('low');
         $findings = [&$finding];
         $report = $this->report(findings: $findings);
-        $finding = $this->finding('high');
+        $this->finding('high');
         $this->assertTrue($this->evaluate([$report])['passed']);
     }
 

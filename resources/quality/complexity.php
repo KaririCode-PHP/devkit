@@ -23,9 +23,29 @@ declare(strict_types=1);
  * Usage: kcode complexity [source-directory [baseline.json]]. Exit 1 on a hard
  * violation, 2 on an option, an extra argument or a missing source directory.
  */
-
 use PhpParser\Node;
+use PhpParser\Node\Expr\BinaryOp\BooleanAnd;
+use PhpParser\Node\Expr\BinaryOp\BooleanOr;
+use PhpParser\Node\Expr\BinaryOp\Coalesce;
+use PhpParser\Node\Expr\BinaryOp\LogicalAnd;
+use PhpParser\Node\Expr\BinaryOp\LogicalOr;
+use PhpParser\Node\Expr\BinaryOp\LogicalXor;
+use PhpParser\Node\Expr\Match_;
+use PhpParser\Node\Expr\Ternary;
+use PhpParser\Node\Param;
+use PhpParser\Node\Stmt\Case_;
+use PhpParser\Node\Stmt\Catch_;
+use PhpParser\Node\Stmt\Class_;
+use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
+use PhpParser\Node\Stmt\Do_;
+use PhpParser\Node\Stmt\ElseIf_;
+use PhpParser\Node\Stmt\For_;
+use PhpParser\Node\Stmt\Foreach_;
+use PhpParser\Node\Stmt\If_;
+use PhpParser\Node\Stmt\Switch_;
+use PhpParser\Node\Stmt\TryCatch;
+use PhpParser\Node\Stmt\While_;
 use PhpParser\NodeFinder;
 use PhpParser\ParserFactory;
 
@@ -39,16 +59,16 @@ const BUDGETS = ['cyclomatic' => 10, 'nesting' => 3, 'parameters' => 4];
 const MAX_PUBLIC = 10;
 
 const DECISIONS = [
-    Node\Stmt\If_::class, Node\Stmt\ElseIf_::class, Node\Stmt\For_::class, Node\Stmt\Foreach_::class,
-    Node\Stmt\While_::class, Node\Stmt\Do_::class, Node\Stmt\Catch_::class, Node\Stmt\Case_::class,
-    Node\Expr\Ternary::class, Node\Expr\Match_::class, Node\Expr\BinaryOp\Coalesce::class,
-    Node\Expr\BinaryOp\BooleanAnd::class, Node\Expr\BinaryOp\BooleanOr::class,
-    Node\Expr\BinaryOp\LogicalAnd::class, Node\Expr\BinaryOp\LogicalOr::class, Node\Expr\BinaryOp\LogicalXor::class,
+    If_::class, ElseIf_::class, For_::class, Foreach_::class,
+    While_::class, Do_::class, Catch_::class, Case_::class,
+    Ternary::class, Match_::class, Coalesce::class,
+    BooleanAnd::class, BooleanOr::class,
+    LogicalAnd::class, LogicalOr::class, LogicalXor::class,
 ];
 
 const NESTERS = [
-    Node\Stmt\If_::class, Node\Stmt\For_::class, Node\Stmt\Foreach_::class, Node\Stmt\While_::class,
-    Node\Stmt\Do_::class, Node\Stmt\Switch_::class, Node\Stmt\TryCatch::class, Node\Expr\Match_::class,
+    If_::class, For_::class, Foreach_::class, While_::class,
+    Do_::class, Switch_::class, TryCatch::class, Match_::class,
 ];
 
 function cyclomatic(ClassMethod $method): int
@@ -87,12 +107,12 @@ function nesting(array $nodes, int $depth = 0): int
     return $deepest;
 }
 
-function isParameterObjectConstructor(Node\Stmt\ClassLike $type, ClassMethod $method): bool
+function isParameterObjectConstructor(ClassLike $type, ClassMethod $method): bool
 {
     return $method->name->toString() === '__construct'
-        && $type instanceof Node\Stmt\Class_
+        && $type instanceof Class_
         && $type->isReadonly()
-        && array_all($method->params, static fn (Node\Param $param): bool => $param->flags !== 0);
+        && array_all($method->params, static fn (Param $param): bool => $param->flags !== 0);
 }
 
 /**
@@ -151,7 +171,7 @@ foreach ($files as $file) {
 
     $ast = $parser->parse((string) file_get_contents($file->getPathname())) ?? [];
 
-    foreach (new NodeFinder()->findInstanceOf($ast, Node\Stmt\ClassLike::class) as $type) {
+    foreach (new NodeFinder()->findInstanceOf($ast, ClassLike::class) as $type) {
         $name = $type->name?->toString() ?? '(anonymous)';
         $public = 0;
 
@@ -205,7 +225,7 @@ foreach ($violations as $violation) {
     fwrite(STDERR, "violation: {$violation}\n");
 }
 
-$acceptedCount = array_sum(array_map('count', $accepted));
+$acceptedCount = array_sum(array_map(count(...), $accepted));
 echo $violations === []
     ? sprintf("complexity: %d methods within the §13 budgets; %d accepted breaches\n", $methods, $acceptedCount)
     : sprintf("complexity: %d violation(s)\n", count($violations));

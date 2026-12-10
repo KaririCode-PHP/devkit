@@ -108,14 +108,14 @@ final class SecurityDependenciesCommandTest extends KcodeTestCase
     {
         $evidence = $this->evidence([
             'composer-audit' => [
-                self::finding('composer-audit', 'fixture/uri', 'PKSA-aaaa-bbbb-cccc', 'high', 'CVE-2024-0001'),
-                self::finding('composer-audit', 'fixture/assert', 'composer-abandoned', 'unknown'),
+                $this->finding('composer-audit', 'fixture/uri', 'PKSA-aaaa-bbbb-cccc', 'high', 'CVE-2024-0001'),
+                $this->finding('composer-audit', 'fixture/assert', 'composer-abandoned', 'unknown'),
                 // The lock spells this package "Fixture/Legacy"; Composer reports names in lowercase.
-                self::finding('composer-audit', 'fixture/legacy', 'PKSA-dddd-eeee-ffff', 'medium'),
+                $this->finding('composer-audit', 'fixture/legacy', 'PKSA-dddd-eeee-ffff', 'medium'),
             ],
             'composer-audit-toolchain' => [
-                self::finding('composer-audit-toolchain', 'fixture/assert', 'composer-abandoned', 'unknown'),
-                self::finding('composer-audit-toolchain', 'fixture/uri', 'PKSA-gggg-hhhh-iiii', 'low'),
+                $this->finding('composer-audit-toolchain', 'fixture/assert', 'composer-abandoned', 'unknown'),
+                $this->finding('composer-audit-toolchain', 'fixture/uri', 'PKSA-gggg-hhhh-iiii', 'low'),
             ],
         ]);
         $sbomDigest = hash_file('sha256', $this->sbom);
@@ -207,7 +207,7 @@ final class SecurityDependenciesCommandTest extends KcodeTestCase
     public function saysWhichAuditDidNotCompleteInsteadOfCountingItsPackagesAsClean(): void
     {
         $evidence = $this->evidence(
-            ['composer-audit' => [], 'composer-audit-toolchain' => [self::finding('composer-audit-toolchain', 'fixture/uri', 'PKSA-gggg-hhhh-iiii', 'low')]],
+            ['composer-audit' => [], 'composer-audit-toolchain' => [$this->finding('composer-audit-toolchain', 'fixture/uri', 'PKSA-gggg-hhhh-iiii', 'low')]],
             ['composer-audit-toolchain' => ScanStatus::Timeout],
             dirty: true,
         );
@@ -227,10 +227,10 @@ final class SecurityDependenciesCommandTest extends KcodeTestCase
     {
         $evidence = $this->evidence([
             'composer-audit' => [
-                self::finding('composer-audit', 'fixture/uri', 'PKSA-aaaa-bbbb-cccc', 'high'),
-                self::finding('composer-audit', 'other/package', 'PKSA-dddd-eeee-ffff', 'high'),
+                $this->finding('composer-audit', 'fixture/uri', 'PKSA-aaaa-bbbb-cccc', 'high'),
+                $this->finding('composer-audit', 'other/package', 'PKSA-dddd-eeee-ffff', 'high'),
                 // A tool only: the project lock, which this audit covers, does not hold it.
-                self::finding('composer-audit', 'fixture/analyser', 'PKSA-gggg-hhhh-iiii', 'low'),
+                $this->finding('composer-audit', 'fixture/analyser', 'PKSA-gggg-hhhh-iiii', 'low'),
             ],
         ]);
 
@@ -462,7 +462,7 @@ final class SecurityDependenciesCommandTest extends KcodeTestCase
         return $this->out . '/evidence.json';
     }
 
-    private static function finding(string $provider, string $package, string $rule, string $severity, ?string $cve = null): SecurityFinding
+    private function finding(string $provider, string $package, string $rule, string $severity, ?string $cve = null): SecurityFinding
     {
         return SecurityFinding::fromArray([
             'schema_version' => '1.0', 'provider' => $provider, 'provider_version' => '2.11.3', 'provider_sha256' => str_repeat('a', 64),

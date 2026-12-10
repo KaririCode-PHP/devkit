@@ -9,6 +9,7 @@ use JsonException;
 use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
 use KaririCode\Devkit\Security\ExecutionOutcome;
+use KaririCode\Devkit\Security\SecurityFinding;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -289,7 +290,7 @@ final class ComposerAuditAdapterTest extends TestCase
         $adapter->normalize(new BoundedResult(ExecutionOutcome::Timeout, null, '', ''));
     }
 
-    /** @return list<\KaririCode\Devkit\Security\SecurityFinding> */
+    /** @return list<SecurityFinding> */
     private function normalize(string $version, string $report, int $exitCode, string $stderr = ''): array
     {
         return new ComposerAuditAdapter($version, str_repeat('a', 64), $this->root)

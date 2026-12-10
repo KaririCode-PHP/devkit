@@ -99,14 +99,14 @@ final class SecurityEvidenceTest extends TestCase
     public function rejectsTamperingAndNoncanonicalBytesEvenWithNewDigest(): void
     {
         $bytes = $this->create([$this->report()]);
-        $this->assertRejected(fn () => $this->verify($bytes . ' ', hash('sha256', $bytes)));
+        $this->assertRejected(fn (): array => $this->verify($bytes . ' ', hash('sha256', $bytes)));
         foreach ([
             $bytes . ' ', '{', 'null', str_replace('"dirty":false', '"dirty":false,"dirty":false', $bytes),
             str_replace('"passed":true', '"passed":false', $bytes),
             str_replace('"dirty":false', '"dirty":true', $bytes),
             str_replace('"status":"complete"', '"status":"bad"', $bytes),
         ] as $changed) {
-            $this->assertRejected(fn () => $this->verify($changed));
+            $this->assertRejected(fn (): array => $this->verify($changed));
         }
     }
 
@@ -123,19 +123,26 @@ final class SecurityEvidenceTest extends TestCase
             [$this->configuration(), $this->policy(), $this->revision(), $this->source(), true, $this->runId()],
             [$this->configuration(), $this->policy(), $this->revision(), $this->source(), false, str_repeat('d', 32)],
         ] as $context) {
-            $this->assertRejected(fn () => SecurityEvidence::verify($bytes, $digest, ...$context));
+            $this->assertRejected(fn (): array => SecurityEvidence::verify($bytes, $digest, ...$context));
         }
     }
 
     #[Test]
     public function rejectsOversizedEvidenceAndFindingCounts(): void
     {
-        $this->assertRejected(fn () => $this->verify(str_repeat(' ', 8_388_609)));
-        $this->assertRejected(fn () => $this->create(array_fill(0, 65, $this->report())));
-        $this->assertRejected(fn () => $this->create([
+        $this->assertRejected(fn (): array => $this->verify(str_repeat(' ', 8_388_609)));
+        $this->assertRejected(fn (): string => $this->create(array_fill(0, 65, $this->report())));
+        $this->assertRejected(fn (): string => $this->create([
             $this->report(findings: array_fill(0, 10_000, $this->finding('low'))),
             $this->report(findings: [$this->finding('low')]),
         ]));
+    }
+
+    #[Test]
+    public function refusesReportsThatAreNotAList(): void
+    {
+        // A caller the PHPDoc does not bind: report 0 is missing. The policy engine refuses it.
+        $this->assertRejected(fn (): string => SecurityEvidence::create($this->configuration(), $this->policy(), $this->revision(), $this->source(), false, $this->runId(), [1 => $this->report()]));
     }
 
     #[Test]
@@ -174,7 +181,7 @@ final class SecurityEvidenceTest extends TestCase
             json_encode(['reports' => [['status' => 'bad'] + $record['reports'][0]]], JSON_THROW_ON_ERROR),
             json_encode(['reports' => [['findings' => array_fill(0, 10_001, $finding)] + $record['reports'][0]]], JSON_THROW_ON_ERROR),
         ] as $document) {
-            $this->assertRejected(static fn () => SecurityEvidence::reports($document));
+            $this->assertRejected(static fn (): array => SecurityEvidence::reports($document));
         }
     }
 
@@ -207,7 +214,7 @@ final class SecurityEvidenceTest extends TestCase
             json_encode(['context' => ['run_id' => str_repeat('c', 31)] + $context], JSON_THROW_ON_ERROR),
             json_encode(['context' => ['run_id' => 7] + $context], JSON_THROW_ON_ERROR),
         ] as $document) {
-            $this->assertRejected(static fn () => SecurityEvidence::declaredContext($document));
+            $this->assertRejected(static fn (): array => SecurityEvidence::declaredContext($document));
         }
     }
 

@@ -315,7 +315,7 @@ final class TrivyImageAdapterTest extends TestCase
     #[Test]
     public function readsAReportLargerThanOneBoundedRunMayPrint(): void
     {
-        $limit = (string) \ini_get('memory_limit');
+        $limit = \ini_get('memory_limit');
         ini_set('memory_limit', '-1');
 
         try {
@@ -359,7 +359,7 @@ final class TrivyImageAdapterTest extends TestCase
         $report = json_encode($this->report([$this->inventory('os-pkgs', 'alpine')]), JSON_THROW_ON_ERROR);
         // Valid JSON of four mebibytes: trailing white space is part of the document.
         file_put_contents($this->output, $report . str_repeat(' ', 4_194_304 - \strlen($report)));
-        $limit = (string) \ini_get('memory_limit');
+        $limit = \ini_get('memory_limit');
         // Twelve mebibytes are free: less than the five times its size that reading a report of four may take.
         ini_set('memory_limit', (string) (memory_get_usage(true) + 12_582_912));
 

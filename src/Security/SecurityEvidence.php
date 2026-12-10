@@ -43,7 +43,7 @@ final readonly class SecurityEvidence
     {
         $context = self::context($configuration, $policy, $revision, $sourceDigest, $dirty, $runId);
         $scope = hash('sha256', self::encode($context));
-        if (! array_is_list($reports) || \count($reports) > 64) {
+        if (\count($reports) > 64) {
             throw new InvalidArgumentException('Invalid evidence reports.');
         }
         $total = 0;

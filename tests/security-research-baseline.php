@@ -25,7 +25,7 @@ declare(strict_types=1);
     foreach (['composer', 'psalm', 'semgrep'] as $name) {
         $tools[$name] = realpath($options[$name] ?? '');
     }
-    $launcher = realpath($options['kcode'] ?? dirname(__DIR__) . '/bin/kcode');
+    $launcher = realpath($options['kcode'] ?? __DIR__ . '/../bin/kcode');
     if ('Linux' !== PHP_OS_FAMILY || in_array(false, $tools, true) || false === $launcher || count($options) !== count($argv) - 1) {
         fwrite(STDERR, "Usage: php tests/security-research-baseline.php --composer=<file> --psalm=<file> --semgrep=<file> [--kcode=<launcher>] (Linux)\n");
         exit(2);
@@ -108,7 +108,7 @@ declare(strict_types=1);
         if (! is_resource($process)) {
             throw new RuntimeException('Cannot start: ' . basename($command[0]));
         }
-        $output = (string) stream_get_contents($pipes[1]) . (string) stream_get_contents($pipes[2]);
+        $output = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
 
         return [proc_close($process), $output];
     };

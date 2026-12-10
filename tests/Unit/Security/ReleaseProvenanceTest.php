@@ -68,7 +68,7 @@ final class ReleaseProvenanceTest extends TestCase
             SH);
         chmod($this->tool, 0o700);
         $this->digest = (string) hash_file('sha256', $this->tool);
-        $this->answer(self::attestation());
+        $this->answer($this->attestation());
     }
 
     protected function tearDown(): void
@@ -134,7 +134,7 @@ final class ReleaseProvenanceTest extends TestCase
     public function leavesNoWorkingDirectoryBehind(): void
     {
         foreach ([null, 1] as $status) {
-            $this->answer(self::attestation(), $status);
+            $this->answer($this->attestation(), $status);
             $this->verify();
 
             $this->assertDirectoryDoesNotExist(trim((string) file_get_contents($this->directory . '/directory')));
@@ -157,7 +157,7 @@ final class ReleaseProvenanceTest extends TestCase
     #[DataProvider('otherSources')]
     public function failsWhenTheVerifiedAttestationNamesAnotherSource(string $reason, array $certificate, array $statement = []): void
     {
-        $this->answer(self::attestation($certificate, $statement));
+        $this->answer($this->attestation($certificate, $statement));
 
         $result = $this->verify();
 
@@ -213,7 +213,7 @@ final class ReleaseProvenanceTest extends TestCase
     #[Test]
     public function reportsOnlyCertificateFieldsOfTheExpectedForm(): void
     {
-        $this->answer(self::attestation([
+        $this->answer($this->attestation([
             'sourceRepositoryDigest' => "\e[31m" . self::REVISION,
             'sourceRepositoryRef' => "refs/heads/main\nResult: admitted",
             'subjectAlternativeName' => self::SIGNER . ' and more',
@@ -229,7 +229,7 @@ final class ReleaseProvenanceTest extends TestCase
     #[Test]
     public function repeatsNothingTheToolWrote(): void
     {
-        foreach ([[self::attestation(), null], ['the tool said this on stdout', 1], ['the tool said this on stdout', 0], ['the tool said this on stdout', 4]] as [$output, $status]) {
+        foreach ([[$this->attestation(), null], ['the tool said this on stdout', 1], ['the tool said this on stdout', 0], ['the tool said this on stdout', 4]] as [$output, $status]) {
             $this->answer($output, $status);
 
             $this->assertStringNotContainsString('the tool said', json_encode($this->verify(), JSON_THROW_ON_ERROR));
@@ -279,7 +279,7 @@ final class ReleaseProvenanceTest extends TestCase
     {
         $failed = ['status' => 'incomplete', 'reason' => 'tool-error', 'attested' => null];
         foreach ([2, 4, 127] as $status) {
-            $this->answer(self::attestation(), $status);
+            $this->answer($this->attestation(), $status);
             $this->assertSame($failed, $this->verify());
         }
         $cancelled = new ReleaseProvenance(new PinnedProviderExecutor(new ExecutableVerifier(), new BoundedExecutor(static fn (): bool => true)));
@@ -344,7 +344,7 @@ final class ReleaseProvenanceTest extends TestCase
      * @param array<string, string|null> $certificate Fields that differ from the expected source; null leaves one out
      * @param array<string, mixed> $statement
      */
-    private static function attestation(array $certificate = [], array $statement = []): string
+    private function attestation(array $certificate = [], array $statement = []): string
     {
         return json_encode([self::entry($certificate, $statement)], JSON_THROW_ON_ERROR);
     }

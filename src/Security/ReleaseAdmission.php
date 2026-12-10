@@ -102,21 +102,21 @@ final readonly class ReleaseAdmission
         ];
         $scan = self::scan($evidence, $expected['revision'], $inventory);
         // Only evidence that verified says anything about the packages of the inventory.
-        $review = null === $inventory ? null : DependencyReview::create($inventory, hash('sha256', (string) $sbom), null === $scan['evidence'] ? null : $evidence['bytes']);
-        $licensed = null === $review ? 0 : \count(array_filter($review->packages, static fn (array $package): bool => 'identified' === $package['license']));
+        $review = $inventory instanceof DependencyInventory ? DependencyReview::create($inventory, hash('sha256', (string) $sbom), null === $scan['evidence'] ? null : $evidence['bytes']) : null;
+        $licensed = $review instanceof DependencyReview ? \count(array_filter($review->packages, static fn (array $package): bool => 'identified' === $package['license'])) : 0;
         $controls = [
             self::control('artifact-integrity', ...self::integrity($artifact, $checksum)),
             self::control('provenance', $verification['status'], $verification['reason']),
             self::control('security-scan', $scan['status'], $scan['reason']),
             self::control('dependency-inventory', ...match (true) {
-                null === $review => ['incomplete', 'sbom-not-admitted'],
+                ! $review instanceof DependencyReview => ['incomplete', 'sbom-not-admitted'],
                 [] !== $review->unresolved => ['incomplete', 'unresolved-requirements'],
                 $review->unmatched > 0 => ['incomplete', 'evidence-mismatch'],
                 default => ['passed', 'complete'],
             }),
             // The licenses are reported, never judged: whether one is acceptable is not decided here.
             self::control('license-review', ...match (true) {
-                null === $review => ['incomplete', 'sbom-not-admitted'],
+                ! $review instanceof DependencyReview => ['incomplete', 'sbom-not-admitted'],
                 default => ['reported', \count($review->packages) === $licensed ? 'all-identified' : 'not-all-identified'],
             }),
         ];
@@ -154,14 +154,14 @@ final readonly class ReleaseAdmission
             'controls' => $this->controls,
             'provenance' => $this->provenance,
             'evidence' => $this->evidence,
-            'inventory' => null === $this->review ? null : [
+            'inventory' => $this->review instanceof DependencyReview ? [
                 'sbom_sha256' => $this->review->sbomDigest,
                 'subject' => $this->review->subject,
                 'toolchain' => $this->review->toolchain,
                 'scopes' => $this->review->scopes,
                 'unresolved_requirements' => \count($this->review->unresolved),
                 'unmatched_findings' => $this->review->unmatched,
-            ],
+            ] : null,
         ];
     }
 
@@ -180,14 +180,14 @@ final readonly class ReleaseAdmission
                 $attested['run'] ?? '(not shown)',
             ),
             null === $this->evidence ? 'Evidence: not verified.' : \sprintf('Evidence: SHA-256 %s, %d finding(s), %d blocking.', $this->evidence['sha256'], $this->evidence['findings'], $this->evidence['blocking']),
-            null === $this->review ? 'Inventory: not admitted.' : \sprintf(
+            $this->review instanceof DependencyReview ? \sprintf(
                 'Inventory: %s %s, %d package(s), toolchain %s; SBOM SHA-256 %s.',
                 $this->review->subject['name'],
                 $this->review->subject['version'],
                 \count($this->review->packages),
                 str_replace('-', ' ', $this->review->toolchain),
                 $this->review->sbomDigest,
-            ),
+            ) : 'Inventory: not admitted.',
             '',
             \sprintf('  %-22s %-12s %s', 'CONTROL', 'RESULT', 'REASON'),
         ];
@@ -199,20 +199,18 @@ final readonly class ReleaseAdmission
                 $advice[$control['remediation']] ??= \sprintf('  %s: %s', $control['id'], $control['remediation']);
             }
         }
-        if (null !== $this->review) {
+        if ($this->review instanceof DependencyReview) {
             array_push($lines, '', ...$this->review->scopeTable());
         }
-        array_push($lines, '', self::RESULT[$this->result] ?? 'Result: incomplete.');
+        $lines[] = '';
+        $lines[] = self::RESULT[$this->result] ?? 'Result: incomplete.';
         if ([] !== $advice) {
             array_push($lines, '', 'What to do:', ...array_values($advice));
         }
-        array_push(
-            $lines,
-            '',
-            'An admission says the artifact is the attested build of the expected source and that its evidence is',
-            'complete under the owner policy. It is not proof of security, the license review is not a statement',
-            'of compliance, and no SLSA level is claimed.',
-        );
+        $lines[] = '';
+        $lines[] = 'An admission says the artifact is the attested build of the expected source and that its evidence is';
+        $lines[] = 'complete under the owner policy. It is not proof of security, the license review is not a statement';
+        $lines[] = 'of compliance, and no SLSA level is claimed.';
 
         return implode("\n", $lines) . "\n";
     }
@@ -285,7 +283,7 @@ final readonly class ReleaseAdmission
                 $audited[] = $report->provider;
             }
         }
-        $required = null === $inventory || 'not-inventoried' === $inventory->toolchain
+        $required = ! $inventory instanceof DependencyInventory || 'not-inventoried' === $inventory->toolchain
             ? [ComposerAuditAdapter::PROJECT]
             : [ComposerAuditAdapter::PROJECT, ComposerAuditAdapter::TOOLCHAIN];
         $outcome = SecurityReport::outcome($decision);

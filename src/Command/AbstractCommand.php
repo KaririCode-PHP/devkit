@@ -164,7 +164,7 @@ abstract class AbstractCommand
     /** @param list<string> $arguments */
     protected function hasFlag(array $arguments, string ...$flags): bool
     {
-        return array_any($flags, fn ($flag): bool => \in_array($flag, $arguments, true));
+        return array_any($flags, fn (string $flag): bool => \in_array($flag, $arguments, true));
     }
 
     /**

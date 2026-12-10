@@ -104,7 +104,7 @@ final class PhpUnitRunner extends AbstractToolRunner
             }
         }
 
-        if (null !== $this->coverageDriverProbe) {
+        if ($this->coverageDriverProbe instanceof \Closure) {
             return ! ($this->coverageDriverProbe)();
         }
 

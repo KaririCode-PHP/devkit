@@ -256,13 +256,8 @@ final class DocumentationKnowledgeIntegrity
         if ('' === $path || str_contains($path, '\\') || str_contains($path, ':') || str_contains($path, "\0")) {
             return false;
         }
-        foreach (explode('/', $path) as $segment) {
-            if (\in_array($segment, ['', '.', '..'], true)) {
-                return false;
-            }
-        }
 
-        return true;
+        return array_all(explode('/', $path), fn ($segment): bool => ! \in_array($segment, ['', '.', '..'], true));
     }
 
     /** @param array<array-key, mixed> $value */

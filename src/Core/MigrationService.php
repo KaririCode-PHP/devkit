@@ -35,10 +35,10 @@ use stdClass;
  *
  * @since 1.0.0
  */
-final class MigrationService
+final readonly class MigrationService
 {
     public function __construct(
-        private readonly DevkitConfigWriter $configWriter = new DevkitConfigWriter(),
+        private DevkitConfigWriter $configWriter = new DevkitConfigWriter(),
     ) {
     }
 
