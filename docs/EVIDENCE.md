@@ -180,7 +180,8 @@ expects, obtained apart from the directory, and the command checks that:
   summary records for the control;
 - `knowledge.json` passes the integrity check of the knowledge export, is bound to the declared
   revision when `docs:export --provenance` bound it to a commit, and says what the summary records
-  for the control.
+  for the control. The bytes inspected are held to the recorded SHA-256 once more, so an export
+  replaced after its digest was checked is refused (unreleased).
 
 `security.sarif` and `architecture.json` are held to their digests only. A verified summary repeats
 its decision: exit 0 for `passed`, 1 for `failed`, 2 for `incomplete`. A summary that does not verify

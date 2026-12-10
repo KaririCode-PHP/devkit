@@ -453,6 +453,24 @@ final class AssuranceSummaryTest extends TestCase
     }
 
     #[Test]
+    public function aKnowledgeExportReplacedAfterItsDigestWasCheckedIsRefused(): void
+    {
+        $recorded = $this->knowledge();
+        $digest = $this->summary($this->plan(['documentation' => true]), [$this->recorded('style'), $this->recorded('static-analysis'), $this->recorded('documentation', 'passed', [$this->file('knowledge.json', $recorded)])]);
+        file_put_contents($this->directory . '/project/README.md', "# Example\n\nA guide that changed after the run.\n");
+        $replacement = json_encode(new DocumentationKnowledgeExport()->build($this->directory . '/project', false), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+        $verify = fn (string $bytes): string => AssuranceSummary::verify(ReplacedFileStream::serve($this->directory, 'knowledge.json', $bytes), $digest, $this->context(), [null, null])['reason'];
+
+        try {
+            $this->assertSame('verified', $verify($recorded));
+            // Another sound export takes the place of the recorded one between the check of its digest and its inspection.
+            $this->assertSame('evidence-digest-mismatch', $verify($replacement));
+        } finally {
+            ReplacedFileStream::stop();
+        }
+    }
+
+    #[Test]
     public function aKnowledgeExportBoundToACommitHasToBeOfTheDeclaredRevision(): void
     {
         $executor = new ProcessExecutor($this->directory . '/project');

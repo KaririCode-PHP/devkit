@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `kcode security:image` refuses a Trivy report whose record of the operating system is not an object, or whose `EOSL` is not `true` or `false`, and the scan is incomplete. Before, such a record left the end-of-service-life check out, and an `EOSL` of `"true"` or `1` did not block the image.
 - `kcode security:scan` refuses a Semgrep report whose `skipped_rules` is null, and a Gitleaks finding whose `SymlinkFile` is missing or null: the provider is in error and the scan incomplete. Before, both were read as empty.
 - `kcode security:dependencies` and `kcode security:release` refuse an SBOM that lists one package name at two versions in the same lock, which no lock resolves: exit code 2, and `sbom-not-admitted` in the release admission. Before, the review gave the findings of the audit of that lock to the first of the two packages only. One name at one version in the project lock and another in the toolchain lock is still read.
+- `kcode assure --verify` checks the SHA-256 of the knowledge export on the bytes it inspects, and refuses an export replaced after its digest was checked with `evidence-digest-mismatch`. Before, it hashed `knowledge.json` and then read it again to inspect it, so an export that took the place of the recorded one between the two reads was inspected in its stead.
 
 ---
 

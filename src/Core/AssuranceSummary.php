@@ -157,7 +157,7 @@ final readonly class AssuranceSummary
                 $path = $directory . '/' . $evidence['file'];
                 $reason = self::intact($path, $evidence) ?? match ($evidence['file']) {
                     'security-evidence.json' => self::scan($path, $evidence['sha256'], $result['status'], $binding),
-                    'knowledge.json' => self::knowledge($path, $result['status'], $summary['context']['revision']),
+                    'knowledge.json' => self::knowledge($path, $evidence['sha256'], $result['status'], $summary['context']['revision']),
                     default => null,
                 };
                 if (null !== $reason) {
@@ -496,12 +496,19 @@ final readonly class AssuranceSummary
         return $status === ['passed' => 'passed', 'failed' => 'failed', 'incomplete' => 'error'][SecurityReport::outcome($decision)] ? null : 'evidence-inconsistent';
     }
 
-    /** @return string|null Why the knowledge export is refused; null when it agrees with the summary */
-    private static function knowledge(string $path, string $status, string $revision): ?string
+    /**
+     * The export is read again to be inspected, so the digest is checked on the bytes inspected: the file could
+     * have been replaced since it was hashed.
+     * @return string|null Why the knowledge export is refused; null when it agrees with the summary
+     */
+    private static function knowledge(string $path, string $sha256, string $status, string $revision): ?string
     {
         $bytes = DocumentFile::read($path, self::MAX_REPORT_BYTES);
         if (null === $bytes || ! DocumentFile::fits(\strlen($bytes), 12)) {
             return 'evidence-not-verified';
+        }
+        if (! hash_equals($sha256, hash('sha256', $bytes))) {
+            return 'evidence-digest-mismatch';
         }
         $inspection = new DocumentationKnowledgeIntegrity()->inspect($bytes);
         // An export whose gates failed is still a sound export: its issues are then exactly the ones it records.
