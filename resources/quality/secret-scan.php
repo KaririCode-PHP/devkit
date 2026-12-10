@@ -7,7 +7,7 @@ declare(strict_types=1);
  * a text file holds something shaped like a credential. vendor/, build/ and
  * .git/ are skipped.
  *
- * Usage: kcode secret:scan [--self-test]
+ * Usage: kcode secret:scan [--self-test]; any other argument exits 2.
  * --self-test plants a fake key in a temporary directory and fails unless the
  * scan reports it, so a broken pattern cannot pass silently.
  */
@@ -64,7 +64,13 @@ $scan = static function (string $root) use ($patterns): array {
     return $findings;
 };
 
-if (in_array('--self-test', $argv, true)) {
+$arguments = array_slice($argv, 1);
+if (!in_array($arguments, [[], ['--self-test']], true)) {
+    fwrite(STDERR, "Usage: kcode secret:scan [--self-test]\n");
+    exit(2);
+}
+
+if ($arguments === ['--self-test']) {
     $sandbox = sys_get_temp_dir() . '/secret-scan-' . bin2hex(random_bytes(4));
     mkdir($sandbox);
     file_put_contents($sandbox . '/planted.env', 'AWS_KEY=AKIA' . strtoupper(bin2hex(random_bytes(8))) . "\n");

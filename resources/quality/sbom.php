@@ -11,9 +11,17 @@ declare(strict_types=1);
  * requirement no locked package satisfies is listed on its component and the
  * component is declared incomplete, never silently dropped.
  *
- * Usage: kcode sbom [output]. The version comes from
+ * Usage: kcode sbom [output]; an option or a second argument exits 2 and
+ * writes nothing. The version comes from
  * COMPOSER_ROOT_VERSION (a leading "v" is dropped) and defaults to dev-main.
  */
+
+// The only argument is the output file: an option or a second argument is a mistake, never a file name.
+$arguments = array_slice($argv, 1);
+if (count($arguments) > 1 || str_starts_with($arguments[0] ?? '', '-')) {
+    fwrite(STDERR, "Usage: kcode sbom [<output>]\n");
+    exit(2);
+}
 
 $root = getcwd();
 if ($root === false) {
@@ -233,7 +241,7 @@ if ($incomplete !== []) {
     $bom['compositions'] = [['aggregate' => 'incomplete', 'dependencies' => $incomplete]];
 }
 
-$output = $argv[1] ?? 'sbom.cdx.json';
+$output = $arguments[0] ?? 'sbom.cdx.json';
 if (file_put_contents($output, json_encode($bom, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n") === false) {
     throw new RuntimeException('Cannot write SBOM: ' . $output);
 }

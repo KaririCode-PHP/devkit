@@ -317,14 +317,43 @@ final class QualityScriptCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function aScriptRefusesArgumentsItDoesNotTakeAndWritesNothing(): void
+    {
+        file_put_contents($this->projectRoot . '/composer.lock', '{"packages":[],"packages-dev":[]}');
+        $environment = $this->useTheDevelopmentAutoloader();
+        $before = scandir($this->projectRoot);
+        $refusals = [
+            'Usage: kcode sbom [<output>]' => [['sbom', '-x'], ['sbom', '--output=report.json'], ['sbom', 'first.json', 'second.json']],
+            'Usage: kcode secret:scan [--self-test]' => [['secret:scan', '--bogus'], ['secret:scan', '--self-test', 'extra']],
+            'Usage: kcode complexity [<source-dir> [<baseline.json>]]' => [['complexity', '--strict'], ['complexity', 'src', 'baseline.json', 'extra']],
+        ];
+
+        foreach ($refusals as $usage => $invocations) {
+            foreach ($invocations as $invocation) {
+                $result = $this->kcode($invocation, environment: $environment);
+
+                $this->assertSame(2, $result['exitCode'], implode(' ', $invocation) . ': ' . $result['stdout'] . $result['stderr']);
+                $this->assertSame($usage . "\n", $result['stderr'], implode(' ', $invocation));
+            }
+        }
+
+        $this->assertSame($before, scandir($this->projectRoot));
+    }
+
+    #[Test]
+    public function complexityNamesAMissingSourceDirectory(): void
+    {
+        $result = $this->kcode(['complexity', 'source'], environment: $this->useTheDevelopmentAutoloader());
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame("complexity: the source directory source does not exist.\n", $result['stderr']);
+    }
+
+    #[Test]
     public function complexityRejectsMissingAndStaleBaselines(): void
     {
-        // Use the installed development autoloader, not the fake Composer stub.
-        $autoload = \dirname(__DIR__, 2) . '/vendor/autoload.php';
-        mkdir($this->projectRoot . '/.kcode/vendor', 0o700, true);
-        file_put_contents($this->projectRoot . '/.kcode/vendor/autoload.php', '<?php require ' . var_export($autoload, true) . ';');
+        $environment = $this->useTheDevelopmentAutoloader();
         file_put_contents($this->projectRoot . '/src/Example.php', '<?php final class Example { public function ok(): void {} }');
-        $environment = ['KCODE_NO_PROVISION' => '1'];
         $result = $this->kcode(['complexity', 'src'], environment: $environment);
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
 
@@ -333,6 +362,21 @@ final class QualityScriptCommandTest extends KcodeTestCase
         $result = $this->kcode(['complexity', 'src', 'baseline.json'], environment: $environment);
         $this->assertSame(1, $result['exitCode']);
         $this->assertStringContainsString('baseline accepts a parameters breach that no longer exists', $result['stderr']);
+    }
+
+    /**
+     * Point the toolchain autoloader at the installed development one, not at the fake Composer stub, for
+     * the scripts that parse code.
+     *
+     * @return array<string, string> The environment that keeps kcode from provisioning over it
+     */
+    private function useTheDevelopmentAutoloader(): array
+    {
+        $autoload = \dirname(__DIR__, 2) . '/vendor/autoload.php';
+        mkdir($this->projectRoot . '/.kcode/vendor', 0o700, true);
+        file_put_contents($this->projectRoot . '/.kcode/vendor/autoload.php', '<?php require ' . var_export($autoload, true) . ';');
+
+        return ['KCODE_NO_PROVISION' => '1'];
     }
 
     /** @return array<array-key, mixed> */

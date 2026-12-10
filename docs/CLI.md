@@ -93,9 +93,9 @@ readiness: see [Evidence](EVIDENCE.md) and [Mutation testing](MUTATION.md).
 
 | Command | Behavior and options |
 |---|---|
-| `complexity [source-dir [baseline.json]]` | Check the complexity budgets of methods and classes; exit 1 on a hard violation. |
-| `secret:scan` | Scan the project files for credential patterns; `--self-test` checks that a planted key is found. |
-| `sbom [output]` | Write a CycloneDX 1.5 document from the Composer locks. Since 1.4.0 it also records scopes, the dependency graph and unresolved requirements. |
+| `complexity [source-dir [baseline.json]]` | Check the complexity budgets of methods and classes; exit 1 on a hard violation. Since the unreleased version an option, a third argument or a missing source directory exits 2. |
+| `secret:scan` | Scan the project files for credential patterns; `--self-test` checks that a planted key is found. Since the unreleased version any other argument exits 2. |
+| `sbom [output]` | Write a CycloneDX 1.5 document from the Composer locks. Since 1.4.0 it also records scopes, the dependency graph and unresolved requirements. Since the unreleased version an option or a second argument exits 2 and writes nothing, where 1.4.0 and earlier wrote the document to a file of that name. |
 | `coverage:evidence <coverage.php> <repository> <revision> <run-id> <output.json>` | Export trusted PHPUnit line-coverage evidence. |
 | `evidence <operation>` | Analyze mutation and coverage evidence with host Python; without an operation it lists them. |
 

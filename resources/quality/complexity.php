@@ -20,7 +20,8 @@ declare(strict_types=1);
  * reason, per metric. It can only shrink: a breach that is not listed fails,
  * and so does an entry that no longer breaches.
  *
- * Usage: kcode complexity [source-directory [baseline.json]]. Exit 1 on a hard violation.
+ * Usage: kcode complexity [source-directory [baseline.json]]. Exit 1 on a hard
+ * violation, 2 on an option, an extra argument or a missing source directory.
  */
 
 use PhpParser\Node;
@@ -120,9 +121,19 @@ function baseline(string $file): array
     return $baseline;
 }
 
-$directory = $argv[1] ?? 'src';
+$arguments = array_slice($argv, 1);
+if (count($arguments) > 2 || array_any($arguments, static fn(string $argument): bool => str_starts_with($argument, '-'))) {
+    fwrite(STDERR, "Usage: kcode complexity [<source-dir> [<baseline.json>]]\n");
+    exit(2);
+}
+
+$directory = $arguments[0] ?? 'src';
+if (!is_dir($directory)) {
+    fwrite(STDERR, sprintf("complexity: the source directory %s does not exist.\n", $directory));
+    exit(2);
+}
 $parser = (new ParserFactory())->createForHostVersion();
-$accepted = isset($argv[2]) ? baseline($argv[2]) : [];
+$accepted = isset($arguments[1]) ? baseline($arguments[1]) : [];
 $breaches = [];
 $violations = [];
 $warnings = [];
