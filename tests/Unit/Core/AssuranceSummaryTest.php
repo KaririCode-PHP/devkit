@@ -446,6 +446,7 @@ final class AssuranceSummaryTest extends TestCase
         $this->assertSame('evidence-inconsistent', $verify($failing, 'passed'));
         $this->assertSame('evidence-not-verified', $verify('{"passed": true}', 'passed'));
         $this->assertSame('evidence-not-verified', $verify('knowledge', 'passed'));
+        $this->assertSame('evidence-not-verified', $verify(str_replace('"role": "overview"', '"role": 1e999', $passing), 'passed'));
         // A changed section no longer matches the digests the export carries.
         $this->assertSame('evidence-not-verified', $verify(str_replace('"role": "overview"', '"role": "manual"', $passing), 'passed'));
         // An export that hides its failed gates is not the output of the command.

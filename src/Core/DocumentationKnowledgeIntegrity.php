@@ -42,6 +42,8 @@ final class DocumentationKnowledgeIntegrity
     {
         try {
             $data = json_decode($bytes, true, 512, JSON_THROW_ON_ERROR);
+            // A number beyond the float range decodes to INF, which the digests of the export cannot encode.
+            json_encode($data, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             return $this->invalid('Invalid JSON.');
         }

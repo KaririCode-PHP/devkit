@@ -30,6 +30,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `kcode security:scan` refuses a Semgrep report whose `skipped_rules` is null, and a Gitleaks finding whose `SymlinkFile` is missing or null: the provider is in error and the scan incomplete. Before, both were read as empty.
 - `kcode security:dependencies` and `kcode security:release` refuse an SBOM that lists one package name at two versions in the same lock, which no lock resolves: exit code 2, and `sbom-not-admitted` in the release admission. Before, the review gave the findings of the audit of that lock to the first of the two packages only. One name at one version in the project lock and another in the toolchain lock is still read.
 - `kcode assure --verify` checks the SHA-256 of the knowledge export on the bytes it inspects, and refuses an export replaced after its digest was checked with `evidence-digest-mismatch`. Before, it hashed `knowledge.json` and then read it again to inspect it, so an export that took the place of the recorded one between the two reads was inspected in its stead.
+- `kcode docs:export:verify`, `docs:federate`, `docs:portal` and `docs:portal:content` refuse a knowledge export that holds a number beyond the range of a float, such as `1e999`, with the issue `Invalid JSON.`, and `kcode assure --verify` refuses it with `evidence-not-verified`. Before, the number decoded to infinity, which the digests of the export cannot encode, and the command stopped with "Inf and NaN cannot be JSON encoded" instead of writing its report.
 
 ---
 
