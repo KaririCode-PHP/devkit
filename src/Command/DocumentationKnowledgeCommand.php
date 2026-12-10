@@ -26,7 +26,9 @@ final class DocumentationKnowledgeCommand extends AbstractCommand
     #[Override]
     public function description(): string
     {
-        return 'Inspect exported knowledge artifacts without executing source code (host, JSON)';
+        return $this->federation
+            ? 'Build a cross-component index from admitted knowledge artifacts (host, JSON)'
+            : 'Inspect an exported knowledge artifact without executing source code (host, JSON)';
     }
 
     #[Override]

@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `kcode <command> --help` prints the usage line and the description of every command and runs nothing. Before, only the `security:*`, `assure`, `docs:*`, `agent:skill`, `mcp` and `evidence` commands answered it; the others ran with `--help` among their arguments, so `kcode init --help` initialized the project, `kcode test --help` installed the toolchain first, and `kcode sbom --help` wrote the SBOM to a file named `--help`. `run`, `exec` and `evidence` still hand a `--help` after their first argument to the program they run, and a `--help` after a literal `--` is passed on.
 - `kcode sbom`, `kcode secret:scan` and `kcode complexity` refuse an argument they do not take with their usage line and exit code 2 instead of reading it as a file name or ignoring it, and `kcode complexity` names a missing source directory instead of failing with a PHP stack trace.
 - `kcode secret:scan` no longer reports a URL whose part before the `@` is an IP address or `localhost` and a port, such as the URL-confusion test vector `http://127.0.0.1:8080@example.com`, as a credential in a URL. A user and a password before the `@` are still reported, an IP address with a password that is not a port included.
+- `kcode --help` describes `docs:federate` by what it does, building a cross-component index, instead of repeating the description of `docs:export:verify`.
 
 ---
 

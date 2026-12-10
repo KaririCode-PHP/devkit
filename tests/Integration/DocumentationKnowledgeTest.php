@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Integration;
 
+use const JSON_THROW_ON_ERROR;
+
 use KaririCode\Devkit\Command\DocumentationKnowledgeCommand;
 use KaririCode\Devkit\Core\DocumentationKnowledgeFederation;
 use KaririCode\Devkit\Core\DocumentationKnowledgeIntegrity;
@@ -19,6 +21,18 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(DocumentationReleaseIdentity::class)]
 final class DocumentationKnowledgeTest extends KcodeTestCase
 {
+    #[Test]
+    public function eachCommandDescribesWhatItDoes(): void
+    {
+        $catalog = json_decode($this->kcode(['--help', '--json'])['stdout'], true, 64, JSON_THROW_ON_ERROR);
+        $this->assertIsArray($catalog);
+        $this->assertIsArray($catalog['commands']);
+        $descriptions = array_column($catalog['commands'], 'description', 'name');
+
+        $this->assertSame('Inspect an exported knowledge artifact without executing source code (host, JSON)', $descriptions['docs:export:verify']);
+        $this->assertSame('Build a cross-component index from admitted knowledge artifacts (host, JSON)', $descriptions['docs:federate']);
+    }
+
     #[Test]
     public function verifiesAndFederatesExportsWithoutGuessingOwnership(): void
     {
