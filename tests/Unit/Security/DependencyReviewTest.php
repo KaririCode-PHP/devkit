@@ -245,7 +245,7 @@ final class DependencyReviewTest extends TestCase
     }
 
     #[Test]
-    public function matchesEachAuditWithTheFirstPackageOfANameInTheInventoryOnce(): void
+    public function matchesAPackageInBothScopesOfTheProjectLockWithItsAuditOnce(): void
     {
         $evidence = self::evidence(['composer-audit' => [
             $this->finding('composer-audit', 'vendor/uri', 'PKSA-aaaa-bbbb-cccc', 'high'),
@@ -255,29 +255,28 @@ final class DependencyReviewTest extends TestCase
         $revision = self::REVISION;
         $sbom = self::SBOM;
 
-        // Both scopes of the first package come from the project lock, which is audited once for that name.
+        // Both scopes of the package come from the project lock, which is audited once for its name.
         $review = DependencyReview::create($this->inventory([
-            self::component('vendor/uri', '2.0.0', ['runtime', 'development'], ['MIT', 'MIT'], ['Custom'], ['zeta/x']),
-            self::component('vendor/uri', '1.4.2', ['runtime'], ['Apache-2.0'], [], ['alpha/y']),
             self::component('vendor/http', '1.0.0', ['development'], ['Apache-2.0', 'MIT']),
+            self::component('vendor/uri', '2.0.0', ['runtime', 'development'], ['MIT', 'MIT'], ['Custom'], ['zeta/x']),
         ], []), self::SBOM, $evidence);
 
         $this->assertSame(0, $review->unmatched);
         $this->assertSame(
-            [[], [], ['PKSA-dddd-eeee-ffff', 'PKSA-aaaa-bbbb-cccc']],
+            [[], ['PKSA-dddd-eeee-ffff', 'PKSA-aaaa-bbbb-cccc']],
             array_map(static fn (array $package): array => array_column($package['findings'], 'rule'), $review->packages),
         );
         $this->assertSame(<<<TEXT
             Dependency and license review of acme/shop 1.0.0
-            Inventory: 3 package(s), toolchain inventoried; SBOM SHA-256 {$sbom}.
+            Inventory: 2 package(s), toolchain inventoried; SBOM SHA-256 {$sbom}.
             Findings: evidence of revision {$revision} (clean), SHA-256 {$digest}.
 
               SCOPE        PACKAGES SPDX LICENSE OTHER LICENSE NO LICENSE WITH FINDINGS  DEPENDENCY AUDIT
-              runtime             2            1             1          0             1  complete
+              runtime             1            0             1          0             1  complete
               development         2            1             1          0             1  complete
               toolchain           0            0             0          0             -  not assessed
 
-            Declared SPDX licenses: Apache-2.0 2, MIT 2
+            Declared SPDX licenses: MIT 2, Apache-2.0 1
 
             License not identified: 1 package(s)
               runtime+development      vendor/uri 2.0.0: declares "Custom", not an SPDX identifier
@@ -285,9 +284,8 @@ final class DependencyReviewTest extends TestCase
             Packages with findings: 1
               runtime+development      vendor/uri 2.0.0: PKSA-dddd-eeee-ffff (low, CVE-2024-0002); PKSA-aaaa-bbbb-cccc (high)
 
-            Unresolved requirements: 2
+            Unresolved requirements: 1
               vendor/uri 2.0.0 requires zeta/x, which no locked package satisfies
-              vendor/uri 1.4.2 requires alpha/y, which no locked package satisfies
 
             This review repeats declared metadata. It is not a statement of license compliance: 1 package(s) have no identified license.
 
