@@ -2,7 +2,7 @@
 
 **Version:** 1.0
 **Status:** Normative
-**Date:** 2026-12-08
+**Date:** 2026-12-08 (revised 2026-12-10)
 
 ## 1. Purpose
 
@@ -27,7 +27,7 @@ The requirements describe the workflows on `main`. They changed after release 1.
 | CI-07 | The default permissions of `Release` are empty, the candidate job reads, the publishing job writes, and no obsolete branch cleanup job exists. | Review of the workflow and of the repository permissions. |
 | CI-08 | The candidate job exports the digests of the PHAR and of the release notes. The publishing job requires the exact checksum manifest and the expected bytes, and rejects a missing file and a symbolic link. | Isolated shell tests and the actual artifact handoff. |
 | CI-09 | The publishing job checks the conclusions of both workflows and the current `main` again before it publishes. | An integration test against the GitHub API. |
-| CI-10 | The workflow names `CI` and `Code Quality` and the names of the existing required jobs are preserved. | Review of the diff. |
+| CI-10 | The workflow names `CI` and `Code Quality` are preserved, and each check runs in one of them only. | Review of the diff. |
 
 ## 4. How the workflows meet the requirements
 
@@ -58,6 +58,8 @@ Every job sets `timeout-minutes` (CI-03). Both `CI` and `Code Quality` set the c
 ### 4.4 Dependencies
 
 The `composer install` steps pass `--no-scripts --no-plugins` (CI-04). `Code Quality` audits the project lock with `composer audit --locked --no-plugins --no-scripts --format=plain`, and `CI` audits the toolchain lock with the same options and `--working-dir=.kcode`.
+
+`Code Quality` runs only these checks: the validation of `composer.json`, the platform requirements and the audit of the project lock. `CI` runs the style check, static analysis and every other check on the code (CI-10). Until 2026-12-10, `Code Quality` also ran the style check and static analysis, which `CI` already ran.
 
 No Composer lock is committed, so a generated lock describes the resolution of that run only. `kcode init`, which the workflows also run, installs the toolchain through the provisioning of Devkit. This specification does not assert that this installation runs without Composer plugins.
 

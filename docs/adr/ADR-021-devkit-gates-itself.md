@@ -46,6 +46,10 @@ list in `AGENTS.md` names the same commands: the style check, static analysis, `
 - **Complexity baseline.** `tools/complexity-baseline.json` records the 143 breaches that remained after
   the other changes of 2026-12-10, each as debt with the value measured that day, not as an accepted
   design. The baseline can only shrink: a new breach fails, and so does an entry that no longer breaches.
+- **No check runs twice.** Code Quality keeps the checks that CI does not run: the validation of
+  `composer.json`, the platform requirements and the audit of the project lock. It no longer repeats the
+  style check and static analysis, which CI runs. Both workflows still gate a release (ADR-019), and their
+  names are kept (SPEC-012).
 - **One PHPUnit configuration.** The root `phpunit.xml` is removed, and `kcode test` keeps the generated
   configuration. That configuration is already strict about output during tests; CI adds
   `--fail-on-risky` and `--fail-on-warning`, which the root file set. The root file also disabled
@@ -75,3 +79,5 @@ list in `AGENTS.md` names the same commands: the style check, static analysis, `
 - [ADR-009](ADR-009-root-config-precedence.md): when a root tool configuration wins over the generated
   one.
 - [ADR-019](ADR-019-ci-security-hardening.md): the hardening of the CI and release workflows.
+- [SPEC-012](../spec/SPEC-012-ci-security-hardening.md): the requirements of the CI, Code Quality and
+  release workflows.

@@ -16,7 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
-- CI runs on Devkit the gates it offers to the projects that adopt it: `kcode rector`, `kcode complexity`, `kcode secret:scan` on the repository, `kcode docs:lint`, and the tests with `--fail-on-risky` and `--fail-on-warning`. PHPStan, Psalm, the style check and Rector also check the bundled scripts, the PHAR builder and the launcher. `tools/complexity-baseline.json` records the 143 breaches of the complexity budgets that existed on 2026-12-10 as debt, and the gate fails on a new breach and on an entry that no longer breaches. The root `phpunit.xml`, which `kcode test` did not use, is removed. See [ADR-021](docs/adr/ADR-021-devkit-gates-itself.md).
+- CI runs on Devkit the gates it offers to the projects that adopt it: `kcode rector`, `kcode complexity`, `kcode secret:scan` on the repository, `kcode docs:lint`, and the tests with `--fail-on-risky` and `--fail-on-warning`. PHPStan, Psalm, the style check and Rector also check the bundled scripts, the PHAR builder and the launcher. `tools/complexity-baseline.json` records the 143 breaches of the complexity budgets that existed on 2026-12-10 as debt, and the gate fails on a new breach and on an entry that no longer breaches. Code Quality no longer repeats the style check and static analysis of CI; it keeps the validation of `composer.json`, the platform requirements and the audit of the project lock. The root `phpunit.xml`, which `kcode test` did not use, is removed. See [ADR-021](docs/adr/ADR-021-devkit-gates-itself.md).
 
 ### Fixed
 
