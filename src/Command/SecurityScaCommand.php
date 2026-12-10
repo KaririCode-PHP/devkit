@@ -104,6 +104,18 @@ final class SecurityScaCommand extends AbstractCommand
 
             return 2;
         }
+
+        return $this->report($result);
+    }
+
+    /**
+     * Print the evidence of the audit and why it is incomplete when it is, and give its exit status: 0 no
+     * finding blocks, 1 a finding blocks, 2 the audit is incomplete.
+     *
+     * @param array{run_id: string, evidence: string, sha256: string, decision: array{passed: bool, reasons: list<string>}} $result
+     */
+    private function report(array $result): int
+    {
         $this->line($result['evidence']);
         $exitCode = $result['decision']['passed'] ? 0 : 1;
         foreach ($result['decision']['reasons'] as $reason) {

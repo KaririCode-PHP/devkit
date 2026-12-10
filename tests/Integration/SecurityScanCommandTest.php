@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Integration;
 use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
+use KaririCode\Devkit\Command\AbstractSecurityScanCommand;
 use KaririCode\Devkit\Command\SecurityScanCommand;
 use KaririCode\Devkit\Security\EvidenceContext;
 use KaririCode\Devkit\Security\ScannedSource;
@@ -22,6 +23,7 @@ use PHPUnit\Framework\Attributes\Test;
  * CLI contract of `security:scan` with stand-in executables in place of the tools.
  * The real tools are exercised by tests/security-scan-real.php.
  */
+#[CoversClass(AbstractSecurityScanCommand::class)]
 #[CoversClass(SecurityScanCommand::class)]
 final class SecurityScanCommandTest extends KcodeTestCase
 {

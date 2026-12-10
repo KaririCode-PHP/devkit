@@ -45,24 +45,9 @@ final class SecurityDependenciesCommand extends AbstractCommand
 
             return 2;
         }
-        $sbom = DocumentFile::read($options['sbom'], 16_777_216);
-
-        try {
-            if (null === $sbom) {
-                throw new InvalidArgumentException('Unreadable SBOM.');
-            }
-            $inventory = DependencyInventory::fromCycloneDx($sbom);
-        } catch (InvalidArgumentException) {
-            $this->error('The SBOM was not admitted: it must be a CycloneDX 1.5 file written by kcode sbom of this DevKit release, of at most 16 MiB.');
-
-            return 2;
-        }
-        $evidence = isset($options['evidence']) ? DocumentFile::read($options['evidence'], 8_388_608) : null;
-
-        try {
-            $review = DependencyReview::create($inventory, hash('sha256', $sbom), isset($options['evidence']) ? $evidence ?? throw new InvalidArgumentException('Unreadable evidence.') : null);
-        } catch (InvalidArgumentException) {
-            $this->error('The evidence was not admitted: it must be the evidence JSON of kcode security:scan or security:sca, of at most 8 MiB.');
+        $review = $this->review($options);
+        if (\is_string($review)) {
+            $this->error($review);
 
             return 2;
         }
@@ -74,6 +59,33 @@ final class SecurityDependenciesCommand extends AbstractCommand
         }
 
         return 0 === $review->unmatched ? 0 : 2;
+    }
+
+    /**
+     * The review of the SBOM the options name, with the findings of the evidence when they name one; otherwise
+     * the fixed reason the SBOM or the evidence is not admitted.
+     *
+     * @param array<string, string> $options
+     */
+    private function review(array $options): DependencyReview|string
+    {
+        $sbom = DocumentFile::read($options['sbom'], 16_777_216);
+
+        try {
+            if (null === $sbom) {
+                throw new InvalidArgumentException('Unreadable SBOM.');
+            }
+            $inventory = DependencyInventory::fromCycloneDx($sbom);
+        } catch (InvalidArgumentException) {
+            return 'The SBOM was not admitted: it must be a CycloneDX 1.5 file written by kcode sbom of this DevKit release, of at most 16 MiB.';
+        }
+        $evidence = isset($options['evidence']) ? DocumentFile::read($options['evidence'], 8_388_608) : null;
+
+        try {
+            return DependencyReview::create($inventory, hash('sha256', $sbom), isset($options['evidence']) ? $evidence ?? throw new InvalidArgumentException('Unreadable evidence.') : null);
+        } catch (InvalidArgumentException) {
+            return 'The evidence was not admitted: it must be the evidence JSON of kcode security:scan or security:sca, of at most 8 MiB.';
+        }
     }
 
     /**

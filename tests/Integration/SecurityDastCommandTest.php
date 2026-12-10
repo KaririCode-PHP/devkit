@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Integration;
 use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
+use KaririCode\Devkit\Command\AbstractSecurityScanCommand;
 use KaririCode\Devkit\Command\SecurityDastCommand;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -17,6 +18,7 @@ use PHPUnit\Framework\Attributes\Test;
  * CLI contract of `security:dast` with a stand-in launcher in place of ZAP: nothing here sends a request.
  * A real ZAP release is exercised by tests/security-dast-real.php.
  */
+#[CoversClass(AbstractSecurityScanCommand::class)]
 #[CoversClass(SecurityDastCommand::class)]
 final class SecurityDastCommandTest extends KcodeTestCase
 {
