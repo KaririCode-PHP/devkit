@@ -29,6 +29,13 @@ produced. `kcode secret:scan` is heuristic, and an SBOM does not prove that no
 vulnerability is present. [Supply-chain assurance](security/SUPPLY-CHAIN.md)
 describes what the SBOM states and what it leaves out.
 
+`kcode secret:scan` reports private keys, AWS access key ids, GitHub and Slack
+tokens, a user and a password in a URL, and a long quoted value given to a
+name such as `password` or `api_key`. An IP address or `localhost` and a port
+before the `@` of a URL, as in `http://127.0.0.1:8080@example.com`, are a host
+and not a credential, and are not reported (unreleased). No marker in a file
+silences a finding.
+
 ## Evidence analysis
 
 ```mermaid

@@ -49,6 +49,29 @@ final class QualityScriptCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function secretScanTellsAHostAndAPortBeforeTheAtSignFromACredential(): void
+    {
+        // URL-confusion test vectors: what precedes the @ is a host and a port, not a user and a password.
+        file_put_contents($this->projectRoot . '/vectors.txt', "http://127.0.0.1:8080@example.com/\nhttp://localhost:8000@example.com/\nhttp://[::1]:8080@example.com/\n");
+        $result = $this->kcode(['secret:scan']);
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+
+        // Built here so that this file holds no URL with a credential in it.
+        $credentials = array_map(
+            static fn (string $userinfo): string => 'https://' . $userinfo . "@example.com/\n",
+            ['admin:12345', '127.0.0.1:secret', '127.0.0.1:123456', 'localhost:hunter2'],
+        );
+        file_put_contents($this->projectRoot . '/credentials.txt', implode('', $credentials));
+        $result = $this->kcode(['secret:scan']);
+
+        $this->assertSame(1, $result['exitCode']);
+        $this->assertSame(
+            "credentials.txt:1: credential in a URL\ncredentials.txt:2: credential in a URL\ncredentials.txt:3: credential in a URL\ncredentials.txt:4: credential in a URL\n",
+            $result['stderr'],
+        );
+    }
+
+    #[Test]
     public function sbomPreservesRuntimeScopeAndDeduplicatesTheSamePackageVersion(): void
     {
         $runtime = ['name' => 'vendor/library', 'version' => 'v1.0.0', 'license' => ['MIT']];

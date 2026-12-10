@@ -17,7 +17,9 @@ $patterns = [
     'AWS access key id' => '/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/',
     'GitHub token' => '/\bgh[pousr]_[A-Za-z0-9]{36,}\b/',
     'Slack token' => '/\bxox[abposr]-[A-Za-z0-9-]{10,}\b/',
-    'credential in a URL' => '#\b[a-z][a-z0-9+.-]*://[^\s:/@]+:[^\s/@]{3,}@#i',
+    // An IP address or localhost and a port before the @, as in http://127.0.0.1:8080@example.com, are a host
+    // and not a user and a password: URL-confusion test vectors have that shape.
+    'credential in a URL' => '#\b[a-z][a-z0-9+.-]*://(?!(?:\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-f:.]+\]|localhost):\d{1,5}@)[^\s:/@]+:[^\s/@]{3,}@#i',
     'hard-coded secret' => '/\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)\b\s*(?:=>|[:=])\s*[\'"][^\'"\s]{12,}[\'"]/i',
 ];
 
