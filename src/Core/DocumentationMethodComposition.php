@@ -32,7 +32,7 @@ final class DocumentationMethodComposition
 
         $reports = [];
         foreach ($nodes as $node) {
-            $result = $this->compose($node, $index, []);
+            $result = $this->compose($node, new DocumentationCompositionScope($index));
             $reports[] = [
                 'name' => $node['name'],
                 'methods' => array_values($result['methods']),
@@ -46,48 +46,28 @@ final class DocumentationMethodComposition
 
     /**
      * @param Node $node
-     * @param array<string, list<Node>> $index
-     * @param array<string, true> $active
      * @return Result
      */
-    private function compose(array $node, array $index, array $active): array
+    private function compose(array $node, DocumentationCompositionScope $scope): array
     {
         $name = $node['name'];
         $key = strtolower($name);
         $own = $this->declared($node);
-        if (1 !== \count($index[$key] ?? [])) {
+        if (1 !== \count($scope->index[$key] ?? [])) {
             return ['methods' => [], 'issues' => [$this->issue($name, $name, 'ambiguous')]];
         }
-        if (isset($active[$key])) {
+        if (isset($scope->active[$key])) {
             return ['methods' => [], 'issues' => [$this->issue($name, $name, 'cycle')]];
         }
 
-        $active[$key] = true;
+        $scope = $scope->enter($key);
         $issues = [];
-        $inherited = $this->parents($node, $index, $active, $issues);
-        $traits = $this->traits($node, $index, $active, $own, $issues);
-        foreach ($traits as $method => $entry) {
-            if ($entry['abstract'] && isset($inherited[$method]) && ! isset($own[$method])) {
-                $issues[] = $this->issue($name, $entry['name'], 'abstract-trait-parent-interaction');
-            }
-        }
-
+        $inherited = $this->parents($node, $scope, $issues);
+        $traits = $this->traits($node, $scope, $own, $issues);
+        array_push($issues, ...$this->abstractTraitIssues($name, $traits, $inherited, $own));
         foreach (array_replace($traits, $own) as $method => $entry) {
-            if (! isset($inherited[$method])) {
-                continue;
-            }
-            $parent = $inherited[$method];
-            if ($parent['final']) {
-                $issues[] = $this->issue($name, $entry['name'], 'final-parent-override');
-            }
-            if ('__construct' === $method && ! $parent['abstract']) {
-                continue;
-            }
-            if ('public' === $parent['visibility'] && 'public' !== $entry['visibility'] || 'protected' === $parent['visibility'] && 'private' === $entry['visibility']) {
-                $issues[] = $this->issue($name, $entry['name'], 'reduced-parent-visibility');
-            }
-            if ($parent['static'] !== $entry['static']) {
-                $issues[] = $this->issue($name, $entry['name'], 'changed-parent-static');
+            if (isset($inherited[$method])) {
+                array_push($issues, ...$this->overrideIssues($name, $method, $entry, $inherited[$method]));
             }
         }
 
@@ -97,6 +77,53 @@ final class DocumentationMethodComposition
             'methods' => [] === $issues ? array_replace($inherited, $traits, $own) : $own,
             'issues' => $issues,
         ];
+    }
+
+    /**
+     * Report each abstract trait method that a parent also provides and the class does not declare.
+     *
+     * @param array<string, Entry> $traits
+     * @param array<string, Entry> $inherited
+     * @param array<string, Entry> $own
+     * @return list<Diagnostic>
+     */
+    private function abstractTraitIssues(string $owner, array $traits, array $inherited, array $own): array
+    {
+        $issues = [];
+        foreach ($traits as $method => $entry) {
+            if ($entry['abstract'] && isset($inherited[$method]) && ! isset($own[$method])) {
+                $issues[] = $this->issue($owner, $entry['name'], 'abstract-trait-parent-interaction');
+            }
+        }
+
+        return $issues;
+    }
+
+    /**
+     * Check a method against the parent method it overrides. Overriding a final method is always an
+     * issue; a constructor is otherwise compared only with an abstract parent constructor.
+     *
+     * @param Entry $entry
+     * @param Entry $parent
+     * @return list<Diagnostic>
+     */
+    private function overrideIssues(string $owner, string $method, array $entry, array $parent): array
+    {
+        $issues = [];
+        if ($parent['final']) {
+            $issues[] = $this->issue($owner, $entry['name'], 'final-parent-override');
+        }
+        if ('__construct' === $method && ! $parent['abstract']) {
+            return $issues;
+        }
+        if ('public' === $parent['visibility'] && 'public' !== $entry['visibility'] || 'protected' === $parent['visibility'] && 'private' === $entry['visibility']) {
+            $issues[] = $this->issue($owner, $entry['name'], 'reduced-parent-visibility');
+        }
+        if ($parent['static'] !== $entry['static']) {
+            $issues[] = $this->issue($owner, $entry['name'], 'changed-parent-static');
+        }
+
+        return $issues;
     }
 
     /**
@@ -127,17 +154,15 @@ final class DocumentationMethodComposition
 
     /**
      * @param Node $node
-     * @param array<string, list<Node>> $index
-     * @param array<string, true> $active
      * @param list<Diagnostic> $issues
      * @return array<string, Entry>
      */
-    private function parents(array $node, array $index, array $active, array &$issues): array
+    private function parents(array $node, DocumentationCompositionScope $scope, array &$issues): array
     {
         $methods = [];
         $expected = 'interface' === $node['kind'] ? 'interface' : 'class';
         foreach ($node['resolvedRelationships']['extends'] as $target) {
-            $result = $this->dependency($node['name'], $target, $expected, $index, $active);
+            $result = $this->dependency($node['name'], $target, $expected, $scope);
             array_push($issues, ...$result['issues']);
             foreach ($result['methods'] as $key => $entry) {
                 if ('private' === $entry['visibility']) {
@@ -158,20 +183,18 @@ final class DocumentationMethodComposition
 
     /**
      * @param Node $node
-     * @param array<string, list<Node>> $index
-     * @param array<string, true> $active
      * @param array<string, Entry> $own
      * @param list<Diagnostic> $issues
      * @return array<string, Entry>
      */
-    private function traits(array $node, array $index, array $active, array $own, array &$issues): array
+    private function traits(array $node, DocumentationCompositionScope $scope, array $own, array &$issues): array
     {
         $methods = [];
         $resolver = new DocumentationTraitAdaptations($node['namespaceContext']);
         foreach ($node['resolvedRelationships']['traitUses'] as $position => $group) {
             $candidates = [];
             foreach ($group as $target) {
-                $result = $this->dependency($node['name'], $target, 'trait', $index, $active);
+                $result = $this->dependency($node['name'], $target, 'trait', $scope);
                 array_push($issues, ...$result['issues']);
                 $candidates[strtolower($target)] = $result['methods'];
             }
@@ -196,14 +219,10 @@ final class DocumentationMethodComposition
         return $methods;
     }
 
-    /**
-     * @param array<string, list<Node>> $index
-     * @param array<string, true> $active
-     * @return Result
-     */
-    private function dependency(string $owner, string $target, string $expected, array $index, array $active): array
+    /** @return Result */
+    private function dependency(string $owner, string $target, string $expected, DocumentationCompositionScope $scope): array
     {
-        $matches = $index[strtolower($target)] ?? [];
+        $matches = $scope->index[strtolower($target)] ?? [];
         $reason = match (true) {
             [] === $matches => 'outside-inventory',
             1 !== \count($matches) => 'ambiguous',
@@ -214,7 +233,7 @@ final class DocumentationMethodComposition
             return ['methods' => [], 'issues' => [$this->issue($owner, $target, $reason)]];
         }
 
-        return $this->compose($matches[0], $index, $active);
+        return $this->compose($matches[0], $scope);
     }
 
     /** @return Diagnostic */
