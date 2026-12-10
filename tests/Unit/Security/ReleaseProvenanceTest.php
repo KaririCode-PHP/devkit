@@ -17,7 +17,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The verification contract with a stand-in for the GitHub CLI that answers the two commands the class
- * runs. What the real CLI verifies is covered by tests/release-admission-real.php.
+ * runs. What the real CLI verifies is covered by tests/supply-chain-real.php with --gh and --archive.
  */
 #[CoversClass(ReleaseProvenance::class)]
 #[CoversClass(ArtifactAttestation::class)]

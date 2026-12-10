@@ -25,7 +25,7 @@ use PHPUnit\Framework\Attributes\Test;
 /**
  * CLI contract of `security:release` for a candidate made of a small artifact, the SBOM `kcode sbom`
  * writes for a project with clean locks, evidence built by the evidence writer, and a stand-in for the
- * GitHub CLI. What the real CLI verifies is covered by tests/release-admission-real.php.
+ * GitHub CLI. What the real CLI verifies is covered by tests/supply-chain-real.php with --gh and --archive.
  */
 #[CoversClass(SecurityReleaseCommand::class)]
 final class SecurityReleaseCommandTest extends KcodeTestCase
