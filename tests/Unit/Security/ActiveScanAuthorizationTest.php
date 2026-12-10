@@ -43,37 +43,47 @@ final class ActiveScanAuthorizationTest extends TestCase
 
     #[Test]
     #[DataProvider('otherDocuments')]
-    public function refusesADocumentThatIsNotTheCanonicalFormOfItsSchema(string $document): void
+    public function refusesADocumentThatIsNotTheCanonicalFormOfItsSchema(string $document, string $message): void
     {
         $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
         ActiveScanAuthorization::fromJson($document);
     }
 
-    /** @return iterable<string, array{string}> */
+    /** @return iterable<string, array{string, string}> */
     public static function otherDocuments(): iterable
     {
-        yield 'empty' => [''];
-        yield 'not JSON' => ['authorized_targets: http://127.0.0.1:8080'];
-        yield 'a list' => ['["http://127.0.0.1:8080"]'];
-        yield 'no target' => ['{"authorized_targets":[],"schema_version":"1.0"}'];
-        yield 'targets as one string' => ['{"authorized_targets":"http://127.0.0.1:8080","schema_version":"1.0"}'];
-        yield 'targets by name' => ['{"authorized_targets":{"application":"http://127.0.0.1:8080"},"schema_version":"1.0"}'];
-        yield 'target that is no string' => ['{"authorized_targets":[8080],"schema_version":"1.0"}'];
-        yield 'another machine' => ['{"authorized_targets":["http://192.168.0.10:8080"],"schema_version":"1.0"}'];
-        yield 'a name' => ['{"authorized_targets":["http://localhost:8080"],"schema_version":"1.0"}'];
-        yield 'any port' => ['{"authorized_targets":["http://127.0.0.1:*"],"schema_version":"1.0"}'];
-        yield 'target with a path' => ['{"authorized_targets":["http://127.0.0.1:8080/"],"schema_version":"1.0"}'];
-        yield 'targets out of order' => ['{"authorized_targets":["http://127.0.0.1:8080","http://127.0.0.1:3000"],"schema_version":"1.0"}'];
-        yield 'target listed twice' => ['{"authorized_targets":["http://127.0.0.1:8080","http://127.0.0.1:8080"],"schema_version":"1.0"}'];
-        yield 'no schema version' => ['{"authorized_targets":["http://127.0.0.1:8080"]}'];
-        yield 'another schema version' => ['{"authorized_targets":["http://127.0.0.1:8080"],"schema_version":"2.0"}'];
-        yield 'schema version as a number' => ['{"authorized_targets":["http://127.0.0.1:8080"],"schema_version":1.0}'];
-        yield 'another property' => ['{"authorized_targets":["http://127.0.0.1:8080"],"note":"temporary","schema_version":"1.0"}'];
-        yield 'properties in another order' => ['{"schema_version":"1.0","authorized_targets":["http://127.0.0.1:8080"]}'];
-        yield 'property given twice' => ['{"authorized_targets":["http://127.0.0.1:9090"],"authorized_targets":["http://127.0.0.1:8080"],"schema_version":"1.0"}'];
-        yield 'escaped slashes' => ['{"authorized_targets":["http:\/\/127.0.0.1:8080"],"schema_version":"1.0"}'];
-        yield 'spaces' => ['{"authorized_targets": ["http://127.0.0.1:8080"], "schema_version": "1.0"}'];
-        yield 'final line break' => [self::ONE . "\n"];
+        $json = 'Invalid authorization JSON.';
+        $document = 'Invalid authorization document.';
+        $target = 'Invalid authorized target.';
+        $canonical = 'Authorization document is not canonical.';
+
+        yield 'empty' => ['', $json];
+        yield 'not JSON' => ['authorized_targets: http://127.0.0.1:8080', $json];
+        yield 'nested deeper than the schema' => ['{"authorized_targets":[[["http://127.0.0.1:8080"]]],"schema_version":"1.0"}', $json];
+        yield 'a number' => ['5', $document];
+        yield 'a list' => ['["http://127.0.0.1:8080"]', $document];
+        yield 'no target' => ['{"authorized_targets":[],"schema_version":"1.0"}', $document];
+        yield 'targets as one string' => ['{"authorized_targets":"http://127.0.0.1:8080","schema_version":"1.0"}', $document];
+        yield 'targets by name' => ['{"authorized_targets":{"application":"http://127.0.0.1:8080"},"schema_version":"1.0"}', $document];
+        yield 'target that is no string' => ['{"authorized_targets":[8080],"schema_version":"1.0"}', $target];
+        yield 'target in a list' => ['{"authorized_targets":[["http://127.0.0.1:8080"]],"schema_version":"1.0"}', $target];
+        yield 'another machine' => ['{"authorized_targets":["http://192.168.0.10:8080"],"schema_version":"1.0"}', $target];
+        yield 'a name' => ['{"authorized_targets":["http://localhost:8080"],"schema_version":"1.0"}', $target];
+        yield 'any port' => ['{"authorized_targets":["http://127.0.0.1:*"],"schema_version":"1.0"}', $target];
+        yield 'target with a path' => ['{"authorized_targets":["http://127.0.0.1:8080/"],"schema_version":"1.0"}', $target];
+        yield 'targets out of order' => ['{"authorized_targets":["http://127.0.0.1:8080","http://127.0.0.1:3000"],"schema_version":"1.0"}', $target];
+        yield 'target listed twice' => ['{"authorized_targets":["http://127.0.0.1:8080","http://127.0.0.1:8080"],"schema_version":"1.0"}', $target];
+        yield 'no schema version' => ['{"authorized_targets":["http://127.0.0.1:8080"]}', $document];
+        yield 'another schema version' => ['{"authorized_targets":["http://127.0.0.1:8080"],"schema_version":"2.0"}', $document];
+        yield 'schema version as a number' => ['{"authorized_targets":["http://127.0.0.1:8080"],"schema_version":1.0}', $document];
+        yield 'schema version before a target' => ['{"authorized_targets":[8080],"schema_version":"2.0"}', $document];
+        yield 'another property' => ['{"authorized_targets":["http://127.0.0.1:8080"],"note":"temporary","schema_version":"1.0"}', $canonical];
+        yield 'properties in another order' => ['{"schema_version":"1.0","authorized_targets":["http://127.0.0.1:8080"]}', $canonical];
+        yield 'property given twice' => ['{"authorized_targets":["http://127.0.0.1:9090"],"authorized_targets":["http://127.0.0.1:8080"],"schema_version":"1.0"}', $canonical];
+        yield 'escaped slashes' => ['{"authorized_targets":["http:\/\/127.0.0.1:8080"],"schema_version":"1.0"}', $canonical];
+        yield 'spaces' => ['{"authorized_targets": ["http://127.0.0.1:8080"], "schema_version": "1.0"}', $canonical];
+        yield 'final line break' => [self::ONE . "\n", $canonical];
     }
 
     #[Test]
