@@ -334,6 +334,9 @@ final class SecurityDastCommandTest extends KcodeTestCase
             'empty target' => $this->options(['target' => '']),
             'authorization digest that is no SHA-256' => $this->options(['authorization-sha256' => 'sha256:' . hash('sha256', self::AUTHORIZATION)]),
             'relative launcher' => $this->options(['zap' => 'zap/zap.sh']),
+            'launcher through a parent segment' => $this->options(['zap' => $this->directory . '/zap/../zap/zap.sh']),
+            'launcher through a current segment' => $this->options(['zap' => $this->directory . '/zap/./zap.sh']),
+            'launcher with an empty segment' => $this->options(['zap' => $this->directory . '/zap//zap.sh']),
             'no seconds' => $this->options(['max-seconds' => '0']),
             'seconds over the largest budget' => $this->options(['max-seconds' => '301']),
             'seconds with a unit' => $this->options(['max-seconds' => '60s']),
@@ -355,6 +358,7 @@ final class SecurityDastCommandTest extends KcodeTestCase
         $cases = [
             'none', 'no target', 'no authorization', 'no authorization digest', 'no launcher', 'no policy', 'no state', 'target given twice', 'two targets',
             'unknown option', 'positional target', 'option without a value', 'empty target', 'authorization digest that is no SHA-256', 'relative launcher',
+            'launcher through a parent segment', 'launcher through a current segment', 'launcher with an empty segment',
             'no seconds', 'seconds over the largest budget', 'seconds with a unit', 'seconds with a leading zero', 'relative Java home',
         ];
         foreach ($cases as $case) {
@@ -543,16 +547,6 @@ final class SecurityDastCommandTest extends KcodeTestCase
             'Attack one authorized application on the loopback interface with a pinned OWASP ZAP release (trusted Linux host)',
             array_column($catalog['commands'], 'description', 'name')['security:dast'] ?? null,
         );
-    }
-
-    #[Test]
-    public function startsNoScanOfALauncherNamedThroughADotSegment(): void
-    {
-        $result = $this->dast(['zap' => $this->directory . '/zap/../zap/zap.sh', 'json' => $this->directory . '/out/evidence.json']);
-
-        // The path is not canonical. Whether it is refused as a value or ZAP is reported unavailable, nothing starts.
-        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
-        $this->assertFileDoesNotExist($this->directory . '/log/arguments');
     }
 
     /**

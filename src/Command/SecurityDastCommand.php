@@ -43,7 +43,7 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
         'target' => '/\A.{1,256}\z/s',
         'authorization' => self::FILE,
         'authorization-sha256' => self::DIGEST,
-        'zap' => self::PATH,
+        'zap' => SecurityConfiguration::EXECUTABLE_PATH,
         'zap-version' => '/\A[0-9][0-9.]{0,31}\z/',
         'zap-sha256' => self::DIGEST,
         'policy' => self::FILE,
