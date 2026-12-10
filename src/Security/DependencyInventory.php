@@ -40,6 +40,27 @@ final readonly class DependencyInventory
 
     public static function fromCycloneDx(string $bytes): self
     {
+        [$root, $properties, $components] = self::sections(self::decode($bytes));
+        $toolchain = self::toolchain($properties);
+        // A project without a package name is called after its directory, whose name is not a package name.
+        $subject = self::identity(isset($root['group']) ? $root : ['name' => 'project'] + $root);
+        $packages = self::packages($components);
+
+        return new self(
+            isset($root['group']) ? $subject['name'] : self::printable($root['name'] ?? null, '(unnamed project)'),
+            $subject['version'],
+            $toolchain,
+            self::properties($root['properties'] ?? null)['unresolvedRequirement'] ?? [],
+            $packages,
+        );
+    }
+
+    /**
+     * The decoded document, once it is a CycloneDX 1.5 SBOM.
+     * @return array<array-key, mixed>
+     */
+    private static function decode(string $bytes): array
+    {
         if (\strlen($bytes) > self::MAX_BYTES) {
             throw new InvalidArgumentException('SBOM exceeds size limit.');
         }
@@ -49,23 +70,51 @@ final readonly class DependencyInventory
         } catch (JsonException) {
             throw new InvalidArgumentException('Invalid SBOM JSON.');
         }
-        if (! \is_array($document) || 'CycloneDX' !== ($document['bomFormat'] ?? null) || '1.5' !== ($document['specVersion'] ?? null)
-            || ! \is_array($document['metadata'] ?? null) || ! \is_array($document['metadata']['component'] ?? null)
-            || ! \is_array($document['components'] ?? null) || ! array_is_list($document['components'])
-            || \count($document['components']) > self::MAX_PACKAGES) {
+        if (! \is_array($document) || 'CycloneDX' !== ($document['bomFormat'] ?? null) || '1.5' !== ($document['specVersion'] ?? null)) {
             throw new InvalidArgumentException('Not a CycloneDX 1.5 SBOM of kcode sbom.');
         }
-        $toolchain = self::properties($document['metadata']['properties'] ?? null)['toolchain'] ?? [];
+
+        return $document;
+    }
+
+    /**
+     * The project the SBOM describes, the properties of the SBOM and the components it lists, once all are
+     * present and the components are within the limit.
+     * @param array<array-key, mixed> $document
+     * @return array{array<array-key, mixed>, mixed, list<mixed>}
+     */
+    private static function sections(array $document): array
+    {
+        $metadata = $document['metadata'] ?? null;
+        $components = $document['components'] ?? null;
+        if (! \is_array($metadata) || ! \is_array($metadata['component'] ?? null) || ! \is_array($components) || ! array_is_list($components)
+            || \count($components) > self::MAX_PACKAGES) {
+            throw new InvalidArgumentException('Not a CycloneDX 1.5 SBOM of kcode sbom.');
+        }
+
+        return [$metadata['component'], $metadata['properties'] ?? null, $components];
+    }
+
+    /** One of TOOLCHAIN, which the properties of the SBOM must state once. */
+    private static function toolchain(mixed $properties): string
+    {
+        $toolchain = self::properties($properties)['toolchain'] ?? [];
         if (1 !== \count($toolchain) || ! \in_array($toolchain[0], self::TOOLCHAIN, true)) {
             throw new InvalidArgumentException('The SBOM does not state whether the toolchain was inventoried.');
         }
-        $root = $document['metadata']['component'];
-        // A project without a package name is called after its directory, whose name is not a package name.
-        $subject = self::identity(isset($root['group']) ? $root : ['name' => 'project'] + $root);
-        $directory = \is_string($root['name'] ?? null) && 1 === preg_match('/\A[\x20-\x7E]{1,128}\z/', $root['name']) ? $root['name'] : '(unnamed project)';
+
+        return $toolchain[0];
+    }
+
+    /**
+     * @param list<mixed> $components
+     * @return list<array{name: string, version: string, scopes: list<string>, licenses: list<string>, unidentified: list<string>, unresolved: list<string>}>
+     */
+    private static function packages(array $components): array
+    {
         $packages = [];
         $seen = [];
-        foreach ($document['components'] as $component) {
+        foreach ($components as $component) {
             if (! \is_array($component)) {
                 throw new InvalidArgumentException('Invalid SBOM component.');
             }
@@ -73,7 +122,7 @@ final readonly class DependencyInventory
             $scopes = $properties['scope'] ?? [];
             $package = self::identity($component);
             $key = strtolower($package['name']) . '@' . $package['version'];
-            if ([] === $scopes || [] !== array_diff($scopes, self::SCOPES) || \count($scopes) !== \count(array_unique($scopes)) || isset($seen[$key])) {
+            if (! self::supported($scopes) || isset($seen[$key])) {
                 throw new InvalidArgumentException('An SBOM component has no supported scope or is listed twice.');
             }
             $seen[$key] = true;
@@ -81,13 +130,16 @@ final readonly class DependencyInventory
                 + ['unresolved' => $properties['unresolvedRequirement'] ?? []];
         }
 
-        return new self(
-            isset($root['group']) ? $subject['name'] : $directory,
-            $subject['version'],
-            $toolchain[0],
-            self::properties($root['properties'] ?? null)['unresolvedRequirement'] ?? [],
-            $packages,
-        );
+        return $packages;
+    }
+
+    /**
+     * Whether the scopes of a component name at least one scope, each of them supported and named once.
+     * @param list<string> $scopes
+     */
+    private static function supported(array $scopes): bool
+    {
+        return [] !== $scopes && [] === array_diff($scopes, self::SCOPES) && \count($scopes) === \count(array_unique($scopes));
     }
 
     /**
@@ -96,15 +148,23 @@ final readonly class DependencyInventory
      */
     private static function identity(array $component): array
     {
-        $group = $component['group'] ?? null;
-        $name = $component['name'] ?? null;
+        $name = self::name($component['group'] ?? null, $component['name'] ?? null);
         $version = $component['version'] ?? null;
-        if (! \is_string($name) || 1 !== preg_match(self::SEGMENT, $name) || (null !== $group && (! \is_string($group) || 1 !== preg_match(self::SEGMENT, $group)))
-            || ! \is_string($version) || 1 !== preg_match(self::TEXT, $version)) {
+        if (null === $name || ! \is_string($version) || 1 !== preg_match(self::TEXT, $version)) {
             throw new InvalidArgumentException('An SBOM component has no usable name or version.');
         }
 
-        return ['name' => null === $group ? $name : $group . '/' . $name, 'version' => $version];
+        return ['name' => $name, 'version' => $version];
+    }
+
+    /** The name of a package, with its group when it has one; null when either is no name segment. */
+    private static function name(mixed $group, mixed $name): ?string
+    {
+        if (! \is_string($name) || 1 !== preg_match(self::SEGMENT, $name) || (null !== $group && (! \is_string($group) || 1 !== preg_match(self::SEGMENT, $group)))) {
+            return null;
+        }
+
+        return null === $group ? $name : $group . '/' . $name;
     }
 
     /**
@@ -120,11 +180,7 @@ final readonly class DependencyInventory
         }
         $values = [];
         foreach ($properties as $property) {
-            $name = \is_array($property) ? $property['name'] ?? null : null;
-            $value = \is_array($property) ? $property['value'] ?? null : null;
-            if (! \is_string($name) || ! \is_string($value)) {
-                throw new InvalidArgumentException('Invalid SBOM property.');
-            }
+            [$name, $value] = self::property($property);
             if (str_starts_with($name, 'kariricode:devkit:')) {
                 if (1 !== preg_match(self::TEXT, $value)) {
                     throw new InvalidArgumentException('Invalid SBOM property value.');
@@ -134,6 +190,18 @@ final readonly class DependencyInventory
         }
 
         return $values;
+    }
+
+    /** @return array{string, string} The name and the value of a property */
+    private static function property(mixed $property): array
+    {
+        $name = \is_array($property) ? $property['name'] ?? null : null;
+        $value = \is_array($property) ? $property['value'] ?? null : null;
+        if (! \is_string($name) || ! \is_string($value)) {
+            throw new InvalidArgumentException('Invalid SBOM property.');
+        }
+
+        return [$name, $value];
     }
 
     /**
@@ -148,18 +216,30 @@ final readonly class DependencyInventory
         $licenses = [];
         $unidentified = [];
         foreach ($entries as $entry) {
-            $license = \is_array($entry) ? $entry['license'] ?? null : null;
-            $id = \is_array($license) ? $license['id'] ?? null : null;
-            $name = \is_array($license) ? $license['name'] ?? null : null;
+            [$id, $name] = self::license($entry);
             if (\is_string($id) && null === $name && 1 === preg_match('/\A[A-Za-z0-9.+-]{1,64}\z/', $id)) {
                 $licenses[] = $id;
             } elseif (\is_string($name) && null === $id) {
-                $unidentified[] = 1 === preg_match('/\A[\x20-\x7E]{1,128}\z/', $name) ? $name : '(license text not shown)';
+                $unidentified[] = self::printable($name, '(license text not shown)');
             } else {
                 throw new InvalidArgumentException('Invalid SBOM license.');
             }
         }
 
         return ['licenses' => $licenses, 'unidentified' => $unidentified];
+    }
+
+    /** @return array{mixed, mixed} The identifier and the name of the license of an entry; null for one it does not give */
+    private static function license(mixed $entry): array
+    {
+        $license = \is_array($entry) ? $entry['license'] ?? null : null;
+
+        return \is_array($license) ? [$license['id'] ?? null, $license['name'] ?? null] : [null, null];
+    }
+
+    /** Text of the SBOM when it is short printable text, which can be shown as it is; the placeholder otherwise. */
+    private static function printable(mixed $text, string $placeholder): string
+    {
+        return \is_string($text) && 1 === preg_match('/\A[\x20-\x7E]{1,128}\z/', $text) ? $text : $placeholder;
     }
 }
