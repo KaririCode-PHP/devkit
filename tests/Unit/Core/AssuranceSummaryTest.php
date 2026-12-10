@@ -10,8 +10,10 @@ use KaririCode\Devkit\Core\AssurancePlan;
 use KaririCode\Devkit\Core\AssuranceSummary;
 use KaririCode\Devkit\Core\DocumentationKnowledgeExport;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Security\EvidenceContext;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\ReportOrigin;
+use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
@@ -138,8 +140,8 @@ final class AssuranceSummaryTest extends TestCase
     private function scan(string $outcome = 'passed', ?string $revision = null): string
     {
         $revision ??= $this->context()['revision'];
-        $run = str_repeat('c', 32);
-        $scope = SecurityEvidence::scope($this->configuration(), $this->policy(), $revision, $this->context()['source_sha256'], false, $run);
+        $evidence = new EvidenceContext($this->configuration(), $this->policy(), new ScannedSource($revision, $this->context()['source_sha256'], false), str_repeat('c', 32));
+        $scope = SecurityEvidence::scope($evidence);
         $finding = SecurityFinding::fromArray([
             'schema_version' => '1.0', 'provider' => 'audit', 'provider_version' => '1.0', 'provider_sha256' => str_repeat('a', 64), 'rule' => 'rule',
             'category' => 'sast', 'subject_kind' => 'source', 'subject' => 'src/File.php', 'line' => 1, 'occurrence' => 'case-1', 'severity' => 'critical',
@@ -147,7 +149,7 @@ final class AssuranceSummaryTest extends TestCase
         ]);
         $report = new ProviderScanReport(new ReportOrigin('audit', '1.0', str_repeat('a', 64), $scope), 'incomplete' === $outcome ? ScanStatus::Unavailable : ScanStatus::Complete, 'failed' === $outcome ? [$finding] : []);
 
-        return SecurityEvidence::create($this->configuration(), $this->policy(), $revision, $this->context()['source_sha256'], false, $run, [$report]);
+        return SecurityEvidence::create($evidence, [$report]);
     }
 
     /** The knowledge export of a small project, as `kcode docs:export` prints it; with provenance, as `--provenance` binds it to a commit. */

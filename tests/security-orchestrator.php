@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 use KaririCode\Devkit\Security\BoundedExecutor;
 use KaririCode\Devkit\Security\BoundedResult;
+use KaririCode\Devkit\Security\EvidenceContext;
 use KaririCode\Devkit\Security\ExecutionBudget;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\PinnedProviderExecutor;
+use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityFinding;
@@ -103,7 +105,7 @@ spl_autoload_register(static function (string $class): void {
     $run = static fn (array $adapters, $configuration = null): array => $orchestrator->run($configuration ?? $config, $policy, __DIR__, $revision, $source, false, $adapters);
     $clean = $run([$fixture('echo "[]";')]);
     $check(true === $clean['decision']['passed'], 'clean pipeline passes');
-    $check($clean['decision'] === SecurityEvidence::verify($clean['evidence'], $clean['sha256'], $config, $policy, $revision, $source, false, $clean['run_id']), 'returned evidence independently recomputes');
+    $check($clean['decision'] === SecurityEvidence::verify($clean['evidence'], $clean['sha256'], new EvidenceContext($config, $policy, new ScannedSource($revision, $source, false), $clean['run_id'])), 'returned evidence independently recomputes');
     $check($clean['run_id'] !== $run([$fixture('echo "[]";')])['run_id'], 'fresh run identity');
     $check(false === $run([])['decision']['passed'], 'missing required adapter blocks');
     $reject(static fn (): array => $run([$fixture('echo "[]";', 'other')]), 'unregistered adapter rejected');
@@ -121,7 +123,7 @@ spl_autoload_register(static function (string $class): void {
     $check(in_array('incomplete:fixture:error', $overflow['decision']['reasons'], true), 'overflow blocks');
     $denied = $run([$fixture('echo "[]";')], $load($configurationBytes(str_repeat('0', 64))));
     $check(in_array('incomplete:fixture:unavailable', $denied['decision']['reasons'], true), 'wrong pin blocks');
-    $reject(static fn (): array => SecurityEvidence::verify($clean['evidence'], $clean['sha256'], $config, $policy, $revision, $source, false, str_repeat('0', 32)), 'wrong run evidence rejected');
+    $reject(static fn (): array => SecurityEvidence::verify($clean['evidence'], $clean['sha256'], new EvidenceContext($config, $policy, new ScannedSource($revision, $source, false), str_repeat('0', 32))), 'wrong run evidence rejected');
     $marker = sys_get_temp_dir() . '/kcode-cancel-' . bin2hex(random_bytes(16));
     $command = [$path, '-n', '-r', 'file_put_contents($argv[1], "ran"); echo "partial"; usleep(3000000);', '--', $marker];
     $cancelled = new BoundedExecutor(static fn (): bool => true)->execute($command, __DIR__, [], new ExecutionBudget(5000, 1024));

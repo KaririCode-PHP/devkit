@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Core;
 use InvalidArgumentException;
 use JsonException;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\EvidenceContext;
+use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityPolicy;
@@ -450,7 +452,7 @@ final readonly class AssuranceSummary
             if ($declared['revision'] !== $context['revision'] || $declared['source_sha256'] !== $context['source_sha256'] || $declared['dirty'] !== $context['dirty']) {
                 return 'evidence-context-mismatch';
             }
-            $decision = SecurityEvidence::verify($bytes, $digest, $configuration, $policy, $declared['revision'], $declared['source_sha256'], $declared['dirty'], $declared['run_id']);
+            $decision = SecurityEvidence::verify($bytes, $digest, new EvidenceContext($configuration, $policy, new ScannedSource($declared['revision'], $declared['source_sha256'], $declared['dirty']), $declared['run_id']));
         } catch (InvalidArgumentException) {
             return 'evidence-not-verified';
         }

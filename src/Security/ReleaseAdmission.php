@@ -270,7 +270,7 @@ final readonly class ReleaseAdmission
             if ($declared['revision'] !== $revision || $declared['dirty']) {
                 return $refused($declared['revision'] !== $revision ? 'evidence-revision-mismatch' : 'evidence-uncommitted-changes');
             }
-            $decision = SecurityEvidence::verify($bytes, $evidence['sha256'], $evidence['configuration'], $evidence['policy'], $revision, $declared['source_sha256'], false, $declared['run_id']);
+            $decision = SecurityEvidence::verify($bytes, $evidence['sha256'], new EvidenceContext($evidence['configuration'], $evidence['policy'], new ScannedSource($revision, $declared['source_sha256'], false), $declared['run_id']));
             $reports = SecurityEvidence::reports($bytes);
         } catch (InvalidArgumentException) {
             return $refused('evidence-not-verified');

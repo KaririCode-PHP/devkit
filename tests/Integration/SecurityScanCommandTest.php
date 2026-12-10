@@ -8,6 +8,8 @@ use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
 use KaririCode\Devkit\Command\SecurityScanCommand;
+use KaririCode\Devkit\Security\EvidenceContext;
+use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityPolicy;
@@ -129,12 +131,12 @@ final class SecurityScanCommandTest extends KcodeTestCase
         $this->assertSame(['passed' => true, 'reasons' => []], SecurityEvidence::verify(
             $bytes,
             hash('sha256', $bytes),
-            SecurityConfiguration::fromJson((string) file_get_contents($this->directory . '/config.json')),
-            SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']),
-            self::REVISION,
-            self::SOURCE,
-            false,
-            $evidence['context']['run_id'],
+            new EvidenceContext(
+                SecurityConfiguration::fromJson((string) file_get_contents($this->directory . '/config.json')),
+                SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']),
+                new ScannedSource(self::REVISION, self::SOURCE, false),
+                $evidence['context']['run_id'],
+            ),
         ));
 
         $document = $this->decode((string) file_get_contents($sarif));

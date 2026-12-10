@@ -38,15 +38,16 @@ final readonly class SecurityOrchestrator
         }
         ksort($registered, SORT_STRING);
         $runId = bin2hex(random_bytes(16));
-        $scope = SecurityEvidence::scope($configuration, $policy, $revision, $sourceDigest, $dirty, $runId);
+        $context = new EvidenceContext($configuration, $policy, new ScannedSource($revision, $sourceDigest, $dirty), $runId);
+        $scope = SecurityEvidence::scope($context);
         $reports = [];
         foreach ($registered as $id => $adapter) {
             $pin = $configuration->providers[$id];
             $reports[] = $this->scan($id, $pin, $scope, $directory, $adapter, $environment);
         }
-        $bytes = SecurityEvidence::create($configuration, $policy, $revision, $sourceDigest, $dirty, $runId, $reports);
+        $bytes = SecurityEvidence::create($context, $reports);
         $digest = hash('sha256', $bytes);
-        $decision = SecurityEvidence::verify($bytes, $digest, $configuration, $policy, $revision, $sourceDigest, $dirty, $runId);
+        $decision = SecurityEvidence::verify($bytes, $digest, $context);
 
         return ['run_id' => $runId, 'evidence' => $bytes, 'sha256' => $digest, 'decision' => $decision];
     }

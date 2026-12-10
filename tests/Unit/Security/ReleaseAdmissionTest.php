@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Security;
 
+use KaririCode\Devkit\Security\EvidenceContext;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\ReleaseAdmission;
 use KaririCode\Devkit\Security\ReportOrigin;
+use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
@@ -471,13 +473,13 @@ final class ReleaseAdmissionTest extends TestCase
         );
         $configuration = SecurityConfiguration::fromJson(json_encode(['schema_version' => '1.0', 'required' => $required ?? array_keys($findings), 'providers' => $entries], JSON_THROW_ON_ERROR));
         $policy = SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => $severity]);
-        $context = [$revision, str_repeat('b', 64), $dirty, str_repeat('c', 32)];
-        $scope = SecurityEvidence::scope($configuration, $policy, ...$context);
+        $context = new EvidenceContext($configuration, $policy, new ScannedSource($revision, str_repeat('b', 64), $dirty), str_repeat('c', 32));
+        $scope = SecurityEvidence::scope($context);
         $reports = [];
         foreach ($findings as $id => $list) {
             $reports[] = new ProviderScanReport(new ReportOrigin($id, '1.0.0', str_repeat('a', 64), $scope), $statuses[$id] ?? ScanStatus::Complete, $list);
         }
-        $bytes = SecurityEvidence::create($configuration, $policy, ...[...$context, $reports]);
+        $bytes = SecurityEvidence::create($context, $reports);
 
         return ['bytes' => $bytes, 'sha256' => hash('sha256', $bytes), 'configuration' => $configuration, 'policy' => $policy];
     }

@@ -8,8 +8,10 @@ use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
 use KaririCode\Devkit\Command\SecurityReleaseCommand;
+use KaririCode\Devkit\Security\EvidenceContext;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\ReportOrigin;
+use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
@@ -527,14 +529,14 @@ final class SecurityReleaseCommandTest extends KcodeTestCase
         $json = json_encode(['schema_version' => '1.0', 'required' => array_keys($findings), 'providers' => $entries], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         $configuration = SecurityConfiguration::fromJson($json);
         $policy = SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']);
-        $context = [self::REVISION, str_repeat('b', 64), false, str_repeat('c', 32)];
-        $scope = SecurityEvidence::scope($configuration, $policy, ...$context);
+        $context = new EvidenceContext($configuration, $policy, new ScannedSource(self::REVISION, str_repeat('b', 64), false), str_repeat('c', 32));
+        $scope = SecurityEvidence::scope($context);
         $reports = [];
         foreach ($findings as $id => $list) {
             $reports[] = new ProviderScanReport(new ReportOrigin($id, '2.11.3', str_repeat('a', 64), $scope), ScanStatus::Complete, $list);
         }
         file_put_contents($this->candidate . '/configuration.json', $json);
-        file_put_contents($this->candidate . '/evidence.json', SecurityEvidence::create($configuration, $policy, ...[...$context, $reports]));
+        file_put_contents($this->candidate . '/evidence.json', SecurityEvidence::create($context, $reports));
     }
 
     private function finding(string $provider, string $package, string $rule, string $severity): SecurityFinding
