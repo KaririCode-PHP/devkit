@@ -500,33 +500,33 @@ final class QualityScriptCommandTest extends KcodeTestCase
             PHP);
         file_put_contents($this->projectRoot . '/tests/Unit/CalculatorTest.php', <<<'PHP_WRAP'
             <?php
-        
+
             declare(strict_types=1);
-        
+
             namespace Demo\Tests;
-        
+
             require_once __DIR__ . '/../../src/Calculator.php';
             require_once __DIR__ . '/../../src/Sign.php';
-        
+
             use Demo\Calculator;
             use Demo\Sign;
             use PHPUnit\Framework\Attributes\TestWith;
             use PHPUnit\Framework\TestCase;
-        
+
             final class CalculatorTest extends TestCase
             {
                 public function testAdds(): void
                 {
                     self::assertSame(3, new Calculator()->add(1, 2));
                 }
-        
+
                 #[TestWith([1])]
                 public function testSigns(int $value): void
                 {
                     self::assertSame(Sign::Positive, Sign::of($value));
                 }
             }
-        
+
             PHP_WRAP);
         file_put_contents($this->projectRoot . '/phpunit.xml', <<<'XML'
             <?xml version="1.0"?>
