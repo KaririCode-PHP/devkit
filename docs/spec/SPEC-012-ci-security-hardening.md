@@ -2,7 +2,7 @@
 
 **Version:** 1.0
 **Status:** Normative
-**Date:** 2026-12-08 (revised 2026-12-10)
+**Date:** 2026-12-08 (revised 2026-12-11)
 
 ## 1. Purpose
 
@@ -23,11 +23,13 @@ The requirements describe the workflows on `main`. They changed after release 1.
 | CI-03 | Every job has an explicit timeout, and `CI` and `Code Quality` cancel a superseded run of the same workflow, event and ref. | Inspection of the workflows, and observation of superseded runs. |
 | CI-04 | An explicit install disables Composer scripts and plugins, and the resolved project lock and the generated toolchain lock are audited. | CI runs and the dependency report. |
 | CI-05 | The PHAR smoke tests exercise the startup trust diagnostic and expect the refusal code `2`. | An actual PHAR run in CI. |
-| CI-06 | A release starts from a successful `workflow_run` of a push to `main` in the same repository, or from an eligible tag push. The exact `main` revision and both gates are required. | Positive and negative tests of release events. |
+| CI-06 | A release starts from a successful `workflow_run` of a push to `main` in the same repository, or from an eligible tag push. The exact `main` revision, both gates and the signed tag of the version are required. | Positive and negative tests of release events. |
 | CI-07 | The default permissions of `Release` are empty, the candidate job reads, the publishing job writes, and no obsolete branch cleanup job exists. | Review of the workflow and of the repository permissions. |
-| CI-08 | The candidate job exports the digests of the PHAR and of the release notes. The publishing job requires the exact checksum manifest and the expected bytes, and rejects a missing file and a symbolic link. | Isolated shell tests and the actual artifact handoff. |
+| CI-08 | The candidate job exports the digests of the PHAR, of the release notes and of the SBOM. The publishing job requires the exact checksum manifest and the expected bytes, and rejects a missing file and a symbolic link. | Isolated shell tests and the actual artifact handoff. |
 | CI-09 | The publishing job checks the conclusions of both workflows and the current `main` again before it publishes. | An integration test against the GitHub API. |
 | CI-10 | The workflow names `CI` and `Code Quality` are preserved, and each check runs in one of them only. | Review of the diff. |
+| CI-11 | `Release` publishes only from the annotated tag `v<version>` on the revision, whose signature GitHub verifies; it checks the tag again before publishing and never creates a tag. | The tag check run against the tags of the repository, and the run of a release. |
+| CI-12 | Every release carries the CycloneDX 1.5 SBOM of its locks, `kcode.cdx.json`. | The assets of a release. |
 
 ## 4. How the workflows meet the requirements
 
@@ -73,11 +75,16 @@ The candidate job runs for a tag push `v*`, or when `CI` or `Code Quality` compl
 
 - its revision is the current `main`;
 - on a tag push, the tag is `v` followed by the version in `src/Core/Devkit.php`;
-- no release of that tag exists, and an existing tag of that name points to the revision;
+- no release of that tag exists;
+- the tag is annotated, points to the revision, and GitHub verifies its signature (CI-11). Without the
+  tag the run publishes nothing and names the tag to push; a lightweight tag, a tag on another commit or a
+  signature that GitHub does not verify fails the run;
 - the latest push run of `ci.yml` and of `code-quality.yml` for the revision concluded with `success`;
 - `CHANGELOG.md` has a section for the version that is not empty.
 
-The candidate job exports `phar_sha256` and `notes_sha256` as job outputs (CI-08). The publishing job requires `kcode.phar`, `kcode.phar.sha256`, `kcode.phar.sigstore.json` and `release-notes.md` as regular files that are not symbolic links, compares the checksum manifest byte for byte with the expected line, compares both digests and verifies the attestation of the PHAR with `gh attestation verify`. It then checks both workflow conclusions again, and it compares the revision with the current `main` at its start and once more immediately before `gh release create` (CI-09).
+After the PHAR and its checksum, the candidate job writes the SBOM of the release (CI-12): `composer install` without scripts and plugins, then `kcode sbom` with `COMPOSER_ROOT_VERSION` set to the version, and `jq` checks that the document is CycloneDX 1.5, names that version and lists components. The toolchain lock comes from the `kcode init` of the smoke tests.
+
+The candidate job exports `tag_object`, `phar_sha256`, `notes_sha256` and `sbom_sha256` as job outputs (CI-08). The publishing job requires `kcode.phar`, `kcode.phar.sha256`, `kcode.phar.sigstore.json`, `kcode.cdx.json` and `release-notes.md` as regular files that are not symbolic links, compares the checksum manifest byte for byte with the expected line, compares the three digests and verifies the attestation of the PHAR with `gh attestation verify`. It then checks both workflow conclusions again, and it compares the revision with the current `main` at its start and once more immediately before `gh release create` (CI-09). Twice, before checking for an existing release and immediately before `gh release create`, it requires the tag to name the same tag object, on the revision, with a verified signature; `gh release create --verify-tag` publishes from that tag and creates none (CI-11).
 
 ### 4.7 Names
 
@@ -89,6 +96,10 @@ The jobs `Quality Pipeline` and `PHAR Build Smoke Test` of `CI`, and `Dependency
 - The digest of the release notes applies before the publishing job appends its fixed installation instructions.
 - The checksum manifest stays compatible with `sha256sum -c`.
 - The workflows change no branch rule, no ruleset and no token setting of the repository.
+- GitHub verifies the signature of a tag against the keys of the GitHub account of its tagger. The
+  workflow does not restrict which account signs: a ruleset that limits who may create `v*` tags is a
+  setting of the repository.
+- No Composer lock is committed, so the SBOM describes the resolution of the release run.
 
 ## 6. Acceptance
 
@@ -101,6 +112,8 @@ grep -n -E 'permissions|persist-credentials|timeout-minutes|cancel-in-progress|p
 
 The workflow runs of the revisions that introduced these requirements are listed in the record under References. The `PHAR Build Smoke Test`, `Release Candidate Attestation` and `Release Candidate Admission` jobs of `CI` assemble, attest and admit a candidate for every push to `main` without publishing it.
 
+The tag check of the candidate job was run, extracted from the workflow, against the tags of the repository on 2026-12-11. It admits the signed tags v1.6.0 and v1.7.0. It refuses v1.5.0, a lightweight tag, and v1.7.0 when another commit is expected. It waits when the tag does not exist (CI-11).
+
 Three parts of the acceptance have no check in the repository:
 
 - The handoff from the candidate job to the publishing job of `Release` runs only when a release is published.
@@ -110,6 +123,7 @@ Three parts of the acceptance have no check in the repository:
 ## 7. References
 
 - [ADR-019](../adr/ADR-019-ci-security-hardening.md): the decision behind the hardening and what it does not provide.
+- [ADR-029](../adr/ADR-029-release-from-a-signed-tag.md): a release is published from a signed tag that GitHub verifies, with its SBOM.
 - [Continuous integration](../CI.md): a pinned workflow for projects that use Devkit, and the workflows of this repository.
 - [Supply-chain assurance](../security/SUPPLY-CHAIN.md): what a release carries, the attestation of the PHAR and how to verify a download.
 - [Foundation scope record](../security/P0-CLOSURE.md): the workflow runs of the revisions that introduced these requirements.

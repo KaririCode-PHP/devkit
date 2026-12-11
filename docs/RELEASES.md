@@ -2,7 +2,7 @@
 
 [Handbook](README.md) · [Building](BUILDING.md) · [Changelog](../CHANGELOG.md)
 
-The latest release is 1.7.0 (2026-12-11). It adds `kcode perf:audit`, which reports the loops whose cost grows with the square of their array under rules that a measurement proves, and `kcode perf:cachegrind`, which compares the instruction counts of the project's benchmarks with a committed baseline; the devkit itself meets the gate of the specification it checks. `kcode spec:check` and `kcode docs:examples:run` exist since 1.6.0. The JSON output of the commands, the Agent Skill and the MCP server exist since 1.5.0; the unified assurance run, the security commands and the documentation commands exist since 1.4.0; shared quality checks, evidence analysis and the experimental measured mutation profiles since 1.3.0. The changelog lists what each release holds. Existing version tags are immutable.
+The latest release is 1.7.0 (2026-12-11). It adds `kcode perf:audit`, which reports the loops whose cost grows with the square of their array under rules that a measurement proves, and `kcode perf:cachegrind`, which compares the instruction counts of the project's benchmarks with a committed baseline; the devkit itself meets the gate of the specification it checks. `kcode spec:check` and `kcode docs:examples:run` exist since 1.6.0. The JSON output of the commands, the Agent Skill and the MCP server exist since 1.5.0; the unified assurance run, the security commands and the documentation commands exist since 1.4.0; shared quality checks, evidence analysis and the experimental measured mutation profiles since 1.3.0. The changelog lists what each release holds. A version tag never moves to another commit. v1.6.0 and v1.7.0 were created as lightweight tags; on 2026-12-11 each was replaced by a tag signed on the same commit, and their releases did not change.
 
 ## Consumer verification
 
@@ -21,23 +21,50 @@ gh attestation verify kcode.phar --repo KaririCode-PHP/devkit \
 
 Add `--bundle kcode.phar.sigstore.json` to verify the downloaded bundle without a GitHub account. The attestation says which workflow run built these bytes from which commit; no SLSA level is claimed. See [supply chain](security/SUPPLY-CHAIN.md#release-artifacts).
 
+Every release from 1.6.0 on is a signed tag, and from 1.8.0 on the release workflow publishes only from a tag that GitHub verifies ([ADR-029](adr/ADR-029-release-from-a-signed-tag.md)). GitHub reports the verification of the tag object:
+
+```bash
+object="$(gh api repos/KaririCode-PHP/devkit/git/ref/tags/vX.Y.Z --jq .object.sha)"
+gh api "repos/KaririCode-PHP/devkit/git/tags/$object" --jq '.object.sha, .verification.verified, .verification.reason'
+```
+
+The output must be the commit of the release, `true` and `valid`. From 1.8.0 on a release also carries `kcode.cdx.json`, the CycloneDX 1.5 SBOM of its Composer locks, which `kcode security:dependencies --sbom=kcode.cdx.json` can review.
+
 ```mermaid
 flowchart TD
     A["Reviewed source and changelog"] --> B["Align version and target tag"]
     B --> C["CI and PHAR smoke"]
     C --> D{"Approved?"}
     D -->|No| A
-    D -->|Yes| E["Merge to main (a manual tag is optional)"]
-    E --> F["Release workflow builds asset"]
+    D -->|Yes| E["Merge to main"]
+    E --> T["Sign and push the tag vX.Y.Z"]
+    T --> F["Release workflow builds the assets"]
     F --> G["Verify version, digest and consumer smoke"]
     G --> H["Pin release in consumers"]
 ```
 
-The [release workflow](../.github/workflows/release.yml) accepts a `v*` tag push or completion of CI/Code Quality on main. It publishes a new version only when both workflows have succeeded for the exact current main SHA, the source version matches the target tag and a nonempty versioned changelog section exists. It builds and smoke-tests a candidate in a job with a read-only token, attests that PHAR in a job that runs no project code, and then publishes the PHAR, its checksum and the attestation bundle from a separate write-permission job. Before it publishes, that job compares the PHAR and the release notes with the digests the candidate job produced, verifies the attestation with `gh attestation verify` and rechecks both workflows and the head of main. The attestation steps run only when a release is published. Existing tags must identify the same commit and are never moved. A version that already has a release is not republished. Manual tagging remains possible after approval; the tag must be `v` followed by the source version and point to the current main commit (replace placeholders):
+The [release workflow](../.github/workflows/release.yml) accepts a `v*` tag push or completion of CI/Code Quality on main. It publishes a new version only when all of these hold:
+
+- both workflows have succeeded for the exact current main SHA;
+- the source version matches the tag;
+- the tag `vX.Y.Z` is annotated, points to that SHA and carries a signature that GitHub verifies;
+- a nonempty versioned changelog section exists.
+
+Without the tag it publishes nothing and names the tag to push. A lightweight tag, a tag on another commit or a signature that GitHub does not verify fails the run.
+
+It builds and smoke-tests a candidate in a job with a read-only token, and writes the SBOM of the candidate from its locks. It attests that PHAR in a job that runs no project code, and then publishes the PHAR, its checksum, the attestation bundle and the SBOM from a separate write-permission job. Before it publishes, that job:
+
+- compares the PHAR, the release notes and the SBOM with the digests the candidate job produced;
+- verifies the attestation with `gh attestation verify`;
+- rechecks both workflows, the head of main and the signed tag.
+
+The attestation steps run only when a release is published. The workflow never creates a tag, and a version that already has a release is not republished. Once the version change is on main, a maintainer signs the tag on that commit and pushes it (replace placeholders):
 
 ```bash
-git tag -a vX.Y.Z -m "KaririCode Devkit vX.Y.Z" REVIEWED_COMMIT
+git tag -s vX.Y.Z -m "KaririCode Devkit vX.Y.Z" REVIEWED_COMMIT
 git push origin refs/tags/vX.Y.Z
 ```
 
-Verify the actual downloaded artifact before updating consumers. Do not move existing tags; publish a corrective version. See [shared-tool migration](quality/shared-quality-migration.md).
+A tag pushed before the gates of its commit finish is published when they pass.
+
+Verify the actual downloaded artifact before updating consumers. Do not move a tag to another commit; publish a corrective version. See [shared-tool migration](quality/shared-quality-migration.md).

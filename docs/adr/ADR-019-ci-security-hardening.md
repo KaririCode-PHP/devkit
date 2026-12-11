@@ -1,6 +1,6 @@
 # ADR-019: CI and release security hardening
 
-**Status:** Accepted
+**Status:** Accepted — amended by [ADR-029](ADR-029-release-from-a-signed-tag.md): a release is published only from a signed tag that GitHub verifies, and carries its SBOM
 **Date:** 2026-12-08
 
 ## Context
