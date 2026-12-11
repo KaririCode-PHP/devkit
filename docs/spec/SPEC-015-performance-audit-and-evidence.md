@@ -13,9 +13,9 @@ baseline (`kcode perf:cachegrind`), and how each rule of the audit is proved by 
 
 The rules, the exponents that prove them and the defaults of the gate are those of §13.3 and §13.4 of the
 KaririCode Specification. kcode reads them from `rules.performance` of the manifest it bundles
-([ADR-028](../adr/ADR-028-performance-rules-from-the-specification.md)). Below, a name in code font such
-as `quadraticAtLeast` is a field of that entry, and the number beside it is its value in Specification
-4.6.0.
+([ADR-028](../adr/ADR-028-performance-rules-from-the-specification.md)). Below, the fields of that entry
+are named in code font, such as `proof.modes` or `quadraticAtLeast`, and the value beside each is the one
+of Specification 4.6.0.
 
 ## 2. Scope
 
