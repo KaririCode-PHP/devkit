@@ -40,6 +40,17 @@ final class ProcessExecutorTest extends TestCase
     }
 
     #[Test]
+    public function executePassesEachArgumentLiterallyWithoutAShell(): void
+    {
+        $argument = "; echo injected \$(id) `id` | cat > /dev/null && \$HOME * ' \"";
+
+        $result = $this->executor->execute('php-inline', ['php', '-r', 'echo $argv[1];', $argument]);
+
+        $this->assertSame(0, $result->exitCode);
+        $this->assertSame($argument, $result->stdout);
+    }
+
+    #[Test]
     public function executeReturnsTrueSuccessOnExitCode0(): void
     {
         $result = $this->executor->execute('test-tool', ['php', '-r', 'echo "ok";']);
