@@ -234,7 +234,7 @@ with `--json`, one JSON document ([ADR-025](adr/ADR-025-documentation-examples-r
 | `docs:examples` | Index the PHP examples and their parse status without running them. |
 | `docs:coverage [--min=0..100]` | Measure PHPDoc presence on direct API candidates. |
 | `docs:examples:verify [--require-complete]` | Check the tokenizer syntax of the examples without running them. |
-| `docs:examples:run [--timeout=1..300] [--json]` | Run the PHP examples of the README, of `docs/` (decision records excepted) and of the docblocks of `src/`, each in a fresh process after the autoloader and `tests/Documentation/prelude.php`, with assertions on; exit 0 passed, 1 failed, 2 incomplete (unreleased). |
+| `docs:examples:run [--timeout=1..300] [--json]` (unreleased) | Run the PHP examples of the README, of `docs/` (decision records excepted) and of the docblocks of `src/`, each in a fresh process after the autoloader and `tests/Documentation/prelude.php`, with assertions on; exit 0 passed, 1 failed, 2 incomplete (unreleased). |
 | `docs:references` | Check bounded Markdown anchors. |
 | `docs:quality [--min=0..100] [--require-complete] [--provenance]` | Aggregate the documentation gates. |
 | `docs:architecture [--forbid=SourceNamespace:TargetNamespace]` | Index declaration dependencies, coupling and cycles, with namespace metrics; `--forbid` rejects a dependency from one namespace prefix to another. |
