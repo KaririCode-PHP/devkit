@@ -2,7 +2,7 @@
 
 [Handbook](README.md) · [README standard](README-STANDARD.md) · [CLI](CLI.md)
 
-The `docs:*` commands exist since 1.4.0.
+The `docs:*` commands exist since 1.4.0, and `docs:examples:run` since 1.6.0.
 Devkit owns the reusable verification mechanisms; a portal owns rendering,
 aggregation, release resolution and localization. Each component repository
 remains the canonical source of its technical content.
@@ -514,7 +514,7 @@ identity tokens are provisional; no official logo has been verified.
 
 ## Limits
 
-The commands do not execute examples, check API or contract consistency,
+The commands do not execute examples (except `docs:examples:run`), check API or contract consistency,
 validate every Markdown link and anchor, verify a release beyond its local
 tag, correlate evidence, measure translation coverage or publish to a portal.
 A passing structural gate is not a release certification.

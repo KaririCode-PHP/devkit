@@ -670,7 +670,7 @@ final class AssureCommand extends AbstractCommand
             Profiles: fast runs style and static-analysis. standard adds tests and dependencies, and
             security-scan as an optional control. devkit.php may add, change or remove controls per profile
             under 'assurance'; kcode assure --plan shows the result. Other controls a project can add:
-            mutation, complexity, architecture, documentation, secrets.
+            mutation, complexity, performance, architecture, documentation, secrets.
 
             A required control that is unavailable makes the result incomplete. An optional control may be
             unavailable; when it runs, its result counts like any other. No profile starts a scan of an

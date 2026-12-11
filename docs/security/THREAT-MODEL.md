@@ -2,14 +2,17 @@
 
 [Handbook](../README.md) · [Security architecture](SECURITY-ARCHITECTURE.md) · [Security policy](../../SECURITY.md)
 
-Status: initial model, not reviewed independently — 2026-12-08
+Status: initial model, not reviewed independently — 2026-12-08. The AI agent
+and the boundary MCP client → CLI were added on 2026-12-11 for `kcode mcp`,
+which 1.5.0 introduced.
 
 The model is informed by STRIDE and was drawn at commit
 `58558ac2cb517f145892a4e4c85388c4554c2089`. Its assets are the source,
 credentials, policy, dependency graphs, the toolchain, evidence and the PHAR
 releases. Its actors are the developer, the CI runner, the maintainer, an
-external provider and an untrusted contributor. The threats are hypotheses
-drawn from the trust boundaries, not confirmed exploits.
+external provider, an AI agent connected through `kcode mcp` and an untrusted
+contributor. The threats are hypotheses drawn from the trust boundaries, not
+confirmed exploits.
 
 | Boundary | Threat | Mitigation and evidence |
 |---|---|---|
@@ -21,6 +24,7 @@ drawn from the trust boundaries, not confirmed exploits.
 | Scanner → network | Disclosure, stale or unavailable advisories | An unavailable advisory source makes the scan incomplete, never passed; network access itself is not restricted |
 | Scanner → report | Malicious output, leaked secret, forged diagnostic | Bounded parsing, secret findings without their value, escaped paths and schema verification |
 | Policy → gate | Silent skips, suppressions, false approval | Explicit execution states, fail closed for required controls, and no suppression mechanism |
+| MCP client → CLI | An AI agent changes the project, runs an arbitrary program or passes an argument a command does not take | A fixed catalog with no command that changes source files or runs an arbitrary program, an unknown tool or argument refused, and the server refused in untrusted mode; catalog and launcher tests. A tool of the catalog still runs the project's code, as `kcode test` does |
 | CI → release | Mutable Actions, overbroad token, artifact replacement | Pinned actions, least privilege, the exact revision and verification of the artifact attestation |
 | Portal → consumer | Disclosure of proprietary evidence | Explicit publication admission, minimal projection and no automatic upload |
 

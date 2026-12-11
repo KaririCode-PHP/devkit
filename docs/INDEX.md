@@ -35,15 +35,15 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-024](adr/ADR-024-specification-manifest.md) | kcode reads the KaririCode Specification from its manifest | Accepted, amended |
 | [ADR-025](adr/ADR-025-documentation-examples-run.md) | kcode runs the PHP examples of the documentation | Accepted |
 | [ADR-026](adr/ADR-026-devkit-meets-the-specification-gate.md) | The devkit meets the gate of the specification it checks | Accepted |
-| [ADR-027](adr/ADR-027-performance-engineering-architecture.md) | A performance rule needs a measurement that proves it | Accepted (unreleased) |
+| [ADR-027](adr/ADR-027-performance-engineering-architecture.md) | A performance rule needs a measurement that proves it | Accepted |
 
 ## Specifications
 
 | Spec | Title | Status |
 |---|---|---|
-| [SPEC-001](spec/SPEC-001-project-detection.md) | Project Detection and Configuration Merging | Normative, version 1.6.0 |
-| [SPEC-002](spec/SPEC-002-cli-interface.md) | CLI Command Interface and Execution Pipeline | Normative, version 1.6.0 |
-| [SPEC-003](spec/SPEC-003-tool-runner.md) | Tool Runner Abstraction and Process Execution | Normative, version 1.6.0 |
+| [SPEC-001](spec/SPEC-001-project-detection.md) | Project Detection and Configuration Merging | Normative, version 1.7.0 |
+| [SPEC-002](spec/SPEC-002-cli-interface.md) | CLI Command Interface and Execution Pipeline | Normative, version 1.7.0 |
+| [SPEC-003](spec/SPEC-003-tool-runner.md) | Tool Runner Abstraction and Process Execution | Normative, version 1.7.0 |
 | [SPEC-004](spec/SPEC-004-documentation-inventory.md) | Documentation source inventory | Normative |
 | [SPEC-005](spec/SPEC-005-security-foundation.md) | Security foundation | Normative |
 | [SPEC-006](spec/SPEC-006-bounded-provider-execution.md) | Bounded provider execution | Normative |
@@ -55,7 +55,7 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [SPEC-012](spec/SPEC-012-ci-security-hardening.md) | CI and release security hardening | Normative |
 | [SPEC-013](spec/SPEC-013-security-regression-and-disclosure.md) | Security regression and vulnerability disclosure | Draft 0.2 |
 | [SPEC-014](spec/SPEC-014-security-orchestration.md) | Security foundation orchestration | Normative |
-| [SPEC-015](spec/SPEC-015-performance-audit-and-evidence.md) | Performance audit, instruction gate and rule proofs | Normative (unreleased) |
+| [SPEC-015](spec/SPEC-015-performance-audit-and-evidence.md) | Performance audit, instruction gate and rule proofs | Normative |
 
 The JSON Schemas of the exported documents are in [schema](schema/).
 
@@ -91,7 +91,7 @@ The JSON Schemas of the exported documents are in [schema](schema/).
 |---|---|
 | [composer.json](../composer.json) | Package definition and Composer scripts |
 | [Makefile](../Makefile) | Build and quality targets; `make help` lists them |
-| [ci.yml](../.github/workflows/ci.yml) | Quality pipeline, PHAR build smoke test, release candidate attestation and admission |
-| [code-quality.yml](../.github/workflows/code-quality.yml) | Dependency validation, security audit, PHPStan and code style through `kcode` |
+| [ci.yml](../.github/workflows/ci.yml) | Quality pipeline, performance rule proof, PHAR build smoke test, release candidate attestation and admission |
+| [code-quality.yml](../.github/workflows/code-quality.yml) | Dependency validation and security audit of the project lock |
 | [release.yml](../.github/workflows/release.yml) | Publishes the version in `src/Core/Devkit.php` once CI and Code Quality pass on `main`, if that version has no release yet |
 | [CHANGELOG.md](../CHANGELOG.md) | Release history and the unreleased changes |

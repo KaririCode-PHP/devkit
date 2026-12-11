@@ -81,7 +81,7 @@ The candidate job exports `phar_sha256` and `notes_sha256` as job outputs (CI-08
 
 ### 4.7 Names
 
-The jobs `Quality Pipeline` and `PHAR Build Smoke Test` of `CI`, and `Dependency Validation`, `Security Audit`, `PHPStan Static Analysis`, `Code Style Check` and `Quality Summary` of `Code Quality`, keep the names they had in 1.3.1 (CI-10).
+The jobs `Quality Pipeline` and `PHAR Build Smoke Test` of `CI`, and `Dependency Validation`, `Security Audit` and `Quality Summary` of `Code Quality`, keep the names they had in 1.3.1 (CI-10).
 
 ## 5. Limits
 

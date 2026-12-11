@@ -90,12 +90,12 @@ Composer name and changes a default by its short name (`phpunit`, `phpstan`,
 | `docker.ports` | `list<string>` | `[]` | Replace |
 | `docker.services` | `array<string, string\|array>` | `[]` | Replace |
 | `docker.service` | `array<string, mixed>` | `[]` | Maps merge, lists append, scalars replace |
-| `performance.disabled_rules` | `list<string>` | `[]` | Replace; `KC-PERF` rules `kcode perf:audit` leaves out (unreleased) |
-| `performance.audit_baseline` | `?string` | `null` | Replace; a JSON object of accepted findings and their reasons (unreleased) |
-| `performance.benchmarks` | `array<string, array>` | `[]` | Replace; by name, `script` inside the project and optional `arguments`, `warmup` and `reference` (unreleased) |
-| `performance.modes` | `list<string>` | `opcache`, `jit` | Replace; `plain`, `opcache`, `jit` (unreleased) |
-| `performance.tolerance` | `float` | `0.01` | Replace; above 0, at most 0.5 (unreleased) |
-| `performance.instruction_baseline` | `string` | `performance-baseline.json` | Replace (unreleased) |
+| `performance.disabled_rules` | `list<string>` | `[]` | Replace; `KC-PERF` rules `kcode perf:audit` leaves out |
+| `performance.audit_baseline` | `?string` | `null` | Replace; a JSON object of accepted findings and their reasons |
+| `performance.benchmarks` | `array<string, array>` | `[]` | Replace; by name, `script` inside the project and optional `arguments`, `warmup` and `reference` |
+| `performance.modes` | `list<string>` | `opcache`, `jit` | Replace; `plain`, `opcache`, `jit` |
+| `performance.tolerance` | `float` | `0.01` | Replace; above 0, at most 0.5 |
+| `performance.instruction_baseline` | `string` | `performance-baseline.json` | Replace |
 | `assurance.profile` | `string` | `standard` | Replace; the profile `kcode assure` runs without `--profile` |
 | `assurance.profiles` | `array<string, array<string, bool\|array>>` | `[]` | Per profile and control: `true` adds, `false` removes, an array sets `required` and `arguments` |
 
@@ -190,7 +190,7 @@ return [
 | `'<control>' => ['required' => false]` | Makes the control optional: it is shown, and it may be unavailable without changing the result. `true` makes an optional control of the profile required. |
 | `'<control>' => ['arguments' => [...]]` | Appends up to 32 arguments to the command of the control. Each one is a string of 1 to 1024 characters without control characters. |
 
-The controls are the ten of the [CLI reference](CLI.md#unified-assurance-run). The example
+The controls are the eleven of the [CLI reference](CLI.md#unified-assurance-run). The example
 gives the `standard` profile `style`, `static-analysis`, `tests` limited to one suite, `secrets` and a
 required `security-scan`, with `mutation` as an optional control and without the dependency audit.
 `kcode assure --plan` prints the effective plan: every control with its command, whether it is
@@ -199,6 +199,6 @@ required, whether the profile or the project set it, and the controls the projec
 The settings are checked on every run and every `--plan`, for both profiles. An unknown entry, a wrong
 type or an unknown control is refused with exit 2 and a message that names the entry by its position
 and repeats no project text. The thresholds of a control stay where the control reads them today:
-`phpstan_level`, `psalm_level`, the tool configuration files, the complexity baseline and the owner
-policy of the security scan. `mutation` needs Infection in `tools`. No entry selects `security:image`
+`phpstan_level`, `psalm_level`, the tool configuration files, the complexity baseline, the `performance`
+settings and the owner policy of the security scan. `mutation` needs Infection in `tools`. No entry selects `security:image`
 or `security:dast`.

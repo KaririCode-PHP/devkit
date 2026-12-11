@@ -97,7 +97,7 @@ php tests/security-orchestrator.php
 
 `SecurityPolicyEngineTest` holds the fixtures of PE-02 to PE-07, the unknown field and the invalid threshold of PE-01, and the reference isolation of PE-08. Three acceptance items have no fixture: a policy with an invalid `schema_version` (PE-01), a finding whose `provider_sha256` differs from its report (PE-05), and a report with invalid metadata (PE-08).
 
-The draft of this specification recorded one local validation on PHP 8.4.24: syntax checks on the four production files and 65 explicit standalone checks against the configuration and finding implementations. Those standalone checks are not in the repository. PHPUnit, static analysis, the style check and the PHAR build run in the CI and Code Quality workflows. No check in the repository validates a policy document against the JSON Schema.
+The draft of this specification recorded one local validation on PHP 8.4.24: syntax checks on the four production files and 65 explicit standalone checks against the configuration and finding implementations. Those standalone checks are not in the repository. PHPUnit, static analysis, the style check and the PHAR build run in the CI workflow. No check in the repository validates a policy document against the JSON Schema.
 
 ## 9. References
 

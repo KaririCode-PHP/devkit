@@ -105,8 +105,8 @@ readiness: see [Evidence](EVIDENCE.md) and [Mutation testing](MUTATION.md).
 
 | Command | Behavior and options |
 |---|---|
-| `perf:audit [<path>...] [--baseline=<file>] [--sarif=<file>] [--json]` | (unreleased) Report the loops whose cost grows with the square of their array: `in_array()` or `array_search()` on an array the loop appends to (`KC-PERF-001`), an array rebuilt by `array_merge()` on each iteration (`KC-PERF-002`), and a queue drained by `array_shift()` (`KC-PERF-003`). Each rule is proved by a measurement that CI repeats. A baseline entry is stale only for a file the run scanned. Exit 0 passed, 1 a finding the baseline does not accept or a stale baseline entry, 2 the audit could not run, a path lies outside the project, or a file does not parse. |
-| `perf:cachegrind [--mode=<modes>] [--json]`, `perf:cachegrind --update-baseline` | (unreleased) Count with Valgrind the instructions of one steady pass of each benchmark `devkit.php` declares, without OPcache, with OPcache or with the tracing JIT, and compare them with the committed baseline. `--update-baseline`, alone, rewrites the baseline for every configured mode. Each run proves it ran in its mode. Exit 0 passed, 1 a lane above the baseline by more than the tolerance, 2 undecided or not measured. |
+| `perf:audit [<path>...] [--baseline=<file>] [--sarif=<file>] [--json]` | Report the loops whose cost grows with the square of their array: `in_array()` or `array_search()` on an array the loop appends to (`KC-PERF-001`), an array rebuilt by `array_merge()` on each iteration (`KC-PERF-002`), and a queue drained by `array_shift()` (`KC-PERF-003`). Each rule is proved by a measurement that CI repeats. A baseline entry is stale only for a file the run scanned. Exit 0 passed, 1 a finding the baseline does not accept or a stale baseline entry, 2 the audit could not run, a path lies outside the project, or a file does not parse. |
+| `perf:cachegrind [--mode=<modes>] [--json]`, `perf:cachegrind --update-baseline` | Count with Valgrind the instructions of one steady pass of each benchmark `devkit.php` declares, without OPcache, with OPcache or with the tracing JIT, and compare them with the committed baseline. `--update-baseline`, alone, rewrites the baseline for every configured mode. Each run proves it ran in its mode. Exit 0 passed, 1 a lane above the baseline by more than the tolerance, 2 undecided or not measured. |
 
 [SPEC-015](spec/SPEC-015-performance-audit-and-evidence.md) defines the rules, the steady pass, the modes,
 the baselines and the evidence; [ADR-027](adr/ADR-027-performance-engineering-architecture.md) says why a
@@ -196,6 +196,11 @@ against (`repository`, `revision`, `version`, `status`, `arfa`), the `status` an
 result, and `checks`: for each, its `check`, `status` (`passed`, `warning`, `failed` or `incomplete`)
 and `message`. It prepares no toolchain, so a project it cannot read still gives a document, with an
 incomplete result.
+
+`perf:audit --json` and `perf:cachegrind --json` (since 1.7.0) print the performance evidence that
+[SPEC-015](spec/SPEC-015-performance-audit-and-evidence.md) defines, and `docs:examples:run --json`
+(since 1.6.0) prints each example with its file, line, status and output. `kcode --help --json` says which commands accept
+`--json`.
 
 ```bash
 kcode quality --json > quality.json

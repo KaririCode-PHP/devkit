@@ -42,7 +42,7 @@ The script validates no real scanner, no isolation of a hostile process, no publ
 
 `SECURITY.md` states which versions receive fixes, asks reporters not to open a public issue, and names private vulnerability reporting and a confidential fallback. `docs/security/VULNERABILITY-RESPONSE.md` describes the handling of a report from receipt to review.
 
-VD-03 cannot be met by the repository. Private vulnerability reporting is enabled for the repository since 2026-12-09, and the maintainer handles the reports; both documents state that no confidential fallback channel is confirmed.
+VD-03 cannot be met by the repository. Private vulnerability reporting is enabled for the repository since 2026-12-09, and the maintainer handles the reports; `docs/security/VULNERABILITY-RESPONSE.md` states that no confidential fallback channel is confirmed, and `SECURITY.md` asks a reporter who cannot use the form to request a confidential route from a maintainer.
 
 ## 6. Acceptance
 

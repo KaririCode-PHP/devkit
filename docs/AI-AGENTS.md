@@ -72,7 +72,7 @@ from the project, or set the working directory in the client configuration.
 | `dependency_audit` | `kcode security` |
 | `secret_scan` | `kcode secret:scan` |
 | `complexity` | `kcode complexity` |
-| `perf_audit` | `kcode perf:audit --json` (unreleased) |
+| `perf_audit` | `kcode perf:audit --json` |
 | `docs_lint`, `docs_verify`, `docs_references`, `docs_architecture` | `kcode docs:lint`, `docs:verify`, `docs:references`, `docs:architecture` |
 | `docs_examples` | `kcode docs:examples:run --json` |
 | `commands` | `kcode --help --json` |

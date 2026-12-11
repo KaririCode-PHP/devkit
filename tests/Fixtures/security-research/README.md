@@ -2,7 +2,7 @@
 
 Labeled PHP probes of the P4 semantic research, recorded in the
 [research protocol](../../../docs/research/PHP-SECURITY-RESEARCH.md#p4--semantic-security-research).
-They are research material: no DevKit command reads them, and no CI gate depends on them. They are not
+They are research material: no Devkit command reads them, and no CI gate depends on them. They are not
 a benchmark, and what is measured on them says nothing about other code.
 
 Each probe is one public method that sends `$_GET['q']` to `echo`, or keeps it away from `echo`,

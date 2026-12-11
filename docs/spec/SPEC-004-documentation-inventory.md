@@ -186,10 +186,10 @@ to the one before it; 1.4.0 is the first release with any of them.
   either ratio is undefined; compute before rounding.
 - Federation schema 1.1 includes `componentGraph` nodes, distinct incoming and
   outgoing component counts, reference edges and SCCs.
-- `docs:traceability:coverage [`--strict`]` counts explicit implementation/test
+- `docs:traceability:coverage [--strict]` counts explicit implementation/test
   links to specifications and interfaces. Strict requires both links per
   target and nonempty scope; this is not proof of semantic compliance.
-- `docs:evidence:verify [`--strict`]` checks `docs/evidence-manifest.json` pinned
+- `docs:evidence:verify [--strict]` checks `docs/evidence-manifest.json` pinned
   SHA-256 digests against inventoried evidence files. Strict requires a
   manifest and at least one checked artifact. No evidence execution.
 
@@ -205,7 +205,7 @@ to the one before it; 1.4.0 is the first release with any of them.
   explicit API or candidate declarations. Evidence files are not document routes.
 - Source path/hash/line and known README locales are metadata only.
   Consumer rendering, source retrieval, localization and deployment are excluded.
-- `docs:portal:content [`--preview`] FILE` hydrates one admitted export against
+- `docs:portal:content [--preview] FILE` hydrates one admitted export against
   the current checkout. Inventory equality is checked before/after;
   Markdown content is hash-checked. Output schema 1.0 contains catalog,
   pages, passed and issues; no pages on failure. Direct public non-internal

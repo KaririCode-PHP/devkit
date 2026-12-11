@@ -1,6 +1,6 @@
 # Security engineering literature and standards
 
-Status: initial research synthesis (2026-12-08), written before the security roadmap of KaririCode Devkit was implemented; not a systematic review or a compliance claim. Baseline: 58558ac2cb517f145892a4e4c85388c4554c2089. What was implemented afterwards is in the [roadmap status](../security/SECURITY-ROADMAP.md#status); none of it is in a release.
+Status: initial research synthesis (2026-12-08), written before the security roadmap of KaririCode Devkit was implemented; not a systematic review or a compliance claim. Baseline: 58558ac2cb517f145892a4e4c85388c4554c2089. What was implemented afterwards is in the [roadmap status](../security/SECURITY-ROADMAP.md#status); its commands were released in 1.4.0.
 
 ## Research question
 
