@@ -8,6 +8,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Security
+
+- The generated Psalm and PHPUnit configurations write a directory or a suite name as encoded XML text, the generated PHP-CS-Fixer and Rector configurations as a PHP string literal, and the generated PHPStan configuration as a quoted NEON string unless it is a plain path. Before, a name taken from `composer.json` or from the file system was written as it was, so a name holding a quote, `<`, `&` or a line break could change the structure of the file or end it as invalid.
+- The fingerprints of the generated configurations and of the installed toolchain in `.kcode/state.json`, and the tag of the generated image, are taken with SHA-256 instead of SHA-1. A project upgraded to this version regenerates its configurations, reinstalls its toolchain from its lock and builds its image once.
+
+### Changed
+
+- `devkit.php` is read through typed readers, which check what a setting holds as well as its type: a list of directories that holds anything but strings, a map of rules keyed by anything but names, or `source_dirs` and `test_dirs` of another type stop the command with a configuration error that names the setting and the expected type. Before, only the type of a setting that has a default was compared, and such a value reached the generated configurations. An entry of the PSR-4 map of `composer.json` that is neither a string nor a list of strings is left out.
+- Devkit meets the gate of KaririCode Specification 4.5.0 that `kcode spec:check` checks: `composer.json` declares ARFA 1.3 at level 1, ASVS level 1 and specification 4.5.0 under `extra.kariricode`; PHPStan at `level: max`, Psalm at `errorLevel="1"`, PHP-CS-Fixer with `@PER-CS3x0` and PHPUnit with every `failOn…` attribute are committed at the root, without a baseline or a suppression, and `devkit.php` sets `root_configs`. The source is formatted with PER Coding Style 3.0. See [ADR-026](docs/adr/ADR-026-devkit-meets-the-specification-gate.md).
+- `SECURITY.md` holds the threat model, the remediation time frames, the map of every OWASP ASVS 5.0 level 1 requirement to the test that verifies it or the reason it does not apply, and the supply chain, as §24.5 asks.
+- CI runs `kcode spec:check`, the PHPUnit group `fail-closed` (the tests that inject a fault into a security path and expect a denial), and checks that the PHAR holds no `.git` or `.github` path. The release candidate is scanned by `tests/security-self-scan.php` with the six providers of `kcode security:scan` required and a policy that blocks from severity `low`, where it was scanned by the two dependency audits under a policy that blocked from `high`.
+
 ---
 
 ## [1.6.0] — 2026-12-11

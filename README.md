@@ -371,7 +371,9 @@ the gates a pull request passes.
 ## Security
 
 Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes, and
-keep sensitive details out of public issues.
+keep sensitive details out of public issues. SECURITY.md also holds the threat
+model, the map of every OWASP ASVS 5.0 level 1 requirement to the test that
+verifies it, and the supply chain (unreleased).
 
 `kcode` loads the project's Composer autoloader and `devkit.php`, and its tools
 execute the project's code: run it only on a project and a host you trust. The

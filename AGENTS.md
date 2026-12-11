@@ -29,6 +29,8 @@ php bin/kcode complexity src
 php bin/kcode secret:scan
 php bin/kcode docs:lint
 php bin/kcode docs:examples:run
+php bin/kcode spec:check
+php bin/kcode test --group=fail-closed
 php bin/kcode test --fail-on-risky --fail-on-warning
 php tests/security-regression.php
 php tests/security-orchestrator.php
@@ -36,14 +38,21 @@ php tests/security-composer.php
 php -d phar.readonly=0 bin/build-phar.php && php build/kcode.phar --version
 ```
 
-The bundled scripts, the PHAR builder and the launcher are outside `src/`; CI checks them with the
-generated configurations.
+`kcode analyse`, `kcode test` and `kcode cs:fix` run the configurations committed at the root
+(`devkit.php` sets `root_configs`), which cover the bundled scripts, the PHAR builder and the launcher with
+`src/`. Psalm and Rector check those three with the generated configurations, Psalm at `errorLevel` 3
+([ADR-026](docs/adr/ADR-026-devkit-meets-the-specification-gate.md)).
 
 ```bash
-php bin/kcode run phpstan analyse --configuration=.kcode/phpstan.neon --no-progress resources/quality bin/build-phar.php bin/kcode
 php bin/kcode run psalm --config=.kcode/psalm.xml --no-progress resources/quality bin/build-phar.php bin/kcode
-php bin/kcode run php-cs-fixer fix --config=.kcode/php-cs-fixer.php --dry-run --diff resources/quality bin/build-phar.php bin/kcode
 php bin/kcode run rector process --config=.kcode/rector.php --dry-run resources/quality bin/build-phar.php bin/kcode
+```
+
+The security gate scans the committed tree with the six providers of `kcode security:scan`; it needs a
+clean checkout and the pinned Gitleaks and Semgrep that CI installs:
+
+```bash
+php tests/security-self-scan.php --composer=<file> --psalm=vendor/vimeo/psalm/psalm --gitleaks=<file> --semgrep=<file>
 ```
 
 CI runs the tests with `--coverage` and pcov; without pcov or Xdebug, the test of `coverage:evidence` is
@@ -63,12 +72,16 @@ change that makes it.
 
 - Add no runtime dependency: the `require` of `composer.json` holds PHP only
   ([ADR-002](docs/adr/ADR-002-zero-dependencies.md)).
-- Keep PHPStan level 9 and Psalm level 3 clean without a baseline or a suppression, and do not lower a
-  gate to make a change pass. The suppressions that exist mark code that does on purpose what Psalm
-  forbids, with the reason beside each: `ForbiddenCode` on the `shell_exec` binary lookups, and
+- Keep PHPStan `level: max` and Psalm `errorLevel="1"` clean without a baseline or a suppression, and do
+  not lower a gate to make a change pass ([ADR-026](docs/adr/ADR-026-devkit-meets-the-specification-gate.md)).
+  Type a decoded value where it is read, with `Decoded` or a typed reader of `DevkitConfig`, instead of a
+  cast or an annotation. The one suppression marks code that does on purpose what Psalm forbids:
   `InternalMethod` on `testsPerLine()` in `resources/quality/coverage-evidence.php`, which reads data
   that php-code-coverage marks internal and that no public API of it gives
   ([ADR-021](docs/adr/ADR-021-devkit-gates-itself.md)). Do not add another to make a change pass.
+- Keep `kcode spec:check` passing, and map a security requirement you claim in `SECURITY.md` to the test
+  that verifies it. A test that injects a fault into a security path and expects a denial belongs to the
+  PHPUnit group `fail-closed`.
 - Give every behavior change its tests and update the documentation it affects in the same change.
 - Write code, comments, documentation and commit messages in English; commits follow Conventional
   Commits.

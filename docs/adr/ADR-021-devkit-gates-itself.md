@@ -1,6 +1,6 @@
 # ADR-021: The devkit runs its own gates on itself
 
-**Status:** Accepted — amended by [ADR-022](ADR-022-coverage-of-launcher-processes.md): the coverage counts the launcher processes the tests start
+**Status:** Accepted — amended by [ADR-022](ADR-022-coverage-of-launcher-processes.md): the coverage counts the launcher processes the tests start; amended by [ADR-026](ADR-026-devkit-meets-the-specification-gate.md): the configurations committed at the root replace the generated ones for `src/`, the scripts and the launcher, except Psalm for the scripts and the launcher
 **Date:** 2026-12-10
 
 ## Context
