@@ -10,6 +10,7 @@ use KaririCode\Devkit\Security\LoopbackTarget;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -19,6 +20,7 @@ final class ActiveScanAuthorizationTest extends TestCase
 {
     private const string ONE = '{"authorized_targets":["http://127.0.0.1:8080"],"schema_version":"1.0"}';
 
+    #[Group('fail-closed')]
     #[Test]
     public function allowsTheTargetsItListsAndNoOther(): void
     {
@@ -41,6 +43,7 @@ final class ActiveScanAuthorizationTest extends TestCase
         ActiveScanAuthorization::fromJson($this->document([...$targets, 'http://127.0.0.1:8017']));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     #[DataProvider('otherDocuments')]
     public function refusesADocumentThatIsNotTheCanonicalFormOfItsSchema(string $document, string $message): void
@@ -86,6 +89,7 @@ final class ActiveScanAuthorizationTest extends TestCase
         yield 'final line break' => [self::ONE . "\n", $canonical];
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function isAdmittedOnlyUnderTheDigestOfItsBytes(): void
     {
@@ -101,6 +105,7 @@ final class ActiveScanAuthorizationTest extends TestCase
         }
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function isNotAdmittedOverTheSizeOfAnOwnerDocument(): void
     {

@@ -17,6 +17,7 @@ use KaririCode\Devkit\Security\TrivyImageAdapter;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -227,6 +228,7 @@ final class TrivyImageAdapterTest extends TestCase
     }
 
     /** @param array<string, mixed> $report */
+    #[Group('fail-closed')]
     #[Test]
     #[DataProvider('inadmissibleReports')]
     public function refusesAReportItCannotTrust(array $report, int $exitCode, string $message): void

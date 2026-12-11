@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DirectoryTree;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -46,6 +47,7 @@ final class DirectoryTreeTest extends TestCase
         $this->assertDirectoryDoesNotExist($this->root . '/tree');
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function removesALinkWithoutFollowingIt(): void
     {

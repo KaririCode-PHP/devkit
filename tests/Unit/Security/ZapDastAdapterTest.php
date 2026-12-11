@@ -16,6 +16,7 @@ use KaririCode\Devkit\Security\ZapRuntime;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -326,6 +327,7 @@ final class ZapDastAdapterTest extends TestCase
     }
 
     /** @param array<string, mixed>|list<mixed> $report */
+    #[Group('fail-closed')]
     #[Test]
     #[DataProvider('inadmissibleReports')]
     public function refusesAReportItCannotTrust(array $report, string $message): void

@@ -9,6 +9,7 @@ use KaririCode\Devkit\Security\FindingSet;
 use KaririCode\Devkit\Security\SecurityFinding;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -74,6 +75,7 @@ final class SecurityFindingTest extends TestCase
         $this->assertNull(SecurityFinding::fromArray($this->fixture())->toArray()['cvss_tenths']);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function rejectsInvalidIdentityClassificationAndRawOutputFields(): void
     {

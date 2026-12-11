@@ -10,6 +10,7 @@ use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ExecutionBudget;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -36,6 +37,7 @@ final class BoundedExecutorTest extends TestCase
         $this->assertSame('b', $result->stderr);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function childEnvironmentIsExplicitAndNotInherited(): void
     {
@@ -52,6 +54,7 @@ final class BoundedExecutorTest extends TestCase
         }
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function timeoutDiscardsPartialOutputEvenWithClosedPipes(): void
     {
@@ -64,6 +67,7 @@ final class BoundedExecutorTest extends TestCase
         }
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function outputBudgetIsCombinedAndExactLimitIsAllowed(): void
     {
@@ -87,6 +91,7 @@ final class BoundedExecutorTest extends TestCase
         $this->assertSame(str_repeat('b', 2000), $result->stderr);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function missingExecutableDoesNotProduceACompletedResult(): void
     {
@@ -95,6 +100,7 @@ final class BoundedExecutorTest extends TestCase
         $this->assertNull($result->exitCode);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function invalidBudgetIsRejectedBeforeSpawn(): void
     {
@@ -122,6 +128,7 @@ final class BoundedExecutorTest extends TestCase
         $this->assertSame([$budget, $budget, $budget, $budget, $paths, $paths, $paths], $refusals);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function aProcessEndedByASignalIsNotACompletedRun(): void
     {

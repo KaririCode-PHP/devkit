@@ -8,6 +8,7 @@ use KaririCode\Devkit\Security\SourceScope;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -46,6 +47,7 @@ final class SourceScopeTest extends TestCase
         $this->assertSame(['src/Domain/Alpha.php'], new SourceScope($this->root, ['src/Domain'])->files());
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function leavesSymbolicLinksOutOfTheScope(): void
     {
@@ -58,6 +60,7 @@ final class SourceScopeTest extends TestCase
     }
 
     /** @param list<string> $directories */
+    #[Group('fail-closed')]
     #[Test]
     #[DataProvider('unusableDirectories')]
     public function refusesDirectoriesItCannotEstablish(array $directories, string $reason): void
@@ -90,6 +93,7 @@ final class SourceScopeTest extends TestCase
         yield 'no PHP file' => [['empty'], 'No PHP file was found in the declared source directories.'];
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function refusesADirectoryItCannotRead(): void
     {
@@ -101,6 +105,7 @@ final class SourceScopeTest extends TestCase
         $this->assertSame('A declared source directory cannot be read.', new SourceScope($this->root, ['src'])->refusal());
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function refusesMoreFilesThanItsBudget(): void
     {

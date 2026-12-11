@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -30,6 +31,7 @@ final class SecurityConfigurationTest extends TestCase
         $this->assertSame('/not-installed/provider', $config->providers['a']['path']);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function rejectsUnknownFieldsDuplicateKeysAndMalformedDocuments(): void
     {
@@ -46,6 +48,7 @@ final class SecurityConfigurationTest extends TestCase
         }
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function rejectsUnknownAndDuplicateRequiredProviders(): void
     {
@@ -56,6 +59,7 @@ final class SecurityConfigurationTest extends TestCase
         $this->assertRejected($this->manifest([$provider, $provider]));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function rejectsInvalidProviderValuesAndBudgets(): void
     {

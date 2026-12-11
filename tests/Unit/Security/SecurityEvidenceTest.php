@@ -15,6 +15,7 @@ use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityFinding;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -105,6 +106,7 @@ final class SecurityEvidenceTest extends TestCase
         $this->assertFalse($this->verify($this->create([$a, $a]))['passed']);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function rejectsTamperingAndNoncanonicalBytesEvenWithNewDigest(): void
     {
@@ -120,6 +122,7 @@ final class SecurityEvidenceTest extends TestCase
         }
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function expectedContextPreventsReuseUnderDifferentRevisionPolicyOrRun(): void
     {
@@ -137,6 +140,7 @@ final class SecurityEvidenceTest extends TestCase
         }
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function rejectsOversizedEvidenceAndFindingCounts(): void
     {
@@ -172,6 +176,7 @@ final class SecurityEvidenceTest extends TestCase
         $this->assertSame([], SecurityEvidence::reports($this->create([])));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function doesNotReadReportsFromADocumentItCannotTrust(): void
     {

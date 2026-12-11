@@ -12,6 +12,7 @@ use KaririCode\Devkit\Security\GitleaksAdapter;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -121,6 +122,7 @@ final class GitleaksAdapterTest extends TestCase
     }
 
     /** @param list<mixed>|array<string, mixed>|string $report */
+    #[Group('fail-closed')]
     #[Test]
     #[DataProvider('inadmissibleResults')]
     public function rejectsAResultItCannotTrust(ExecutionOutcome $outcome, ?int $exitCode, array|string $report, string $stderr, string $message, string $class = InvalidArgumentException::class): void

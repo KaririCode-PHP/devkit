@@ -17,6 +17,7 @@ use KaririCode\Devkit\Security\SecurityFinding;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -122,6 +123,7 @@ final class ReleaseAdmissionTest extends TestCase
             TEXT, ReleaseAdmission::evaluate(self::ARTIFACT, self::EXPECTED, new ReleaseRecords(self::DIGEST . "  kcode.phar\n", $this->provenance(), $sbom, $evidence))->summary());
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function rejectsAnArtifactThatIsNotTheOneTheChecksumWasWrittenFor(): void
     {
@@ -169,6 +171,7 @@ final class ReleaseAdmissionTest extends TestCase
         yield 'BSD style' => ['SHA256 (kcode.phar) = ' . self::DIGEST . "\n", 'incomplete checksum-not-admitted'];
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function isIncompleteForAnArtifactThatCannotBeReadAndSaysSoOnce(): void
     {
@@ -183,6 +186,7 @@ final class ReleaseAdmissionTest extends TestCase
         $this->assertStringContainsString("\nResult: incomplete. At least one control could not be evaluated. That is not an admission.\n\nWhat to do:\n  artifact-integrity: The artifact could not be read.", $summary);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function isIncompleteWithoutAnAttestation(): void
     {
@@ -230,6 +234,7 @@ final class ReleaseAdmissionTest extends TestCase
         yield 'unsupported-output' => ['incomplete', 'unsupported-output', 'incomplete', 'The GitHub CLI reported the verification in a form this DevKit release does not read.'];
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function rejectsFindingsThatBlockUnderThePolicy(): void
     {
@@ -261,6 +266,7 @@ final class ReleaseAdmissionTest extends TestCase
     }
 
     /** @param array{bytes: string|null, sha256: string, configuration: SecurityConfiguration|null, policy: SecurityPolicy|null} $evidence */
+    #[Group('fail-closed')]
     #[Test]
     #[DataProvider('unusableEvidence')]
     public function isIncompleteWithoutVerifiedEvidenceOfACompleteScanOfTheRevision(array $evidence, string $reason, string $advice, bool $verified = false): void
@@ -348,6 +354,7 @@ final class ReleaseAdmissionTest extends TestCase
         $this->assertSame(['findings' => 1, 'blocking' => 1], array_diff_key((array) $admission->evidence, ['sha256' => true]));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     #[DataProvider('unusableInventories')]
     public function isIncompleteWithoutACompleteInventoryOfTheSameLocks(?string $sbom, string $inventory, string $licenses, string $advice): void
@@ -426,6 +433,7 @@ final class ReleaseAdmissionTest extends TestCase
         $this->assertStringContainsString("\n  toolchain           1            0             0          1             0  complete\n", $admission->summary());
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function isIncompleteRatherThanRejectedWhenAControlFailedAndAnotherCouldNotBeEvaluated(): void
     {
