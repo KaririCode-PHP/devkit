@@ -34,7 +34,7 @@ $read = static function (string $file): array {
     return is_array($data) ? $data : throw new RuntimeException($file . ' is not a JSON object.');
 };
 
-$text = static fn (mixed $value): string => is_scalar($value) ? (string) $value : '';
+$text = static fn(mixed $value): string => is_scalar($value) ? (string) $value : '';
 
 $spdx = [];
 foreach (preg_split('/\s+/', trim(spdxLicenseIds())) ?: [] as $id) {
@@ -55,9 +55,9 @@ $licenses = static function (mixed $declared) use ($spdx, $text): array {
     return $entries;
 };
 
-$purl = static fn (string $name, string $version): string => sprintf('pkg:composer/%s@%s', strtolower($name), str_replace('%3A', ':', rawurlencode($version)));
+$purl = static fn(string $name, string $version): string => sprintf('pkg:composer/%s@%s', strtolower($name), str_replace('%3A', ':', rawurlencode($version)));
 
-$property = static fn (string $name, string $value): array => ['name' => $name, 'value' => $value];
+$property = static fn(string $name, string $value): array => ['name' => $name, 'value' => $value];
 
 // The vendor and the package of a name in the vendor/package form the callers have checked.
 $split = static function (string $name): array {
@@ -148,7 +148,7 @@ $resolve = static function (array $sections, array $manifest, array $references,
     $packages = [];
     foreach ($sections as $scope => $section) {
         $references += $inventory((array) $section, $scope);
-        $packages = [...$packages, ...array_map(static fn (mixed $package): array => (array) $package, (array) $section)];
+        $packages = [...$packages, ...array_map(static fn(mixed $package): array => (array) $package, (array) $section)];
     }
     $providers = [];
     $offer = static function (array $package, ?string $provider) use (&$providers): void {
@@ -159,7 +159,7 @@ $resolve = static function (array $sections, array $manifest, array $references,
         }
     };
     // Every locked package has a reference: $inventory gave one to each package of the sections.
-    $reference = static fn (array $package): string => $text($references[strtolower($text($package['name']))]);
+    $reference = static fn(array $package): string => $text($references[strtolower($text($package['name']))]);
     foreach ($packages as $package) {
         $offer($package, $reference($package));
     }
@@ -194,7 +194,7 @@ foreach ($components as $reference => $entry) {
     foreach ($found as $scope) {
         ++$count[$scope];
     }
-    $labels = array_map(static fn (string $scope): array => $property('kariricode:devkit:scope', $scope), $found);
+    $labels = array_map(static fn(string $scope): array => $property('kariricode:devkit:scope', $scope), $found);
     if (isset($scopes[$reference]['runtime'])) {
         $entry['scope'] = 'required';
     } elseif (isset($scopes[$reference]['development'])) {
@@ -270,7 +270,7 @@ fwrite(STDOUT, sprintf(
     $count['development'],
     $count['toolchain'],
     $edgeCount,
-    array_sum(array_map(static fn (array $names): int => count(array_unique($names)), $unresolved)),
+    array_sum(array_map(static fn(array $names): int => count(array_unique($names)), $unresolved)),
     $toolchain === 'inventoried' ? '' : ', toolchain ' . str_replace('-', ' ', $toolchain),
 ));
 

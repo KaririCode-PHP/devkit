@@ -122,6 +122,6 @@ final readonly class ConfigurationScope
 
     private function selects(string $path): bool
     {
-        return array_any(self::SELECTED, fn (string $pattern): bool => 1 === preg_match($pattern, $path));
+        return array_any(self::SELECTED, fn(string $pattern): bool => 1 === preg_match($pattern, $path));
     }
 }

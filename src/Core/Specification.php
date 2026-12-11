@@ -51,8 +51,7 @@ final readonly class Specification
         public array $phpunitFlags,
         public array $exitStatus,
         public string $manifest,
-    ) {
-    }
+    ) {}
 
     /** The specification bundled with this build of kcode. */
     public static function bundled(): self
@@ -183,7 +182,7 @@ final readonly class Specification
      */
     private static function integers(?array $values, string $field): array
     {
-        $integers = array_filter(self::need($values, $field), static fn (mixed $value): bool => \is_int($value));
+        $integers = array_filter(self::need($values, $field), static fn(mixed $value): bool => \is_int($value));
 
         return self::need(\count($integers) === \count($values ?? []) && [] !== $integers ? array_values($integers) : null, $field);
     }
@@ -211,7 +210,7 @@ final readonly class Specification
     {
         $named = self::need(Decoded::map($flags), 'rules.qualityGate.phpunit');
 
-        return array_keys(array_filter($named, static fn (mixed $value): bool => self::flag($value, 'rules.qualityGate.phpunit')));
+        return array_keys(array_filter($named, static fn(mixed $value): bool => self::flag($value, 'rules.qualityGate.phpunit')));
     }
 
     /** @return array{passed: int, failed: int, incomplete: int} */

@@ -225,7 +225,7 @@ final class DocumentationKnowledgeIntegrity
             return [];
         }
         $symbols = [];
-        foreach (array_map(fn (mixed $row): ?array => $this->symbol($row, $sources), $rows) as $symbol) {
+        foreach (array_map(fn(mixed $row): ?array => $this->symbol($row, $sources), $rows) as $symbol) {
             if (null === $symbol) {
                 $issues[] = 'Invalid declaration source identity.';
 
@@ -442,7 +442,7 @@ final class DocumentationKnowledgeIntegrity
             return false;
         }
 
-        return array_all(explode('/', $path), fn ($segment): bool => ! \in_array($segment, ['', '.', '..'], true));
+        return array_all(explode('/', $path), fn($segment): bool => ! \in_array($segment, ['', '.', '..'], true));
     }
 
     /** @param array<array-key, mixed> $value */

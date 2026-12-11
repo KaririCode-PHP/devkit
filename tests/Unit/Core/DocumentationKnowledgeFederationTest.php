@@ -40,7 +40,7 @@ final class DocumentationKnowledgeFederationTest extends DocumentationProjectTes
                 ['App\\Service', 'Lib\\Contract', 'cross-component', 'example/lib'],
             ],
             array_map(
-                static fn (array $dependency): array => [$dependency['reference']['from'], $dependency['reference']['to'], $dependency['status'], $dependency['target']['package'] ?? null],
+                static fn(array $dependency): array => [$dependency['reference']['from'], $dependency['reference']['to'], $dependency['status'], $dependency['target']['package'] ?? null],
                 $this->rows($report, 'dependencies'),
             ),
         );

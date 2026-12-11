@@ -44,7 +44,7 @@ final class DocumentationEvidenceIntegrityTest extends DocumentationProjectTestC
     #[DataProvider('manifests')]
     public function checksEachPinnedArtifactInOrder(array $artifacts, bool $required, int $checked, array $issues): void
     {
-        $artifacts = array_map(fn (mixed $artifact): mixed => \is_array($artifact) && 'pinned' === ($artifact['sha256'] ?? null) && \is_string($artifact['path'] ?? null) ? ['path' => $artifact['path'], 'sha256' => hash_file('sha256', $this->root . '/' . $artifact['path'])] : $artifact, $artifacts);
+        $artifacts = array_map(fn(mixed $artifact): mixed => \is_array($artifact) && 'pinned' === ($artifact['sha256'] ?? null) && \is_string($artifact['path'] ?? null) ? ['path' => $artifact['path'], 'sha256' => hash_file('sha256', $this->root . '/' . $artifact['path'])] : $artifact, $artifacts);
         $this->write(self::MANIFEST, json_encode(['schemaVersion' => '1.0', 'artifacts' => $artifacts], JSON_THROW_ON_ERROR));
 
         $this->assertSame(

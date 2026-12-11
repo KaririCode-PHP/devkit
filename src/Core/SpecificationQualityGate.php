@@ -29,9 +29,7 @@ use const TOKEN_PARSE;
  */
 final readonly class SpecificationQualityGate
 {
-    public function __construct(private Specification $specification)
-    {
-    }
+    public function __construct(private Specification $specification) {}
 
     /** @return list<Result> */
     public function check(ProjectContext $context): array
@@ -108,7 +106,7 @@ final readonly class SpecificationQualityGate
             return ['incomplete', $name . ' has no phpunit element'];
         }
         $flags = $this->specification->phpunitFlags;
-        $missing = array_values(array_filter($flags, static fn (string $flag): bool => ! \in_array(self::attribute($element, $flag), ['true', '1'], true)));
+        $missing = array_values(array_filter($flags, static fn(string $flag): bool => ! \in_array(self::attribute($element, $flag), ['true', '1'], true)));
 
         return [] === $missing
             ? ['passed', \sprintf('%s sets %s to true', $name, implode(', ', $flags))]
@@ -172,9 +170,9 @@ final readonly class SpecificationQualityGate
      */
     private function strings(string $php): array
     {
-        $literals = array_filter(PhpToken::tokenize($php, TOKEN_PARSE), static fn (PhpToken $token): bool => $token->is(T_CONSTANT_ENCAPSED_STRING));
+        $literals = array_filter(PhpToken::tokenize($php, TOKEN_PARSE), static fn(PhpToken $token): bool => $token->is(T_CONSTANT_ENCAPSED_STRING));
 
-        return array_values(array_map(static fn (PhpToken $token): string => substr($token->text, 1, -1), $literals));
+        return array_values(array_map(static fn(PhpToken $token): string => substr($token->text, 1, -1), $literals));
     }
 
     /**

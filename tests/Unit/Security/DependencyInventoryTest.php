@@ -63,7 +63,7 @@ final class DependencyInventoryTest extends TestCase
     #[Test]
     public function namesAProjectWithoutAPackageNameAfterItsDirectory(): void
     {
-        $named = static fn (mixed $name): string => DependencyInventory::fromCycloneDx(self::sbom([], ['group' => null, 'name' => $name]))->name;
+        $named = static fn(mixed $name): string => DependencyInventory::fromCycloneDx(self::sbom([], ['group' => null, 'name' => $name]))->name;
 
         $this->assertSame('my project (copy)', $named('my project (copy)'));
         $this->assertSame('(unnamed project)', $named("pro\u{1b}[31mject"));
@@ -140,11 +140,11 @@ final class DependencyInventoryTest extends TestCase
     public static function unsupportedDocuments(): iterable
     {
         $valid = self::component('vendor', 'library', '1.0.0', ['runtime'], []);
-        $with = static fn (array $change): array => array_replace($valid, $change);
-        $labelled = static fn (array $properties): array => $with(['properties' => $properties]);
-        $document = static fn (array $change): string => json_encode(array_replace(self::document([$valid]), $change), JSON_THROW_ON_ERROR);
-        $untold = static fn (array $change): string => json_encode(array_replace(self::document([$valid], [], null), $change), JSON_THROW_ON_ERROR);
-        $stated = static fn (mixed $properties): string => $document(['metadata' => ['component' => ['group' => 'acme', 'name' => 'shop', 'version' => '1.0.0'], 'properties' => $properties]]);
+        $with = static fn(array $change): array => array_replace($valid, $change);
+        $labelled = static fn(array $properties): array => $with(['properties' => $properties]);
+        $document = static fn(array $change): string => json_encode(array_replace(self::document([$valid]), $change), JSON_THROW_ON_ERROR);
+        $untold = static fn(array $change): string => json_encode(array_replace(self::document([$valid], [], null), $change), JSON_THROW_ON_ERROR);
+        $stated = static fn(mixed $properties): string => $document(['metadata' => ['component' => ['group' => 'acme', 'name' => 'shop', 'version' => '1.0.0'], 'properties' => $properties]]);
         $scope = ['name' => 'kariricode:devkit:scope', 'value' => 'runtime'];
         $format = 'Not a CycloneDX 1.5 SBOM of kcode sbom.';
         $toolchain = 'The SBOM does not state whether the toolchain was inventoried.';
@@ -165,7 +165,7 @@ final class DependencyInventoryTest extends TestCase
         yield 'components that are not a list' => [$document(['components' => ['a' => $valid]]), $format];
         yield 'components that are not a list, without a toolchain state' => [$untold(['components' => ['a' => $valid]]), $format];
         yield 'no components' => [$document(['components' => null]), $format];
-        yield 'too many components' => [self::sbom(array_map(static fn (int $index): array => self::component('vendor', 'p' . $index, '1.0.0', ['runtime'], []), range(1, 20_001))), $format];
+        yield 'too many components' => [self::sbom(array_map(static fn(int $index): array => self::component('vendor', 'p' . $index, '1.0.0', ['runtime'], []), range(1, 20_001))), $format];
         yield 'toolchain state missing' => [self::sbom([$valid], [], null), $toolchain];
         yield 'toolchain state unknown' => [self::sbom([$valid], [], 'partly'), $toolchain];
         yield 'toolchain state given twice' => [$stated([
@@ -251,7 +251,7 @@ final class DependencyInventoryTest extends TestCase
      */
     private static function document(array $components, array $project = [], ?string $toolchain = 'inventoried'): array
     {
-        $component = array_filter(array_replace(['group' => 'acme', 'name' => 'shop', 'version' => '1.0.0'], $project), static fn (mixed $value): bool => null !== $value);
+        $component = array_filter(array_replace(['group' => 'acme', 'name' => 'shop', 'version' => '1.0.0'], $project), static fn(mixed $value): bool => null !== $value);
 
         return [
             'bomFormat' => 'CycloneDX',

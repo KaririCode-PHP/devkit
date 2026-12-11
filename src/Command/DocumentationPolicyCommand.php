@@ -15,9 +15,7 @@ use Override;
 
 final class DocumentationPolicyCommand extends AbstractCommand
 {
-    public function __construct(private readonly bool $referencesOnly)
-    {
-    }
+    public function __construct(private readonly bool $referencesOnly) {}
 
     #[Override]
     public function name(): string

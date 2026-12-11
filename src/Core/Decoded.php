@@ -46,7 +46,7 @@ final class Decoded
      */
     public static function arrays(mixed $value): array
     {
-        return \is_array($value) ? array_values(array_filter($value, static fn (mixed $entry): bool => \is_array($entry))) : [];
+        return \is_array($value) ? array_values(array_filter($value, static fn(mixed $entry): bool => \is_array($entry))) : [];
     }
 
     /**
@@ -56,7 +56,7 @@ final class Decoded
      */
     public static function strings(mixed $value): array
     {
-        return \is_array($value) ? array_values(array_filter($value, static fn (mixed $entry): bool => \is_string($entry))) : [];
+        return \is_array($value) ? array_values(array_filter($value, static fn(mixed $entry): bool => \is_string($entry))) : [];
     }
 
     /**
@@ -69,7 +69,7 @@ final class Decoded
         if (! \is_array($value)) {
             return null;
         }
-        $keys = array_filter(array_keys($value), static fn (int|string $key): bool => \is_string($key));
+        $keys = array_filter(array_keys($value), static fn(int|string $key): bool => \is_string($key));
 
         return \count($keys) === \count($value) ? array_combine($keys, array_values($value)) : null;
     }
@@ -97,7 +97,7 @@ final class Decoded
     public static function stringMap(mixed $value): ?array
     {
         $map = self::map($value);
-        $strings = null === $map ? [] : array_filter($map, static fn (mixed $entry): bool => \is_string($entry));
+        $strings = null === $map ? [] : array_filter($map, static fn(mixed $entry): bool => \is_string($entry));
 
         return null !== $map && \count($strings) === \count($map) ? $strings : null;
     }

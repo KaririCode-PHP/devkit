@@ -10,7 +10,5 @@ namespace KaririCode\Devkit\Security;
  */
 final readonly class TrivyFiles
 {
-    public function __construct(public string $cache, public string $output)
-    {
-    }
+    public function __construct(public string $cache, public string $output) {}
 }

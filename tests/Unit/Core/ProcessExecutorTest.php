@@ -363,7 +363,7 @@ final class ProcessExecutorTest extends TestCase
             exit 0
             SH);
         chmod($script, 0o755);
-        register_shutdown_function(static fn (): bool => @unlink($script));
+        register_shutdown_function(static fn(): bool => @unlink($script));
 
         return $script;
     }

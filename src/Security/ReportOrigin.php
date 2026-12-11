@@ -15,6 +15,5 @@ final readonly class ReportOrigin
         public string $version,
         public string $sha256,
         public string $scope,
-    ) {
-    }
+    ) {}
 }

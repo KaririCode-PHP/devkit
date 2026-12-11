@@ -82,7 +82,7 @@ declare(strict_types=1);
         return ['exit' => $exit, 'stdout' => (string) file_get_contents($sandbox . '/stdout'), 'stderr' => (string) file_get_contents($sandbox . '/stderr'), 'seconds' => (hrtime(true) - $start) / 1e9];
     };
     /** @param list<string> $arguments */
-    $kcode = static fn (array $arguments, string $directory, bool $container = false): array => $run([PHP_BINARY, $launcher, $container ? '--docker' : '--no-docker', ...$arguments], $directory);
+    $kcode = static fn(array $arguments, string $directory, bool $container = false): array => $run([PHP_BINARY, $launcher, $container ? '--docker' : '--no-docker', ...$arguments], $directory);
     /** @param list<string> $arguments */
     $git = static function (array $arguments, string $directory) use ($run): string {
         $result = $run(['git', '-c', 'user.name=Consumer', '-c', 'user.email=consumer@example.invalid', '-c', 'commit.gpgsign=false', ...$arguments], $directory);
@@ -119,7 +119,7 @@ declare(strict_types=1);
     };
 
     /** @return array{string, string} The status and the note of a control in the output of a run */
-    $line = (static fn (string $output, string $control): array => 1 === preg_match(sprintf('/^  %s +([a-z]+) +[0-9.]+s(?:  (.+))?$/m', preg_quote($control, '/')), $output, $match) ? [$match[1], $match[2] ?? ''] : ['', '']);
+    $line = (static fn(string $output, string $control): array => 1 === preg_match(sprintf('/^  %s +([a-z]+) +[0-9.]+s(?:  (.+))?$/m', preg_quote($control, '/')), $output, $match) ? [$match[1], $match[2] ?? ''] : ['', '']);
 
     exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($composer) . ' --version --no-ansi 2>/dev/null', $lines);
     if (1 !== preg_match('/^Composer version (\d+\.\d+\.\d+)\b/m', implode("\n", $lines), $match)) {
@@ -135,7 +135,7 @@ declare(strict_types=1);
     $documents = static function (array $providers, string $threshold) use ($sandbox, $composer, $composerVersion): array {
         $entry = ['version' => $composerVersion, 'path' => $composer, 'sha256' => (string) hash_file('sha256', $composer), 'timeout_ms' => 240_000, 'output_bytes' => 8_388_608];
         $files = [
-            'config' => json_encode(['schema_version' => '1.0', 'required' => $providers, 'providers' => array_map(static fn (string $id): array => ['id' => $id] + $entry, $providers)], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
+            'config' => json_encode(['schema_version' => '1.0', 'required' => $providers, 'providers' => array_map(static fn(string $id): array => ['id' => $id] + $entry, $providers)], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
             'policy' => json_encode(['minimum_blocking_severity' => $threshold, 'schema_version' => '1.0'], JSON_THROW_ON_ERROR),
         ];
         $arguments = [];
@@ -150,8 +150,8 @@ declare(strict_types=1);
     };
 
     /** @return array<string, mixed> */
-    $summary = static fn (string $directory): array => (array) json_decode((string) file_get_contents($directory . '/assurance.json'), true, 32, JSON_THROW_ON_ERROR);
-    $digest = static fn (string $output): string => 1 === preg_match('/^Summary SHA-256: ([0-9a-f]{64})$/m', $output, $match) ? $match[1] : '';
+    $summary = static fn(string $directory): array => (array) json_decode((string) file_get_contents($directory . '/assurance.json'), true, 32, JSON_THROW_ON_ERROR);
+    $digest = static fn(string $output): string => 1 === preg_match('/^Summary SHA-256: ([0-9a-f]{64})$/m', $output, $match) ? $match[1] : '';
 
     /**
      * Medians of three ways to run the same controls: the commands one by one, one unified run, and one unified
@@ -176,10 +176,10 @@ declare(strict_types=1);
             return $result['seconds'];
         };
         $measure = [
-            'direct' => static fn (): float => array_sum(array_map($timed, array_values($commands))),
-            'unified' => static fn (): float => $timed(['assure', '--profile=' . $profile]),
-            'evidence' => static fn (): float => $timed(['assure', '--profile=' . $profile, '--evidence=' . $directory, ...$declared]),
-            'plan' => static fn (): float => $timed(['assure', '--profile=' . $profile, '--plan']),
+            'direct' => static fn(): float => array_sum(array_map($timed, array_values($commands))),
+            'unified' => static fn(): float => $timed(['assure', '--profile=' . $profile]),
+            'evidence' => static fn(): float => $timed(['assure', '--profile=' . $profile, '--evidence=' . $directory, ...$declared]),
+            'plan' => static fn(): float => $timed(['assure', '--profile=' . $profile, '--plan']),
         ];
         $seconds = ['direct' => [], 'unified' => [], 'evidence' => [], 'plan' => []];
         for ($iteration = 0; $iteration < $runs; ++$iteration) {
@@ -267,7 +267,7 @@ declare(strict_types=1);
         $fast = $kcode(['assure', '--profile=fast'], $project);
         $check(0 === $fast['exit'] && ['passed', ''] === $line($fast['stdout'], 'style') && ['passed', ''] === $line($fast['stdout'], 'static-analysis'), $name . ': the fast profile passes', $fast['stdout'] . $fast['stderr']);
         $standard = $kcode(['assure'], $project);
-        $statuses = array_map(static fn (string $control): string => $line($standard['stdout'], $control)[0], $controls);
+        $statuses = array_map(static fn(string $control): string => $line($standard['stdout'], $control)[0], $controls);
         $check(0 === $standard['exit'] && [...array_fill(0, count($controls) - 1, 'passed'), 'unavailable'] === $statuses, $name . ': the standard profile passes and shows the optional scan it could not run', $standard['stdout'] . $standard['stderr']);
 
         // What the unified run adds to the time of the same commands, and what its summary adds to that.
@@ -288,7 +288,7 @@ declare(strict_types=1);
             && 'host' === $record['tools']['execution'] && [] !== $record['tools']['packages'] && hash_file('sha256', $evidence . '/assurance.json') === $digest($export['stdout']),
             $name . ': the summary records the declared source, every result, the reports of the scan and the tools',
         );
-        $verify = static fn (array $source, array $owner, string $sha256): array => $kcode(['assure', '--verify=' . $evidence, '--sha256=' . $sha256, ...$source, ...$owner], $sandbox);
+        $verify = static fn(array $source, array $owner, string $sha256): array => $kcode(['assure', '--verify=' . $evidence, '--sha256=' . $sha256, ...$source, ...$owner], $sandbox);
         $verified = $verify($declared, $owner, $digest($export['stdout']));
         $check(0 === $verified['exit'] && str_contains($verified['stdout'], 'Verification: verified.'), $name . ': a consumer verifies the summary and its reports outside the project', $verified['stdout'] . $verified['stderr']);
         $check(2 === $verify($changed, $owner, $digest($export['stdout']))['exit'], $name . ': the summary does not verify for another state of the source');

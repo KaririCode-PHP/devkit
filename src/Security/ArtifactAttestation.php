@@ -19,6 +19,5 @@ final readonly class ArtifactAttestation
         public string $path,
         public string $sha256,
         public string $bundle,
-    ) {
-    }
+    ) {}
 }

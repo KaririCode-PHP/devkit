@@ -55,9 +55,9 @@ final class DependencyReviewTest extends TestCase
                 'vendor/uri 1.4.2' => ['composer-audit: PKSA-aaaa-bbbb-cccc'],
                 'vendor/uri 2.0.0' => ['composer-audit-toolchain: PKSA-dddd-eeee-ffff'],
             ],
-            array_column(array_map(static fn (array $package): array => [
+            array_column(array_map(static fn(array $package): array => [
                 $package['name'] . ' ' . $package['version'],
-                array_map(static fn (array $finding): string => $finding['provider'] . ': ' . $finding['rule'], $package['findings']),
+                array_map(static fn(array $finding): string => $finding['provider'] . ': ' . $finding['rule'], $package['findings']),
             ], $review->packages), 1, 0),
         );
         $this->assertSame(
@@ -221,7 +221,7 @@ final class DependencyReviewTest extends TestCase
     public function listsAHundredPackagesPerSectionAndCountsTheRest(): void
     {
         $components = array_map(
-            static fn (int $index): array => self::component('vendor/p' . str_pad((string) $index, 3, '0', STR_PAD_LEFT), '1.0.0', ['runtime'], []),
+            static fn(int $index): array => self::component('vendor/p' . str_pad((string) $index, 3, '0', STR_PAD_LEFT), '1.0.0', ['runtime'], []),
             range(1, 130),
         );
 
@@ -264,7 +264,7 @@ final class DependencyReviewTest extends TestCase
         $this->assertSame(0, $review->unmatched);
         $this->assertSame(
             [[], ['PKSA-dddd-eeee-ffff', 'PKSA-aaaa-bbbb-cccc']],
-            array_map(static fn (array $package): array => array_column($package['findings'], 'rule'), $review->packages),
+            array_map(static fn(array $package): array => array_column($package['findings'], 'rule'), $review->packages),
         );
         $this->assertSame(<<<TEXT
             Dependency and license review of acme/shop 1.0.0
@@ -323,7 +323,7 @@ final class DependencyReviewTest extends TestCase
     private static function evidence(array $findings, array $statuses = [], bool $dirty = false): string
     {
         $entries = array_map(
-            static fn (string $id): array => ['id' => $id, 'version' => '1.0.0', 'sha256' => str_repeat('a', 64), 'path' => '/opt/' . $id, 'timeout_ms' => 1000, 'output_bytes' => 1024],
+            static fn(string $id): array => ['id' => $id, 'version' => '1.0.0', 'sha256' => str_repeat('a', 64), 'path' => '/opt/' . $id, 'timeout_ms' => 1000, 'output_bytes' => 1024],
             array_keys($findings),
         );
         $configuration = SecurityConfiguration::fromJson(json_encode(['schema_version' => '1.0', 'required' => array_keys($findings), 'providers' => $entries], JSON_THROW_ON_ERROR));
@@ -362,7 +362,7 @@ final class DependencyReviewTest extends TestCase
             self::component('vendor/uri', '2.0.0', ['toolchain'], ['MIT']),
             self::component('vendor/tool', '3.0.0', ['toolchain'], ['MIT']),
         ];
-        $properties = array_map(static fn (string $requirement): array => ['name' => 'kariricode:devkit:unresolvedRequirement', 'value' => $requirement], $unresolved);
+        $properties = array_map(static fn(string $requirement): array => ['name' => 'kariricode:devkit:unresolvedRequirement', 'value' => $requirement], $unresolved);
 
         return DependencyInventory::fromCycloneDx(json_encode([
             'bomFormat' => 'CycloneDX',
@@ -385,7 +385,7 @@ final class DependencyReviewTest extends TestCase
     private static function component(string $name, string $version, array $scopes, array $licenses, array $named = [], array $unresolved = []): array
     {
         [$group, $short] = explode('/', $name, 2);
-        $properties = array_map(static fn (string $scope): array => ['name' => 'kariricode:devkit:scope', 'value' => $scope], $scopes);
+        $properties = array_map(static fn(string $scope): array => ['name' => 'kariricode:devkit:scope', 'value' => $scope], $scopes);
         foreach ($unresolved as $requirement) {
             $properties[] = ['name' => 'kariricode:devkit:unresolvedRequirement', 'value' => $requirement];
         }
@@ -393,8 +393,8 @@ final class DependencyReviewTest extends TestCase
         return [
             'group' => $group, 'name' => $short, 'version' => $version, 'properties' => $properties,
             'licenses' => [
-                ...array_map(static fn (string $id): array => ['license' => ['id' => $id]], $licenses),
-                ...array_map(static fn (string $text): array => ['license' => ['name' => $text]], $named),
+                ...array_map(static fn(string $id): array => ['license' => ['id' => $id]], $licenses),
+                ...array_map(static fn(string $text): array => ['license' => ['name' => $text]], $named),
             ],
         ];
     }

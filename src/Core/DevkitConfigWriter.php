@@ -57,7 +57,7 @@ final readonly class DevkitConfigWriter
 
             return array_all(
                 array_keys($packages),
-                static fn (string $package): bool => \array_key_exists($package, $tools),
+                static fn(string $package): bool => \array_key_exists($package, $tools),
             );
         }
 

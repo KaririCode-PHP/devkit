@@ -33,8 +33,7 @@ final class MigrateCommand extends AbstractCommand
     public function __construct(
         private readonly MigrationDetector $detector,
         private readonly MigrationService $service = new MigrationService(),
-    ) {
-    }
+    ) {}
 
     #[Override]
     public function name(): string

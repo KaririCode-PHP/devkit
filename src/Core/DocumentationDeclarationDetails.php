@@ -17,9 +17,7 @@ use RuntimeException;
 final readonly class DocumentationDeclarationDetails
 {
     /** @param list<PhpToken> $tokens */
-    public function __construct(private array $tokens, private string $bytes)
-    {
-    }
+    public function __construct(private array $tokens, private string $bytes) {}
 
     /** @return Metadata */
     public function metadata(int $index): array

@@ -15,8 +15,7 @@ final readonly class DocumentationQuality
     public function __construct(
         private DocumentationSymbols $symbols = new DocumentationSymbols(),
         private DocumentationExamples $examples = new DocumentationExamples(),
-    ) {
-    }
+    ) {}
 
     /** @return array{schemaVersion: string, candidates: int, documented: int, undocumented: int, percentage: ?float, minimum: ?int, missing: list<Missing>, issues: list<string>} */
     public function coverage(string $root, ?int $minimum = null): array

@@ -76,7 +76,7 @@ final class DocumentationParametersTest extends TestCase
     {
         $tokens = array_values(array_filter(
             PhpToken::tokenize($code, $parse ? TOKEN_PARSE : 0),
-            static fn (PhpToken $token): bool => ! $token->isIgnorable() || $token->is(T_DOC_COMMENT),
+            static fn(PhpToken $token): bool => ! $token->isIgnorable() || $token->is(T_DOC_COMMENT),
         ));
         $open = null;
         $depth = 0;

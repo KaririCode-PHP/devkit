@@ -20,9 +20,7 @@ use const JSON_UNESCAPED_UNICODE;
  */
 final readonly class SpecificationDeclarations
 {
-    public function __construct(private Specification $specification)
-    {
-    }
+    public function __construct(private Specification $specification) {}
 
     /**
      * @param array<array-key, mixed> $composer The decoded composer.json of the project
@@ -134,7 +132,7 @@ final readonly class SpecificationDeclarations
     {
         $levels = $this->specification->arfaLevels;
 
-        return implode(', ', array_map(static fn (int $level, string $name): string => \sprintf('%d (%s)', $level, $name), array_keys($levels), $levels));
+        return implode(', ', array_map(static fn(int $level, string $name): string => \sprintf('%d (%s)', $level, $name), array_keys($levels), $levels));
     }
 
     /**

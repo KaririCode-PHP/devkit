@@ -71,7 +71,7 @@ final class PhpUnitRunnerCoverageTest extends TestCase
         return new PhpUnitRunner(
             new ProcessExecutor($this->projectRoot),
             $this->context,
-            static fn (): bool => $driverAvailable,
+            static fn(): bool => $driverAvailable,
         );
     }
 

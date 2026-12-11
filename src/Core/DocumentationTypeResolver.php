@@ -27,8 +27,7 @@ final readonly class DocumentationTypeResolver
         private string $owner,
         private string $kind,
         private ?string $parent,
-    ) {
-    }
+    ) {}
 
     /**
      * @param list<Method> $methods
@@ -38,11 +37,11 @@ final readonly class DocumentationTypeResolver
     public function collect(array $methods, array $members): array
     {
         return [
-            'methods' => array_map(fn (array $method): array => [
+            'methods' => array_map(fn(array $method): array => [
                 'returnType' => $this->resolve($method['returnType']),
-                'parameters' => array_map(fn (array $parameter): ?array => $this->resolve($parameter['type']), $method['parameterDetails']),
+                'parameters' => array_map(fn(array $parameter): ?array => $this->resolve($parameter['type']), $method['parameterDetails']),
             ], $methods),
-            'members' => array_map(fn (array $member): ?array => $this->resolve($member['type']), $members),
+            'members' => array_map(fn(array $member): ?array => $this->resolve($member['type']), $members),
         ];
     }
 

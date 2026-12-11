@@ -11,9 +11,7 @@ use Override;
 
 final class DocumentationCommand extends AbstractCommand
 {
-    public function __construct(private readonly bool $verify)
-    {
-    }
+    public function __construct(private readonly bool $verify) {}
 
     #[Override]
     public function name(): string

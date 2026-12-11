@@ -30,8 +30,7 @@ final readonly class ReleaseProvenance
     public function __construct(
         private PinnedProviderExecutor $executor = new PinnedProviderExecutor(),
         private int $timeoutMs = 120_000,
-    ) {
-    }
+    ) {}
 
     /**
      * @param string $tool GitHub CLI executable, admitted by its SHA-256 before each of its two runs
@@ -195,9 +194,9 @@ final readonly class ReleaseProvenance
      */
     private function fields(array $certificate): array
     {
-        $named = array_filter($certificate, static fn (int|string $name): bool => \is_string($name), ARRAY_FILTER_USE_KEY);
+        $named = array_filter($certificate, static fn(int|string $name): bool => \is_string($name), ARRAY_FILTER_USE_KEY);
 
-        return Decoded::stringMap(array_filter($named, static fn (mixed $value): bool => \is_string($value))) ?? [];
+        return Decoded::stringMap(array_filter($named, static fn(mixed $value): bool => \is_string($value))) ?? [];
     }
 
     /**
@@ -206,7 +205,7 @@ final readonly class ReleaseProvenance
      */
     private function digests(array $subjects): array
     {
-        return Decoded::strings(array_map(fn (mixed $subject): mixed => $this->member($this->member($subject, 'digest'), 'sha256'), $subjects));
+        return Decoded::strings(array_map(fn(mixed $subject): mixed => $this->member($this->member($subject, 'digest'), 'sha256'), $subjects));
     }
 
     /** The member of an object of the output; null when it is missing, or the value is no object. */

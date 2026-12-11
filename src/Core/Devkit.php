@@ -291,8 +291,7 @@ final class Devkit
     public function prepareToolchain(?Closure $notify = null): int
     {
         $context = $this->context();
-        $notify ??= static function (string $message): void {
-        };
+        $notify ??= static function (string $message): void {};
 
         if (! $this->shouldProvision($context)) {
             if (! is_dir($context->devkitDir) && ! $this->executor()->isContainerized()) {
@@ -483,7 +482,7 @@ final class Devkit
     {
         return array_any(
             $this->generators,
-            static fn (ConfigGenerator $generator): bool => ! is_file($context->configPath($generator->outputPath())),
+            static fn(ConfigGenerator $generator): bool => ! is_file($context->configPath($generator->outputPath())),
         );
     }
 

@@ -79,9 +79,7 @@ final class AssureCommand extends AbstractCommand
     ];
 
     /** @param string $launcher The launcher this process was started from: the PHAR, or bin/kcode */
-    public function __construct(private readonly string $launcher)
-    {
-    }
+    public function __construct(private readonly string $launcher) {}
 
     #[Override]
     public function name(): string
@@ -161,7 +159,7 @@ final class AssureCommand extends AbstractCommand
      */
     private function assure(Devkit $devkit, AssurancePlan $plan, array $options, ?string $directory): int
     {
-        if (0 !== $devkit->prepareToolchain(fn (string $message) => $this->line($message))) {
+        if (0 !== $devkit->prepareToolchain(fn(string $message) => $this->line($message))) {
             $this->error('The toolchain could not be prepared; no control was run.');
 
             return 2;
@@ -204,7 +202,7 @@ final class AssureCommand extends AbstractCommand
      */
     private function conclusion(array $decision): string
     {
-        $count = static fn (string $prefix): int => \count(array_filter($decision['reasons'], static fn (string $reason): bool => str_starts_with($reason, $prefix)));
+        $count = static fn(string $prefix): int => \count(array_filter($decision['reasons'], static fn(string $reason): bool => str_starts_with($reason, $prefix)));
 
         return match ($decision['outcome']) {
             'passed' => 'Result: passed. Every selected control passed, or is optional and not available here.',
@@ -600,7 +598,7 @@ final class AssureCommand extends AbstractCommand
     {
         $packages = [];
         foreach (['packages', 'packages-dev'] as $section) {
-            $locked = array_filter(array_map(fn (array $package): ?array => $this->package($package, $required), Decoded::arrays($this->member($resolved, $section))));
+            $locked = array_filter(array_map(fn(array $package): ?array => $this->package($package, $required), Decoded::arrays($this->member($resolved, $section))));
             foreach ($locked as $package) {
                 $packages[$package['name']] = $package;
             }

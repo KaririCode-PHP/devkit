@@ -25,7 +25,7 @@ final class DocumentationKnowledgeFederation
         $admission = $this->admit($artifacts, $publication);
         $owners = $this->owners($admission['admitted']);
         $graph = $this->dependencies($this->references($admission['admitted']), $owners);
-        $components = array_map(static fn (array $export): array => $export['component'], $admission['admitted']);
+        $components = array_map(static fn(array $export): array => $export['component'], $admission['admitted']);
         ksort($components, SORT_STRING);
         $index = [];
         foreach ($owners as $matches) {

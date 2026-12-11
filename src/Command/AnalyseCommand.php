@@ -101,7 +101,7 @@ final class AnalyseCommand extends AbstractCommand
             }
         }
 
-        $exitCode = array_reduce($results, static fn (int $highest, ToolResult $result): int => max($highest, $result->exitCode), 0);
+        $exitCode = array_reduce($results, static fn(int $highest, ToolResult $result): int => max($highest, $result->exitCode), 0);
 
         return $this->printToolReport($this->name(), $exitCode, $results, $skipped);
     }

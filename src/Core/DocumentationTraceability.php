@@ -21,8 +21,7 @@ final readonly class DocumentationTraceability
     public function __construct(
         private DocumentationInventory $inventory = new DocumentationInventory(),
         private DocumentationSymbols $symbols = new DocumentationSymbols(),
-    ) {
-    }
+    ) {}
 
     /** @return array{schemaVersion: string, configured: bool, manifestSha256: ?string, sources: list<Endpoint>, contracts: list<Endpoint>, links: list<Link>, issues: list<string>} */
     public function build(string $root, bool $required = false): array
@@ -114,7 +113,7 @@ final readonly class DocumentationTraceability
         $links = [];
         $issues = [];
         $seen = [];
-        foreach (array_map(fn (mixed $record): array|string => $this->link($record, $files, $symbols), $this->records($root, $sha256)) as $index => $link) {
+        foreach (array_map(fn(mixed $record): array|string => $this->link($record, $files, $symbols), $this->records($root, $sha256)) as $index => $link) {
             if (\is_string($link)) {
                 $issues[] = 'Link ' . ($index + 1) . ': ' . $link;
 

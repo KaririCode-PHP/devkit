@@ -46,8 +46,7 @@ final readonly class DockerComposeGenerator implements ConfigGenerator
     public function __construct(
         private DockerfileGenerator $dockerfile = new DockerfileGenerator(),
         private YamlWriter $yaml = new YamlWriter(),
-    ) {
-    }
+    ) {}
 
     #[Override]
     public function toolName(): string
@@ -135,7 +134,7 @@ final readonly class DockerComposeGenerator implements ConfigGenerator
     {
         $keys = array_keys($overrides);
 
-        return array_replace($service, array_combine($keys, array_map(static fn (string $key): mixed => self::merged($service[$key] ?? null, $overrides[$key]), $keys)));
+        return array_replace($service, array_combine($keys, array_map(static fn(string $key): mixed => self::merged($service[$key] ?? null, $overrides[$key]), $keys)));
     }
 
     /** A list appended to a list, a map merged into a map, anything else replaced. */

@@ -281,7 +281,7 @@ final class ZapDastAdapterTest extends TestCase
             $this->alert('10111', '0', '4', '-1', [['POST', '/login', 'user']]),
         ])));
 
-        $records = array_map(static fn (SecurityFinding $finding): array => $finding->toArray(), $findings);
+        $records = array_map(static fn(SecurityFinding $finding): array => $finding->toArray(), $findings);
         $this->assertSame([
             ['GET:/', '10038-1', 'medium', 'high', 'CWE-693'],
             ['GET:/go@Header_User-Agent', '10104', 'info', 'medium', null],
@@ -297,7 +297,7 @@ final class ZapDastAdapterTest extends TestCase
                 [$record['provider'], $record['provider_version'], $record['provider_sha256'], $record['category'], $record['subject_kind'], $record['line'], $record['occurrence'], $record['cve'], $record['cvss_tenths'], $record['cvss_vector']],
             );
         }
-        $exported = implode('', array_map(static fn (SecurityFinding $finding): string => $finding->canonicalJson(), $findings));
+        $exported = implode('', array_map(static fn(SecurityFinding $finding): string => $finding->canonicalJson(), $findings));
         foreach (['canary', 'scrIpt', 'alert', 'owasp', '127.0.0.1', '%3C'] as $text) {
             $this->assertStringNotContainsString($text, $exported, $text);
         }
@@ -314,7 +314,7 @@ final class ZapDastAdapterTest extends TestCase
             $this->alert('90022', '1', '2', '550', [['GET', '/a%20b/<c>/ü', ''], ['DELETE', '/files/r$1', 'X-Forwarded-For: "x"'], ['GET', '/~user/@me/+tag', '_csrf']]),
         ])));
 
-        $subjects = array_map(static fn (SecurityFinding $finding): string => (string) $finding->toArray()['subject'], $findings);
+        $subjects = array_map(static fn(SecurityFinding $finding): string => (string) $finding->toArray()['subject'], $findings);
         sort($subjects, SORT_STRING);
         $this->assertSame(['DELETE:/files/r_1@X-Forwarded-For:__x_', 'GET:/a_20b/_c_/__', 'GET:/item@id', 'GET:/~user/@me/+tag@_csrf'], $subjects);
     }
@@ -347,7 +347,7 @@ final class ZapDastAdapterTest extends TestCase
     {
         $instance = ['uri' => self::ORIGIN . '/item?id=1', 'method' => 'GET', 'param' => 'id'];
         $alert = ['alertRef' => '40018', 'riskcode' => '3', 'confidence' => '2', 'cweid' => '89', 'instances' => [$instance]];
-        $report = static fn (array $alerts): array => ['@programName' => 'ZAP', '@version' => '2.17.1', 'site' => [['@name' => self::ORIGIN, 'alerts' => $alerts]]];
+        $report = static fn(array $alerts): array => ['@programName' => 'ZAP', '@version' => '2.17.1', 'site' => [['@name' => self::ORIGIN, 'alerts' => $alerts]]];
         $unsupported = 'Unsupported ZAP report, or the launcher is not the declared release.';
         $site = 'Invalid ZAP site.';
         $invalid = 'Invalid ZAP alert.';
@@ -461,8 +461,8 @@ final class ZapDastAdapterTest extends TestCase
     /** @return iterable<string, array{array<string, mixed>, string}> */
     public static function strayedReports(): iterable
     {
-        $alert = static fn (string $url): array => ['alertRef' => '10038-1', 'riskcode' => '2', 'confidence' => '3', 'cweid' => '693', 'instances' => [['uri' => $url, 'method' => 'GET', 'param' => '']]];
-        $report = static fn (array $sites): array => ['@programName' => 'ZAP', '@version' => '2.17.1', 'site' => $sites];
+        $alert = static fn(string $url): array => ['alertRef' => '10038-1', 'riskcode' => '2', 'confidence' => '3', 'cweid' => '693', 'instances' => [['uri' => $url, 'method' => 'GET', 'param' => '']]];
+        $report = static fn(array $sites): array => ['@programName' => 'ZAP', '@version' => '2.17.1', 'site' => $sites];
         $own = ['@name' => self::ORIGIN, 'alerts' => [$alert(self::ORIGIN . '/')]];
         $site = 'ZAP reports a site that is not the target.';
         $request = 'ZAP reports a request outside the target.';
@@ -666,7 +666,7 @@ final class ZapDastAdapterTest extends TestCase
     private function facts(array $records): array
     {
         $facts = array_map(
-            static fn (array $record): array => [(string) $record['subject'], (string) $record['rule'], (string) $record['severity'], (string) $record['confidence'], null === $record['cwe'] ? null : (string) $record['cwe']],
+            static fn(array $record): array => [(string) $record['subject'], (string) $record['rule'], (string) $record['severity'], (string) $record['confidence'], null === $record['cwe'] ? null : (string) $record['cwe']],
             $records,
         );
         sort($facts);

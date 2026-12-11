@@ -78,8 +78,8 @@ final class DocumentationKnowledgeIntegrityTest extends DocumentationProjectTest
     /** @return iterable<string, array{Closure(array<array-key, mixed>): array<array-key, mixed>, bool, list<string>}> */
     public static function tamperedExports(): iterable
     {
-        $set = static fn (array $path, mixed $value): Closure => static fn (array $export): array => self::with($export, $path, $value);
-        $drop = static fn (array $path): Closure => static fn (array $export): array => self::without($export, $path);
+        $set = static fn(array $path, mixed $value): Closure => static fn(array $export): array => self::with($export, $path, $value);
+        $drop = static fn(array $path): Closure => static fn(array $export): array => self::without($export, $path);
 
         yield 'an envelope of another version' => [$set(['schemaVersion'], '2.0'), false, ['Unsupported knowledge envelope.']];
         yield 'sections that are not an object' => [$set(['sections'], 'sections'), false, ['Unsupported knowledge envelope.']];
@@ -93,10 +93,10 @@ final class DocumentationKnowledgeIntegrityTest extends DocumentationProjectTest
         yield 'another package' => [$set(['package', 'php'], '^8.5'), false, ['Inventory envelope mismatch.']];
         yield 'another inventory digest' => [$set(['inventorySha256'], str_repeat('0', 64)), false, ['Inventory envelope mismatch.']];
         yield 'another sections digest' => [$set(['sectionsSha256'], str_repeat('0', 64)), false, ['Section manifest or digest mismatch.']];
-        yield 'a manifest out of order' => [static fn (array $export): array => self::with($export, ['manifest'], array_reverse(self::listAt($export, ['manifest']))), false, ['Section manifest or digest mismatch.']];
+        yield 'a manifest out of order' => [static fn(array $export): array => self::with($export, ['manifest'], array_reverse(self::listAt($export, ['manifest']))), false, ['Section manifest or digest mismatch.']];
         yield 'a section of another version' => [$set(['sections', 'lint', 'schemaVersion'], '2.0'), true, ['Missing or unsupported section: lint', 'Section manifest or digest mismatch.']];
         yield 'a missing gate section' => [$drop(['sections', 'examples']), true, ['Missing or unsupported section: examples', 'Invalid gate report: examples']];
-        yield 'a duplicate source' => [static fn (array $export): array => self::with($export, ['sections', 'inventory', 'sources'], [...self::listAt($export, ['sections', 'inventory', 'sources']), self::listAt($export, ['sections', 'inventory', 'sources'])[0]]), true, ['Invalid or duplicate source identity.']];
+        yield 'a duplicate source' => [static fn(array $export): array => self::with($export, ['sections', 'inventory', 'sources'], [...self::listAt($export, ['sections', 'inventory', 'sources']), self::listAt($export, ['sections', 'inventory', 'sources'])[0]]), true, ['Invalid or duplicate source identity.']];
         yield 'a source path outside the project' => [$set(['sections', 'inventory', 'sources', 0, 'path'], '../LICENSE'), true, ['Invalid or duplicate source identity.']];
         yield 'a source path with a backslash' => [$set(['sections', 'inventory', 'sources', 0, 'path'], 'docs\\LICENSE'), true, ['Invalid or duplicate source identity.']];
         yield 'a source digest that is not lowercase hex' => [$set(['sections', 'inventory', 'sources', 0, 'sha256'], str_repeat('A', 64)), true, ['Invalid or duplicate source identity.']];
@@ -120,7 +120,7 @@ final class DocumentationKnowledgeIntegrityTest extends DocumentationProjectTest
         yield 'an unknown provenance request' => [$set(['provenanceRequested'], 'yes'), false, ['Unexpected provenance state.']];
         yield 'a revision without provenance' => [$set(['revision'], str_repeat('a', 40)), false, ['Unexpected provenance state.']];
         yield 'a release without provenance' => [$set(['sections', 'release'], ['schemaVersion' => '1.0', 'tag' => 'v1.0.0', 'revision' => null, 'issues' => []]), true, ['Invalid release identity.']];
-        yield 'several parts at once' => [static fn (array $export): array => self::with(self::with($export, ['sourceCount'], 0), ['passed'], false), false, ['Inventory envelope mismatch.', 'Gate status mismatch.']];
+        yield 'several parts at once' => [static fn(array $export): array => self::with(self::with($export, ['sourceCount'], 0), ['passed'], false), false, ['Inventory envelope mismatch.', 'Gate status mismatch.']];
     }
 
     #[Test]

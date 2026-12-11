@@ -17,9 +17,7 @@ use RuntimeException;
 final readonly class DocumentationNamespaceResolver
 {
     /** @param list<PhpToken> $tokens */
-    public function __construct(private array $tokens)
-    {
-    }
+    public function __construct(private array $tokens) {}
 
     /** @return array<int, Context> */
     public function contexts(): array
@@ -84,12 +82,12 @@ final readonly class DocumentationNamespaceResolver
      */
     public function relationships(array $relationships, array $context): array
     {
-        $resolve = fn (string $name): string => $this->resolve($name, $context);
+        $resolve = fn(string $name): string => $this->resolve($name, $context);
 
         return [
             'extends' => array_map($resolve, $relationships['extends']),
             'implements' => array_map($resolve, $relationships['implements']),
-            'traitUses' => array_map(static fn (array $use): array => array_map($resolve, $use['names']), $relationships['traitUses']),
+            'traitUses' => array_map(static fn(array $use): array => array_map($resolve, $use['names']), $relationships['traitUses']),
         ];
     }
 

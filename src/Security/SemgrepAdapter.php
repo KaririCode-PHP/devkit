@@ -103,7 +103,7 @@ final readonly class SemgrepAdapter implements ScanProvider
             throw new InvalidArgumentException('Semgrep did not scan every file in scope, or its exit status contradicts its report.');
         }
 
-        return FindingSet::normalize(array_map(fn (mixed $match): SecurityFinding => $this->finding($match, $scope), $results));
+        return FindingSet::normalize(array_map(fn(mixed $match): SecurityFinding => $this->finding($match, $scope), $results));
     }
 
     /**

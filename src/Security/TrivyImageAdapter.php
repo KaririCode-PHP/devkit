@@ -205,7 +205,7 @@ final class TrivyImageAdapter implements ScanProvider
             return false;
         }
 
-        return array_any($digests, fn ($digest): bool => \is_string($digest) && str_ends_with($digest, '@sha256:' . $this->image->sha256));
+        return array_any($digests, fn($digest): bool => \is_string($digest) && str_ends_with($digest, '@sha256:' . $this->image->sha256));
     }
 
     /**
@@ -222,7 +222,7 @@ final class TrivyImageAdapter implements ScanProvider
         foreach (array_keys($results) as $position) {
             [$type, $inventory, $vulnerabilities] = $this->inventory($results[$position]);
             $inventories[] = $inventory;
-            array_push($findings, ...array_map(fn (mixed $vulnerability): SecurityFinding => $this->vulnerability($type, $vulnerability), $vulnerabilities));
+            array_push($findings, ...array_map(fn(mixed $vulnerability): SecurityFinding => $this->vulnerability($type, $vulnerability), $vulnerabilities));
         }
 
         return [$findings, $inventories];

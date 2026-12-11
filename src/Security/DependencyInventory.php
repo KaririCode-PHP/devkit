@@ -36,8 +36,7 @@ final readonly class DependencyInventory
         public string $toolchain,
         public array $unresolved,
         public array $packages,
-    ) {
-    }
+    ) {}
 
     public static function fromCycloneDx(string $bytes): self
     {
@@ -146,7 +145,7 @@ final readonly class DependencyInventory
     {
         $locked = [];
         foreach ($packages as $package) {
-            foreach (array_unique(array_map(static fn (string $scope): string => 'toolchain' === $scope ? 'toolchain' : 'project', $package['scopes'])) as $lock) {
+            foreach (array_unique(array_map(static fn(string $scope): string => 'toolchain' === $scope ? 'toolchain' : 'project', $package['scopes'])) as $lock) {
                 $key = $lock . ' ' . strtolower($package['name']);
                 if (isset($locked[$key])) {
                     throw new InvalidArgumentException('An SBOM lists one package at two versions in one lock.');

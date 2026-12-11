@@ -13,6 +13,5 @@ final readonly class ExecutionBudget
     public function __construct(
         public int $timeoutMs,
         public int $outputBytes,
-    ) {
-    }
+    ) {}
 }

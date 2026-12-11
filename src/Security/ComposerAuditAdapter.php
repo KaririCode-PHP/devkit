@@ -150,7 +150,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
             if (! \is_array($entries) || [] === $entries) {
                 throw new InvalidArgumentException('Invalid Composer advisory list.');
             }
-            array_push($findings, ...array_values(array_map(fn (mixed $advisory): SecurityFinding => $this->advisory($package, $advisory), $entries)));
+            array_push($findings, ...array_values(array_map(fn(mixed $advisory): SecurityFinding => $this->advisory($package, $advisory), $entries)));
         }
 
         return $findings;
@@ -225,7 +225,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
         }
         $entries = (array) $repositories;
 
-        return array_any(array_keys($entries), fn (int|string $name): bool => $this->disablesByEntry($name, $entries[$name]));
+        return array_any(array_keys($entries), fn(int|string $name): bool => $this->disablesByEntry($name, $entries[$name]));
     }
 
     /** Whether one entry of the repositories sets packagist.org, or its legacy name, to false. */
@@ -233,7 +233,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     {
         $entry = $repository instanceof stdClass ? (array) $repository : [$name => $repository];
 
-        return array_any(array_keys($entry), static fn (int|string $key): bool => false === $entry[$key] && \in_array($key, ['packagist.org', 'packagist'], true));
+        return array_any(array_keys($entry), static fn(int|string $key): bool => false === $entry[$key] && \in_array($key, ['packagist.org', 'packagist'], true));
     }
 
     private function emptyMap(mixed $value): bool

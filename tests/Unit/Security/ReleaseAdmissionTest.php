@@ -503,7 +503,7 @@ final class ReleaseAdmissionTest extends TestCase
     {
         $ids = array_values(array_unique([...array_keys($findings), ...($required ?? [])]));
         $entries = array_map(
-            static fn (string $id): array => ['id' => $id, 'version' => '1.0.0', 'sha256' => str_repeat('a', 64), 'path' => '/opt/' . $id, 'timeout_ms' => 1000, 'output_bytes' => 1024],
+            static fn(string $id): array => ['id' => $id, 'version' => '1.0.0', 'sha256' => str_repeat('a', 64), 'path' => '/opt/' . $id, 'timeout_ms' => 1000, 'output_bytes' => 1024],
             $ids,
         );
         $configuration = SecurityConfiguration::fromJson(json_encode(['schema_version' => '1.0', 'required' => $required ?? array_keys($findings), 'providers' => $entries], JSON_THROW_ON_ERROR));
@@ -540,7 +540,7 @@ final class ReleaseAdmissionTest extends TestCase
             self::component('vendor/assert', '1.0.1', ['development', 'toolchain'], ['BSD-3-Clause']),
             self::component('vendor/tool', '3.0.0', ['toolchain'], ['MIT']),
         ];
-        $properties = array_map(static fn (string $requirement): array => ['name' => 'kariricode:devkit:unresolvedRequirement', 'value' => $requirement], $unresolved);
+        $properties = array_map(static fn(string $requirement): array => ['name' => 'kariricode:devkit:unresolvedRequirement', 'value' => $requirement], $unresolved);
 
         return json_encode([
             'bomFormat' => 'CycloneDX',
@@ -563,7 +563,7 @@ final class ReleaseAdmissionTest extends TestCase
     private static function component(string $name, string $version, array $scopes, array $licenses, array $named = [], array $unresolved = []): array
     {
         [$group, $short] = explode('/', $name, 2);
-        $properties = array_map(static fn (string $scope): array => ['name' => 'kariricode:devkit:scope', 'value' => $scope], $scopes);
+        $properties = array_map(static fn(string $scope): array => ['name' => 'kariricode:devkit:scope', 'value' => $scope], $scopes);
         foreach ($unresolved as $requirement) {
             $properties[] = ['name' => 'kariricode:devkit:unresolvedRequirement', 'value' => $requirement];
         }
@@ -571,8 +571,8 @@ final class ReleaseAdmissionTest extends TestCase
         return [
             'group' => $group, 'name' => $short, 'version' => $version, 'properties' => $properties,
             'licenses' => [
-                ...array_map(static fn (string $id): array => ['license' => ['id' => $id]], $licenses),
-                ...array_map(static fn (string $text): array => ['license' => ['name' => $text]], $named),
+                ...array_map(static fn(string $id): array => ['license' => ['id' => $id]], $licenses),
+                ...array_map(static fn(string $text): array => ['license' => ['name' => $text]], $named),
             ],
         ];
     }

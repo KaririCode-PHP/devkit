@@ -15,9 +15,7 @@ final readonly class DocumentationEvidenceIntegrity
 {
     private const string MANIFEST = 'docs/evidence-manifest.json';
 
-    public function __construct(private DocumentationInventory $inventory = new DocumentationInventory())
-    {
-    }
+    public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}
 
     /** @return array{schemaVersion: string, configured: bool, manifestSha256: ?string, checked: int, issues: list<string>} */
     public function verify(string $root, bool $required = false): array

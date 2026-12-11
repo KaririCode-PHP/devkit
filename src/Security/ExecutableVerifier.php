@@ -73,6 +73,6 @@ final readonly class ExecutableVerifier
      */
     private function sameIdentity(array $before, array $after): bool
     {
-        return array_all(['dev', 'ino', 'mode', 'uid', 'gid', 'size', 'mtime', 'ctime'], fn (string $field): bool => $before[$field] === $after[$field]);
+        return array_all(['dev', 'ino', 'mode', 'uid', 'gid', 'size', 'mtime', 'ctime'], fn(string $field): bool => $before[$field] === $after[$field]);
     }
 }

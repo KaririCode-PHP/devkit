@@ -23,8 +23,7 @@ final readonly class SecurityConfiguration
     private function __construct(
         public array $required,
         public array $providers,
-    ) {
-    }
+    ) {}
 
     public static function fromJson(string $json): self
     {

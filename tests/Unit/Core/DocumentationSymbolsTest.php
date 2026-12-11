@@ -49,12 +49,12 @@ final class DocumentationSymbolsTest extends DocumentationProjectTestCase
                 $symbol['phpDoc'],
                 $symbol['namespaceContext'],
                 $symbol['resolvedRelationships'],
-                array_map(static fn (array $method): array => $method['returnType']['atoms'] ?? [], $symbol['typeResolutions']['methods']),
+                array_map(static fn(array $method): array => $method['returnType']['atoms'] ?? [], $symbol['typeResolutions']['methods']),
             ];
         }
         $none = ['extends' => [], 'implements' => [], 'traitUses' => []];
         $demo = ['namespace' => 'Demo', 'imports' => []];
-        $parent = static fn (?string $target): array => [['raw' => 'parent', 'kind' => 'contextual', 'target' => $target]];
+        $parent = static fn(?string $target): array => [['raw' => 'parent', 'kind' => 'contextual', 'target' => $target]];
 
         $this->assertSame([
             ['Plain', 'class', 'src/Global.php', 5, ['final'], '/** Global. */', ['namespace' => '', 'imports' => ['base' => 'Vendor\\Base']], [...$none, 'extends' => ['Vendor\\Base']], [

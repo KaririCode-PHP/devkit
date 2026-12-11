@@ -11,6 +11,5 @@ final readonly class DocumentationPortalComponent
         public string $package,
         public string $version,
         public string $prefix,
-    ) {
-    }
+    ) {}
 }

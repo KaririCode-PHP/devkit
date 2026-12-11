@@ -33,8 +33,7 @@ final readonly class MigrationService
 {
     public function __construct(
         private DevkitConfigWriter $configWriter = new DevkitConfigWriter(),
-    ) {
-    }
+    ) {}
 
     /** Remove config files and cache paths. */
     public function removeFiles(MigrationReport $report): int
@@ -212,7 +211,7 @@ final readonly class MigrationService
 
         return (string) preg_replace_callback(
             '/^(?: {4})+/m',
-            static fn (array $spaces): string => str_repeat($unit, intdiv(\strlen($spaces[0]), 4)),
+            static fn(array $spaces): string => str_repeat($unit, intdiv(\strlen($spaces[0]), 4)),
             $encoded,
         );
     }

@@ -34,7 +34,7 @@ final class ActiveScanAuthorizationTest extends TestCase
     #[Test]
     public function holdsUpToSixteenTargets(): void
     {
-        $targets = array_map(static fn (int $port): string => 'http://127.0.0.1:' . $port, range(8001, 8016));
+        $targets = array_map(static fn(int $port): string => 'http://127.0.0.1:' . $port, range(8001, 8016));
         $this->assertCount(16, ActiveScanAuthorization::fromJson($this->document($targets))->targets);
 
         $this->expectException(InvalidArgumentException::class);

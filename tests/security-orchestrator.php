@@ -48,29 +48,27 @@ spl_autoload_register(static function (string $class): void {
     if (false === $path || false === ($pin = hash_file('sha256', $path))) {
         throw new RuntimeException('Cannot resolve fixture executable.');
     }
-    $configurationBytes = static fn (string $digest, int $timeout = 5000, int $output = 4096): string => json_encode([
+    $configurationBytes = static fn(string $digest, int $timeout = 5000, int $output = 4096): string => json_encode([
         'schema_version' => '1.0', 'required' => ['fixture'], 'providers' => [[
             'id' => 'fixture', 'version' => '1.0', 'path' => $path, 'sha256' => $digest,
             'timeout_ms' => $timeout, 'output_bytes' => $output,
         ]],
     ], JSON_THROW_ON_ERROR);
-    $load = static fn (string $bytes): SecurityConfiguration => TrustedPolicyLoader::configuration($bytes, hash('sha256', $bytes));
+    $load = static fn(string $bytes): SecurityConfiguration => TrustedPolicyLoader::configuration($bytes, hash('sha256', $bytes));
     $bytes = $configurationBytes($pin);
     $config = $load($bytes);
     $policyBytes = '{"minimum_blocking_severity":"high","schema_version":"1.0"}';
     $policy = TrustedPolicyLoader::policy($policyBytes, hash('sha256', $policyBytes));
     $check('high' === $policy->minimumBlockingSeverity && ['fixture'] === $config->required, 'anchored owner documents admitted');
-    $reject(static fn (): SecurityConfiguration => TrustedPolicyLoader::configuration($bytes, str_repeat('0', 64)), 'configuration digest mismatch');
-    $reject(static fn (): SecurityPolicy => TrustedPolicyLoader::policy($policyBytes, str_repeat('0', 64)), 'policy digest mismatch');
+    $reject(static fn(): SecurityConfiguration => TrustedPolicyLoader::configuration($bytes, str_repeat('0', 64)), 'configuration digest mismatch');
+    $reject(static fn(): SecurityPolicy => TrustedPolicyLoader::policy($policyBytes, str_repeat('0', 64)), 'policy digest mismatch');
     foreach ([$policyBytes . "\n", '{"minimum_blocking_severity":"low","minimum_blocking_severity":"high","schema_version":"1.0"}', '{"minimum_blocking_severity":"unknown","schema_version":"1.0"}', '{"minimum_blocking_severity":"high","schema_version":"1.0","allow":true}', '[]', str_repeat(' ', 65537)] as $i => $invalid) {
-        $reject(static fn (): SecurityPolicy => TrustedPolicyLoader::policy($invalid, hash('sha256', $invalid)), 'invalid policy ' . $i);
+        $reject(static fn(): SecurityPolicy => TrustedPolicyLoader::policy($invalid, hash('sha256', $invalid)), 'invalid policy ' . $i);
     }
-    $fixture = static fn (string $code, string $id = 'fixture', bool $wrongOrigin = false): SecurityProviderAdapter => new class ($code, $id, $pin, $wrongOrigin) implements SecurityProviderAdapter {
+    $fixture = static fn(string $code, string $id = 'fixture', bool $wrongOrigin = false): SecurityProviderAdapter => new class ($code, $id, $pin, $wrongOrigin) implements SecurityProviderAdapter {
         public int $normalized = 0;
 
-        public function __construct(private readonly string $code, private readonly string $provider, private readonly string $pin, private readonly bool $wrongOrigin)
-        {
-        }
+        public function __construct(private readonly string $code, private readonly string $provider, private readonly string $pin, private readonly bool $wrongOrigin) {}
 
         public function id(): string
         {
@@ -103,14 +101,14 @@ spl_autoload_register(static function (string $class): void {
     $orchestrator = new SecurityOrchestrator();
     $revision = str_repeat('a', 40);
     $source = hash('sha256', 'synthetic source');
-    $run = static fn (array $adapters, $configuration = null): array => $orchestrator->run($configuration ?? $config, $policy, new ScannedSource($revision, $source, false), new ExecutionPlan(__DIR__, $adapters));
+    $run = static fn(array $adapters, $configuration = null): array => $orchestrator->run($configuration ?? $config, $policy, new ScannedSource($revision, $source, false), new ExecutionPlan(__DIR__, $adapters));
     $clean = $run([$fixture('echo "[]";')]);
     $check(true === $clean['decision']['passed'], 'clean pipeline passes');
     $check($clean['decision'] === SecurityEvidence::verify($clean['evidence'], $clean['sha256'], new EvidenceContext($config, $policy, new ScannedSource($revision, $source, false), $clean['run_id'])), 'returned evidence independently recomputes');
     $check($clean['run_id'] !== $run([$fixture('echo "[]";')])['run_id'], 'fresh run identity');
     $check(false === $run([])['decision']['passed'], 'missing required adapter blocks');
-    $reject(static fn (): array => $run([$fixture('echo "[]";', 'other')]), 'unregistered adapter rejected');
-    $reject(static fn (): array => $run([$fixture('echo "[]";'), $fixture('echo "[]";')]), 'duplicate adapter rejected');
+    $reject(static fn(): array => $run([$fixture('echo "[]";', 'other')]), 'unregistered adapter rejected');
+    $reject(static fn(): array => $run([$fixture('echo "[]";'), $fixture('echo "[]";')]), 'duplicate adapter rejected');
     foreach (['echo \'["high"]\';', 'echo "malformed";', 'echo "[]"; exit(1);', 'echo "[]"; fwrite(STDERR,"fixture-error");'] as $i => $code) {
         $result = $run([$fixture($code)]);
         $check(false === $result['decision']['passed'], 'blocking provider outcome ' . $i);
@@ -124,10 +122,10 @@ spl_autoload_register(static function (string $class): void {
     $check(in_array('incomplete:fixture:error', $overflow['decision']['reasons'], true), 'overflow blocks');
     $denied = $run([$fixture('echo "[]";')], $load($configurationBytes(str_repeat('0', 64))));
     $check(in_array('incomplete:fixture:unavailable', $denied['decision']['reasons'], true), 'wrong pin blocks');
-    $reject(static fn (): array => SecurityEvidence::verify($clean['evidence'], $clean['sha256'], new EvidenceContext($config, $policy, new ScannedSource($revision, $source, false), str_repeat('0', 32))), 'wrong run evidence rejected');
+    $reject(static fn(): array => SecurityEvidence::verify($clean['evidence'], $clean['sha256'], new EvidenceContext($config, $policy, new ScannedSource($revision, $source, false), str_repeat('0', 32))), 'wrong run evidence rejected');
     $marker = sys_get_temp_dir() . '/kcode-cancel-' . bin2hex(random_bytes(16));
     $command = [$path, '-n', '-r', 'file_put_contents($argv[1], "ran"); echo "partial"; usleep(3000000);', '--', $marker];
-    $cancelled = new BoundedExecutor(static fn (): bool => true)->execute($command, __DIR__, [], new ExecutionBudget(5000, 1024));
+    $cancelled = new BoundedExecutor(static fn(): bool => true)->execute($command, __DIR__, [], new ExecutionBudget(5000, 1024));
     $check(ExecutionOutcome::Cancelled === $cancelled->outcome && ! is_file($marker), 'pre-spawn cancellation prevents execution');
 
     try {
@@ -144,7 +142,7 @@ spl_autoload_register(static function (string $class): void {
             unlink($marker);
         }
     }
-    $cancelledOrchestrator = new SecurityOrchestrator(new PinnedProviderExecutor(executor: new BoundedExecutor(static fn (): bool => true)));
+    $cancelledOrchestrator = new SecurityOrchestrator(new PinnedProviderExecutor(executor: new BoundedExecutor(static fn(): bool => true)));
     $cancelledRun = $cancelledOrchestrator->run($config, $policy, new ScannedSource($revision, $source, false), new ExecutionPlan(__DIR__, [$fixture('echo "[]";')]));
     $check(! $cancelledRun['decision']['passed'] && in_array('incomplete:fixture:error', $cancelledRun['decision']['reasons'], true), 'cancelled required provider blocks policy');
     fwrite(STDOUT, sprintf("Security orchestrator regression: %d checks passed (%s).\n", $checks, PHP_VERSION));

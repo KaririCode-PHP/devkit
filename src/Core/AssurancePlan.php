@@ -52,9 +52,7 @@ final readonly class AssurancePlan
      * @param list<Control> $controls In the order of the run
      * @param list<string> $disabled Controls of the profile that the project configuration removes
      */
-    private function __construct(public string $profile, public array $controls, public array $disabled)
-    {
-    }
+    private function __construct(public string $profile, public array $controls, public array $disabled) {}
 
     /**
      * @param array<array-key, mixed> $settings The `assurance` entry of devkit.php

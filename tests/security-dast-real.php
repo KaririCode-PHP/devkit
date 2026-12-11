@@ -151,7 +151,7 @@ declare(strict_types=1);
         proc_close($process);
     };
 
-    $count = static fn (string $file, string $needle): int => is_file($file) ? substr_count((string) file_get_contents($file), $needle) : 0;
+    $count = static fn(string $file, string $needle): int => is_file($file) ? substr_count((string) file_get_contents($file), $needle) : 0;
 
     [$port, $other] = $ports();
     $origin = 'http://127.0.0.1:' . $port;
@@ -231,7 +231,7 @@ declare(strict_types=1);
 
         return $found;
     };
-    $leftovers = static fn (): int => count((array) glob($sandbox . '/tmp/*'));
+    $leftovers = static fn(): int => count((array) glob($sandbox . '/tmp/*'));
 
     fwrite(STDOUT, sprintf("ZAP %s (%s), target %s, other origin on port %d\n", $version, $digest, $origin, $other));
     $measured = [];
@@ -242,7 +242,7 @@ declare(strict_types=1);
         $expected = $labels($entries['EXPECTED'], 'vulnerable');
         $vulnerable = $scan('high');
         $measured['application with weaknesses'] = $vulnerable['seconds'];
-        $reported = array_map(static fn (array $finding): string => $finding['subject'] . ' ' . $finding['rule'], $vulnerable['findings']);
+        $reported = array_map(static fn(array $finding): string => $finding['subject'] . ' ' . $finding['rule'], $vulnerable['findings']);
         $check(1 === $vulnerable['exit'] && 'complete' === $vulnerable['status'], 'an application with weaknesses fails the scan, which completes');
         $check([] === array_diff($expected, $reported), sprintf('every labeled finding is reported (%d)', count($expected)));
         fwrite(STDOUT, sprintf("     findings %d, labeled %d, not labeled %d\n", count($reported), count($expected), count(array_diff($reported, $expected))));
@@ -252,7 +252,7 @@ declare(strict_types=1);
         }
         $check(['high', 'other', 'control', 'CWE-79'] === $severities['GET:/search@q 40012'] && ['high', 'other', 'control', 'CWE-89'] === $severities['GET:/item@id 40018']
             && ['high', 'other', 'control', 'CWE-601'] === $severities['GET:/go@to 20019-1'] && ['low', 'other', 'control', 'CWE-1004'] === $severities['POST:/login@session 10010'], 'each finding carries the risk ZAP grades and its weakness');
-        $blocking = count(array_filter($vulnerable['reasons'], static fn (string $reason): bool => str_starts_with($reason, 'blocking_finding:')));
+        $blocking = count(array_filter($vulnerable['reasons'], static fn(string $reason): bool => str_starts_with($reason, 'blocking_finding:')));
         $check($blocking >= 3 && $blocking < count($vulnerable['findings']) && count($vulnerable['reasons']) === $blocking, 'the policy blocks from severity high: some findings block, some do not');
         $check(hash('sha256', $origin) === $vulnerable['context']['source_sha256']
             && str_starts_with($vulnerable['stdout'], 'Active scan of ' . $origin . "\n  Target SHA-256: " . hash('sha256', $origin) . "\n  Authorization SHA-256: " . $authorizationDigest . "\n"), 'the evidence is bound to the SHA-256 of the target origin');
@@ -273,7 +273,7 @@ declare(strict_types=1);
         $unexpected = $labels($entries['EXPECTED'], 'safe');
         $safe = $scan('low', isset($options['java-home']) ? ['java-home' => $options['java-home']] : []);
         $measured['safe application'] = $safe['seconds'];
-        $reported = array_map(static fn (array $finding): string => $finding['subject'] . ' ' . $finding['rule'], $safe['findings']);
+        $reported = array_map(static fn(array $finding): string => $finding['subject'] . ' ' . $finding['rule'], $safe['findings']);
         $check(0 === $safe['exit'] && 'complete' === $safe['status'] && [] === $safe['reasons'], 'the safe application passes under a policy that blocks from severity low' . (isset($options['java-home']) ? ', with the given Java installation' : ''));
         $check([] === array_intersect($unexpected, $reported), sprintf('no finding of the other application is reported (%d)', count($unexpected)));
         $check([] === array_diff(array_column($safe['findings'], 'severity'), ['info']), sprintf('no finding is graded above info (%d informational)', count($safe['findings'])));

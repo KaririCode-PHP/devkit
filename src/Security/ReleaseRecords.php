@@ -23,6 +23,5 @@ final readonly class ReleaseRecords
         public array $provenance,
         public ?string $sbom,
         public array $evidence,
-    ) {
-    }
+    ) {}
 }

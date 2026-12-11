@@ -59,19 +59,19 @@ final readonly class SecurityEvidence
             if ($total > self::MAX_FINDINGS) {
                 throw new InvalidArgumentException('Evidence finding budget exceeded.');
             }
-            $findings = array_map(static fn (SecurityFinding $finding): string => $finding->canonicalJson(), $report->findings);
+            $findings = array_map(static fn(SecurityFinding $finding): string => $finding->canonicalJson(), $report->findings);
             sort($findings, SORT_STRING);
             $records[] = self::encode([
                 'provider' => $report->provider, 'version' => $report->version, 'sha256' => $report->sha256,
                 'scope' => $report->scope, 'status' => $report->status->value,
-                'findings' => array_map(static fn (string $finding): mixed => json_decode($finding, true, 16, JSON_THROW_ON_ERROR), $findings),
+                'findings' => array_map(static fn(string $finding): mixed => json_decode($finding, true, 16, JSON_THROW_ON_ERROR), $findings),
             ]);
         }
         sort($records, SORT_STRING);
         $decision = new SecurityPolicyEngine()->evaluate($context->configuration, $context->policy, $scope, $reports);
         $bytes = self::encode([
             'context' => $fields, 'scope' => $scope,
-            'reports' => array_map(static fn (string $record): mixed => json_decode($record, true, 16, JSON_THROW_ON_ERROR), $records),
+            'reports' => array_map(static fn(string $record): mixed => json_decode($record, true, 16, JSON_THROW_ON_ERROR), $records),
             'decision' => $decision,
         ]);
         if (\strlen($bytes) > self::MAX_BYTES) {

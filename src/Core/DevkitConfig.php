@@ -182,7 +182,7 @@ final readonly class DevkitConfig
     {
         $tools = Decoded::map($this->overrides['tools'] ?? null) ?? [];
 
-        return array_filter($tools, static fn (mixed $constraint): bool => \is_string($constraint));
+        return array_filter($tools, static fn(mixed $constraint): bool => \is_string($constraint));
     }
 
     public function hasOverrides(): bool

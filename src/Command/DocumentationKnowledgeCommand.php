@@ -13,9 +13,7 @@ use RuntimeException;
 
 final class DocumentationKnowledgeCommand extends AbstractCommand
 {
-    public function __construct(private readonly bool $federation)
-    {
-    }
+    public function __construct(private readonly bool $federation) {}
 
     #[Override]
     public function name(): string

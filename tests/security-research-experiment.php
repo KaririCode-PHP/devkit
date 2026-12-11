@@ -34,7 +34,7 @@ use KaririCode\Devkit\Tests\Research\ReferenceFlow\ReferenceFlow;
         require __DIR__ . '/Research/ReferenceFlow/' . $class . '.php';
     }
     $experiment = new ReferenceFlow();
-    $footer = static fn (): string => sprintf(
+    $footer = static fn(): string => sprintf(
         "Elapsed %.2f s, peak memory %.0f MiB (process), %.0f MiB (PHP).\n",
         microtime(true) - (float) $_SERVER['REQUEST_TIME_FLOAT'],
         getrusage()['ru_maxrss'] / 1024,

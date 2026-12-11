@@ -11,9 +11,7 @@ namespace KaririCode\Devkit\Core;
 final readonly class DocumentationJsonFields
 {
     /** @param array<array-key, mixed> $fields */
-    public function __construct(private array $fields)
-    {
-    }
+    public function __construct(private array $fields) {}
 
     /** The fields of a decoded object or list; null for any other value. */
     public static function of(mixed $value): ?self

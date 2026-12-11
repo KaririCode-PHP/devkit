@@ -41,8 +41,7 @@ final class Application
 
     public function __construct(
         private readonly Devkit $devkit,
-    ) {
-    }
+    ) {}
 
     public function register(AbstractCommand $command): void
     {

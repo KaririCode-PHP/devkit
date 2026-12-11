@@ -123,7 +123,7 @@ final class AssurancePlanTest extends TestCase
     {
         foreach (['fast', 'standard'] as $profile) {
             $plan = AssurancePlan::resolve(['profiles' => [$profile => array_fill_keys(self::CONTROLS, true)]], $profile);
-            $commands = array_map(static fn (array $control): string => $control['command'][0], $plan->controls);
+            $commands = array_map(static fn(array $control): string => $control['command'][0], $plan->controls);
 
             $this->assertCount(\count(self::CONTROLS), $commands);
             $this->assertSame([], array_intersect($commands, ['security:dast', 'security:image', 'security:release']));

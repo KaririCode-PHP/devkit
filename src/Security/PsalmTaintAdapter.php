@@ -93,7 +93,7 @@ final readonly class PsalmTaintAdapter implements ScanProvider
         $issues = $this->issues($result);
         $scope = array_flip($this->scope->files());
 
-        return FindingSet::normalize(array_map(fn (mixed $issue): SecurityFinding => $this->finding($issue, $scope), $issues));
+        return FindingSet::normalize(array_map(fn(mixed $issue): SecurityFinding => $this->finding($issue, $scope), $issues));
     }
 
     /**

@@ -43,8 +43,7 @@ final readonly class DockerSettings
         public array $ports = [],
         public array $services = [],
         public array $service = [],
-    ) {
-    }
+    ) {}
 
     /**
      * Build settings from the raw `devkit.php` → `docker` array.

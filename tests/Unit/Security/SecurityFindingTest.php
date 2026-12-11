@@ -43,7 +43,7 @@ final class SecurityFindingTest extends TestCase
         $this->assertNotSame($base->fingerprint(), $occurrence->fingerprint());
         $items = [$base, SecurityFinding::fromArray($input), $conflict, $other, $occurrence, $upgraded];
         $this->assertCount(5, FindingSet::normalize($items));
-        $encode = static fn (SecurityFinding $finding): string => $finding->canonicalJson();
+        $encode = static fn(SecurityFinding $finding): string => $finding->canonicalJson();
         $this->assertSame(array_map($encode, FindingSet::normalize($items)), array_map($encode, FindingSet::normalize(array_reverse($items))));
         $this->assertSame([], FindingSet::normalize([]));
     }

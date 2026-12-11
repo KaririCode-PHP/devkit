@@ -60,7 +60,7 @@ final class DocumentationPortalCatalog
              * @param array{path: string, ...} $left
              * @param array{path: string, ...} $right
              */
-            static fn (array $left, array $right): int => strcmp($left['path'], $right['path']),
+            static fn(array $left, array $right): int => strcmp($left['path'], $right['path']),
         );
         $search = $this->search($routes, $issues);
 
@@ -192,7 +192,7 @@ final class DocumentationPortalCatalog
         }
         $owners = $this->owners($symbols);
         $routes = [];
-        foreach (array_map(fn (mixed $surface): ?DocumentationPortalPage => $this->apiPage($surface, $owners, $component->prefix), $surfaces) as $page) {
+        foreach (array_map(fn(mixed $surface): ?DocumentationPortalPage => $this->apiPage($surface, $owners, $component->prefix), $surfaces) as $page) {
             if ($page instanceof DocumentationPortalPage) {
                 $routes[] = $this->route($component, $page);
             }

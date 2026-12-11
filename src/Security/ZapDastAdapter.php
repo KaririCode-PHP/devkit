@@ -292,7 +292,7 @@ final class ZapDastAdapter implements ScanProvider
             throw new InvalidArgumentException('Invalid ZAP alert.');
         }
 
-        return array_map(fn (mixed $instance): SecurityFinding => $this->finding($this->subject($instance), $rule, $classification), $instances);
+        return array_map(fn(mixed $instance): SecurityFinding => $this->finding($this->subject($instance), $rule, $classification), $instances);
     }
 
     /** How ZAP classifies the alert; null when it gives a risk, a confidence or a weakness that ZAP does not write. */

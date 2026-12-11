@@ -140,7 +140,7 @@ final class McpCommandTest extends KcodeTestCase
     /** @param list<array<string, mixed>> $messages */
     private function lines(array $messages): string
     {
-        return implode('', array_map(static fn (array $message): string => json_encode($message, JSON_THROW_ON_ERROR) . "\n", $messages));
+        return implode('', array_map(static fn(array $message): string => json_encode($message, JSON_THROW_ON_ERROR) . "\n", $messages));
     }
 
     /** @return list<array<string, mixed>> */

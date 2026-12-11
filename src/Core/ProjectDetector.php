@@ -111,7 +111,7 @@ final class ProjectDetector
         $psr4 = Decoded::map(Decoded::array($composer[$section] ?? null)['psr-4'] ?? null) ?? [];
 
         return array_filter(array_map(
-            static fn (mixed $paths): array => \is_string($paths) ? [$paths] : Decoded::stringList($paths) ?? [],
+            static fn(mixed $paths): array => \is_string($paths) ? [$paths] : Decoded::stringList($paths) ?? [],
             $psr4,
         ));
     }

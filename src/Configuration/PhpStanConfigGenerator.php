@@ -31,7 +31,7 @@ final class PhpStanConfigGenerator implements ConfigGenerator
     public function generate(ProjectContext $context): string
     {
         $paths = implode("\n", array_map(
-            static fn (string $d): string => "        - ../{$d}",
+            static fn(string $d): string => "        - ../{$d}",
             $context->relativeSourceDirs(),
         ));
 
@@ -40,7 +40,7 @@ final class PhpStanConfigGenerator implements ConfigGenerator
         $excludes = '';
         if ([] !== $context->excludeDirs) {
             $items = implode("\n", array_map(
-                static fn (string $d): string => "        - ../{$d} (?)",
+                static fn(string $d): string => "        - ../{$d} (?)",
                 $context->excludeDirs,
             ));
             $excludes = <<<NEON

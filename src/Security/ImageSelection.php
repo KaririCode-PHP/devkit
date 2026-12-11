@@ -18,9 +18,7 @@ final readonly class ImageSelection
      * @param string $sha256 Manifest digest named by the reference, or SHA-256 of the archive file
      * @param array<string, int> $identity File identity of the archive when it was measured; empty for a reference
      */
-    private function __construct(public string $target, public bool $archive, public string $sha256, private array $identity)
-    {
-    }
+    private function __construct(public string $target, public bool $archive, public string $sha256, private array $identity) {}
 
     /** Null when the value is not a repository name followed by a SHA-256 digest. */
     public static function reference(string $reference): ?self

@@ -17,7 +17,7 @@ final class AbstractCommandTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->command = new class () extends AbstractCommand {
+        $this->command = new class extends AbstractCommand {
             public function name(): string
             {
                 return 'test';

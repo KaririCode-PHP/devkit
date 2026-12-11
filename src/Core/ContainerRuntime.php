@@ -39,8 +39,7 @@ final readonly class ContainerRuntime
         private string $dockerBinary = 'docker',
         private ?string $user = null,
         private ?array $environment = null,
-    ) {
-    }
+    ) {}
 
     /** Compose project name: "kcode-" followed by the slugged package name. */
     public static function projectNameFor(ProjectContext $context): string

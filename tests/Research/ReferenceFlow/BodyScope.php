@@ -112,9 +112,7 @@ final class BodyScope
     /** @var array<string, true> The arrays of the loops by reference around the node being read. */
     private array $open = [];
 
-    private function __construct()
-    {
-    }
+    private function __construct() {}
 
     public static function of(Node $body): self
     {

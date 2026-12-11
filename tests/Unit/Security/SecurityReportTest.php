@@ -243,7 +243,7 @@ final class SecurityReportTest extends TestCase
         $critical = $this->source('semgrep', 'rule', 'src/A.php', 1, 'critical', 'CWE-79');
         $low = $this->source('semgrep', 'rule', 'src/A.php', 1, 'low', 'CWE-20');
         $medium = $this->source('semgrep', 'rule', 'src/A.php', 1, 'medium', 'CWE-22');
-        $summary = fn (array $findings): string => SecurityReport::summary($this->scan([$this->report('semgrep', '1.188.0', ScanStatus::Complete, $findings)], ['passed' => false, 'reasons' => []]), $this->policy('high'), ['semgrep' => '1.188.0'], []);
+        $summary = fn(array $findings): string => SecurityReport::summary($this->scan([$this->report('semgrep', '1.188.0', ScanStatus::Complete, $findings)], ['passed' => false, 'reasons' => []]), $this->policy('high'), ['semgrep' => '1.188.0'], []);
 
         $this->assertStringContainsString(
             "  BLOCK  semgrep: rule in src/A.php:1 (severity high, CWE-95)\n  BLOCK  semgrep: rule in src/A.php:1 (severity critical, CWE-79)\n  allow  semgrep: rule in src/A.php:1 (severity low, CWE-20)\n  allow  semgrep: rule in src/A.php:1 (severity medium, CWE-22)\n",

@@ -62,8 +62,7 @@ final class McpProtocol
         private readonly Closure $run,
         private readonly string $version,
         private readonly string $instructions,
-    ) {
-    }
+    ) {}
 
     /** The encoded response to one line of the client, or null when the line asks for none. */
     public function reply(string $line): ?string

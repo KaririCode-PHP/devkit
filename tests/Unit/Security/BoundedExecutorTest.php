@@ -135,7 +135,7 @@ final class BoundedExecutorTest extends TestCase
     public function aCancelledRunStartsNoProcess(): void
     {
         $marker = sys_get_temp_dir() . '/kcode-cancelled-' . bin2hex(random_bytes(8));
-        $result = new BoundedExecutor(static fn (): bool => true)->execute([PHP_BINARY, '-n', '-r', 'touch($argv[1]);', '--', $marker], __DIR__, [], new ExecutionBudget(5000, 1024));
+        $result = new BoundedExecutor(static fn(): bool => true)->execute([PHP_BINARY, '-n', '-r', 'touch($argv[1]);', '--', $marker], __DIR__, [], new ExecutionBudget(5000, 1024));
         $this->assertSame(ExecutionOutcome::Cancelled, $result->outcome);
         $this->assertFileDoesNotExist($marker);
     }

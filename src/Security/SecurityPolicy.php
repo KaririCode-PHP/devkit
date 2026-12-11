@@ -11,9 +11,7 @@ final readonly class SecurityPolicy
 {
     private const array RANK = ['info' => 0, 'low' => 1, 'medium' => 2, 'high' => 3, 'critical' => 4];
 
-    private function __construct(public string $minimumBlockingSeverity)
-    {
-    }
+    private function __construct(public string $minimumBlockingSeverity) {}
 
     /** @param array<string, mixed> $input Already decoded owner-controlled data */
     public static function fromArray(array $input): self

@@ -12,9 +12,7 @@ use RuntimeException;
  */
 final readonly class DocumentationProvenance
 {
-    public function __construct(private DocumentationInventory $inventory = new DocumentationInventory())
-    {
-    }
+    public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}
 
     /** @return array{schemaVersion: string, revision: string, objectFormat: string, checked: int, issues: list<string>} */
     public function verify(string $root): array

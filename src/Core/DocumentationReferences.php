@@ -11,9 +11,7 @@ use RuntimeException;
  */
 final readonly class DocumentationReferences
 {
-    public function __construct(private DocumentationInventory $inventory = new DocumentationInventory())
-    {
-    }
+    public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}
 
     /** @return array{schemaVersion: string, checked: int, skipped: int, issues: list<string>} */
     public function check(string $root): array

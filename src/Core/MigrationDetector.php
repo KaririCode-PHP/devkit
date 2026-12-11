@@ -116,8 +116,7 @@ final readonly class MigrationDetector
 
     public function __construct(
         private ComposerScriptRewriter $scriptRewriter = new ComposerScriptRewriter(),
-    ) {
-    }
+    ) {}
 
     /** @param bool $keepConfigs Keep root tool configs (KaririCode Specification §31) */
     public function detect(string $projectRoot, bool $keepConfigs = false): MigrationReport
@@ -248,7 +247,7 @@ final readonly class MigrationDetector
         }
 
         return [] !== $variables
-            && array_all($variables, static fn (string $name): bool => \in_array($name, self::LEGACY_ENV_VARIABLES, true));
+            && array_all($variables, static fn(string $name): bool => \in_array($name, self::LEGACY_ENV_VARIABLES, true));
     }
 
     /** True for the Makefile template that wrapped docker-compose (make up, make test, …). */

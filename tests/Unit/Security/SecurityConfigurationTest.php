@@ -86,7 +86,7 @@ final class SecurityConfigurationTest extends TestCase
     public static function invalidDocuments(): iterable
     {
         $provider = ['id' => 'audit', 'version' => '1.2.3', 'path' => '/opt/tool', 'sha256' => str_repeat('a', 64), 'timeout_ms' => 1000, 'output_bytes' => 1024];
-        $document = static fn (array $providers, array $required = ['audit']): string => json_encode(['schema_version' => '1.0', 'required' => $required, 'providers' => $providers], JSON_THROW_ON_ERROR);
+        $document = static fn(array $providers, array $required = ['audit']): string => json_encode(['schema_version' => '1.0', 'required' => $required, 'providers' => $providers], JSON_THROW_ON_ERROR);
         $valid = $document([$provider]);
 
         yield 'over the size limit' => [str_repeat(' ', 65_537), 'Security configuration exceeds size limit.'];

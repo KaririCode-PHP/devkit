@@ -11,9 +11,7 @@ use InvalidArgumentException;
 final readonly class BoundedExecutor
 {
     /** @param (Closure(): bool)|null $cancel */
-    public function __construct(private ?Closure $cancel = null)
-    {
-    }
+    public function __construct(private ?Closure $cancel = null) {}
 
     /**
      * @param non-empty-list<string> $command Absolute executable and arguments

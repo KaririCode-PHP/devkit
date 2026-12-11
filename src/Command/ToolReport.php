@@ -40,7 +40,7 @@ final class ToolReport
             'command' => $command,
             'passed' => 0 === $exitCode,
             'exit_code' => $exitCode,
-            'total_seconds' => round(array_sum(array_map(static fn (ToolResult $result): float => $result->elapsedSeconds, $results)), 3),
+            'total_seconds' => round(array_sum(array_map(static fn(ToolResult $result): float => $result->elapsedSeconds, $results)), 3),
             'tools' => $tools,
         ];
     }

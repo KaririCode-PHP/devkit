@@ -29,7 +29,7 @@ final class DocumentationKnowledgeCommandTest extends DocumentationProjectTestCa
     {
         $this->write('first.json', '{}');
         $this->write('second.json', '{}');
-        $arguments = array_map(fn (string $argument): string => str_replace('{root}', $this->root, $argument), $arguments);
+        $arguments = array_map(fn(string $argument): string => str_replace('{root}', $this->root, $argument), $arguments);
 
         try {
             new DocumentationKnowledgeCommand($federation)->execute(new Devkit(new ProjectDetector()), $arguments);

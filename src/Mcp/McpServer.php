@@ -21,8 +21,7 @@ final readonly class McpServer
         private McpProtocol $protocol,
         private mixed $input,
         private mixed $output,
-    ) {
-    }
+    ) {}
 
     /** Answer every message until the end of the input; the exit code is always 0. */
     public function serve(): int

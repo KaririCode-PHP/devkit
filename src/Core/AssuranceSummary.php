@@ -78,7 +78,7 @@ final readonly class AssuranceSummary
                 $reasons[] = $reason . $control['id'];
             }
         }
-        $incomplete = array_filter($reasons, static fn (string $reason): bool => ! str_starts_with($reason, 'control_failed:'));
+        $incomplete = array_filter($reasons, static fn(string $reason): bool => ! str_starts_with($reason, 'control_failed:'));
 
         return ['outcome' => [] === $reasons ? 'passed' : ([] === $incomplete ? 'failed' : 'incomplete'), 'reasons' => $reasons];
     }
@@ -119,7 +119,7 @@ final readonly class AssuranceSummary
      */
     public static function verify(string $directory, string $digest, array $expected, array $documents): array
     {
-        $refused = static fn (string $reason): array => ['verified' => false, 'reason' => $reason, 'decision' => null];
+        $refused = static fn(string $reason): array => ['verified' => false, 'reason' => $reason, 'decision' => null];
         $bytes = DocumentFile::read($directory . '/' . self::FILE, self::MAX_BYTES);
         if (null === $bytes) {
             return $refused('summary-missing');
@@ -357,7 +357,7 @@ final readonly class AssuranceSummary
         if (! \is_array($entries) || ! array_is_list($entries) || \count($entries) !== \count($controls)) {
             return null;
         }
-        $results = array_values(array_filter(array_map(static fn (mixed $entry, array $control): ?array => self::result($entry, $control['id']), $entries, $controls)));
+        $results = array_values(array_filter(array_map(static fn(mixed $entry, array $control): ?array => self::result($entry, $control['id']), $entries, $controls)));
 
         return \count($results) === \count($entries) ? $results : null;
     }
@@ -393,7 +393,7 @@ final readonly class AssuranceSummary
         if (! \is_array($records) || ! array_is_list($records)) {
             return null;
         }
-        $evidence = array_values(array_filter(array_map(static fn (mixed $record): ?array => self::report($record, $control), $records)));
+        $evidence = array_values(array_filter(array_map(static fn(mixed $record): ?array => self::report($record, $control), $records)));
         $files = array_column($evidence, 'file');
 
         // A report given twice, or one out of form, refuses the whole list.

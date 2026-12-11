@@ -10,9 +10,7 @@ use InvalidArgumentException;
 final readonly class SecurityFinding
 {
     /** @param array<string, string|int|null> $record */
-    private function __construct(private array $record)
-    {
-    }
+    private function __construct(private array $record) {}
 
     /** @param array<string, mixed> $input */
     public static function fromArray(array $input): self
@@ -27,7 +25,7 @@ final readonly class SecurityFinding
 
         // Mapping copies the values, which detaches any caller-owned PHP reference; every one was validated above.
         return new self(array_map(
-            static fn (mixed $value): string|int|null => \is_string($value) || \is_int($value) || null === $value ? $value : throw new InvalidArgumentException('Invalid finding value.'),
+            static fn(mixed $value): string|int|null => \is_string($value) || \is_int($value) || null === $value ? $value : throw new InvalidArgumentException('Invalid finding value.'),
             $input,
         ));
     }

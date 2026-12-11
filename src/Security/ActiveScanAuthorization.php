@@ -18,9 +18,7 @@ final readonly class ActiveScanAuthorization
     private const int MAX_TARGETS = 16;
 
     /** @param non-empty-list<string> $targets Authorized origins, in ascending order */
-    private function __construct(public array $targets)
-    {
-    }
+    private function __construct(public array $targets) {}
 
     /**
      * Reads `{"authorized_targets":["http://127.0.0.1:8080"],"schema_version":"1.0"}`: one to sixteen

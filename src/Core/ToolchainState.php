@@ -37,8 +37,7 @@ final readonly class ToolchainState
 
     public function __construct(
         private string $devkitVersion,
-    ) {
-    }
+    ) {}
 
     /** Fingerprint of the inputs the generated configs depend on. */
     public function configsFingerprint(ProjectContext $context): string

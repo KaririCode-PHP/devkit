@@ -27,8 +27,7 @@ final readonly class RuntimeOptions
     private function __construct(
         public array $arguments,
         public ?bool $docker,
-    ) {
-    }
+    ) {}
 
     /**
      * @param list<string>                $argv        Raw $argv, script name first

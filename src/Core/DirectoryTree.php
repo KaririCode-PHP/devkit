@@ -26,7 +26,7 @@ final class DirectoryTree
         $names = scandir($directory);
 
         return false === $names ? [] : array_map(
-            static fn (string $name): string => $directory . DIRECTORY_SEPARATOR . $name,
+            static fn(string $name): string => $directory . DIRECTORY_SEPARATOR . $name,
             array_values(array_diff($names, ['.', '..'])),
         );
     }

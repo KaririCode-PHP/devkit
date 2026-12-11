@@ -10,9 +10,7 @@ use Throwable;
 /** Trusted host integration only; no discovery, implicit install or untrusted execution. */
 final readonly class SecurityOrchestrator
 {
-    public function __construct(private PinnedProviderExecutor $executor = new PinnedProviderExecutor())
-    {
-    }
+    public function __construct(private PinnedProviderExecutor $executor = new PinnedProviderExecutor()) {}
 
     /** @return array{run_id: string, evidence: string, sha256: string, decision: array{passed: bool, reasons: list<string>}} */
     public function run(SecurityConfiguration $configuration, SecurityPolicy $policy, ScannedSource $source, ExecutionPlan $plan): array

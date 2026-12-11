@@ -19,8 +19,7 @@ final readonly class DocumentationCompositionScope
     public function __construct(
         public array $index,
         public array $active = [],
-    ) {
-    }
+    ) {}
 
     /** The same scope while it composes one more declaration. */
     public function enter(string $key): self

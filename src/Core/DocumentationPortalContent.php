@@ -16,9 +16,7 @@ use RuntimeException;
  */
 final readonly class DocumentationPortalContent
 {
-    public function __construct(private DocumentationInventory $inventory = new DocumentationInventory())
-    {
-    }
+    public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}
 
     /** @return array<string, mixed> */
     public function build(string $root, string $bytes, bool $publication = true): array
@@ -188,7 +186,7 @@ final readonly class DocumentationPortalContent
         if (! \is_array($declarations)) {
             return $rows;
         }
-        foreach (array_map(fn (mixed $declaration): ?array => $this->shownMember($declaration, $methods), $declarations) as $member) {
+        foreach (array_map(fn(mixed $declaration): ?array => $this->shownMember($declaration, $methods), $declarations) as $member) {
             $status = null === $member ? null : $this->listedStatus($items, $member);
             if (null === $member || null === $status) {
                 continue;

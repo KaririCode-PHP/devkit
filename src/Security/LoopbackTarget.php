@@ -18,9 +18,7 @@ final readonly class LoopbackTarget
      * @param int<1024, 65535> $port Its port
      * @param string $sha256 SHA-256 of the origin, which the evidence of its scan is bound to
      */
-    private function __construct(public string $origin, public int $port, public string $sha256)
-    {
-    }
+    private function __construct(public string $origin, public int $port, public string $sha256) {}
 
     /**
      * Null when the value is not the origin of a loopback address with an explicit port from 1024 to 65535.
