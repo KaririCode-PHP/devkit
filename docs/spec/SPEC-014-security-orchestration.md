@@ -97,7 +97,7 @@ php tests/security-orchestrator.php
 
 Both scripts need a trusted Linux host with PHP 8.4 or newer. `tests/security-orchestrator.php` covers the admission of the owner documents and their digest mismatch, invalid policy documents, a clean run, the missing, unknown and duplicate adapter, blocking and failing providers, the timeout, the output overflow, the wrong pin and cancellation.
 
-The CI and Code Quality workflows run both scripts together with PHPUnit, static analysis, the style check and the PHAR build. The PHPUnit tests of the commands run the orchestrator with stand-in executables:
+The CI workflow runs both scripts together with PHPUnit, static analysis, the style check and the PHAR build. The PHPUnit tests of the commands run the orchestrator with stand-in executables:
 
 ```bash
 php bin/kcode test --filter='SecurityScaCommandTest|SecurityScanCommandTest'

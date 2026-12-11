@@ -83,7 +83,7 @@ The startup mode and the secret scanner are covered by PHPUnit:
 php bin/kcode test --filter='StartupTrustTest|QualityScriptCommandTest'
 ```
 
-The CI and Code Quality workflows (`.github/workflows/ci.yml`, `.github/workflows/code-quality.yml`) run the preflights together with PHPUnit, PHPStan, Psalm, the style check and the PHAR build. The record listed under References names the revision on which they passed.
+The CI workflow (`.github/workflows/ci.yml`) runs the preflights together with PHPUnit, PHPStan, Psalm, the style check and the PHAR build. The record listed under References names the revision on which they passed.
 
 F-02 has no fixture: no test makes a pattern fail, and the requirement rests on review of `resources/quality/secret-scan.php`. F-01 has no test of its own: `tests/Integration/AssureCommandTest.php` observes the exit codes of `kcode security` through `kcode assure`.
 

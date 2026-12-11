@@ -1,6 +1,6 @@
 ---
 name: kcode
-description: Run and interpret the quality, security and documentation gates of a PHP Composer project with KaririCode Devkit (kcode). Use it to check code style, run PHPStan, Psalm and PHPUnit, audit dependencies, scan for secrets or run the assurance plan, and to read their JSON results and exit codes.
+description: Run and interpret the quality, security, performance and documentation gates of a PHP Composer project with KaririCode Devkit (kcode). Use it to check code style, run PHPStan, Psalm and PHPUnit, audit dependencies, scan for secrets, audit loops for quadratic cost or run the assurance plan, and to read their JSON results and exit codes.
 ---
 
 # kcode

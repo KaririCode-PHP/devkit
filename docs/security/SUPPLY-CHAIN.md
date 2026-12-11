@@ -339,7 +339,7 @@ The third runs the gate with a read-only token.
   tested against a real attestation, the real CLI and the real trust roots, without attesting anything.
 - PHPUnit: `QualityScriptCommandTest` (generator), `DependencyInventoryTest`, `DependencyReviewTest`
   and `SecurityDependenciesCommandTest`; for the release admission `ReleaseProvenanceTest` (59 tests,
-  with a stand-in for the CLI), `ReleaseAdmissionTest` (74), `WorkspaceTest` (6) and
+  with a stand-in for the CLI), `ReleaseAdmissionTest` (74), `WorkspaceTest` (7) and
   `SecurityReleaseCommandTest` (62).
 - `tests/supply-chain-real.php` runs 13 checks through the source launcher or the PHAR: the reference
   project, a project whose locks hold packages with known advisories audited by a real Composer, and

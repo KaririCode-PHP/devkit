@@ -340,7 +340,7 @@ python3 tests/json-schema-check.py docs/schema/assurance-summary-1.0.schema.json
 ```
 
 The PHPUnit classes cover [`kcode assure`](../CLI.md#unified-assurance-run) without a real
-tool: `AssurancePlanTest` (29 tests) for the two profiles and the settings of `devkit.php`,
+tool: `AssurancePlanTest` (30 tests) for the two profiles and the settings of `devkit.php`,
 `AssuranceSummaryTest` (70 tests) for the decision, the summary and its verification, and
 `AssureCommandTest` (58 tests) for the command with stand-in tools: every exit status of every
 control, missing tools, missing scan inputs, refused settings and arguments, the files of an evidence

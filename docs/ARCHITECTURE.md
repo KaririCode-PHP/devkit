@@ -30,12 +30,14 @@ flowchart TD
 | `src/Runner` | Resolve a tool's executable, select its config and build its arguments |
 | `src/Security` | Bounded execution, pinned provider adapters, policy, findings, evidence and release admission |
 | `src/Mcp` | The MCP server of `kcode mcp`: the protocol, the stdio transport and the catalog of exposed tools |
+| `src/Performance` | The rules, policy, findings and evidence of `perf:audit`, and the benchmarks, run modes, instruction counts and baseline of `perf:cachegrind` |
 | `src/ValueObject` | Immutable settings and results |
 | `src/Exception` | The exceptions `kcode` raises |
-| `resources/quality` | The PHP scripts of `complexity`, `secret:scan`, `sbom` and `coverage:evidence` |
+| `resources/quality` | The PHP scripts of `complexity`, `secret:scan`, `sbom`, `coverage:evidence` and `perf:audit` |
 | `resources/evidence` | The Python scripts of `kcode evidence` |
 | `resources/security` | The Semgrep rules of the security scan |
 | `resources/specification` | The KaririCode Specification manifest that `kcode` checks against, and its pin |
+| `resources/agents` | The Agent Skill that `kcode agent:skill` prints |
 
 `src/Core` orchestrates through the contracts, and the entry point wires the
 concrete implementations. The PHAR holds the source and an inline autoloader,

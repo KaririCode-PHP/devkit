@@ -69,7 +69,7 @@ php tests/security-regression.php
 php tests/security-orchestrator.php
 ```
 
-`BoundedExecutorTest` holds the fixtures of EX-01 to EX-06 and the timeout fixture of EX-07. `tests/security-orchestrator.php` holds the cancellation fixtures: before the start, during a running child, and the discarded output. Both scripts run the failing outcomes through the policy (EX-08), and the admission tests of SPEC-007 start the executor through `PinnedProviderExecutor`. The CI and Code Quality workflows add static analysis, the style check and the PHAR build.
+`BoundedExecutorTest` holds the fixtures of EX-01 to EX-06 and the timeout fixture of EX-07. `tests/security-orchestrator.php` holds the cancellation fixtures: before the start, during a running child, and the discarded output. Both scripts run the failing outcomes through the policy (EX-08), and the admission tests of SPEC-007 start the executor through `PinnedProviderExecutor`. The CI workflow adds static analysis, the style check and the PHAR build.
 
 No test passes a relative executable or a relative working directory (EX-01).
 

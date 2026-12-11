@@ -1,8 +1,8 @@
 # SPEC-002: CLI Command Interface and Execution Pipeline
 
-**Version:** 1.6.0
+**Version:** 1.7.0
 **Status:** Normative
-**Date:** 2025-02-28 (revised 2026-12-10)
+**Date:** 2025-02-28 (revised 2026-12-11)
 **Author:** Walmir Silva
 
 ## 1. Purpose
@@ -14,11 +14,14 @@ This specification defines the CLI interface, command dispatch, argument parsing
 ```text
 kcode <command> [options] [arguments]
 kcode --help | -h | help
+kcode --help --json                       (since 1.5.0)
 kcode <command> --help | -h               (since 1.5.0)
 kcode --version | -V
 kcode <command> --docker | --no-docker   (since 1.2.0)
 kcode --untrusted security:doctor        (since 1.4.0)
 ```
+
+`kcode --help --json` prints the command list as one JSON document: for each command its name, its description, whether it prepares the toolchain or the container (§4.4) and whether it accepts `--json` (§3.2). It reads no project.
 
 `--docker` / `--no-docker` are global: they are removed from the arguments before dispatch, wherever they appear before a literal `--`. Precedence: flag › `KCODE_DOCKER` (`1|true|yes|on`, `0|false|no|off`) › `devkit.php` → `docker.enabled`.
 
@@ -66,7 +69,11 @@ The [shared checks and evidence guide](../EVIDENCE.md) describes their arguments
 
 Since 1.4.0, `bin/kcode` also registers `assure`, `security:sca`, `security:scan`, `security:image`, `security:dast`, `security:dependencies`, `security:release` and the `docs:*` commands. `Application` prepares neither the toolchain nor the container for them; `assure` calls `Devkit::prepareToolchain()` itself before it runs its controls. The [CLI reference](../CLI.md) owns their options and exit codes, and [Documentation sources and verification](../DOCUMENTATION.md) describes the `docs:*` commands.
 
-Since 1.6.0, `bin/kcode` also registers `spec:check`. `Application` prepares neither the toolchain nor the container for it, and with `--json` it does not reroute the output of attached processes, since the command starts none: the command reads the project when it executes, so a project it cannot read gives an incomplete result instead of an error before the command. The [CLI reference](../CLI.md#specification-conformance) owns its options and exit codes.
+Since 1.5.0, `bin/kcode` also registers `agent:skill` and `mcp`. `Application` prepares neither the toolchain nor the container for them: `agent:skill` prints the bundled Agent Skill, and `mcp` runs each of its tools as a child of the same launcher, which prepares what that command needs. [AI agents](../AI-AGENTS.md) describes them.
+
+Since 1.6.0, `bin/kcode` also registers `spec:check` and `docs:examples:run`. `Application` prepares neither the toolchain nor the container for `spec:check`, and with `--json` it does not reroute the output of attached processes, since the command starts none: the command reads the project when it executes, so a project it cannot read gives an incomplete result instead of an error before the command. For `docs:examples:run`, which runs the examples where the project's code runs, it prepares only the container. The [CLI reference](../CLI.md#specification-conformance) owns the options and exit codes of `spec:check`, and [Documentation sources and verification](../DOCUMENTATION.md#running-the-examples) those of `docs:examples:run`.
+
+Since 1.7.0, `bin/kcode` also registers `perf:audit` and `perf:cachegrind`, which run where the project's PHP runs. `Application` prepares the toolchain and the container for `perf:audit`, whose scanner reads nikic/php-parser from `.kcode/vendor`, and only the container for `perf:cachegrind`. The [CLI reference](../CLI.md#performance) owns their options and exit codes, and [SPEC-015](SPEC-015-performance-audit-and-evidence.md) their contract.
 
 ### 3.2 Command-specific options
 
@@ -128,7 +135,11 @@ Without an option, `clean` removes `.kcode/build/` and creates it again. `--all`
 
 #### `quality`
 
-No command-specific options. Runs the pipeline: `cs-fixer --dry-run → phpstan → psalm → phpunit`. Unavailable tools are skipped automatically.
+No command-specific option other than `--json`. Runs the pipeline: `cs-fixer --dry-run → phpstan → psalm → phpunit`. Unavailable tools are skipped automatically.
+
+#### `--json` (since 1.5.0)
+
+`test`, `analyse`, `cs:fix`, `rector` and `quality` accept `--json` and consume it: the command prints one JSON report instead of the human output, with the exit code it returns without the flag, and passes its other arguments to the tools as before (§5.1). `spec:check` and `docs:examples:run` (since 1.6.0), and `perf:audit` and `perf:cachegrind` (since 1.7.0), accept it too and print their own documents. `kcode --help --json` reports which commands accept it, and the [CLI reference](../CLI.md#json-output) describes the documents.
 
 ## 4. Dispatch architecture
 
@@ -178,7 +189,7 @@ kcode cs:fix --check --using-cache=no
 
 ### 4.4 Toolchain preparation (since 1.2.0)
 
-Before a command whose `requiresToolchain()` is `true`, `Application` calls `Devkit::prepareToolchain()`; for `requiresContainer()` only (`security`, `secret:scan`, `sbom`), it calls `Devkit::prepareContainer()`. A non-zero result aborts the command with that exit code.
+Before a command whose `requiresToolchain()` is `true`, `Application` calls `Devkit::prepareToolchain()`; for `requiresContainer()` only (`security`, `secret:scan`, `sbom`, `docs:examples:run`, `perf:cachegrind`), it calls `Devkit::prepareContainer()`. A non-zero result aborts the command with that exit code.
 
 `prepareToolchain()` provisions KaririCode components and projects that already have `.kcode/` ([ADR-008](../adr/ADR-008-on-demand-provisioning.md)): regenerate stale configs, start the container in Docker mode, install a missing or stale toolchain, run `composer install` when `vendor/autoload.php` is missing. Regenerating the configs and each installation print one `⚙` line. `KCODE_NO_PROVISION` set to `1`, `true`, `yes` or `on` disables provisioning. When a project is not provisioned and has no `.kcode/`, a hint to run `kcode init` is printed, except in container mode.
 
@@ -203,6 +214,8 @@ Since 1.4.0 the decision is `ProjectContext::$autoProvision` ([SPEC-001](SPEC-00
 |---|---|
 | STDOUT | Info messages, tool output, banners |
 | STDERR | Error messages, exception messages |
+
+With `--json` (since 1.5.0), STDOUT carries the JSON document only. For a command that prepares the toolchain or the container, `Application` writes the provisioning messages and the output of the processes it attaches to STDERR; a command that prepares neither starts no process before it executes (§3.1).
 
 ### 5.2 ANSI formatting
 

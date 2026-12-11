@@ -136,11 +136,12 @@ publishes nothing and starts no service.
 |---|---|---|
 | `assurance.json` | `kcode assure` | The summary |
 | `security-evidence.json`, `security.sarif` | `security-scan` | Canonical evidence and SARIF 2.1.0 of [`security:scan`](security/SECURITY-SCAN.md) |
+| `performance-evidence.json`, `performance.sarif` | `performance` | The evidence and SARIF 2.1.0 of [`perf:audit`](spec/SPEC-015-performance-audit-and-evidence.md) |
 | `architecture.json` | `architecture` | The report of `kcode docs:architecture` |
 | `knowledge.json` | `documentation` | The knowledge export of `kcode docs:export` |
 
 The run needs the source it is declared for (`--revision`, `--source-sha256`, `--state`), which the
-caller measures. It first removes those five files when an earlier run left them, and touches no
+caller measures. It first removes those seven files when an earlier run left them, and touches no
 other file of the directory.
 
 | Field | Content |
@@ -187,9 +188,10 @@ expects, obtained apart from the directory, and the command checks that:
   for the control. The bytes inspected are held to the recorded SHA-256 once more, so an export
   replaced after its digest was checked is refused (since 1.5.0).
 
-`security.sarif` and `architecture.json` are held to their digests only. A verified summary repeats
-its decision: exit 0 for `passed`, 1 for `failed`, 2 for `incomplete`. A summary that does not verify
-ends with exit 2 and one reason, and nothing is established about the source.
+`security.sarif`, `performance-evidence.json`, `performance.sarif` and `architecture.json` are held to
+their digests only. A verified summary repeats its decision: exit 0 for `passed`, 1 for `failed`, 2 for
+`incomplete`. A summary that does not verify ends with exit 2 and one reason, and nothing is
+established about the source.
 
 | Reason | Meaning |
 |---|---|

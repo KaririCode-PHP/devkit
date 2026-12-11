@@ -92,6 +92,7 @@ Devkit and gives one result. It needs no configuration of its own: when `kcode c
 | Composer 2 on the `PATH` | `kcode init` and the `dependencies` control | You |
 | The `kcode` launcher | Every command | You; verify the checksum of the PHAR |
 | PHP-CS-Fixer, PHPStan, Psalm, PHPUnit | `style`, `static-analysis`, `tests` | `kcode init` |
+| nikic/php-parser | `performance` | `kcode init`, as a dependency of PHPUnit and Psalm |
 | Git (optional) | Measuring the source for `--evidence`; `docs:export --provenance` | You |
 | Docker with Compose v2 (optional) | `--docker` | You |
 | Infection (optional) | `mutation` | `tools` in `devkit.php` |
@@ -114,7 +115,7 @@ Limits of the workflow:
 
 - A control is judged by the exit status of its command. `assure` reads no finding from what a tool
   prints, so a command that ends with exit 0 passes here as it passes on its own. The one exception
-  concerns reports: `architecture` and `documentation` must print valid JSON, and with `--evidence`
+  concerns reports: `performance`, `architecture` and `documentation` must print valid JSON, and with `--evidence`
   every report of a control that completed must be written, or the control ends as `error`.
 - The revision, the source digest and the state of a summary are declared by the caller, and its
   digests are consistency checks, not signatures: see

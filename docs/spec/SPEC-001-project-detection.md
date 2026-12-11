@@ -1,8 +1,8 @@
 # SPEC-001: Project Detection and Configuration Merging
 
-**Version:** 1.6.0
+**Version:** 1.7.0
 **Status:** Normative
-**Date:** 2025-02-28 (revised 2026-12-10)
+**Date:** 2025-02-28 (revised 2026-12-11)
 **Author:** Walmir Silva
 
 ## 1. Purpose
@@ -176,13 +176,15 @@ Adoption policy (since 1.4.0): the detector also resolves `ProjectContext::$auto
 
 `devkit.php` → `root_configs` (bool, default `false`) is stored as `ProjectContext::$rootConfigs`. When `true`, runners use committed root tool configs (SPEC-003 §4.5); otherwise the generated `.kcode/` configs.
 
-#### 4.3.14 Quality profile and assurance settings
+#### 4.3.14 Quality profile, assurance and performance settings
 
 `devkit.php` → `quality_profile` selects the defaults of §7.4. Its values are `generic` and `kariricode`; any other value throws `ConfigurationException::invalidOverride()`. Without the key, a project whose Composer name starts with `kariricode/` gets `kariricode` and every other project gets `generic`. It is stored as `ProjectContext::$qualityProfile`.
 
 `devkit.php` → `assurance` (array, default `[]`) is stored as written in `ProjectContext::$assurance`. `AssurancePlan` validates it when `kcode assure` runs.
 
-[Configuration](../CONFIGURATION.md) describes `quality_profile`, `auto_provision` and `assurance` for users.
+Since 1.7.0, `devkit.php` → `performance` (array, default `[]`) is stored as written in `ProjectContext::$performance`. `PerformancePolicy` validates it when `kcode perf:audit` runs, and `BenchmarkPlan` when `kcode perf:cachegrind` runs ([SPEC-015](SPEC-015-performance-audit-and-evidence.md#6-configuration)).
+
+[Configuration](../CONFIGURATION.md) describes `quality_profile`, `auto_provision`, `assurance` and `performance` for users.
 
 ## 5. `DevkitConfig`
 
@@ -208,16 +210,17 @@ The file must return an associative array. Non-array returns throw `Configuratio
 
 ### 5.3 Type safety
 
-`DevkitConfig::get()` enforces type consistency between the override value and the default:
+Since 1.7.0, `DevkitConfig` reads each setting through a typed reader: `bool()`, `int()`, `string()`, `stringList()`, `stringMap()`, `map()` and `array()`. A reader returns the default when `devkit.php` does not set the key. When the key holds another type, or a list or map holds an entry of another type, it throws `ConfigurationException::invalidOverride()`, which names the key and the expected type:
 
 ```php
 // illustrative: an excerpt, not a program
-$config->get('phpstan_level', 9);     // OK: int override for int default
-$config->get('phpstan_level', '9');    // Throws: string override for int default
-$config->get('source_dirs', null);     // OK: null default bypasses type check
+$config->int('phpstan_level', 9);           // 'phpstan_level' => 8 gives 8
+$config->int('phpstan_level', 9);           // 'phpstan_level' => '8' throws: Expected integer, got string.
+$config->stringList('source_dirs', null);   // no 'source_dirs' gives null: detect from composer.json (§4.3.4)
+$config->stringList('source_dirs', null);   // 'source_dirs' => ['src', 7] throws: Expected a list of strings, got array.
 ```
 
-**Rationale for null bypass:** `null` defaults indicate "detect from composer.json if not overridden." The override type is validated implicitly by the consuming code.
+`array()` checks only that the value is an array: the entries of `assurance` and `performance` are checked by the command that reads them (§4.3.14, §5.5). Up to 1.6.0, `get()` compared the type of an override with that of its default, and a `null` default skipped the check, so a `source_dirs` of another type reached the generated configurations.
 
 ### 5.4 Opt-in marker (since 1.2.0)
 
@@ -225,7 +228,7 @@ $config->get('source_dirs', null);     // OK: null default bypasses type check
 
 ### 5.5 Unknown keys
 
-Unknown keys in `devkit.php` are silently ignored. This provides forward-compatibility — a newer Devkit version can introduce keys without breaking older config files. Entries inside `assurance` (since 1.4.0) are the exception: `kcode assure` rejects an unknown one.
+Unknown keys in `devkit.php` are silently ignored. This provides forward-compatibility — a newer Devkit version can introduce keys without breaking older config files. Entries inside `assurance` (since 1.4.0) and `performance` (since 1.7.0) are the exceptions: `kcode assure` rejects an unknown entry of `assurance`, and `kcode perf:audit` and `kcode perf:cachegrind` reject an unknown key of `performance`.
 
 ## 6. `ProjectContext`
 

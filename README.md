@@ -59,9 +59,7 @@ tests, thresholds, baselines and release criteria.
 Devkit brings independent engineering controls into one local-first,
 evidence-driven toolchain. The diagram is the target architecture, not a claim
 that every pillar is implemented: the table below it lists what each pillar
-holds. A dashed pillar belongs to the vision only: Devkit has no capability for
-it, and the [roadmap](docs/security/SECURITY-ROADMAP.md), which is closed, plans
-none.
+holds.
 
 ```mermaid
 flowchart TB
@@ -80,14 +78,12 @@ flowchart TB
     C --- D
     A --- D
     K --- D
-    P -.- D
-    G -.- D
+    P --- D
+    G --- D
     D --> E["Unified policy, evidence and traceability"]
     E --> R["Local · Docker (optional) · CI/CD"]
     classDef core fill:#274b40,stroke:#379577,color:#fff,stroke-width:2px
-    classDef vision stroke-dasharray: 5 5
     class D core
-    class P,G vision
 ```
 
 | Pillar | Commands |
@@ -97,7 +93,7 @@ flowchart TB
 | Supply chain | `sbom`, `security:dependencies`, `security:release`; the checksum and attestation of each release |
 | Architecture | `docs:architecture` |
 | Knowledge | The other `docs:*` commands |
-| Performance | `perf:audit`, `perf:cachegrind` (unreleased) |
+| Performance | `perf:audit`, `perf:cachegrind` |
 | Compliance | `spec:check`: the KaririCode Specification |
 
 `kcode assure` is the unified decision of the diagram: it runs
@@ -116,6 +112,7 @@ export a versioned summary with their reports.
 - Network access when `kcode init` installs the toolchain
 - Docker with Compose v2, only for the container mode
 - Python 3.10 or later on the host, only for `kcode evidence`
+- Valgrind where PHP runs, only for `kcode perf:cachegrind`
 
 The security scans (`security:sca`, `security:scan`, `security:image`,
 `security:dast`) and the release admission also need a trusted Linux host and
@@ -127,8 +124,8 @@ Download the release PHAR and its checksum, and install the PHAR only when the
 checksum matches (Linux and WSL2):
 
 ```bash
-curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.6.0/kcode.phar
-curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.6.0/kcode.phar.sha256
+curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.7.0/kcode.phar
+curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.7.0/kcode.phar.sha256
 sha256sum -c kcode.phar.sha256 && sudo install -m 0755 kcode.phar /usr/local/bin/kcode
 kcode --version
 ```
@@ -136,7 +133,7 @@ kcode --version
 Or install it with Composer, and add Composer's global bin directory to `PATH`:
 
 ```bash
-composer global require kariricode/devkit:1.6.0
+composer global require kariricode/devkit:1.7.0
 ```
 
 [Releases](docs/RELEASES.md) describes the verification in detail and how to
@@ -190,8 +187,8 @@ gives a tool config committed at the project root precedence. See
 | Secret scan | `kcode secret:scan` |
 | Complexity budgets | `kcode complexity` |
 | Conformance with the KaririCode Specification | `kcode spec:check` |
-| Loops whose cost grows with the square of their array (unreleased) | `kcode perf:audit` |
-| Instruction counts of the benchmarks against a baseline (unreleased) | `kcode perf:cachegrind` |
+| Loops whose cost grows with the square of their array | `kcode perf:audit` |
+| Instruction counts of the benchmarks against a baseline | `kcode perf:cachegrind` |
 | CycloneDX SBOM | `kcode sbom` |
 | Selected controls as one decision | `kcode assure --plan`, `kcode assure` |
 | Pinned lock audit with evidence | `kcode security:sca --help` |
@@ -207,9 +204,10 @@ gives a tool config committed at the project root precedence. See
 | MCP server for AI agents | `kcode mcp` |
 
 `kcode quality` runs the style check, PHPStan, Psalm and PHPUnit, and nothing
-else. Mutation testing, complexity budgets, secret scanning and the SBOM are
-separate commands, to run as gates of their own; `kcode assure` can select the first three as controls. `kcode --help` lists every command,
-and the [CLI reference](docs/CLI.md) describes them.
+else. Mutation testing, complexity budgets, the performance audit, secret
+scanning and the SBOM are separate commands, to run as gates of their own;
+`kcode assure` can select the first four as controls. `kcode --help` lists
+every command, and the [CLI reference](docs/CLI.md) describes them.
 
 ## Independent consumers and policies
 
@@ -375,7 +373,7 @@ the gates a pull request passes.
 Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes, and
 keep sensitive details out of public issues. SECURITY.md also holds the threat
 model, the map of every OWASP ASVS 5.0 level 1 requirement to the test that
-verifies it, and the supply chain (unreleased).
+verifies it, and the supply chain (since 1.7.0).
 
 `kcode` loads the project's Composer autoloader and `devkit.php`, and its tools
 execute the project's code: run it only on a project and a host you trust. The

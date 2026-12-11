@@ -1,6 +1,6 @@
 # ADR-027: A performance rule needs a measurement that proves it
 
-**Status:** Accepted (unreleased)
+**Status:** Accepted
 **Date:** 2026-12-11
 
 ## Context

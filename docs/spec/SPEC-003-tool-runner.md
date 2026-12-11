@@ -1,8 +1,8 @@
 # SPEC-003: Tool Runner Abstraction and Process Execution
 
-**Version:** 1.6.0
+**Version:** 1.7.0
 **Status:** Normative
-**Date:** 2025-02-28 (revised 2026-12-10)
+**Date:** 2025-02-28 (revised 2026-12-11)
 **Author:** Walmir Silva
 
 ## 1. Purpose
@@ -162,6 +162,8 @@ $elapsed = (hrtime(true) - $start) / 1_000_000_000;
 
 `hrtime(true)` returns nanoseconds as an integer. Division by 10^9 converts to seconds. Result is rounded to 3 decimal places (millisecond precision).
 
+Since 1.6.0, `execute()` takes an optional time limit, `?int $timeoutSeconds`: at least 1 second, none when `null`. A command still running when the limit passes is killed with `SIGKILL`, the direct child only, and its `ToolResult` is `timedOut`, with exit code `124` and the output it wrote before (§6). In container mode the killed process is the `docker compose exec` client; what it started in the container ends on its own.
+
 ### 5.3 Binary resolution (three-tier)
 
 See [ADR-004](../adr/ADR-004-binary-resolution.md) for full rationale.
@@ -214,13 +216,14 @@ final readonly class ToolResult
         public string $stdout,
         public string $stderr,
         public float  $elapsedSeconds,
+        public bool   $timedOut = false,   // since 1.6.0
     );
 }
 ```
 
 ### 6.2 Derived property
 
-`$success = (0 === $exitCode)` — computed in constructor, immutable.
+`$success = (0 === $exitCode && ! $timedOut)` — computed in constructor, immutable. A process stopped at its time limit (§5.2) has exit code `124` and never succeeds.
 
 ### 6.3 Combined output
 

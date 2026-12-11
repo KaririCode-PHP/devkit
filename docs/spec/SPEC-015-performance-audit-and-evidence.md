@@ -1,7 +1,7 @@
 # SPEC-015: Performance audit, instruction gate and rule proofs
 
 **Version:** 1.0
-**Status:** Normative (unreleased)
+**Status:** Normative
 **Date:** 2026-12-11
 
 ## 1. Purpose
@@ -35,6 +35,10 @@ function, a function or a class declared in it.
 A rule names an array by its access path: a variable (`$queue`) or a property of `$this` (`$this->queue`).
 An array reached any other way is not followed. A call reported for a nested loop and for the loop around it
 is reported once.
+
+`KC-PERF-001` does not report an array that a statement of the loop body itself sets to a value that does
+not read it, such as `$seen = [];`: the array starts again on each iteration, so a search cannot see what an
+earlier iteration appended. A loop nested in the body is a loop of its own.
 
 A finding holds the rule, the file relative to the project root, the line and the occurrence of the rule on
 that line, with the scanner's version and SHA-256. It holds no excerpt of the source.
@@ -219,8 +223,9 @@ For `perf:cachegrind` the metrics are:
 
 ## 9. Acceptance
 
-- The scanner, the commands and `src/Performance/` pass PHPStan `max` and Psalm `errorLevel="1"` without a
-  baseline. The scanner passes Psalm at the level CI uses for bundled scripts.
+- The scanner, the commands and `src/Performance/` pass PHPStan `max` without a baseline. The commands and
+  `src/Performance/` pass Psalm `errorLevel="1"` without a baseline, and the scanner passes Psalm at the
+  level CI uses for bundled scripts.
 - The PHPUnit tests run `perf:cachegrind` with a stand-in for Valgrind and need no Valgrind.
 - CI runs `tests/performance-proof.php` with Valgrind, and `kcode perf:audit` on the devkit.
 

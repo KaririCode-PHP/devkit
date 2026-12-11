@@ -1,7 +1,7 @@
 # Security policy
 
 This policy follows §24.5 of the KaririCode Specification 4.5.0. `composer.json` declares ASVS level 1
-under `extra.kariricode` (unreleased): every level 1 requirement of OWASP ASVS 5.0.0 is mapped below to
+under `extra.kariricode` (since 1.7.0): every level 1 requirement of OWASP ASVS 5.0.0 is mapped below to
 the test that verifies it, or shown not to apply. A requirement without a test is not claimed.
 
 ## Supported versions
@@ -42,12 +42,12 @@ security gate below, so a release never ships with an advisory the audit knows o
 ## Threat model
 
 The full model, informed by STRIDE, is in [Threat model](docs/security/THREAT-MODEL.md). Its assets are
-the scanned project's source and credentials, the owner's security policy and configuration, the
-toolchain under `.kcode/`, the security evidence and the released PHAR. Its actors are the developer, the
-CI runner, the maintainer, an external tool, an AI agent connected through `kcode mcp`, and an untrusted
-contributor. Its trust boundaries are the checkout and the CLI, the CLI and each process it starts, the
-CLI and the file system, a tool report and the policy gate, the MCP client and the CLI, and CI and the
-release.
+the scanned project's source, credentials and dependency graphs, the owner's security policy and
+configuration, the toolchain under `.kcode/`, the security evidence and the released PHAR. Its actors are
+the developer, the CI runner, the maintainer, an external tool, an AI agent connected through `kcode mcp`,
+and an untrusted contributor. Its trust boundaries include the checkout and the CLI, the CLI and each
+process it starts, the CLI and the file system, a tool report and the policy gate, the MCP client and the
+CLI, and CI and the release.
 
 The project's own code is trusted: `devkit.php`, the autoloader and the tool configurations run as the
 project's code, and `kcode` is no sandbox. Everything else that crosses a boundary is data: `composer.json`,
@@ -74,7 +74,7 @@ hypotheses drawn from those boundaries, not confirmed exploits.
 
 The tests named below are in `tests/Unit` and `tests/Integration` unless a path says otherwise. `CI` names
 a step of the [CI workflow](.github/workflows/ci.yml). The tests of the PHPUnit group `fail-closed` inject a
-fault into a security path and expect a denial or a refusal; CI runs them as their own step (unreleased).
+fault into a security path and expect a denial or a refusal; CI runs them as their own step (since 1.7.0).
 
 ### Level 1, claimed
 
@@ -84,8 +84,8 @@ fault into a security path and expect a denial or a refusal; CI runs them as the
 | 1.2.2 Encoding of URLs | Portal routes encode each segment with `rawurlencode`, after a tag is admitted against an allow-list | `DocumentationReleaseIdentityTest::acceptsOnlyAVersionTagWithoutBuildMetadata`, `::refusesAnythingButAVersionTagBeforeItAsksGit` |
 | 1.2.3 Encoding of JSON | Every JSON document is written with `json_encode` and `JSON_THROW_ON_ERROR`; MCP answers malformed input as JSON-RPC requires | `McpProtocolTest::answersMalformedMessagesAsJsonRpcRequires`, `JsonOutputTest::listsEveryCommandAsJsonWithoutAProject` |
 | 1.2.5 OS command injection | Processes start from an argument list, never through a shell; a NUL byte in an argument is refused | `ProcessExecutorTest::executePassesEachArgumentLiterallyWithoutAShell`, `PinnedProviderExecutorTest::rejectsAnEmptyFileAndAPathWithANulByte` |
-| 1.3.2 No dynamic code execution | `src/` uses no `eval`, `unserialize`, `shell_exec`, `exec`, `system` or `popen`; `devkit.php` is the project's own code, required as a file | CI `Assemble the release candidate`: the `semgrep` provider with `kcode.php.eval-of-dynamic-code` and the other PHP rules on `src/` |
-| 1.5.1 Restrictive XML parsers | The shipped code parses no XML | CI `Assemble the release candidate`: the `semgrep` rule `kcode.php.xml-external-entities-enabled` on `src/` |
+| 1.3.2 No dynamic code execution | `src/` uses no `eval`, `unserialize`, `shell_exec`, `exec`, `system` or `popen`; `devkit.php` is the project's own code, required as a file | CI `Assemble the release candidate and its evidence`: the `semgrep` provider with `kcode.php.eval-of-dynamic-code` and the other PHP rules on `src/` |
+| 1.5.1 Restrictive XML parsers | The shipped code parses no XML | CI `Assemble the release candidate and its evidence`: the `semgrep` rule `kcode.php.xml-external-entities-enabled` on `src/` |
 | 2.1.1 Documented validation rules | Every document kcode reads from an owner has a published JSON schema in [docs/schema](docs/schema) | `ActiveScanAuthorizationTest::isDescribedByThePublishedSchema`; CI validates the evidence, SARIF and reports against their schemas |
 | 2.2.1 Positive input validation | Owner documents are refused unless they are the canonical form of their schema; decoded values are typed or refused; tool reports that cannot be trusted end `incomplete` | `SecurityConfigurationTest::rejectsUnknownFieldsDuplicateKeysAndMalformedDocuments`, `TrustedPolicyLoaderTest::refusesAPolicyThatIsNotTheCanonicalFormOfItsSchema`, `DevkitConfigTest::typedReadersRefuseASettingOfAnotherType`, `DecodedTest`, `SemgrepAdapterTest::rejectsAResultItCannotTrust` |
 | 2.2.2 Validation at a trusted layer | The CLI validates every input itself; nothing relies on a client | `ToolCatalogTest::refusesAnArgumentItDoesNotAccept`, `SecurityPolicyEngineTest::refusesAnInvalidScopeOrReportList` |
@@ -95,10 +95,10 @@ fault into a security path and expect a denial or a refusal; CI runs them as the
 | 8.2.1 Function-level access | MCP serves a fixed catalog and refuses any other tool or argument; `--untrusted` refuses project commands | `ToolCatalogTest::exposesNoCommandThatChangesTheProjectOrRunsAnArbitraryProgram`, `McpCommandTest::isRefusedInUntrustedModeAndTakesNoArgument`, `StartupTrustTest::untrustedModeRefusesProjectCommandsBeforeConfigurationAndProvisioning` |
 | 8.2.2 Data-specific access | An active scan reaches only the targets the owner's document lists, and only on the loopback interface | `ActiveScanAuthorizationTest::allowsTheTargetsItListsAndNoOther`, `::isAdmittedOnlyUnderTheDigestOfItsBytes`, `LoopbackTargetTest::refusesWhateverIsNotALoopbackOriginWithAnUnprivilegedPort` |
 | 8.3.1 Authorization at a trusted layer | The decisions above are taken by the CLI process, before any tool starts | `PinnedProviderExecutorTest::denialNeverRunsTheProviderAndTamperingInvalidatesAdmission` |
-| 11.4.1 Approved hash functions | SHA-256 for every pin, digest, evidence and fingerprint (unreleased: SHA-1 fingerprints replaced) | `PinnedProviderExecutorTest::admitsOnlyMatchingCanonicalExecutable`, `SecurityEvidenceTest::rejectsTamperingAndNoncanonicalBytesEvenWithNewDigest`, `ToolchainStateTest::fingerprintsAreSha256Digests` |
-| 13.4.1 No source control metadata | The PHAR holds no `.git` or `.github` path | CI `Verify PHAR` (unreleased) |
+| 11.4.1 Approved hash functions | SHA-256 for every pin, digest, evidence and fingerprint (SHA-1 fingerprints replaced in 1.7.0) | `PinnedProviderExecutorTest::admitsOnlyMatchingCanonicalExecutable`, `SecurityEvidenceTest::rejectsTamperingAndNoncanonicalBytesEvenWithNewDigest`, `ToolchainStateTest::fingerprintsAreSha256Digests` |
+| 13.4.1 No source control metadata | The PHAR holds no `.git` or `.github` path | CI `Verify PHAR` |
 | 15.1.1 Remediation time frames | [Remediation time frames](#remediation-time-frames) | This document |
-| 15.2.1 Components within their time frames | Both locks are audited on every run, and the release candidate is held back by any advisory | CI `Audit resolved toolchain dependencies`; Code Quality `composer audit`; CI `Assemble the release candidate`: the `composer-audit` and `composer-audit-toolchain` providers |
+| 15.2.1 Components within their time frames | Both locks are audited on every run, and the release candidate is held back by any advisory | CI `Audit resolved toolchain dependencies`; Code Quality `composer audit`; CI `Assemble the release candidate and its evidence`: the `composer-audit` and `composer-audit-toolchain` providers |
 | 15.3.1 Only the required fields | Findings keep a fixed set of fields; raw tool output and secret values are never recorded; MCP returns a bounded output | `GitleaksAdapterTest::scansTheProjectDirectoryWithItsOwnConfigurationAndFullRedaction`, `SecurityFindingTest::rejectsInvalidIdentityClassificationAndRawOutputFields`, `McpProtocolTest::keepsTheEndOfALongOutputAndLeavesOutAnOversizedReport`, `BoundedExecutorTest::childEnvironmentIsExplicitAndNotInherited` |
 
 ### Level 1, not applicable
@@ -129,7 +129,7 @@ start and the pinned executables, are not claimed until the level is.
 ## Security gate
 
 The release candidate of every CI run is scanned with `kcode security:scan` through the PHAR it builds
-(`tests/security-self-scan.php`, unreleased): the six providers (`composer-audit`,
+(`tests/security-self-scan.php`, since 1.7.0): the six providers (`composer-audit`,
 `composer-audit-toolchain`, `gitleaks`, `psalm-taint`, `semgrep`, `semgrep-config`) are required, and a
 finding of severity `low` or higher blocks, stricter than the `medium` of §24.3. CI fails unless the result
 is `passed`. On `main`, the release admission checks that evidence against the attested candidate.
@@ -139,7 +139,7 @@ is `passed`. On `main`, the release admission checks that evidence against the a
 
 - **Runtime dependencies.** None: the `require` of `composer.json` holds PHP only
   ([ADR-002](docs/adr/ADR-002-zero-dependencies.md)). The PHAR bundles `src/`, `bin/kcode`, `LICENSE`, the
-  bundled scripts and rules of `resources/` and an inline autoloader; the tools it runs are provisioned
+  scripts, rules, specification manifest and Agent Skill of `resources/` and an inline autoloader; the tools it runs are provisioned
   into the project's `.kcode/` at run time.
 - **Locks.** The development lock and the toolchain lock are resolved anew on every CI run and are not
   committed ([ADR-021](docs/adr/ADR-021-devkit-gates-itself.md)), so a CI run is not reproducible from a
