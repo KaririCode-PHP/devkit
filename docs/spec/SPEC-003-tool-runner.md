@@ -71,6 +71,7 @@ Exceptions are only thrown for programming errors (e.g., unknown tool name in `D
 Concrete runners implement `toolName()` of the interface and two abstract methods:
 
 ```php
+// illustrative: an excerpt, not a program
 abstract protected function vendorBin(): string;
 abstract protected function defaultArguments(): array;
 ```
@@ -84,6 +85,7 @@ run(arguments) → binary() → [binary, ...defaultArguments(), ...arguments] �
 ### 4.2 Binary caching
 
 ```php
+// illustrative: an excerpt, not a program
 protected function binary(): ?string
 {
     return $this->resolvedBinary ??= $this->executor->resolveBinary($this->vendorBin());
@@ -140,6 +142,7 @@ PHPUnit runs no test when a coverage report is configured and no driver is loade
 ### 5.1 Process spawning
 
 ```php
+// illustrative: an excerpt, not a program
 proc_open($command, $descriptors, $pipes, $workingDirectory)
 ```
 
@@ -164,6 +167,7 @@ $elapsed = (hrtime(true) - $start) / 1_000_000_000;
 See [ADR-004](../adr/ADR-004-binary-resolution.md) for full rationale.
 
 ```php
+// illustrative: an excerpt, not a program
 resolveBinary(string $vendorBin): ?string
 ```
 
@@ -199,6 +203,7 @@ Tier 1 is checked in both source and PHAR execution. The PHAR contains no QA bin
 ### 6.1 Structure
 
 ```php
+// illustrative: an excerpt, not a program
 final readonly class ToolResult
 {
     public bool $success;
@@ -220,6 +225,7 @@ final readonly class ToolResult
 ### 6.3 Combined output
 
 ```php
+// illustrative: an excerpt, not a program
 public function output(): string
 ```
 
@@ -230,6 +236,7 @@ Returns `trim(stdout + "\n" + stderr)`. Falls back to `'(no output)'` when both 
 ### 7.1 Aggregation
 
 ```php
+// illustrative: an excerpt, not a program
 final readonly class QualityReport
 {
     public bool  $passed;        // all results successful

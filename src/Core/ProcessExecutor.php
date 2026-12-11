@@ -61,10 +61,15 @@ final readonly class ProcessExecutor
     /**
      * Execute a command and capture the result.
      *
-     * @param list<string> $command     Full command with arguments.
-     * @param bool         $inContainer Wrap with `docker compose exec` when containerized.
+     * With a time limit, a command still running when it passes is killed (SIGKILL, the direct child
+     * only) and the result is `timedOut`, with exit code 124. In container mode the killed process is the
+     * `docker compose exec` client; what it started in the container ends on its own.
+     *
+     * @param list<string>  $command        Full command with arguments.
+     * @param bool          $inContainer    Wrap with `docker compose exec` when containerized.
+     * @param int|null      $timeoutSeconds The time limit in seconds, at least 1; none when null
      */
-    public function execute(string $toolName, array $command, bool $inContainer = true): ToolResult
+    public function execute(string $toolName, array $command, bool $inContainer = true, ?int $timeoutSeconds = null): ToolResult
     {
         $command = $this->prepare($command, $inContainer, false);
         $start = hrtime(true);
@@ -92,7 +97,12 @@ final readonly class ProcessExecutor
 
         fclose($pipes[0]);
 
-        [$stdout, $stderr] = $this->drain($pipes[1], $pipes[2]);
+        $deadline = null === $timeoutSeconds ? null : (float) $start / 1e9 + (float) $timeoutSeconds;
+        [$stdout, $stderr, $timedOut] = $this->drain($pipes[1], $pipes[2], $deadline);
+
+        if ($timedOut) {
+            proc_terminate($process, 9);
+        }
 
         fclose($pipes[1]);
         fclose($pipes[2]);
@@ -102,10 +112,11 @@ final readonly class ProcessExecutor
 
         return new ToolResult(
             toolName: $toolName,
-            exitCode: $exitCode,
+            exitCode: $timedOut ? 124 : $exitCode,
             stdout: $stdout,
             stderr: $stderr,
             elapsedSeconds: round($elapsed, 3),
+            timedOut: $timedOut,
         );
     }
 
@@ -195,7 +206,7 @@ final readonly class ProcessExecutor
     }
 
     /**
-     * Read stdout and stderr concurrently until both reach EOF.
+     * Read stdout and stderr concurrently until both reach EOF, or until the deadline passes.
      *
      * Reading one pipe to EOF before the other deadlocks as soon as the child
      * fills the second pipe's buffer (64 KiB on Linux): the child blocks on
@@ -204,9 +215,10 @@ final readonly class ProcessExecutor
      *
      * @param resource $stdoutPipe
      * @param resource $stderrPipe
-     * @return array{string, string}
+     * @param float|null $deadline The hrtime() reading, in seconds, after which reading stops; none when null
+     * @return array{string, string, bool} Both outputs, and whether the deadline passed first
      */
-    private function drain($stdoutPipe, $stderrPipe): array
+    private function drain($stdoutPipe, $stderrPipe, ?float $deadline = null): array
     {
         stream_set_blocking($stdoutPipe, false);
         stream_set_blocking($stderrPipe, false);
@@ -215,11 +227,16 @@ final readonly class ProcessExecutor
         $open = ['stdout' => $stdoutPipe, 'stderr' => $stderrPipe];
 
         while ([] !== $open) {
+            $remaining = null === $deadline ? null : $deadline - (float) hrtime(true) / 1e9;
+
+            if (null !== $remaining && $remaining <= 0.0) {
+                return [$buffers['stdout'], $buffers['stderr'], true];
+            }
+
             $read = array_values($open);
             $write = null;
             $except = null;
-
-            if (false === stream_select($read, $write, $except, 1)) {
+            if (false === stream_select($read, $write, $except, 0, $this->wait($remaining))) {
                 break;
             }
 
@@ -236,6 +253,12 @@ final readonly class ProcessExecutor
             }
         }
 
-        return [$buffers['stdout'], $buffers['stderr']];
+        return [$buffers['stdout'], $buffers['stderr'], false];
+    }
+
+    /** The stream_select() wait in microseconds: one second, or what is left before the deadline if less. */
+    private function wait(?float $remaining): int
+    {
+        return null === $remaining ? 1_000_000 : min(1_000_000, (int) ceil($remaining * 1e6));
     }
 }

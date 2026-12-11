@@ -17,6 +17,7 @@ This is an API for a trusted Linux host. It is not a command and not a sandbox. 
 ## 3. Owner documents
 
 ```php
+// illustrative: an excerpt, not a program
 public static function configuration(string $bytes, string $expectedDigest): SecurityConfiguration
 
 public static function policy(string $bytes, string $expectedDigest): SecurityPolicy
@@ -52,6 +53,7 @@ The adapters of real tools are `ComposerAuditAdapter`, `PsalmTaintAdapter`, `Git
 ## 5. Run
 
 ```php
+// illustrative: an excerpt, not a program
 public function run(SecurityConfiguration $configuration, SecurityPolicy $policy, ScannedSource $source, ExecutionPlan $plan): array
 ```
 

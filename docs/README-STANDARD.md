@@ -6,6 +6,8 @@ The layout follows the [Standard Readme specification][standard-readme],
 [GitHub's guidance on READMEs][github-readme] and KaririCode Specification
 V4.3.3 (§17: English prose; §26: consistent headings, an example near the
 top, tables for reference material), with the adaptations listed at the end.
+The *Limits* and *Compatibility* sections come from Specification 4.5.0 (§17.2,
+§17.4, §32.3), a release candidate.
 
 ## Layout
 
@@ -24,10 +26,12 @@ top, tables for reference material), with the adaptations listed at the end.
 ## Installation
 ## Usage
 ## <topic sections>                 the component's own subjects, in reading order
+## Limits                           what the package does not do or support, its known weaknesses
 ## Architecture                     optional
 ## Ecosystem                        optional: where the package sits among the others
 ## Errors                           when the package throws its own exceptions
 ## Conformance                      libraries: Spec, ARFA and ASVS levels
+## Compatibility                    libraries: what a version number promises
 ## Upgrading                        optional: migration from an earlier major
 ## Development
 ## Documentation                    when docs/ exists
@@ -48,16 +52,18 @@ top, tables for reference material), with the adaptations listed at the end.
 | Contents | A list linking every H2, in READMEs longer than 100 lines. GitHub also shows an outline. |
 | Requirements | PHP, extensions and runtime packages, from `composer.json`. |
 | Installation | The `composer require` line; for a package that is not on Packagist, the `repositories` entry it needs first. |
-| Usage | The first example a reader can paste and run. |
+| Usage | The first example a reader can paste and run; `kcode docs:examples:run` (unreleased) runs it. |
+| Limits | What the package does not do, what it does not support and its known weaknesses, each with the issue or decision record that tracks it (Spec 4.5.0 §17.4). |
 | Status | Code with no release yet says so, and may leave Usage out until its API settles. |
 | Errors | The exception classes and their codes. |
 | Conformance | The Spec version, the ARFA and ASVS levels, the ASVS requirement map in `SECURITY.md` and the quality document in `docs/quality/`. |
+| Compatibility | What a version number promises: the `@api` types it covers, the `@experimental` and `@internal` ones it does not, what it never covers (message texts, performance, cache formats), and the decision record that set it (Spec 4.5.0 §32.3). |
 | Development | The repository's Composer scripts; the tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`). |
 | Security | How to report a vulnerability (`SECURITY.md`). A component's own security behaviour also goes here. |
 | Contributing | `CONTRIBUTING.md`, where to ask (issues), and that pull requests must pass the gates. |
 | License | The SPDX identifier linked to `LICENSE` and the holder named in it. |
 | Links | Relative for files in the repository; no link to a page that does not exist. |
-| Language | English (Spec §17). A translation is `README.pt-br.md`, same layout, headings translated: Sumário, Situação, Visão geral, Recursos, Requisitos, Instalação, Uso, Arquitetura, Ecossistema, Erros, Conformidade, Atualização, Desenvolvimento, Documentação, Segurança, Contribuição, Histórico de mudanças, Licença. Each file links the other below the description. |
+| Language | English (Spec §17). A translation is `README.pt-br.md`, same layout, headings translated: Sumário, Situação, Visão geral, Recursos, Requisitos, Instalação, Uso, Limites, Arquitetura, Ecossistema, Erros, Conformidade, Compatibilidade, Atualização, Desenvolvimento, Documentação, Segurança, Contribuição, Histórico de mudanças, Licença. Each file links the other below the description. |
 
 A placeholder repository, one that holds no code yet, has the title, the
 tagline, a **Status** section saying what the name was reserved for and which
@@ -81,10 +87,10 @@ organization page, GitHub search and Packagist describe a package the same way.
   `composer.json` keeps the longer text Packagist searches.
 - **Background.** Its place, before installation, is taken by Overview and
   Features.
-- **Extra sections.** Architecture, Ecosystem, Errors, Conformance,
-  Upgrading, Development, Documentation, Security and Changelog are fixed
-  extra sections, in this order, between the component's sections and
-  Contributing.
+- **Extra sections.** Limits, Architecture, Ecosystem, Errors, Conformance,
+  Compatibility, Upgrading, Development, Documentation, Security and Changelog
+  are fixed extra sections, in this order, between the component's sections
+  and Contributing.
 - **Installation.** Named Installation rather than Install.
 
 ## Skeleton

@@ -47,6 +47,7 @@ final class ToolCatalog
         'docs_lint' => ['Documentation lint', 'Check the Markdown structure and the local links of the documentation (kcode docs:lint).', ['docs:lint'], [], self::INSPECTS, true],
         'docs_verify' => ['Documentation structure', 'Check the minimum documentation structure of the package (kcode docs:verify).', ['docs:verify'], [], self::INSPECTS, true],
         'docs_references' => ['Documentation anchors', 'Check the local Markdown anchors of the documentation (kcode docs:references).', ['docs:references'], [], self::INSPECTS, true],
+        'docs_examples' => ['Documentation examples', 'Run the PHP examples of the README, of docs/ and of the docblocks, each in a fresh PHP process (kcode docs:examples:run). The report gives each example its file, line, status and output; exit code 1 when one fails, 2 when they cannot run.', ['docs:examples:run', '--json'], [], self::RUNS_TESTS, true],
         'docs_architecture' => ['Declaration architecture', 'Index declaration dependencies, coupling and cycles of the PHP source (kcode docs:architecture).', ['docs:architecture'], [], self::INSPECTS, true],
         'commands' => ['Command list', 'List every kcode command of this version, including those this server does not expose (kcode --help --json).', ['--help', '--json'], [], self::INSPECTS, true],
     ];

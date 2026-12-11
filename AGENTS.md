@@ -28,6 +28,7 @@ php bin/kcode rector
 php bin/kcode complexity src
 php bin/kcode secret:scan
 php bin/kcode docs:lint
+php bin/kcode docs:examples:run
 php bin/kcode test --fail-on-risky --fail-on-warning
 php tests/security-regression.php
 php tests/security-orchestrator.php

@@ -30,6 +30,16 @@ final class ToolResultTest extends TestCase
     }
 
     #[Test]
+    public function aTimedOutRunIsNeverASuccess(): void
+    {
+        $result = new ToolResult(toolName: 'php', exitCode: 0, stdout: '', stderr: '', elapsedSeconds: 30.0, timedOut: true);
+
+        $this->assertFalse($result->success);
+        $this->assertTrue($result->timedOut);
+        $this->assertFalse(new ToolResult('php', 0, '', '', 0.1)->timedOut);
+    }
+
+    #[Test]
     public function successIsFalseWhenExitCodeIsNonZero(): void
     {
         $result = new ToolResult(

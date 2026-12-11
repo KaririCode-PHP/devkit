@@ -73,6 +73,7 @@ from the project, or set the working directory in the client configuration.
 | `secret_scan` | `kcode secret:scan` |
 | `complexity` | `kcode complexity` |
 | `docs_lint`, `docs_verify`, `docs_references`, `docs_architecture` | `kcode docs:lint`, `docs:verify`, `docs:references`, `docs:architecture` |
+| `docs_examples` | `kcode docs:examples:run --json` (unreleased) |
 | `commands` | `kcode --help --json` |
 
 Each call runs its command as a child of the same launcher and returns `exit_code`, `passed`, `output`
@@ -80,7 +81,8 @@ and `truncated` as structured content, and `report`, the JSON document, for the 
 The output keeps its last 64 KiB, and a report larger than 512 KiB is left out. A command that finds
 problems is a successful call whose `passed` is `false`; an argument the tool does not accept is a tool
 error. Each tool declares MCP annotations: no tool is destructive, `quality`, `test` and `assure` run
-the project's tests, and `dependency_audit` and `assure` reach the advisory sources of Composer.
+the project's tests, `docs_examples` runs the examples of its documentation, and `dependency_audit`
+and `assure` reach the advisory sources of Composer.
 
 No tool changes source files, runs an arbitrary program, starts or stops containers, or scans an image
 or an application: `cs:fix`, `rector --fix`, `format`, `migrate`, `init`, `clean`, `run`, `exec`,

@@ -225,6 +225,28 @@ final class ProcessExecutorTest extends TestCase
     }
 
     #[Test]
+    public function executeStopsACommandAtItsTimeLimitAndKeepsWhatItWrote(): void
+    {
+        $result = $this->executor->execute('sleeper', ['php', '-r', 'echo "begun"; fflush(STDOUT); sleep(10);'], true, 1);
+
+        $this->assertTrue($result->timedOut);
+        $this->assertFalse($result->success);
+        $this->assertSame(124, $result->exitCode);
+        $this->assertSame('begun', $result->stdout);
+        $this->assertLessThan(5.0, $result->elapsedSeconds);
+    }
+
+    #[Test]
+    public function executeWithinItsTimeLimitIsNotTimedOut(): void
+    {
+        $result = $this->executor->execute('quick', ['php', '-r', 'echo "done";'], true, 30);
+
+        $this->assertFalse($result->timedOut);
+        $this->assertTrue($result->success);
+        $this->assertSame('done', $result->stdout);
+    }
+
+    #[Test]
     public function executeReportsACommandItCannotStart(): void
     {
         $result = null;

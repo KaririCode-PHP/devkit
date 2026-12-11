@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationExamples;
+use KaririCode\Devkit\Core\MarkdownFences;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\UsesClass;
 
 #[CoversClass(DocumentationExamples::class)]
+#[UsesClass(MarkdownFences::class)]
 final class DocumentationExamplesTest extends DocumentationProjectTestCase
 {
     #[Test]
