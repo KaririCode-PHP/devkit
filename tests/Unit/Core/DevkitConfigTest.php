@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 use KaririCode\Devkit\Core\DevkitConfig;
 use KaririCode\Devkit\Exception\ConfigurationException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -59,8 +60,8 @@ final class DevkitConfigTest extends TestCase
     {
         $config = new DevkitConfig($this->tmpDir);
 
-        $this->assertSame(9, $config->get('phpstan_level', 9));
-        $this->assertSame('8.4', $config->get('php_version', '8.4'));
+        $this->assertSame(9, $config->int('phpstan_level', 9));
+        $this->assertSame('8.4', $config->string('php_version', '8.4'));
     }
 
     #[Test]
@@ -74,8 +75,8 @@ final class DevkitConfigTest extends TestCase
         $config = new DevkitConfig($this->tmpDir);
 
         $this->assertTrue($config->hasOverrides());
-        $this->assertSame(5, $config->get('phpstan_level', 9));
-        $this->assertSame('8.3', $config->get('php_version', '8.4'));
+        $this->assertSame(5, $config->int('phpstan_level', 9));
+        $this->assertSame('8.3', $config->string('php_version', '8.4'));
     }
 
     #[Test]
@@ -88,7 +89,7 @@ final class DevkitConfigTest extends TestCase
 
         $config = new DevkitConfig($this->tmpDir);
 
-        $this->assertSame(3, $config->get('psalm_level', 3));
+        $this->assertSame(3, $config->int('psalm_level', 3));
     }
 
     #[Test]
@@ -102,7 +103,7 @@ final class DevkitConfigTest extends TestCase
         $config = new DevkitConfig($this->tmpDir);
 
         $this->expectException(ConfigurationException::class);
-        $config->get('phpstan_level', 9); // expects int, got string
+        $config->int('phpstan_level', 9); // expects int, got string
     }
 
     #[Test]
@@ -161,5 +162,62 @@ final class DevkitConfigTest extends TestCase
             ['phpunit' => '^11.0', 'phpstan' => '^2.0'],
             $config->toolVersions(),
         );
+    }
+
+    #[Test]
+    public function typedReadersReturnTheSettingOfTheirType(): void
+    {
+        file_put_contents($this->tmpDir . '/devkit.php', <<<'PHP'
+            <?php return [
+                'root_configs' => true,
+                'source_dirs' => ['src', 'lib'],
+                'test_suites' => ['Unit' => 'tests/Unit'],
+                'cs_fixer_rules' => ['@PER-CS3x0' => true],
+                'assurance' => ['profile' => 'fast'],
+            ];
+            PHP);
+
+        $config = new DevkitConfig($this->tmpDir);
+
+        $this->assertTrue($config->bool('root_configs', false));
+        $this->assertSame(['src', 'lib'], $config->stringList('source_dirs', null));
+        $this->assertSame(['Unit' => 'tests/Unit'], $config->stringMap('test_suites', []));
+        $this->assertSame(['@PER-CS3x0' => true], $config->map('cs_fixer_rules', []));
+        $this->assertSame(['profile' => 'fast'], $config->array('assurance', []));
+        $this->assertNull($config->stringList('test_dirs', null));
+        $this->assertSame(['tests'], $config->stringList('test_dirs', ['tests']));
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function settingsOfAnotherType(): iterable
+    {
+        yield 'a list with a number' => ["'source_dirs' => ['src', 1]", 'stringList', 'Expected a list of strings, got array.'];
+        yield 'a map for a list' => ["'exclude_dirs' => ['a' => 'src']", 'stringList', 'Expected a list of strings, got array.'];
+        yield 'a suite without a directory' => ["'test_suites' => ['Unit' => true]", 'stringMap', 'Expected an array of strings by name, got array.'];
+        yield 'rules as a list' => ["'cs_fixer_rules' => ['@PSR12']", 'map', 'Expected an array by name, got array.'];
+        yield 'a string for a flag' => ["'root_configs' => 'yes'", 'bool', 'Expected boolean, got string.'];
+        yield 'a number for a name' => ["'project_name' => 7", 'string', 'Expected string, got integer.'];
+        yield 'a string for settings' => ["'docker' => 'on'", 'array', 'Expected array, got string.'];
+    }
+
+    #[Test]
+    #[DataProvider('settingsOfAnotherType')]
+    public function typedReadersRefuseASettingOfAnotherType(string $entry, string $reader, string $message): void
+    {
+        file_put_contents($this->tmpDir . '/devkit.php', "<?php return [{$entry}];");
+        $config = new DevkitConfig($this->tmpDir);
+        $key = (string) array_key_first($config->overrides);
+
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionMessage(\sprintf('Invalid devkit.php key "%s": %s', $key, $message));
+
+        match ($reader) {
+            'stringList' => $config->stringList($key, null),
+            'stringMap' => $config->stringMap($key, []),
+            'map' => $config->map($key, []),
+            'bool' => $config->bool($key, false),
+            'string' => $config->string($key, ''),
+            default => $config->array($key, []),
+        };
     }
 }

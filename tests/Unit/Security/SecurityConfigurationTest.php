@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -30,6 +31,7 @@ final class SecurityConfigurationTest extends TestCase
         $this->assertSame('/not-installed/provider', $config->providers['a']['path']);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function rejectsUnknownFieldsDuplicateKeysAndMalformedDocuments(): void
     {
@@ -46,6 +48,7 @@ final class SecurityConfigurationTest extends TestCase
         }
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function rejectsUnknownAndDuplicateRequiredProviders(): void
     {
@@ -56,6 +59,7 @@ final class SecurityConfigurationTest extends TestCase
         $this->assertRejected($this->manifest([$provider, $provider]));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function rejectsInvalidProviderValuesAndBudgets(): void
     {
@@ -86,7 +90,7 @@ final class SecurityConfigurationTest extends TestCase
     public static function invalidDocuments(): iterable
     {
         $provider = ['id' => 'audit', 'version' => '1.2.3', 'path' => '/opt/tool', 'sha256' => str_repeat('a', 64), 'timeout_ms' => 1000, 'output_bytes' => 1024];
-        $document = static fn (array $providers, array $required = ['audit']): string => json_encode(['schema_version' => '1.0', 'required' => $required, 'providers' => $providers], JSON_THROW_ON_ERROR);
+        $document = static fn(array $providers, array $required = ['audit']): string => json_encode(['schema_version' => '1.0', 'required' => $required, 'providers' => $providers], JSON_THROW_ON_ERROR);
         $valid = $document([$provider]);
 
         yield 'over the size limit' => [str_repeat(' ', 65_537), 'Security configuration exceeds size limit.'];

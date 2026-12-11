@@ -88,7 +88,7 @@ declare(strict_types=1);
         ];
     };
     /** @param list<array<string, mixed>> $findings */
-    $has = (static fn (array $findings, string $package, string $rule, ?string $cve): bool => array_any($findings, fn ($finding): bool => $package === $finding['subject'] && $rule === $finding['rule'] && $cve === $finding['cve']
+    $has = (static fn(array $findings, string $package, string $rule, ?string $cve): bool => array_any($findings, fn($finding): bool => $package === $finding['subject'] && $rule === $finding['rule'] && $cve === $finding['cve']
         && 'sca' === $finding['category'] && 'package' === $finding['subject_kind']));
 
     $started = hrtime(true);

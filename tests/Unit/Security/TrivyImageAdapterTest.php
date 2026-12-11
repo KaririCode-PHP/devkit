@@ -17,6 +17,7 @@ use KaririCode\Devkit\Security\TrivyImageAdapter;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -227,6 +228,7 @@ final class TrivyImageAdapterTest extends TestCase
     }
 
     /** @param array<string, mixed> $report */
+    #[Group('fail-closed')]
     #[Test]
     #[DataProvider('inadmissibleReports')]
     public function refusesAReportItCannotTrust(array $report, int $exitCode, string $message): void
@@ -247,7 +249,7 @@ final class TrivyImageAdapterTest extends TestCase
     public static function inadmissibleReports(): iterable
     {
         $base = self::baseReport([self::baseInventory('os-pkgs', 'alpine')], null);
-        $vulnerable = static fn (array $vulnerability): array => self::baseReport([self::baseInventory('os-pkgs', 'alpine', [$vulnerability])], null);
+        $vulnerable = static fn(array $vulnerability): array => self::baseReport([self::baseInventory('os-pkgs', 'alpine', [$vulnerability])], null);
         $finding = ['VulnerabilityID' => 'CVE-2019-14697', 'PkgName' => 'musl', 'InstalledVersion' => '1.1.22-r2', 'Severity' => 'CRITICAL'];
         $otherImage = ['ImageID' => self::IMAGE_ID, 'RepoDigests' => ['alpine@sha256:' . str_repeat('0', 64)]];
         $unsupported = 'Unsupported Trivy report, or the executable is not the declared release.';

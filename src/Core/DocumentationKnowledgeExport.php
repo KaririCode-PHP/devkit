@@ -9,9 +9,7 @@ use RuntimeException;
 /** Versioned, deterministic interchange of scoped engineering knowledge. */
 final readonly class DocumentationKnowledgeExport
 {
-    public function __construct(private DocumentationInventory $inventory = new DocumentationInventory())
-    {
-    }
+    public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}
 
     /** @return array<string, mixed> */
     public function build(string $root, bool $verifyProvenance = false, ?string $releaseTag = null): array

@@ -30,7 +30,7 @@ final class DocumentationTraitAdaptationsTest extends TestCase
     /** @return iterable<string, array{array<string, array<string, array<string, mixed>>>, array<string, array<string, mixed>>, ?string, array{methods: array<string, array<string, mixed>>, reason: ?string}}> */
     public static function adaptations(): iterable
     {
-        $entry = static fn (string $owner, string $name, int $line, array $changes = []): array => [
+        $entry = static fn(string $owner, string $name, int $line, array $changes = []): array => [
             'name' => $name, 'declaredName' => $name, 'owner' => 'Demo\\' . $owner, 'path' => 'src/Traits.php', 'sha256' => 'digest', 'line' => $line,
             'visibility' => 'public', 'abstract' => false, 'final' => false, 'static' => false, 'origin' => 'declared', ...$changes,
         ];

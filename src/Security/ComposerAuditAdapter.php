@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Security;
 
 use InvalidArgumentException;
 use JsonException;
+use KaririCode\Devkit\Core\Decoded;
 use stdClass;
 
 /**
@@ -124,12 +125,13 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     /** The decoded report, once it holds its advisories and abandoned packages, and nothing that hides one. */
     private function report(string $stdout): stdClass
     {
-        $report = json_decode($stdout, false, 32, JSON_THROW_ON_ERROR);
-        if (! $report instanceof stdClass || ! property_exists($report, 'advisories') || ! property_exists($report, 'abandoned')) {
+        $report = Decoded::object(json_decode($stdout, false, 32, JSON_THROW_ON_ERROR));
+        if (! $report instanceof \stdClass || ! property_exists($report, 'advisories') || ! property_exists($report, 'abandoned')) {
             throw new InvalidArgumentException('Composer audit report is incomplete.');
         }
-        foreach (get_object_vars($report) as $key => $value) {
-            if (! \in_array($key, ['advisories', 'abandoned'], true) && (! \in_array($key, ['ignored-advisories', 'unreachable-repositories', 'filter', 'cooldown'], true) || ! $this->emptyMap($value))) {
+        $fields = get_object_vars($report);
+        foreach (array_keys($fields) as $key) {
+            if (! \in_array($key, ['advisories', 'abandoned'], true) && (! \in_array($key, ['ignored-advisories', 'unreachable-repositories', 'filter', 'cooldown'], true) || ! $this->emptyMap($fields[$key]))) {
                 throw new InvalidArgumentException('Unsupported or incomplete Composer audit report.');
             }
         }
@@ -148,9 +150,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
             if (! \is_array($entries) || [] === $entries) {
                 throw new InvalidArgumentException('Invalid Composer advisory list.');
             }
-            foreach ($entries as $advisory) {
-                $findings[] = $this->advisory($package, $advisory);
-            }
+            array_push($findings, ...array_values(array_map(fn(mixed $advisory): SecurityFinding => $this->advisory($package, $advisory), $entries)));
         }
 
         return $findings;
@@ -158,13 +158,14 @@ final readonly class ComposerAuditAdapter implements ScanProvider
 
     private function advisory(string $package, mixed $advisory): SecurityFinding
     {
-        if (! $advisory instanceof stdClass || ($advisory->packageName ?? null) !== $package || ! \is_string($advisory->advisoryId ?? null)) {
+        $id = $advisory instanceof stdClass ? Decoded::string($advisory->advisoryId ?? null) : null;
+        if (! $advisory instanceof stdClass || ($advisory->packageName ?? null) !== $package || null === $id) {
             throw new InvalidArgumentException('Invalid Composer advisory identity.');
         }
         $severity = $this->severity($advisory->severity ?? 'unknown');
         $cve = $this->cve($advisory->cve ?? null);
 
-        return $this->finding($package, $advisory->advisoryId, $severity, $cve);
+        return $this->finding($package, $id, $severity, $cve);
     }
 
     /** Composer grades an advisory from low to critical; any other grade is unknown. */
@@ -222,16 +223,17 @@ final readonly class ComposerAuditAdapter implements ScanProvider
         if (! $repositories instanceof stdClass && ! \is_array($repositories)) {
             return false;
         }
-        foreach ((array) $repositories as $name => $repository) {
-            $entry = $repository instanceof stdClass ? (array) $repository : [$name => $repository];
-            foreach ($entry as $key => $value) {
-                if (false === $value && \in_array($key, ['packagist.org', 'packagist'], true)) {
-                    return true;
-                }
-            }
-        }
+        $entries = (array) $repositories;
 
-        return false;
+        return array_any(array_keys($entries), fn(int|string $name): bool => $this->disablesByEntry($name, $entries[$name]));
+    }
+
+    /** Whether one entry of the repositories sets packagist.org, or its legacy name, to false. */
+    private function disablesByEntry(int|string $name, mixed $repository): bool
+    {
+        $entry = $repository instanceof stdClass ? (array) $repository : [$name => $repository];
+
+        return array_any(array_keys($entry), static fn(int|string $key): bool => false === $entry[$key] && \in_array($key, ['packagist.org', 'packagist'], true));
     }
 
     private function emptyMap(mixed $value): bool
@@ -248,16 +250,15 @@ final readonly class ComposerAuditAdapter implements ScanProvider
         if (! $value instanceof stdClass) {
             throw new InvalidArgumentException('Invalid Composer audit map.');
         }
-        $map = [];
+        $entries = (array) $value;
         // The array cast turns a numeric JSON object name into an integer key; reject it as a package name.
-        foreach ((array) $value as $package => $entry) {
+        foreach (array_keys($entries) as $package) {
             if (! \is_string($package) || 1 !== preg_match('~\A[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*\z~', $package)) {
                 throw new InvalidArgumentException('Invalid Composer package name.');
             }
-            $map[$package] = $entry;
         }
 
-        return $map;
+        return Decoded::map($entries) ?? [];
     }
 
     private function finding(string $package, string $rule, string $severity, ?string $cve): SecurityFinding

@@ -52,9 +52,7 @@ final readonly class AssurancePlan
      * @param list<Control> $controls In the order of the run
      * @param list<string> $disabled Controls of the profile that the project configuration removes
      */
-    private function __construct(public string $profile, public array $controls, public array $disabled)
-    {
-    }
+    private function __construct(public string $profile, public array $controls, public array $disabled) {}
 
     /**
      * @param array<array-key, mixed> $settings The `assurance` entry of devkit.php
@@ -179,29 +177,32 @@ final readonly class AssurancePlan
         }
         self::known($entries, array_keys(self::CONTROLS), $path);
         $changes = [];
-        foreach ($entries as $id => $entry) {
-            $entry = true === $entry ? [] : $entry;
-            if (false === $entry) {
-                $changes[(string) $id] = false;
-
-                continue;
-            }
-            $where = $path . '.' . $id;
-            if (! \is_array($entry)) {
-                throw new InvalidArgumentException($where . ': expected true, false or an array.');
-            }
-            self::known($entry, ['required', 'arguments'], $where);
-            $change = [];
-            if (\array_key_exists('required', $entry)) {
-                $change['required'] = \is_bool($entry['required']) ? $entry['required'] : throw new InvalidArgumentException($where . '.required: expected true or false.');
-            }
-            if (\array_key_exists('arguments', $entry)) {
-                $change['arguments'] = self::arguments($entry['arguments'], $where . '.arguments');
-            }
-            $changes[(string) $id] = $change;
+        foreach (array_keys($entries) as $id) {
+            $changes[(string) $id] = self::change($entries[$id], $path . '.' . $id);
         }
 
         return $changes;
+    }
+
+    /** @return false|array{required?: bool, arguments?: list<string>} What the project changes in one control */
+    private static function change(mixed $entry, string $where): false|array
+    {
+        if (\is_bool($entry)) {
+            return $entry ? [] : false;
+        }
+        if (! \is_array($entry)) {
+            throw new InvalidArgumentException($where . ': expected true, false or an array.');
+        }
+        self::known($entry, ['required', 'arguments'], $where);
+        $change = [];
+        if (\array_key_exists('required', $entry)) {
+            $change['required'] = \is_bool($entry['required']) ? $entry['required'] : throw new InvalidArgumentException($where . '.required: expected true or false.');
+        }
+        if (\array_key_exists('arguments', $entry)) {
+            $change['arguments'] = self::arguments($entry['arguments'], $where . '.arguments');
+        }
+
+        return $change;
     }
 
     /** @return list<string> */

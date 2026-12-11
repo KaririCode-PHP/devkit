@@ -25,9 +25,7 @@ final readonly class DocumentationExampleCollection
 {
     public const string ILLUSTRATIVE = '// illustrative';
 
-    public function __construct(private DocumentationInventory $inventory = new DocumentationInventory())
-    {
-    }
+    public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}
 
     /**
      * The examples of a project, in the order of their sources and lines. `line` is the first line of an
@@ -100,7 +98,7 @@ final readonly class DocumentationExampleCollection
         foreach (PhpToken::tokenize($bytes) as $token) {
             if ($token->is(T_DOC_COMMENT) && str_contains($token->text, '```')) {
                 $lines = array_map(
-                    static fn (string $line): string => preg_replace('~^\s*(?:/\*\*|\*/|\*(?!/))\s?~', '', rtrim($line)) ?? $line,
+                    static fn(string $line): string => preg_replace('~^\s*(?:/\*\*|\*/|\*(?!/))\s?~', '', rtrim($line)) ?? $line,
                     explode("\n", $token->text),
                 );
                 array_push($examples, ...$this->fenced($lines, $token->line));

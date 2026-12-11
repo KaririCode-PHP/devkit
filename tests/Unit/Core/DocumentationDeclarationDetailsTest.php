@@ -62,7 +62,7 @@ final class DocumentationDeclarationDetailsTest extends TestCase
     {
         [$details, $class] = $this->parse(self::EXAMPLE);
 
-        $methods = array_map(static fn (array $method): array => [
+        $methods = array_map(static fn(array $method): array => [
             $method['name'],
             $method['line'],
             $method['visibility'],
@@ -142,7 +142,7 @@ final class DocumentationDeclarationDetailsTest extends TestCase
     {
         $tokens = array_values(array_filter(
             PhpToken::tokenize($code, $parse ? TOKEN_PARSE : 0),
-            static fn (PhpToken $token): bool => ! $token->isIgnorable() || $token->is(T_DOC_COMMENT),
+            static fn(PhpToken $token): bool => ! $token->isIgnorable() || $token->is(T_DOC_COMMENT),
         ));
         foreach ($tokens as $index => $token) {
             if ($token->is(T_CLASS)) {

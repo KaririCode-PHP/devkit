@@ -17,6 +17,5 @@ final readonly class FindingClassification
         public ?string $cwe = null,
         public ?int $cvssTenths = null,
         public ?string $cvssVector = null,
-    ) {
-    }
+    ) {}
 }

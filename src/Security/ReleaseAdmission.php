@@ -78,8 +78,7 @@ final readonly class ReleaseAdmission
         public array $provenance,
         public ?array $evidence,
         public ?DependencyReview $review,
-    ) {
-    }
+    ) {}
 
     /**
      * @param Artifact $artifact `sha256` and `bytes` are null when the artifact could not be read
@@ -272,7 +271,7 @@ final readonly class ReleaseAdmission
      */
     private static function scan(array $evidence, string $revision, ?DependencyInventory $inventory): array
     {
-        $refused = static fn (string $reason): array => ['status' => 'incomplete', 'reason' => $reason, 'evidence' => null];
+        $refused = static fn(string $reason): array => ['status' => 'incomplete', 'reason' => $reason, 'evidence' => null];
         $bytes = $evidence['bytes'];
         if (null === $bytes) {
             return $refused('evidence-missing');
@@ -298,8 +297,8 @@ final readonly class ReleaseAdmission
 
         return ['status' => $status, 'reason' => $reason, 'evidence' => [
             'sha256' => $evidence['sha256'],
-            'findings' => array_sum(array_map(static fn (ProviderScanReport $report): int => \count($report->findings), $reports)),
-            'blocking' => \count(array_filter($decision['reasons'], static fn (string $entry): bool => str_starts_with($entry, 'blocking_finding:'))),
+            'findings' => array_sum(array_map(static fn(ProviderScanReport $report): int => \count($report->findings), $reports)),
+            'blocking' => \count(array_filter($decision['reasons'], static fn(string $entry): bool => str_starts_with($entry, 'blocking_finding:'))),
         ]];
     }
 
@@ -351,7 +350,7 @@ final readonly class ReleaseAdmission
         if (! $review instanceof DependencyReview) {
             return ['incomplete', 'sbom-not-admitted'];
         }
-        $licensed = \count(array_filter($review->packages, static fn (array $package): bool => 'identified' === $package['license']));
+        $licensed = \count(array_filter($review->packages, static fn(array $package): bool => 'identified' === $package['license']));
 
         return ['reported', \count($review->packages) === $licensed ? 'all-identified' : 'not-all-identified'];
     }

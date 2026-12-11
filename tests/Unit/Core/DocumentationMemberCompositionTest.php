@@ -38,7 +38,7 @@ final class DocumentationMemberCompositionTest extends DocumentationProjectTestC
             PHP);
         $this->write('src/Other.php', "<?php\nnamespace Demo;\n\nclass TWIN { public int \$w = 1; }\n");
         $symbols = new DocumentationSymbols()->extract($this->root)['symbols'];
-        $nodes = array_map(static fn (array $symbol): array => [
+        $nodes = array_map(static fn(array $symbol): array => [
             'name' => $symbol['name'],
             'kind' => $symbol['kind'],
             'path' => $symbol['path'],
@@ -47,10 +47,10 @@ final class DocumentationMemberCompositionTest extends DocumentationProjectTestC
             'resolvedRelationships' => $symbol['resolvedRelationships'],
         ], $symbols);
         $sha256 = ['src/Members.php' => hash_file('sha256', $this->root . '/src/Members.php'), 'src/Other.php' => hash_file('sha256', $this->root . '/src/Other.php')];
-        $entry = static fn (string $kind, string $name, string $owner, int $line, string $visibility, string $origin, string $path = 'src/Members.php'): array => [
+        $entry = static fn(string $kind, string $name, string $owner, int $line, string $visibility, string $origin, string $path = 'src/Members.php'): array => [
             'kind' => $kind, 'name' => $name, 'owner' => 'Demo\\' . $owner, 'path' => $path, 'sha256' => $sha256[$path], 'line' => $line, 'visibility' => $visibility, 'origin' => $origin,
         ];
-        $report = static fn (string $name, array $members, ?string $issue = null): array => [
+        $report = static fn(string $name, array $members, ?string $issue = null): array => [
             'name' => 'Demo\\' . $name, 'members' => $members, 'issues' => null === $issue ? [] : [$issue], 'complete' => null === $issue,
         ];
 

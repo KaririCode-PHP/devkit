@@ -24,8 +24,7 @@ abstract class AbstractToolRunner implements ToolRunner
     public function __construct(
         protected readonly ProcessExecutor $executor,
         protected readonly ProjectContext $context,
-    ) {
-    }
+    ) {}
 
     /** Vendor-relative binary path (e.g. "vendor/bin/phpunit"). */
     abstract protected function vendorBin(): string;

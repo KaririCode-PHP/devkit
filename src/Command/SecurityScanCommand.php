@@ -174,7 +174,7 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
                 $notes[$report->provider] = $adapter?->refusal() ?? self::INCOMPLETE[$report->status->value] ?? 'the scan did not complete.';
             }
         }
-        $versions = array_map(static fn (array $pin): string => $pin['version'], $configuration->providers);
+        $versions = array_map(static fn(array $pin): string => $pin['version'], $configuration->providers);
         $this->line(rtrim(SecurityReport::summary($scan, $policy, $versions, $notes)));
 
         return $this->record($options, $result['evidence'], $scan, $this->artifacts($adapters));

@@ -79,7 +79,7 @@ final class DocumentationExamplesRunTest extends KcodeTestCase
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
         $this->assertSame('passed', $report['status']);
         $this->assertSame(['examples' => 3, 'run' => 2, 'skipped' => 1, 'passed' => 2, 'failed' => 0], $report['summary']);
-        $this->assertSame([['README.md', 4], ['README.md', 8], ['src/Greeter.php', 11]], array_map(static fn (array $example): array => [$example['path'], $example['line']], $report['examples']));
+        $this->assertSame([['README.md', 4], ['README.md', 8], ['src/Greeter.php', 11]], array_map(static fn(array $example): array => [$example['path'], $example['line']], $report['examples']));
 
         mkdir($this->projectRoot . '/docs');
         file_put_contents($this->projectRoot . '/docs/guide.md', implode("\n", ['# Guide', self::FENCE . 'php', "assert(new KaririCode\\Demo\\Greeter()->greet('Ana') === 'Hi');", self::FENCE]));
@@ -88,7 +88,7 @@ final class DocumentationExamplesRunTest extends KcodeTestCase
         $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
         $this->assertSame('failed', $report['status']);
-        $failed = array_values(array_filter($report['examples'], static fn (array $example): bool => 'failed' === $example['status']));
+        $failed = array_values(array_filter($report['examples'], static fn(array $example): bool => 'failed' === $example['status']));
         $this->assertSame('docs/guide.md', $failed[0]['path']);
         $this->assertStringContainsString('AssertionError', $failed[0]['output']);
         $this->assertStringContainsString('docs/guide.md:3', $failed[0]['output']);

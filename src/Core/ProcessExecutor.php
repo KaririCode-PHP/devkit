@@ -38,8 +38,7 @@ final readonly class ProcessExecutor
         private string $workingDirectory,
         private ?ContainerRuntime $container = null,
         private bool $attachedOutputToStderr = false,
-    ) {
-    }
+    ) {}
 
     /** The same executor, with the standard output of attached commands sent to standard error. */
     public function withAttachedOutputOnStderr(): self

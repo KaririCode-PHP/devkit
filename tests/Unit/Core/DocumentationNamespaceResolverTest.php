@@ -20,7 +20,7 @@ final class DocumentationNamespaceResolverTest extends TestCase
     #[DataProvider('sources')]
     public function givesEachDeclarationItsNamespaceAndClassImports(string $code, array $expected): void
     {
-        $tokens = array_values(array_filter(PhpToken::tokenize($code, TOKEN_PARSE), static fn (PhpToken $token): bool => ! $token->isIgnorable() || $token->is(T_DOC_COMMENT)));
+        $tokens = array_values(array_filter(PhpToken::tokenize($code, TOKEN_PARSE), static fn(PhpToken $token): bool => ! $token->isIgnorable() || $token->is(T_DOC_COMMENT)));
         $contexts = [];
         foreach (new DocumentationNamespaceResolver($tokens)->contexts() as $index => $context) {
             $contexts[$tokens[$index + 1]->text] = $context;
@@ -34,7 +34,7 @@ final class DocumentationNamespaceResolverTest extends TestCase
     #[DataProvider('truncatedStatements')]
     public function refusesAStatementCutShort(string $code, string $message): void
     {
-        $tokens = array_values(array_filter(PhpToken::tokenize($code), static fn (PhpToken $token): bool => ! $token->isIgnorable() || $token->is(T_DOC_COMMENT)));
+        $tokens = array_values(array_filter(PhpToken::tokenize($code), static fn(PhpToken $token): bool => ! $token->isIgnorable() || $token->is(T_DOC_COMMENT)));
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage($message);

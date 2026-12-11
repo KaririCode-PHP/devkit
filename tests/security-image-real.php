@@ -227,10 +227,10 @@ declare(strict_types=1);
         && str_contains($vulnerable['stdout'], "\n  Package inventories checked: alpine (os-pkgs), composer-vendor (lang-pkgs)\n"), 'the release and the package inventories are stated');
     $severities = array_column($vulnerable['findings'], 'severity', 'rule');
     $check('critical' === ($severities['CVE-2019-14697'] ?? null) && 'unknown' === ($severities['os-end-of-service-life'] ?? null), 'severities are the ones Trivy grades; the closed release is ungraded');
-    $blocking = count(array_filter($vulnerable['reasons'], static fn (string $reason): bool => str_starts_with($reason, 'blocking_finding:')));
+    $blocking = count(array_filter($vulnerable['reasons'], static fn(string $reason): bool => str_starts_with($reason, 'blocking_finding:')));
     $check($blocking > 0 && $blocking < count($vulnerable['findings']) && count($vulnerable['reasons']) === $blocking, 'the policy blocks from severity high: some findings block, some do not');
     $critical = $scan(['--archive=' . $vulnerableArchive], 'critical');
-    $strict = count(array_filter($critical['reasons'], static fn (string $reason): bool => str_starts_with($reason, 'blocking_finding:')));
+    $strict = count(array_filter($critical['reasons'], static fn(string $reason): bool => str_starts_with($reason, 'blocking_finding:')));
     $check(1 === $critical['exit'] && $strict > 0 && $strict < $blocking, 'a policy that blocks from critical blocks fewer findings');
     $leaks = 0;
     foreach ([$vulnerable['stdout'], $vulnerable['stderr'], $vulnerable['evidence'], $vulnerable['sarif']] as $text) {

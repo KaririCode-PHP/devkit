@@ -137,6 +137,13 @@ final class ToolchainStateTest extends TestCase
     }
 
     #[Test]
+    public function fingerprintsAreSha256Digests(): void
+    {
+        $this->assertMatchesRegularExpression('/\A[0-9a-f]{64}\z/', $this->state->configsFingerprint($this->context));
+        $this->assertMatchesRegularExpression('/\A[0-9a-f]{64}\z/', $this->state->toolsFingerprint($this->context));
+    }
+
+    #[Test]
     public function corruptStateIsTreatedAsMissing(): void
     {
         file_put_contents($this->root . '/.kcode/state.json', '{not json');

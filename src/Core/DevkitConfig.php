@@ -105,48 +105,90 @@ final readonly class DevkitConfig
         $this->overrides = $loaded;
     }
 
-    /**
-     * Get a config value with type-safe fallback.
-     *
-     * @template T
-     * @param T $default
-     * @return T
-     */
-    public function get(string $key, mixed $default): mixed
+    /** A boolean setting, or the default when devkit.php does not set it. */
+    public function bool(string $key, bool $default): bool
     {
-        if (! \array_key_exists($key, $this->overrides)) {
-            return $default;
-        }
+        return $this->sets($key) ? Decoded::bool($this->overrides[$key]) ?? throw $this->mismatch($key, 'boolean') : $default;
+    }
 
-        $value = $this->overrides[$key];
+    /** An integer setting, or the default when devkit.php does not set it. */
+    public function int(string $key, int $default): int
+    {
+        return $this->sets($key) ? Decoded::int($this->overrides[$key]) ?? throw $this->mismatch($key, 'integer') : $default;
+    }
 
-        // Type consistency check: override must match default's type
-        if (null !== $default && \gettype($value) !== \gettype($default)) {
-            throw ConfigurationException::invalidOverride(
-                $key,
-                \sprintf('Expected %s, got %s.', \gettype($default), \gettype($value)),
-            );
-        }
+    /** A string setting, or the default when devkit.php does not set it. */
+    public function string(string $key, string $default): string
+    {
+        return $this->sets($key) ? Decoded::string($this->overrides[$key]) ?? throw $this->mismatch($key, 'string') : $default;
+    }
 
-        return $value;
+    /**
+     * A list of strings, or the default when devkit.php does not set it.
+     *
+     * @param list<string>|null $default
+     * @return list<string>|null
+     */
+    public function stringList(string $key, ?array $default): ?array
+    {
+        return $this->sets($key) ? Decoded::stringList($this->overrides[$key]) ?? throw $this->mismatch($key, 'a list of strings') : $default;
+    }
+
+    /**
+     * Strings by name, or the default when devkit.php does not set it.
+     *
+     * @param array<string, string> $default
+     * @return array<string, string>
+     */
+    public function stringMap(string $key, array $default): array
+    {
+        return $this->sets($key) ? Decoded::stringMap($this->overrides[$key]) ?? throw $this->mismatch($key, 'an array of strings by name') : $default;
+    }
+
+    /**
+     * Values by name, or the default when devkit.php does not set it.
+     *
+     * @param array<string, mixed> $default
+     * @return array<string, mixed>
+     */
+    public function map(string $key, array $default): array
+    {
+        return $this->sets($key) ? Decoded::map($this->overrides[$key]) ?? throw $this->mismatch($key, 'an array by name') : $default;
+    }
+
+    /**
+     * An array, or the default when devkit.php does not set it; its entries are for the caller to check.
+     *
+     * @param array<array-key, mixed> $default
+     * @return array<array-key, mixed>
+     */
+    public function array(string $key, array $default): array
+    {
+        return $this->sets($key) ? Decoded::array($this->overrides[$key]) ?? throw $this->mismatch($key, 'array') : $default;
+    }
+
+    private function sets(string $key): bool
+    {
+        return \array_key_exists($key, $this->overrides);
+    }
+
+    private function mismatch(string $key, string $expected): ConfigurationException
+    {
+        return ConfigurationException::invalidOverride($key, \sprintf('Expected %s, got %s.', $expected, \gettype($this->overrides[$key])));
     }
 
     /** @return array<string, string> */
     public function toolVersions(): array
     {
-        $tools = $this->overrides['tools'] ?? [];
-
-        if (! \is_array($tools)) {
-            return [];
+        $tools = Decoded::map($this->overrides['tools'] ?? null) ?? [];
+        $versions = [];
+        foreach (array_keys($tools) as $tool) {
+            if (\is_string($tools[$tool])) {
+                $versions[$tool] = $tools[$tool];
+            }
         }
 
-        /** @var array<string, string> $typed */
-        $typed = array_filter(
-            $tools,
-            \is_string(...),
-        );
-
-        return $typed;
+        return $versions;
     }
 
     public function hasOverrides(): bool

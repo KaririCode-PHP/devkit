@@ -183,7 +183,7 @@ final class EvidenceCommandTest extends KcodeTestCase
     /** @return list<string> The script of each start, in order */
     private function scripts(): array
     {
-        return array_map(static fn (string $line): string => basename(explode(' ', $line)[2] ?? ''), $this->started());
+        return array_map(static fn(string $line): string => basename(explode(' ', $line)[2] ?? ''), $this->started());
     }
 
     /** @return list<string> */

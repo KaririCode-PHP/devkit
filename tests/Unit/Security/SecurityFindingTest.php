@@ -9,6 +9,7 @@ use KaririCode\Devkit\Security\FindingSet;
 use KaririCode\Devkit\Security\SecurityFinding;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -43,7 +44,7 @@ final class SecurityFindingTest extends TestCase
         $this->assertNotSame($base->fingerprint(), $occurrence->fingerprint());
         $items = [$base, SecurityFinding::fromArray($input), $conflict, $other, $occurrence, $upgraded];
         $this->assertCount(5, FindingSet::normalize($items));
-        $encode = static fn (SecurityFinding $finding): string => $finding->canonicalJson();
+        $encode = static fn(SecurityFinding $finding): string => $finding->canonicalJson();
         $this->assertSame(array_map($encode, FindingSet::normalize($items)), array_map($encode, FindingSet::normalize(array_reverse($items))));
         $this->assertSame([], FindingSet::normalize([]));
     }
@@ -74,6 +75,7 @@ final class SecurityFindingTest extends TestCase
         $this->assertNull(SecurityFinding::fromArray($this->fixture())->toArray()['cvss_tenths']);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function rejectsInvalidIdentityClassificationAndRawOutputFields(): void
     {

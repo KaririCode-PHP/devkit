@@ -7,11 +7,13 @@ namespace KaririCode\Devkit\Tests\Integration;
 use KaririCode\Devkit\Core\StartupTrust;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(StartupTrust::class)]
 final class StartupTrustTest extends KcodeTestCase
 {
+    #[Group('fail-closed')]
     #[Test]
     public function untrustedModeRefusesProjectCommandsBeforeConfigurationAndProvisioning(): void
     {

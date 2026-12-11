@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 use InvalidArgumentException;
-use JsonException;
 use stdClass;
 
 /** Owner-supplied declarative configuration; no checkout discovery or merging. */
@@ -24,8 +23,7 @@ final readonly class SecurityConfiguration
     private function __construct(
         public array $required,
         public array $providers,
-    ) {
-    }
+    ) {}
 
     public static function fromJson(string $json): self
     {
@@ -45,15 +43,13 @@ final readonly class SecurityConfiguration
             throw new InvalidArgumentException('Security configuration exceeds size limit.');
         }
 
-        try {
-            $root = json_decode($json, false, 16, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
+        if (! json_validate($json, 16)) {
             throw new InvalidArgumentException('Invalid security configuration JSON.');
         }
 
         self::rejectDuplicateKeys($json);
 
-        return $root;
+        return json_decode($json, false, 16, JSON_THROW_ON_ERROR);
     }
 
     /**
@@ -79,8 +75,8 @@ final readonly class SecurityConfiguration
     private static function providers(array $entries): array
     {
         $providers = [];
-        foreach ($entries as $entry) {
-            [$id, $provider] = self::parseProvider($entry);
+        foreach (array_keys($entries) as $position) {
+            [$id, $provider] = self::parseProvider($entries[$position]);
             if (isset($providers[$id])) {
                 throw new InvalidArgumentException('Duplicate provider identifier.');
             }

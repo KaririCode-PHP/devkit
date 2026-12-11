@@ -31,9 +31,7 @@ final class McpCommand extends AbstractCommand
         . 'Commands that change files, manage containers or scan applications are not exposed: ask the user to run them.';
 
     /** @param string $launcher The kcode launcher every tool call runs: the PHAR, or bin/kcode */
-    public function __construct(private readonly string $launcher)
-    {
-    }
+    public function __construct(private readonly string $launcher) {}
 
     #[Override]
     public function name(): string

@@ -4,14 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
-use FilesystemIterator;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\DirectoryTree;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use Override;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 use RuntimeException;
-use SplFileInfo;
 
 /**
  * Reusable evidence analysis for Infection and PHPUnit artifacts.
@@ -153,14 +150,6 @@ final class EvidenceCommand extends AbstractCommand
 
     private function removeWorkspace(string $directory): void
     {
-        $items = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::CHILD_FIRST,
-        );
-        foreach ($items as $item) {
-            /** @var SplFileInfo $item */
-            $item->isDir() && ! $item->isLink() ? rmdir($item->getPathname()) : unlink($item->getPathname());
-        }
-        rmdir($directory);
+        DirectoryTree::remove($directory);
     }
 }

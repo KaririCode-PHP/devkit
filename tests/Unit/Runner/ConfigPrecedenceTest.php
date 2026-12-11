@@ -180,7 +180,7 @@ final class ConfigPrecedenceTest extends TestCase
     private function runWith(string $runnerClass): string
     {
         $runner = PhpUnitRunner::class === $runnerClass
-            ? new PhpUnitRunner($this->executor, $this->context, static fn (): bool => true)
+            ? new PhpUnitRunner($this->executor, $this->context, static fn(): bool => true)
             : new $runnerClass($this->executor, $this->context);
 
         return $runner->run()->stdout;

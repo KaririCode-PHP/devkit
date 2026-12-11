@@ -25,8 +25,7 @@ final readonly class ChildCoverage
 {
     private function __construct(
         private string $file,
-    ) {
-    }
+    ) {}
 
     /** Null when the run collects no coverage, or PCOV, which the process would need, is not loaded. */
     public static function start(): ?self

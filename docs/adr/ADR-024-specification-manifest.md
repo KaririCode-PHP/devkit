@@ -1,6 +1,6 @@
 # ADR-024: kcode reads the KaririCode Specification from its manifest
 
-**Status:** Accepted
+**Status:** Accepted — amended by [ADR-026](ADR-026-devkit-meets-the-specification-gate.md): the gate of kcode itself is the configuration committed at its root, not the generated one
 **Date:** 2026-12-11
 
 ## Context

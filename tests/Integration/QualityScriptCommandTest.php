@@ -62,7 +62,7 @@ final class QualityScriptCommandTest extends KcodeTestCase
 
         // Built here so that this file holds no URL with a credential in it.
         $credentials = array_map(
-            static fn (string $userinfo): string => 'https://' . $userinfo . "@example.com/\n",
+            static fn(string $userinfo): string => 'https://' . $userinfo . "@example.com/\n",
             ['admin:12345', '127.0.0.1:secret', '127.0.0.1:123456', 'localhost:hunter2'],
         );
         file_put_contents($this->projectRoot . '/credentials.txt', implode('', $credentials));
@@ -175,7 +175,7 @@ final class QualityScriptCommandTest extends KcodeTestCase
         // The lock spells this package "Fixture/Legacy"; only the package URL is lowercase.
         $this->assertSame(['group' => 'Fixture', 'name' => 'Legacy'], array_intersect_key((array) $components[5], ['group' => true, 'name' => true]));
 
-        $reference = static fn (string $commit): array => ['cdx:composer:package:sourceReference=' . $commit, 'cdx:composer:package:distReference=' . $commit];
+        $reference = static fn(string $commit): array => ['cdx:composer:package:sourceReference=' . $commit, 'cdx:composer:package:distReference=' . $commit];
         $this->assertSame(
             [
                 ['kariricode:devkit:scope=runtime', ...$reference('c511c0ead877e1081a5af33d9ff94eb0366892ab')],
@@ -206,11 +206,11 @@ final class QualityScriptCommandTest extends KcodeTestCase
                 [['license' => ['id' => 'MIT']]],
                 [['license' => ['id' => 'MIT']]],
             ],
-            array_map(static fn (mixed $component): mixed => \is_array($component) ? $component['licenses'] ?? null : false, $components),
+            array_map(static fn(mixed $component): mixed => \is_array($component) ? $component['licenses'] ?? null : false, $components),
         );
         $this->assertSame(
             [[['alg' => 'SHA-1', 'content' => str_repeat('ab', 20)]], null, null, null, null, null, null, null, null, null],
-            array_map(static fn (mixed $component): mixed => \is_array($component) ? $component['hashes'] ?? null : false, $components),
+            array_map(static fn(mixed $component): mixed => \is_array($component) ? $component['hashes'] ?? null : false, $components),
         );
 
         $metadata = $this->metadata($document);
@@ -597,7 +597,7 @@ final class QualityScriptCommandTest extends KcodeTestCase
     /** A class whose one method has the given number of `if` statements, and so that cyclomatic complexity plus one. */
     private function writeBranchyClass(int $branches): void
     {
-        $body = implode('', array_map(static fn (int $value): string => "if (\$value === {$value}) { return {$value}; } ", range(1, $branches)));
+        $body = implode('', array_map(static fn(int $value): string => "if (\$value === {$value}) { return {$value}; } ", range(1, $branches)));
         file_put_contents($this->projectRoot . '/src/Branchy.php', "<?php final class Branchy { public function pick(int \$value): int { {$body}return 0; } }");
     }
 

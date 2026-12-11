@@ -94,7 +94,7 @@ final class DocumentationRelationshipsTest extends TestCase
     {
         $tokens = array_values(array_filter(
             PhpToken::tokenize($code, $parse ? TOKEN_PARSE : 0),
-            static fn (PhpToken $token): bool => ! $token->isIgnorable() || $token->is(T_DOC_COMMENT),
+            static fn(PhpToken $token): bool => ! $token->isIgnorable() || $token->is(T_DOC_COMMENT),
         ));
         $relationships = new DocumentationRelationships($tokens, $code);
         $declarations = [];

@@ -16,9 +16,7 @@ use RuntimeException;
 final readonly class DocumentationMembers
 {
     /** @param list<PhpToken> $tokens */
-    public function __construct(private array $tokens, private string $bytes)
-    {
-    }
+    public function __construct(private array $tokens, private string $bytes) {}
 
     /** @return list<Member> */
     public function extract(int $nameIndex): array

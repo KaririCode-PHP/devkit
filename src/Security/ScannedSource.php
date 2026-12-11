@@ -14,6 +14,5 @@ final readonly class ScannedSource
         public string $revision,
         public string $sha256,
         public bool $dirty,
-    ) {
-    }
+    ) {}
 }

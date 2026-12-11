@@ -168,8 +168,8 @@ final class AssuranceSummaryTest extends TestCase
     public function theDecisionFollowsFromTheStatusOfEveryControl(): void
     {
         $controls = $this->plan(['security-scan' => ['required' => false], 'tests' => true])->controls;
-        $decide = fn (string ...$statuses): array => AssuranceSummary::decide($controls, array_map(
-            fn (string $id, string $status): array => $this->recorded($id, $status),
+        $decide = fn(string ...$statuses): array => AssuranceSummary::decide($controls, array_map(
+            fn(string $id, string $status): array => $this->recorded($id, $status),
             \array_slice(['style', 'static-analysis', 'tests', 'security-scan'], 0, \count($statuses)),
             $statuses,
         ));
@@ -243,7 +243,7 @@ final class AssuranceSummaryTest extends TestCase
     #[Test]
     public function aMissingSummaryAnotherDigestAndAnotherSourceAreRefused(): void
     {
-        $refused = static fn (string $reason): array => ['verified' => false, 'reason' => $reason, 'decision' => null];
+        $refused = static fn(string $reason): array => ['verified' => false, 'reason' => $reason, 'decision' => null];
         $this->assertSame($refused('summary-missing'), $this->verify(str_repeat('0', 64)));
 
         $digest = $this->summary($this->plan(), [$this->recorded('style'), $this->recorded('static-analysis')]);
@@ -259,7 +259,7 @@ final class AssuranceSummaryTest extends TestCase
     /** @return iterable<string, array{callable(array<string, mixed>): array<string, mixed>}> */
     public static function documentsThatAreNotSummaries(): iterable
     {
-        $set = static fn (array $path, mixed $value): callable => static function (array $document) use ($path, $value): array {
+        $set = static fn(array $path, mixed $value): callable => static function (array $document) use ($path, $value): array {
             $target = &$document;
             foreach ($path as $key) {
                 $target = &$target[$key];
@@ -362,7 +362,7 @@ final class AssuranceSummaryTest extends TestCase
             ['outcome' => 'failed', 'reasons' => []],
             ['outcome' => 'incomplete', 'reasons' => ['control_failed:style']],
         ] as $decision) {
-            $digest = $this->rewrite(static fn (array $document): array => [...$document, 'decision' => $decision]);
+            $digest = $this->rewrite(static fn(array $document): array => [...$document, 'decision' => $decision]);
             $this->assertSame('decision-inconsistent', $this->verify($digest)['reason']);
         }
     }
@@ -484,7 +484,7 @@ final class AssuranceSummaryTest extends TestCase
         $digest = $this->summary($this->plan(['documentation' => true]), [$this->recorded('style'), $this->recorded('static-analysis'), $this->recorded('documentation', 'passed', [$this->file('knowledge.json', $recorded)])]);
         file_put_contents($this->directory . '/project/README.md', "# Example\n\nA guide that changed after the run.\n");
         $replacement = json_encode(new DocumentationKnowledgeExport()->build($this->directory . '/project', false), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
-        $verify = fn (string $bytes): string => AssuranceSummary::verify(ReplacedFileStream::serve($this->directory, 'knowledge.json', $bytes), $digest, $this->context(), [null, null])['reason'];
+        $verify = fn(string $bytes): string => AssuranceSummary::verify(ReplacedFileStream::serve($this->directory, 'knowledge.json', $bytes), $digest, $this->context(), [null, null])['reason'];
 
         try {
             $this->assertSame('verified', $verify($recorded));

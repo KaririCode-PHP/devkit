@@ -183,7 +183,7 @@ final class SecurityDependenciesCommandTest extends KcodeTestCase
         );
         $packages = $document['packages'];
         $this->assertIsArray($packages);
-        $abandoned = static fn (string $provider): array => ['provider' => $provider, 'rule' => 'composer-abandoned', 'cve' => null, 'severity' => 'unknown'];
+        $abandoned = static fn(string $provider): array => ['provider' => $provider, 'rule' => 'composer-abandoned', 'cve' => null, 'severity' => 'unknown'];
         $this->assertSame(
             [
                 ['Fixture/Legacy', '1.0.0', ['runtime'], 'identified', ['MIT'], [], [['provider' => 'composer-audit', 'rule' => 'PKSA-dddd-eeee-ffff', 'cve' => null, 'severity' => 'medium']], []],
@@ -449,7 +449,7 @@ final class SecurityDependenciesCommandTest extends KcodeTestCase
     private function evidence(array $findings, array $statuses = [], bool $dirty = false): string
     {
         $entries = array_map(
-            static fn (string $id): array => ['id' => $id, 'version' => '2.11.3', 'sha256' => str_repeat('a', 64), 'path' => '/opt/' . $id, 'timeout_ms' => 1000, 'output_bytes' => 1024],
+            static fn(string $id): array => ['id' => $id, 'version' => '2.11.3', 'sha256' => str_repeat('a', 64), 'path' => '/opt/' . $id, 'timeout_ms' => 1000, 'output_bytes' => 1024],
             array_keys($findings),
         );
         $configuration = SecurityConfiguration::fromJson(json_encode(['schema_version' => '1.0', 'required' => array_keys($findings), 'providers' => $entries], JSON_THROW_ON_ERROR));

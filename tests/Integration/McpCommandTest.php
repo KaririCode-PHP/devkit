@@ -12,6 +12,7 @@ use KaririCode\Devkit\Mcp\McpServer;
 use KaririCode\Devkit\Mcp\ToolCatalog;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -125,6 +126,7 @@ final class McpCommandTest extends KcodeTestCase
         }
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function isRefusedInUntrustedModeAndTakesNoArgument(): void
     {
@@ -140,7 +142,7 @@ final class McpCommandTest extends KcodeTestCase
     /** @param list<array<string, mixed>> $messages */
     private function lines(array $messages): string
     {
-        return implode('', array_map(static fn (array $message): string => json_encode($message, JSON_THROW_ON_ERROR) . "\n", $messages));
+        return implode('', array_map(static fn(array $message): string => json_encode($message, JSON_THROW_ON_ERROR) . "\n", $messages));
     }
 
     /** @return list<array<string, mixed>> */

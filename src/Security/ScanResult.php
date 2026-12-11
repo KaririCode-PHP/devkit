@@ -19,6 +19,5 @@ final readonly class ScanResult
         public array $decision,
         public ScannedSource $source,
         public string $evidenceSha256,
-    ) {
-    }
+    ) {}
 }

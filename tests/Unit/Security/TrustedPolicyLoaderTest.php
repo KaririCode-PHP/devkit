@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -45,6 +46,7 @@ final class TrustedPolicyLoaderTest extends TestCase
         $this->assertFalse($policy->blocks('medium'));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function checksTheDigestOfAPolicyBeforeItReadsIt(): void
     {
@@ -53,6 +55,7 @@ final class TrustedPolicyLoaderTest extends TestCase
         TrustedPolicyLoader::policy('{', str_repeat('0', 64));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     #[DataProvider('otherPolicies')]
     public function refusesAPolicyThatIsNotTheCanonicalFormOfItsSchema(string $bytes, string $message): void

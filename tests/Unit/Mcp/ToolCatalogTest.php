@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use KaririCode\Devkit\Mcp\ToolCatalog;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -38,6 +39,7 @@ final class ToolCatalogTest extends TestCase
         $this->assertSame(array_values(array_unique(array_column($tools, 'name'))), array_column($tools, 'name'));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function exposesNoCommandThatChangesTheProjectOrRunsAnArbitraryProgram(): void
     {
@@ -66,6 +68,7 @@ final class ToolCatalogTest extends TestCase
     }
 
     /** @param array<string, mixed> $arguments */
+    #[Group('fail-closed')]
     #[Test]
     #[DataProvider('refusedArguments')]
     public function refusesAnArgumentItDoesNotAccept(string $tool, array $arguments, string $message): void

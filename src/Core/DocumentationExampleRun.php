@@ -38,8 +38,7 @@ final readonly class DocumentationExampleRun
         private string $php,
         private int $timeoutSeconds = 30,
         private DocumentationExampleCollection $collection = new DocumentationExampleCollection(),
-    ) {
-    }
+    ) {}
 
     /**
      * Runs every example of the project, writing the programs into a directory the caller owns and removes.

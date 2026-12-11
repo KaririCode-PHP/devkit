@@ -39,10 +39,10 @@ final class DocumentationArchitectureTest extends DocumentationProjectTestCase
             PHP);
         $this->write('src/Other.php', "<?php\nnamespace Demo;\n\nclass TWIN {}\n");
         $sha256 = hash_file('sha256', $this->root . '/src/Model.php');
-        $edge = static fn (string $from, string $to, string $relation, int $line, ?string $member, string $status): array => [
+        $edge = static fn(string $from, string $to, string $relation, int $line, ?string $member, string $status): array => [
             'from' => $from, 'to' => $to, 'relation' => $relation, 'path' => 'src/Model.php', 'line' => $line, 'member' => $member, 'status' => $status,
         ];
-        $node = static fn (string $name, string $kind, bool $abstract, int $line, int $incoming, int $outgoing, int $external, int $ambiguous): array => [
+        $node = static fn(string $name, string $kind, bool $abstract, int $line, int $incoming, int $outgoing, int $external, int $ambiguous): array => [
             'name' => $name, 'kind' => $kind, 'abstract' => $abstract, 'path' => 'src/Model.php', 'line' => $line, 'sha256' => $sha256,
             'incoming' => $incoming, 'outgoing' => $outgoing, 'external' => $external, 'ambiguous' => $ambiguous,
         ];

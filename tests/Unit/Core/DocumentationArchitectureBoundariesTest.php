@@ -50,7 +50,7 @@ final class DocumentationArchitectureBoundariesTest extends TestCase
     {
         $boundaries = new DocumentationArchitectureBoundaries();
         $rules = $boundaries->parse(['--forbid=Demo\Domain:Demo\Infrastructure']);
-        $edge = static fn (string $from, string $to, string $status = 'internal'): array => [
+        $edge = static fn(string $from, string $to, string $status = 'internal'): array => [
             'from' => $from, 'to' => $to, 'relation' => 'uses', 'path' => 'src/Domain/Order.php', 'line' => 7, 'member' => null, 'status' => $status,
         ];
         $violating = $edge('Demo\Domain\Order', 'DEMO\Infrastructure\Database');

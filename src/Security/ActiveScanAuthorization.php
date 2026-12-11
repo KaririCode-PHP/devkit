@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Security;
 
 use InvalidArgumentException;
 use JsonException;
+use KaririCode\Devkit\Core\Decoded;
 
 /**
  * Owner authorization of an active scan: the application origins that may be attacked. An active scan sends
@@ -17,9 +18,7 @@ final readonly class ActiveScanAuthorization
     private const int MAX_TARGETS = 16;
 
     /** @param non-empty-list<string> $targets Authorized origins, in ascending order */
-    private function __construct(public array $targets)
-    {
-    }
+    private function __construct(public array $targets) {}
 
     /**
      * Reads `{"authorized_targets":["http://127.0.0.1:8080"],"schema_version":"1.0"}`: one to sixteen
@@ -29,13 +28,17 @@ final readonly class ActiveScanAuthorization
     public static function fromJson(string $json): self
     {
         try {
-            $data = json_decode($json, true, 4, JSON_THROW_ON_ERROR);
+            $listed = self::listedTargets(json_decode($json, true, 4, JSON_THROW_ON_ERROR));
         } catch (JsonException) {
             throw new InvalidArgumentException('Invalid authorization JSON.');
         }
+        $targets = Decoded::strings($listed);
+        if ([] === $targets || \count($targets) !== \count($listed)) {
+            throw new InvalidArgumentException('Invalid authorized target.');
+        }
         $authorized = [];
-        foreach (self::listedTargets($data) as $target) {
-            if (! \is_string($target) || ! LoopbackTarget::fromOrigin($target) instanceof LoopbackTarget || ([] !== $authorized && strcmp($authorized[array_key_last($authorized)], $target) >= 0)) {
+        foreach ($targets as $target) {
+            if (! LoopbackTarget::fromOrigin($target) instanceof LoopbackTarget || ([] !== $authorized && strcmp($authorized[array_key_last($authorized)], $target) >= 0)) {
                 throw new InvalidArgumentException('Invalid authorized target.');
             }
             $authorized[] = $target;
@@ -56,9 +59,10 @@ final readonly class ActiveScanAuthorization
      */
     private static function listedTargets(mixed $data): array
     {
-        $targets = \is_array($data) ? ($data['authorized_targets'] ?? null) : null;
-        if (! \is_array($data) || '1.0' !== ($data['schema_version'] ?? null)
-            || ! \is_array($targets) || ! array_is_list($targets) || [] === $targets || \count($targets) > self::MAX_TARGETS) {
+        $document = Decoded::array($data);
+        $targets = Decoded::array($document['authorized_targets'] ?? null);
+        if (null === $document || '1.0' !== ($document['schema_version'] ?? null)
+            || null === $targets || ! array_is_list($targets) || [] === $targets || \count($targets) > self::MAX_TARGETS) {
             throw new InvalidArgumentException('Invalid authorization document.');
         }
 

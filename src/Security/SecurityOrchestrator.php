@@ -10,9 +10,7 @@ use Throwable;
 /** Trusted host integration only; no discovery, implicit install or untrusted execution. */
 final readonly class SecurityOrchestrator
 {
-    public function __construct(private PinnedProviderExecutor $executor = new PinnedProviderExecutor())
-    {
-    }
+    public function __construct(private PinnedProviderExecutor $executor = new PinnedProviderExecutor()) {}
 
     /** @return array{run_id: string, evidence: string, sha256: string, decision: array{passed: bool, reasons: list<string>}} */
     public function run(SecurityConfiguration $configuration, SecurityPolicy $policy, ScannedSource $source, ExecutionPlan $plan): array
@@ -75,10 +73,8 @@ final readonly class SecurityOrchestrator
             if (! array_is_list($arguments)) {
                 throw new InvalidArgumentException('Invalid adapter arguments.');
             }
-            foreach ($arguments as $argument) {
-                if (! \is_string($argument) || str_contains($argument, "\0")) {
-                    throw new InvalidArgumentException('Invalid adapter argument.');
-                }
+            if (! array_all($arguments, $this->admissibleArgument(...))) {
+                throw new InvalidArgumentException('Invalid adapter argument.');
             }
             $result = $this->executor->execute($pin, $arguments, $plan->directory, $plan->environment);
             if ($result instanceof ExecutableAdmission) {
@@ -95,5 +91,11 @@ final readonly class SecurityOrchestrator
             // Exception text can contain secrets. Never admit a partial report.
             return new ProviderScanReport($origin, ScanStatus::Error, []);
         }
+    }
+
+    /** An adapter is held to its declared list of strings at run time too: a string without a NUL byte. */
+    private function admissibleArgument(mixed $argument): bool
+    {
+        return \is_string($argument) && ! str_contains($argument, "\0");
     }
 }

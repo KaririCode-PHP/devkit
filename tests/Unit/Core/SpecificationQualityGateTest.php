@@ -186,7 +186,7 @@ final class SpecificationQualityGateTest extends TestCase
     /** @return array{string, string, string} */
     private function tool(string $check): array
     {
-        $result = array_find($this->check(), static fn (array $result): bool => $check === $result['check']);
+        $result = array_find($this->check(), static fn(array $result): bool => $check === $result['check']);
         $this->assertNotNull($result);
 
         return [$result['check'], $result['status'], $result['message']];

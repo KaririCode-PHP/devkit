@@ -340,7 +340,7 @@ final class ReleaseProvenanceTest extends TestCase
             $this->answer($this->attestation(), $status);
             $this->assertSame($failed, $this->verify());
         }
-        $cancelled = new ReleaseProvenance(new PinnedProviderExecutor(new ExecutableVerifier(), new BoundedExecutor(static fn (): bool => true)));
+        $cancelled = new ReleaseProvenance(new PinnedProviderExecutor(new ExecutableVerifier(), new BoundedExecutor(static fn(): bool => true)));
 
         $this->assertSame($failed, $this->verify(provenance: $cancelled));
     }
@@ -358,7 +358,7 @@ final class ReleaseProvenanceTest extends TestCase
     public static function unreadableOutput(): iterable
     {
         $entry = self::entry();
-        $encode = static fn (mixed $value): string => json_encode($value, JSON_THROW_ON_ERROR);
+        $encode = static fn(mixed $value): string => json_encode($value, JSON_THROW_ON_ERROR);
 
         yield 'nothing' => [''];
         yield 'text' => ['Loaded digest sha256:5f70 for file://artifact'];
@@ -438,7 +438,7 @@ final class ReleaseProvenanceTest extends TestCase
                     'sourceRepositoryRef' => 'refs/heads/main',
                     'runInvocationURI' => self::RUN,
                     'sourceRepositoryVisibilityAtSigning' => 'public',
-                ], $certificate), static fn (?string $value): bool => null !== $value)],
+                ], $certificate), static fn(?string $value): bool => null !== $value)],
                 'verifiedTimestamps' => [['type' => 'Tlog', 'uri' => 'https://rekor.sigstore.dev', 'timestamp' => '2026-12-08T12:00:00Z']],
                 'statement' => array_replace([
                     '_type' => 'https://in-toto.io/Statement/v1',

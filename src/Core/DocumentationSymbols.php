@@ -25,9 +25,7 @@ use RuntimeException;
  */
 final readonly class DocumentationSymbols
 {
-    public function __construct(private DocumentationInventory $inventory = new DocumentationInventory())
-    {
-    }
+    public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}
 
     /** @return array{schemaVersion: string, symbols: list<Symbol>, hierarchies: list<Hierarchy>, methodCompositions: list<Composition>, memberCompositions: list<Report>, apiSurfaces: list<Surface>} */
     public function extract(string $root): array
@@ -46,13 +44,13 @@ final readonly class DocumentationSymbols
             array_push($symbols, ...$this->declarations($bytes, $source));
         }
 
-        $hierarchies = new DocumentationHierarchy()->build(array_map(static fn (array $symbol): array => [
+        $hierarchies = new DocumentationHierarchy()->build(array_map(static fn(array $symbol): array => [
             'name' => $symbol['name'],
             'kind' => $symbol['kind'],
             'resolvedRelationships' => $symbol['resolvedRelationships'],
         ], $symbols));
 
-        $compositions = new DocumentationMethodComposition()->build(array_map(static fn (array $symbol): array => [
+        $compositions = new DocumentationMethodComposition()->build(array_map(static fn(array $symbol): array => [
             'name' => $symbol['name'],
             'kind' => $symbol['kind'],
             'path' => $symbol['path'],
@@ -63,7 +61,7 @@ final readonly class DocumentationSymbols
             'namespaceContext' => $symbol['namespaceContext'],
         ], $symbols));
 
-        $memberCompositions = new DocumentationMemberComposition()->build(array_map(static fn (array $symbol): array => [
+        $memberCompositions = new DocumentationMemberComposition()->build(array_map(static fn(array $symbol): array => [
             'name' => $symbol['name'],
             'kind' => $symbol['kind'],
             'path' => $symbol['path'],
@@ -128,8 +126,8 @@ final readonly class DocumentationSymbols
                 'typeResolutions' => $types->collect($declaredMethods, $declaredMembers),
                 'phpDocTags' => [
                     'type' => $docs->tags($metadata['phpDoc']),
-                    'methods' => array_map(static fn (array $method): array => $docs->tags($method['phpDoc']), $declaredMethods),
-                    'members' => array_map(static fn (array $member): array => $docs->tags($member['phpDoc']), $declaredMembers),
+                    'methods' => array_map(static fn(array $method): array => $docs->tags($method['phpDoc']), $declaredMethods),
+                    'members' => array_map(static fn(array $member): array => $docs->tags($member['phpDoc']), $declaredMembers),
                 ],
             ];
         }
@@ -144,7 +142,7 @@ final readonly class DocumentationSymbols
      */
     private function tokens(string $bytes): array
     {
-        return array_values(array_filter(PhpToken::tokenize($bytes, TOKEN_PARSE), static fn (PhpToken $token): bool => ! $token->isIgnorable() || $token->is(T_DOC_COMMENT)));
+        return array_values(array_filter(PhpToken::tokenize($bytes, TOKEN_PARSE), static fn(PhpToken $token): bool => ! $token->isIgnorable() || $token->is(T_DOC_COMMENT)));
     }
 
     /** The kind of declaration that a keyword starts, if it starts one. */

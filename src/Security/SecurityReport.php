@@ -43,7 +43,7 @@ final readonly class SecurityReport
     {
         $source = $scan->source;
         [$rows, $findings] = self::providers($scan->reports, $policy, $configured);
-        $blocking = \count(array_filter($findings, static fn (array $finding): bool => 0 === $finding[0]));
+        $blocking = \count(array_filter($findings, static fn(array $finding): bool => 0 === $finding[0]));
         $lines = [
             \sprintf('Security scan of revision %s (%s)', $source->revision, $source->dirty ? 'with uncommitted changes' : 'clean'),
             \sprintf('Policy: a finding of severity %s or higher blocks; a finding of unknown severity always blocks.', $policy->minimumBlockingSeverity),
@@ -84,7 +84,7 @@ final readonly class SecurityReport
                 continue;
             }
             $ranked = self::rank($report, $policy);
-            $blocked = \count(array_filter($ranked, static fn (array $finding): bool => 0 === $finding[0]));
+            $blocked = \count(array_filter($ranked, static fn(array $finding): bool => 0 === $finding[0]));
             $rows[] = \sprintf('  %-26s %-12s %-12s %8d %8d', $id, $version, 'complete', \count($report->findings), $blocked);
             array_push($findings, ...$ranked);
         }
@@ -114,8 +114,15 @@ final readonly class SecurityReport
         if ([] === $findings) {
             return [];
         }
-        usort($findings, static fn (array $a, array $b): int => [$a[0], $a[1]['provider'], $a[1]['subject'], $a[1]['line'], $a[1]['rule'], $a[1]['occurrence']]
-            <=> [$b[0], $b[1]['provider'], $b[1]['subject'], $b[1]['line'], $b[1]['rule'], $b[1]['occurrence']]);
+        usort(
+            $findings,
+            /**
+             * @param array{int, array<string, string|int|null>} $a
+             * @param array{int, array<string, string|int|null>} $b
+             */
+            static fn(array $a, array $b): int => [$a[0], $a[1]['provider'], $a[1]['subject'], $a[1]['line'], $a[1]['rule'], $a[1]['occurrence']]
+                <=> [$b[0], $b[1]['provider'], $b[1]['subject'], $b[1]['line'], $b[1]['rule'], $b[1]['occurrence']],
+        );
         $lines = ['', \sprintf('Findings: %d, of which %d block', \count($findings), $blocking)];
         foreach (\array_slice($findings, 0, self::LISTED) as [$order, $record]) {
             $lines[] = '  ' . (0 === $order ? 'BLOCK  ' : 'allow  ') . self::describe($record);
@@ -148,7 +155,7 @@ final readonly class SecurityReport
     /** @param array{passed: bool, reasons: list<string>} $decision */
     private static function verdict(array $decision, int $blocking): string
     {
-        $incomplete = \count(array_filter($decision['reasons'], static fn (string $reason): bool => ! str_starts_with($reason, 'blocking_finding:')));
+        $incomplete = \count(array_filter($decision['reasons'], static fn(string $reason): bool => ! str_starts_with($reason, 'blocking_finding:')));
 
         return match (self::outcome($decision)) {
             'passed' => 'Result: passed. Every required provider completed and no finding blocks.',
@@ -187,7 +194,7 @@ final readonly class SecurityReport
             $runs[] = [
                 'tool' => ['driver' => [
                     'name' => $report->provider, 'version' => $report->version,
-                    'rules' => array_map(static fn (string $rule): array => ['id' => $rule], $rules),
+                    'rules' => array_map(static fn(string $rule): array => ['id' => $rule], $rules),
                 ]],
                 'invocations' => [$invocation],
                 'results' => $results,

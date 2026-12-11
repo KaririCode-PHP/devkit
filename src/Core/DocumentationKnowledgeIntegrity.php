@@ -41,13 +41,10 @@ final class DocumentationKnowledgeIntegrity
     public function inspect(string $bytes): array
     {
         try {
-            $data = json_decode($bytes, true, 512, JSON_THROW_ON_ERROR);
-            // A number beyond the float range decodes to INF, which the digests of the export cannot encode.
-            json_encode($data, JSON_THROW_ON_ERROR);
+            $envelope = DocumentationJsonFields::of($this->encodable(json_decode($bytes, true, 512, JSON_THROW_ON_ERROR)));
         } catch (JsonException) {
             return $this->invalid('Invalid JSON.');
         }
-        $envelope = DocumentationJsonFields::of($data);
         $sections = $envelope?->array('sections');
         $manifest = $envelope?->array('manifest');
         if (! $envelope instanceof DocumentationJsonFields || '1.0' !== $envelope->value('schemaVersion') || null === $sections || null === $manifest) {
@@ -121,11 +118,10 @@ final class DocumentationKnowledgeIntegrity
         array_push($issues, ...$this->provenanceIssues($envelope, $sections, \count($sources)));
         $tag = $this->releaseTag($envelope, $sections, $issues);
         $admitted = [] === $issues && $passed;
-        $revision = $envelope->value('revision');
 
         return [
             'package' => $identity['package'],
-            'revision' => \is_string($revision) ? $revision : null,
+            'revision' => $envelope->string('revision'),
             'tag' => $tag,
             'passed' => $admitted,
             'publicationEligible' => $admitted && true === $envelope->value('provenanceRequested') && null !== $tag,
@@ -189,8 +185,7 @@ final class DocumentationKnowledgeIntegrity
     private function sourceIndex(array $entries, array &$issues): array
     {
         $sources = [];
-        foreach ($entries as $entry) {
-            $source = $this->source($entry);
+        foreach (array_map($this->source(...), $entries) as $source) {
             if (null === $source || isset($sources[$source['path']])) {
                 $issues[] = 'Invalid or duplicate source identity.';
 
@@ -230,8 +225,7 @@ final class DocumentationKnowledgeIntegrity
             return [];
         }
         $symbols = [];
-        foreach ($rows as $row) {
-            $symbol = $this->symbol($row, $sources);
+        foreach (array_map(fn(mixed $row): ?array => $this->symbol($row, $sources), $rows) as $symbol) {
             if (null === $symbol) {
                 $issues[] = 'Invalid declaration source identity.';
 
@@ -280,8 +274,7 @@ final class DocumentationKnowledgeIntegrity
         }
         $owners = $this->owners($symbols);
         $references = [];
-        foreach ($rows as $row) {
-            $reference = $this->reference($row);
+        foreach (array_map($this->reference(...), $rows) as $reference) {
             if (null === $reference || ! $this->locates($reference, $sources, $owners)) {
                 $issues[] = 'Invalid architectural reference.';
 
@@ -380,12 +373,11 @@ final class DocumentationKnowledgeIntegrity
 
                 continue;
             }
-            foreach ($diagnostics as $message) {
-                if (! \is_string($message)) {
-                    $issues[] = 'Invalid gate diagnostic: ' . $name;
-
-                    continue;
-                }
+            $strings = Decoded::strings($diagnostics);
+            if (\count($strings) !== \count($diagnostics)) {
+                array_push($issues, ...array_fill(0, \count($diagnostics) - \count($strings), 'Invalid gate diagnostic: ' . $name));
+            }
+            foreach ($strings as $message) {
                 $messages[] = $name . ': ' . $message;
             }
         }
@@ -399,12 +391,11 @@ final class DocumentationKnowledgeIntegrity
      */
     private function provenanceIssues(DocumentationJsonFields $envelope, array $sections, int $checked): array
     {
-        $revision = $envelope->value('revision');
         $requested = $envelope->value('provenanceRequested');
         if (true === $requested) {
-            return $this->provenanceHolds($sections['provenance'] ?? null, $revision, $checked) ? [] : ['Invalid provenance identity.'];
+            return $this->provenanceHolds($sections['provenance'] ?? null, $envelope->value('revision'), $checked) ? [] : ['Invalid provenance identity.'];
         }
-        if (false !== $requested || null !== $revision || \array_key_exists('provenance', $sections)) {
+        if (false !== $requested || null !== $envelope->value('revision') || \array_key_exists('provenance', $sections)) {
             return ['Unexpected provenance state.'];
         }
 
@@ -451,12 +442,20 @@ final class DocumentationKnowledgeIntegrity
             return false;
         }
 
-        return array_all(explode('/', $path), fn ($segment): bool => ! \in_array($segment, ['', '.', '..'], true));
+        return array_all(explode('/', $path), fn($segment): bool => ! \in_array($segment, ['', '.', '..'], true));
     }
 
     /** @param array<array-key, mixed> $value */
     private function digest(array $value): string
     {
         return hash('sha256', json_encode($value, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+    }
+
+    /** The decoded value, once it is known to encode again: a number beyond the float range decodes to INF, which the digests of the export cannot encode. */
+    private function encodable(mixed $data): mixed
+    {
+        json_encode($data, JSON_THROW_ON_ERROR);
+
+        return $data;
     }
 }

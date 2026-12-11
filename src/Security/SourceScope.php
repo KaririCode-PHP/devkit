@@ -19,9 +19,7 @@ final readonly class SourceScope
     private const int MAX_FILES = 20_000;
 
     /** @param list<string> $directories Source directories relative to the project root */
-    public function __construct(public string $root, public array $directories)
-    {
-    }
+    public function __construct(public string $root, public array $directories) {}
 
     /** Fixed, printable reason the scope cannot be established; null when it can. */
     public function refusal(): ?string

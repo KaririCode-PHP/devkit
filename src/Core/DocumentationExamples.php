@@ -11,9 +11,7 @@ use RuntimeException;
 /** Index PHP examples without running them. */
 final readonly class DocumentationExamples
 {
-    public function __construct(private DocumentationInventory $inventory = new DocumentationInventory())
-    {
-    }
+    public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}
 
     /** @return array{schemaVersion: string, examples: list<array{path: string, startLine: int, endLine: int, sha256: string, syntax: string}>} */
     public function extract(string $root): array

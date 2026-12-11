@@ -20,7 +20,7 @@ final class DocumentationPropertyHooks
             return [];
         }
 
-        $tokens = array_values(array_filter(PhpToken::tokenize('<?php ' . $block), static fn (PhpToken $token): bool => ! $token->isIgnorable()));
+        $tokens = array_values(array_filter(PhpToken::tokenize('<?php ' . $block), static fn(PhpToken $token): bool => ! $token->isIgnorable()));
         $hooks = [];
         $start = 1;
         $count = \count($tokens);

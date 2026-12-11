@@ -21,6 +21,5 @@ final readonly class ZapRuntime
         public string $workspace,
         public int $port,
         public ?string $javaHome = null,
-    ) {
-    }
+    ) {}
 }

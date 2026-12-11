@@ -12,6 +12,5 @@ final readonly class DocumentationApiDeclaration
         public string $name,
         public int $line,
         public ?string $phpDoc,
-    ) {
-    }
+    ) {}
 }

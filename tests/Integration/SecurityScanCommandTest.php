@@ -143,7 +143,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
 
         $document = $this->decode((string) file_get_contents($sarif));
         $this->assertSame('2.1.0', $document['version']);
-        $this->assertSame(array_keys(self::VERSIONS), array_map(static fn (array $run): string => $run['tool']['driver']['name'], $document['runs']));
+        $this->assertSame(array_keys(self::VERSIONS), array_map(static fn(array $run): string => $run['tool']['driver']['name'], $document['runs']));
         foreach ($document['runs'] as $run) {
             $this->assertSame([[], true, hash('sha256', $bytes)], [$run['results'], $run['invocations'][0]['executionSuccessful'], $run['properties']['evidenceSha256']]);
         }
@@ -215,9 +215,9 @@ final class SecurityScanCommandTest extends KcodeTestCase
         $evidence = $this->decode((string) file_get_contents($json));
         $this->assertFalse($evidence['decision']['passed']);
         $this->assertCount(4, $evidence['decision']['reasons']);
-        $this->assertSame([1, 0, 1, 1, 1], array_map(static fn (array $report): int => \count($report['findings']), $evidence['reports']));
+        $this->assertSame([1, 0, 1, 1, 1], array_map(static fn(array $report): int => \count($report['findings']), $evidence['reports']));
         $document = $this->decode((string) file_get_contents($sarif));
-        $this->assertSame([1, 0, 1, 1, 1], array_map(static fn (array $run): int => \count($run['results']), $document['runs']));
+        $this->assertSame([1, 0, 1, 1, 1], array_map(static fn(array $run): int => \count($run['results']), $document['runs']));
         $this->assertSame('composer.lock', $document['runs'][0]['results'][0]['locations'][0]['physicalLocation']['artifactLocation']['uri']);
         $this->assertSame(['uri' => 'src/Page.php', 'uriBaseId' => '%SRCROOT%'], $document['runs'][4]['results'][0]['locations'][0]['physicalLocation']['artifactLocation']);
 
@@ -434,7 +434,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
         $this->assertSame([], $reports['semgrep']['findings']);
         $this->assertSame(
             [['configuration', 'source', 'Dockerfile', 3, 'semgrep-config'], ['configuration', 'source', 'composer.json', 1, 'semgrep-config']],
-            array_map(static fn (array $finding): array => [$finding['category'], $finding['subject_kind'], $finding['subject'], $finding['line'], $finding['provider']], $reports['semgrep-config']['findings']),
+            array_map(static fn(array $finding): array => [$finding['category'], $finding['subject_kind'], $finding['subject'], $finding['line'], $finding['provider']], $reports['semgrep-config']['findings']),
         );
         $run = $this->decode((string) file_get_contents($sarif))['runs'][5];
         $this->assertSame('semgrep-config', $run['tool']['driver']['name']);
@@ -619,7 +619,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
         $arguments = $this->arguments();
         $arguments = match ($case) {
             'none' => [],
-            'positional' => array_map(static fn (string $argument): string => substr($argument, (int) strpos($argument, '=') + 1), $arguments),
+            'positional' => array_map(static fn(string $argument): string => substr($argument, (int) strpos($argument, '=') + 1), $arguments),
             'missing' => \array_slice($arguments, 1),
             'duplicate' => [...$arguments, $arguments[0]],
             'unknown' => [...$arguments, '--baseline=known.json'],
@@ -825,7 +825,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
             'state' => 'clean',
         ], $overrides);
 
-        return array_map(static fn (string $name, string $value): string => "--{$name}={$value}", array_keys($options), array_values($options));
+        return array_map(static fn(string $name, string $value): string => "--{$name}={$value}", array_keys($options), array_values($options));
     }
 
     /** Writes the owner configuration for the stand-in tools as they are now. */

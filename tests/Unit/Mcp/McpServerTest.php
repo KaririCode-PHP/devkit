@@ -48,7 +48,7 @@ final class McpServerTest extends TestCase
         fwrite($in, $input);
         rewind($in);
 
-        $protocol = new McpProtocol(new ToolCatalog(), static fn (array $command): ToolResult => new ToolResult('kcode', 0, '', '', 0.0), '1.0.0', '');
+        $protocol = new McpProtocol(new ToolCatalog(), static fn(array $command): ToolResult => new ToolResult('kcode', 0, '', '', 0.0), '1.0.0', '');
         $this->assertSame(0, new McpServer($protocol, $in, $out)->serve());
 
         rewind($out);

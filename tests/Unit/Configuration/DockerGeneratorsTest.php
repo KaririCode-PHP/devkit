@@ -148,7 +148,10 @@ final class DockerGeneratorsTest extends TestCase
         $context = $this->makeContext();
         $compose = $generator->generate($context);
 
-        $this->assertMatchesRegularExpression('/^kcode-php:8\.4-[0-9a-f]{12}$/', $generator->imageTag($context));
+        $this->assertSame(
+            'kcode-php:8.4-' . substr(hash('sha256', new DockerfileGenerator()->generate($context)), 0, 12),
+            $generator->imageTag($context),
+        );
         $this->assertStringContainsString("image: \"{$generator->imageTag($context)}\"", $compose);
         $this->assertStringContainsString('dockerfile: "Dockerfile"', $compose);
         $this->assertStringContainsString('pull_policy: "missing"', $compose);

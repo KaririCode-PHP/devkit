@@ -74,7 +74,7 @@ final class DocumentationMembersTest extends DocumentationProjectTestCase
     {
         $members = $this->members('<?php class Example { use Shared; ; public; public function run() {}; public const LIMIT = 3; }');
 
-        $this->assertSame([['constant', 'LIMIT', '3']], array_map(static fn (array $member): array => [$member['kind'], $member['name'], $member['valueExpression']], $members));
+        $this->assertSame([['constant', 'LIMIT', '3']], array_map(static fn(array $member): array => [$member['kind'], $member['name'], $member['valueExpression']], $members));
     }
 
     /** Code that does not parse, read token by token: a declaration cut short is refused, not read past its end. */
@@ -102,7 +102,7 @@ final class DocumentationMembersTest extends DocumentationProjectTestCase
      */
     private function members(string $code): array
     {
-        $tokens = array_values(array_filter(PhpToken::tokenize($code), static fn (PhpToken $token): bool => ! $token->isIgnorable() || $token->is(T_DOC_COMMENT)));
+        $tokens = array_values(array_filter(PhpToken::tokenize($code), static fn(PhpToken $token): bool => ! $token->isIgnorable() || $token->is(T_DOC_COMMENT)));
 
         return new DocumentationMembers($tokens, $code)->extract(1);
     }

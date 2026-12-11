@@ -576,9 +576,9 @@ final class SecurityDastCommandTest extends KcodeTestCase
             'policy-sha256' => is_file($this->policy) ? (string) hash_file('sha256', $this->policy) : str_repeat('0', 64),
             'revision' => str_repeat('a', 40),
             'state' => 'clean',
-        ], $overrides), static fn (?string $value): bool => null !== $value);
+        ], $overrides), static fn(?string $value): bool => null !== $value);
 
-        return array_map(static fn (string $name, string $value): string => "--{$name}={$value}", array_keys($options), array_values($options));
+        return array_map(static fn(string $name, string $value): string => "--{$name}={$value}", array_keys($options), array_values($options));
     }
 
     /**

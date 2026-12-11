@@ -11,6 +11,5 @@ final readonly class DocumentationDependencySite
         public string $relation,
         public int $line,
         public ?string $member = null,
-    ) {
-    }
+    ) {}
 }

@@ -37,13 +37,12 @@ final readonly class ToolchainState
 
     public function __construct(
         private string $devkitVersion,
-    ) {
-    }
+    ) {}
 
     /** Fingerprint of the inputs the generated configs depend on. */
     public function configsFingerprint(ProjectContext $context): string
     {
-        return sha1(implode("\0", [
+        return hash('sha256', implode("\0", [
             $this->devkitVersion,
             $this->read($context->rootPath('composer.json')),
             $this->read($context->rootPath('devkit.php')),
@@ -53,7 +52,7 @@ final readonly class ToolchainState
     /** Fingerprint of the inputs the installed toolchain depends on. */
     public function toolsFingerprint(ProjectContext $context): string
     {
-        return sha1(implode("\0", [
+        return hash('sha256', implode("\0", [
             $this->read($context->configPath('composer.json')),
             $this->read($context->rootPath(self::LOCK_FILE)),
         ]));
@@ -88,9 +87,7 @@ final readonly class ToolchainState
 
     private function stored(ProjectContext $context, string $key): ?string
     {
-        $value = $this->load($context)[$key] ?? null;
-
-        return \is_string($value) ? $value : null;
+        return Decoded::string($this->load($context)[$key] ?? null);
     }
 
     private function record(ProjectContext $context, string $key, string $fingerprint): void
@@ -120,12 +117,10 @@ final readonly class ToolchainState
         }
 
         try {
-            $state = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
+            return Decoded::array(json_decode($raw, true, 8, JSON_THROW_ON_ERROR)) ?? [];
         } catch (JsonException) {
             return [];
         }
-
-        return \is_array($state) ? $state : [];
     }
 
     private function read(string $path): string

@@ -79,12 +79,7 @@ final readonly class GitleaksAdapter implements ScanProvider
     #[\Override]
     public function normalize(BoundedResult $result): array
     {
-        $findings = [];
-        foreach ($this->leaks($result) as $leak) {
-            $findings[] = $this->finding($leak);
-        }
-
-        return FindingSet::normalize($findings);
+        return FindingSet::normalize(array_map($this->finding(...), $this->leaks($result)));
     }
 
     /**

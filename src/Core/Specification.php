@@ -51,8 +51,7 @@ final readonly class Specification
         public array $phpunitFlags,
         public array $exitStatus,
         public string $manifest,
-    ) {
-    }
+    ) {}
 
     /** The specification bundled with this build of kcode. */
     public static function bundled(): self
@@ -129,12 +128,12 @@ final readonly class Specification
     private static function document(string $bytes, string $name): DocumentationJsonFields
     {
         try {
-            $decoded = json_decode($bytes, true, 64, JSON_THROW_ON_ERROR);
+            $decoded = Decoded::array(json_decode($bytes, true, 64, JSON_THROW_ON_ERROR));
         } catch (JsonException) {
             throw new RuntimeException('The bundled specification ' . $name . ' is not valid JSON.');
         }
 
-        return self::need(\is_array($decoded) && ! array_is_list($decoded) ? new DocumentationJsonFields($decoded) : null, $name);
+        return self::need(null !== $decoded && ! array_is_list($decoded) ? new DocumentationJsonFields($decoded) : null, $name);
     }
 
     private static function node(DocumentationJsonFields $fields, string $key, ?string $path = null): DocumentationJsonFields
@@ -169,8 +168,7 @@ final readonly class Specification
     private static function levels(?array $levels): array
     {
         $names = [];
-        foreach (self::need($levels, 'rules.arfaLevels') as $entry) {
-            $level = DocumentationJsonFields::of($entry);
+        foreach (array_map(DocumentationJsonFields::of(...), self::need($levels, 'rules.arfaLevels')) as $level) {
             $names[self::need($level?->int('level'), 'rules.arfaLevels')] = self::need($level?->string('name'), 'rules.arfaLevels');
         }
 
@@ -184,9 +182,15 @@ final readonly class Specification
      */
     private static function integers(?array $values, string $field): array
     {
-        $integers = array_filter(self::need($values, $field), \is_int(...));
+        $values = self::need($values, $field);
+        $integers = [];
+        foreach (array_keys($values) as $index) {
+            if (\is_int($values[$index])) {
+                $integers[] = $values[$index];
+            }
+        }
 
-        return self::need(\count($integers) === \count($values ?? []) && [] !== $integers ? array_values($integers) : null, $field);
+        return self::need(\count($integers) === \count($values) && [] !== $integers ? $integers : null, $field);
     }
 
     /**
@@ -196,9 +200,9 @@ final readonly class Specification
      */
     private static function strings(?array $values, string $field): array
     {
-        $strings = array_filter(self::need($values, $field), \is_string(...));
+        $strings = Decoded::strings(self::need($values, $field));
 
-        return self::need(\count($strings) === \count($values ?? []) ? array_values($strings) : null, $field);
+        return self::need(\count($strings) === \count($values ?? []) ? $strings : null, $field);
     }
 
     /**
@@ -210,14 +214,9 @@ final readonly class Specification
      */
     private static function trueFlags(array $flags): array
     {
-        $required = [];
-        foreach ($flags as $flag => $value) {
-            if (self::flag(\is_string($flag) ? $value : null, 'rules.qualityGate.phpunit')) {
-                $required[] = (string) $flag;
-            }
-        }
+        $named = self::need(Decoded::map($flags), 'rules.qualityGate.phpunit');
 
-        return $required;
+        return array_keys(array_filter($named, static fn(mixed $value): bool => self::flag($value, 'rules.qualityGate.phpunit')));
     }
 
     /** @return array{passed: int, failed: int, incomplete: int} */

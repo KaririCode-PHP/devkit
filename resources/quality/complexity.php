@@ -76,7 +76,7 @@ const NESTERS = [
 
 function cyclomatic(ClassMethod $method): int
 {
-    $nodes = new NodeFinder()->find($method->stmts ?? [], static fn (Node $node): bool => in_array($node::class, DECISIONS, true));
+    $nodes = new NodeFinder()->find($method->stmts ?? [], static fn(Node $node): bool => in_array($node::class, DECISIONS, true));
 
     return 1 + count($nodes);
 }
@@ -115,7 +115,7 @@ function isParameterObjectConstructor(ClassLike $type, ClassMethod $method): boo
     return $method->name->toString() === '__construct'
         && $type instanceof Class_
         && $type->isReadonly()
-        && array_all($method->params, static fn (Param $param): bool => $param->flags !== 0);
+        && array_all($method->params, static fn(Param $param): bool => $param->flags !== 0);
 }
 
 /**
@@ -198,7 +198,7 @@ if ($manifest === null || ! is_file($manifest)) {
     fwrite(STDERR, "complexity: run it as kcode complexity, which hands it the specification manifest.\n");
     exit(2);
 }
-if (count($arguments) > 2 || array_any($arguments, static fn (string $argument): bool => str_starts_with($argument, '-'))) {
+if (count($arguments) > 2 || array_any($arguments, static fn(string $argument): bool => str_starts_with($argument, '-'))) {
     fwrite(STDERR, "Usage: kcode complexity [<source-dir> [<baseline.json>]]\n");
     exit(2);
 }

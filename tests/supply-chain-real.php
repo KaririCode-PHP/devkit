@@ -134,7 +134,7 @@ declare(strict_types=1);
         $sbom = $decode($out . '/reference.cdx.json');
         $check(
             [['aggregate' => 'incomplete', 'dependencies' => ['pkg:composer/fixture/logger@1.0.0']]] === ($sbom['compositions'] ?? null)
-                && 11 === count($sbom['dependencies']) && 12 === array_sum(array_map(static fn (array $entry): int => count($entry['dependsOn']), $sbom['dependencies'])),
+                && 11 === count($sbom['dependencies']) && 12 === array_sum(array_map(static fn(array $entry): int => count($entry['dependsOn']), $sbom['dependencies'])),
             'the SBOM states the dependency graph and declares the component with an unresolved requirement incomplete',
         );
         $result = $kcode($reference, ['security:dependencies', '--sbom=' . $out . '/reference.cdx.json', '--json=' . $out . '/reference-review.json']);
@@ -157,7 +157,7 @@ declare(strict_types=1);
         }
         $version = $match[1];
         $entries = array_map(
-            static fn (string $id): array => ['id' => $id, 'version' => $version, 'path' => $composer, 'sha256' => hash_file('sha256', $composer), 'timeout_ms' => 240_000, 'output_bytes' => 8_388_608],
+            static fn(string $id): array => ['id' => $id, 'version' => $version, 'path' => $composer, 'sha256' => hash_file('sha256', $composer), 'timeout_ms' => 240_000, 'output_bytes' => 8_388_608],
             ['composer-audit', 'composer-audit-toolchain'],
         );
         $configuration = json_encode(['schema_version' => '1.0', 'required' => ['composer-audit', 'composer-audit-toolchain'], 'providers' => $entries], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
@@ -212,7 +212,7 @@ declare(strict_types=1);
             'advisories and the abandoned package are attributed to their packages, per audited lock',
         );
         $check(
-            count($recorded['composer-audit']['findings']) + count($recorded['composer-audit-toolchain']['findings']) === array_sum(array_map(static fn (array $package): int => count($package['findings']), $review['packages'])),
+            count($recorded['composer-audit']['findings']) + count($recorded['composer-audit-toolchain']['findings']) === array_sum(array_map(static fn(array $package): int => count($package['findings']), $review['packages'])),
             'the review holds each finding of the two audits once',
         );
         $check(

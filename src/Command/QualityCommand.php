@@ -50,7 +50,7 @@ final class QualityCommand extends AbstractCommand
     {
         if ($this->hasFlag($arguments, '--json')) {
             $report = $devkit->quality();
-            $skipped = array_values(array_filter(Devkit::QUALITY_TOOLS, static fn (string $tool): bool => ! $devkit->isToolAvailable($tool)));
+            $skipped = array_values(array_filter(Devkit::QUALITY_TOOLS, static fn(string $tool): bool => ! $devkit->isToolAvailable($tool)));
 
             return $this->printToolReport($this->name(), $report->passed ? 0 : 1, $report->results, $skipped);
         }

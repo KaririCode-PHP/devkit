@@ -20,9 +20,7 @@ use const JSON_UNESCAPED_UNICODE;
  */
 final readonly class SpecificationDeclarations
 {
-    public function __construct(private Specification $specification)
-    {
-    }
+    public function __construct(private Specification $specification) {}
 
     /**
      * @param array<array-key, mixed> $composer The decoded composer.json of the project
@@ -32,8 +30,18 @@ final readonly class SpecificationDeclarations
     public function check(array $composer): array
     {
         $key = explode('.', $this->specification->declarationKey);
-        $declarations = $this->at($composer, $key);
-        $beside = $this->at($composer, \array_slice($key, 0, -1));
+
+        return $this->results($this->at($composer, $key), $this->at($composer, \array_slice($key, 0, -1)));
+    }
+
+    /**
+     * @param mixed $declarations What the manifest holds under the declaration key
+     * @param mixed $beside       What it holds under the parent of that key
+     *
+     * @return list<Result>
+     */
+    private function results(mixed $declarations, mixed $beside): array
+    {
         $results = [];
 
         foreach ($this->paths() as $path => $required) {
@@ -55,14 +63,20 @@ final readonly class SpecificationDeclarations
     /** @return Result */
     private function declaration(mixed $declarations, mixed $beside, string $path, bool $required): array
     {
-        $check = $this->specification->declarationKey . '.' . $path;
+        $check = $this->checkName($path);
         $first = explode('.', $path)[0];
-        $value = $this->at($declarations, explode('.', $path));
 
         if (\is_array($beside) && \array_key_exists($first, $beside)) {
             return $this->result($check, 'failed', \sprintf('%s is declared beside %s, where nothing reads it; declare it under that key only', $first, $this->specification->declarationKey));
         }
 
+        return $this->declared($path, $this->at($declarations, explode('.', $path)), $declarations, $required);
+    }
+
+    /** @return Result */
+    private function declared(string $path, mixed $value, mixed $declarations, bool $required): array
+    {
+        $check = $this->checkName($path);
         if (null === $value) {
             return $required
                 ? $this->result($check, 'failed', 'not declared; the specification requires it')
@@ -80,14 +94,15 @@ final readonly class SpecificationDeclarations
     /** @return Result */
     private function arfa(string $check, mixed $level, mixed $version): array
     {
-        $name = \is_int($level) ? $this->specification->arfaLevel($level) : null;
+        $number = Decoded::int($level);
+        $name = null === $number ? null : $this->specification->arfaLevel($number);
         $arfa = 'ARFA ' . $this->specification->arfaVersion;
 
         return match (true) {
-            null === $name => $this->result($check, 'failed', \sprintf('%s is not a level of %s: %s', $this->show($level), $arfa, $this->arfaLevels())),
-            null === $version => $this->result($check, 'warning', \sprintf('level %d (%s), read as %s: arfa.version is not declared', $level, $name, $arfa)),
+            null === $number || null === $name => $this->result($check, 'failed', \sprintf('%s is not a level of %s: %s', $this->show($level), $arfa, $this->arfaLevels())),
+            null === $version => $this->result($check, 'warning', \sprintf('level %d (%s), read as %s: arfa.version is not declared', $number, $name, $arfa)),
             $version !== $this->specification->arfaVersion => $this->result($check, 'failed', \sprintf('arfa.version is %s; the specification %s builds on %s', $this->show($version), $this->specification->version, $arfa)),
-            default => $this->result($check, 'passed', \sprintf('%s, level %d (%s)', $arfa, $level, $name)),
+            default => $this->result($check, 'passed', \sprintf('%s, level %d (%s)', $arfa, $number, $name)),
         };
     }
 
@@ -118,7 +133,7 @@ final readonly class SpecificationDeclarations
     {
         $levels = $this->specification->arfaLevels;
 
-        return implode(', ', array_map(static fn (int $level, string $name): string => \sprintf('%d (%s)', $level, $name), array_keys($levels), $levels));
+        return implode(', ', array_map(static fn(int $level, string $name): string => \sprintf('%d (%s)', $level, $name), array_keys($levels), $levels));
     }
 
     /**
@@ -128,14 +143,11 @@ final readonly class SpecificationDeclarations
      */
     private function at(mixed $value, array $path): mixed
     {
-        foreach ($path as $step) {
-            if (! \is_array($value) || array_is_list($value) || ! \array_key_exists($step, $value)) {
-                return null;
-            }
-            $value = $value[$step];
+        if ([] === $path) {
+            return $value;
         }
 
-        return $value;
+        return \is_array($value) && ! array_is_list($value) && \array_key_exists($path[0], $value) ? $this->at($value[$path[0]], \array_slice($path, 1)) : null;
     }
 
     /** A declared value as JSON, so that `"1"` and `1` read apart. */
@@ -148,6 +160,12 @@ final readonly class SpecificationDeclarations
             false === $json => 'a value that cannot be shown',
             default => $json,
         };
+    }
+
+    /** The name of the check of a declaration path. */
+    private function checkName(string $path): string
+    {
+        return $this->specification->declarationKey . '.' . $path;
     }
 
     /**

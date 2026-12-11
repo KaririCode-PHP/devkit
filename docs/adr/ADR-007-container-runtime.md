@@ -1,6 +1,6 @@
 # ADR-007: Container Runtime Generated into `.kcode/docker/`
 
-**Status:** Accepted
+**Status:** Accepted — amended by [ADR-026](ADR-026-devkit-meets-the-specification-gate.md): the image tag is taken from the SHA-256 of the Dockerfile
 **Date:** 2026-11-25
 **Deciders:** Walmir Silva
 **Context:** KaririCode Framework Devkit v1.2.0

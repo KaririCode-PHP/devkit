@@ -14,6 +14,7 @@ use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\SecurityPolicyEngine;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -71,6 +72,7 @@ final class SecurityPolicyEngineTest extends TestCase
         return new SecurityPolicyEngine()->evaluate($this->configuration(), $this->policy(), $this->scope(), $reports);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function requiresCompleteReportsAndNeverTreatsAbsenceAsSuccess(): void
     {
@@ -81,6 +83,7 @@ final class SecurityPolicyEngineTest extends TestCase
         $this->assertFalse($this->evaluate([$this->report(), $this->report(id: 'optional', status: ScanStatus::Timeout)])['passed']);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function severityThresholdIsInclusiveAndUnknownAlwaysBlocks(): void
     {
@@ -97,6 +100,7 @@ final class SecurityPolicyEngineTest extends TestCase
         }
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function rejectsDuplicateUnregisteredWrongPinAndWrongScopeReports(): void
     {
@@ -145,6 +149,7 @@ final class SecurityPolicyEngineTest extends TestCase
         $this->assertSame(['duplicate:audit', 'finding_origin_mismatch:audit'], $this->evaluate([$this->report(), $this->report(findings: [$this->finding('low', 'optional')])])['reasons']);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function refusesAnInvalidScopeOrReportList(): void
     {
@@ -213,6 +218,7 @@ final class SecurityPolicyEngineTest extends TestCase
         new ProviderScanReport(new ReportOrigin('audit', '1.0', $this->pin(), $this->scope()), ScanStatus::Complete, array_fill(0, ProviderScanReport::MAX_FINDINGS + 1, $finding));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function invalidPolicyCannotBeAdmitted(): void
     {
@@ -220,6 +226,7 @@ final class SecurityPolicyEngineTest extends TestCase
         $this->policy('unknown');
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function unknownPolicyFieldsCannotBeAdmitted(): void
     {

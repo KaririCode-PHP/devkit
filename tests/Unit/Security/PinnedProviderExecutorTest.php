@@ -12,6 +12,7 @@ use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\PinnedProviderExecutor;
 use KaririCode\Devkit\Security\ProviderPin;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -67,6 +68,7 @@ final class PinnedProviderExecutorTest extends TestCase
         $this->assertSame(ExecutableAdmission::UnsafePath, $verifier->verify($this->directory . '/./tool', $this->digest));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function rejectsUnsafeFileModesAndNonRegularFiles(): void
     {
@@ -79,6 +81,7 @@ final class PinnedProviderExecutorTest extends TestCase
         $this->assertSame(ExecutableAdmission::UnsafeMode, $verifier->verify((string) $this->directory, $this->digest));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function rejectsAnEmptyFileAndAPathWithANulByte(): void
     {
@@ -89,6 +92,7 @@ final class PinnedProviderExecutorTest extends TestCase
         $this->assertSame(ExecutableAdmission::UnsafeMode, $verifier->verify($this->path, hash('sha256', '')));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function reportsAnExecutableItCannotRead(): void
     {
@@ -101,6 +105,7 @@ final class PinnedProviderExecutorTest extends TestCase
         $this->assertSame(ExecutableAdmission::Unreadable, new ExecutableVerifier()->verify($this->path, $this->digest));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function denialNeverRunsTheProviderAndTamperingInvalidatesAdmission(): void
     {

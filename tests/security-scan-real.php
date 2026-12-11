@@ -378,12 +378,12 @@ declare(strict_types=1);
         }
         $expectedSecrets = array_filter($secretLines);
         ksort($expectedSecrets);
-        $reportedSecrets = array_map(static fn (array $lines): array => array_map(static fn (array $rules): string => implode('+', $rules), $lines), $located($full['reports']['gitleaks']['findings']));
+        $reportedSecrets = array_map(static fn(array $lines): array => array_map(static fn(array $rules): string => implode('+', $rules), $lines), $located($full['reports']['gitleaks']['findings']));
         $check($expectedSecrets === $reportedSecrets, 'gitleaks reports exactly the planted secrets in scope' . ($expectedSecrets === $reportedSecrets ? '' : ': ' . json_encode($reportedSecrets)));
         $count('gitleaks', 'TP', count($expectedSecrets, COUNT_RECURSIVE) - count($expectedSecrets));
         $count('gitleaks', 'FN', $missedSecrets);
         $exported = $full['stdout'] . $full['stderr'] . $full['evidence'] . $full['sarif'];
-        $leaked = array_filter($secrets, static fn (string $secret): bool => str_contains($exported, trim(strtok($secret, "\n") ?: $secret)));
+        $leaked = array_filter($secrets, static fn(string $secret): bool => str_contains($exported, trim(strtok($secret, "\n") ?: $secret)));
         $check([] === $leaked, 'no planted secret appears in the summary, the evidence or the SARIF report');
         $check(! str_contains($exported, 'Detected tainted') && ! str_contains($exported, 'TLS certificate') && ! str_contains($exported, 'taint_trace') && ! str_contains($exported, 'snippet'), 'no tool message, snippet or trace is exported');
 
@@ -412,7 +412,7 @@ declare(strict_types=1);
             && 1 === preg_match('/^  allow  semgrep: kcode\.php\.sql-built-by-concatenation in src\/Taint\.php:\d+ \(severity medium, CWE-89\)$/m', $full['stdout']), 'the summary lists findings with the policy outcome of each');
         $sarif = json_decode($full['sarif'], true, 64, JSON_THROW_ON_ERROR);
         $check('2.1.0' === $sarif['version'] && array_keys($providers) === array_column(array_column(array_column($sarif['runs'], 'tool'), 'driver'), 'name')
-            && array_sum(array_map(static fn (array $run): int => count($run['results']), $sarif['runs'])) === array_sum(array_map(static fn (array $report): int => count($report['findings']), $full['reports'])), 'the SARIF report has one run per provider and one result per finding');
+            && array_sum(array_map(static fn(array $run): int => count($run['results']), $sarif['runs'])) === array_sum(array_map(static fn(array $report): int => count($report['findings']), $full['reports'])), 'the SARIF report has one run per provider and one result per finding');
 
         // ── Clean corpus: safe counterparts, clean locks, credential lookalikes. ──
         [$clean, $cleanLabels, , $lookalikes] = $build('clean', 'clean', 'clean');
@@ -447,7 +447,7 @@ declare(strict_types=1);
         foreach (array_keys($providers) as $id) {
             $single = $scan($clean, ['--only=' . $id]);
             $timings[$id . ' alone, clean corpus'] = $single['seconds'];
-            $missing = array_map(static fn (string $other): string => 'missing:' . $other, array_values(array_diff(array_keys($providers), [$id])));
+            $missing = array_map(static fn(string $other): string => 'missing:' . $other, array_values(array_diff(array_keys($providers), [$id])));
             $check(2 === $single['exit'] && [$id] === array_keys($single['reports']) && 'complete' === $single['reports'][$id]['status'] && $missing === $single['reasons']
                 && str_contains($single['stdout'], 'Result: incomplete.'), '--only=' . $id . ' runs that provider alone and is incomplete without the other required ones');
         }
@@ -518,9 +518,9 @@ declare(strict_types=1);
 
         // ── Configuration scan: file names, malformed files and refusals. ──
         $configurationOnly = $configuration([], ['semgrep-config']);
-        $configurationScan = static fn (): array => $scan($clean, ['--only=semgrep-config'], $configurationOnly);
+        $configurationScan = static fn(): array => $scan($clean, ['--only=semgrep-config'], $configurationOnly);
         /** @param list<array<string, mixed>> $findings */
-        $places = static fn (array $findings): array => array_map(static fn (array $finding): array => [$finding['subject'], $finding['line'], $finding['rule']], $findings);
+        $places = static fn(array $findings): array => array_map(static fn(array $finding): array => [$finding['subject'], $finding['line'], $finding['rule']], $findings);
 
         $names = ['tools/Containerfile.ci', 'tools/app.Dockerfile', 'tools/dockerfile'];
         mkdir($clean . '/tools');
@@ -529,7 +529,7 @@ declare(strict_types=1);
         }
         $named = $configurationScan();
         exec('rm -rf ' . escapeshellarg($clean . '/tools'));
-        $check(0 === $named['exit'] && array_map(static fn (string $name): array => [$name, 1, 'kcode.config.dockerfile.base-image-untagged-or-latest'], $names) === $places($named['reports']['semgrep-config']['findings']), 'a Dockerfile is read under each of its documented names; a medium finding is reported without blocking');
+        $check(0 === $named['exit'] && array_map(static fn(string $name): array => [$name, 1, 'kcode.config.dockerfile.base-image-untagged-or-latest'], $names) === $places($named['reports']['semgrep-config']['findings']), 'a Dockerfile is read under each of its documented names; a medium finding is reported without blocking');
 
         $malformed = $archive($corpus . '/malformed/config.txtar');
         foreach (['.github/workflows/broken.yml', 'Dockerfile.broken'] as $file) {

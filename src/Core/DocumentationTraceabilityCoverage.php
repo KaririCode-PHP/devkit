@@ -26,7 +26,7 @@ final class DocumentationTraceabilityCoverage
             $rows[] = ['target' => $target, 'implemented' => $this->implemented($target, $links), 'verified' => $this->verified($target, $links)];
         }
         $total = \count($rows);
-        $linked = \count(array_filter($rows, static fn (array $row): bool => $row['implemented'] && $row['verified']));
+        $linked = \count(array_filter($rows, static fn(array $row): bool => $row['implemented'] && $row['verified']));
 
         return [
             'schemaVersion' => '1.0',
@@ -67,7 +67,7 @@ final class DocumentationTraceabilityCoverage
      */
     private function implemented(array $target, array $links): bool
     {
-        return array_any($links, fn (array $link): bool => $link['to'] === $target && 'implements' === $link['relation'] && $this->implementation($link['from']));
+        return array_any($links, fn(array $link): bool => $link['to'] === $target && 'implements' === $link['relation'] && $this->implementation($link['from']));
     }
 
     /**
@@ -88,7 +88,7 @@ final class DocumentationTraceabilityCoverage
      */
     private function verified(array $target, array $links): bool
     {
-        return array_any($links, static fn (array $link): bool => $link['to'] === $target && 'verifies' === $link['relation'] && 'test' === $link['from']['role']);
+        return array_any($links, static fn(array $link): bool => $link['to'] === $target && 'verifies' === $link['relation'] && 'test' === $link['from']['role']);
     }
 
     /**

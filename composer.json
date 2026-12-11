@@ -78,6 +78,16 @@
     "extra": {
         "branch-alias": {
             "dev-main": "1.0.x-dev"
+        },
+        "kariricode": {
+            "arfa": {
+                "level": 1,
+                "version": "1.3"
+            },
+            "asvs": {
+                "level": 1
+            },
+            "spec": "4.5.0"
         }
     },
     "minimum-stability": "stable",

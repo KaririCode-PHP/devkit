@@ -31,7 +31,7 @@ final class PhpStanConfigGenerator implements ConfigGenerator
     public function generate(ProjectContext $context): string
     {
         $paths = implode("\n", array_map(
-            static fn (string $d): string => "        - ../{$d}",
+            static fn(string $d): string => '        - ' . self::neon('../' . $d),
             $context->relativeSourceDirs(),
         ));
 
@@ -40,7 +40,7 @@ final class PhpStanConfigGenerator implements ConfigGenerator
         $excludes = '';
         if ([] !== $context->excludeDirs) {
             $items = implode("\n", array_map(
-                static fn (string $d): string => "        - ../{$d} (?)",
+                static fn(string $d): string => '        - ' . self::neon('../' . $d . ' (?)'),
                 $context->excludeDirs,
             ));
             $excludes = <<<NEON
@@ -63,5 +63,11 @@ final class PhpStanConfigGenerator implements ConfigGenerator
                 reportUnmatchedIgnoredErrors: true
 
             NEON;
+    }
+
+    /** A NEON string: as written when it holds only path characters, quoted with its escapes otherwise. */
+    private static function neon(string $text): string
+    {
+        return 1 === preg_match('~\A[A-Za-z0-9_./ ()?-]+\z~', $text) ? $text : json_encode($text, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }
 }

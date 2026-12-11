@@ -18,6 +18,5 @@ final readonly class DocumentationPortalPage
         public ?string $sha256 = null,
         public ?int $line = null,
         public ?string $locale = null,
-    ) {
-    }
+    ) {}
 }

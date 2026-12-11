@@ -31,8 +31,7 @@ final class InitCommand extends AbstractCommand
 {
     public function __construct(
         private readonly MigrationDetector $detector,
-    ) {
-    }
+    ) {}
 
     #[Override]
     public function name(): string

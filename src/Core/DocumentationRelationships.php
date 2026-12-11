@@ -16,9 +16,7 @@ use RuntimeException;
 final readonly class DocumentationRelationships
 {
     /** @param list<PhpToken> $tokens */
-    public function __construct(private array $tokens, private string $bytes)
-    {
-    }
+    public function __construct(private array $tokens, private string $bytes) {}
 
     /** @return Relationships */
     public function extract(int $nameIndex): array

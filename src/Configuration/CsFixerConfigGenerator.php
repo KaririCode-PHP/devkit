@@ -35,12 +35,9 @@ final class CsFixerConfigGenerator implements ConfigGenerator
     {
         $finderDirs = '';
 
-        foreach ($context->relativeSourceDirs() as $dir) {
-            $finderDirs .= "    ->in(__DIR__ . '/../{$dir}')\n";
-        }
-
-        foreach ($context->relativeTestDirs() as $dir) {
-            $finderDirs .= "    ->in(__DIR__ . '/../{$dir}')\n";
+        // A directory becomes a PHP string literal, so no character of its name can end the literal.
+        foreach ([...$context->relativeSourceDirs(), ...$context->relativeTestDirs()] as $dir) {
+            $finderDirs .= '    ->in(__DIR__ . ' . var_export('/../' . $dir, true) . ")\n";
         }
 
         $rulesExport = $this->exportRules($context->csFixerRules);

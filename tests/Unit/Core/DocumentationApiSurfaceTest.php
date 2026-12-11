@@ -44,7 +44,7 @@ final class DocumentationApiSurfaceTest extends DocumentationProjectTestCase
             enum Mode { case On; }
 
             PHP);
-        $item = static fn (string $kind, string $name, int $line, string $status, bool $documented): array => [
+        $item = static fn(string $kind, string $name, int $line, string $status, bool $documented): array => [
             'kind' => $kind, 'name' => $name, 'line' => $line, 'status' => $status, 'documented' => $documented,
         ];
 

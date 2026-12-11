@@ -14,6 +14,5 @@ final readonly class ProviderPin
         public string $path,
         public string $sha256,
         public ExecutionBudget $budget,
-    ) {
-    }
+    ) {}
 }

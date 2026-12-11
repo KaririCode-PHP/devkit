@@ -132,7 +132,7 @@ final class SpecificationTest extends TestCase
     /** @return iterable<string, array{callable(array<string, mixed>): array<string, mixed>, string}> */
     public static function brokenRules(): iterable
     {
-        yield 'no specifications' => [static fn (array $m): array => array_diff_key($m, ['specifications' => true]), 'specifications'];
+        yield 'no specifications' => [static fn(array $m): array => array_diff_key($m, ['specifications' => true]), 'specifications'];
         yield 'specifications as a list' => [static function (array $m): array {
             $m['specifications'] = [1, 2];
 

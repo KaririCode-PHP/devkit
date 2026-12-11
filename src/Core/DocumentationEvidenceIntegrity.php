@@ -15,9 +15,7 @@ final readonly class DocumentationEvidenceIntegrity
 {
     private const string MANIFEST = 'docs/evidence-manifest.json';
 
-    public function __construct(private DocumentationInventory $inventory = new DocumentationInventory())
-    {
-    }
+    public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}
 
     /** @return array{schemaVersion: string, configured: bool, manifestSha256: ?string, checked: int, issues: list<string>} */
     public function verify(string $root, bool $required = false): array
@@ -47,8 +45,7 @@ final readonly class DocumentationEvidenceIntegrity
         $issues = [];
         $seen = [];
         $checked = 0;
-        foreach ($this->artifacts($root, $sha256) as $index => $artifact) {
-            $entry = $this->entry($artifact);
+        foreach (array_map($this->entry(...), $this->artifacts($root, $sha256)) as $index => $entry) {
             if (null === $entry) {
                 $issues[] = 'Invalid evidence entry: ' . ($index + 1);
 

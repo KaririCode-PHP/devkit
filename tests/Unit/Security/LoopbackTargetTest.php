@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 use KaririCode\Devkit\Security\LoopbackTarget;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -34,6 +35,7 @@ final class LoopbackTargetTest extends TestCase
         yield 'another loopback address' => ['http://127.255.0.254:3000', 3000];
     }
 
+    #[Group('fail-closed')]
     #[Test]
     #[DataProvider('otherValues')]
     public function refusesWhateverIsNotALoopbackOriginWithAnUnprivilegedPort(string $value): void

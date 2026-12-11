@@ -141,7 +141,7 @@ final class SecurityScaCommandTest extends KcodeTestCase
         $arguments = $this->arguments();
         $arguments = match ($case) {
             'none' => [],
-            'positional' => array_map(static fn (string $argument): string => substr($argument, (int) strpos($argument, '=') + 1), $arguments),
+            'positional' => array_map(static fn(string $argument): string => substr($argument, (int) strpos($argument, '=') + 1), $arguments),
             'missing' => \array_slice($arguments, 1),
             'duplicate' => [...$arguments, $arguments[0]],
             'unknown' => [...$arguments, '--no-dev=1'],
@@ -375,7 +375,7 @@ final class SecurityScaCommandTest extends KcodeTestCase
             'state' => 'clean',
         ], $overrides);
 
-        return array_map(static fn (string $name, string $value): string => "--{$name}={$value}", array_keys($options), array_values($options));
+        return array_map(static fn(string $name, string $value): string => "--{$name}={$value}", array_keys($options), array_values($options));
     }
 
     /** A protected executable that records the environment it was given, then answers like Composer. */

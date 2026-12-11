@@ -9,6 +9,7 @@ use KaririCode\Devkit\Core\DocumentationReleaseIdentity;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationReleaseIdentity::class)]
@@ -37,6 +38,7 @@ final class DocumentationReleaseIdentityTest extends DocumentationProjectTestCas
         yield 'final line break' => ["v1.2.3\n", false];
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function refusesAnythingButAVersionTagBeforeItAsksGit(): void
     {

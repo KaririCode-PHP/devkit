@@ -63,7 +63,7 @@ final class DocumentationMethodCompositionTest extends DocumentationProjectTestC
 
             PHP);
         $this->write('src/Other.php', "<?php\nnamespace Demo;\n\nclass TWIN {}\n");
-        $nodes = array_map(static fn (array $symbol): array => [
+        $nodes = array_map(static fn(array $symbol): array => [
             'name' => $symbol['name'],
             'kind' => $symbol['kind'],
             'path' => $symbol['path'],
@@ -74,12 +74,12 @@ final class DocumentationMethodCompositionTest extends DocumentationProjectTestC
             'namespaceContext' => $symbol['namespaceContext'],
         ], new DocumentationSymbols()->extract($this->root)['symbols']);
         $sha256 = hash_file('sha256', $this->root . '/src/Methods.php');
-        $entry = static fn (string $name, string $owner, int $line, string $visibility, bool $abstract, bool $final, bool $static, string $origin): array => [
+        $entry = static fn(string $name, string $owner, int $line, string $visibility, bool $abstract, bool $final, bool $static, string $origin): array => [
             'name' => $name, 'declaredName' => $name, 'owner' => 'Demo\\' . $owner, 'path' => 'src/Methods.php', 'sha256' => $sha256, 'line' => $line,
             'visibility' => $visibility, 'abstract' => $abstract, 'final' => $final, 'static' => $static, 'origin' => $origin,
         ];
-        $issue = static fn (string $owner, string $target, string $reason): array => ['owner' => 'Demo\\' . $owner, 'target' => $target, 'reason' => $reason];
-        $composition = static fn (string $name, array $methods, array $issues = []): array => [
+        $issue = static fn(string $owner, string $target, string $reason): array => ['owner' => 'Demo\\' . $owner, 'target' => $target, 'reason' => $reason];
+        $composition = static fn(string $name, array $methods, array $issues = []): array => [
             'name' => 'Demo\\' . $name, 'methods' => $methods, 'issues' => $issues, 'complete' => [] === $issues,
         ];
         $base = [
@@ -97,7 +97,7 @@ final class DocumentationMethodCompositionTest extends DocumentationProjectTestC
             $issue('Child', 'guard', 'reduced-parent-visibility'),
             $issue('Child', 'make', 'changed-parent-static'),
         ];
-        $inherited = array_map(static fn (array $method): array => [...$method, 'origin' => 'inherited'], \array_slice($base, 0, 5));
+        $inherited = array_map(static fn(array $method): array => [...$method, 'origin' => 'inherited'], \array_slice($base, 0, 5));
 
         $this->assertSame([
             $composition('Readable', [$entry('read', 'Readable', 4, 'public', true, false, false, 'declared')]),

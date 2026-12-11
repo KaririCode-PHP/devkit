@@ -19,7 +19,7 @@ final class DocumentationPropertyHooksTest extends TestCase
     public function readsTheHeaderOfEachHook(?string $block, array $hooks): void
     {
         $this->assertSame(
-            array_map(static fn (array $hook): array => array_combine(['kind', 'signature', 'bodyKind', 'final', 'returnsByReference'], $hook), $hooks),
+            array_map(static fn(array $hook): array => array_combine(['kind', 'signature', 'bodyKind', 'final', 'returnsByReference'], $hook), $hooks),
             new DocumentationPropertyHooks()->extract($block),
         );
     }

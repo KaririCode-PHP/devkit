@@ -126,7 +126,7 @@ final class DocumentationExampleRunTest extends DocumentationProjectTestCase
     public function aPhpThatCannotStartMakesTheRunIncomplete(): void
     {
         $this->readme('echo 1;');
-        set_error_handler(static fn (): bool => true);
+        set_error_handler(static fn(): bool => true);
 
         try {
             $report = $this->runExamples(php: '/nonexistent/php');

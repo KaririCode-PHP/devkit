@@ -58,7 +58,7 @@ final readonly class ReferenceFlow
         $declared = [];
         self::collect($result->ast, '', $bodies, $declared);
 
-        return array_map(fn (array $body): array => $this->body($body[0], $body[1], $body[2], $declared, $result->hasErrors()), $bodies);
+        return array_map(fn(array $body): array => $this->body($body[0], $body[1], $body[2], $declared, $result->hasErrors()), $bodies);
     }
 
     /**

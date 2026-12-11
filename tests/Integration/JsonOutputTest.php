@@ -88,7 +88,7 @@ final class JsonOutputTest extends KcodeTestCase
         $this->assertFalse($report['passed']);
         $this->assertSame(1, $report['exit_code']);
         $this->assertSame([['phpstan', 'failed', 1], ['psalm', 'skipped', null]], array_map(
-            static fn (array $tool): array => [$tool['tool'], $tool['status'], $tool['exit_code']],
+            static fn(array $tool): array => [$tool['tool'], $tool['status'], $tool['exit_code']],
             $report['tools'],
         ));
         $this->assertStringContainsString('phpstan-failure-canary', $report['tools'][0]['output']);

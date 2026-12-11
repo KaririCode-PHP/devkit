@@ -11,6 +11,5 @@ final readonly class BoundedResult
         public ?int $exitCode,
         public string $stdout,
         public string $stderr,
-    ) {
-    }
+    ) {}
 }

@@ -77,7 +77,7 @@ abstract class DocumentationProjectTestCase extends TestCase
     {
         $sections = $export['sections'];
         self::assertIsArray($sections);
-        $digest = static fn (mixed $value): string => hash('sha256', json_encode($value, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $digest = static fn(mixed $value): string => hash('sha256', json_encode($value, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
         $manifest = [];
         foreach ($sections as $name => $section) {
             self::assertIsArray($section);

@@ -17,9 +17,7 @@ use PhpToken;
 final readonly class DocumentationTraitAdaptations
 {
     /** @param Context $context */
-    public function __construct(private array $context)
-    {
-    }
+    public function __construct(private array $context) {}
 
     /**
      * @param Candidates $candidates

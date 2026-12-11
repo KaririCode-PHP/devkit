@@ -386,7 +386,7 @@ final class SecurityReleaseCommandTest extends KcodeTestCase
     public function refusesArgumentsThatAreNotItsOptionsOnceEach(array $arguments, ?string $without = null): void
     {
         $options = array_diff_key($this->options(), [(string) $without => true]);
-        $result = $this->kcode(['security:release', ...array_map(static fn (string $name, string $value): string => \sprintf('--%s=%s', $name, $value), array_keys($options), $options), ...$arguments]);
+        $result = $this->kcode(['security:release', ...array_map(static fn(string $name, string $value): string => \sprintf('--%s=%s', $name, $value), array_keys($options), $options), ...$arguments]);
 
         $this->assertSame(2, $result['exitCode']);
         $this->assertSame('', $result['stdout']);
@@ -523,7 +523,7 @@ final class SecurityReleaseCommandTest extends KcodeTestCase
     private function evidence(array $findings): void
     {
         $entries = array_map(
-            static fn (string $id): array => ['id' => $id, 'version' => '2.11.3', 'sha256' => str_repeat('a', 64), 'path' => '/opt/' . $id, 'timeout_ms' => 1000, 'output_bytes' => 1024],
+            static fn(string $id): array => ['id' => $id, 'version' => '2.11.3', 'sha256' => str_repeat('a', 64), 'path' => '/opt/' . $id, 'timeout_ms' => 1000, 'output_bytes' => 1024],
             array_keys($findings),
         );
         $json = json_encode(['schema_version' => '1.0', 'required' => array_keys($findings), 'providers' => $entries], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);

@@ -27,7 +27,7 @@ $scan = static function (string $root) use ($patterns): array {
     $findings = [];
     $files = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
         new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
-        static fn (SplFileInfo|string $entry): bool => ! in_array($entry instanceof SplFileInfo ? $entry->getFilename() : basename($entry), ['vendor', 'build', '.git'], true),
+        static fn(SplFileInfo|string $entry): bool => ! in_array($entry instanceof SplFileInfo ? $entry->getFilename() : basename($entry), ['vendor', 'build', '.git'], true),
     ));
 
     foreach ($files as $file) {

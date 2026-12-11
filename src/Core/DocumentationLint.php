@@ -11,9 +11,7 @@ use RuntimeException;
  */
 final readonly class DocumentationLint
 {
-    public function __construct(private DocumentationInventory $inventory = new DocumentationInventory())
-    {
-    }
+    public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}
 
     /** @return array{schemaVersion: string, checked: int, issues: list<string>} */
     public function check(string $root): array
@@ -108,7 +106,7 @@ final readonly class DocumentationLint
      */
     private function headings(array $lines): int
     {
-        return \count(array_filter($lines, static fn (string $line): bool => 1 === preg_match('~^ {0,3}#\s+\S~', $line)));
+        return \count(array_filter($lines, static fn(string $line): bool => 1 === preg_match('~^ {0,3}#\s+\S~', $line)));
     }
 
     /** @return list<string> */

@@ -768,7 +768,7 @@ final class AssureCommandTest extends KcodeTestCase
     public function describesOnlyTheLockedPackagesThatAreInTheirFormat(): void
     {
         $this->install();
-        $packages = array_map(static fn (string $name): array => ['name' => $name, 'version' => '9.9.9'], $this->required());
+        $packages = array_map(static fn(string $name): array => ['name' => $name, 'version' => '9.9.9'], $this->required());
         file_put_contents($this->projectRoot . '/.kcode/composer.lock', json_encode(
             ['packages' => ['not a package', 42, null, ...$packages], 'packages-dev' => 'not a list'],
             JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
@@ -818,7 +818,7 @@ final class AssureCommandTest extends KcodeTestCase
     {
         $options = array_replace(['revision' => self::REVISION, 'source-sha256' => self::SOURCE, 'state' => 'clean'], $overrides);
 
-        return array_map(static fn (string $name, string $value): string => "--{$name}={$value}", array_keys($options), array_values($options));
+        return array_map(static fn(string $name, string $value): string => "--{$name}={$value}", array_keys($options), array_values($options));
     }
 
     /** Installs the toolchain as the first tool command does, then puts a stand-in that passes in place of every tool. */
@@ -903,7 +903,7 @@ final class AssureCommandTest extends KcodeTestCase
     /** A toolchain lock that resolves every required tool, and one package the tools depend on. */
     private function lock(): void
     {
-        $packages = array_map(static fn (string $name): array => ['name' => $name, 'version' => '9.9.9'], $this->required());
+        $packages = array_map(static fn(string $name): array => ['name' => $name, 'version' => '9.9.9'], $this->required());
         $packages[] = ['name' => 'fixture/transitive', 'version' => '1.0.0'];
         file_put_contents($this->projectRoot . '/.kcode/composer.lock', json_encode(['packages' => $packages, 'packages-dev' => []], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
     }

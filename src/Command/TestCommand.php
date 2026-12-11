@@ -73,7 +73,7 @@ final class TestCommand extends AbstractCommand
         // Strip consumed --suite=X option (prefix match, not exact)
         $passthrough = array_values(array_filter(
             $passthrough,
-            static fn (string $arg): bool => ! str_starts_with($arg, '--suite='),
+            static fn(string $arg): bool => ! str_starts_with($arg, '--suite='),
         ));
 
         $allArgs = [...$extraArgs, ...$passthrough];

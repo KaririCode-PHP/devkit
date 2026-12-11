@@ -46,7 +46,7 @@ final readonly class DevkitConfigWriter
             return false !== file_put_contents($path, $this->newFile($this->toolsEntry($packages)));
         }
 
-        $current = $this->load($path);
+        $current = $this->load($projectRoot);
 
         if (null === $current) {
             return false;
@@ -57,7 +57,7 @@ final readonly class DevkitConfigWriter
 
             return array_all(
                 array_keys($packages),
-                static fn (string $package): bool => \array_key_exists($package, $tools),
+                static fn(string $package): bool => \array_key_exists($package, $tools),
             );
         }
 
@@ -82,7 +82,7 @@ final readonly class DevkitConfigWriter
             return false !== file_put_contents($path, $this->newFile($entry));
         }
 
-        $current = $this->load($path);
+        $current = $this->load($projectRoot);
 
         if (null === $current) {
             return false;
@@ -141,15 +141,13 @@ final readonly class DevkitConfigWriter
         return $entry . '    ],' . PHP_EOL;
     }
 
-    /** @return array<array-key, mixed>|null */
-    private function load(string $path): ?array
+    /** @return array<array-key, mixed>|null The settings of devkit.php; null when the file is not one Devkit can read */
+    private function load(string $projectRoot): ?array
     {
         try {
-            $loaded = (static fn (string $file): mixed => require $file)($path);
+            return new DevkitConfig($projectRoot)->overrides;
         } catch (Throwable) {
             return null;
         }
-
-        return \is_array($loaded) ? $loaded : null;
     }
 }

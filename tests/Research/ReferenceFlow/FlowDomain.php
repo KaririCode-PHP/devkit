@@ -377,7 +377,7 @@ final class FlowDomain implements DataFlowDomain
         }
         $parameters = $function->getParameters();
         if ($argument instanceof SpreadNode) {
-            return [] !== array_filter($parameters, static fn (\ReflectionParameter $parameter): bool => $parameter->isPassedByReference());
+            return [] !== array_filter($parameters, static fn(\ReflectionParameter $parameter): bool => $parameter->isPassedByReference());
         }
         foreach ($parameters as $index => $parameter) {
             $named = $argument instanceof NamedArgumentNode;

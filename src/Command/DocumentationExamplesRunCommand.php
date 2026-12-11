@@ -102,7 +102,7 @@ final class DocumentationExamplesRunCommand extends AbstractCommand
      */
     private function timeout(array $arguments): ?int
     {
-        $known = array_filter($arguments, static fn (string $argument): bool => '--json' === $argument || str_starts_with($argument, '--timeout='));
+        $known = array_filter($arguments, static fn(string $argument): bool => '--json' === $argument || str_starts_with($argument, '--timeout='));
         $value = $this->option($arguments, 'timeout', '30');
         if (\count($known) !== \count($arguments) || 1 !== preg_match('/^[1-9]\d{0,2}$/D', (string) $value) || (int) $value > 300) {
             return null;

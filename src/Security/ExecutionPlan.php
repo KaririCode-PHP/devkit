@@ -18,6 +18,5 @@ final readonly class ExecutionPlan
         public string $directory,
         public array $adapters,
         public array $environment = [],
-    ) {
-    }
+    ) {}
 }

@@ -10,8 +10,7 @@ final readonly class PinnedProviderExecutor
     public function __construct(
         private ExecutableVerifier $verifier = new ExecutableVerifier(),
         private BoundedExecutor $executor = new BoundedExecutor(),
-    ) {
-    }
+    ) {}
 
     /**
      * @param list<string> $arguments

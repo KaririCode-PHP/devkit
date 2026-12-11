@@ -59,9 +59,9 @@ final class DocumentationPortalCatalogTest extends DocumentationProjectTestCase
             $this->api($version, $prefix, 'Example\\Service', 'explicit-api', 6),
             $this->api($version, $prefix, 'Example\\Candidate', 'candidate', 8),
         ];
-        usort($expected, static fn (array $left, array $right): int => strcmp($left['path'], $right['path']));
+        usort($expected, static fn(array $left, array $right): int => strcmp($left['path'], $right['path']));
         $this->assertSame($expected, $catalog['routes']);
-        $this->assertSame(array_map(static fn (array $route): array => ['path' => $route['path'], 'title' => $route['title'], 'kind' => $route['kind'], 'package' => $route['package'], 'version' => $route['version']], $expected), $catalog['search']);
+        $this->assertSame(array_map(static fn(array $route): array => ['path' => $route['path'], 'title' => $route['title'], 'kind' => $route['kind'], 'package' => $route['package'], 'version' => $route['version']], $expected), $catalog['search']);
         $this->assertTrue($catalog['passed']);
         $this->assertSame([], $catalog['issues']);
     }
@@ -91,7 +91,7 @@ final class DocumentationPortalCatalogTest extends DocumentationProjectTestCase
 
         $version = 'snapshot-' . hash('sha256', $bytes);
         $prefix = '/components/example/library/' . $version;
-        $api = array_values(array_filter($catalog['routes'], static fn (array $route): bool => str_starts_with($route['kind'], 'api-')));
+        $api = array_values(array_filter($catalog['routes'], static fn(array $route): bool => str_starts_with($route['kind'], 'api-')));
         $duplicate = $this->api($version, $prefix, 'EXAMPLE\\SERVICE', 'candidate', 6);
         $this->assertSame([
             $this->api($version, $prefix, 'Example\\Candidate', 'candidate', 8),
@@ -103,7 +103,7 @@ final class DocumentationPortalCatalogTest extends DocumentationProjectTestCase
 
         $bytes = $this->encode($this->reseal(self::without($export, ['sections', 'declarations', 'apiSurfaces'])));
         $catalog = new DocumentationPortalCatalog()->build([$bytes], false);
-        $this->assertSame([], array_filter($catalog['routes'], static fn (array $route): bool => str_starts_with($route['kind'], 'api-')));
+        $this->assertSame([], array_filter($catalog['routes'], static fn(array $route): bool => str_starts_with($route['kind'], 'api-')));
         $this->assertCount(12, $catalog['routes']);
         $this->assertTrue($catalog['passed']);
     }

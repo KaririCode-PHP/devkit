@@ -42,8 +42,7 @@ final readonly class DependencyReview
         public array $packages,
         public array $unresolved,
         public int $unmatched,
-    ) {
-    }
+    ) {}
 
     /**
      * @param string|null $evidence Evidence JSON of a scan of the same locks; without it no finding is known
@@ -91,7 +90,7 @@ final readonly class DependencyReview
         $this->section($lines, \sprintf('License not identified: %d package(s)', \count($unlicensed)), $unlicensed);
         $this->section($lines, \sprintf('Packages with findings: %d', \count($flagged)), $flagged);
         $this->section($lines, \sprintf('Unresolved requirements: %d', \count($this->unresolved)), array_map(
-            static fn (array $entry): string => \sprintf('  %s %s requires %s, which no locked package satisfies', $entry['package'], $entry['version'], $entry['requirement']),
+            static fn(array $entry): string => \sprintf('  %s %s requires %s, which no locked package satisfies', $entry['package'], $entry['version'], $entry['requirement']),
             $this->unresolved,
         ));
         if ($this->unmatched > 0) {
@@ -195,7 +194,7 @@ final readonly class DependencyReview
                 'findings' => $findings, 'unresolved' => $package['unresolved'],
             ];
         }
-        usort($packages, static fn (array $left, array $right): int => [$left['name'], $left['version']] <=> [$right['name'], $right['version']]);
+        usort($packages, static fn(array $left, array $right): int => [$left['name'], $left['version']] <=> [$right['name'], $right['version']]);
 
         return [$packages, $matched];
     }
@@ -283,10 +282,10 @@ final readonly class DependencyReview
                 $declared[$license] = ($declared[$license] ?? 0) + 1;
             }
         }
-        uksort($declared, static fn (string $left, string $right): int => [$declared[$right], $left] <=> [$declared[$left], $right]);
+        uksort($declared, static fn(string $left, string $right): int => [$declared[$right], $left] <=> [$declared[$left], $right]);
 
         return 'Declared SPDX licenses: ' . ([] === $declared ? 'none' : implode(', ', array_map(
-            static fn (string $license, int $count): string => $license . ' ' . $count,
+            static fn(string $license, int $count): string => $license . ' ' . $count,
             array_keys($declared),
             $declared,
         )));
@@ -315,7 +314,7 @@ final readonly class DependencyReview
             if ([] !== $package['findings']) {
                 // A package both locks hold is audited twice; the line names each advisory once.
                 $flagged[] = $this->label($package) . ': ' . implode('; ', array_unique(array_map(
-                    static fn (array $finding): string => \sprintf('%s (%s%s)', $finding['rule'], $finding['severity'], null === $finding['cve'] ? '' : ', ' . $finding['cve']),
+                    static fn(array $finding): string => \sprintf('%s (%s%s)', $finding['rule'], $finding['severity'], null === $finding['cve'] ? '' : ', ' . $finding['cve']),
                     $package['findings'],
                 )));
             }
