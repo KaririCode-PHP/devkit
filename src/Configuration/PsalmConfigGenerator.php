@@ -33,7 +33,7 @@ final class PsalmConfigGenerator implements ConfigGenerator
         $sourceDirs = '';
 
         foreach ($context->relativeSourceDirs() as $dir) {
-            $sourceDirs .= "        <directory name=\"../{$dir}\" />\n";
+            $sourceDirs .= '        <directory name="' . htmlspecialchars('../' . $dir, ENT_XML1 | ENT_QUOTES, 'UTF-8') . "\" />\n";
         }
 
         return <<<XML
