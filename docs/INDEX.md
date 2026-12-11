@@ -43,9 +43,9 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 
 | Spec | Title | Status |
 |---|---|---|
-| [SPEC-001](spec/SPEC-001-project-detection.md) | Project Detection and Configuration Merging | Normative, version 1.7.0 |
-| [SPEC-002](spec/SPEC-002-cli-interface.md) | CLI Command Interface and Execution Pipeline | Normative, version 1.7.0 |
-| [SPEC-003](spec/SPEC-003-tool-runner.md) | Tool Runner Abstraction and Process Execution | Normative, version 1.7.0 |
+| [SPEC-001](spec/SPEC-001-project-detection.md) | Project Detection and Configuration Merging | Normative, version 1.8.0 |
+| [SPEC-002](spec/SPEC-002-cli-interface.md) | CLI Command Interface and Execution Pipeline | Normative, version 1.8.0 |
+| [SPEC-003](spec/SPEC-003-tool-runner.md) | Tool Runner Abstraction and Process Execution | Normative, version 1.8.0 |
 | [SPEC-004](spec/SPEC-004-documentation-inventory.md) | Documentation source inventory | Normative |
 | [SPEC-005](spec/SPEC-005-security-foundation.md) | Security foundation | Normative |
 | [SPEC-006](spec/SPEC-006-bounded-provider-execution.md) | Bounded provider execution | Normative |

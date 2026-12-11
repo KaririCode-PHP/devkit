@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+---
+
+## [1.8.0] — 2026-12-11
+
 ### Changed
 
 - `kcode` bundles the manifest of KaririCode Specification 4.6.0 (commit `520a3fd`, signed tag `v4.6.0`) in place of 4.5.0. §13.3 states the rules of `kcode perf:audit` and how a measurement proves each, §13.4 how `kcode perf:cachegrind` measures, and §29.1 adds both commands to the quality gate. The complexity budgets and the rules `spec:check` reads are unchanged. `kcode complexity` and `spec:check` now name 4.6.0, and a project that declares 4.5.0 or earlier gets the warning of an older `spec`, not a failure. `composer.json` declares 4.6.0.
@@ -347,7 +351,8 @@ First tagged release of the CLI toolchain. It combines the initial feature set (
 
 ---
 
-[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.4.0...v1.5.0
