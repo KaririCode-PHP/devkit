@@ -29,6 +29,7 @@ Covers `ProjectLocator`, `ProjectDetector`, `DevkitConfig`, `ProjectContext` and
 ### 4.0 Project root location (since 1.2.0)
 
 ```php
+// illustrative: an excerpt, not a program
 ProjectLocator::locate(string $startDirectory): string
 ```
 
@@ -37,6 +38,7 @@ Walks up from `$startDirectory` to the nearest directory that contains `composer
 ### 4.1 Entry point
 
 ```php
+// illustrative: an excerpt, not a program
 ProjectDetector::detect(string $workingDirectory): ProjectContext
 ```
 
@@ -209,6 +211,7 @@ The file must return an associative array. Non-array returns throw `Configuratio
 `DevkitConfig::get()` enforces type consistency between the override value and the default:
 
 ```php
+// illustrative: an excerpt, not a program
 $config->get('phpstan_level', 9);     // OK: int override for int default
 $config->get('phpstan_level', '9');    // Throws: string override for int default
 $config->get('source_dirs', null);     // OK: null default bypasses type check
@@ -235,6 +238,7 @@ Unknown keys in `devkit.php` are silently ignored. This provides forward-compati
 ### 6.2 Path utilities
 
 ```php
+// illustrative: an excerpt, not a program
 $ctx->configPath('phpstan.neon')      // → /project/.kcode/phpstan.neon
 $ctx->rootPath('devkit.lock')         // → /project/devkit.lock (since 1.2.0)
 $ctx->buildPath('coverage')           // → /project/.kcode/build/coverage

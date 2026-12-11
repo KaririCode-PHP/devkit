@@ -160,6 +160,7 @@ When the arguments of a command hold `--help` or `-h` before a literal `--`, `Ap
 Commands consume their own flags and forward everything else to the underlying tool:
 
 ```php
+// illustrative: an excerpt, not a program
 // CsFixCommand
 $dryRun = $this->hasFlag($arguments, '--check', '--dry-run');  // consume
 $passthrough = $this->passthrough($arguments, ['--check', '--dry-run']);  // strip consumed

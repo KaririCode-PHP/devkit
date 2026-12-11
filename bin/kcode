@@ -146,6 +146,7 @@ declare(strict_types=1);
 
     $app->register(new \KaririCode\Devkit\Command\DocumentationQualityCommand(false));
     $app->register(new \KaririCode\Devkit\Command\DocumentationQualityCommand(true));
+    $app->register(new \KaririCode\Devkit\Command\DocumentationExamplesRunCommand());
 
     $app->register(new \KaririCode\Devkit\Command\DocumentationPolicyCommand(true));
     $app->register(new \KaririCode\Devkit\Command\DocumentationPolicyCommand(false));

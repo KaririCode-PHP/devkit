@@ -17,6 +17,7 @@ The executor serves a trusted launcher and runtime that start a provider the own
 ## 3. Interface
 
 ```php
+// illustrative: an excerpt, not a program
 public function __construct(private ?Closure $cancel = null)
 
 public function execute(array $command, string $directory, array $environment, ExecutionBudget $budget): BoundedResult

@@ -23,7 +23,7 @@ final class ToolCatalogTest extends TestCase
     {
         $tools = new ToolCatalog()->tools();
 
-        $this->assertCount(15, $tools);
+        $this->assertCount(16, $tools);
         foreach ($tools as $tool) {
             $this->assertMatchesRegularExpression('/\A[A-Za-z0-9_.-]{1,128}\z/', $tool['name']);
             $this->assertIsString($tool['title']);

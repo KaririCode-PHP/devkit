@@ -79,6 +79,9 @@ jobs:
       - name: Documentation lint
         run: php bin/kcode docs:lint
 
+      - name: Documentation examples
+        run: php bin/kcode docs:examples:run
+
       - name: Tests
         run: php bin/kcode test --coverage --fail-on-risky --fail-on-warning
 

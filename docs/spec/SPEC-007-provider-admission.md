@@ -17,6 +17,7 @@ Admission is explicit and pinned. An installation of the tool that is protected 
 ## 3. Interface
 
 ```php
+// illustrative: an excerpt, not a program
 public function verify(string $path, string $sha256): ExecutableAdmission
 
 public function execute(ProviderPin $pin, array $arguments, string $directory, array $environment): ExecutableAdmission|BoundedResult

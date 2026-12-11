@@ -33,6 +33,7 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-022](adr/ADR-022-coverage-of-launcher-processes.md) | The coverage counts the launcher processes the tests start | Accepted |
 | [ADR-023](adr/ADR-023-path-search-without-a-shell.md) | Tools are found on PATH without a shell | Accepted |
 | [ADR-024](adr/ADR-024-specification-manifest.md) | kcode reads the KaririCode Specification from its manifest | Accepted |
+| [ADR-025](adr/ADR-025-documentation-examples-run.md) | kcode runs the PHP examples of the documentation (unreleased) | Accepted |
 
 ## Specifications
 

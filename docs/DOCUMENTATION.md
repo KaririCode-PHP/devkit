@@ -212,6 +212,32 @@ are informational unless `--require-complete` is given. Examples are never
 executed, and parsed does not mean fully compiled or runtime-correct.
 Both gates run on the host, emit deterministic JSON and remain opt-in.
 
+## Running the examples (unreleased)
+
+```bash
+kcode docs:examples:run
+kcode docs:examples:run --timeout=60 --json
+```
+
+KaririCode Specification 4.5.0 (§17.3) asks that the examples of the documentation run. This command runs
+the `php` fences of `README.md`, of `README.pt-br.md` and of the Markdown under `docs/`, decision records
+excepted, and the `php` fences inside the docblocks of `src/`. Each runs in a fresh PHP process, after
+`vendor/autoload.php` and, when the project has it, `tests/Documentation/prelude.php`, the place for the
+fixtures several examples share. Assertions are on (`zend.assertions=1`, `assert.exception=1`), and a
+notice, a warning or a deprecation is an error. An example passes when it exits 0, so an `assert()` in an
+example is a test.
+
+An example without `<?php` gets `<?php` and, unless it declares them, strict types. One that opens with
+`// illustrative` is a sketch: it is not run and is reported as skipped; a reason may follow the marker.
+Each example has 30 seconds, or what `--timeout` gives (1 to 300); one that runs longer is stopped and
+fails. A failure names the source and the line of the example (`README.md:42`), not the file the command
+wrote.
+
+The result is passed (exit 0), failed (exit 1) or incomplete (exit 2: no `vendor/autoload.php`, no
+writable directory, or a PHP that cannot start). Unlike the other commands of this page, it runs the
+project's code, as `kcode test` does, in the project container in Docker mode; run it on a checkout you
+trust. It is not part of `docs:quality` ([ADR-025](adr/ADR-025-documentation-examples-run.md)).
+
 ## Unified policy and references
 
 ```bash

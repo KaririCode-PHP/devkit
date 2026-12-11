@@ -109,6 +109,8 @@ to the one before it; 1.4.0 is the first release with any of them.
   compares the exact ratio; a positive threshold fails on empty scope.
 - `docs:examples:verify` fails on invalid tokenizer syntax; `--require-complete`
   additionally fails on fragments. Neither command executes examples.
+- `docs:examples:run` (unreleased) is outside this inventory boundary: it runs
+  the examples, and with them the project's code, as ADR-025 decides.
 - Both emit `schemaVersion` 1.0 JSON and exit 1 for gate issues; no default
   quality pipeline changes.
 - `docs:references` checks simple local Markdown anchors in a bounded ASCII ATX

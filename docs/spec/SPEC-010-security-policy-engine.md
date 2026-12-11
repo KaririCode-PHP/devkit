@@ -58,6 +58,7 @@ The status is an adapter-level value. It is not the exit code of a process and n
 ## 6. Evaluation
 
 ```php
+// illustrative: an excerpt, not a program
 public function evaluate(SecurityConfiguration $configuration, SecurityPolicy $policy, string $scope, array $reports): array
 ```
 
