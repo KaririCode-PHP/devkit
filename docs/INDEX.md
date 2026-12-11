@@ -35,7 +35,8 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-024](adr/ADR-024-specification-manifest.md) | kcode reads the KaririCode Specification from its manifest | Accepted, amended |
 | [ADR-025](adr/ADR-025-documentation-examples-run.md) | kcode runs the PHP examples of the documentation | Accepted |
 | [ADR-026](adr/ADR-026-devkit-meets-the-specification-gate.md) | The devkit meets the gate of the specification it checks | Accepted |
-| [ADR-027](adr/ADR-027-performance-engineering-architecture.md) | A performance rule needs a measurement that proves it | Accepted |
+| [ADR-027](adr/ADR-027-performance-engineering-architecture.md) | A performance rule needs a measurement that proves it | Accepted, amended |
+| [ADR-028](adr/ADR-028-performance-rules-from-the-specification.md) | kcode takes its performance rules and the defaults of its gate from the specification | Accepted |
 
 ## Specifications
 

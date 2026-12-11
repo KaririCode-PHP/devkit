@@ -6,8 +6,14 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use const JSON_THROW_ON_ERROR;
 
+use KaririCode\Devkit\Command\PerfAuditCommand;
+use KaririCode\Devkit\Command\PerfCachegrindCommand;
 use KaririCode\Devkit\Core\DocumentationJsonFields;
 use KaririCode\Devkit\Core\Specification;
+use KaririCode\Devkit\Core\SpecificationPerformance;
+use KaririCode\Devkit\Performance\PerformancePolicy;
+use KaririCode\Devkit\Performance\PerformanceRule;
+use KaririCode\Devkit\Performance\RunMode;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -16,6 +22,7 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 #[CoversClass(Specification::class)]
+#[CoversClass(SpecificationPerformance::class)]
 #[UsesClass(DocumentationJsonFields::class)]
 final class SpecificationTest extends TestCase
 {
@@ -66,6 +73,34 @@ final class SpecificationTest extends TestCase
         $this->assertSame(['failOnRisky', 'failOnWarning', 'failOnNotice', 'failOnDeprecation'], $specification->phpunitFlags);
         $this->assertSame(['passed' => 0, 'failed' => 1, 'incomplete' => 2], $specification->exitStatus);
         $this->assertSame((string) file_get_contents($this->directory . '/manifest.json'), $specification->manifest);
+
+        $performance = $specification->performance;
+        $this->assertSame(['KC-PERF-001', 'KC-PERF-002'], $performance->rules);
+        $this->assertSame([1.8, 1.2], [$performance->quadraticAtLeast, $performance->linearAtMost]);
+        $this->assertSame(['plain', 'opcache', 'jit'], $performance->proofModes);
+        $this->assertSame(['plain', 'opcache', 'jit'], $performance->modes);
+        $this->assertSame(['opcache', 'jit'], $performance->defaultModes);
+        $this->assertSame([0.01, 0.5, 1], [$performance->tolerance, $performance->toleranceCeiling, $performance->warmup]);
+        $this->assertSame(['perf:audit', 'performance.audit_baseline'], [$performance->auditCommand, $performance->auditBaselineSetting]);
+        $this->assertSame(['perf:cachegrind', 'performance.benchmarks'], [$performance->gateCommand, $performance->benchmarksSetting]);
+    }
+
+    #[Test]
+    public function kcodeImplementsThePerformanceRulesOfTheBundledSpecification(): void
+    {
+        $performance = Specification::bundled()->performance;
+
+        $this->assertSame($performance->rules, array_map(static fn(PerformanceRule $rule): string => $rule->value, PerformanceRule::cases()));
+        $this->assertSame($performance->modes, array_map(static fn(RunMode $mode): string => $mode->value, RunMode::cases()));
+        $this->assertSame([], array_diff($performance->proofModes, $performance->modes));
+        $this->assertSame([], array_diff($performance->defaultModes, $performance->modes));
+        $this->assertSame($performance->auditCommand, new PerfAuditCommand()->name());
+        $this->assertSame($performance->gateCommand, new PerfCachegrindCommand()->name());
+        foreach ([$performance->auditBaselineSetting, $performance->benchmarksSetting] as $setting) {
+            [$entry, $key] = explode('.', $setting, 2) + ['', ''];
+            $this->assertSame('performance', $entry);
+            $this->assertContains($key, PerformancePolicy::SETTINGS);
+        }
     }
 
     #[Test]
@@ -188,5 +223,56 @@ final class SpecificationTest extends TestCase
 
             return $m;
         }, 'rules.security.exitStatus.incomplete'];
+        yield 'no performance rules' => [static fn(array $m): array => ['rules' => array_diff_key($m['rules'], ['performance' => true])] + $m, 'rules.performance'];
+        yield 'a rule without an identifier' => [static function (array $m): array {
+            $m['rules']['performance']['algorithmicCost']['rules'][] = ['flags' => 'x', 'remedy' => 'y'];
+
+            return $m;
+        }, 'rules.performance.algorithmicCost.rules'];
+        yield 'no rule of algorithmic cost' => [static function (array $m): array {
+            $m['rules']['performance']['algorithmicCost']['rules'] = [];
+
+            return $m;
+        }, 'rules.performance.algorithmicCost.rules'];
+        yield 'a flagged exponent that is not a number' => [static function (array $m): array {
+            $m['rules']['performance']['algorithmicCost']['proof']['quadraticAtLeast'] = '1.8';
+
+            return $m;
+        }, 'rules.performance.algorithmicCost.proof.quadraticAtLeast'];
+        yield 'a remedy exponent that reaches the flagged one' => [static function (array $m): array {
+            $m['rules']['performance']['algorithmicCost']['proof']['linearAtMost'] = 1.8;
+
+            return $m;
+        }, 'rules.performance.algorithmicCost.proof.linearAtMost'];
+        yield 'no default mode' => [static function (array $m): array {
+            $m['rules']['performance']['instructionGate']['defaultModes'] = [];
+
+            return $m;
+        }, 'rules.performance.instructionGate.defaultModes'];
+        yield 'a tolerance of zero' => [static function (array $m): array {
+            $m['rules']['performance']['instructionGate']['tolerance']['default'] = 0;
+
+            return $m;
+        }, 'rules.performance.instructionGate.tolerance.default'];
+        yield 'a tolerance above its ceiling' => [static function (array $m): array {
+            $m['rules']['performance']['instructionGate']['tolerance']['default'] = 0.6;
+
+            return $m;
+        }, 'rules.performance.instructionGate.tolerance.default'];
+        yield 'a negative warm-up' => [static function (array $m): array {
+            $m['rules']['performance']['instructionGate']['steadyPass']['warmup'] = -1;
+
+            return $m;
+        }, 'rules.performance.instructionGate.steadyPass.warmup'];
+        yield 'no gate command' => [static function (array $m): array {
+            unset($m['rules']['performance']['instructionGate']['command']);
+
+            return $m;
+        }, 'rules.performance.instructionGate.command'];
+        yield 'no audit baseline setting' => [static function (array $m): array {
+            unset($m['rules']['performance']['algorithmicCost']['baseline']['setting']);
+
+            return $m;
+        }, 'rules.performance.algorithmicCost.baseline.setting'];
     }
 }

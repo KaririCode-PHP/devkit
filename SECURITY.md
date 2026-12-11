@@ -1,6 +1,6 @@
 # Security policy
 
-This policy follows §24.5 of the KaririCode Specification 4.5.0. `composer.json` declares ASVS level 1
+This policy follows §24.5 of the KaririCode Specification 4.6.0. `composer.json` declares ASVS level 1
 under `extra.kariricode` (since 1.7.0): every level 1 requirement of OWASP ASVS 5.0.0 is mapped below to
 the test that verifies it, or shown not to apply. A requirement without a test is not claimed.
 

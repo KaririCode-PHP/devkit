@@ -11,10 +11,13 @@ declare(strict_types=1);
  * recommends. The proof checks two things:
  *
  * 1. perf-audit.php reports each variant of flagged.php once, under that rule, and nothing in clean.php.
- * 2. Valgrind counts the instructions of one steady pass of each variant at n, 2n and 4n items,
- *    without OPcache, with OPcache and with the tracing JIT. Each doubling of the input must
- *    multiply the flagged form's instructions by at least 2^1.8 and the clean form's by at most
- *    2^1.2: quadratic against linear, at every step and in every mode.
+ * 2. Valgrind counts the instructions of one steady pass of each variant at n, 2n and 4n items, in
+ *    the modes of the proof: without OPcache, with OPcache and with the tracing JIT. Each doubling of
+ *    the input must multiply the flagged form's instructions by at least 2^1.8 and the clean form's
+ *    by at most 2^1.2: quadratic against linear, at every step and in every mode.
+ *
+ * The rules, the modes, the two exponents and the warm-up are those of §13.3 and §13.4 of the bundled
+ * specification manifest; the proof refuses to run when its rules differ from the manifest's.
  *
  * PHP runs hermetic (`php -n`, OPcache loaded, PCOV and Xdebug off) with the cycle collector
  * disabled: its runs depend on a root buffer of 10,000 entries and make a count jump at sizes
@@ -26,6 +29,8 @@ declare(strict_types=1);
  */
 
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Core\Specification;
+use KaririCode\Devkit\Core\SpecificationPerformance;
 use KaririCode\Devkit\Exception\PerformanceMeasurementException;
 use KaririCode\Devkit\Performance\InstructionCounter;
 use KaririCode\Devkit\Performance\PerformanceRule;
@@ -48,9 +53,19 @@ const PROOFS = [
  * weigh in a doubling.
  */
 const SIZES = ['flagged' => 1000, 'clean' => 8000];
-const QUADRATIC = 1.8;
-const LINEAR = 1.2;
 const ROOT = __DIR__ . '/..';
+
+/** §13.3 and §13.4 of the bundled specification, read once: the rules, their proof and the warm-up. */
+function standard(): SpecificationPerformance
+{
+    static $standard = null;
+
+    try {
+        return $standard ??= Specification::bundled()->performance;
+    } catch (RuntimeException $exception) {
+        fail($exception->getMessage());
+    }
+}
 
 function fail(string $message): never
 {
@@ -92,7 +107,7 @@ function lane(string $rule, RunMode $mode, string $workspace): array
             foreach (['flagged', 'clean'] as $form) {
                 $sizes = [SIZES[$form], 2 * SIZES[$form], 4 * SIZES[$form]];
                 $counts = array_map(
-                    static fn(int $size): int => $counter->steadyPass(new Workload($directory . '/' . $form . '.php', [(string) $size, $variant]), $mode)->instructions,
+                    static fn(int $size): int => $counter->steadyPass(new Workload($directory . '/' . $form . '.php', [(string) $size, $variant], standard()->warmup), $mode)->instructions,
                     $sizes,
                 );
                 $results[] = [
@@ -145,7 +160,7 @@ function measurementProblems(string $rule, string $mode, array $results): array
 {
     $problems = [];
     foreach ($results as $result) {
-        $proved = 'flagged' === $result['form'] ? min($result['exponents']) >= QUADRATIC : max($result['exponents']) <= LINEAR;
+        $proved = 'flagged' === $result['form'] ? min($result['exponents']) >= standard()->quadraticAtLeast : max($result['exponents']) <= standard()->linearAtMost;
         if (! $proved) {
             $problems[] = sprintf('%s %s %s in mode %s grew with exponents %s', $rule, $result['form'], $result['variant'], $mode, implode(', ', $result['exponents']));
         }
@@ -239,6 +254,9 @@ if (! is_file(ROOT . '/.kcode/vendor/autoload.php')) {
 if (array_keys(PROOFS) !== array_map(static fn(PerformanceRule $rule): string => $rule->value, PerformanceRule::cases())) {
     fail('every rule of PerformanceRule needs a proof, and every proof a rule');
 }
+if (array_keys(PROOFS) !== standard()->rules) {
+    fail('the rules of the proof are not the rules of the bundled specification: ' . implode(', ', standard()->rules));
+}
 
 $problems = [];
 foreach (array_keys(PROOFS) as $rule) {
@@ -246,15 +264,15 @@ foreach (array_keys(PROOFS) as $rule) {
 }
 $lanes = [];
 foreach (array_keys(PROOFS) as $rule) {
-    foreach (RunMode::cases() as $mode) {
-        $lanes[] = [$rule, $mode->value];
+    foreach (standard()->proofModes as $mode) {
+        $lanes[] = [$rule, (RunMode::tryFrom($mode) ?? fail('the specification names an unknown mode ' . $mode))->value];
     }
 }
 $workspace = Workspace::create('kcode-proof-') ?? fail('cannot create a private directory');
 register_shutdown_function(static fn() => Workspace::remove($workspace));
 $measured = runLanes($lanes, max(1, (int) ($options['jobs'] ?? 4)), $workspace);
 
-$report = ['php_version' => PHP_VERSION, 'quadratic_at_least' => QUADRATIC, 'linear_at_most' => LINEAR, 'lanes' => []];
+$report = ['php_version' => PHP_VERSION, 'quadratic_at_least' => standard()->quadraticAtLeast, 'linear_at_most' => standard()->linearAtMost, 'lanes' => []];
 foreach ($measured as $key => $results) {
     [$rule, $mode] = explode(':', $key, 2);
     array_push($problems, ...measurementProblems($rule, $mode, $results));

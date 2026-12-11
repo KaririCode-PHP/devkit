@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Performance;
 
 use InvalidArgumentException;
+use KaririCode\Devkit\Core\DocumentationJsonFields;
+use KaririCode\Devkit\Core\Specification;
+use KaririCode\Devkit\Core\SpecificationPerformance;
 use KaririCode\Devkit\Performance\Benchmark;
 use KaririCode\Devkit\Performance\BenchmarkPlan;
 use KaririCode\Devkit\Performance\PerformancePolicy;
@@ -13,12 +16,16 @@ use KaririCode\Devkit\Performance\Workload;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(BenchmarkPlan::class)]
 #[CoversClass(Benchmark::class)]
 #[CoversClass(PerformancePolicy::class)]
 #[CoversClass(Workload::class)]
+#[UsesClass(Specification::class)]
+#[UsesClass(SpecificationPerformance::class)]
+#[UsesClass(DocumentationJsonFields::class)]
 final class BenchmarkPlanTest extends TestCase
 {
     private string $root = '';
@@ -38,31 +45,41 @@ final class BenchmarkPlanTest extends TestCase
     }
 
     #[Test]
-    public function readsTheBenchmarksWithTheirDefaults(): void
+    public function whatAComponentLeavesOutComesFromTheSpecification(): void
     {
         $plan = BenchmarkPlan::fromArray(['benchmarks' => [
             'work' => ['script' => 'bench/work.php'],
             'other' => ['script' => 'bench/work.php', 'arguments' => ['x'], 'warmup' => 3, 'reference' => 'work'],
-        ]], $this->root);
+        ]], $this->root, $this->standard());
 
-        $this->assertSame([RunMode::Opcache, RunMode::Jit], $plan->modes);
-        $this->assertSame(0.01, $plan->tolerance);
+        $this->assertSame([RunMode::Plain], $plan->modes);
+        $this->assertSame(0.02, $plan->tolerance);
         $this->assertSame('performance-baseline.json', $plan->baseline);
         $this->assertSame($this->root . '/bench/work.php', $plan->benchmarks['work']->workload->script);
-        $this->assertSame(1, $plan->benchmarks['work']->workload->warmup);
+        $this->assertSame(2, $plan->benchmarks['work']->workload->warmup);
         $this->assertSame(['x'], $plan->benchmarks['other']->workload->arguments);
         $this->assertSame(3, $plan->benchmarks['other']->workload->warmup);
         $this->assertSame('work', $plan->benchmarks['other']->reference);
     }
 
     #[Test]
+    public function theBundledSpecificationMeasuresWithOpcacheAndJitWithinOnePercent(): void
+    {
+        $plan = BenchmarkPlan::fromArray(['benchmarks' => ['work' => ['script' => 'bench/work.php']]], $this->root, Specification::bundled()->performance);
+
+        $this->assertSame([RunMode::Opcache, RunMode::Jit], $plan->modes);
+        $this->assertSame(0.01, $plan->tolerance);
+        $this->assertSame(1, $plan->benchmarks['work']->workload->warmup);
+    }
+
+    #[Test]
     public function readsTheModesToleranceAndBaseline(): void
     {
-        $plan = BenchmarkPlan::fromArray(['modes' => ['plain', 'jit', 'plain'], 'tolerance' => 0.02, 'instruction_baseline' => 'perf/instructions.json'], $this->root);
+        $plan = BenchmarkPlan::fromArray(['modes' => ['plain', 'jit', 'plain'], 'tolerance' => 0.3, 'instruction_baseline' => 'perf/instructions.json'], $this->root, $this->standard());
 
         $this->assertSame([], $plan->benchmarks);
         $this->assertSame([RunMode::Plain, RunMode::Jit], $plan->modes);
-        $this->assertSame(0.02, $plan->tolerance);
+        $this->assertSame(0.3, $plan->tolerance);
         $this->assertSame('perf/instructions.json', $plan->baseline);
         $this->assertSame([RunMode::Jit], $plan->withModes('jit')->modes);
     }
@@ -70,8 +87,15 @@ final class BenchmarkPlanTest extends TestCase
     #[Test]
     public function aModeOutsideThePlanIsRefused(): void
     {
-        $this->expectExceptionMessage('--mode: plain is not one of performance.modes.');
-        BenchmarkPlan::fromArray([], $this->root)->withModes('opcache,plain');
+        $this->expectExceptionMessage('--mode: jit is not one of performance.modes.');
+        BenchmarkPlan::fromArray([], $this->root, $this->standard())->withModes('plain,jit');
+    }
+
+    #[Test]
+    public function aToleranceAboveTheCeilingOfTheSpecificationIsRefused(): void
+    {
+        $this->expectExceptionMessage('performance.tolerance: expected a fraction above 0 and at most 0.3.');
+        BenchmarkPlan::fromArray(['tolerance' => 0.31], $this->root, $this->standard());
     }
 
     /** @param array<string, mixed> $settings */
@@ -81,7 +105,7 @@ final class BenchmarkPlanTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage($message);
-        BenchmarkPlan::fromArray($settings, $this->root);
+        BenchmarkPlan::fromArray($settings, $this->root, $this->standard());
     }
 
     /** @return iterable<string, array{array<string, mixed>, string}> */
@@ -108,5 +132,25 @@ final class BenchmarkPlanTest extends TestCase
         yield 'tolerance as text' => [['tolerance' => '1%'], 'performance.tolerance'];
         yield 'empty baseline path' => [['instruction_baseline' => ''], 'performance.instruction_baseline: expected a file path.'];
         yield 'baseline path not a string' => [['instruction_baseline' => 1], 'performance.instruction_baseline: expected a file path.'];
+    }
+
+    /** A specification whose defaults differ from those of 4.6.0, so a value copied into kcode shows. */
+    private function standard(): SpecificationPerformance
+    {
+        return new SpecificationPerformance(
+            ['KC-PERF-001'],
+            1.8,
+            1.2,
+            ['plain', 'opcache', 'jit'],
+            ['plain', 'opcache', 'jit'],
+            ['plain'],
+            0.02,
+            0.3,
+            2,
+            'perf:audit',
+            'performance.audit_baseline',
+            'perf:cachegrind',
+            'performance.benchmarks',
+        );
     }
 }

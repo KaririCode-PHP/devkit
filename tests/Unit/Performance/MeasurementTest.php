@@ -5,8 +5,15 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Performance;
 
 use InvalidArgumentException;
+
+use const JSON_THROW_ON_ERROR;
+
+use KaririCode\Devkit\Core\DocumentationJsonFields;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Core\Specification;
+use KaririCode\Devkit\Core\SpecificationPerformance;
 use KaririCode\Devkit\Exception\PerformanceMeasurementException;
+use KaririCode\Devkit\Performance\InstructionCounter;
 use KaririCode\Devkit\Performance\InstructionRun;
 use KaririCode\Devkit\Performance\RunMode;
 use KaririCode\Devkit\Performance\RuntimeRecord;
@@ -15,6 +22,7 @@ use KaririCode\Devkit\Performance\Workload;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(RunMode::class)]
@@ -22,6 +30,11 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(SteadyPass::class)]
 #[CoversClass(InstructionRun::class)]
 #[CoversClass(Workload::class)]
+#[CoversClass(InstructionCounter::class)]
+#[UsesClass(Specification::class)]
+#[UsesClass(SpecificationPerformance::class)]
+#[UsesClass(DocumentationJsonFields::class)]
+#[UsesClass(ProcessExecutor::class)]
 final class MeasurementTest extends TestCase
 {
     #[Test]
@@ -103,6 +116,21 @@ final class MeasurementTest extends TestCase
 
         $this->assertTrue($record->instrumented);
         $this->assertSame(0, $record->gcRuns);
+    }
+
+    #[Test]
+    public function theCounterRunsCachegrindAsTheSpecificationStates(): void
+    {
+        $manifest = json_decode(Specification::bundled()->manifest, true, 64, JSON_THROW_ON_ERROR);
+        $this->assertIsArray($manifest);
+        $counter = explode(' ', (string) $manifest['rules']['performance']['instructionGate']['counter']);
+
+        $command = new InstructionCounter(new ProcessExecutor(sys_get_temp_dir()), '/run/probe.php')->command(new Workload('/bench/work.php', ['a'], 1), RunMode::Jit, 3);
+        $valgrind = array_search('valgrind', $command, true);
+
+        $this->assertIsInt($valgrind);
+        $this->assertSame($counter, \array_slice($command, $valgrind + 1, \count($counter)));
+        $this->assertSame(['/bench/work.php', '3', 'a'], \array_slice($command, -3));
     }
 
     #[Test]

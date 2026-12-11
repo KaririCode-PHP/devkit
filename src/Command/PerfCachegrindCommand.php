@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Command;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Performance\BenchmarkPlan;
 use KaririCode\Devkit\Performance\InstructionBaseline;
@@ -70,7 +71,7 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
 
         try {
             $context = $devkit->context();
-            $plan = BenchmarkPlan::fromArray($context->performance, $context->projectRoot);
+            $plan = BenchmarkPlan::fromArray($context->performance, $context->projectRoot, Specification::bundled()->performance);
             $plan = null === $mode ? $plan : $plan->withModes($mode);
             $measured = $this->measure($devkit, $plan);
         } catch (DevkitException|InvalidArgumentException|RuntimeException $exception) {

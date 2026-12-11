@@ -54,7 +54,7 @@
     },
     "kariricode": {
       "title": "KaririCode Specification",
-      "version": "4.5.0",
+      "version": "4.6.0",
       "status": "release-candidate",
       "date": "2026-12-11",
       "arfa": "1.3",
@@ -62,39 +62,39 @@
       "documents": [
         {
           "path": "spec/00-README.md",
-          "sha256": "2a499f5193a626bd5604c56c7851d632d4d106c0711e87d3f27e766384337a47"
+          "sha256": "a0a3efb4c87fceed6733909170d028e2b907f3ae0b92e905a2133806f521d691"
         },
         {
           "path": "spec/01-Foundations.md",
-          "sha256": "08e13cf81e9814d0b5a37bbb2073b75b07248cb01068cc95cb5ba2d82c084449"
+          "sha256": "8a453b0ac9a6311def2c3c4eca23b041d1dd6cc9a3ea9be935529370d57b0705"
         },
         {
           "path": "spec/02-Type-System-and-Domain-Modeling.md",
-          "sha256": "3a42812c57dd33d9e2b40599e3b6fd65b01f005e48a0ac0ee79be72667b60745"
+          "sha256": "937108890dd6a175da33d215572d1c182cbb88ddb96d1a96b941e04feae00e9d"
         },
         {
           "path": "spec/03-Code-Standardization.md",
-          "sha256": "2ec52bb44d94bcd1281f5bca1a35707e0668136c6dadb97309a3f1e6eb02a68d"
+          "sha256": "9207a1ac3c35edf9fbc256884d3e0791d7c3b829d173d0b656220b1ffb51c43c"
         },
         {
           "path": "spec/04-Security.md",
-          "sha256": "08bcc574dda1b9f2183077681a71d1dc174c80778f82544e2a0784f22ca824ba"
+          "sha256": "80cb17997d6d3bfa37467cf9bd4ce86253deb4878134f311af00f89f5aeb40e5"
         },
         {
           "path": "spec/05-Aesthetics.md",
-          "sha256": "a3bbc5c5c99cc3d371c90ad606673ae2ab8a39f94f55540735fe65dd5c94b75a"
+          "sha256": "99790aa2aab6e42ee1bb971d0e76a5badddf424f365bb977aaf9e27b25c2080d"
         },
         {
           "path": "spec/06-Process-and-Governance.md",
-          "sha256": "c86ae1707ca0b540fcbaaa25ffd34ab26ee8c63e9435b11e0c3abfc30fc2b225"
+          "sha256": "d5930dda2b12495e0bc3bf3104f82bc6f6e80721af78bedbe3eb39d255e7e385"
         },
         {
           "path": "spec/07-Changelog-and-Errata.md",
-          "sha256": "9cdc29207e99e003b9f599656c693519d2ea112c3f8c12c3f38511522a6d0806"
+          "sha256": "259287f79bf94a616f83b40d829724f947f4c06bc6c7218c86943bd4da9fb044"
         },
         {
           "path": "spec/08-Proof-Checklist.md",
-          "sha256": "77f8a42a8ee5d9c040bd25c4bbc4edd9c09e3935b8b1140d24144ebb8925ff2d"
+          "sha256": "312246c900b5b289f522b0571f141fd9c37ec2478fffa6ed9ec53974119f5fff"
         }
       ]
     }
@@ -146,6 +146,77 @@
       "matchCountsOnce": true,
       "promotedReadonlyConstructorExempt": true,
       "legacyBaseline": "tools/complexity-baseline.json"
+    },
+    "performance": {
+      "algorithmicCost": {
+        "rules": [
+          {
+            "id": "KC-PERF-001",
+            "flags": "calls `in_array()` or `array_search()` on an array it appends to, with `$a[] =` or `array_push()`",
+            "remedy": "keep the seen values as keys and test them with `isset()`"
+          },
+          {
+            "id": "KC-PERF-002",
+            "flags": "rebuilds an array with `$a = array_merge(..., $a, ...)`, in any argument position",
+            "remedy": "collect the parts and merge them once: `array_merge(...$parts)`"
+          },
+          {
+            "id": "KC-PERF-003",
+            "flags": "drains a queue with `array_shift($a)` in a `while` or `do` whose condition reads `$a`",
+            "remedy": "read the queue through an index that moves forward, or use `SplQueue`"
+          }
+        ],
+        "proof": {
+          "sizes": [
+            "n",
+            "2n",
+            "4n"
+          ],
+          "modes": [
+            "plain",
+            "opcache",
+            "jit"
+          ],
+          "php": "php -n",
+          "cycleCollector": "off",
+          "quadraticAtLeast": 1.8,
+          "linearAtMost": 1.2
+        },
+        "baseline": {
+          "key": "<rule>:<file>:<line>:<occurrence>",
+          "setting": "performance.audit_baseline",
+          "onlyShrinks": true
+        },
+        "script": "perf-audit",
+        "command": "perf:audit"
+      },
+      "instructionGate": {
+        "counter": "--tool=cachegrind --cache-sim=no",
+        "steadyPass": {
+          "run": "warmup + 2",
+          "less": "warmup + 1",
+          "warmup": 1
+        },
+        "modes": [
+          "plain",
+          "opcache",
+          "jit"
+        ],
+        "defaultModes": [
+          "opcache",
+          "jit"
+        ],
+        "uninstrumented": true,
+        "benchmarks": "performance.benchmarks",
+        "tolerance": {
+          "default": 0.01,
+          "max": 0.5
+        },
+        "undecidedPasses": false,
+        "script": "perf-cachegrind",
+        "command": "perf:cachegrind",
+        "requiredWhen": "the component states a performance number (§17.4)"
+      }
     },
     "qualityGate": {
       "phpstan": {

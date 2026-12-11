@@ -92,9 +92,9 @@ Composer name and changes a default by its short name (`phpunit`, `phpstan`,
 | `docker.service` | `array<string, mixed>` | `[]` | Maps merge, lists append, scalars replace |
 | `performance.disabled_rules` | `list<string>` | `[]` | Replace; `KC-PERF` rules `kcode perf:audit` leaves out |
 | `performance.audit_baseline` | `?string` | `null` | Replace; a JSON object of accepted findings and their reasons |
-| `performance.benchmarks` | `array<string, array>` | `[]` | Replace; by name, `script` inside the project and optional `arguments`, `warmup` and `reference` |
-| `performance.modes` | `list<string>` | `opcache`, `jit` | Replace; `plain`, `opcache`, `jit` |
-| `performance.tolerance` | `float` | `0.01` | Replace; above 0, at most 0.5 |
+| `performance.benchmarks` | `array<string, array>` | `[]` | Replace; by name, `script` inside the project and optional `arguments`, `warmup` (by default the specification's, 1) and `reference` |
+| `performance.modes` | `list<string>` | The specification's: `opcache`, `jit` | Replace; `plain`, `opcache`, `jit` |
+| `performance.tolerance` | `float` | The specification's: `0.01` | Replace; above 0, at most the specification's ceiling, 0.5 |
 | `performance.instruction_baseline` | `string` | `performance-baseline.json` | Replace |
 | `assurance.profile` | `string` | `standard` | Replace; the profile `kcode assure` runs without `--profile` |
 | `assurance.profiles` | `array<string, array<string, bool\|array>>` | `[]` | Per profile and control: `true` adds, `false` removes, an array sets `required` and `arguments` |
