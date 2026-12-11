@@ -12,11 +12,11 @@ use KaririCode\Devkit\Configuration\PhpUnitConfigGenerator;
 use KaririCode\Devkit\Configuration\PsalmConfigGenerator;
 use KaririCode\Devkit\Configuration\RectorConfigGenerator;
 use KaririCode\Devkit\Core\ProjectContext;
+use PhpToken;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
-use PhpToken;
 
 /**
  * A directory or a suite name comes from composer.json or from the file system and may hold any character:
