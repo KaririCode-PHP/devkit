@@ -39,31 +39,32 @@ final readonly class ComposerScriptRewriter
     {
         $rewrites = [];
 
-        foreach ($scripts as $name => $definition) {
-            if (\is_string($definition)) {
-                $rewritten = $this->rewriteLine($definition);
+        foreach (array_keys($scripts) as $name) {
+            $rewrite = $this->rewrite($scripts[$name]);
 
-                if ($rewritten !== $definition) {
-                    $rewrites[(string) $name] = ['from' => $definition, 'to' => $rewritten];
-                }
-
-                continue;
-            }
-
-            $lines = $this->stringList($definition);
-
-            if (null === $lines) {
-                continue; // not a script list (e.g. a nested object): leave it alone
-            }
-
-            $rewritten = $this->rewriteList($lines);
-
-            if ($rewritten !== $lines) {
-                $rewrites[(string) $name] = ['from' => $lines, 'to' => $rewritten];
+            if (null !== $rewrite) {
+                $rewrites[(string) $name] = $rewrite;
             }
         }
 
         return $rewrites;
+    }
+
+    /**
+     * The rewrite of one script: a line or a list of lines. Null when nothing changes, and for a definition
+     * of another form (e.g. a nested object), which is left alone.
+     *
+     * @return array{from: string|list<string>, to: string|list<string>}|null
+     */
+    private function rewrite(mixed $definition): ?array
+    {
+        $lines = \is_string($definition) ? $definition : $this->stringList($definition);
+        if (null === $lines) {
+            return null;
+        }
+        $rewritten = \is_string($lines) ? $this->rewriteLine($lines) : $this->rewriteList($lines);
+
+        return $rewritten === $lines ? null : ['from' => $lines, 'to' => $rewritten];
     }
 
     /** Rewrite one script line; returns it unchanged when no segment calls a known tool. */

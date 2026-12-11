@@ -175,13 +175,9 @@ final class DocumentationInventory
             throw new RuntimeException('composer.json must contain package metadata.');
         }
 
-        $requirements = $metadata['require'] ?? [];
-        $php = \is_array($requirements) ? ($requirements['php'] ?? null) : null;
-        $name = $metadata['name'] ?? null;
-
         return [
-            'name' => \is_string($name) ? $name : '',
-            'php' => \is_string($php) ? $php : '',
+            'name' => Decoded::string($metadata['name'] ?? null) ?? '',
+            'php' => Decoded::string(Decoded::array($metadata['require'] ?? null)['php'] ?? null) ?? '',
         ];
     }
 

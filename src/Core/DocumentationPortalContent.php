@@ -148,8 +148,7 @@ final readonly class DocumentationPortalContent
      */
     private function declaration(array $route, array $symbols): ?DocumentationJsonFields
     {
-        foreach ($symbols as $symbol) {
-            $fields = DocumentationJsonFields::of($symbol);
+        foreach (array_map(DocumentationJsonFields::of(...), $symbols) as $fields) {
             if ($fields instanceof DocumentationJsonFields && $route['title'] === $fields->value('name') && $route['source'] === $fields->value('path') && $route['sha256'] === $fields->value('sha256') && false === $fields->value('internal')) {
                 return $fields;
             }
@@ -166,8 +165,7 @@ final readonly class DocumentationPortalContent
      */
     private function surfaceItems(string $name, array $surfaces): ?array
     {
-        foreach ($surfaces as $surface) {
-            $fields = DocumentationJsonFields::of($surface);
+        foreach (array_map(DocumentationJsonFields::of(...), $surfaces) as $fields) {
             $items = $fields?->array('items');
             if (null !== $items && $name === $fields?->value('name')) {
                 return $items;
@@ -190,8 +188,7 @@ final readonly class DocumentationPortalContent
         if (! \is_array($declarations)) {
             return $rows;
         }
-        foreach ($declarations as $declaration) {
-            $member = $this->shownMember($declaration, $methods);
+        foreach (array_map(fn (mixed $declaration): ?array => $this->shownMember($declaration, $methods), $declarations) as $member) {
             $status = null === $member ? null : $this->listedStatus($items, $member);
             if (null === $member || null === $status) {
                 continue;
@@ -257,12 +254,11 @@ final readonly class DocumentationPortalContent
      */
     private function listedStatus(array $items, array $member): ?string
     {
-        foreach ($items as $item) {
-            $fields = DocumentationJsonFields::of($item);
+        foreach (array_map(DocumentationJsonFields::of(...), $items) as $fields) {
             if (! $fields instanceof DocumentationJsonFields || $member['kind'] !== $fields->value('kind') || $member['name'] !== $fields->value('name') || $member['line'] !== $fields->value('line')) {
                 continue;
             }
-            $status = $fields->value('status');
+            $status = $fields->string('status');
             if ('candidate' === $status || 'explicit-api' === $status) {
                 return $status;
             }
@@ -275,8 +271,7 @@ final readonly class DocumentationPortalContent
     private function evidence(mixed $inventory): array
     {
         $evidence = [];
-        foreach (DocumentationJsonFields::of($inventory)?->array('sources') ?? [] as $source) {
-            $fields = DocumentationJsonFields::of($source);
+        foreach (array_map(DocumentationJsonFields::of(...), DocumentationJsonFields::of($inventory)?->array('sources') ?? []) as $fields) {
             $path = $fields?->string('path');
             $sha256 = $fields?->string('sha256');
             if ('evidence' === $fields?->value('role') && null !== $path && null !== $sha256) {

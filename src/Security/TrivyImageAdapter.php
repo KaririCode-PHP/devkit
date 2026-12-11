@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 use InvalidArgumentException;
+use KaririCode\Devkit\Core\Decoded;
 use stdClass;
 
 /**
@@ -185,8 +186,9 @@ final class TrivyImageAdapter implements ScanProvider
     /** The ID of the image the report is for, once it is the selected image. */
     private function image(stdClass $report): string
     {
-        $id = $report->Metadata->ImageID ?? null;
-        if (! \is_string($id) || 1 !== preg_match('/\Asha256:[0-9a-f]{64}\z/', $id) || ! $this->scanned($report->Metadata->RepoDigests ?? null)) {
+        $metadata = Decoded::object($report->Metadata ?? null);
+        $id = Decoded::string($metadata->ImageID ?? null);
+        if (null === $id || 1 !== preg_match('/\Asha256:[0-9a-f]{64}\z/', $id) || ! $this->scanned($metadata->RepoDigests ?? null)) {
             throw new InvalidArgumentException('Trivy does not report the selected image.');
         }
 
@@ -217,12 +219,10 @@ final class TrivyImageAdapter implements ScanProvider
         }
         $findings = [];
         $inventories = [];
-        foreach ($results as $entry) {
-            [$type, $inventory, $vulnerabilities] = $this->inventory($entry);
+        foreach (array_keys($results) as $position) {
+            [$type, $inventory, $vulnerabilities] = $this->inventory($results[$position]);
             $inventories[] = $inventory;
-            foreach ($vulnerabilities as $vulnerability) {
-                $findings[] = $this->vulnerability($type, $vulnerability);
-            }
+            array_push($findings, ...array_map(fn (mixed $vulnerability): SecurityFinding => $this->vulnerability($type, $vulnerability), $vulnerabilities));
         }
 
         return [$findings, $inventories];
@@ -288,8 +288,8 @@ final class TrivyImageAdapter implements ScanProvider
     /** The first well-formed CWE identifier Trivy lists for a vulnerability. */
     private function weakness(mixed $weaknesses): ?string
     {
-        foreach (\is_array($weaknesses) ? $weaknesses : [] as $weakness) {
-            if (\is_string($weakness) && 1 === preg_match('/\ACWE-[1-9][0-9]{0,8}\z/', $weakness)) {
+        foreach (Decoded::strings($weaknesses) as $weakness) {
+            if (1 === preg_match('/\ACWE-[1-9][0-9]{0,8}\z/', $weakness)) {
                 return $weakness;
             }
         }
@@ -308,9 +308,9 @@ final class TrivyImageAdapter implements ScanProvider
             return [null, null];
         }
         foreach ([['V3Vector', 'V3Score'], ['V40Vector', 'V40Score']] as [$vectorField, $scoreField]) {
-            $vector = $entry->{$vectorField} ?? null;
+            $vector = Decoded::string($entry->{$vectorField} ?? null);
             $tenths = $this->tenths($entry->{$scoreField} ?? null);
-            if (\is_string($vector) && 1 === preg_match(self::CVSS, $vector) && null !== $tenths) {
+            if (null !== $vector && 1 === preg_match(self::CVSS, $vector) && null !== $tenths) {
                 return [$tenths, $vector];
             }
         }
@@ -321,11 +321,10 @@ final class TrivyImageAdapter implements ScanProvider
     /** The CVSS entry of the source Trivy took the severity from, when the vulnerability lists one. */
     private function source(stdClass $vulnerability): ?stdClass
     {
-        $source = $vulnerability->SeveritySource ?? null;
-        $sources = $vulnerability->CVSS ?? null;
-        $entry = \is_string($source) && $sources instanceof stdClass ? (get_object_vars($sources)[$source] ?? null) : null;
+        $source = Decoded::string($vulnerability->SeveritySource ?? null);
+        $sources = Decoded::object($vulnerability->CVSS ?? null);
 
-        return $entry instanceof stdClass ? $entry : null;
+        return null === $source || null === $sources ? null : Decoded::object(get_object_vars($sources)[$source] ?? null);
     }
 
     /** A CVSS base score in tenths, when it is a number from 0 to 10. */
@@ -358,9 +357,7 @@ final class TrivyImageAdapter implements ScanProvider
     /** Whether the release no longer receives security fixes: Trivy leaves EOSL out while it does, and writes true. */
     private function ended(stdClass $os): bool
     {
-        $ended = property_exists($os, 'EOSL') ? $os->EOSL : false;
-
-        return \is_bool($ended) ? $ended : throw new InvalidArgumentException('Invalid Trivy operating system report.');
+        return property_exists($os, 'EOSL') ? Decoded::bool($os->EOSL) ?? throw new InvalidArgumentException('Invalid Trivy operating system report.') : false;
     }
 
     /**

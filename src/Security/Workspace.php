@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-use FilesystemIterator;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
-use SplFileInfo;
-use UnexpectedValueException;
+use KaririCode\Devkit\Core\DirectoryTree;
 
 /** Private working directory of one command run, for the files of the tools it starts. */
 final readonly class Workspace
@@ -42,18 +38,7 @@ final readonly class Workspace
             return;
         }
 
-        try {
-            $entries = new RecursiveIteratorIterator(
-                new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
-                RecursiveIteratorIterator::CHILD_FIRST,
-            );
-            foreach ($entries as $entry) {
-                /** @var SplFileInfo $entry */
-                $entry->isDir() && ! $entry->isLink() ? @rmdir($entry->getPathname()) : @unlink($entry->getPathname());
-            }
-        } catch (UnexpectedValueException) {
-            // A directory a tool left unreadable stays behind; it holds working files of the tools, no report.
-        }
-        @rmdir($directory);
+        // A directory a tool left unreadable stays behind; it holds working files of the tools, no report.
+        @DirectoryTree::remove($directory);
     }
 }

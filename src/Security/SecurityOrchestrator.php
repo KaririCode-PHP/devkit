@@ -75,10 +75,8 @@ final readonly class SecurityOrchestrator
             if (! array_is_list($arguments)) {
                 throw new InvalidArgumentException('Invalid adapter arguments.');
             }
-            foreach ($arguments as $argument) {
-                if (! \is_string($argument) || str_contains($argument, "\0")) {
-                    throw new InvalidArgumentException('Invalid adapter argument.');
-                }
+            if (! array_all($arguments, self::admissibleArgument(...))) {
+                throw new InvalidArgumentException('Invalid adapter argument.');
             }
             $result = $this->executor->execute($pin, $arguments, $plan->directory, $plan->environment);
             if ($result instanceof ExecutableAdmission) {
@@ -95,5 +93,11 @@ final readonly class SecurityOrchestrator
             // Exception text can contain secrets. Never admit a partial report.
             return new ProviderScanReport($origin, ScanStatus::Error, []);
         }
+    }
+
+    /** An adapter is held to its declared list of strings at run time too: a string without a NUL byte. */
+    private static function admissibleArgument(mixed $argument): bool
+    {
+        return \is_string($argument) && ! str_contains($argument, "\0");
     }
 }

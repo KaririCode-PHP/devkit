@@ -10,6 +10,7 @@ use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 
+use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\SpecificationDeclarations;
@@ -111,9 +112,8 @@ final class SpecificationCheckCommand extends AbstractCommand
     private function composer(string $root): array
     {
         $raw = file_get_contents($root . DIRECTORY_SEPARATOR . 'composer.json');
-        $composer = false === $raw ? null : json_decode($raw, true);
 
-        return \is_array($composer) ? $composer : throw DevkitException::invalidManifest($root);
+        return (false === $raw ? null : Decoded::array(json_decode($raw, true))) ?? throw DevkitException::invalidManifest($root);
     }
 
     /**

@@ -5,9 +5,6 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 use const DIRECTORY_SEPARATOR;
-
-use FilesystemIterator;
-
 use const JSON_PRETTY_PRINT;
 use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
@@ -17,9 +14,6 @@ use KaririCode\Devkit\ValueObject\MigrationReport;
 
 use const PHP_EOL;
 
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
-use SplFileInfo;
 use stdClass;
 
 /**
@@ -245,16 +239,6 @@ final readonly class MigrationService
 
     private function removeRecursive(string $directoryPath): void
     {
-        $items = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($directoryPath, FilesystemIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::CHILD_FIRST,
-        );
-
-        foreach ($items as $item) {
-            /** @var SplFileInfo $item */
-            $item->isDir() && ! $item->isLink() ? rmdir($item->getPathname()) : unlink($item->getPathname());
-        }
-
-        rmdir($directoryPath);
+        DirectoryTree::remove($directoryPath);
     }
 }

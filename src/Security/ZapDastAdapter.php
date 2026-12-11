@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 use InvalidArgumentException;
+use KaririCode\Devkit\Core\Decoded;
 use stdClass;
 
 /**
@@ -178,11 +179,11 @@ final class ZapDastAdapter implements ScanProvider
             throw new InvalidArgumentException('ZAP did not complete its plan.');
         }
         $findings = [];
-        foreach ($this->sites($this->read()) as $site) {
-            foreach ($this->alerts($site) as $alert) {
-                foreach ($this->alert($alert) as $finding) {
-                    $findings[] = $finding;
-                }
+        $sites = $this->sites($this->read());
+        foreach (array_keys($sites) as $site) {
+            $alerts = $this->alerts($sites[$site]);
+            foreach (array_keys($alerts) as $alert) {
+                array_push($findings, ...$this->alert($alerts[$alert]));
             }
         }
         $normalized = FindingSet::normalize($findings);
@@ -283,19 +284,15 @@ final class ZapDastAdapter implements ScanProvider
     /** @return list<SecurityFinding> One finding for each request the alert names */
     private function alert(mixed $alert): array
     {
-        $rule = $this->member($alert, 'alertRef');
+        $rule = Decoded::string($this->member($alert, 'alertRef'));
         $classification = $this->classification($alert);
-        $instances = $this->member($alert, 'instances');
-        if (! \is_string($rule) || 1 !== preg_match('/\A[0-9]{1,9}(?:-[0-9]{1,4})?\z/', $rule) || ! $classification instanceof FindingClassification
-            || ! \is_array($instances) || ! array_is_list($instances) || [] === $instances) {
+        $instances = Decoded::array($this->member($alert, 'instances'));
+        if (null === $rule || 1 !== preg_match('/\A[0-9]{1,9}(?:-[0-9]{1,4})?\z/', $rule) || ! $classification instanceof FindingClassification
+            || null === $instances || ! array_is_list($instances) || [] === $instances) {
             throw new InvalidArgumentException('Invalid ZAP alert.');
         }
-        $findings = [];
-        foreach ($instances as $instance) {
-            $findings[] = $this->finding($this->subject($instance), $rule, $classification);
-        }
 
-        return $findings;
+        return array_map(fn (mixed $instance): SecurityFinding => $this->finding($this->subject($instance), $rule, $classification), $instances);
     }
 
     /** How ZAP classifies the alert; null when it gives a risk, a confidence or a weakness that ZAP does not write. */

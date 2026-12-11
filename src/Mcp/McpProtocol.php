@@ -14,6 +14,7 @@ use const JSON_UNESCAPED_UNICODE;
 
 use JsonException;
 use KaririCode\Devkit\Command\ToolReport;
+use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use stdClass;
 
@@ -68,7 +69,7 @@ final class McpProtocol
     public function reply(string $line): ?string
     {
         try {
-            $message = json_decode($line, true, 64, JSON_THROW_ON_ERROR);
+            $message = Decoded::array(json_decode($line, true, 64, JSON_THROW_ON_ERROR));
         } catch (JsonException) {
             return $this->encode($this->error(null, -32700, 'Parse error.'));
         }
@@ -84,10 +85,13 @@ final class McpProtocol
         return $this->encode($this->error(null, -32600, 'Invalid Request: a message is limited to 1 MiB.'));
     }
 
-    /** @return Response|null */
-    private function handle(mixed $message): ?array
+    /**
+     * @param array<array-key, mixed>|null $message The decoded line, when it is an array
+     * @return Response|null
+     */
+    private function handle(?array $message): ?array
     {
-        if (! \is_array($message) || array_is_list($message)) {
+        if (null === $message || array_is_list($message)) {
             return $this->error(null, -32600, 'Invalid Request: send one JSON-RPC object per line; batches are not supported.');
         }
 
@@ -102,14 +106,14 @@ final class McpProtocol
     private function answer(array $message): array
     {
         $id = \is_int($message['id']) || \is_string($message['id']) ? $message['id'] : null;
-        $method = $message['method'] ?? null;
-        $params = $message['params'] ?? [];
+        $method = Decoded::string($message['method'] ?? null);
+        $params = Decoded::array($message['params'] ?? []);
 
-        if (null === $id || '2.0' !== ($message['jsonrpc'] ?? null) || ! \is_string($method)) {
+        if (null === $id || '2.0' !== ($message['jsonrpc'] ?? null) || null === $method) {
             return $this->error($id, -32600, 'Invalid Request.');
         }
 
-        return \is_array($params)
+        return null !== $params
             ? $this->request($method, $params, $id)
             : $this->error($id, -32602, 'Invalid params: params must be an object.');
     }
@@ -135,7 +139,7 @@ final class McpProtocol
      */
     private function initialize(array $params, int|string $id): array
     {
-        $requested = $params['protocolVersion'] ?? null;
+        $requested = Decoded::string($params['protocolVersion'] ?? null);
         $this->initialized = true;
 
         return $this->result($id, [
@@ -196,10 +200,10 @@ final class McpProtocol
             return $this->error($id, -32602, 'Invalid params: send initialize first, or the _meta of protocol version ' . self::REVISION . '.');
         }
 
-        $name = $params['name'] ?? null;
-        $known = \is_string($name) && $this->catalog->has($name);
+        $name = Decoded::string($params['name'] ?? null);
+        $known = null !== $name && $this->catalog->has($name);
 
-        return 'tools/list' === $method || $known ? null : $this->error($id, -32602, 'Unknown tool: ' . (\is_string($name) ? $name : 'no name'));
+        return 'tools/list' === $method || $known ? null : $this->error($id, -32602, 'Unknown tool: ' . ($name ?? 'no name'));
     }
 
     /**
@@ -210,11 +214,10 @@ final class McpProtocol
      */
     private function refusal(array $params, int|string $id): ?array
     {
-        $meta = \is_array($params['_meta'] ?? null) ? $params['_meta'] : [];
-        $version = $meta[self::META_VERSION] ?? null;
+        $meta = Decoded::array($params['_meta'] ?? null) ?? [];
 
-        if (self::REVISION !== $version) {
-            return $this->error($id, -32022, 'Unsupported protocol version', ['supported' => [self::REVISION], 'requested' => $version]);
+        if (self::REVISION !== ($meta[self::META_VERSION] ?? null)) {
+            return $this->error($id, -32022, 'Unsupported protocol version', ['supported' => [self::REVISION], 'requested' => $meta[self::META_VERSION] ?? null]);
         }
 
         return \is_array($meta[self::META_CAPABILITIES] ?? null)
@@ -239,11 +242,10 @@ final class McpProtocol
      */
     private function call(array $params): array
     {
-        $name = \is_string($params['name'] ?? null) ? $params['name'] : '';
-        $arguments = $params['arguments'] ?? [];
+        $name = Decoded::string($params['name'] ?? null) ?? '';
 
         try {
-            $command = $this->catalog->command($name, \is_array($arguments) ? $arguments : throw new InvalidArgumentException('The arguments of a tool call must be an object.'));
+            $command = $this->catalog->command($name, Decoded::array($params['arguments'] ?? []) ?? throw new InvalidArgumentException('The arguments of a tool call must be an object.'));
         } catch (InvalidArgumentException $exception) {
             return ['content' => [['type' => 'text', 'text' => $exception->getMessage()]], 'isError' => true];
         }
@@ -256,8 +258,8 @@ final class McpProtocol
     /** @return array<string, mixed> */
     private function structured(string $name, ToolResult $result): array
     {
-        $report = $this->catalog->printsJson($name) ? json_decode($result->stdout, true) : null;
-        $keep = \is_array($report) && \strlen($result->stdout) <= self::REPORT_LIMIT;
+        $report = $this->catalog->printsJson($name) ? Decoded::array(json_decode($result->stdout, true)) : null;
+        $keep = null !== $report && \strlen($result->stdout) <= self::REPORT_LIMIT;
         [$output, $truncated] = $this->bounded(trim(ToolReport::plain($keep ? $result->stderr : $result->stdout . "\n" . $result->stderr)));
         $structured = ['exit_code' => $result->exitCode, 'passed' => $result->success, 'output' => $output, 'truncated' => $truncated];
 
@@ -267,7 +269,7 @@ final class McpProtocol
     /** @param array<array-key, mixed> $params */
     private function isStateless(array $params): bool
     {
-        return \is_array($params['_meta'] ?? null) && \array_key_exists(self::META_VERSION, $params['_meta']);
+        return \array_key_exists(self::META_VERSION, Decoded::array($params['_meta'] ?? null) ?? []);
     }
 
     /** @return array{name: string, title: string, version: string} */

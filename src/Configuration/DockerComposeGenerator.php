@@ -133,17 +133,19 @@ final readonly class DockerComposeGenerator implements ConfigGenerator
      */
     private function merge(array $service, array $overrides): array
     {
-        foreach ($overrides as $key => $value) {
-            $current = $service[$key] ?? null;
+        $keys = array_keys($overrides);
 
-            $service[$key] = match (true) {
-                \is_array($current) && \is_array($value) && array_is_list($current) && array_is_list($value)
-                    => array_values(array_unique([...$current, ...$value], \SORT_REGULAR)),
-                \is_array($current) && \is_array($value) => array_replace($current, $value),
-                default => $value,
-            };
-        }
+        return array_replace($service, array_combine($keys, array_map(static fn (string $key): mixed => self::merged($service[$key] ?? null, $overrides[$key]), $keys)));
+    }
 
-        return $service;
+    /** A list appended to a list, a map merged into a map, anything else replaced. */
+    private static function merged(mixed $current, mixed $value): mixed
+    {
+        return match (true) {
+            \is_array($current) && \is_array($value) && array_is_list($current) && array_is_list($value)
+                => array_values(array_unique([...$current, ...$value], \SORT_REGULAR)),
+            \is_array($current) && \is_array($value) => array_replace($current, $value),
+            default => $value,
+        };
     }
 }

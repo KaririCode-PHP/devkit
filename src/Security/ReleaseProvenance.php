@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Security;
 
 use InvalidArgumentException;
 use JsonException;
+use KaririCode\Devkit\Core\Decoded;
 
 /**
  * Verification of a GitHub artifact attestation (SLSA build provenance in a Sigstore bundle) with a pinned
@@ -162,30 +163,26 @@ final readonly class ReleaseProvenance
     private function attestations(string $output): array
     {
         try {
-            $entries = json_decode($output, true, 64, JSON_THROW_ON_ERROR);
+            $entries = Decoded::array(json_decode($output, true, 64, JSON_THROW_ON_ERROR));
         } catch (JsonException) {
             throw new InvalidArgumentException('Invalid verification output.');
         }
-        if (! \is_array($entries) || ! array_is_list($entries) || [] === $entries || \count($entries) > 64) {
+        if (null === $entries || ! array_is_list($entries) || [] === $entries || \count($entries) > 64) {
             throw new InvalidArgumentException('Invalid verification output.');
         }
-        $attestations = [];
-        foreach ($entries as $entry) {
-            $attestations[] = $this->attestation($entry);
-        }
 
-        return $attestations;
+        return array_map($this->attestation(...), $entries);
     }
 
     /** @return array{certificate: array<string, string>, predicate: string, subjects: list<string>} */
     private function attestation(mixed $entry): array
     {
-        $result = $this->member($entry, 'verificationResult');
-        $certificate = $this->member($this->member($result, 'signature'), 'certificate');
-        $statement = $this->member($result, 'statement');
-        $predicate = $this->member($statement, 'predicateType');
-        $subjects = $this->member($statement, 'subject');
-        if (! \is_array($certificate) || ! \is_string($predicate) || ! \is_array($subjects) || \count($subjects) > 4096) {
+        $result = Decoded::array($this->member($entry, 'verificationResult'));
+        $certificate = Decoded::array($this->member($this->member($result, 'signature'), 'certificate'));
+        $statement = Decoded::array($this->member($result, 'statement'));
+        $predicate = Decoded::string($this->member($statement, 'predicateType'));
+        $subjects = Decoded::array($this->member($statement, 'subject'));
+        if (null === $certificate || null === $predicate || null === $subjects || \count($subjects) > 4096) {
             throw new InvalidArgumentException('Invalid verified attestation.');
         }
 
@@ -198,14 +195,9 @@ final readonly class ReleaseProvenance
      */
     private function fields(array $certificate): array
     {
-        $fields = [];
-        foreach ($certificate as $name => $value) {
-            if (\is_string($name) && \is_string($value)) {
-                $fields[$name] = $value;
-            }
-        }
+        $named = array_filter($certificate, static fn (int|string $name): bool => \is_string($name), ARRAY_FILTER_USE_KEY);
 
-        return $fields;
+        return Decoded::stringMap(array_filter($named, static fn (mixed $value): bool => \is_string($value))) ?? [];
     }
 
     /**
@@ -214,15 +206,7 @@ final readonly class ReleaseProvenance
      */
     private function digests(array $subjects): array
     {
-        $digests = [];
-        foreach ($subjects as $subject) {
-            $digest = $this->member($this->member($subject, 'digest'), 'sha256');
-            if (\is_string($digest)) {
-                $digests[] = $digest;
-            }
-        }
-
-        return $digests;
+        return Decoded::strings(array_map(fn (mixed $subject): mixed => $this->member($this->member($subject, 'digest'), 'sha256'), $subjects));
     }
 
     /** The member of an object of the output; null when it is missing, or the value is no object. */

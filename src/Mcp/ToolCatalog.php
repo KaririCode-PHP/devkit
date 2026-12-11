@@ -108,14 +108,14 @@ final class ToolCatalog
         $definition = self::TOOLS[$name] ?? throw new InvalidArgumentException("Unknown tool: {$name}");
         $command = $definition[2];
 
-        foreach ($arguments as $key => $value) {
-            $key = (string) $key;
+        foreach (array_keys($arguments) as $argument) {
+            $key = (string) $argument;
 
             if (! \in_array($key, $definition[3], true)) {
                 throw new InvalidArgumentException(\sprintf('The tool %s accepts no argument "%s".', $name, $key));
             }
 
-            $command[] = self::ARGUMENTS[$key][1] . $this->value($key, $value);
+            $command[] = self::ARGUMENTS[$key][1] . $this->value($key, $arguments[$argument]);
         }
 
         return $command;

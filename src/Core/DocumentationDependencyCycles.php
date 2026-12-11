@@ -45,7 +45,14 @@ final class DocumentationDependencyCycles
             sort($component, SORT_STRING);
             $cycles[] = array_map(static fn (string $member): string => $labels[strtolower($member)], $component);
         }
-        usort($cycles, static fn (array $left, array $right): int => strcmp($left[0], $right[0]));
+        usort(
+            $cycles,
+            /**
+             * @param list<string> $left
+             * @param list<string> $right
+             */
+            static fn (array $left, array $right): int => strcmp($left[0], $right[0]),
+        );
 
         return $cycles;
     }

@@ -190,6 +190,31 @@ final class ProjectDetectorTest extends TestCase
     }
 
     #[Test]
+    public function detectRefusesADirectoryListThatHoldsAnythingButStrings(): void
+    {
+        $this->writeComposer(['name' => 'test/pkg']);
+        file_put_contents($this->tmpDir . '/devkit.php', "<?php return ['exclude_dirs' => ['src/Contract', 7]];");
+
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionMessage('Invalid devkit.php key "exclude_dirs": Expected a list of strings, got array.');
+
+        $this->detector->detect($this->tmpDir);
+    }
+
+    #[Test]
+    public function detectKeepsTheDirectoriesOfEachNamespaceAndLeavesOutAnEntryOfAnotherForm(): void
+    {
+        mkdir($this->tmpDir . '/lib');
+        mkdir($this->tmpDir . '/src');
+        $this->writeComposer(['name' => 'test/pkg', 'autoload' => ['psr-4' => ['Acme\\' => ['lib/', 'src/'], 'Other\\' => 7]]]);
+
+        $ctx = $this->detector->detect($this->tmpDir);
+
+        $this->assertSame([$this->tmpDir . '/lib', $this->tmpDir . '/src'], $ctx->sourceDirs);
+        $this->assertSame('Acme', $ctx->namespace);
+    }
+
+    #[Test]
     public function detectFlagsKaririCodePackagesAsComponents(): void
     {
         $this->writeComposer(['name' => 'kariricode/validator']);

@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Security;
 
 use InvalidArgumentException;
 use JsonException;
+use KaririCode\Devkit\Core\Decoded;
 
 /**
  * The packages a CycloneDX SBOM written by `kcode sbom` lists, with the scopes and licenses it states.
@@ -81,24 +82,27 @@ final readonly class DependencyInventory
      * The project the SBOM describes, the properties of the SBOM and the components it lists, once all are
      * present and the components are within the limit.
      * @param array<array-key, mixed> $document
-     * @return array{array<array-key, mixed>, mixed, list<mixed>}
+     * @return array{array<array-key, mixed>, array<string, list<string>>, list<mixed>}
      */
     private static function sections(array $document): array
     {
-        $metadata = $document['metadata'] ?? null;
-        $components = $document['components'] ?? null;
-        if (! \is_array($metadata) || ! \is_array($metadata['component'] ?? null) || ! \is_array($components) || ! array_is_list($components)
-            || \count($components) > self::MAX_PACKAGES) {
+        $metadata = Decoded::array($document['metadata'] ?? null);
+        $root = Decoded::array($metadata['component'] ?? null);
+        $components = Decoded::array($document['components'] ?? null);
+        if (null === $root || null === $components || ! array_is_list($components) || \count($components) > self::MAX_PACKAGES) {
             throw new InvalidArgumentException('Not a CycloneDX 1.5 SBOM of kcode sbom.');
         }
 
-        return [$metadata['component'], $metadata['properties'] ?? null, $components];
+        return [$root, self::properties($metadata['properties'] ?? null), $components];
     }
 
-    /** One of TOOLCHAIN, which the properties of the SBOM must state once. */
-    private static function toolchain(mixed $properties): string
+    /**
+     * One of TOOLCHAIN, which the properties of the SBOM must state once.
+     * @param array<string, list<string>> $properties
+     */
+    private static function toolchain(array $properties): string
     {
-        $toolchain = self::properties($properties)['toolchain'] ?? [];
+        $toolchain = $properties['toolchain'] ?? [];
         if (1 !== \count($toolchain) || ! \in_array($toolchain[0], self::TOOLCHAIN, true)) {
             throw new InvalidArgumentException('The SBOM does not state whether the toolchain was inventoried.');
         }
@@ -114,10 +118,8 @@ final readonly class DependencyInventory
     {
         $packages = [];
         $seen = [];
-        foreach ($components as $component) {
-            if (! \is_array($component)) {
-                throw new InvalidArgumentException('Invalid SBOM component.');
-            }
+        foreach (array_keys($components) as $position) {
+            $component = Decoded::array($components[$position]) ?? throw new InvalidArgumentException('Invalid SBOM component.');
             $properties = self::properties($component['properties'] ?? null);
             $scopes = $properties['scope'] ?? [];
             $package = self::identity($component);
@@ -200,8 +202,8 @@ final readonly class DependencyInventory
             throw new InvalidArgumentException('Invalid SBOM properties.');
         }
         $values = [];
-        foreach ($properties as $property) {
-            [$name, $value] = self::property($property);
+        foreach (array_keys($properties) as $position) {
+            [$name, $value] = self::property($properties[$position]);
             if (str_starts_with($name, 'kariricode:devkit:')) {
                 if (1 !== preg_match(self::TEXT, $value)) {
                     throw new InvalidArgumentException('Invalid SBOM property value.');
@@ -216,9 +218,10 @@ final readonly class DependencyInventory
     /** @return array{string, string} The name and the value of a property */
     private static function property(mixed $property): array
     {
-        $name = \is_array($property) ? $property['name'] ?? null : null;
-        $value = \is_array($property) ? $property['value'] ?? null : null;
-        if (! \is_string($name) || ! \is_string($value)) {
+        $fields = Decoded::array($property);
+        $name = Decoded::string($fields['name'] ?? null);
+        $value = Decoded::string($fields['value'] ?? null);
+        if (null === $name || null === $value) {
             throw new InvalidArgumentException('Invalid SBOM property.');
         }
 
@@ -236,26 +239,37 @@ final readonly class DependencyInventory
         }
         $licenses = [];
         $unidentified = [];
-        foreach ($entries as $entry) {
-            [$id, $name] = self::license($entry);
-            if (\is_string($id) && null === $name && 1 === preg_match('/\A[A-Za-z0-9.+-]{1,64}\z/', $id)) {
-                $licenses[] = $id;
-            } elseif (\is_string($name) && null === $id) {
-                $unidentified[] = self::printable($name, '(license text not shown)');
+        foreach (array_keys($entries) as $position) {
+            [$identified, $text] = self::license($entries[$position]);
+            if ($identified) {
+                $licenses[] = $text;
             } else {
-                throw new InvalidArgumentException('Invalid SBOM license.');
+                $unidentified[] = $text;
             }
         }
 
         return ['licenses' => $licenses, 'unidentified' => $unidentified];
     }
 
-    /** @return array{mixed, mixed} The identifier and the name of the license of an entry; null for one it does not give */
+    /** @return array{bool, string} Whether the entry identifies its license, and the identifier or the printable name */
     private static function license(mixed $entry): array
     {
-        $license = \is_array($entry) ? $entry['license'] ?? null : null;
+        $license = Decoded::array(Decoded::array($entry)['license'] ?? null) ?? [];
 
-        return \is_array($license) ? [$license['id'] ?? null, $license['name'] ?? null] : [null, null];
+        return self::licenseOf($license['id'] ?? null, $license['name'] ?? null);
+    }
+
+    /**
+     * A license is given by an identifier or by a name, never both; null stands for one it does not give.
+     * @return array{bool, string}
+     */
+    private static function licenseOf(mixed $id, mixed $name): array
+    {
+        return match (true) {
+            \is_string($id) && null === $name && 1 === preg_match('/\A[A-Za-z0-9.+-]{1,64}\z/', $id) => [true, $id],
+            \is_string($name) && null === $id => [false, self::printable($name, '(license text not shown)')],
+            default => throw new InvalidArgumentException('Invalid SBOM license.'),
+        };
     }
 
     /** Text of the SBOM when it is short printable text, which can be shown as it is; the placeholder otherwise. */

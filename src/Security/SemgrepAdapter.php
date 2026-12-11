@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 use InvalidArgumentException;
+use KaririCode\Devkit\Core\Decoded;
 use stdClass;
 
 /**
@@ -101,12 +102,8 @@ final readonly class SemgrepAdapter implements ScanProvider
         if ([] === $scope || [] !== array_diff_key($scope, $scanned) || (0 === $result->exitCode) !== ([] === $results)) {
             throw new InvalidArgumentException('Semgrep did not scan every file in scope, or its exit status contradicts its report.');
         }
-        $findings = [];
-        foreach ($results as $match) {
-            $findings[] = $this->finding($match, $scope);
-        }
 
-        return FindingSet::normalize($findings);
+        return FindingSet::normalize(array_map(fn (mixed $match): SecurityFinding => $this->finding($match, $scope), $results));
     }
 
     /**
@@ -116,14 +113,14 @@ final readonly class SemgrepAdapter implements ScanProvider
      */
     private function report(string $stdout): array
     {
-        $report = json_decode($stdout, false, 64, JSON_THROW_ON_ERROR);
-        if (! $report instanceof stdClass || ! $this->complete($report)
-            || ! \is_array($report->results ?? null) || ! array_is_list($report->results)
-            || ! ($report->paths ?? null) instanceof stdClass || ! \is_array($report->paths->scanned ?? null)) {
+        $report = Decoded::object(json_decode($stdout, false, 64, JSON_THROW_ON_ERROR));
+        $results = Decoded::array($report->results ?? null);
+        $scanned = Decoded::array(Decoded::object($report->paths ?? null)->scanned ?? null);
+        if (null === $report || ! $this->complete($report) || null === $results || ! array_is_list($results) || null === $scanned) {
             throw new InvalidArgumentException('Semgrep report is partial, failed or from another version.');
         }
 
-        return [$report->results, $this->scanned($report->paths->scanned)];
+        return [$results, $this->scanned($scanned)];
     }
 
     /**
@@ -142,43 +139,36 @@ final readonly class SemgrepAdapter implements ScanProvider
      */
     private function scanned(array $paths): array
     {
-        $scanned = [];
-        foreach ($paths as $path) {
-            if (! \is_string($path)) {
-                throw new InvalidArgumentException('Invalid Semgrep scanned path.');
-            }
-            $scanned[$path] = true;
+        $scanned = Decoded::strings($paths);
+        if (\count($scanned) !== \count($paths)) {
+            throw new InvalidArgumentException('Invalid Semgrep scanned path.');
         }
 
-        return $scanned;
+        return array_fill_keys($scanned, true);
     }
 
     /** @param array<string, int> $scope */
     private function finding(mixed $match, array $scope): SecurityFinding
     {
-        if (! $match instanceof stdClass || ! $this->identified($match, $scope)
-            || ! ($match->start ?? null) instanceof stdClass || ! ($match->end ?? null) instanceof stdClass || ! ($match->extra ?? null) instanceof stdClass) {
+        $object = Decoded::object($match);
+        $rule = Decoded::string($object->check_id ?? null);
+        $path = Decoded::string($object->path ?? null);
+        $start = Decoded::object($object->start ?? null);
+        $end = Decoded::object($object->end ?? null);
+        $extra = Decoded::object($object->extra ?? null);
+        // A match names its rule and a file of the scope.
+        if (null === $rule || null === $path || ! isset($scope[$path]) || null === $start || null === $end || null === $extra) {
             throw new InvalidArgumentException('Unsupported Semgrep finding.');
         }
-        $position = $this->position($match->start, $match->end);
+        $position = $this->position($start, $end);
 
         return SecurityFinding::fromArray([
             'schema_version' => '1.0', 'provider' => $this->id(), 'provider_version' => $this->version,
             'provider_sha256' => $this->sha256, 'category' => $this->scope instanceof ConfigurationScope ? 'configuration' : 'sast', 'subject_kind' => 'source',
-            'subject' => $match->path, 'line' => $position[0], 'rule' => $match->check_id,
+            'subject' => $path, 'line' => $position[0], 'rule' => $rule,
             'occurrence' => \sprintf('%d:%d-%d:%d', ...$position),
-            ...$this->classification($match->extra),
+            ...$this->classification($extra),
         ]);
-    }
-
-    /**
-     * Whether a match names its rule and a file of the scope.
-     *
-     * @param array<string, int> $scope
-     */
-    private function identified(stdClass $match, array $scope): bool
-    {
-        return \is_string($match->check_id ?? null) && \is_string($match->path ?? null) && isset($scope[$match->path]);
     }
 
     /** @return non-empty-list<int> Start line, start column, end line and end column of a match */
@@ -202,13 +192,13 @@ final readonly class SemgrepAdapter implements ScanProvider
      */
     private function classification(stdClass $extra): array
     {
-        $metadata = $extra->metadata ?? null;
-        $severity = $extra->severity ?? null;
+        $metadata = Decoded::object($extra->metadata ?? null);
+        $severity = Decoded::string($extra->severity ?? null);
 
         return [
-            'severity' => \is_string($severity) ? (self::SEVERITIES[$severity] ?? 'unknown') : 'unknown',
-            'confidence' => $this->confidence($metadata instanceof stdClass ? ($metadata->confidence ?? null) : null),
-            'cve' => null, 'cwe' => $this->cwe($metadata instanceof stdClass ? ($metadata->cwe ?? null) : null),
+            'severity' => null === $severity ? 'unknown' : self::SEVERITIES[$severity] ?? 'unknown',
+            'confidence' => $this->confidence($metadata->confidence ?? null),
+            'cve' => null, 'cwe' => $this->cwe($metadata->cwe ?? null),
             'cvss_tenths' => null, 'cvss_vector' => null,
         ];
     }
@@ -222,8 +212,8 @@ final readonly class SemgrepAdapter implements ScanProvider
     /** Rules name a CWE as "CWE-89: title", alone or first in a list; anything else stays unclassified. */
     private function cwe(mixed $declared): ?string
     {
-        $first = \is_array($declared) ? ($declared[0] ?? null) : $declared;
+        $first = Decoded::string(\is_array($declared) ? ($declared[0] ?? null) : $declared);
 
-        return \is_string($first) && 1 === preg_match('/\ACWE-[1-9][0-9]{0,8}(?![0-9])/', $first, $match) ? $match[0] : null;
+        return null !== $first && 1 === preg_match('/\ACWE-[1-9][0-9]{0,8}(?![0-9])/', $first, $match) ? $match[0] : null;
     }
 }

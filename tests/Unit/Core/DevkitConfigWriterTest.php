@@ -61,7 +61,7 @@ final class DevkitConfigWriterTest extends TestCase
 
         $config = new DevkitConfig($this->root);
 
-        $this->assertSame(8, $config->get('phpstan_level', 9));
+        $this->assertSame(8, $config->int('phpstan_level', 9));
         $this->assertSame(['mockery/mockery' => '^1.6'], $config->toolVersions());
         $this->assertStringContainsString("// 'tools' => [],", (string) file_get_contents($this->root . '/devkit.php'));
     }
@@ -113,7 +113,7 @@ final class DevkitConfigWriterTest extends TestCase
     {
         $this->assertTrue($this->writer->enableRootConfigs($this->root));
 
-        $this->assertTrue(new DevkitConfig($this->root)->get('root_configs', false));
+        $this->assertTrue(new DevkitConfig($this->root)->bool('root_configs', false));
     }
 
     #[Test]
@@ -125,7 +125,7 @@ final class DevkitConfigWriterTest extends TestCase
 
         $config = new DevkitConfig($this->root);
 
-        $this->assertTrue($config->get('root_configs', false));
+        $this->assertTrue($config->bool('root_configs', false));
         $this->assertSame(['mockery/mockery' => '^1.6'], $config->toolVersions());
     }
 

@@ -33,7 +33,7 @@ final readonly class ProjectLocator
      */
     public function locate(string $startDirectory): string
     {
-        $directory = $this->outsideDevkitDirectory(realpath($startDirectory) ?: $startDirectory);
+        $directory = $this->outsideDevkitDirectory(self::real($startDirectory));
 
         while (true) {
             if (is_file($directory . DIRECTORY_SEPARATOR . self::MANIFEST)) {
@@ -63,5 +63,13 @@ final readonly class ProjectLocator
         $owner = implode(DIRECTORY_SEPARATOR, \array_slice($segments, 0, $position));
 
         return '' === $owner ? DIRECTORY_SEPARATOR : $owner;
+    }
+
+    /** The canonical path of a directory, or the path as given when it cannot be resolved. */
+    private static function real(string $directory): string
+    {
+        $real = realpath($directory);
+
+        return false === $real ? $directory : $real;
     }
 }

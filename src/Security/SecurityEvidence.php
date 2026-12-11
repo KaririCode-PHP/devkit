@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Security;
 
 use InvalidArgumentException;
 use JsonException;
+use KaririCode\Devkit\Core\Decoded;
 
 /** Canonical evidence for one caller-authenticated scan scope. Not a signature. */
 final readonly class SecurityEvidence
@@ -111,11 +112,14 @@ final readonly class SecurityEvidence
     {
         $reports = [];
         $total = 0;
-        foreach (self::records($bytes) as $record) {
-            if (! \is_array($record) || ! \is_array($record['findings'] ?? null) || ! array_is_list($record['findings'])) {
+        $records = self::records($bytes);
+        foreach (array_keys($records) as $position) {
+            $record = Decoded::array($records[$position]);
+            $findings = Decoded::array($record['findings'] ?? null);
+            if (null === $record || null === $findings || ! array_is_list($findings)) {
                 throw new InvalidArgumentException('Invalid evidence report.');
             }
-            $total += \count($record['findings']);
+            $total += \count($findings);
             if ($total > self::MAX_FINDINGS) {
                 throw new InvalidArgumentException('Evidence finding budget exceeded.');
             }
@@ -136,16 +140,16 @@ final readonly class SecurityEvidence
         }
 
         try {
-            $document = json_decode($bytes, true, 16, JSON_THROW_ON_ERROR);
+            $document = Decoded::array(json_decode($bytes, true, 16, JSON_THROW_ON_ERROR));
         } catch (JsonException) {
             throw new InvalidArgumentException('Invalid evidence JSON.');
         }
-        if (! \is_array($document) || ! \is_array($document['reports'] ?? null)
-            || ! array_is_list($document['reports']) || \count($document['reports']) > 64) {
+        $reports = Decoded::array($document['reports'] ?? null);
+        if (null === $reports || ! array_is_list($reports) || \count($reports) > 64) {
             throw new InvalidArgumentException('Invalid evidence reports.');
         }
 
-        return $document['reports'];
+        return $reports;
     }
 
     /**
@@ -155,14 +159,14 @@ final readonly class SecurityEvidence
      */
     public static function declaredContext(string $bytes): array
     {
-        $context = self::member(self::document($bytes), 'context');
-        $revision = self::member($context, 'revision');
-        $source = self::member($context, 'source_sha256');
-        $dirty = self::member($context, 'dirty');
-        $run = self::member($context, 'run_id');
-        if (! \is_string($revision) || 1 !== preg_match('/\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/', $revision)
-            || ! \is_string($source) || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $source)
-            || ! \is_bool($dirty) || ! \is_string($run) || 1 !== preg_match('/\A[0-9a-f]{32}\z/', $run)) {
+        $context = Decoded::array(self::member(self::document($bytes), 'context')) ?? [];
+        $revision = Decoded::string($context['revision'] ?? null);
+        $source = Decoded::string($context['source_sha256'] ?? null);
+        $dirty = Decoded::bool($context['dirty'] ?? null);
+        $run = Decoded::string($context['run_id'] ?? null);
+        if (null === $revision || 1 !== preg_match('/\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/', $revision)
+            || null === $source || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $source)
+            || null === $dirty || null === $run || 1 !== preg_match('/\A[0-9a-f]{32}\z/', $run)) {
             throw new InvalidArgumentException('Invalid evidence context.');
         }
 
@@ -188,21 +192,21 @@ final readonly class SecurityEvidence
     /** @param array<array-key, mixed> $record */
     private static function restoreReport(array $record): ProviderScanReport
     {
-        foreach (['provider', 'version', 'sha256', 'scope', 'status'] as $key) {
-            if (! \is_string($record[$key] ?? null)) {
-                throw new InvalidArgumentException('Invalid evidence report identity.');
-            }
+        $provider = Decoded::string($record['provider'] ?? null);
+        $version = Decoded::string($record['version'] ?? null);
+        $sha256 = Decoded::string($record['sha256'] ?? null);
+        $scope = Decoded::string($record['scope'] ?? null);
+        $declared = Decoded::string($record['status'] ?? null);
+        if (null === $provider || null === $version || null === $sha256 || null === $scope || null === $declared) {
+            throw new InvalidArgumentException('Invalid evidence report identity.');
         }
-        $status = ScanStatus::tryFrom($record['status']);
-        if (null === $status || ! \is_array($record['findings'] ?? null) || ! array_is_list($record['findings'])) {
+        $status = ScanStatus::tryFrom($declared);
+        $findings = Decoded::array($record['findings'] ?? null);
+        if (null === $status || null === $findings || ! array_is_list($findings)) {
             throw new InvalidArgumentException('Invalid evidence report status or findings.');
         }
-        $findings = [];
-        foreach ($record['findings'] as $finding) {
-            $findings[] = self::restoreFinding($finding);
-        }
 
-        return new ProviderScanReport(new ReportOrigin($record['provider'], $record['version'], $record['sha256'], $record['scope']), $status, $findings);
+        return new ProviderScanReport(new ReportOrigin($provider, $version, $sha256, $scope), $status, array_map(self::restoreFinding(...), $findings));
     }
 
     private static function restoreFinding(mixed $finding): SecurityFinding
@@ -210,15 +214,8 @@ final readonly class SecurityEvidence
         if (! \is_array($finding)) {
             throw new InvalidArgumentException('Invalid evidence finding.');
         }
-        $fields = [];
-        foreach ($finding as $key => $value) {
-            if (! \is_string($key)) {
-                throw new InvalidArgumentException('Invalid evidence finding key.');
-            }
-            $fields[$key] = $value;
-        }
 
-        return SecurityFinding::fromArray($fields);
+        return SecurityFinding::fromArray(Decoded::map($finding) ?? throw new InvalidArgumentException('Invalid evidence finding key.'));
     }
 
     private static function encode(mixed $value): string

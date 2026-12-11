@@ -114,8 +114,7 @@ final readonly class DocumentationTraceability
         $links = [];
         $issues = [];
         $seen = [];
-        foreach ($this->records($root, $sha256) as $index => $record) {
-            $link = $this->link($record, $files, $symbols);
+        foreach (array_map(fn (mixed $record): array|string => $this->link($record, $files, $symbols), $this->records($root, $sha256)) as $index => $link) {
             if (\is_string($link)) {
                 $issues[] = 'Link ' . ($index + 1) . ': ' . $link;
 

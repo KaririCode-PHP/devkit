@@ -32,14 +32,14 @@ final class ProjectDetector
         // Load overrides from project root devkit.php (not from .kcode/)
         $config = new DevkitConfig($workingDirectory);
 
-        $sourceDirs = $config->get('source_dirs', null)
+        $sourceDirs = $config->stringList('source_dirs', null)
             ?? $this->detectPsr4Dirs($workingDirectory, $this->psr4($composer, 'autoload'), ['src']);
 
-        $testDirs = $config->get('test_dirs', null)
+        $testDirs = $config->stringList('test_dirs', null)
             ?? $this->detectPsr4Dirs($workingDirectory, $this->psr4($composer, 'autoload-dev'), ['tests']);
 
         $projectName = $this->projectName($composer, $workingDirectory);
-        $phpVersion = $config->get('php_version', $this->detectPhpVersion($composer));
+        $phpVersion = $config->string('php_version', $this->detectPhpVersion($composer));
 
         // Legacy prefix detection is only a compatibility bridge.
         $legacyComponent = str_starts_with(strtolower($projectName), self::LEGACY_VENDOR);
@@ -49,25 +49,25 @@ final class ProjectDetector
 
         return new ProjectContext(
             projectRoot: $workingDirectory,
-            projectName: $config->get('project_name', $projectName),
-            namespace: $config->get('namespace', $this->detectNamespace($composer)),
+            projectName: $config->string('project_name', $projectName),
+            namespace: $config->string('namespace', $this->detectNamespace($composer)),
             phpVersion: $phpVersion,
-            phpstanLevel: $config->get('phpstan_level', 9),
-            psalmLevel: $config->get('psalm_level', 3),
+            phpstanLevel: $config->int('phpstan_level', 9),
+            psalmLevel: $config->int('psalm_level', 3),
             sourceDirs: $sourceDirs,
             testDirs: $testDirs,
-            excludeDirs: $config->get('exclude_dirs', $legacyProfile ? ['src/Contract'] : []),
-            testSuites: $config->get('test_suites', $this->detectTestSuites($workingDirectory, $testDirs)),
-            coverageExclude: $config->get('coverage_exclude', []),
-            csFixerRules: array_merge($legacyProfile ? self::DEFAULT_CS_RULES : ['@PSR12' => true], $config->get('cs_fixer_rules', [])),
-            rectorSets: $config->get('rector_sets', $legacyProfile ? self::DEFAULT_RECTOR_SETS : ['SetList::CODE_QUALITY']),
+            excludeDirs: $config->stringList('exclude_dirs', $legacyProfile ? ['src/Contract'] : []) ?? [],
+            testSuites: $config->stringMap('test_suites', $this->detectTestSuites($workingDirectory, $testDirs)),
+            coverageExclude: $config->stringList('coverage_exclude', []) ?? [],
+            csFixerRules: array_merge($legacyProfile ? self::DEFAULT_CS_RULES : ['@PSR12' => true], $config->map('cs_fixer_rules', [])),
+            rectorSets: $config->stringList('rector_sets', $legacyProfile ? self::DEFAULT_RECTOR_SETS : ['SetList::CODE_QUALITY']) ?? [],
             toolVersions: $config->toolVersions(),
             kaririCodeComponent: $config->exists || $legacyComponent,
-            docker: DockerSettings::fromArray($config->get('docker', []), $phpVersion),
-            rootConfigs: $config->get('root_configs', false),
+            docker: DockerSettings::fromArray($config->array('docker', []), $phpVersion),
+            rootConfigs: $config->bool('root_configs', false),
             autoProvision: $autoProvision,
             qualityProfile: $profile,
-            assurance: $config->get('assurance', []),
+            assurance: $config->array('assurance', []),
         );
     }
 
@@ -93,16 +93,10 @@ final class ProjectDetector
         }
 
         try {
-            $composer = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+            return Decoded::map(json_decode($raw, true, 512, JSON_THROW_ON_ERROR)) ?? throw DevkitException::invalidManifest($workingDirectory);
         } catch (JsonException) {
             throw DevkitException::invalidManifest($workingDirectory);
         }
-        if (! \is_array($composer)) {
-            throw DevkitException::invalidManifest($workingDirectory);
-        }
-        /** @var array<string, mixed> $composer */
-
-        return $composer;
     }
 
     /**
@@ -110,16 +104,16 @@ final class ProjectDetector
      *
      * @param array<string, mixed> $composer
      *
-     * @return array<string, string|list<string>>
+     * @return array<string, list<string>> The directories of each namespace prefix; an entry of another form is left out
      */
     private function psr4(array $composer, string $section): array
     {
-        $autoload = \is_array($composer[$section] ?? null) ? $composer[$section] : [];
+        $psr4 = Decoded::map(Decoded::array($composer[$section] ?? null)['psr-4'] ?? null) ?? [];
 
-        /** @var array<string, string|list<string>> $psr4 */
-        $psr4 = \is_array($autoload['psr-4'] ?? null) ? $autoload['psr-4'] : [];
-
-        return $psr4;
+        return array_filter(array_map(
+            static fn (mixed $paths): array => \is_string($paths) ? [$paths] : Decoded::stringList($paths) ?? [],
+            $psr4,
+        ));
     }
 
     /** @param array<string, mixed> $composer */
@@ -132,7 +126,7 @@ final class ProjectDetector
 
     private function qualityProfile(DevkitConfig $config, bool $legacyComponent): string
     {
-        $profile = $config->get('quality_profile', $legacyComponent ? 'kariricode' : 'generic');
+        $profile = $config->string('quality_profile', $legacyComponent ? 'kariricode' : 'generic');
 
         if (! \in_array($profile, ['generic', 'kariricode'], true)) {
             throw ConfigurationException::invalidOverride('quality_profile', 'Expected generic or kariricode.');
@@ -147,7 +141,7 @@ final class ProjectDetector
      */
     private function autoProvision(DevkitConfig $config, string $workingDirectory, bool $legacyComponent): bool
     {
-        return $config->get(
+        return $config->bool(
             'auto_provision',
             $config->exists
                 || is_file($workingDirectory . DIRECTORY_SEPARATOR . ToolchainState::LOCK_FILE)
@@ -160,7 +154,7 @@ final class ProjectDetector
     private function detectNamespace(array $composer): string
     {
         foreach ($this->psr4($composer, 'autoload') as $ns => $path) {
-            return rtrim((string) $ns, '\\');
+            return rtrim($ns, '\\');
         }
 
         return 'App';
@@ -169,14 +163,13 @@ final class ProjectDetector
     /** @param array<string, mixed> $composer */
     private function detectPhpVersion(array $composer): string
     {
-        $require = \is_array($composer['require'] ?? null) ? $composer['require'] : [];
-        $constraint = \is_string($require['php'] ?? null) ? $require['php'] : '^8.4';
+        $constraint = Decoded::string(Decoded::array($composer['require'] ?? null)['php'] ?? null) ?? '^8.4';
 
         return preg_match('/(\d+\.\d+)/', $constraint, $m) ? $m[1] : '8.4';
     }
 
     /**
-     * @param array<string, string|list<string>> $psr4Map
+     * @param array<string, list<string>> $psr4Map
      * @param list<string> $fallbackDirs Context-aware fallback directories.
      * @return list<string> Absolute paths
      */
@@ -185,8 +178,8 @@ final class ProjectDetector
         $dirs = [];
 
         foreach ($psr4Map as $paths) {
-            foreach ((array) $paths as $path) {
-                $absolute = $root . DIRECTORY_SEPARATOR . rtrim((string) $path, '/');
+            foreach ($paths as $path) {
+                $absolute = $root . DIRECTORY_SEPARATOR . rtrim($path, '/');
                 if (is_dir($absolute)) {
                     $dirs[] = $absolute;
                 }

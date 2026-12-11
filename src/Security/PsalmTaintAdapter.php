@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 use InvalidArgumentException;
+use KaririCode\Devkit\Core\Decoded;
 use ParseError;
 use stdClass;
 
@@ -91,12 +92,8 @@ final readonly class PsalmTaintAdapter implements ScanProvider
     {
         $issues = $this->issues($result);
         $scope = array_flip($this->scope->files());
-        $findings = [];
-        foreach ($issues as $issue) {
-            $findings[] = $this->finding($issue, $scope);
-        }
 
-        return FindingSet::normalize($findings);
+        return FindingSet::normalize(array_map(fn (mixed $issue): SecurityFinding => $this->finding($issue, $scope), $issues));
     }
 
     /**
@@ -109,23 +106,36 @@ final readonly class PsalmTaintAdapter implements ScanProvider
         if (ExecutionOutcome::Completed !== $result->outcome || ! \in_array($result->exitCode, [0, 2], true) || '' !== trim($result->stderr)) {
             throw new InvalidArgumentException('Psalm did not produce an admissible result.');
         }
-        $issues = json_decode($result->stdout, false, 64, JSON_THROW_ON_ERROR);
-        if (! \is_array($issues) || ! array_is_list($issues) || (0 === $result->exitCode) !== ([] === $issues)) {
+        $issues = Decoded::array(json_decode($result->stdout, false, 64, JSON_THROW_ON_ERROR));
+        if (null === $issues || ! array_is_list($issues) || (0 === $result->exitCode) !== ([] === $issues)) {
             throw new InvalidArgumentException('Psalm exit status contradicts its report.');
         }
 
         return $issues;
     }
 
+    /** The path of a taint issue within the analysed source; the issue is refused unless it is one. */
+    private function file(?string $type, ?string $path, string $prefix): string
+    {
+        // Two conditions: Psalm loses the null check of $path across str_starts_with in one.
+        if (null === $type || null === $path || 1 !== preg_match('/\ATainted[A-Za-z]{1,60}\z/', $type)) {
+            throw new InvalidArgumentException('Unsupported Psalm issue.');
+        }
+        if (! str_starts_with($path, $prefix)) {
+            throw new InvalidArgumentException('Unsupported Psalm issue.');
+        }
+
+        return substr($path, \strlen($prefix));
+    }
+
     /** @param array<string, int> $scope The files of the analysed source, as keys */
     private function finding(mixed $issue, array $scope): SecurityFinding
     {
         $prefix = $this->scope->root . '/';
-        if (! $issue instanceof stdClass || ! \is_string($issue->type ?? null) || 1 !== preg_match('/\ATainted[A-Za-z]{1,60}\z/', $issue->type)
-            || ! \is_string($issue->file_path ?? null) || ! str_starts_with($issue->file_path, $prefix)) {
+        if (! $issue instanceof stdClass) {
             throw new InvalidArgumentException('Unsupported Psalm issue.');
         }
-        $file = substr($issue->file_path, \strlen($prefix));
+        $file = $this->file(Decoded::string($issue->type ?? null), Decoded::string($issue->file_path ?? null), $prefix);
         $position = $this->position($issue);
         if (! isset($scope[$file])) {
             throw new InvalidArgumentException('Psalm reported an issue outside the analysed source.');

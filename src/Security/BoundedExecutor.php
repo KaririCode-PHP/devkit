@@ -34,7 +34,7 @@ final readonly class BoundedExecutor
         $process = @proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $directory, $environment);
 
         return \is_resource($process)
-            ? $this->supervise($process, $pipes, $deadline, $budget->outputBytes)
+            ? $this->supervise($process, [$pipes[0], $pipes[1], $pipes[2]], $deadline, $budget->outputBytes)
             : new BoundedResult(ExecutionOutcome::SpawnError, null, '', '');
     }
 
@@ -57,7 +57,7 @@ final readonly class BoundedExecutor
     /**
      * Collects the output of a started process and ends the process when it did not complete.
      * @param resource $process
-     * @param array<int, resource> $pipes Its standard input, output and error
+     * @param array{resource, resource, resource} $pipes Its standard input, output and error
      */
     private function supervise($process, array $pipes, int $deadline, int $limit): BoundedResult
     {

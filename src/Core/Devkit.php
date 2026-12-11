@@ -9,7 +9,6 @@ use Closure;
 use const DIRECTORY_SEPARATOR;
 use const FILE_APPEND;
 
-use FilesystemIterator;
 use KaririCode\Devkit\Contract\ConfigGenerator;
 use KaririCode\Devkit\Contract\ToolRunner;
 use KaririCode\Devkit\Exception\DevkitException;
@@ -19,10 +18,6 @@ use KaririCode\Devkit\ValueObject\ToolResult;
 use const LOCK_EX;
 use const LOCK_UN;
 use const PHP_EOL;
-
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
-use SplFileInfo;
 
 /**
  * Top-level orchestrator for all devkit operations.
@@ -564,16 +559,6 @@ final class Devkit
 
     private function removeRecursive(string $directoryPath): void
     {
-        $items = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($directoryPath, FilesystemIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::CHILD_FIRST,
-        );
-
-        foreach ($items as $item) {
-            /** @var SplFileInfo $item */
-            $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
-        }
-
-        rmdir($directoryPath);
+        DirectoryTree::remove($directoryPath);
     }
 }

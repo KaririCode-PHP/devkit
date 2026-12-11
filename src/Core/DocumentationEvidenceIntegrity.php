@@ -47,8 +47,7 @@ final readonly class DocumentationEvidenceIntegrity
         $issues = [];
         $seen = [];
         $checked = 0;
-        foreach ($this->artifacts($root, $sha256) as $index => $artifact) {
-            $entry = $this->entry($artifact);
+        foreach (array_map($this->entry(...), $this->artifacts($root, $sha256)) as $index => $entry) {
             if (null === $entry) {
                 $issues[] = 'Invalid evidence entry: ' . ($index + 1);
 

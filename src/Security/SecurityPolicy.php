@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 use InvalidArgumentException;
+use KaririCode\Devkit\Core\Decoded;
 
 final readonly class SecurityPolicy
 {
@@ -18,14 +19,15 @@ final readonly class SecurityPolicy
     public static function fromArray(array $input): self
     {
         ksort($input, SORT_STRING);
+        $minimum = Decoded::string($input['minimum_blocking_severity'] ?? null);
         if (['minimum_blocking_severity', 'schema_version'] !== array_keys($input)
             || '1.0' !== $input['schema_version']
-            || ! \is_string($input['minimum_blocking_severity'])
-            || ! isset(self::RANK[$input['minimum_blocking_severity']])) {
+            || null === $minimum
+            || ! isset(self::RANK[$minimum])) {
             throw new InvalidArgumentException('Invalid security policy.');
         }
 
-        return new self($input['minimum_blocking_severity']);
+        return new self($minimum);
     }
 
     public function blocks(string $severity): bool

@@ -220,10 +220,10 @@ final readonly class AssuranceSummary
     private static function document(string $bytes): ?array
     {
         try {
-            $decoded = json_decode($bytes, true, 16, JSON_THROW_ON_ERROR);
+            $decoded = Decoded::array(json_decode($bytes, true, 16, JSON_THROW_ON_ERROR));
 
             // Exact bytes reject another spelling of the same values, such as a field given twice.
-            return \is_array($decoded) && self::encode($decoded) === $bytes ? self::record($decoded, self::FIELDS) : null;
+            return null !== $decoded && self::encode($decoded) === $bytes ? self::record($decoded, self::FIELDS) : null;
         } catch (JsonException) {
             return null;
         }
@@ -248,25 +248,24 @@ final readonly class AssuranceSummary
     private static function tools(mixed $value): bool
     {
         $tools = self::record($value, ['kcode', 'php', 'execution', 'toolchain_lock_sha256', 'packages']);
-        $lock = $tools['toolchain_lock_sha256'] ?? null;
 
         return null !== $tools && \is_string($tools['kcode']) && \is_string($tools['php']) && \in_array($tools['execution'], ['host', 'docker'], true)
-            && (null === $lock || \is_string($lock) && 1 === preg_match('/\A[0-9a-f]{64}\z/', $lock)) && self::packages($tools['packages']);
+            && self::lockDigest($tools['toolchain_lock_sha256']) && self::packages($tools['packages']);
+    }
+
+    /** Whether a toolchain lock digest is absent or 64 lowercase hexadecimal digits. */
+    private static function lockDigest(mixed $value): bool
+    {
+        return null === $value || \is_string($value) && 1 === preg_match('/\A[0-9a-f]{64}\z/', $value);
     }
 
     private static function packages(mixed $values): bool
     {
-        if (! \is_array($values) || ! array_is_list($values)) {
-            return false;
-        }
-        foreach ($values as $value) {
+        return \is_array($values) && array_is_list($values) && array_all($values, static function (mixed $value): bool {
             $package = self::record($value, ['name', 'version']);
-            if (null === $package || ! \is_string($package['name']) || ! \is_string($package['version'])) {
-                return false;
-            }
-        }
 
-        return true;
+            return null !== $package && \is_string($package['name']) && \is_string($package['version']);
+        });
     }
 
     /** @return list<Control>|null The selected controls, when the policy has the form create() gives it */
@@ -326,16 +325,11 @@ final readonly class AssuranceSummary
         if (! \is_array($entries) || ! array_is_list($entries)) {
             return null;
         }
-        $controls = [];
-        foreach ($entries as $entry) {
-            $control = self::control($entry);
-            if (null === $control || isset($controls[$control['id']])) {
-                return null;
-            }
-            $controls[$control['id']] = $control;
-        }
+        $controls = array_values(array_filter(array_map(self::control(...), $entries)));
+        $ids = array_column($controls, 'id');
 
-        return array_values($controls);
+        // A control given twice, or one out of form, refuses the whole list.
+        return \count($controls) === \count($entries) && \count(array_unique($ids)) === \count($ids) ? $controls : null;
     }
 
     /** @return Control|null */
@@ -363,16 +357,9 @@ final readonly class AssuranceSummary
         if (! \is_array($entries) || ! array_is_list($entries) || \count($entries) !== \count($controls)) {
             return null;
         }
-        $results = [];
-        foreach ($entries as $position => $entry) {
-            $result = self::result($entry, $controls[$position]['id']);
-            if (null === $result) {
-                return null;
-            }
-            $results[] = $result;
-        }
+        $results = array_values(array_filter(array_map(static fn (mixed $entry, array $control): ?array => self::result($entry, $control['id']), $entries, $controls)));
 
-        return $results;
+        return \count($results) === \count($entries) ? $results : null;
     }
 
     /** @return Result|null */
@@ -406,16 +393,11 @@ final readonly class AssuranceSummary
         if (! \is_array($records) || ! array_is_list($records)) {
             return null;
         }
-        $evidence = [];
-        foreach ($records as $record) {
-            $report = self::report($record, $control);
-            if (null === $report || isset($evidence[$report['file']])) {
-                return null;
-            }
-            $evidence[$report['file']] = $report;
-        }
+        $evidence = array_values(array_filter(array_map(static fn (mixed $record): ?array => self::report($record, $control), $records)));
+        $files = array_column($evidence, 'file');
 
-        return array_values($evidence);
+        // A report given twice, or one out of form, refuses the whole list.
+        return \count($evidence) === \count($records) && \count(array_unique($files)) === \count($files) ? $evidence : null;
     }
 
     /** @return Evidence|null */
@@ -442,15 +424,7 @@ final readonly class AssuranceSummary
      */
     private static function record(mixed $value, array $fields): ?array
     {
-        if (! \is_array($value) || array_keys($value) !== $fields) {
-            return null;
-        }
-        $record = [];
-        foreach ($fields as $field) {
-            $record[$field] = $value[$field];
-        }
-
-        return $record;
+        return \is_array($value) && array_keys($value) === $fields ? array_combine($fields, array_values($value)) : null;
     }
 
     /** @return list<string>|null */
@@ -525,9 +499,7 @@ final readonly class AssuranceSummary
     /** The issues a knowledge export records, as it records them. */
     private static function issues(string $bytes): mixed
     {
-        $export = json_decode($bytes, true);
-
-        return \is_array($export) ? $export['issues'] ?? null : null;
+        return Decoded::array(json_decode($bytes, true))['issues'] ?? null;
     }
 
     /** @param array<array-key, mixed> $document */

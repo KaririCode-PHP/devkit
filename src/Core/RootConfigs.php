@@ -28,6 +28,12 @@ final class RootConfigs
      */
     public static function find(string $projectRoot, array $candidates): ?string
     {
-        return array_find($candidates, static fn (string $name): bool => is_file($projectRoot . DIRECTORY_SEPARATOR . $name));
+        foreach ($candidates as $name) {
+            if (is_file($projectRoot . DIRECTORY_SEPARATOR . $name)) {
+                return $name;
+            }
+        }
+
+        return null;
     }
 }

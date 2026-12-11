@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Security;
 
 use InvalidArgumentException;
 use JsonException;
+use KaririCode\Devkit\Core\Decoded;
 
 /** Digests must be obtained independently from an authenticated owner channel. */
 final readonly class TrustedPolicyLoader
@@ -30,21 +31,14 @@ final readonly class TrustedPolicyLoader
         self::checkDigest($bytes, $expectedDigest);
 
         try {
-            $data = json_decode($bytes, true, 16, JSON_THROW_ON_ERROR);
+            $data = Decoded::array(json_decode($bytes, true, 16, JSON_THROW_ON_ERROR));
         } catch (JsonException) {
             throw new InvalidArgumentException('Invalid policy JSON.');
         }
-        if (! \is_array($data)) {
+        if (null === $data) {
             throw new InvalidArgumentException('Invalid policy document.');
         }
-        $fields = [];
-        foreach ($data as $key => $value) {
-            if (! \is_string($key)) {
-                throw new InvalidArgumentException('Invalid policy property.');
-            }
-            $fields[$key] = $value;
-        }
-        $policy = SecurityPolicy::fromArray($fields);
+        $policy = SecurityPolicy::fromArray(Decoded::map($data) ?? throw new InvalidArgumentException('Invalid policy property.'));
         $canonical = json_encode(['minimum_blocking_severity' => $policy->minimumBlockingSeverity, 'schema_version' => '1.0'], JSON_THROW_ON_ERROR);
         // Exact canonical representation rejects duplicate names and noncanonical input.
         if (! hash_equals($canonical, $bytes)) {

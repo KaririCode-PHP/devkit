@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\ValueObject;
 
+use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Exception\ConfigurationException;
 
 /**
@@ -110,19 +111,11 @@ final readonly class DockerSettings
      */
     private static function stringList(array $settings, string $key): ?array
     {
-        $value = $settings[$key] ?? null;
-
-        if (null === $value) {
+        if (null === ($settings[$key] ?? null)) {
             return null;
         }
 
-        // array_all() passes ($value, $key): wrap is_string() so it receives a single argument.
-        if (! \is_array($value) || ! array_is_list($value) || ! array_all($value, static fn (mixed $item): bool => \is_string($item))) {
-            throw ConfigurationException::invalidOverride(self::KEY_PREFIX . $key, 'Expected a list of strings.');
-        }
-
-        /** @var list<string> $value */
-        return $value;
+        return Decoded::stringList($settings[$key]) ?? throw ConfigurationException::invalidOverride(self::KEY_PREFIX . $key, 'Expected a list of strings.');
     }
 
     /**
@@ -131,24 +124,25 @@ final readonly class DockerSettings
      */
     private static function stringMap(array $settings, string $key): array
     {
-        $map = [];
+        $map = self::map($settings, $key);
+        $strings = [];
 
-        foreach (self::map($settings, $key) as $name => $value) {
-            if (\is_bool($value)) {
-                $value = $value ? '1' : '0';
-            }
-
-            if (! \is_string($value) && ! \is_int($value) && ! \is_float($value)) {
-                throw ConfigurationException::invalidOverride(
-                    self::KEY_PREFIX . $key . '.' . $name,
-                    'Expected a scalar value.',
-                );
-            }
-
-            $map[$name] = (string) $value;
+        foreach (array_keys($map) as $name) {
+            $strings[$name] = self::scalar($key, $name, $map[$name]);
         }
 
-        return $map;
+        return $strings;
+    }
+
+    /** A scalar value of a map, as the string Compose receives: a boolean as 1 or 0. */
+    private static function scalar(string $key, int|string $name, mixed $value): string
+    {
+        return match (true) {
+            \is_bool($value) => $value ? '1' : '0',
+            \is_string($value) => $value,
+            \is_int($value), \is_float($value) => (string) $value,
+            default => throw ConfigurationException::invalidOverride(self::KEY_PREFIX . $key . '.' . $name, 'Expected a scalar value.'),
+        };
     }
 
     /**
@@ -157,19 +151,13 @@ final readonly class DockerSettings
      */
     private static function map(array $settings, string $key): array
     {
-        $value = $settings[$key] ?? [];
+        $value = Decoded::array($settings[$key] ?? []) ?? throw ConfigurationException::invalidOverride(self::KEY_PREFIX . $key, 'Expected an associative array.');
 
-        if (! \is_array($value) || ([] !== $value && array_is_list($value))) {
+        if ([] !== $value && array_is_list($value)) {
             throw ConfigurationException::invalidOverride(self::KEY_PREFIX . $key, 'Expected an associative array.');
         }
 
-        $map = [];
-
-        foreach ($value as $name => $item) {
-            $map[(string) $name] = $item;
-        }
-
-        return $map;
+        return self::named($value);
     }
 
     /**
@@ -178,31 +166,41 @@ final readonly class DockerSettings
      */
     private static function services(array $settings): array
     {
+        $map = self::map($settings, 'services');
         $services = [];
 
-        foreach (self::map($settings, 'services') as $name => $definition) {
-            if (\is_string($definition)) {
-                $services[$name] = $definition;
-
-                continue;
-            }
-
-            if (! \is_array($definition) || array_is_list($definition)) {
-                throw ConfigurationException::invalidOverride(
-                    self::KEY_PREFIX . 'services.' . $name,
-                    'Expected an image name or a Compose service array.',
-                );
-            }
-
-            $service = [];
-
-            foreach ($definition as $option => $item) {
-                $service[(string) $option] = $item;
-            }
-
-            $services[$name] = $service;
+        foreach (array_keys($map) as $name) {
+            $services[$name] = self::service($name, $map[$name]);
         }
 
         return $services;
+    }
+
+    /** @return string|array<string, mixed> An image name or a Compose service array */
+    private static function service(int|string $name, mixed $definition): string|array
+    {
+        if (\is_string($definition)) {
+            return $definition;
+        }
+
+        if (! \is_array($definition) || array_is_list($definition)) {
+            throw ConfigurationException::invalidOverride(
+                self::KEY_PREFIX . 'services.' . $name,
+                'Expected an image name or a Compose service array.',
+            );
+        }
+
+        return self::named($definition);
+    }
+
+    /**
+     * The entries by their names as strings, in their order.
+     *
+     * @param array<array-key, mixed> $entries
+     * @return array<string, mixed>
+     */
+    private static function named(array $entries): array
+    {
+        return array_combine(array_map(strval(...), array_keys($entries)), array_values($entries));
     }
 }

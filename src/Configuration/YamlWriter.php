@@ -36,25 +36,21 @@ final class YamlWriter
         $padding = str_repeat(self::INDENT, $depth);
         $yaml = '';
 
-        if (array_is_list($data)) {
-            foreach ($data as $item) {
-                $yaml .= \is_array($item) && [] !== $item
-                    ? $padding . '-' . PHP_EOL . $this->block($item, $depth + 1)
-                    : $padding . '- ' . $this->scalar($item) . PHP_EOL;
-            }
+        $list = array_is_list($data);
 
-            return $yaml;
-        }
-
-        foreach ($data as $key => $value) {
-            $prefix = $padding . $this->key((string) $key) . ':';
-
-            $yaml .= \is_array($value) && [] !== $value
-                ? $prefix . PHP_EOL . $this->block($value, $depth + 1)
-                : $prefix . ' ' . $this->scalar($value) . PHP_EOL;
+        foreach (array_keys($data) as $key) {
+            $yaml .= $this->entry($list ? $padding . '-' : $padding . $this->key((string) $key) . ':', $data[$key], $depth);
         }
 
         return $yaml;
+    }
+
+    /** One entry of a block: a nested block under its prefix, or a scalar after it. */
+    private function entry(string $prefix, mixed $value, int $depth): string
+    {
+        return \is_array($value) && [] !== $value
+            ? $prefix . PHP_EOL . $this->block($value, $depth + 1)
+            : $prefix . ' ' . $this->scalar($value) . PHP_EOL;
     }
 
     private function key(string $key): string

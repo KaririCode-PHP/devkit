@@ -54,7 +54,14 @@ final class DocumentationPortalCatalog
             array_push($routes, ...$this->routes($component, $bytes, $issues));
         }
         ksort($components, SORT_STRING);
-        usort($routes, static fn (array $left, array $right): int => strcmp($left['path'], $right['path']));
+        usort(
+            $routes,
+            /**
+             * @param array{path: string, ...} $left
+             * @param array{path: string, ...} $right
+             */
+            static fn (array $left, array $right): int => strcmp($left['path'], $right['path']),
+        );
         $search = $this->search($routes, $issues);
 
         return [
@@ -128,8 +135,7 @@ final class DocumentationPortalCatalog
         }
 
         $routes = [];
-        foreach ($sources as $source) {
-            $document = $this->document($source);
+        foreach (array_map($this->document(...), $sources) as $document) {
             if (null !== $document) {
                 $path = $document['path'];
                 $routes[] = $this->route($component, new DocumentationPortalPage(
@@ -186,8 +192,7 @@ final class DocumentationPortalCatalog
         }
         $owners = $this->owners($symbols);
         $routes = [];
-        foreach ($surfaces as $surface) {
-            $page = $this->apiPage($surface, $owners, $component->prefix);
+        foreach (array_map(fn (mixed $surface): ?DocumentationPortalPage => $this->apiPage($surface, $owners, $component->prefix), $surfaces) as $page) {
             if ($page instanceof DocumentationPortalPage) {
                 $routes[] = $this->route($component, $page);
             }
@@ -205,9 +210,10 @@ final class DocumentationPortalCatalog
     private function owners(array $symbols): array
     {
         $owners = [];
-        foreach ($symbols as $symbol) {
-            if (\is_array($symbol) && \is_string($symbol['name'] ?? null)) {
-                $owners[strtolower($symbol['name'])][] = $symbol;
+        foreach (Decoded::arrays($symbols) as $symbol) {
+            $name = Decoded::string($symbol['name'] ?? null);
+            if (null !== $name) {
+                $owners[strtolower($name)][] = $symbol;
             }
         }
 

@@ -28,31 +28,25 @@ final readonly class DocumentationJsonFields
 
     public function string(string $key): ?string
     {
-        $value = $this->value($key);
-
-        return \is_string($value) ? $value : null;
+        return Decoded::string($this->value($key));
     }
 
     public function int(string $key): ?int
     {
-        $value = $this->value($key);
-
-        return \is_int($value) ? $value : null;
+        return Decoded::int($this->value($key));
     }
 
     /** @return array<array-key, mixed>|null */
     public function array(string $key): ?array
     {
-        $value = $this->value($key);
-
-        return \is_array($value) ? $value : null;
+        return Decoded::array($this->value($key));
     }
 
     /** @return list<mixed>|null */
     public function list(string $key): ?array
     {
-        $value = $this->value($key);
+        $value = Decoded::array($this->value($key));
 
-        return \is_array($value) && array_is_list($value) ? $value : null;
+        return null !== $value && array_is_list($value) ? $value : null;
     }
 }

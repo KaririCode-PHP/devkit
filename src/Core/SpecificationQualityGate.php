@@ -90,7 +90,8 @@ final readonly class SpecificationQualityGate
             return ['incomplete', $name . ' is not valid PHP'];
         }
         $ruleSet = $this->specification->csRuleSets[0];
-        $alias = array_find(\array_slice($this->specification->csRuleSets, 1), static fn (string $set): bool => \in_array($set, $strings, true));
+        $aliases = array_values(array_intersect(\array_slice($this->specification->csRuleSets, 1), $strings));
+        $alias = $aliases[0] ?? null;
 
         return match (true) {
             \in_array($ruleSet, $strings, true) => ['passed', $name . ' enables ' . $ruleSet],

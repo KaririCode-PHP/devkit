@@ -25,14 +25,11 @@ final readonly class SecurityFinding
         self::validateIdentity($input);
         self::validateClassification($input);
 
-        // Copy scalar values to detach any caller-owned PHP references.
-        $record = [];
-        foreach ($input as $key => $value) {
-            $record[$key] = $value;
-        }
-
-        /** @var array<string, string|int|null> $record */
-        return new self($record);
+        // Mapping copies the values, which detaches any caller-owned PHP reference; every one was validated above.
+        return new self(array_map(
+            static fn (mixed $value): string|int|null => \is_string($value) || \is_int($value) || null === $value ? $value : throw new InvalidArgumentException('Invalid finding value.'),
+            $input,
+        ));
     }
 
     /** @param array<string, mixed> $input */

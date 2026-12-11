@@ -114,8 +114,15 @@ final readonly class SecurityReport
         if ([] === $findings) {
             return [];
         }
-        usort($findings, static fn (array $a, array $b): int => [$a[0], $a[1]['provider'], $a[1]['subject'], $a[1]['line'], $a[1]['rule'], $a[1]['occurrence']]
-            <=> [$b[0], $b[1]['provider'], $b[1]['subject'], $b[1]['line'], $b[1]['rule'], $b[1]['occurrence']]);
+        usort(
+            $findings,
+            /**
+             * @param array{int, array<string, string|int|null>} $a
+             * @param array{int, array<string, string|int|null>} $b
+             */
+            static fn (array $a, array $b): int => [$a[0], $a[1]['provider'], $a[1]['subject'], $a[1]['line'], $a[1]['rule'], $a[1]['occurrence']]
+                <=> [$b[0], $b[1]['provider'], $b[1]['subject'], $b[1]['line'], $b[1]['rule'], $b[1]['occurrence']],
+        );
         $lines = ['', \sprintf('Findings: %d, of which %d block', \count($findings), $blocking)];
         foreach (\array_slice($findings, 0, self::LISTED) as [$order, $record]) {
             $lines[] = '  ' . (0 === $order ? 'BLOCK  ' : 'allow  ') . self::describe($record);

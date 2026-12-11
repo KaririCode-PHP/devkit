@@ -126,8 +126,8 @@ $link = static function (string $from, mixed $requirements, array $references, a
         if ($targets === []) {
             $unresolved[$from][] = $name;
         }
-        foreach ($targets as $target) {
-            if ($target !== $from) {
+        foreach ((array) $targets as $target) {
+            if (is_string($target) && $target !== $from) {
                 $edges[$from][] = $target;
             }
         }
@@ -158,12 +158,14 @@ $resolve = static function (array $sections, array $manifest, array $references,
             }
         }
     };
+    // Every locked package has a reference: $inventory gave one to each package of the sections.
+    $reference = static fn (array $package): string => $text($references[strtolower($text($package['name']))]);
     foreach ($packages as $package) {
-        $offer($package, $references[strtolower($text($package['name']))]);
+        $offer($package, $reference($package));
     }
     $offer($manifest, $owner);
     foreach ($packages as $package) {
-        $link($references[strtolower($text($package['name']))], $package['require'] ?? [], $references, $providers);
+        $link($reference($package), $package['require'] ?? [], $references, $providers);
     }
     $link($self, [...(array) ($manifest['require'] ?? []), ...(array) ($manifest['require-dev'] ?? [])], $references, $providers);
 };
@@ -219,7 +221,7 @@ foreach (array_unique($unresolved[$self] ?? []) as $requirement) {
 $dependencies = [];
 $edgeCount = 0;
 foreach ([$self, ...array_keys($components)] as $reference) {
-    $targets = array_values(array_unique($edges[$reference] ?? []));
+    $targets = array_values(array_unique(array_filter($edges[$reference] ?? [], is_string(...))));
     sort($targets, SORT_STRING);
     $edgeCount += count($targets);
     $dependencies[] = ['ref' => $reference, 'dependsOn' => $targets];

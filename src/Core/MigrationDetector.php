@@ -171,9 +171,7 @@ final readonly class MigrationDetector
             return [];
         }
 
-        $composer = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
-
-        return \is_array($composer) ? $composer : [];
+        return Decoded::array(json_decode($raw, true, 512, JSON_THROW_ON_ERROR)) ?? [];
     }
 
     /**
@@ -186,9 +184,9 @@ final readonly class MigrationDetector
         $found = [];
 
         foreach ($candidates as $package) {
-            $constraint = $requireDev[$package] ?? null;
+            $constraint = Decoded::string($requireDev[$package] ?? null);
 
-            if (\is_string($constraint)) {
+            if (null !== $constraint) {
                 $found[$package] = $constraint;
             }
         }

@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Command;
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\AssurancePlan;
 use KaririCode\Devkit\Core\AssuranceSummary;
+use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
@@ -518,18 +519,26 @@ final class AssureCommand extends AbstractCommand
         return $options;
     }
 
+    /**
+     * @param array<string, string> $options
+     * @param list<string>          $names
+     */
+    private static function given(array $options, array $names): int
+    {
+        return \count(array_intersect_key($options, array_flip($names)));
+    }
+
     /** @param array<string, string> $options */
     private function admissible(array $options): bool
     {
-        $given = static fn (array $names): int => \count(array_intersect_key($options, array_flip($names)));
-        $source = $given(self::SOURCE);
-        $documents = $given(self::DOCUMENTS);
+        $source = self::given($options, self::SOURCE);
+        $documents = self::given($options, self::DOCUMENTS);
         // The owner documents are of use for a declared source only.
         $whole = \in_array($source, [0, 3], true) && (0 === $documents || (4 === $documents && 3 === $source));
 
         return $whole && match (true) {
-            isset($options['verify']) => 3 === $source && isset($options['sha256']) && 0 === $given(['profile', 'plan', 'evidence']),
-            isset($options['plan']) => \count($options) === 1 + $given(['profile']),
+            isset($options['verify']) => 3 === $source && isset($options['sha256']) && 0 === self::given($options, ['profile', 'plan', 'evidence']),
+            isset($options['plan']) => \count($options) === 1 + self::given($options, ['profile']),
             default => ! isset($options['sha256']) && (! isset($options['evidence']) || 3 === $source),
         };
     }
@@ -571,8 +580,8 @@ final class AssureCommand extends AbstractCommand
     {
         $context = $devkit->context();
         $lock = DocumentFile::read($context->configPath('composer.lock'), 16_777_216);
-        $manifest = json_decode((string) DocumentFile::read($context->configPath('composer.json'), 1_048_576), true);
-        $packages = $this->packages(json_decode((string) $lock, true), $this->member($manifest, 'require'));
+        $required = $this->member(json_decode((string) DocumentFile::read($context->configPath('composer.json'), 1_048_576), true), 'require');
+        $packages = $this->packages(json_decode((string) $lock, true), $required);
 
         return [
             'kcode' => Devkit::version(),
@@ -591,11 +600,9 @@ final class AssureCommand extends AbstractCommand
     {
         $packages = [];
         foreach (['packages', 'packages-dev'] as $section) {
-            foreach ($this->member($resolved, $section) as $package) {
-                $locked = $this->package($package, $required);
-                if (null !== $locked) {
-                    $packages[$locked['name']] = $locked;
-                }
+            $locked = array_filter(array_map(fn (array $package): ?array => $this->package($package, $required), Decoded::arrays($this->member($resolved, $section))));
+            foreach ($locked as $package) {
+                $packages[$package['name']] = $package;
             }
         }
         ksort($packages, SORT_STRING);
@@ -604,28 +611,34 @@ final class AssureCommand extends AbstractCommand
     }
 
     /**
-     * @param array<mixed> $required
+     * @param array<array-key, mixed> $package
+     * @param array<mixed>            $required
      * @return array{name: string, version: string}|null The package of a lock, when the manifest requires it and its name and version are in their format
      */
-    private function package(mixed $package, array $required): ?array
+    private function package(array $package, array $required): ?array
     {
-        if (! \is_array($package)) {
-            return null;
-        }
-        $name = $package['name'] ?? null;
-        $version = $package['version'] ?? null;
-        if (\is_string($name) && \is_string($version) && isset($required[$name])
-            && 1 === preg_match('~\A[a-z0-9][a-z0-9_.-]{0,99}/[a-z0-9][a-z0-9_.-]{0,99}\z~', $name) && 1 === preg_match('/\A[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}\z/', $version)) {
-            return ['name' => $name, 'version' => $version];
-        }
+        $name = Decoded::string($package['name'] ?? null);
+        $version = Decoded::string($package['version'] ?? null);
 
-        return null;
+        return null === $name || null === $version ? null : $this->locked($name, $version, $required);
+    }
+
+    /**
+     * @param array<mixed> $required
+     * @return array{name: string, version: string}|null
+     */
+    private function locked(string $name, string $version, array $required): ?array
+    {
+        return isset($required[$name])
+            && 1 === preg_match('~\A[a-z0-9][a-z0-9_.-]{0,99}/[a-z0-9][a-z0-9_.-]{0,99}\z~', $name) && 1 === preg_match('/\A[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}\z/', $version)
+            ? ['name' => $name, 'version' => $version]
+            : null;
     }
 
     /** @return array<mixed> What a decoded JSON document holds under a key, when that is an array; an empty array otherwise */
     private function member(mixed $document, string $key): array
     {
-        return \is_array($document) && \is_array($document[$key] ?? null) ? $document[$key] : [];
+        return \is_array($document) ? Decoded::array($document[$key] ?? null) ?? [] : [];
     }
 
     #[Override]
