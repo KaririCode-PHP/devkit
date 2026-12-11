@@ -52,7 +52,7 @@ The *Limits* and *Compatibility* sections come from Specification 4.5.0 (§17.2,
 | Contents | A list linking every H2, in READMEs longer than 100 lines. GitHub also shows an outline. |
 | Requirements | PHP, extensions and runtime packages, from `composer.json`. |
 | Installation | The `composer require` line; for a package that is not on Packagist, the `repositories` entry it needs first. |
-| Usage | The first example a reader can paste and run; `kcode docs:examples:run` (unreleased) runs it. |
+| Usage | The first example a reader can paste and run; `kcode docs:examples:run` (since 1.6.0) runs it. |
 | Limits | What the package does not do, what it does not support and its known weaknesses, each with the issue or decision record that tracks it (Spec 4.5.0 §17.4). |
 | Status | Code with no release yet says so, and may leave Usage out until its API settles. |
 | Errors | The exception classes and their codes. |

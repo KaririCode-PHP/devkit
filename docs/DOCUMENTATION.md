@@ -212,7 +212,7 @@ are informational unless `--require-complete` is given. Examples are never
 executed, and parsed does not mean fully compiled or runtime-correct.
 Both gates run on the host, emit deterministic JSON and remain opt-in.
 
-## Running the examples (unreleased)
+## Running the examples
 
 ```bash
 kcode docs:examples:run

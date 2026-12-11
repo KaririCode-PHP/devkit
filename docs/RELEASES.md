@@ -2,7 +2,7 @@
 
 [Handbook](README.md) · [Building](BUILDING.md) · [Changelog](../CHANGELOG.md)
 
-The latest release is 1.5.0 (2026-12-10). It adds the JSON output of the commands, the Agent Skill and the MCP server for AI agents, and Devkit runs its own gates in CI. The unified assurance run, the security commands and the documentation commands exist since 1.4.0; shared quality checks, evidence analysis and the experimental measured mutation profiles since 1.3.0. The changelog lists what each release holds. Existing version tags are immutable.
+The latest release is 1.6.0 (2026-12-11). It adds `kcode spec:check`, which checks a project against the bundled KaririCode Specification, and `kcode docs:examples:run`, which runs the PHP examples of the documentation. The JSON output of the commands, the Agent Skill and the MCP server exist since 1.5.0; the unified assurance run, the security commands and the documentation commands exist since 1.4.0; shared quality checks, evidence analysis and the experimental measured mutation profiles since 1.3.0. The changelog lists what each release holds. Existing version tags are immutable.
 
 ## Consumer verification
 

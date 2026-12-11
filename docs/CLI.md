@@ -93,7 +93,7 @@ readiness: see [Evidence](EVIDENCE.md) and [Mutation testing](MUTATION.md).
 
 | Command | Behavior and options |
 |---|---|
-| `complexity [source-dir [baseline.json]]` | Check the complexity budgets of methods and classes; exit 1 on a hard violation. Since 1.5.0 an option, a third argument or a missing source directory exits 2. (unreleased) The budgets come from the [bundled specification](#specification-conformance), and the summary names its version. |
+| `complexity [source-dir [baseline.json]]` | Check the complexity budgets of methods and classes; exit 1 on a hard violation. Since 1.5.0 an option, a third argument or a missing source directory exits 2. Since 1.6.0 the budgets come from the [bundled specification](#specification-conformance), and the summary names its version. |
 | `secret:scan` | Scan the project files for credential patterns; `--self-test` checks that a planted key is found. Since 1.5.0 any other argument exits 2. |
 | `sbom [output]` | Write a CycloneDX 1.5 document from the Composer locks. Since 1.4.0 it also records scopes, the dependency graph and unresolved requirements. Since 1.5.0 an option or a second argument exits 2 and writes nothing, where 1.4.0 and earlier wrote the document to a file of that name. |
 | `coverage:evidence <coverage.php> <repository> <revision> <run-id> <output.json>` | Export trusted PHPUnit line-coverage evidence. |
@@ -105,7 +105,7 @@ readiness: see [Evidence](EVIDENCE.md) and [Mutation testing](MUTATION.md).
 
 | Command | Behavior and options |
 |---|---|
-| `spec:check` (unreleased) | Check the project against the KaririCode Specification that `kcode` bundles; `--json` prints one [JSON document](#json-output). It runs no tool and writes no file. |
+| `spec:check` | Check the project against the KaririCode Specification that `kcode` bundles; `--json` prints one [JSON document](#json-output). It runs no tool and writes no file. |
 
 `kcode` bundles the `manifest.json` that the specification repository
 (`KaririCode-PHP/specification`) generates from its text, with a pin that
@@ -174,7 +174,7 @@ toolchain, go to standard error. The exit code is the one the command returns wi
 the other arguments go to the tools as before. When the toolchain cannot be prepared, no document is
 printed.
 
-`spec:check --json` (unreleased) prints `schema_version`, `command`, the `specification` it checks
+`spec:check --json` (since 1.6.0) prints `schema_version`, `command`, the `specification` it checks
 against (`repository`, `revision`, `version`, `status`, `arfa`), the `status` and `exit_code` of the
 result, and `checks`: for each, its `check`, `status` (`passed`, `warning`, `failed` or `incomplete`)
 and `message`. It prepares no toolchain, so a project it cannot read still gives a document, with an
@@ -220,7 +220,7 @@ Never execute a launcher supplied by the untrusted checkout itself.
 The `docs:*` commands run on the host, print JSON and are not part of
 `kcode quality`. [Documentation sources and verification](DOCUMENTATION.md)
 describes their inputs, outputs and exit statuses. One of them,
-`docs:examples:run` (unreleased), runs the project's code as `kcode test` does:
+`docs:examples:run` (since 1.6.0), runs the project's code as `kcode test` does:
 inside the project container in Docker mode, with a report for a person or,
 with `--json`, one JSON document ([ADR-025](adr/ADR-025-documentation-examples-run.md)).
 
@@ -234,7 +234,7 @@ with `--json`, one JSON document ([ADR-025](adr/ADR-025-documentation-examples-r
 | `docs:examples` | Index the PHP examples and their parse status without running them. |
 | `docs:coverage [--min=0..100]` | Measure PHPDoc presence on direct API candidates. |
 | `docs:examples:verify [--require-complete]` | Check the tokenizer syntax of the examples without running them. |
-| `docs:examples:run [--timeout=1..300] [--json]` (unreleased) | Run the PHP examples of the README, of `docs/` (decision records excepted) and of the docblocks of `src/`, each in a fresh process after the autoloader and `tests/Documentation/prelude.php`, with assertions on; exit 0 passed, 1 failed, 2 incomplete (unreleased). |
+| `docs:examples:run [--timeout=1..300] [--json]` | Run the PHP examples of the README, of `docs/` (decision records excepted) and of the docblocks of `src/`, each in a fresh process after the autoloader and `tests/Documentation/prelude.php`, with assertions on; exit 0 passed, 1 failed, 2 incomplete. |
 | `docs:references` | Check bounded Markdown anchors. |
 | `docs:quality [--min=0..100] [--require-complete] [--provenance]` | Aggregate the documentation gates. |
 | `docs:architecture [--forbid=SourceNamespace:TargetNamespace]` | Index declaration dependencies, coupling and cycles, with namespace metrics; `--forbid` rejects a dependency from one namespace prefix to another. |

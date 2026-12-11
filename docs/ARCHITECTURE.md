@@ -35,7 +35,7 @@ flowchart TD
 | `resources/quality` | The PHP scripts of `complexity`, `secret:scan`, `sbom` and `coverage:evidence` |
 | `resources/evidence` | The Python scripts of `kcode evidence` |
 | `resources/security` | The Semgrep rules of the security scan |
-| `resources/specification` | The KaririCode Specification manifest that `kcode` checks against, and its pin (unreleased) |
+| `resources/specification` | The KaririCode Specification manifest that `kcode` checks against, and its pin |
 
 `src/Core` orchestrates through the contracts, and the entry point wires the
 concrete implementations. The PHAR holds the source and an inline autoloader,

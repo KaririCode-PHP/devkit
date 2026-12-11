@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+---
+
+## [1.6.0] — 2026-12-11
+
 ### Added
 
 - `kcode docs:examples:run` runs the PHP examples of the documentation, as KaririCode Specification 4.5.0 (§17.3, release candidate) asks: the `php` fences of `README.md`, `README.pt-br.md` and the Markdown under `docs/` (decision records excepted), and the `php` fences inside the docblocks of `src/`. Each runs in a fresh PHP process after `vendor/autoload.php` and `tests/Documentation/prelude.php` when the project has one, with assertions on and every notice, warning and deprecation turned into an error; an example without `<?php` gets strict types. An example that opens with `// illustrative` is not run. Each has 30 seconds, or `--timeout=1..300`. A failure names the source and line of the example. The result is passed (exit 0), failed (exit 1) or incomplete (exit 2: no autoloader, no writable directory, no PHP); `--json` prints one document. Unlike the other `docs:*` commands it runs the project's code, as `kcode test` does, in the project container in Docker mode. See [ADR-025](docs/adr/ADR-025-documentation-examples-run.md).
@@ -308,7 +312,8 @@ First tagged release of the CLI toolchain. It combines the initial feature set (
 
 ---
 
-[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/KaririCode-PHP/devkit/compare/v1.3.0...v1.3.1
