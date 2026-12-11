@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Performance;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Core\SpecificationPerformance;
 
 /**
  * The part of the `performance` entry of devkit.php that `kcode perf:cachegrind` reads:
@@ -20,7 +21,9 @@ use KaririCode\Devkit\Core\Decoded;
  *         'instruction_baseline' => 'performance-baseline.json',
  *     ],
  *
- * A script path is relative to the project root and stays inside it.
+ * A script path is relative to the project root and stays inside it. What a component leaves out comes
+ * from the bundled specification (§13.4): its default modes, tolerance and warm-up, and the tolerance
+ * a component may set at most.
  */
 final readonly class BenchmarkPlan
 {
@@ -32,20 +35,23 @@ final readonly class BenchmarkPlan
      */
     public function __construct(
         public array $benchmarks,
-        public array $modes = [RunMode::Opcache, RunMode::Jit],
-        public float $tolerance = 0.01,
+        public array $modes,
+        public float $tolerance,
         public string $baseline = 'performance-baseline.json',
     ) {}
 
-    /** @param array<array-key, mixed> $settings The `performance` entry, as written */
-    public static function fromArray(array $settings, string $root): self
+    /**
+     * @param array<array-key, mixed>  $settings The `performance` entry, as written
+     * @param SpecificationPerformance $standard The defaults and limits of §13.4
+     */
+    public static function fromArray(array $settings, string $root, SpecificationPerformance $standard): self
     {
         PerformancePolicy::checkKeys($settings);
 
         $entries = Decoded::map($settings['benchmarks'] ?? []) ?? throw new InvalidArgumentException('performance.benchmarks: expected benchmarks by name.');
         $benchmarks = [];
         foreach (array_keys($entries) as $name) {
-            $benchmarks[$name] = self::benchmark($name, $entries[$name], $root);
+            $benchmarks[$name] = self::benchmark($name, $entries[$name], $root, $standard->warmup);
         }
         foreach ($benchmarks as $benchmark) {
             self::checkReference($benchmark, $benchmarks);
@@ -53,8 +59,8 @@ final readonly class BenchmarkPlan
 
         return new self(
             $benchmarks,
-            self::modes($settings['modes'] ?? ['opcache', 'jit']),
-            self::tolerance($settings['tolerance'] ?? 0.01),
+            self::modes($settings['modes'] ?? $standard->defaultModes),
+            self::tolerance($settings['tolerance'] ?? $standard->tolerance, $standard->toleranceCeiling),
             PerformancePolicy::path($settings, 'instruction_baseline') ?? 'performance-baseline.json',
         );
     }
@@ -72,14 +78,14 @@ final readonly class BenchmarkPlan
         return new self($this->benchmarks, $selected, $this->tolerance, $this->baseline);
     }
 
-    private static function benchmark(string $name, mixed $entry, string $root): Benchmark
+    private static function benchmark(string $name, mixed $entry, string $root, int $warmup): Benchmark
     {
         $fields = Decoded::map($entry) ?? [];
 
         try {
             return new Benchmark(
                 1 === preg_match(self::NAME, $name) ? $name : throw new InvalidArgumentException(),
-                self::workload($fields, $root),
+                self::workload($fields, $root, $warmup),
                 self::reference($fields['reference'] ?? null),
             );
         } catch (InvalidArgumentException) {
@@ -88,12 +94,12 @@ final readonly class BenchmarkPlan
     }
 
     /** @param array<string, mixed> $fields */
-    private static function workload(array $fields, string $root): Workload
+    private static function workload(array $fields, string $root, int $warmup): Workload
     {
         return new Workload(
             self::script($fields['script'] ?? null, $root) ?? throw new InvalidArgumentException(),
             Decoded::stringList($fields['arguments'] ?? []) ?? throw new InvalidArgumentException(),
-            Decoded::int($fields['warmup'] ?? 1) ?? throw new InvalidArgumentException(),
+            Decoded::int($fields['warmup'] ?? $warmup) ?? throw new InvalidArgumentException(),
         );
     }
 
@@ -136,10 +142,10 @@ final readonly class BenchmarkPlan
         return array_values($modes);
     }
 
-    private static function tolerance(mixed $value): float
+    private static function tolerance(mixed $value, float $ceiling): float
     {
-        if ((! \is_float($value) && ! \is_int($value)) || $value <= 0 || $value > 0.5) {
-            throw new InvalidArgumentException('performance.tolerance: expected a fraction above 0 and at most 0.5.');
+        if ((! \is_float($value) && ! \is_int($value)) || $value <= 0 || $value > $ceiling) {
+            throw new InvalidArgumentException(\sprintf('performance.tolerance: expected a fraction above 0 and at most %s.', $ceiling));
         }
 
         return (float) $value;

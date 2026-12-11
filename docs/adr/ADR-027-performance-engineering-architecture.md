@@ -1,6 +1,6 @@
 # ADR-027: A performance rule needs a measurement that proves it
 
-**Status:** Accepted
+**Status:** Accepted — amended by [ADR-028](ADR-028-performance-rules-from-the-specification.md): the rules, the exponents of their proofs and the defaults of the gate come from the bundled specification
 **Date:** 2026-12-11
 
 ## Context

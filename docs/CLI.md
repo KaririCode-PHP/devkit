@@ -110,7 +110,8 @@ readiness: see [Evidence](EVIDENCE.md) and [Mutation testing](MUTATION.md).
 
 [SPEC-015](spec/SPEC-015-performance-audit-and-evidence.md) defines the rules, the steady pass, the modes,
 the baselines and the evidence; [ADR-027](adr/ADR-027-performance-engineering-architecture.md) says why a
-rule needs a measurement.
+rule needs a measurement. The rules of `perf:audit` and the defaults of `perf:cachegrind` come from §13.3
+and §13.4 of the bundled KaririCode Specification ([ADR-028](adr/ADR-028-performance-rules-from-the-specification.md)).
 
 ```bash
 kcode perf:audit --sarif=build/perf.sarif

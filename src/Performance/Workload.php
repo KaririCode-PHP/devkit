@@ -9,7 +9,8 @@ use InvalidArgumentException;
 /**
  * A PHP script that repeats one unit of work: it receives the number of passes as its first
  * argument, then its own arguments. InstructionCounter runs it with `warmup + 1` and `warmup + 2`
- * passes; the difference is one steady pass, free of start-up, compilation and warm-up.
+ * passes; the difference is one steady pass, free of start-up, compilation and warm-up. The warm-up a
+ * benchmark leaves out is the one of the specification (§13.4), which BenchmarkPlan gives.
  */
 final readonly class Workload
 {
@@ -20,8 +21,8 @@ final readonly class Workload
      */
     public function __construct(
         public string $script,
-        public array $arguments = [],
-        public int $warmup = 1,
+        public array $arguments,
+        public int $warmup,
     ) {
         if (! str_starts_with($script, '/') || $warmup < 0 || $warmup > 100) {
             throw new InvalidArgumentException('A workload needs an absolute script path and 0 to 100 warm-up passes.');

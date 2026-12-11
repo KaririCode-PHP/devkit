@@ -46,6 +46,34 @@ final class SpecificationFixture
                 ],
                 'security' => ['exitStatus' => ['passed' => 0, 'failed' => 1, 'incomplete' => 2], 'asvsLevels' => [1, 2, 3]],
                 'declarations' => ['composerKey' => 'extra.kariricode', 'required' => ['arfa.level', 'asvs.level'], 'recommended' => ['spec']],
+                'performance' => [
+                    'algorithmicCost' => [
+                        'rules' => [
+                            ['id' => 'KC-PERF-001', 'flags' => 'a search of a growing array', 'remedy' => 'keys tested with isset()'],
+                            ['id' => 'KC-PERF-002', 'flags' => 'an array rebuilt by array_merge()', 'remedy' => 'one merge'],
+                        ],
+                        'proof' => [
+                            'sizes' => ['n', '2n', '4n'], 'modes' => ['plain', 'opcache', 'jit'], 'php' => 'php -n',
+                            'cycleCollector' => 'off', 'quadraticAtLeast' => 1.8, 'linearAtMost' => 1.2,
+                        ],
+                        'baseline' => ['key' => '<rule>:<file>:<line>:<occurrence>', 'setting' => 'performance.audit_baseline', 'onlyShrinks' => true],
+                        'script' => 'perf-audit',
+                        'command' => 'perf:audit',
+                    ],
+                    'instructionGate' => [
+                        'counter' => '--tool=cachegrind --cache-sim=no',
+                        'steadyPass' => ['run' => 'warmup + 2', 'less' => 'warmup + 1', 'warmup' => 1],
+                        'modes' => ['plain', 'opcache', 'jit'],
+                        'defaultModes' => ['opcache', 'jit'],
+                        'uninstrumented' => true,
+                        'benchmarks' => 'performance.benchmarks',
+                        'tolerance' => ['default' => 0.01, 'max' => 0.5],
+                        'undecidedPasses' => false,
+                        'script' => 'perf-cachegrind',
+                        'command' => 'perf:cachegrind',
+                        'requiredWhen' => 'the component states a performance number (§17.4)',
+                    ],
+                ],
             ],
         ];
     }

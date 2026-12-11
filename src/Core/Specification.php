@@ -14,9 +14,10 @@ use RuntimeException;
  *
  * The specification repository generates manifest.json from its own text. kcode bundles that file byte
  * for byte, at the commit that pin.json names, in resources/specification/, and keeps no copy of the text
- * and no rule of its own: the complexity budgets, the declarations of a component and the quality gate
- * come from the manifest. The manifest is checked against the SHA-256 of its pin before anything reads
- * it, and a manifest that differs from its pin, or that lacks a rule kcode reads, stops the command.
+ * and no rule of its own: the complexity budgets, the declarations of a component, the quality gate and
+ * the performance rules with the defaults of the instruction gate come from the manifest. The manifest
+ * is checked against the SHA-256 of its pin before anything reads it, and a manifest that differs from
+ * its pin, or that lacks a rule kcode reads, stops the command.
  */
 final readonly class Specification
 {
@@ -31,6 +32,7 @@ final readonly class Specification
      * @param non-empty-list<string>                          $csRuleSets              The PHP-CS-Fixer set the gate names, then the names it accepts in its place
      * @param list<string>                                    $phpunitFlags            The `phpunit.xml` attributes the gate requires to be true
      * @param array{passed: int, failed: int, incomplete: int} $exitStatus              The exit status of each verdict
+     * @param SpecificationPerformance                        $performance             The algorithmic cost and the instruction gate
      */
     private function __construct(
         public string $repository,
@@ -50,6 +52,7 @@ final readonly class Specification
         public array $csRuleSets,
         public array $phpunitFlags,
         public array $exitStatus,
+        public SpecificationPerformance $performance,
         public string $manifest,
     ) {}
 
@@ -99,6 +102,7 @@ final readonly class Specification
             ],
             phpunitFlags: self::trueFlags(self::need($gate->array('phpunit'), 'rules.qualityGate.phpunit')),
             exitStatus: self::exitStatus(self::node($security, 'exitStatus', 'rules.security.exitStatus')),
+            performance: self::performance(self::node($rules, 'performance', 'rules.performance')),
             manifest: $manifest,
         );
     }
@@ -109,7 +113,7 @@ final readonly class Specification
         return $this->arfaLevels[$level] ?? null;
     }
 
-    /** `KaririCode-PHP/specification@3ba6023`: where the bundled manifest comes from. */
+    /** `KaririCode-PHP/specification@520a3fd`: where the bundled manifest comes from. */
     public function source(): string
     {
         return $this->repository . '@' . substr($this->revision, 0, 7);
@@ -227,5 +231,74 @@ final readonly class Specification
             'failed' => self::need($status->int('failed'), 'rules.security.exitStatus.failed'),
             'incomplete' => self::need($status->int('incomplete'), 'rules.security.exitStatus.incomplete'),
         ];
+    }
+
+    /**
+     * §13.3 and §13.4. A remedy's exponent must stay below the flagged form's, and the default tolerance
+     * within its ceiling, or the manifest is refused as one that lacks the rule.
+     */
+    private static function performance(DocumentationJsonFields $performance): SpecificationPerformance
+    {
+        $cost = self::node($performance, 'algorithmicCost', 'rules.performance.algorithmicCost');
+        $proof = self::node($cost, 'proof', 'rules.performance.algorithmicCost.proof');
+        $gate = self::node($performance, 'instructionGate', 'rules.performance.instructionGate');
+        $tolerance = self::node($gate, 'tolerance', 'rules.performance.instructionGate.tolerance');
+        $quadratic = self::positive($proof->value('quadraticAtLeast'), 'rules.performance.algorithmicCost.proof.quadraticAtLeast');
+        $linear = self::positive($proof->value('linearAtMost'), 'rules.performance.algorithmicCost.proof.linearAtMost');
+        $ceiling = self::positive($tolerance->value('max'), 'rules.performance.instructionGate.tolerance.max');
+        $default = self::positive($tolerance->value('default'), 'rules.performance.instructionGate.tolerance.default');
+        $warmup = self::node($gate, 'steadyPass', 'rules.performance.instructionGate.steadyPass')->int('warmup');
+
+        return new SpecificationPerformance(
+            rules: self::ruleIds($cost->list('rules')),
+            quadraticAtLeast: $quadratic,
+            linearAtMost: self::need($linear < $quadratic ? $linear : null, 'rules.performance.algorithmicCost.proof.linearAtMost'),
+            proofModes: self::names($proof->list('modes'), 'rules.performance.algorithmicCost.proof.modes'),
+            modes: self::names($gate->list('modes'), 'rules.performance.instructionGate.modes'),
+            defaultModes: self::names($gate->list('defaultModes'), 'rules.performance.instructionGate.defaultModes'),
+            tolerance: self::need($default <= $ceiling ? $default : null, 'rules.performance.instructionGate.tolerance.default'),
+            toleranceCeiling: $ceiling,
+            warmup: self::need(null !== $warmup && $warmup >= 0 ? $warmup : null, 'rules.performance.instructionGate.steadyPass.warmup'),
+            auditCommand: self::need($cost->string('command'), 'rules.performance.algorithmicCost.command'),
+            auditBaselineSetting: self::need(self::node($cost, 'baseline', 'rules.performance.algorithmicCost.baseline')->string('setting'), 'rules.performance.algorithmicCost.baseline.setting'),
+            gateCommand: self::need($gate->string('command'), 'rules.performance.instructionGate.command'),
+            benchmarksSetting: self::need($gate->string('benchmarks'), 'rules.performance.instructionGate.benchmarks'),
+        );
+    }
+
+    /** A number above 0, written in the manifest as an integer or a fraction. */
+    private static function positive(mixed $value, string $field): float
+    {
+        return self::need((\is_int($value) || \is_float($value)) && $value > 0 ? (float) $value : null, $field);
+    }
+
+    /**
+     * @param list<mixed>|null $values
+     *
+     * @return non-empty-list<string>
+     */
+    private static function names(?array $values, string $field): array
+    {
+        $names = self::strings($values, $field);
+
+        return self::need([] === $names ? null : $names, $field);
+    }
+
+    /**
+     * The identifiers of the rules of §13.3, in the order of the manifest.
+     *
+     * @param list<mixed>|null $rules
+     *
+     * @return non-empty-list<string>
+     */
+    private static function ruleIds(?array $rules): array
+    {
+        $field = 'rules.performance.algorithmicCost.rules';
+        $ids = [];
+        foreach (array_map(DocumentationJsonFields::of(...), self::need($rules, $field)) as $rule) {
+            $ids[] = self::need($rule?->string('id'), $field);
+        }
+
+        return self::need([] === $ids ? null : $ids, $field);
     }
 }

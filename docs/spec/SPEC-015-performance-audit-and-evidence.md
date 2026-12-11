@@ -11,6 +11,12 @@ data (`kcode perf:audit`), how it counts the instructions of a project's benchma
 baseline (`kcode perf:cachegrind`), and how each rule of the audit is proved by measurement
 ([ADR-027](../adr/ADR-027-performance-engineering-architecture.md)).
 
+The rules, the exponents that prove them and the defaults of the gate are those of §13.3 and §13.4 of the
+KaririCode Specification. kcode reads them from `rules.performance` of the manifest it bundles
+([ADR-028](../adr/ADR-028-performance-rules-from-the-specification.md)). Below, the fields of that entry
+are named in code font, such as `proof.modes` or `quadraticAtLeast`, and the value beside each is the one
+of Specification 4.6.0.
+
 ## 2. Scope
 
 The specification covers the following:
@@ -53,11 +59,11 @@ that line, with the scanner's version and SHA-256. It holds no excerpt of the so
 1. `perf-audit.php` reports each variant of `flagged.php` once under the rule, and nothing in `clean.php`.
 2. Valgrind counts a steady pass (§5.2) of every variant of both workloads at `n`, `2n` and `4n`:
    - `n` is 1,000 for `flagged.php` and 8,000 for `clean.php`;
-   - each count is taken in the modes `plain`, `opcache` and `jit`;
+   - each count is taken in every mode of `proof.modes`: `plain`, `opcache` and `jit`;
    - PHP runs as `php -n` with OPcache loaded and `zend.enable_gc=0`.
-3. At both doublings, `log2(count(2n) / count(n))` is at least 1.8 for every flagged variant and at most 1.2
-   for every clean one.
-4. `PerformanceRule` and the proofs name the same rules.
+3. At both doublings, `log2(count(2n) / count(n))` is at least `quadraticAtLeast` (1.8) for every flagged
+   variant and at most `linearAtMost` (1.2) for every clean one.
+4. `PerformanceRule`, the proofs and `algorithmicCost.rules` name the same rules, in the same order.
 
 The proof exits 0 when every rule is proved, 1 when a rule fails its proof and 2 when it cannot run, for
 example without Linux, Valgrind or the toolchain, or when a run is refused (§5.3). `--report=<file>` writes
@@ -73,10 +79,12 @@ arguments, and repeats one unit of work once per pass.
 ### 5.2 Steady pass
 
 A steady pass is the instruction count of a run with `warmup + 2` passes minus the count of a run with
-`warmup + 1` passes. The default `warmup` is 1, and the allowed range is 0 to 100.
+`warmup + 1` passes. A benchmark that sets no `warmup` gets `steadyPass.warmup` (1); the allowed range
+is 0 to 100.
 
 Valgrind runs as `valgrind --tool=cachegrind --cache-sim=no --cachegrind-out-file=/dev/null`, and its
-`I refs` line gives the count. A run fails with exit 2 in either of these cases:
+`I refs` line gives the count. The first two options are `instructionGate.counter`, which a test compares
+with the command. A run fails with exit 2 in either of these cases:
 
 - the run fails or prints no `I refs` line;
 - the longer run does not cost more than the shorter one.
@@ -134,8 +142,9 @@ Any other key of the entry is refused with exit 2. The settings are checked as f
 - A benchmark name matches `[a-z0-9][a-z0-9._-]{0,63}`.
 - A benchmark's `script` resolves to a file inside the project root.
 - A `reference` names another benchmark that has no reference of its own.
-- `modes` is a non-empty list; its default is `opcache` and `jit`.
-- `tolerance` is a number in `(0, 0.5]`; its default is `0.01`.
+- `modes` is a non-empty list; its default is `defaultModes`: `opcache` and `jit`.
+- `tolerance` is a number above 0 and at most `tolerance.max` (0.5); its default is `tolerance.default`
+  (0.01).
 
 ## 7. Commands
 
@@ -227,10 +236,16 @@ For `perf:cachegrind` the metrics are:
   `src/Performance/` pass Psalm `errorLevel="1"` without a baseline, and the scanner passes Psalm at the
   level CI uses for bundled scripts.
 - The PHPUnit tests run `perf:cachegrind` with a stand-in for Valgrind and need no Valgrind.
+- The PHPUnit tests fail when `rules.performance` of the bundled manifest names other rules, modes,
+  commands, settings or Valgrind options than kcode implements, and kcode refuses a manifest whose
+  performance rules are incomplete or contradict themselves.
 - CI runs `tests/performance-proof.php` with Valgrind, and `kcode perf:audit` on the devkit.
 
 ## 10. References
 
 - [ADR-027](../adr/ADR-027-performance-engineering-architecture.md): the decision.
+- [ADR-028](../adr/ADR-028-performance-rules-from-the-specification.md): the values come from the
+  specification.
+- KaririCode Specification 4.6.0, §13.3 (algorithmic cost) and §13.4 (measured performance).
 - [SPEC-002](SPEC-002-cli-interface.md): JSON output and exit codes of the CLI.
 - [Configuration](../CONFIGURATION.md): the other keys of `devkit.php`.

@@ -108,9 +108,9 @@ final class InstructionGateTest extends TestCase
 
     private function gate(): InstructionGate
     {
-        $work = new Workload('/bench/work.php');
+        $work = new Workload('/bench/work.php', [], 1);
 
-        return new InstructionGate(new BenchmarkPlan(['work' => new Benchmark('work', $work), 'double' => new Benchmark('double', $work, 'work')], [RunMode::Jit]));
+        return new InstructionGate(new BenchmarkPlan(['work' => new Benchmark('work', $work), 'double' => new Benchmark('double', $work, 'work')], [RunMode::Jit], 0.01));
     }
 
     private function pass(int $instructions): SteadyPass

@@ -219,7 +219,7 @@ kcode docs:examples:run
 kcode docs:examples:run --timeout=60 --json
 ```
 
-KaririCode Specification 4.5.0 (§17.3) asks that the examples of the documentation run. This command runs
+Since 4.5.0, the KaririCode Specification (§17.3) asks that the examples of the documentation run. This command runs
 the `php` fences of `README.md`, of `README.pt-br.md` and of the Markdown under `docs/`, decision records
 excepted, and the `php` fences inside the docblocks of `src/`. Each runs in a fresh PHP process, after
 `vendor/autoload.php` and, when the project has it, `tests/Documentation/prelude.php`, the place for the
