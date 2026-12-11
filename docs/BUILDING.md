@@ -17,7 +17,7 @@ Alternatively use `make install`, `make quality`, `make build`, `make verify` an
 
 ## Archive contents
 
-The native builder (`bin/build-phar.php`) adds the PHP classes under `src/`, `bin/kcode`, `LICENSE` and an inline PSR-4 autoloader, and compresses the files with GZ. Since 1.3.0 it also adds the four allowlisted scripts of `resources/quality` and every Python script of `resources/evidence`. Since 1.4.0 it also adds the two Semgrep rule files of `resources/security`, which `kcode security:scan` uses. (unreleased) It also adds the specification manifest and its pin from `resources/specification`, which `kcode complexity` and `kcode spec:check` read. Tool dependencies are not bundled: the `.kcode/vendor` of the target project is provisioned at run time. `box.json` is left from the Box-based build that the native builder replaced; no script or workflow reads it.
+The native builder (`bin/build-phar.php`) adds the PHP classes under `src/`, `bin/kcode`, `LICENSE` and an inline PSR-4 autoloader, and compresses the files with GZ. Since 1.3.0 it also adds the four allowlisted scripts of `resources/quality` and every Python script of `resources/evidence`. Since 1.4.0 it also adds the two Semgrep rule files of `resources/security`, which `kcode security:scan` uses. Since 1.6.0 it also adds the specification manifest and its pin from `resources/specification`, which `kcode complexity` and `kcode spec:check` read. Tool dependencies are not bundled: the `.kcode/vendor` of the target project is provisioned at run time. `box.json` is left from the Box-based build that the native builder replaced; no script or workflow reads it.
 
 ```mermaid
 flowchart LR

@@ -1,6 +1,6 @@
 # SPEC-002: CLI Command Interface and Execution Pipeline
 
-**Version:** 1.5.0
+**Version:** 1.6.0
 **Status:** Normative
 **Date:** 2025-02-28 (revised 2026-12-10)
 **Author:** Walmir Silva
@@ -66,7 +66,7 @@ The [shared checks and evidence guide](../EVIDENCE.md) describes their arguments
 
 Since 1.4.0, `bin/kcode` also registers `assure`, `security:sca`, `security:scan`, `security:image`, `security:dast`, `security:dependencies`, `security:release` and the `docs:*` commands. `Application` prepares neither the toolchain nor the container for them; `assure` calls `Devkit::prepareToolchain()` itself before it runs its controls. The [CLI reference](../CLI.md) owns their options and exit codes, and [Documentation sources and verification](../DOCUMENTATION.md) describes the `docs:*` commands.
 
-(unreleased) `bin/kcode` also registers `spec:check`. `Application` prepares neither the toolchain nor the container for it, and with `--json` it does not reroute the output of attached processes, since the command starts none: the command reads the project when it executes, so a project it cannot read gives an incomplete result instead of an error before the command. The [CLI reference](../CLI.md#specification-conformance) owns its options and exit codes.
+Since 1.6.0, `bin/kcode` also registers `spec:check`. `Application` prepares neither the toolchain nor the container for it, and with `--json` it does not reroute the output of attached processes, since the command starts none: the command reads the project when it executes, so a project it cannot read gives an incomplete result instead of an error before the command. The [CLI reference](../CLI.md#specification-conformance) owns its options and exit codes.
 
 ### 3.2 Command-specific options
 

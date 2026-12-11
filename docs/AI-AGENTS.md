@@ -73,7 +73,7 @@ from the project, or set the working directory in the client configuration.
 | `secret_scan` | `kcode secret:scan` |
 | `complexity` | `kcode complexity` |
 | `docs_lint`, `docs_verify`, `docs_references`, `docs_architecture` | `kcode docs:lint`, `docs:verify`, `docs:references`, `docs:architecture` |
-| `docs_examples` | `kcode docs:examples:run --json` (unreleased) |
+| `docs_examples` | `kcode docs:examples:run --json` |
 | `commands` | `kcode --help --json` |
 
 Each call runs its command as a child of the same launcher and returns `exit_code`, `passed`, `output`
