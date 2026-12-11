@@ -354,8 +354,10 @@ The third runs the gate with a read-only token.
   the official CycloneDX 1.5 schema, and every review and every admission report against its schema.
   The three CycloneDX schema files come from revision `c320fc0f0b46873864927d9d5684eea7ba439728` of
   `CycloneDX/specification` and are checked by SHA-256 before use, as is the GitHub CLI archive.
-- The same job assembles the candidate of the revision (PHAR, checksum, SBOM and the evidence of both
-  dependency audits) and checks that the gate holds it back as `incomplete` while no attestation
+- The same job assembles the candidate of the revision (PHAR, checksum, SBOM and the evidence of a scan
+  with the six providers of `kcode security:scan` required, under a policy that blocks from severity
+  `low`; until 1.6.0 the evidence of both dependency audits under a policy that blocked from `high`) and
+  checks that the gate holds it back as `incomplete` while no attestation
   exists. On main, `Release Candidate Attestation` attests that PHAR and `Release Candidate Admission`
   checks that the gate admits it, rejects it with one byte appended, and holds it back when another
   revision is expected and when the evidence is missing. Nothing is published.

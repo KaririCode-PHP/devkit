@@ -59,13 +59,16 @@ jobs:
       - name: Static analysis
         run: php bin/kcode analyse
 
-      # The bundled scripts and the launcher are outside src/, which the commands above check.
+      # The committed PHPStan and PHP-CS-Fixer configurations cover the bundled scripts and the launcher.
+      # Psalm checks them at errorLevel 3 with the generated configuration: they include files whose path
+      # is known at run time only, which errorLevel 1 reports and nothing but a suppression would hide (ADR-026).
       - name: Bundled scripts and launcher
         run: |
-          php bin/kcode run phpstan analyse --configuration=.kcode/phpstan.neon --no-progress resources/quality bin/build-phar.php bin/kcode
           php bin/kcode run psalm --config=.kcode/psalm.xml --no-progress resources/quality bin/build-phar.php bin/kcode
-          php bin/kcode run php-cs-fixer fix --config=.kcode/php-cs-fixer.php --dry-run --diff resources/quality bin/build-phar.php bin/kcode
           php bin/kcode run rector process --config=.kcode/rector.php --dry-run resources/quality bin/build-phar.php bin/kcode
+
+      - name: Specification conformance
+        run: php bin/kcode spec:check
 
       - name: Rector
         run: php bin/kcode rector
@@ -81,6 +84,9 @@ jobs:
 
       - name: Documentation examples
         run: php bin/kcode docs:examples:run
+
+      - name: Fail-closed suite
+        run: php bin/kcode test --group=fail-closed
 
       - name: Tests
         run: php bin/kcode test --coverage --fail-on-risky --fail-on-warning
@@ -119,6 +125,12 @@ jobs:
 
       - name: Verify PHAR
         run: |
+          if php -r '$n = 0; foreach (new RecursiveIteratorIterator(new Phar($argv[1])) as $file) { if (preg_match("~/\.(git|github)(/|$)~", $file->getPathname()) === 1) { echo $file->getPathname(), PHP_EOL; ++$n; } } exit($n === 0 ? 0 : 1);' build/kcode.phar; then
+            echo '✓ The PHAR holds no version control metadata'
+          else
+            echo 'The PHAR holds version control metadata.'
+            exit 1
+          fi
           php build/kcode.phar --version
           php build/kcode.phar --help
           php build/kcode.phar --help --json | php -r 'json_decode(stream_get_contents(STDIN), flags: JSON_THROW_ON_ERROR);'
@@ -297,19 +309,11 @@ jobs:
           (cd "$candidate" && sha256sum kcode.phar > kcode.phar.sha256)
           php build/kcode.phar --no-docker sbom "$candidate/kcode.cdx.json"
           digest() { sha256sum "$1" | cut -d' ' -f1; }
-          composer="$(realpath "$(command -v composer)")"
-          version="$(composer --version --no-ansi | sed -nE 's/^Composer version ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' | head -n1)"
-          jq --compact-output --null-input --arg path "$composer" --arg sha256 "$(digest "$composer")" --arg version "$version" '{
-            schema_version: "1.0",
-            required: ["composer-audit", "composer-audit-toolchain"],
-            providers: ["composer-audit", "composer-audit-toolchain"] | map({id: ., version: $version, path: $path, sha256: $sha256, timeout_ms: 240000, output_bytes: 8388608})
-          }' > "$candidate/security-config.json"
-          printf '%s' '{"minimum_blocking_severity":"high","schema_version":"1.0"}' > "$candidate/security-policy.json"
-          php build/kcode.phar --no-docker security:scan \
-            "--config=$candidate/security-config.json" "--config-sha256=$(digest "$candidate/security-config.json")" \
-            "--policy=$candidate/security-policy.json" "--policy-sha256=$(digest "$candidate/security-policy.json")" \
-            "--revision=$(git rev-parse HEAD)" "--source-sha256=$(git archive --format=tar HEAD | sha256sum | cut -d' ' -f1)" --state=clean \
-            "--json=$candidate/security-evidence.json"
+          # The gate of §24 on this revision: the six providers required, and a finding of low severity or
+          # higher blocks. The configuration and the policy stay beside the evidence for the admission.
+          php tests/security-self-scan.php "--composer=$(realpath "$(command -v composer)")" \
+            "--psalm=$PWD/vendor/vimeo/psalm/psalm" "--gitleaks=$RUNNER_TEMP/gitleaks/gitleaks" \
+            "--semgrep=$RUNNER_TEMP/semgrep/bin/semgrep" --kcode=build/kcode.phar "--report=$candidate"
           {
             echo "phar_sha256=$(digest "$candidate/kcode.phar")"
             echo "evidence_sha256=$(digest "$candidate/security-evidence.json")"
