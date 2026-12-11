@@ -160,17 +160,29 @@ final readonly class SecurityEvidence
     public static function declaredContext(string $bytes): array
     {
         $context = Decoded::array(self::member(self::document($bytes), 'context')) ?? [];
-        $revision = Decoded::string($context['revision'] ?? null);
-        $source = Decoded::string($context['source_sha256'] ?? null);
-        $dirty = Decoded::bool($context['dirty'] ?? null);
-        $run = Decoded::string($context['run_id'] ?? null);
-        if (null === $revision || 1 !== preg_match('/\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/', $revision)
-            || null === $source || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $source)
-            || null === $dirty || null === $run || 1 !== preg_match('/\A[0-9a-f]{32}\z/', $run)) {
-            throw new InvalidArgumentException('Invalid evidence context.');
+
+        return [
+            'revision' => self::text($context, 'revision', '/\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/', 'Invalid evidence context.'),
+            'source_sha256' => self::text($context, 'source_sha256', '/\A[0-9a-f]{64}\z/', 'Invalid evidence context.'),
+            'dirty' => Decoded::bool($context['dirty'] ?? null) ?? throw new InvalidArgumentException('Invalid evidence context.'),
+            'run_id' => self::text($context, 'run_id', '/\A[0-9a-f]{32}\z/', 'Invalid evidence context.'),
+        ];
+    }
+
+    /**
+     * A member of a decoded object that is text matching a pattern.
+     *
+     * @param array<array-key, mixed> $fields
+     * @param non-empty-string        $pattern
+     */
+    private static function text(array $fields, string $key, string $pattern, string $refusal): string
+    {
+        $value = Decoded::string($fields[$key] ?? null);
+        if (null === $value || 1 !== preg_match($pattern, $value)) {
+            throw new InvalidArgumentException($refusal);
         }
 
-        return ['revision' => $revision, 'source_sha256' => $source, 'dirty' => $dirty, 'run_id' => $run];
+        return $value;
     }
 
     /** The decoded evidence document, or null when it is over the byte budget or is not JSON. */
@@ -192,21 +204,15 @@ final readonly class SecurityEvidence
     /** @param array<array-key, mixed> $record */
     private static function restoreReport(array $record): ProviderScanReport
     {
-        $provider = Decoded::string($record['provider'] ?? null);
-        $version = Decoded::string($record['version'] ?? null);
-        $sha256 = Decoded::string($record['sha256'] ?? null);
-        $scope = Decoded::string($record['scope'] ?? null);
-        $declared = Decoded::string($record['status'] ?? null);
-        if (null === $provider || null === $version || null === $sha256 || null === $scope || null === $declared) {
-            throw new InvalidArgumentException('Invalid evidence report identity.');
-        }
-        $status = ScanStatus::tryFrom($declared);
+        $identity = static fn(string $key): string => self::text($record, $key, '/\A/', 'Invalid evidence report identity.');
+        $origin = new ReportOrigin($identity('provider'), $identity('version'), $identity('sha256'), $identity('scope'));
+        $status = ScanStatus::tryFrom($identity('status'));
         $findings = Decoded::array($record['findings'] ?? null);
         if (null === $status || null === $findings || ! array_is_list($findings)) {
             throw new InvalidArgumentException('Invalid evidence report status or findings.');
         }
 
-        return new ProviderScanReport(new ReportOrigin($provider, $version, $sha256, $scope), $status, array_map(self::restoreFinding(...), $findings));
+        return new ProviderScanReport($origin, $status, array_map(self::restoreFinding(...), $findings));
     }
 
     private static function restoreFinding(mixed $finding): SecurityFinding

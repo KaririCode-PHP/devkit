@@ -521,7 +521,7 @@ final class AssureCommand extends AbstractCommand
      * @param array<string, string> $options
      * @param list<string>          $names
      */
-    private static function given(array $options, array $names): int
+    private function given(array $options, array $names): int
     {
         return \count(array_intersect_key($options, array_flip($names)));
     }
@@ -529,14 +529,14 @@ final class AssureCommand extends AbstractCommand
     /** @param array<string, string> $options */
     private function admissible(array $options): bool
     {
-        $source = self::given($options, self::SOURCE);
-        $documents = self::given($options, self::DOCUMENTS);
+        $source = $this->given($options, self::SOURCE);
+        $documents = $this->given($options, self::DOCUMENTS);
         // The owner documents are of use for a declared source only.
         $whole = \in_array($source, [0, 3], true) && (0 === $documents || (4 === $documents && 3 === $source));
 
         return $whole && match (true) {
-            isset($options['verify']) => 3 === $source && isset($options['sha256']) && 0 === self::given($options, ['profile', 'plan', 'evidence']),
-            isset($options['plan']) => \count($options) === 1 + self::given($options, ['profile']),
+            isset($options['verify']) => 3 === $source && isset($options['sha256']) && 0 === $this->given($options, ['profile', 'plan', 'evidence']),
+            isset($options['plan']) => \count($options) === 1 + $this->given($options, ['profile']),
             default => ! isset($options['sha256']) && (! isset($options['evidence']) || 3 === $source),
         };
     }

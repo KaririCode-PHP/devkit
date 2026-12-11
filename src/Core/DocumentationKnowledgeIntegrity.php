@@ -41,7 +41,7 @@ final class DocumentationKnowledgeIntegrity
     public function inspect(string $bytes): array
     {
         try {
-            $envelope = DocumentationJsonFields::of(self::encodable(json_decode($bytes, true, 512, JSON_THROW_ON_ERROR)));
+            $envelope = DocumentationJsonFields::of($this->encodable(json_decode($bytes, true, 512, JSON_THROW_ON_ERROR)));
         } catch (JsonException) {
             return $this->invalid('Invalid JSON.');
         }
@@ -452,7 +452,7 @@ final class DocumentationKnowledgeIntegrity
     }
 
     /** The decoded value, once it is known to encode again: a number beyond the float range decodes to INF, which the digests of the export cannot encode. */
-    private static function encodable(mixed $data): mixed
+    private function encodable(mixed $data): mixed
     {
         json_encode($data, JSON_THROW_ON_ERROR);
 

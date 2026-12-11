@@ -116,7 +116,7 @@ final readonly class SemgrepAdapter implements ScanProvider
         $report = Decoded::object(json_decode($stdout, false, 64, JSON_THROW_ON_ERROR));
         $results = Decoded::array($report->results ?? null);
         $scanned = Decoded::array(Decoded::object($report->paths ?? null)->scanned ?? null);
-        if (null === $report || ! $this->complete($report) || null === $results || ! array_is_list($results) || null === $scanned) {
+        if (! $report instanceof \stdClass || ! $this->complete($report) || null === $results || ! array_is_list($results) || null === $scanned) {
             throw new InvalidArgumentException('Semgrep report is partial, failed or from another version.');
         }
 
@@ -153,27 +153,28 @@ final readonly class SemgrepAdapter implements ScanProvider
         $object = Decoded::object($match);
         $rule = Decoded::string($object->check_id ?? null);
         $path = Decoded::string($object->path ?? null);
-        $start = Decoded::object($object->start ?? null);
-        $end = Decoded::object($object->end ?? null);
-        $extra = Decoded::object($object->extra ?? null);
         // A match names its rule and a file of the scope.
-        if (null === $rule || null === $path || ! isset($scope[$path]) || null === $start || null === $end || null === $extra) {
+        if (null === $rule || null === $path || ! isset($scope[$path])) {
             throw new InvalidArgumentException('Unsupported Semgrep finding.');
         }
-        $position = $this->position($start, $end);
+        $classification = $this->classification(Decoded::object($object->extra ?? null));
+        $position = $this->position(Decoded::object($object->start ?? null), Decoded::object($object->end ?? null));
 
         return SecurityFinding::fromArray([
             'schema_version' => '1.0', 'provider' => $this->id(), 'provider_version' => $this->version,
             'provider_sha256' => $this->sha256, 'category' => $this->scope instanceof ConfigurationScope ? 'configuration' : 'sast', 'subject_kind' => 'source',
             'subject' => $path, 'line' => $position[0], 'rule' => $rule,
             'occurrence' => \sprintf('%d:%d-%d:%d', ...$position),
-            ...$this->classification($extra),
+            ...$classification,
         ]);
     }
 
     /** @return non-empty-list<int> Start line, start column, end line and end column of a match */
-    private function position(stdClass $start, stdClass $end): array
+    private function position(?stdClass $start, ?stdClass $end): array
     {
+        if (! $start instanceof stdClass || ! $end instanceof stdClass) {
+            throw new InvalidArgumentException('Unsupported Semgrep finding.');
+        }
         $position = [];
         foreach ([$start->line ?? null, $start->col ?? null, $end->line ?? null, $end->col ?? null] as $value) {
             if (! \is_int($value) || $value < 1) {
@@ -190,8 +191,11 @@ final readonly class SemgrepAdapter implements ScanProvider
      *
      * @return array{severity: string, confidence: string, cve: null, cwe: ?string, cvss_tenths: null, cvss_vector: null}
      */
-    private function classification(stdClass $extra): array
+    private function classification(?stdClass $extra): array
     {
+        if (! $extra instanceof stdClass) {
+            throw new InvalidArgumentException('Unsupported Semgrep finding.');
+        }
         $metadata = Decoded::object($extra->metadata ?? null);
         $severity = Decoded::string($extra->severity ?? null);
 

@@ -33,7 +33,7 @@ final readonly class ProjectLocator
      */
     public function locate(string $startDirectory): string
     {
-        $directory = $this->outsideDevkitDirectory(self::real($startDirectory));
+        $directory = $this->outsideDevkitDirectory($this->real($startDirectory));
 
         while (true) {
             if (is_file($directory . DIRECTORY_SEPARATOR . self::MANIFEST)) {
@@ -66,7 +66,7 @@ final readonly class ProjectLocator
     }
 
     /** The canonical path of a directory, or the path as given when it cannot be resolved. */
-    private static function real(string $directory): string
+    private function real(string $directory): string
     {
         $real = realpath($directory);
 

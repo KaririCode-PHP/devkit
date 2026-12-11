@@ -126,7 +126,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     private function report(string $stdout): stdClass
     {
         $report = Decoded::object(json_decode($stdout, false, 32, JSON_THROW_ON_ERROR));
-        if (null === $report || ! property_exists($report, 'advisories') || ! property_exists($report, 'abandoned')) {
+        if (! $report instanceof \stdClass || ! property_exists($report, 'advisories') || ! property_exists($report, 'abandoned')) {
             throw new InvalidArgumentException('Composer audit report is incomplete.');
         }
         $fields = get_object_vars($report);

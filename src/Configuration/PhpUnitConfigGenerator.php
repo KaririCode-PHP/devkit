@@ -92,8 +92,8 @@ final class PhpUnitConfigGenerator implements ConfigGenerator
         $xml = '';
 
         foreach ($context->testSuites as $name => $relativeDir) {
-            $xml .= '        <testsuite name="' . self::xml($name) . "\">\n";
-            $xml .= '            <directory>' . self::xml('../' . $relativeDir) . "</directory>\n";
+            $xml .= '        <testsuite name="' . $this->xml($name) . "\">\n";
+            $xml .= '            <directory>' . $this->xml('../' . $relativeDir) . "</directory>\n";
             $xml .= "        </testsuite>\n";
         }
 
@@ -116,7 +116,7 @@ final class PhpUnitConfigGenerator implements ConfigGenerator
      * Text for an XML attribute or element: a directory or a suite name may hold any character, and a suite
      * named by digits only is an integer key.
      */
-    private static function xml(int|string $text): string
+    private function xml(int|string $text): string
     {
         return htmlspecialchars((string) $text, ENT_XML1 | ENT_QUOTES, 'UTF-8');
     }
@@ -128,7 +128,7 @@ final class PhpUnitConfigGenerator implements ConfigGenerator
         $xml = '';
 
         foreach ($dirs as $dir) {
-            $xml .= $pad . '<directory>' . self::xml('../' . $dir) . "</directory>\n";
+            $xml .= $pad . '<directory>' . $this->xml('../' . $dir) . "</directory>\n";
         }
 
         return $xml;

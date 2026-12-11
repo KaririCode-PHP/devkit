@@ -73,7 +73,7 @@ final readonly class SecurityOrchestrator
             if (! array_is_list($arguments)) {
                 throw new InvalidArgumentException('Invalid adapter arguments.');
             }
-            if (! array_all($arguments, self::admissibleArgument(...))) {
+            if (! array_all($arguments, $this->admissibleArgument(...))) {
                 throw new InvalidArgumentException('Invalid adapter argument.');
             }
             $result = $this->executor->execute($pin, $arguments, $plan->directory, $plan->environment);
@@ -94,7 +94,7 @@ final readonly class SecurityOrchestrator
     }
 
     /** An adapter is held to its declared list of strings at run time too: a string without a NUL byte. */
-    private static function admissibleArgument(mixed $argument): bool
+    private function admissibleArgument(mixed $argument): bool
     {
         return \is_string($argument) && ! str_contains($argument, "\0");
     }

@@ -46,7 +46,15 @@ final class Decoded
      */
     public static function arrays(mixed $value): array
     {
-        return \is_array($value) ? array_values(array_filter($value, static fn(mixed $entry): bool => \is_array($entry))) : [];
+        $value = \is_array($value) ? $value : [];
+        $arrays = [];
+        foreach (array_keys($value) as $key) {
+            if (\is_array($value[$key])) {
+                $arrays[] = $value[$key];
+            }
+        }
+
+        return $arrays;
     }
 
     /**
@@ -56,7 +64,15 @@ final class Decoded
      */
     public static function strings(mixed $value): array
     {
-        return \is_array($value) ? array_values(array_filter($value, static fn(mixed $entry): bool => \is_string($entry))) : [];
+        $value = \is_array($value) ? $value : [];
+        $strings = [];
+        foreach (array_keys($value) as $key) {
+            if (\is_string($value[$key])) {
+                $strings[] = $value[$key];
+            }
+        }
+
+        return $strings;
     }
 
     /**
@@ -69,7 +85,7 @@ final class Decoded
         if (! \is_array($value)) {
             return null;
         }
-        $keys = array_filter(array_keys($value), static fn(int|string $key): bool => \is_string($key));
+        $keys = self::strings(array_keys($value));
 
         return \count($keys) === \count($value) ? array_combine($keys, array_values($value)) : null;
     }
@@ -97,8 +113,17 @@ final class Decoded
     public static function stringMap(mixed $value): ?array
     {
         $map = self::map($value);
-        $strings = null === $map ? [] : array_filter($map, static fn(mixed $entry): bool => \is_string($entry));
+        if (null === $map) {
+            return null;
+        }
+        $strings = [];
+        foreach (array_keys($map) as $key) {
+            if (! \is_string($map[$key])) {
+                return null;
+            }
+            $strings[$key] = $map[$key];
+        }
 
-        return null !== $map && \count($strings) === \count($map) ? $strings : null;
+        return $strings;
     }
 }

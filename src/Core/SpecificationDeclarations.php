@@ -63,19 +63,20 @@ final readonly class SpecificationDeclarations
     /** @return Result */
     private function declaration(mixed $declarations, mixed $beside, string $path, bool $required): array
     {
-        $check = $this->specification->declarationKey . '.' . $path;
+        $check = $this->checkName($path);
         $first = explode('.', $path)[0];
 
         if (\is_array($beside) && \array_key_exists($first, $beside)) {
             return $this->result($check, 'failed', \sprintf('%s is declared beside %s, where nothing reads it; declare it under that key only', $first, $this->specification->declarationKey));
         }
 
-        return $this->declared($check, $path, $this->at($declarations, explode('.', $path)), $declarations, $required);
+        return $this->declared($path, $this->at($declarations, explode('.', $path)), $declarations, $required);
     }
 
     /** @return Result */
-    private function declared(string $check, string $path, mixed $value, mixed $declarations, bool $required): array
+    private function declared(string $path, mixed $value, mixed $declarations, bool $required): array
     {
+        $check = $this->checkName($path);
         if (null === $value) {
             return $required
                 ? $this->result($check, 'failed', 'not declared; the specification requires it')
@@ -159,6 +160,12 @@ final readonly class SpecificationDeclarations
             false === $json => 'a value that cannot be shown',
             default => $json,
         };
+    }
+
+    /** The name of the check of a declaration path. */
+    private function checkName(string $path): string
+    {
+        return $this->specification->declarationKey . '.' . $path;
     }
 
     /**

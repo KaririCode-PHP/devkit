@@ -182,9 +182,15 @@ final readonly class Specification
      */
     private static function integers(?array $values, string $field): array
     {
-        $integers = array_filter(self::need($values, $field), static fn(mixed $value): bool => \is_int($value));
+        $values = self::need($values, $field);
+        $integers = [];
+        foreach (array_keys($values) as $index) {
+            if (\is_int($values[$index])) {
+                $integers[] = $values[$index];
+            }
+        }
 
-        return self::need(\count($integers) === \count($values ?? []) && [] !== $integers ? array_values($integers) : null, $field);
+        return self::need(\count($integers) === \count($values) && [] !== $integers ? $integers : null, $field);
     }
 
     /**

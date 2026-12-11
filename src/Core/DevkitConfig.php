@@ -181,8 +181,14 @@ final readonly class DevkitConfig
     public function toolVersions(): array
     {
         $tools = Decoded::map($this->overrides['tools'] ?? null) ?? [];
+        $versions = [];
+        foreach (array_keys($tools) as $tool) {
+            if (\is_string($tools[$tool])) {
+                $versions[$tool] = $tools[$tool];
+            }
+        }
 
-        return array_filter($tools, static fn(mixed $constraint): bool => \is_string($constraint));
+        return $versions;
     }
 
     public function hasOverrides(): bool

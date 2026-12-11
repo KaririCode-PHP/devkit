@@ -324,7 +324,7 @@ final class TrivyImageAdapter implements ScanProvider
         $source = Decoded::string($vulnerability->SeveritySource ?? null);
         $sources = Decoded::object($vulnerability->CVSS ?? null);
 
-        return null === $source || null === $sources ? null : Decoded::object(get_object_vars($sources)[$source] ?? null);
+        return null === $source || ! $sources instanceof \stdClass ? null : Decoded::object(get_object_vars($sources)[$source] ?? null);
     }
 
     /** A CVSS base score in tenths, when it is a number from 0 to 10. */
@@ -357,7 +357,7 @@ final class TrivyImageAdapter implements ScanProvider
     /** Whether the release no longer receives security fixes: Trivy leaves EOSL out while it does, and writes true. */
     private function ended(stdClass $os): bool
     {
-        return property_exists($os, 'EOSL') ? Decoded::bool($os->EOSL) ?? throw new InvalidArgumentException('Invalid Trivy operating system report.') : false;
+        return property_exists($os, 'EOSL') && (Decoded::bool($os->EOSL) ?? throw new InvalidArgumentException('Invalid Trivy operating system report.'));
     }
 
     /**

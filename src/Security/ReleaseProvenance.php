@@ -181,7 +181,10 @@ final readonly class ReleaseProvenance
         $statement = Decoded::array($this->member($result, 'statement'));
         $predicate = Decoded::string($this->member($statement, 'predicateType'));
         $subjects = Decoded::array($this->member($statement, 'subject'));
-        if (null === $certificate || null === $predicate || null === $subjects || \count($subjects) > 4096) {
+        if (null === $certificate || null === $predicate) {
+            throw new InvalidArgumentException('Invalid verified attestation.');
+        }
+        if (null === $subjects || \count($subjects) > 4096) {
             throw new InvalidArgumentException('Invalid verified attestation.');
         }
 
@@ -194,9 +197,14 @@ final readonly class ReleaseProvenance
      */
     private function fields(array $certificate): array
     {
-        $named = array_filter($certificate, static fn(int|string $name): bool => \is_string($name), ARRAY_FILTER_USE_KEY);
+        $fields = [];
+        foreach (array_keys($certificate) as $name) {
+            if (\is_string($name) && \is_string($certificate[$name])) {
+                $fields[$name] = $certificate[$name];
+            }
+        }
 
-        return Decoded::stringMap(array_filter($named, static fn(mixed $value): bool => \is_string($value))) ?? [];
+        return $fields;
     }
 
     /**
