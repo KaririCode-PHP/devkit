@@ -42,7 +42,7 @@ final readonly class ToolchainState
     /** Fingerprint of the inputs the generated configs depend on. */
     public function configsFingerprint(ProjectContext $context): string
     {
-        return sha1(implode("\0", [
+        return hash('sha256', implode("\0", [
             $this->devkitVersion,
             $this->read($context->rootPath('composer.json')),
             $this->read($context->rootPath('devkit.php')),
@@ -52,7 +52,7 @@ final readonly class ToolchainState
     /** Fingerprint of the inputs the installed toolchain depends on. */
     public function toolsFingerprint(ProjectContext $context): string
     {
-        return sha1(implode("\0", [
+        return hash('sha256', implode("\0", [
             $this->read($context->configPath('composer.json')),
             $this->read($context->rootPath(self::LOCK_FILE)),
         ]));

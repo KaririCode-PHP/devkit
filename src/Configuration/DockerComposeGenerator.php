@@ -83,7 +83,7 @@ final readonly class DockerComposeGenerator implements ConfigGenerator
     /** Local tag of the generated image, shared by projects with an identical Dockerfile. */
     public function imageTag(ProjectContext $context): string
     {
-        $fingerprint = substr(sha1($this->dockerfile->generate($context)), 0, 12);
+        $fingerprint = substr(hash('sha256', $this->dockerfile->generate($context)), 0, 12);
 
         return "kcode-php:{$context->docker->phpVersion}-{$fingerprint}";
     }
