@@ -19,9 +19,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- `kcode` bundles the manifest of KaririCode Specification 4.5.0 (release candidate, commit `3ba6023`) in place of 4.4.0: §17, the documentation standard, and §32.3, the compatibility promise, are new; the complexity budgets of §13 and the rules `spec:check` reads are unchanged. `kcode complexity` and `spec:check` now name 4.5.0, and a project that declares 4.4.0 or earlier gets the warning of an older `spec`, not a failure.
 - `ProcessExecutor::execute()` takes an optional time limit: a process still running when it passes is killed (the direct child), and its `ToolResult` is `timedOut`, with exit code 124 and the output written before.
 - The fence parser of `docs:examples` is shared with `docs:examples:run` (`MarkdownFences`); what `docs:examples` reports does not change.
-- `kcode complexity` reads its budgets from the bundled specification manifest instead of constants of its script, and its summary names the version of the specification. The script refuses a manifest that counts in another way, and refuses to run without one, so it runs only through `kcode complexity`. The budgets are those of the specification 4.4.0, the same as before.
+- `kcode complexity` reads its budgets from the bundled specification manifest instead of constants of its script, and its summary names the version of the specification. The script refuses a manifest that counts in another way, and refuses to run without one, so it runs only through `kcode complexity`. The budgets are the same as before, in 4.4.0 and 4.5.0 alike.
 - With `--json`, `kcode` sends the output of attached processes to standard error only for a command that prepares a toolchain or a container; `spec:check` prepares neither. The commands that accepted `--json` before all prepare a toolchain, so their output does not change.
 - The source and the bundled scripts cite the specification by section only, and the comment `kcode migrate --keep-configs` writes to `devkit.php` reads "KaririCode Specification §31" instead of "KaririCode Spec V4.3.3 §31".
 
