@@ -28,8 +28,10 @@ jobs:
       publish: ${{ steps.check.outputs.publish }}
       version: ${{ steps.check.outputs.version }}
       revision: ${{ steps.check.outputs.revision }}
+      tag_object: ${{ steps.check.outputs.tag_object }}
       phar_sha256: ${{ steps.build.outputs.phar_sha256 }}
       notes_sha256: ${{ steps.build.outputs.notes_sha256 }}
+      sbom_sha256: ${{ steps.build.outputs.sbom_sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -63,8 +65,28 @@ jobs:
             echo 'Version already released; no publication.'
             exit 0
           fi
-          if git show-ref --verify --quiet "refs/tags/$tag"; then
-            test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$revision"
+          # A release is a signed tag on the revision whose gates passed (KaririCode Specification §32.2).
+          # Without the tag the version waits for it; a lightweight tag, a tag on another commit or a
+          # signature GitHub does not verify stops the run.
+          if ! ref="$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq '.object.type + " " + .object.sha' 2>/dev/null)"; then
+            echo 'publish=false' >> "$GITHUB_OUTPUT"
+            echo "No tag $tag yet; push a signed tag $tag on $revision to publish."
+            exit 0
+          fi
+          read -r kind object <<< "$ref"
+          if [ "$kind" != tag ] || [[ ! "$object" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::$tag is a lightweight tag; a release needs a signed annotated tag."
+            exit 1
+          fi
+          signed="$(gh api "repos/$GH_REPO/git/tags/$object" --jq '[.object.type, .object.sha, (.verification.verified | tostring), .verification.reason] | join(" ")')"
+          read -r target_kind target verified reason <<< "$signed"
+          if [ "$target_kind" != commit ] || [ "$target" != "$revision" ]; then
+            echo "::error::$tag points to $target_kind $target, not to $revision."
+            exit 1
+          fi
+          if [ "$verified" != true ]; then
+            echo "::error::GitHub does not verify the signature of $tag ($reason)."
+            exit 1
           fi
           for workflow in ci.yml code-quality.yml; do
             result="$(gh api --method GET "repos/$GH_REPO/actions/workflows/$workflow/runs" \
@@ -83,7 +105,7 @@ jobs:
             printing && $0 != "---" { print }
           ' CHANGELOG.md > build/release-notes.md
           grep -q '[^[:space:]]' build/release-notes.md
-          printf 'version=%s\nrevision=%s\npublish=true\n' "$version" "$revision" >> "$GITHUB_OUTPUT"
+          printf 'version=%s\nrevision=%s\ntag_object=%s\npublish=true\n' "$version" "$revision" "$object" >> "$GITHUB_OUTPUT"
 
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
         if: steps.check.outputs.publish == 'true'
@@ -115,9 +137,17 @@ jobs:
           php build/kcode.phar --no-docker init
           php build/kcode.phar migrate --dry-run
           (cd build && sha256sum kcode.phar > kcode.phar.sha256)
-          printf 'phar_sha256=%s\nnotes_sha256=%s\n' \
+          # The SBOM of the release (§32.2), from the locks of this revision: the project lock that Composer
+          # resolves here, without its scripts and plugins, and the toolchain lock that kcode init installed.
+          composer install --no-interaction --prefer-dist --no-progress --no-scripts --no-plugins
+          COMPOSER_ROOT_VERSION="$VERSION" php build/kcode.phar --no-docker sbom build/kcode.cdx.json
+          jq -e --arg version "$VERSION" \
+            '.bomFormat == "CycloneDX" and .specVersion == "1.5" and .metadata.component.version == $version and (.components | length) > 0' \
+            build/kcode.cdx.json > /dev/null
+          printf 'phar_sha256=%s\nnotes_sha256=%s\nsbom_sha256=%s\n' \
             "$(sha256sum build/kcode.phar | cut -d' ' -f1)" \
-            "$(sha256sum build/release-notes.md | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+            "$(sha256sum build/release-notes.md | cut -d' ' -f1)" \
+            "$(sha256sum build/kcode.cdx.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: steps.check.outputs.publish == 'true'
@@ -126,6 +156,7 @@ jobs:
           path: |
             build/kcode.phar
             build/kcode.phar.sha256
+            build/kcode.cdx.json
             build/release-notes.md
           if-no-files-found: error
           retention-days: 7
@@ -176,7 +207,7 @@ jobs:
           retention-days: 7
 
   publish:
-    name: Publish immutable tag and verified assets
+    name: Publish the signed tag and verified assets
     needs: [candidate, attest]
     if: needs.candidate.outputs.publish == 'true'
     runs-on: ubuntu-24.04
@@ -201,22 +232,27 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.candidate.outputs.version }}
           REVISION: ${{ needs.candidate.outputs.revision }}
+          TAG_OBJECT: ${{ needs.candidate.outputs.tag_object }}
           PHAR_SHA256: ${{ needs.candidate.outputs.phar_sha256 }}
           NOTES_SHA256: ${{ needs.candidate.outputs.notes_sha256 }}
+          SBOM_SHA256: ${{ needs.candidate.outputs.sbom_sha256 }}
         run: |
           set -euo pipefail
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
           tag="v$VERSION"
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')" = "$REVISION"
+          [[ "$TAG_OBJECT" =~ ^[0-9a-f]{40}$ ]]
           [[ "$PHAR_SHA256" =~ ^[0-9a-f]{64}$ ]]
           [[ "$NOTES_SHA256" =~ ^[0-9a-f]{64}$ ]]
-          for file in kcode.phar kcode.phar.sha256 kcode.phar.sigstore.json release-notes.md; do
+          [[ "$SBOM_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          for file in kcode.phar kcode.phar.sha256 kcode.phar.sigstore.json kcode.cdx.json release-notes.md; do
             test -f "release/$file" && test ! -L "release/$file" || exit 1
           done
           printf '%s  kcode.phar\n' "$PHAR_SHA256" | cmp - release/kcode.phar.sha256
           test "$(sha256sum release/kcode.phar | cut -d' ' -f1)" = "$PHAR_SHA256"
           test "$(sha256sum release/release-notes.md | cut -d' ' -f1)" = "$NOTES_SHA256"
+          test "$(sha256sum release/kcode.cdx.json | cut -d' ' -f1)" = "$SBOM_SHA256"
           # Upstream verification, with no project code: these bytes are attested as a build of this
           # revision by this workflow, on a GitHub-hosted runner.
           gh attestation verify release/kcode.phar --repo "$GH_REPO" --bundle release/kcode.phar.sigstore.json \
@@ -227,13 +263,12 @@ jobs:
               --jq '.workflow_runs[0].conclusion // ""')"
             test "$result" = success
           done
-          refs="$(git ls-remote --tags "https://github.com/$GH_REPO.git" "refs/tags/$tag" "refs/tags/$tag^{}")"
-          flags=()
-          if [ -n "$refs" ]; then
-            target="$(printf '%s\n' "$refs" | tail -n1 | cut -f1)"
-            test "$target" = "$REVISION"
-            flags+=(--verify-tag)
-          fi
+          # The tag is still the signed tag the candidate job admitted: the same object, on the revision.
+          signed() {
+            test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq '.object.type + " " + .object.sha')" = "tag $TAG_OBJECT"
+            test "$(gh api "repos/$GH_REPO/git/tags/$TAG_OBJECT" --jq '[.object.type, .object.sha, (.verification.verified | tostring)] | join(" ")')" = "commit $REVISION true"
+          }
+          signed
           if gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
             echo 'Release already exists; not replacing.'
             exit 0
@@ -242,14 +277,17 @@ jobs:
 
           ## Installation
 
+          The tag $tag is signed, and GitHub verifies its signature.
           Download kcode.phar and kcode.phar.sha256 from this release.
           Run sha256sum -c kcode.phar.sha256 before installing.
           Verify the build provenance with the GitHub CLI:
           gh attestation verify kcode.phar --repo $GH_REPO --signer-workflow $GH_REPO/.github/workflows/release.yml --source-digest $REVISION
           The PHAR provisions tools into .kcode/; commit devkit.lock for reproducibility.
           Shared evidence commands require host Python 3.10+; distributed mutation is experimental.
+          kcode.cdx.json is the CycloneDX 1.5 SBOM of this release, from its Composer locks.
           EOF
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')" = "$REVISION"
-          gh release create "$tag" release/kcode.phar release/kcode.phar.sha256 release/kcode.phar.sigstore.json \
-            --repo "$GH_REPO" --target "$REVISION" --title "KaririCode Devkit $tag" \
-            --notes-file release/release-notes.md "${flags[@]}"
+          signed
+          gh release create "$tag" release/kcode.phar release/kcode.phar.sha256 release/kcode.phar.sigstore.json release/kcode.cdx.json \
+            --repo "$GH_REPO" --verify-tag --title "KaririCode Devkit $tag" \
+            --notes-file release/release-notes.md

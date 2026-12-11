@@ -150,7 +150,10 @@ is `passed`. On `main`, the release admission checks that evidence against the a
   `pip --require-hashes`; every GitHub Action is pinned to a full commit.
 - **SBOM.** `kcode sbom` writes the CycloneDX 1.5 inventory of the candidate, which CI validates against the
   official schema. See [Supply-chain assurance](docs/security/SUPPLY-CHAIN.md).
-- **Releases.** A version change merged into `main` publishes a release: the release workflow builds the
-  PHAR from that commit, attests its build provenance through Sigstore, and publishes the PHAR, its
-  `kcode.phar.sha256` and the bundle `kcode.phar.sigstore.json`. A tag `vX.Y.Z` names the release commit
-  and is never moved. [Releases](docs/RELEASES.md) shows how to verify a download.
+- **Releases.** A release is the signed tag `vX.Y.Z` on a commit of `main` whose gates passed: the
+  release workflow publishes only from a tag whose signature GitHub verifies, and never creates one. It
+  builds the PHAR from that commit, attests its build provenance through Sigstore, and publishes the PHAR,
+  its `kcode.phar.sha256`, the bundle `kcode.phar.sigstore.json` and, from 1.8.0 on, the SBOM
+  `kcode.cdx.json`. A tag never moves to another commit. v1.6.0 and v1.7.0, created as lightweight tags,
+  were replaced by signed tags on the same commits. [Releases](docs/RELEASES.md) shows how to verify a
+  download.

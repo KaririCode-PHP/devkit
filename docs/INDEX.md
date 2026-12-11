@@ -27,7 +27,7 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-016](adr/ADR-016-normalized-security-findings.md) | Normalized security findings | Accepted |
 | [ADR-017](adr/ADR-017-fail-closed-security-policy.md) | Fail-closed security policy evaluation | Accepted |
 | [ADR-018](adr/ADR-018-security-evidence-integrity.md) | Canonical security evidence and independent verification | Accepted |
-| [ADR-019](adr/ADR-019-ci-security-hardening.md) | CI and release security hardening | Accepted |
+| [ADR-019](adr/ADR-019-ci-security-hardening.md) | CI and release security hardening | Accepted, amended |
 | [ADR-020](adr/ADR-020-agent-integration.md) | Agent integration through the CLI, agent instructions and an MCP server | Accepted |
 | [ADR-021](adr/ADR-021-devkit-gates-itself.md) | The devkit runs its own gates on itself | Accepted, amended |
 | [ADR-022](adr/ADR-022-coverage-of-launcher-processes.md) | The coverage counts the launcher processes the tests start | Accepted |
@@ -37,6 +37,7 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-026](adr/ADR-026-devkit-meets-the-specification-gate.md) | The devkit meets the gate of the specification it checks | Accepted |
 | [ADR-027](adr/ADR-027-performance-engineering-architecture.md) | A performance rule needs a measurement that proves it | Accepted, amended |
 | [ADR-028](adr/ADR-028-performance-rules-from-the-specification.md) | kcode takes its performance rules and the defaults of its gate from the specification | Accepted |
+| [ADR-029](adr/ADR-029-release-from-a-signed-tag.md) | A release is published from a signed tag that GitHub verifies, with its SBOM | Accepted |
 
 ## Specifications
 
@@ -94,5 +95,5 @@ The JSON Schemas of the exported documents are in [schema](schema/).
 | [Makefile](../Makefile) | Build and quality targets; `make help` lists them |
 | [ci.yml](../.github/workflows/ci.yml) | Quality pipeline, performance rule proof, PHAR build smoke test, release candidate attestation and admission |
 | [code-quality.yml](../.github/workflows/code-quality.yml) | Dependency validation and security audit of the project lock |
-| [release.yml](../.github/workflows/release.yml) | Publishes the version in `src/Core/Devkit.php` once CI and Code Quality pass on `main`, if that version has no release yet |
+| [release.yml](../.github/workflows/release.yml) | Publishes the version in `src/Core/Devkit.php` from its signed tag once CI and Code Quality pass on `main`, if that version has no release yet, with the PHAR, its checksum, its attestation and its SBOM |
 | [CHANGELOG.md](../CHANGELOG.md) | Release history and the unreleased changes |

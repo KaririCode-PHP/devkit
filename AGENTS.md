@@ -92,7 +92,8 @@ change that makes it.
 - Record a consequential decision as an ADR in `docs/adr/`. An accepted ADR is not edited; only its
   status line changes.
 - Do not change the version in `src/Core/Devkit.php`, create a tag or publish a release without the
-  maintainer: a version change merged into `main` publishes a release.
+  maintainer: a version change on `main` and the signed tag `vX.Y.Z` on it publish a release
+  ([ADR-029](docs/adr/ADR-029-release-from-a-signed-tag.md)).
 - The `tests/*-real.php` scripts need network access and pinned external tools; the PHPUnit suite needs
   neither.
 - Never point `security:image` or `security:dast` at a target you are not authorized to scan.

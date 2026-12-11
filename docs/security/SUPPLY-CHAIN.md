@@ -382,7 +382,10 @@ source launcher and the PHAR. The CI runs of the accepted revision are in the
 A release carries the PHAR and, from 1.3.0 on, its SHA-256 checksum. The [release workflow](../../.github/workflows/release.yml)
 publishes only after CI and Code Quality succeeded for the exact main revision, and the publishing job
 compares the PHAR and release-note digests the candidate job produced
-([SPEC-012](../spec/SPEC-012-ci-security-hardening.md)). The checksum verifies bytes against a digest
+([SPEC-012](../spec/SPEC-012-ci-security-hardening.md)). From 1.8.0 on it publishes only from the
+annotated tag of the version on that revision, whose signature GitHub verifies, and it adds
+`kcode.cdx.json`, the SBOM of the release, which it writes from the locks after the PHAR
+([ADR-029](../adr/ADR-029-release-from-a-signed-tag.md)). The checksum verifies bytes against a digest
 the reader already trusts, not who built them.
 
 Releases up to v1.3.1 carry no attestation. From 1.4.0 on, the workflow also attests the
