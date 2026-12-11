@@ -66,7 +66,8 @@ the JIT.
     - so cannot an absolute count from another PHP version than the baseline's (exit 2).
   - A benchmark can name a reference measured in the same run. It is then compared by ratio, which a new PHP
     build moves far less than the counts themselves.
-  - `--update-baseline` writes the file, which only a reviewed commit changes.
+  - `--update-baseline` measures every configured mode and writes the file, which only a reviewed commit
+    changes.
 - **Every run proves its mode.**
   - The counter disables PCOV and Xdebug.
   - It prepends a probe that records, when the process ends, the PHP version, whether OPcache and the JIT

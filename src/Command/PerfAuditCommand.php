@@ -14,11 +14,13 @@ use JsonException;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\DevkitException;
+use KaririCode\Devkit\Performance\AuditScope;
 use KaririCode\Devkit\Performance\PerformanceEvidence;
 use KaririCode\Devkit\Performance\PerformanceFinding;
 use KaririCode\Devkit\Performance\PerformancePolicy;
 use KaririCode\Devkit\Performance\PerformancePolicyEngine;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\Workspace;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use Override;
 use RuntimeException;
@@ -32,7 +34,7 @@ use RuntimeException;
  * could not run or a file does not parse.
  *
  * @phpstan-type Options array{json: bool, baseline: ?string, sarif: ?string, paths: list<string>}
- * @phpstan-type Scan array{files_scanned: int, parse_errors: list<string>, duration_ms: int, findings: list<PerformanceFinding>}
+ * @phpstan-type Scan array{scope: list<string>, files_scanned: int, parse_errors: list<string>, duration_ms: int, findings: list<PerformanceFinding>}
  */
 final class PerfAuditCommand extends AbstractPerformanceCommand
 {
@@ -81,7 +83,7 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
             return 2;
         }
 
-        $evaluation = new PerformancePolicyEngine()->evaluate($policy, $scan['findings'], $baseline);
+        $evaluation = new PerformancePolicyEngine()->evaluate($policy, $scan['findings'], $baseline, new AuditScope($scan['scope'], $scan['parse_errors']));
         $status = match (true) {
             [] !== $scan['parse_errors'] => 'incomplete',
             $evaluation['passed'] => 'passed',
@@ -93,6 +95,7 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
             $status,
             $evaluation['blocking'],
             [
+                'scope' => $scan['scope'],
                 'files_scanned' => $scan['files_scanned'],
                 'duration_ms' => $scan['duration_ms'],
                 'accepted_by_baseline' => $evaluation['suppressed'],
@@ -156,19 +159,19 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
     {
         $resource = \dirname(__DIR__, 2) . '/resources/quality/perf-audit.php';
         $source = (string) file_get_contents($resource);
-        $script = $this->privateFile($devkit, $source);
+        $workspace = $this->privateDirectory($devkit);
 
         try {
             $result = $devkit->executor()->execute('perf-audit', [
                 'php',
-                $script,
+                $this->privateFile($workspace, 'perf-audit.php', $source),
                 '--root=' . $devkit->context()->projectRoot,
                 '--provider-sha256=' . hash('sha256', $source),
                 '--provider-version=' . Devkit::version(),
                 ...$paths,
             ], true, 900);
         } finally {
-            @unlink($script);
+            Workspace::remove($workspace);
         }
 
         if (! \in_array($result->exitCode, [0, 2], true)) {
@@ -181,19 +184,30 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
     /** @return Scan */
     private function scanned(ToolResult $result): array
     {
-        try {
-            $scan = Decoded::map(json_decode($result->stdout, true, 8, JSON_THROW_ON_ERROR)) ?? [];
-        } catch (JsonException) {
-            $scan = [];
-        }
+        $scan = $this->document($result->stdout);
         $incomplete = new RuntimeException('The performance scanner did not complete: ' . trim($result->stderr));
 
         return [
+            'scope' => Decoded::stringList($scan['scope'] ?? null) ?? throw $incomplete,
             'files_scanned' => Decoded::int($scan['files_scanned'] ?? null) ?? throw $incomplete,
             'parse_errors' => Decoded::stringList($scan['parse_errors'] ?? null) ?? throw $incomplete,
             'duration_ms' => Decoded::int($scan['duration_ms'] ?? null) ?? throw $incomplete,
             'findings' => array_map(PerformanceFinding::fromArray(...), Decoded::arrays($scan['findings'] ?? null)),
         ];
+    }
+
+    /**
+     * The JSON object the scanner printed; empty when it printed something else.
+     *
+     * @return array<string, mixed>
+     */
+    private function document(string $json): array
+    {
+        try {
+            return Decoded::map(json_decode($json, true, 8, JSON_THROW_ON_ERROR)) ?? [];
+        } catch (JsonException) {
+            return [];
+        }
     }
 
     private function headline(PerformanceEvidence $evidence): string

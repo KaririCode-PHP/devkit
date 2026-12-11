@@ -152,6 +152,8 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
         yield 'unknown option' => [['--baseline=x.json'], null, 'Usage: kcode perf:cachegrind'];
         yield 'empty mode' => [['--mode='], null, 'Usage: kcode perf:cachegrind'];
         yield 'mode the plan lacks' => [['--mode=jit'], null, '--mode: jit is not one of performance.modes'];
+        yield 'update of some modes' => [['--update-baseline', '--mode=plain'], null, '--update-baseline takes no other option'];
+        yield 'update as JSON' => [['--update-baseline', '--json'], null, '--update-baseline takes no other option'];
         yield 'no benchmarks' => [[], '[]', 'Declare the benchmarks in the performance entry of devkit.php'];
         yield 'script outside the project' => [[], "['work' => ['script' => '../fakes/valgrind']]", 'performance.benchmarks.work: expected'];
         yield 'reference to itself' => [[], "['work' => ['script' => 'bench/work.php', 'reference' => 'work']]", 'the reference must be another benchmark'];
@@ -171,6 +173,34 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function measuresWithXdebugOffAndItsProbeInADirectoryOnlyTheUserCanEnter(): void
+    {
+        $log = $this->fakes . '/runs.log';
+        file_put_contents($this->fakes . '/valgrind', <<<SH
+            #!/bin/sh
+            [ "\$1" = "--version" ] && { echo valgrind-3.22.0; exit 0; }
+            for argument; do
+                case "\$argument" in auto_prepend_file=*) probe="\${argument#auto_prepend_file=}";; esac
+            done
+            echo "XDEBUG_MODE=\$XDEBUG_MODE \$(stat -c %a "\$(dirname "\$probe")") \$probe" >> {$log}
+            shift 3
+            count=\$("\$@") || exit \$?
+            printf '==1== I   refs:      %s\n' "\$count" >&2
+            SH);
+
+        $result = $this->gate(['--update-baseline'], environment: ['XDEBUG_MODE' => 'coverage']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stderr']);
+        $runs = file($log, FILE_IGNORE_NEW_LINES);
+        $this->assertIsArray($runs);
+        $this->assertCount(4, $runs);
+        foreach ($runs as $run) {
+            $this->assertMatchesRegularExpression('~\AXDEBUG_MODE=off 700 /\S+/kcode-perf-[0-9a-f]{16}/probe\.php\z~', $run);
+            $this->assertDirectoryDoesNotExist(\dirname(explode(' ', $run)[2]));
+        }
+    }
+
+    #[Test]
     public function refusesARunThatLeftNoRuntimeRecord(): void
     {
         file_put_contents($this->fakes . '/valgrind', "#!/bin/sh\n[ \"\$1\" = \"--version\" ] && exit 0\necho '==1== I refs: 5' >&2\n");
@@ -187,13 +217,14 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
     }
 
     /**
-     * @param list<string> $arguments
+     * @param list<string>          $arguments
+     * @param array<string, string> $environment
      *
      * @return array{exitCode: int, stdout: string, stderr: string}
      */
-    private function gate(array $arguments, ?string $path = null): array
+    private function gate(array $arguments, ?string $path = null, array $environment = []): array
     {
-        return $this->kcode(['perf:cachegrind', ...$arguments], environment: ['PATH' => $path ?? $this->fakes . ':/usr/bin:/bin', 'KCODE_NO_PROVISION' => '1']);
+        return $this->kcode(['perf:cachegrind', ...$arguments], environment: ['PATH' => $path ?? $this->fakes . ':/usr/bin:/bin', 'KCODE_NO_PROVISION' => '1', ...$environment]);
     }
 
     /** @param array<string, array{instructions: int, ratio: float|null}> $lanes */

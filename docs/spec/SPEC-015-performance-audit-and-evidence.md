@@ -86,12 +86,16 @@ Valgrind runs as `valgrind --tool=cachegrind --cache-sim=no --cachegrind-out-fil
 | `jit` | `opcache.enable_cli=1`, `opcache.jit=tracing`, `opcache.jit_buffer_size=64M` |
 
 Every run adds `pcov.enabled=0`, `xdebug.mode=off`, and `auto_prepend_file=` followed by the probe
-`RuntimeRecord::PROBE`. When the process ends, the probe records the following:
+`RuntimeRecord::PROBE`. It runs with `XDEBUG_MODE=off` in its environment as well, because Xdebug obeys
+that variable over its ini setting. The probe and the record it writes lie in a new directory that only
+the user can enter, so no other user can plant a record. When the process ends, the probe records the
+following:
 
 - the PHP version;
 - whether OPcache and the JIT were on;
 - the number of runs of the cycle collector;
-- whether Xdebug or PCOV was instrumenting the run.
+- whether Xdebug or PCOV was instrumenting the run. For Xdebug this is its active modes, as
+  `xdebug_info('mode')` reports them where that function exists.
 
 A run is refused with exit 2 when any of these holds:
 
@@ -137,8 +141,17 @@ The command scans the given paths, by default the source directories, for `.php`
 links and the `.git`, `.kcode`, `vendor`, `build` and `node_modules` directories. It needs the toolchain
 and changes no file of the project.
 
+- A path outside the project root is refused with exit 2.
+- A file whose path is not UTF-8 or holds a control character is not read. It counts as a file that
+  does not parse, with its path escaped as JSON escapes it.
+
 The audit baseline is a JSON object that maps a key `<rule>:<file>:<line>:<occurrence>` to a non-empty
-reason. A finding whose key is in the baseline is accepted. An entry that no finding matches is stale.
+reason. A key of another form is refused with exit 2. A finding whose key is in the baseline is
+accepted.
+
+An entry is stale when no finding matches it and the run judged its file, that is, the file lies under
+a scanned path and parses. So a run limited to some paths leaves the entries of other files alone. A
+finding of a disabled rule blocks nothing, and the entry that accepts it is not stale.
 
 | Exit | Meaning |
 |---:|---|
@@ -149,13 +162,14 @@ reason. A finding whose key is in the baseline is accepted. An entry that no fin
 `--sarif` writes SARIF 2.1.0 with the summary and the remedy of each rule. The partial fingerprint
 `kcodePerformanceFinding/v1` is the SHA-256 of the baseline key.
 
-### 7.2 `kcode perf:cachegrind [--mode=<modes>] [--update-baseline] [--json]`
+### 7.2 `kcode perf:cachegrind [--mode=<modes>] [--json]` and `kcode perf:cachegrind --update-baseline`
 
 The command measures every lane `<benchmark>/<mode>` (§5). `--mode` restricts the run to some of the
 configured modes.
 
-With `--update-baseline`, it writes the instruction baseline and exits 0. Otherwise it compares each lane
-with the baseline:
+`--update-baseline` takes no other option. It measures every configured mode, writes the instruction
+baseline and exits 0, so the baseline always comes from one run on one PHP build. Otherwise the command
+compares each lane with the baseline:
 
 - **The compared value.** It is the lane's count, or for a benchmark with a reference its count divided
   by the reference's count in the same mode, rounded to six decimals.
@@ -186,6 +200,7 @@ The instruction baseline is JSON with the following fields:
 sealed by `evidence_sha256`, the SHA-256 of the compact JSON of the other fields. For `perf:audit` the
 metrics are:
 
+- `scope`, the scanned paths relative to the project root (`""` for the root itself);
 - `files_scanned`, `duration_ms`, `accepted_by_baseline`, `stale_baseline` and `parse_errors`.
 
 For `perf:cachegrind` the metrics are:

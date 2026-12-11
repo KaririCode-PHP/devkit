@@ -18,7 +18,8 @@ declare(strict_types=1);
  *
  * PHP runs hermetic (`php -n`, OPcache loaded, PCOV and Xdebug off) with the cycle collector
  * disabled: its runs depend on a root buffer of 10,000 entries and make a count jump at sizes
- * that have nothing to do with the algorithm. Every run proves its mode through its runtime record.
+ * that have nothing to do with the algorithm. Every run proves its mode through its runtime record,
+ * written in a directory only the user can enter, which the proof removes when it ends.
  *
  * Usage: php tests/performance-proof.php [--jobs=<n>] [--report=<file.json>]   (Linux, Valgrind, after kcode init)
  * Exit 0 every rule proved, 1 a rule failed its proof, 2 the proof could not run.
@@ -31,6 +32,7 @@ use KaririCode\Devkit\Performance\PerformanceRule;
 use KaririCode\Devkit\Performance\RunMode;
 use KaririCode\Devkit\Performance\RuntimeRecord;
 use KaririCode\Devkit\Performance\Workload;
+use KaririCode\Devkit\Security\Workspace;
 
 require __DIR__ . '/../vendor/autoload.php';
 
@@ -67,18 +69,21 @@ function proof(string $rule): array
 
 /**
  * One lane, run as a child process: every variant of both forms of one rule, at three sizes, in one mode.
+ * Its probe and runtime records lie in the private directory of the proof.
  *
  * @return list<array{variant: string, form: string, sizes: list<int>, instructions: list<int>, exponents: list<float>}>
  */
-function lane(string $rule, RunMode $mode): array
+function lane(string $rule, RunMode $mode, string $workspace): array
 {
     [$directory, $variants] = proof($rule);
     $executor = new ProcessExecutor(ROOT);
     // OPcache is part of PHP from 8.5 on; before, `php -n` has to load it.
     $builtIn = '1' === $executor->execute('php', [PHP_BINARY, '-n', '-r', 'echo (int) extension_loaded("Zend OPcache");'], false, 30)->stdout;
     $options = ['-n', ...($builtIn ? [] : ['-d', 'zend_extension=opcache']), '-d', 'zend.enable_gc=0', '-d', 'memory_limit=-1'];
-    $probe = tempnam(sys_get_temp_dir(), 'kcode-probe-') ?: fail('cannot create the probe file');
-    file_put_contents($probe, RuntimeRecord::PROBE);
+    $probe = $workspace . '/' . $rule . '-' . $mode->value . '.php';
+    if (! is_dir($workspace) || is_link($workspace) || false === file_put_contents($probe, RuntimeRecord::PROBE)) {
+        fail('cannot write the probe in ' . $workspace);
+    }
     $counter = new InstructionCounter($executor, $probe, $options, PHP_BINARY);
     $results = [];
 
@@ -101,8 +106,6 @@ function lane(string $rule, RunMode $mode): array
         }
     } catch (PerformanceMeasurementException $exception) {
         fail($rule . ' in mode ' . $mode->value . ': ' . $exception->getMessage());
-    } finally {
-        unlink($probe);
     }
 
     return $results;
@@ -152,12 +155,26 @@ function measurementProblems(string $rule, string $mode, array $results): array
 }
 
 /**
- * Runs the lanes as child processes, at most $jobs at a time.
+ * Stops the lanes still running: each ends after the Valgrind run it is in, which takes seconds.
+ *
+ * @param array<string, array{resource, resource}> $running
+ */
+function stopLanes(array $running): void
+{
+    foreach ($running as [$process, $output]) {
+        proc_terminate($process);
+        fclose($output);
+        proc_close($process);
+    }
+}
+
+/**
+ * Runs the lanes as child processes, at most $jobs at a time; the first that fails stops the others.
  *
  * @param list<array{string, string}> $lanes
  * @return array<string, list<array{variant: string, form: string, sizes: list<int>, instructions: list<int>, exponents: list<float>}>>
  */
-function runLanes(array $lanes, int $jobs): array
+function runLanes(array $lanes, int $jobs, string $workspace): array
 {
     $running = [];
     $results = [];
@@ -165,8 +182,9 @@ function runLanes(array $lanes, int $jobs): array
     while (isset($lanes[$next]) || [] !== $running) {
         while (isset($lanes[$next]) && count($running) < $jobs) {
             [$rule, $mode] = $lanes[$next++];
-            $process = proc_open([PHP_BINARY, __FILE__, '--lane=' . $rule . ':' . $mode], [1 => ['pipe', 'w'], 2 => STDERR], $pipes);
+            $process = proc_open([PHP_BINARY, __FILE__, '--lane=' . $rule . ':' . $mode, '--workspace=' . $workspace], [1 => ['pipe', 'w'], 2 => STDERR], $pipes);
             if (! is_resource($process)) {
+                stopLanes($running);
                 fail('cannot start a lane');
             }
             $running[$rule . ':' . $mode] = [$process, $pipes[1]];
@@ -178,12 +196,13 @@ function runLanes(array $lanes, int $jobs): array
             $json = stream_get_contents($output);
             fclose($output);
             $exit = proc_close($process);
+            unset($running[$key]);
             $decoded = json_decode((string) $json, true);
             if (0 !== $exit || ! is_array($decoded)) {
+                stopLanes($running);
                 fail('lane ' . $key . ' could not measure');
             }
             $results[$key] = $decoded;
-            unset($running[$key]);
             fwrite(STDERR, 'measured ' . $key . "\n");
         }
         usleep(100_000);
@@ -195,7 +214,7 @@ function runLanes(array $lanes, int $jobs): array
 
 $options = [];
 foreach (array_slice($argv, 1) as $argument) {
-    if (1 !== preg_match('/\A--(jobs|report|lane)=(.+)\z/s', $argument, $match)) {
+    if (1 !== preg_match('/\A--(jobs|report|lane|workspace)=(.+)\z/s', $argument, $match)) {
         fail('usage: php tests/performance-proof.php [--jobs=<n>] [--report=<file.json>]');
     }
     $options[$match[1]] = $match[2];
@@ -206,7 +225,7 @@ if ('Linux' !== PHP_OS_FAMILY) {
 
 if (isset($options['lane'])) {
     [$rule, $mode] = explode(':', $options['lane'], 2) + ['', ''];
-    echo json_encode(lane($rule, RunMode::tryFrom($mode) ?? fail('unknown mode ' . $mode)), JSON_THROW_ON_ERROR);
+    echo json_encode(lane($rule, RunMode::tryFrom($mode) ?? fail('unknown mode ' . $mode), $options['workspace'] ?? fail('a lane needs --workspace')), JSON_THROW_ON_ERROR);
 
     exit(0);
 }
@@ -231,7 +250,9 @@ foreach (array_keys(PROOFS) as $rule) {
         $lanes[] = [$rule, $mode->value];
     }
 }
-$measured = runLanes($lanes, max(1, (int) ($options['jobs'] ?? 4)));
+$workspace = Workspace::create('kcode-proof-') ?? fail('cannot create a private directory');
+register_shutdown_function(static fn() => Workspace::remove($workspace));
+$measured = runLanes($lanes, max(1, (int) ($options['jobs'] ?? 4)), $workspace);
 
 $report = ['php_version' => PHP_VERSION, 'quadratic_at_least' => QUADRATIC, 'linear_at_most' => LINEAR, 'lanes' => []];
 foreach ($measured as $key => $results) {

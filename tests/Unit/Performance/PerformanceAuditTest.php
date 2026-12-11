@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Performance;
 
 use InvalidArgumentException;
+use KaririCode\Devkit\Performance\AuditScope;
 use KaririCode\Devkit\Performance\PerformanceEvidence;
 use KaririCode\Devkit\Performance\PerformanceFinding;
 use KaririCode\Devkit\Performance\PerformanceFindingSet;
@@ -22,6 +23,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(PerformancePolicyEngine::class)]
 #[CoversClass(PerformanceEvidence::class)]
 #[CoversClass(PerformanceRule::class)]
+#[CoversClass(AuditScope::class)]
 final class PerformanceAuditTest extends TestCase
 {
     #[Test]
@@ -55,10 +57,27 @@ final class PerformanceAuditTest extends TestCase
         yield 'parent directory' => [['subject' => '../src/Queue.php']];
         yield 'current directory' => [['subject' => 'src/./Queue.php']];
         yield 'absolute path' => [['subject' => '/src/Queue.php']];
+        yield 'empty segment' => [['subject' => 'src//Queue.php']];
+        yield 'directory' => [['subject' => 'src/']];
+        yield 'no file' => [['subject' => '']];
+        yield 'escape sequence in the name' => [['subject' => "src/\e[31mQueue.php"]];
+        yield 'C1 control in the name' => [['subject' => "src/\u{9B}Queue.php"]];
+        yield 'name that is not UTF-8' => [['subject' => "src/\xFFQueue.php"]];
+        yield 'file not a string' => [['subject' => 3]];
+        yield 'file too long' => [['subject' => str_repeat('a/', 512) . 'Queue.php']];
         yield 'line zero' => [['line' => 0]];
         yield 'occurrence as text' => [['occurrence' => '1']];
         yield 'short digest' => [['provider_sha256' => 'abc']];
         yield 'version with a space' => [['provider_version' => '1 0']];
+    }
+
+    #[Test]
+    public function aFileNameMayHoldSpacesLettersAndColonsAndIsEncodedAsAUri(): void
+    {
+        $finding = PerformanceFinding::fromArray([...$this->record(), 'subject' => 'src/Fila de espera: ação.php']);
+
+        $this->assertSame('KC-PERF-003:src/Fila de espera: ação.php:9:1', $finding->baselineKey());
+        $this->assertSame('src/Fila%20de%20espera%3A%20a%C3%A7%C3%A3o.php', $finding->uri());
     }
 
     #[Test]
@@ -91,6 +110,48 @@ final class PerformanceAuditTest extends TestCase
 
         $disabled = $engine->evaluate(PerformancePolicy::fromArray(['disabled_rules' => ['KC-PERF-003', 'KC-PERF-001']]), [$finding]);
         $this->assertTrue($disabled['passed']);
+    }
+
+    #[Test]
+    public function anEntryOfADisabledRuleStaysWhileItsFindingDoes(): void
+    {
+        $finding = PerformanceFinding::fromArray($this->record());
+        $policy = PerformancePolicy::fromArray(['disabled_rules' => ['KC-PERF-003']]);
+        $baseline = ['KC-PERF-003:src/Queue.php:9:1' => 'Three entries at most.'];
+        $engine = new PerformancePolicyEngine();
+
+        $this->assertTrue($engine->evaluate($policy, [$finding], $baseline)['passed']);
+        $this->assertSame(['KC-PERF-003:src/Queue.php:9:1'], $engine->evaluate($policy, [], $baseline)['stale_baseline']);
+    }
+
+    #[Test]
+    public function onlyAnEntryOfAFileTheRunJudgedIsStale(): void
+    {
+        $baseline = [
+            'KC-PERF-001:src/Other/Q.php:4:1' => 'Small.',
+            'KC-PERF-001:src/Otherwise.php:4:1' => 'Small.',
+            'KC-PERF-001:src/Broken.php:4:1' => 'Small.',
+            'KC-PERF-001:lib/Gone.php:4:1' => 'Small.',
+        ];
+        $engine = new PerformancePolicyEngine();
+
+        $limited = $engine->evaluate(new PerformancePolicy(), [], $baseline, new AuditScope(['src/Other'], ['src/Broken.php']));
+        $this->assertSame(['KC-PERF-001:src/Other/Q.php:4:1'], $limited['stale_baseline']);
+
+        $file = $engine->evaluate(new PerformancePolicy(), [], $baseline, new AuditScope(['src/Otherwise.php']));
+        $this->assertSame(['KC-PERF-001:src/Otherwise.php:4:1'], $file['stale_baseline']);
+
+        $root = $engine->evaluate(new PerformancePolicy(), [], $baseline, new AuditScope([''], ['src/Broken.php']));
+        $this->assertSame(['KC-PERF-001:lib/Gone.php:4:1', 'KC-PERF-001:src/Other/Q.php:4:1', 'KC-PERF-001:src/Otherwise.php:4:1'], $root['stale_baseline']);
+        $this->assertFalse($root['passed']);
+    }
+
+    #[Test]
+    public function aKeyThatNamesNoFileIsJudged(): void
+    {
+        $this->assertTrue(new AuditScope([])->judges('src/Queue.php'));
+        $this->assertFalse(new AuditScope([])->judges('KC-PERF-001:src/Queue.php:1:1'));
+        $this->assertTrue(new AuditScope(['src'])->judges('KC-PERF-001:src/a:1.php:1:1'));
     }
 
     #[Test]
@@ -135,6 +196,9 @@ final class PerformanceAuditTest extends TestCase
         yield 'blank reason' => ['{"KC-PERF-001:src/A.php:1:1": "  "}', 'non-empty reasons'];
         yield 'list' => ['["Small."]', 'non-empty reasons'];
         yield 'not JSON' => ['{', 'non-empty reasons'];
+        yield 'key without a rule' => ['{"src/A.php:1:1": "Small."}', 'finding keys (rule:file:line:occurrence)'];
+        yield 'key with line zero' => ['{"KC-PERF-001:src/A.php:0:1": "Small."}', 'finding keys (rule:file:line:occurrence)'];
+        yield 'numeric key' => ['{"12": "Small."}', 'finding keys (rule:file:line:occurrence)'];
     }
 
     #[Test]
@@ -162,6 +226,7 @@ final class PerformanceAuditTest extends TestCase
         $this->assertIsArray($sarif['runs']);
         $this->assertSame('KC-PERF-003', $sarif['runs'][0]['results'][0]['ruleId']);
         $this->assertSame($finding->fingerprint(), $sarif['runs'][0]['results'][0]['partialFingerprints']['kcodePerformanceFinding/v1']);
+        $this->assertSame('src/Queue.php', $sarif['runs'][0]['results'][0]['locations'][0]['physicalLocation']['artifactLocation']['uri']);
         $this->assertSame(PerformanceRule::ShiftDrainedQueue->remedy(), $sarif['runs'][0]['tool']['driver']['rules'][2]['help']['text']);
     }
 

@@ -79,7 +79,7 @@ final readonly class PerformanceEvidence
             'message' => ['text' => $finding->rule->summary() . '. ' . $finding->rule->remedy()],
             'partialFingerprints' => ['kcodePerformanceFinding/v1' => $finding->fingerprint()],
             'locations' => [['physicalLocation' => [
-                'artifactLocation' => ['uri' => $finding->subject],
+                'artifactLocation' => ['uri' => $finding->uri()],
                 'region' => ['startLine' => $finding->line],
             ]]],
         ], PerformanceFindingSet::normalize($this->findings));

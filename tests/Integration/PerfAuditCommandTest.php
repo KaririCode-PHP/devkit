@@ -107,6 +107,109 @@ final class PerfAuditCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function aRunLimitedToSomePathsJudgesOnlyTheEntriesOfTheirFiles(): void
+    {
+        $this->writeQueue();
+        mkdir($this->projectRoot . '/src/Other');
+        file_put_contents($this->projectRoot . '/src/Other/Clean.php', "<?php\n");
+        file_put_contents($this->projectRoot . '/accepted.json', json_encode(['KC-PERF-003:src/Queue.php:9:1' => 'The queue holds three entries at most.'], JSON_THROW_ON_ERROR));
+        file_put_contents($this->projectRoot . '/devkit.php', "<?php return ['performance' => ['audit_baseline' => 'accepted.json']];\n");
+
+        $limited = $this->kcode(['perf:audit', 'src/Other', '--json'], environment: $this->environment);
+
+        $this->assertSame(0, $limited['exitCode'], $limited['stderr']);
+        $evidence = $this->decode($limited['stdout']);
+        $this->assertSame(['src/Other'], $evidence['metrics']['scope']);
+        $this->assertSame([], $evidence['metrics']['stale_baseline']);
+
+        $this->assertSame(0, $this->kcode(['perf:audit', $this->projectRoot . '/src/Queue.php'], environment: $this->environment)['exitCode']);
+    }
+
+    #[Test]
+    public function theEntryOfADisabledRuleIsNotStale(): void
+    {
+        $this->writeQueue();
+        file_put_contents($this->projectRoot . '/accepted.json', json_encode(['KC-PERF-003:src/Queue.php:9:1' => 'The queue holds three entries at most.'], JSON_THROW_ON_ERROR));
+        file_put_contents($this->projectRoot . '/devkit.php', "<?php return ['performance' => ['audit_baseline' => 'accepted.json', 'disabled_rules' => ['KC-PERF-003']]];\n");
+
+        $result = $this->kcode(['perf:audit'], environment: $this->environment);
+
+        $this->assertSame(0, $result['exitCode'], $result['stderr']);
+    }
+
+    #[Test]
+    public function reportsAFileWhoseNameHoldsSpacesAndLetters(): void
+    {
+        $this->writeQueue();
+        rename($this->projectRoot . '/src/Queue.php', $this->projectRoot . '/src/Fila de espera é.php');
+
+        $result = $this->kcode(['perf:audit', '--sarif=' . $this->projectRoot . '/perf.sarif'], environment: $this->environment);
+
+        $this->assertSame(1, $result['exitCode'], $result['stderr']);
+        $this->assertStringContainsString('src/Fila de espera é.php:9 KC-PERF-003', $result['stdout']);
+        $sarif = $this->decode((string) file_get_contents($this->projectRoot . '/perf.sarif'));
+        $this->assertSame('src/Fila%20de%20espera%20%C3%A9.php', $sarif['runs'][0]['results'][0]['locations'][0]['physicalLocation']['artifactLocation']['uri']);
+    }
+
+    #[Test]
+    public function aFileWhoseNameHoldsAControlCharacterIsNotReadAndShownEscaped(): void
+    {
+        $this->writeQueue();
+        // An escape sequence that sets the title of the terminal, which a raw file name would send to it.
+        rename($this->projectRoot . '/src/Queue.php', $this->projectRoot . "/src/\e]0;title\x07Queue.php");
+
+        $result = $this->kcode(['perf:audit'], environment: $this->environment);
+
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertStringContainsString('Does not parse: src/\u001b]0;title\u0007Queue.php', $result['stderr']);
+        $this->assertStringNotContainsString("\e]0;", $result['stdout'] . $result['stderr']);
+    }
+
+    #[Test]
+    public function aListBuiltAgainOnEachIterationIsNotReported(): void
+    {
+        file_put_contents($this->projectRoot . '/src/Groups.php', <<<'PHP'
+            <?php
+
+            function hits(array $groups, string $needle): int
+            {
+                $hits = 0;
+                foreach ($groups as $group) {
+                    $list = [];
+                    foreach ($group as $candidate) {
+                        $list[] = $candidate;
+                    }
+                    if (in_array($needle, $list, true)) {
+                        ++$hits;
+                    }
+                }
+
+                return $hits;
+            }
+
+            function unique(array $values): array
+            {
+                $list = [];
+                foreach ($values as $value) {
+                    if (! in_array($value, $list, true)) {
+                        $list[] = $value;
+                    }
+                    $list = array_values($list);
+                }
+
+                return $list;
+            }
+
+            PHP);
+
+        $result = $this->kcode(['perf:audit', '--json'], environment: $this->environment);
+
+        $this->assertSame(1, $result['exitCode'], $result['stderr']);
+        $findings = $this->decode($result['stdout'])['findings'];
+        $this->assertSame([['KC-PERF-001', 23]], array_map(static fn(array $finding): array => [$finding['rule'], $finding['line']], $findings));
+    }
+
+    #[Test]
     public function aDisabledRuleReportsNothing(): void
     {
         $this->writeQueue();
@@ -152,8 +255,9 @@ final class PerfAuditCommandTest extends KcodeTestCase
         yield 'repeated option' => [['--baseline=a.json', '--baseline=b.json'], '', 'Usage: kcode perf:audit'];
         yield 'SARIF in a missing directory' => [['--sarif=/missing/directory/perf.sarif'], '', 'Usage: kcode perf:audit'];
         yield 'missing path' => [['missing'], '', 'no such path: missing'];
+        yield 'path outside the project' => [['/'], '', 'outside the project root: /'];
         yield 'missing baseline' => [['--baseline=missing.json'], '', 'Cannot read the performance baseline'];
-        yield 'baseline without reasons' => [['--baseline=composer.json'], '', 'JSON object of finding keys and non-empty reasons'];
+        yield 'baseline without reasons' => [['--baseline=composer.json'], '', 'JSON object of finding keys (rule:file:line:occurrence) and non-empty reasons'];
         yield 'unknown setting' => [[], "<?php return ['performance' => ['tiers' => ['advisory']]];\n", 'performance: unknown setting tiers'];
         yield 'unknown rule' => [[], "<?php return ['performance' => ['disabled_rules' => ['KC-PERF-026']]];\n", 'unknown rule KC-PERF-026'];
     }

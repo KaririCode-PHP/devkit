@@ -152,6 +152,18 @@ final class AssurancePlanTest extends TestCase
         AssurancePlan::execution('unknown');
     }
 
+    #[Test]
+    public function theSummarySchemaKnowsEveryControlCategoryAndReport(): void
+    {
+        $schema = json_decode((string) file_get_contents(\dirname(__DIR__, 3) . '/docs/schema/assurance-summary-1.0.schema.json'), true, 64, JSON_THROW_ON_ERROR);
+        $categories = array_values(array_unique(array_map(AssurancePlan::category(...), self::CONTROLS)));
+        $reports = array_merge(...array_values(array_map(array_keys(...), AssurancePlan::REPORTS)));
+
+        $this->assertEqualsCanonicalizing(self::CONTROLS, $schema['$defs']['id']['enum']);
+        $this->assertEqualsCanonicalizing($categories, $schema['$defs']['control']['properties']['category']['enum']);
+        $this->assertEqualsCanonicalizing($reports, $schema['$defs']['result']['properties']['evidence']['items']['properties']['file']['enum']);
+    }
+
     /** @return iterable<string, array{array<array-key, mixed>, string|null, string}> */
     public static function refusedSettings(): iterable
     {

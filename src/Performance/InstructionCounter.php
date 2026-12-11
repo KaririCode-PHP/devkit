@@ -12,16 +12,19 @@ use KaririCode\Devkit\Exception\PerformanceMeasurementException;
  * Counts with Valgrind's Cachegrind the instructions of one steady pass of a workload.
  *
  * The count is deterministic for one PHP build and one input, so one measurement is enough and a
- * change of 1% is visible; wall-clock time is not. Each run disables PCOV and Xdebug, whose
- * instrumentation is not the program's and whose loaded PCOV turns the JIT off, and prepends the
- * probe of RuntimeRecord. A run that did not execute in the requested mode is refused.
+ * change of 1% is visible; wall-clock time is not. Each run disables PCOV and Xdebug, by option and
+ * for Xdebug by environment too, whose instrumentation is not the program's and whose loaded PCOV
+ * turns the JIT off, and prepends the probe of RuntimeRecord. A run that did not execute in the
+ * requested mode is refused.
  */
 final readonly class InstructionCounter
 {
-    private const array VALGRIND = ['valgrind', '--tool=cachegrind', '--cache-sim=no', '--cachegrind-out-file=/dev/null'];
+    /** XDEBUG_MODE overrides xdebug.mode, so the environment of the run turns it off as well. */
+    private const array VALGRIND = ['env', 'XDEBUG_MODE=off', 'valgrind', '--tool=cachegrind', '--cache-sim=no', '--cachegrind-out-file=/dev/null'];
 
     /**
-     * @param string       $probe   A file holding RuntimeRecord::PROBE, readable where PHP runs
+     * @param string       $probe   A file holding RuntimeRecord::PROBE, readable where PHP runs, in a directory
+     *                              only the user can write: the run writes its record beside it
      * @param list<string> $options More php options for every run, such as `-d zend.enable_gc=0`
      * @param string       $php     The PHP binary, by name on PATH or by path
      */

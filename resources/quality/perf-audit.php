@@ -14,8 +14,10 @@ declare(strict_types=1);
  * Usage: php perf-audit.php --root=<project> [--provider-sha256=<hex>] [--provider-version=<v>] <path>...
  *
  * Reads nikic/php-parser from the project's .kcode/vendor/ toolchain and prints one JSON document:
- * the number of files read, the files that do not parse, and the findings (rule, file, line,
- * occurrence), never an excerpt of the source. Exit 0 when every file parsed, 2 otherwise.
+ * the paths scanned and the number of files read, the files that do not parse, and the findings
+ * (rule, file, line, occurrence), never an excerpt of the source. A path outside the project root is
+ * refused. A file whose path is not UTF-8 or holds a control character is not read and counts as a
+ * file that does not parse, its path escaped. Exit 0 when every file parsed, 2 otherwise.
  */
 use PhpParser\Error as PhpParserError;
 use PhpParser\Node;
@@ -33,6 +35,7 @@ use PhpParser\Node\Name;
 use PhpParser\Node\Stmt;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\Do_;
+use PhpParser\Node\Stmt\Expression;
 use PhpParser\Node\Stmt\For_;
 use PhpParser\Node\Stmt\Foreach_;
 use PhpParser\Node\Stmt\Function_;
@@ -76,47 +79,79 @@ function perfAuditFail(string $message): never
 }
 
 /**
- * The PHP files under the targets, sorted; links and the .git, .kcode, vendor, build and node_modules directories are left out.
+ * The targets and the PHP files under them, both relative to the project root and sorted; links and the
+ * .git, .kcode, vendor, build and node_modules directories are left out. A target outside the root is refused.
  *
  * @param list<string> $targets
  *
- * @return list<string>
+ * @return array{scope: list<string>, files: list<string>}
  */
 function perfAuditFiles(string $root, array $targets): array
 {
+    $scope = [];
     $files = [];
     foreach ($targets as $target) {
         $path = realpath(str_starts_with($target, '/') ? $target : $root . '/' . $target);
         if (false === $path) {
             perfAuditFail('no such path: ' . $target);
         }
-        if (is_file($path)) {
-            $files[] = $path;
+        $relative = perfAuditRelative($root, $path) ?? perfAuditFail('outside the project root: ' . $target);
+        $scope[] = $relative;
+        array_push($files, ...(is_file($path) ? [$relative] : perfAuditTree($root, $path)));
+    }
+    $scope = array_values(array_unique($scope));
+    $files = array_values(array_unique($files));
+    sort($scope, SORT_STRING);
+    sort($files, SORT_STRING);
 
-            continue;
-        }
-        $tree = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
-            new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
-            static fn(mixed $entry): bool => $entry instanceof SplFileInfo && ! $entry->isLink() && ($entry->isDir()
-                ? ! in_array($entry->getFilename(), ['.git', '.kcode', 'vendor', 'build', 'node_modules'], true)
-                : 'php' === strtolower($entry->getExtension())),
-        ));
-        foreach ($tree as $entry) {
-            if ($entry instanceof SplFileInfo) {
-                $files[] = $entry->getPathname();
-            }
+    return ['scope' => $scope, 'files' => $files];
+}
+
+/**
+ * The PHP files under a directory of the project, relative to its root.
+ *
+ * @return list<string>
+ */
+function perfAuditTree(string $root, string $directory): array
+{
+    $tree = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
+        new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
+        static fn(mixed $entry): bool => $entry instanceof SplFileInfo && ! $entry->isLink() && ($entry->isDir()
+            ? ! in_array($entry->getFilename(), ['.git', '.kcode', 'vendor', 'build', 'node_modules'], true)
+            : 'php' === strtolower($entry->getExtension())),
+    ));
+    $files = [];
+    foreach ($tree as $entry) {
+        if ($entry instanceof SplFileInfo) {
+            $files[] = perfAuditRelative($root, $entry->getPathname()) ?? $entry->getPathname();
         }
     }
-    $files = array_values(array_unique($files));
-    sort($files, SORT_STRING);
 
     return $files;
 }
 
-/** The path of a file relative to the project root; the base name for a file outside it. */
-function perfAuditSubject(string $root, string $file): string
+/** The path relative to the project root, '' for the root itself; null for a path outside it. */
+function perfAuditRelative(string $root, string $path): ?string
 {
-    return str_starts_with($file, $root . '/') ? substr($file, strlen($root) + 1) : basename($file);
+    $prefix = rtrim($root, '/') . '/';
+
+    return match (true) {
+        $path === $root => '',
+        str_starts_with($path, $prefix) => substr($path, strlen($prefix)),
+        default => null,
+    };
+}
+
+/** Whether a path can name a finding: UTF-8 without a control character. */
+function perfAuditNameable(string $path): bool
+{
+    return 1 === preg_match('/\A\P{Cc}+\z/u', $path);
+}
+
+/** The path as JSON escapes it, in printable ASCII: control characters escaped, bytes that are not UTF-8 replaced. */
+function perfAuditPrintable(string $path): string
+{
+    return str_replace("\x7F", '\u007f', substr((string) json_encode($path, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES), 1, -1));
 }
 
 /**
@@ -173,7 +208,7 @@ final class PerfAuditScanner
         };
         $scope = [...$condition, ...$loop->stmts];
         $calls = array_values(array_filter($this->within($scope), static fn(Node $node): bool => $node instanceof FuncCall));
-        $appended = $this->appendedPaths($scope);
+        $appended = array_diff_key($this->appendedPaths($scope), $this->resetPaths($loop->stmts));
         $merged = $this->mergeAccumulations($scope);
         $tested = $this->accessPaths($condition);
 
@@ -210,6 +245,31 @@ final class PerfAuditScanner
                 default => null,
             };
             if (null !== $path) {
+                $paths[$path] = true;
+            }
+        }
+
+        return $paths;
+    }
+
+    /**
+     * The access paths a statement of the loop body itself sets to a value that does not read them, such as
+     * `$seen = [];`: the array starts again on each iteration, so a search cannot see what an earlier
+     * iteration appended. A loop nested in the body is a loop of its own.
+     *
+     * @param array<Stmt> $statements
+     *
+     * @return array<string, true>
+     */
+    private function resetPaths(array $statements): array
+    {
+        $paths = [];
+        foreach ($statements as $statement) {
+            if (! $statement instanceof Expression || ! $statement->expr instanceof Assign) {
+                continue;
+            }
+            $path = $this->path($statement->expr->var);
+            if (null !== $path && ! isset($this->accessPaths([$statement->expr->expr])[$path])) {
                 $paths[$path] = true;
             }
         }
@@ -341,13 +401,17 @@ $parser = new ParserFactory()->createForHostVersion();
 $scanner = new PerfAuditScanner();
 $findings = [];
 $parseErrors = [];
-$files = perfAuditFiles($options['root'], $options['targets']);
+['scope' => $scope, 'files' => $files] = perfAuditFiles($options['root'], $options['targets']);
 
-foreach ($files as $file) {
-    $subject = perfAuditSubject($options['root'], $file);
+foreach ($files as $subject) {
+    if (! perfAuditNameable($subject)) {
+        $parseErrors[] = perfAuditPrintable($subject);
+
+        continue;
+    }
 
     try {
-        $ast = $parser->parse((string) file_get_contents($file)) ?? [];
+        $ast = $parser->parse((string) file_get_contents($options['root'] . '/' . $subject)) ?? [];
     } catch (PhpParserError) {
         $parseErrors[] = $subject;
 
@@ -371,10 +435,11 @@ foreach ($files as $file) {
 }
 
 echo json_encode([
+    'scope' => $scope,
     'files_scanned' => count($files),
     'parse_errors' => $parseErrors,
     'duration_ms' => intdiv(hrtime(true) - $started, 1_000_000),
     'findings' => $findings,
-], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n";
+], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES) . "\n";
 
 exit([] === $parseErrors ? 0 : 2);

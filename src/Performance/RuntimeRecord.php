@@ -11,7 +11,8 @@ use KaririCode\Devkit\Core\Decoded;
 /**
  * What a measured PHP process reports about itself when it ends: its version, whether OPcache and
  * the JIT were on, how many times the cycle collector ran, and whether Xdebug or PCOV instrumented
- * it. The probe that InstructionCounter prepends to the workload writes it.
+ * it: Xdebug's active modes come from xdebug_info() where it exists, since XDEBUG_MODE overrides the
+ * ini setting. The probe that InstructionCounter prepends to the workload writes it.
  */
 final readonly class RuntimeRecord
 {
@@ -26,7 +27,9 @@ final readonly class RuntimeRecord
                 'opcache' => is_array($status) && true === ($status['opcache_enabled'] ?? null),
                 'jit' => true === ($jit['on'] ?? null),
                 'gc_runs' => gc_status()['runs'],
-                'instrumented' => (extension_loaded('xdebug') && 'off' !== ini_get('xdebug.mode'))
+                'instrumented' => (extension_loaded('xdebug') && (function_exists('xdebug_info')
+                        ? [] !== xdebug_info('mode')
+                        : 'off' !== (getenv('XDEBUG_MODE') ?: ini_get('xdebug.mode'))))
                     || (extension_loaded('pcov') && '1' === ini_get('pcov.enabled')),
             ]));
         });

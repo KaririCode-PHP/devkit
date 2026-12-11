@@ -15,6 +15,7 @@ use KaririCode\Devkit\Performance\PerformanceEvidence;
 use KaririCode\Devkit\Performance\RuntimeRecord;
 use KaririCode\Devkit\Performance\SteadyPass;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\Workspace;
 use Override;
 use RuntimeException;
 
@@ -25,6 +26,8 @@ use RuntimeException;
  *
  * Exit 0 passed, 1 a lane regressed beyond the tolerance, 2 the gate could not decide: Valgrind is
  * missing, a run failed or did not execute in its mode, or the baseline lacks a lane.
+ * `--update-baseline` takes no other option: the baseline it writes holds every configured mode,
+ * measured in one run on one PHP build.
  *
  * @phpstan-import-type Verdict from InstructionGate
  */
@@ -45,7 +48,7 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
     #[Override]
     protected function usage(): string
     {
-        return 'kcode perf:cachegrind [--mode=<plain,opcache,jit>] [--update-baseline] [--json]';
+        return 'kcode perf:cachegrind [--mode=<plain,opcache,jit>] [--json] | kcode perf:cachegrind --update-baseline';
     }
 
     #[Override]
@@ -56,6 +59,11 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
         $mode = $this->option($arguments, 'mode');
         if ([] !== array_diff($arguments, ['--json', '--update-baseline', '--mode=' . ($mode ?? '')]) || '' === $mode) {
             $this->error('Usage: ' . $this->usage());
+
+            return 2;
+        }
+        if ($update && ['--update-baseline'] !== $arguments) {
+            $this->error('--update-baseline takes no other option: the baseline holds every mode of performance.modes, measured in one run.');
 
             return 2;
         }
@@ -71,9 +79,7 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
             return 2;
         }
 
-        $file = str_starts_with($plan->baseline, '/') ? $plan->baseline : $context->rootPath($plan->baseline);
-
-        return $update ? $this->record($plan, $measured, $file) : $this->check($devkit, $plan, $measured, $json);
+        return $update ? $this->record($plan, $measured, $this->baselineFile($devkit, $plan)) : $this->check($devkit, $plan, $measured, $json);
     }
 
     /** @return array<string, SteadyPass> By lane */
@@ -86,11 +92,11 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
             throw new RuntimeException('Valgrind is not installed where PHP runs: install it (apt-get install valgrind), or add it to the container image.');
         }
 
-        $probe = $this->privateFile($devkit, RuntimeRecord::PROBE);
-        $counter = new InstructionCounter($devkit->executor(), $probe);
+        $workspace = $this->privateDirectory($devkit);
         $measured = [];
 
         try {
+            $counter = new InstructionCounter($devkit->executor(), $this->privateFile($workspace, 'probe.php', RuntimeRecord::PROBE));
             foreach ($plan->benchmarks as $benchmark) {
                 foreach ($plan->modes as $mode) {
                     fwrite(STDERR, 'perf:cachegrind: ' . InstructionGate::lane($benchmark, $mode) . PHP_EOL);
@@ -98,7 +104,7 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
                 }
             }
         } finally {
-            @unlink($probe);
+            Workspace::remove($workspace);
         }
 
         return $measured;
@@ -121,7 +127,7 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
     /** @param array<string, SteadyPass> $measured */
     private function check(Devkit $devkit, BenchmarkPlan $plan, array $measured, bool $json): int
     {
-        $file = str_starts_with($plan->baseline, '/') ? $plan->baseline : $devkit->context()->rootPath($plan->baseline);
+        $file = $this->baselineFile($devkit, $plan);
         $bytes = DocumentFile::read($file, 1_048_576);
         if (null === $bytes) {
             $this->error('No instruction baseline at ' . $file . ': run kcode perf:cachegrind --update-baseline and commit the file after review.');
@@ -172,6 +178,11 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
         }
 
         return $evidence->exitCode();
+    }
+
+    private function baselineFile(Devkit $devkit, BenchmarkPlan $plan): string
+    {
+        return str_starts_with($plan->baseline, '/') ? $plan->baseline : $devkit->context()->rootPath($plan->baseline);
     }
 
     /** @param array<string, SteadyPass> $measured */

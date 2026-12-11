@@ -10,13 +10,14 @@ use const JSON_UNESCAPED_SLASHES;
 
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Performance\PerformanceEvidence;
+use KaririCode\Devkit\Security\Workspace;
 use Override;
 use RuntimeException;
 
 /**
  * What `kcode perf:audit` and `kcode perf:cachegrind` share: they run where the project's PHP runs,
  * print their evidence as JSON on request, and write the files they need in a private directory
- * that the container sees too (ADR-027).
+ * that the container sees too (ADR-027): no other user can read them, or plant the record a run writes back.
  */
 abstract class AbstractPerformanceCommand extends AbstractCommand
 {
@@ -49,23 +50,26 @@ abstract class AbstractPerformanceCommand extends AbstractCommand
     }
 
     /**
-     * A new private file holding the bytes, in the project's .kcode directory when PHP runs in a container
-     * (mounted at the same path) and in the system's temporary directory otherwise. The caller removes it.
+     * A new directory only the user can enter, for the files a run hands to PHP and those PHP writes back:
+     * in the project's .kcode directory when PHP runs in a container (mounted at the same path), in the
+     * system's temporary directory otherwise. The caller removes it with Workspace::remove().
      */
-    protected function privateFile(Devkit $devkit, string $bytes): string
+    protected function privateDirectory(Devkit $devkit): string
     {
-        $directory = $devkit->executor()->isContainerized() ? $devkit->context()->devkitDir : sys_get_temp_dir();
-        if (! is_dir($directory) && ! mkdir($directory, 0o700, true) && ! is_dir($directory)) {
-            throw new RuntimeException('Cannot create the directory ' . $directory . '.');
+        $parent = $devkit->executor()->isContainerized() ? $devkit->context()->devkitDir : sys_get_temp_dir();
+        if (! is_dir($parent) && ! mkdir($parent, 0o700, true) && ! is_dir($parent)) {
+            throw new RuntimeException('Cannot create the directory ' . $parent . '.');
         }
-        $file = tempnam($directory, 'kcode-perf-');
-        if (false === $file) {
-            throw new RuntimeException('Cannot create a file in ' . $directory . '.');
-        }
-        if (realpath(\dirname($file)) !== realpath($directory) || false === file_put_contents($file, $bytes)) {
-            @unlink($file);
 
-            throw new RuntimeException('Cannot write a private file in ' . $directory . '.');
+        return Workspace::create('kcode-perf-', [], $parent) ?? throw new RuntimeException('Cannot create a private directory in ' . $parent . '.');
+    }
+
+    /** A new file of the private directory holding the bytes. */
+    protected function privateFile(string $directory, string $name, string $bytes): string
+    {
+        $file = $directory . '/' . $name;
+        if (false === @file_put_contents($file, $bytes, LOCK_EX)) {
+            throw new RuntimeException('Cannot write ' . $file . '.');
         }
 
         return $file;
