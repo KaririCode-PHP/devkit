@@ -110,7 +110,7 @@ final readonly class Specification
         return $this->arfaLevels[$level] ?? null;
     }
 
-    /** `KaririCode-PHP/specification@ed8ad14`: where the bundled manifest comes from. */
+    /** `KaririCode-PHP/specification@3ba6023`: where the bundled manifest comes from. */
     public function source(): string
     {
         return $this->repository . '@' . substr($this->revision, 0, 7);
