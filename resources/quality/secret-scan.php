@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 /*
- * Secret scan for `composer security` (Spec V4.3.3 §29.1 and §32): fails when
- * a text file holds something shaped like a credential. vendor/, build/ and
- * .git/ are skipped.
+ * Secret scan for `composer security` (KaririCode Specification §29.1 and
+ * §32): fails when a text file holds something shaped like a credential.
+ * vendor/, build/ and .git/ are skipped.
  *
  * Usage: kcode secret:scan [--self-test]; any other argument exits 2.
  * --self-test plants a fake key in a temporary directory and fails unless the

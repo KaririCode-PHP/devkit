@@ -110,9 +110,11 @@ final class Application
     private function prepare(AbstractCommand $command, array $argv): int
     {
         $json = $command->supportsJson() && \in_array('--json', $argv, true);
+        $prepares = $command->requiresToolchain() || $command->requiresContainer();
 
-        if ($json) {
-            // Standard output carries the JSON document only: provisioning writes to standard error.
+        if ($json && $prepares) {
+            // Standard output carries the JSON document only: provisioning and the tools write to standard error.
+            // A command that prepares nothing runs no tool, and reads the project only when it executes.
             $this->devkit->useExecutor($this->devkit->executor()->withAttachedOutputOnStderr());
         }
 

@@ -3,25 +3,31 @@
 declare(strict_types=1);
 
 /*
- * KaririCode Spec V4.3.3 §13 complexity budgets for src/, measured on the
- * AST (nikic/php-parser, installed by kcode with the toolchain). Cognitive
- * complexity (<= 15) is a PHPStan rule (tomasvotruba/cognitive-complexity,
- * phpstan.neon); this script checks the other budgets:
+ * The complexity budgets of the KaririCode Specification (§13) for src/,
+ * measured on the AST (nikic/php-parser, installed by kcode with the
+ * toolchain) and counted as §13.1 says. The budgets are not written here:
+ * they come from rules.complexity of the specification manifest that kcode
+ * bundles, which `kcode complexity` hands to this script as its first
+ * argument. Cognitive complexity is a PHPStan rule
+ * (tomasvotruba/cognitive-complexity, phpstan.neon); this script checks:
  *
- *   cyclomatic complexity per method <= 10  (McCabe; a match counts once)
- *   nesting depth per method         <= 3
- *   parameters per method            <= 4   (exempt: the constructor of a
- *                                             readonly class whose parameters
- *                                             are all promoted, because that
- *                                             object is the Parameter Object)
- *   public methods per class         <= 10  (soft: reported, not failing)
+ *   cyclomatic complexity per method  (McCabe; a match counts once)
+ *   nesting depth per method
+ *   parameters per method             (exempt: the constructor of a readonly
+ *                                      class whose parameters are all
+ *                                      promoted, because that object is the
+ *                                      Parameter Object)
+ *   public methods per class          (soft: reported, not failing)
+ *
+ * The script refuses a manifest that counts in another way than this.
  *
  * tools/complexity-baseline.json lists the accepted breaches, each with its
  * reason, per metric. It can only shrink: a breach that is not listed fails,
  * and so does an entry that no longer breaches.
  *
  * Usage: kcode complexity [source-directory [baseline.json]]. Exit 1 on a hard
- * violation, 2 on an option, an extra argument or a missing source directory.
+ * violation, 2 on an option, an extra argument or a missing source directory,
+ * and 2 when the script runs without the manifest.
  */
 use PhpParser\Node;
 use PhpParser\Node\Expr\BinaryOp\BooleanAnd;
@@ -54,9 +60,6 @@ if ($workingDirectory === false) {
     throw new RuntimeException('Project directory unavailable.');
 }
 require $workingDirectory . '/.kcode/vendor/autoload.php';
-
-const BUDGETS = ['cyclomatic' => 10, 'nesting' => 3, 'parameters' => 4];
-const MAX_PUBLIC = 10;
 
 const DECISIONS = [
     If_::class, ElseIf_::class, For_::class, Foreach_::class,
@@ -116,9 +119,53 @@ function isParameterObjectConstructor(ClassLike $type, ClassMethod $method): boo
 }
 
 /**
+ * The version of the specification and its budgets, from the manifest kcode
+ * hands over. Only the counting of §13.1 that this script implements is
+ * accepted: a match counts once, the Parameter Object constructor is exempt
+ * and the public methods are a soft budget.
+ *
+ * @return array{string, array{cyclomatic: int, nesting: int, parameters: int}, int}
+ */
+function budgets(string $manifest): array
+{
+    $raw = file_get_contents($manifest);
+    $data = json_decode($raw === false ? '' : $raw, true, 64, JSON_THROW_ON_ERROR);
+    $version = is_array($data) && is_array($data['specifications'] ?? null) && is_array($data['specifications']['kariricode'] ?? null)
+        ? $data['specifications']['kariricode']['version'] ?? null
+        : null;
+    $rules = is_array($data) && is_array($data['rules'] ?? null) && is_array($data['rules']['complexity'] ?? null)
+        ? $data['rules']['complexity']
+        : [];
+    $budgets = [];
+
+    foreach (['cyclomatic', 'nesting', 'parameters', 'publicMethods'] as $metric) {
+        $budget = $rules[$metric] ?? null;
+        if (! is_int($budget) || $budget < 1) {
+            throw new RuntimeException('The specification manifest has no complexity budget for ' . $metric . '.');
+        }
+        $budgets[$metric] = $budget;
+    }
+
+    $counting = ['matchCountsOnce' => true, 'promotedReadonlyConstructorExempt' => true, 'publicMethodsBlocking' => false];
+    foreach ($counting as $rule => $expected) {
+        if (($rules[$rule] ?? null) !== $expected) {
+            throw new RuntimeException('The specification manifest counts complexity in a way this script does not: ' . $rule . '.');
+        }
+    }
+
+    if (! is_string($version)) {
+        throw new RuntimeException('The specification manifest has no version.');
+    }
+
+    return [$version, ['cyclomatic' => $budgets['cyclomatic'], 'nesting' => $budgets['nesting'], 'parameters' => $budgets['parameters']], $budgets['publicMethods']];
+}
+
+/**
+ * @param array<string, int> $budgets
+ *
  * @return array<string, array<string, string>>
  */
-function baseline(string $file): array
+function baseline(string $file, array $budgets): array
 {
     $raw = file_get_contents($file);
     if ($raw === false) {
@@ -131,7 +178,7 @@ function baseline(string $file): array
     $baseline = [];
 
     foreach ($data as $metric => $entries) {
-        if (! is_string($metric) || ! isset(BUDGETS[$metric]) || ! is_array($entries)) {
+        if (! is_string($metric) || ! isset($budgets[$metric]) || ! is_array($entries)) {
             throw new RuntimeException('Invalid complexity baseline metric.');
         }
         foreach ($entries as $where => $reason) {
@@ -146,10 +193,16 @@ function baseline(string $file): array
 }
 
 $arguments = array_slice($argv, 1);
+$manifest = array_shift($arguments);
+if ($manifest === null || ! is_file($manifest)) {
+    fwrite(STDERR, "complexity: run it as kcode complexity, which hands it the specification manifest.\n");
+    exit(2);
+}
 if (count($arguments) > 2 || array_any($arguments, static fn (string $argument): bool => str_starts_with($argument, '-'))) {
     fwrite(STDERR, "Usage: kcode complexity [<source-dir> [<baseline.json>]]\n");
     exit(2);
 }
+[$version, $budgets, $maxPublic] = budgets($manifest);
 
 $directory = $arguments[0] ?? 'src';
 if (! is_dir($directory)) {
@@ -157,7 +210,7 @@ if (! is_dir($directory)) {
     exit(2);
 }
 $parser = new ParserFactory()->createForHostVersion();
-$accepted = isset($arguments[1]) ? baseline($arguments[1]) : [];
+$accepted = isset($arguments[1]) ? baseline($arguments[1], $budgets) : [];
 $breaches = [];
 $violations = [];
 $warnings = [];
@@ -187,20 +240,20 @@ foreach ($files as $file) {
             ];
 
             foreach ($measured as $metric => $value) {
-                if ($value <= BUDGETS[$metric]) {
+                if ($value <= $budgets[$metric]) {
                     continue;
                 }
 
                 $breaches[$metric][$where] = true;
 
                 if (! isset($accepted[$metric][$where])) {
-                    $violations[] = sprintf('%s %s %d > %d', $where, $metric, $value, BUDGETS[$metric]);
+                    $violations[] = sprintf('%s %s %d > %d', $where, $metric, $value, $budgets[$metric]);
                 }
             }
         }
 
-        if ($public > MAX_PUBLIC) {
-            $warnings[] = sprintf('%s has %d public methods (soft budget %d)', $name, $public, MAX_PUBLIC);
+        if ($public > $maxPublic) {
+            $warnings[] = sprintf('%s has %d public methods (soft budget %d)', $name, $public, $maxPublic);
         }
     }
 }
@@ -227,7 +280,7 @@ foreach ($violations as $violation) {
 
 $acceptedCount = array_sum(array_map(count(...), $accepted));
 echo $violations === []
-    ? sprintf("complexity: %d methods within the §13 budgets; %d accepted breaches\n", $methods, $acceptedCount)
+    ? sprintf("complexity: %d methods within the §13 budgets of the Specification %s; %d accepted breaches\n", $methods, $version, $acceptedCount)
     : sprintf("complexity: %d violation(s)\n", count($violations));
 
 exit($violations === [] ? 0 : 1);

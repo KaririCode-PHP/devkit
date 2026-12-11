@@ -26,7 +26,7 @@ use RecursiveIteratorIterator;
 use SplFileInfo;
 
 /**
- * Root-level tool configs (Spec V4.3.3 §31) win over the generated ones
+ * Root-level tool configs (KaririCode Specification §31) win over the generated ones
  * only when the project opts in with devkit.php → 'root_configs' => true.
  */
 #[CoversClass(AbstractToolRunner::class)]

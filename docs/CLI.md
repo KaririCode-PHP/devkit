@@ -93,13 +93,53 @@ readiness: see [Evidence](EVIDENCE.md) and [Mutation testing](MUTATION.md).
 
 | Command | Behavior and options |
 |---|---|
-| `complexity [source-dir [baseline.json]]` | Check the complexity budgets of methods and classes; exit 1 on a hard violation. Since 1.5.0 an option, a third argument or a missing source directory exits 2. |
+| `complexity [source-dir [baseline.json]]` | Check the complexity budgets of methods and classes; exit 1 on a hard violation. Since 1.5.0 an option, a third argument or a missing source directory exits 2. (unreleased) The budgets come from the [bundled specification](#specification-conformance), and the summary names its version. |
 | `secret:scan` | Scan the project files for credential patterns; `--self-test` checks that a planted key is found. Since 1.5.0 any other argument exits 2. |
 | `sbom [output]` | Write a CycloneDX 1.5 document from the Composer locks. Since 1.4.0 it also records scopes, the dependency graph and unresolved requirements. Since 1.5.0 an option or a second argument exits 2 and writes nothing, where 1.4.0 and earlier wrote the document to a file of that name. |
 | `coverage:evidence <coverage.php> <repository> <revision> <run-id> <output.json>` | Export trusted PHPUnit line-coverage evidence. |
 | `evidence <operation>` | Analyze mutation and coverage evidence with host Python; without an operation it lists them. |
 
 [Evidence](EVIDENCE.md) describes each check, its inputs and its limits.
+
+### Specification conformance
+
+| Command | Behavior and options |
+|---|---|
+| `spec:check` (unreleased) | Check the project against the KaririCode Specification that `kcode` bundles; `--json` prints one [JSON document](#json-output). It runs no tool and writes no file. |
+
+`kcode` bundles the `manifest.json` that the specification repository
+(`KaririCode-PHP/specification`) generates from its text, with a pin that
+names the commit and the SHA-256 of the manifest, and refuses a manifest that
+differs from its pin. The rules of `complexity` and `spec:check` come from that
+manifest, and `spec:check` prints its version and the commit it came from
+([ADR-024](adr/ADR-024-specification-manifest.md)).
+
+`spec:check` reads two things:
+
+- the declarations of `composer.json` under the key the manifest names,
+  `extra.kariricode` (§4): the ARFA level and version and the ASVS level are
+  required, and `spec`, the version of the specification the component was
+  verified against, is recommended. A declaration made beside the key, such as
+  `extra.arfa`, fails, since nothing reads it there.
+- the configuration committed at the root (§29.1), the file each tool reads
+  first: the PHPStan level and baseline, the Psalm `errorLevel` and baseline,
+  the PHP-CS-Fixer rule set and the PHPUnit attributes that fail a run. It
+  also fails a project whose `devkit.php` does not set `root_configs`, since
+  `kcode` then runs its generated configuration instead.
+
+Each check is passed, warning, failed or incomplete. A warning does not fail:
+a `spec` other than the bundled version, an ARFA level declared without
+`arfa.version`, or a rule-set name the specification accepts in place of the
+current one. A check is incomplete when a file cannot be read, or when only a
+file it includes could set the value. The result is `passed` (exit 0),
+`failed` (exit 1) or `incomplete` (exit 2, also for an unreadable
+`composer.json`), the exit statuses the specification gives its security gate;
+incomplete wins over failed. An argument other than `--json` exits 2.
+
+```bash
+kcode spec:check
+kcode spec:check --json > conformance.json
+```
 
 ### Agent integration
 
@@ -133,6 +173,12 @@ and nothing else on standard output: their own messages, and the output of an in
 toolchain, go to standard error. The exit code is the one the command returns without the flag, and
 the other arguments go to the tools as before. When the toolchain cannot be prepared, no document is
 printed.
+
+`spec:check --json` (unreleased) prints `schema_version`, `command`, the `specification` it checks
+against (`repository`, `revision`, `version`, `status`, `arfa`), the `status` and `exit_code` of the
+result, and `checks`: for each, its `check`, `status` (`passed`, `warning`, `failed` or `incomplete`)
+and `message`. It prepares no toolchain, so a project it cannot read still gives a document, with an
+incomplete result.
 
 ```bash
 kcode quality --json > quality.json

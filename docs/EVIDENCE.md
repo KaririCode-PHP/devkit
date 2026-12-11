@@ -12,12 +12,16 @@ runs none of them.
 | `kcode sbom [output]` | CycloneDX 1.5 document from the Composer locks |
 | `kcode coverage:evidence <coverage.php> <repository> <revision> <run-id> <output.json>` | Line-coverage evidence from a trusted PHPUnit coverage report |
 
-`kcode complexity` applies the budgets of KaririCode Specification V4.3.3 §13
-to every method under the source directory, `src` by default: at most 10
-cyclomatic decisions including the base path (a `match` counts once), 3
-nesting levels and 4 parameters. The constructor of a readonly class whose
-parameters are all promoted is exempt from the parameter budget, and a class
-with more than 10 public methods is reported without failing. A baseline lists
+`kcode complexity` applies the budgets of §13 of the KaririCode Specification
+to every method under the source directory, `src` by default: the cyclomatic
+decisions including the base path (a `match` counts once), the nesting levels
+and the parameters. The constructor of a readonly class whose parameters are
+all promoted is exempt from the parameter budget, and a class with more public
+methods than its budget is reported without failing. The budgets are not
+written in `kcode`: they come from `rules.complexity` of the specification
+manifest that it bundles, and the summary names the version of the
+specification ([ADR-024](adr/ADR-024-specification-manifest.md)). The script
+that measures refuses a manifest that counts in another way. A baseline lists
 the accepted breaches, each with its reason, and can only shrink: a breach it
 does not list fails, and so does an entry that no longer breaches. A baseline
 that cannot be read fails too. The check parses the code with

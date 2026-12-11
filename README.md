@@ -98,7 +98,7 @@ flowchart TB
 | Architecture | `docs:architecture` |
 | Knowledge | The other `docs:*` commands |
 | Performance | None |
-| Compliance | None |
+| Compliance | `spec:check` (unreleased): the KaririCode Specification |
 
 `kcode assure` is the unified decision of the diagram: it runs
 the controls a profile selects, each of them one of the commands above, and can
@@ -189,6 +189,7 @@ gives a tool config committed at the project root precedence. See
 | Dependency audit | `kcode security` |
 | Secret scan | `kcode secret:scan` |
 | Complexity budgets | `kcode complexity` |
+| Conformance with the KaririCode Specification (unreleased) | `kcode spec:check` |
 | CycloneDX SBOM | `kcode sbom` |
 | Selected controls as one decision | `kcode assure --plan`, `kcode assure` |
 | Pinned lock audit with evidence | `kcode security:sca --help` |

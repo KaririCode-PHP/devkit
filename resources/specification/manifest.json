@@ -1,0 +1,205 @@
+{
+  "schemaVersion": "1.0",
+  "repository": "https://github.com/KaririCode-PHP/specification",
+  "generatedBy": "tools/manifest.py",
+  "specifications": {
+    "arfa": {
+      "title": "ARFA: Adaptive Reactive Flow Architecture",
+      "version": "1.3",
+      "status": "final",
+      "date": "2026-02",
+      "license": "CC-BY-4.0",
+      "documents": [
+        {
+          "path": "arfa/ARFA-1.3-SPECIFICATION.md",
+          "sha256": "b048bddb900a719b422057007f5d440aedbe632eed280409ebf2d09c4dae8114"
+        }
+      ],
+      "principles": [
+        {
+          "id": "P1",
+          "name": "Immutable State Transformation"
+        },
+        {
+          "id": "P2",
+          "name": "Reactive Flow Composition"
+        },
+        {
+          "id": "P3",
+          "name": "Metric-Driven Adaptive Control"
+        },
+        {
+          "id": "P4",
+          "name": "Protocol Independence"
+        },
+        {
+          "id": "P5",
+          "name": "Continuous Observability"
+        }
+      ],
+      "levels": [
+        {
+          "level": 1,
+          "name": "Core"
+        },
+        {
+          "level": 2,
+          "name": "Reactive"
+        },
+        {
+          "level": 3,
+          "name": "Full"
+        }
+      ]
+    },
+    "kariricode": {
+      "title": "KaririCode Specification",
+      "version": "4.4.0",
+      "status": "release-candidate",
+      "date": "2026-12-10",
+      "arfa": "1.3",
+      "license": "MIT",
+      "documents": [
+        {
+          "path": "spec/00-README.md",
+          "sha256": "b502b028a050293ba009245b3fb68fa6ba6d5ae14ee3e6105362f0bc8695cb6d"
+        },
+        {
+          "path": "spec/01-Foundations.md",
+          "sha256": "dfde61bcb13d82355108ec41d6202de9eb013feefc44df91b8fe4db1710be1d0"
+        },
+        {
+          "path": "spec/02-Type-System-and-Domain-Modeling.md",
+          "sha256": "44ad07840c60656254e270e325c4e733a6c5eb5820d635e749d77826b301d4db"
+        },
+        {
+          "path": "spec/03-Code-Standardization.md",
+          "sha256": "c4381df3581bd192722cefec13bf68874a4b512506a56566aff725ad97d14c15"
+        },
+        {
+          "path": "spec/04-Security.md",
+          "sha256": "b712cbc39cf510cc10e621fc5ffaf5c7bd63e46157ef1188011bc7d82af47abe"
+        },
+        {
+          "path": "spec/05-Aesthetics.md",
+          "sha256": "9a98623b6e468d06b690d5ca9905f876439d4dc50b376d1c7a4b1ea79db0ebe3"
+        },
+        {
+          "path": "spec/06-Process-and-Governance.md",
+          "sha256": "f17fb492bfd7641079027bf3ae725d6883963c071c44bdc7b5f0e59c775e54b1"
+        },
+        {
+          "path": "spec/07-Changelog-and-Errata.md",
+          "sha256": "f340c06ddda9fae70494df179f88646efa4c9e68b92e0037ab319dab983d26c0"
+        },
+        {
+          "path": "spec/08-Proof-Checklist.md",
+          "sha256": "3dc5b8eb0178509cc3f40cf52d662d9e34d323c8c63753b657664349387a1bb5"
+        }
+      ]
+    }
+  },
+  "rules": {
+    "arfaPrinciples": [
+      {
+        "id": "P1",
+        "name": "Immutable State Transformation"
+      },
+      {
+        "id": "P2",
+        "name": "Reactive Flow Composition"
+      },
+      {
+        "id": "P3",
+        "name": "Metric-Driven Adaptive Control"
+      },
+      {
+        "id": "P4",
+        "name": "Protocol Independence"
+      },
+      {
+        "id": "P5",
+        "name": "Continuous Observability"
+      }
+    ],
+    "arfaLevels": [
+      {
+        "level": 1,
+        "name": "Core"
+      },
+      {
+        "level": 2,
+        "name": "Reactive"
+      },
+      {
+        "level": 3,
+        "name": "Full"
+      }
+    ],
+    "complexity": {
+      "cyclomatic": 10,
+      "cognitive": 15,
+      "nesting": 3,
+      "parameters": 4,
+      "publicMethods": 10,
+      "publicMethodsBlocking": false,
+      "matchCountsOnce": true,
+      "promotedReadonlyConstructorExempt": true,
+      "legacyBaseline": "tools/complexity-baseline.json"
+    },
+    "qualityGate": {
+      "phpstan": {
+        "level": "max",
+        "baseline": false
+      },
+      "psalm": {
+        "errorLevel": 1,
+        "baseline": false
+      },
+      "phpCsFixer": {
+        "ruleSet": "@PER-CS3x0",
+        "acceptedAliases": [
+          "@PER-CS3.0"
+        ]
+      },
+      "phpunit": {
+        "failOnRisky": true,
+        "failOnWarning": true,
+        "failOnNotice": true,
+        "failOnDeprecation": true
+      },
+      "mutation": {
+        "minMsi": 80,
+        "minCoveredMsi": 80
+      },
+      "coverage": {
+        "domain": 90,
+        "overall": 80
+      }
+    },
+    "security": {
+      "minimumBlockingSeverity": "medium",
+      "unknownSeverityBlocks": true,
+      "exitStatus": {
+        "passed": 0,
+        "failed": 1,
+        "incomplete": 2
+      },
+      "asvsLevels": [
+        1,
+        2,
+        3
+      ]
+    },
+    "declarations": {
+      "composerKey": "extra.kariricode",
+      "required": [
+        "arfa.level",
+        "asvs.level"
+      ],
+      "recommended": [
+        "spec"
+      ]
+    }
+  }
+}

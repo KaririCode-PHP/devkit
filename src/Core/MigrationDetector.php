@@ -119,7 +119,7 @@ final readonly class MigrationDetector
     ) {
     }
 
-    /** @param bool $keepConfigs Keep root tool configs (KaririCode Spec V4.3.3 §31) */
+    /** @param bool $keepConfigs Keep root tool configs (KaririCode Specification §31) */
     public function detect(string $projectRoot, bool $keepConfigs = false): MigrationReport
     {
         $composer = $this->readComposer($projectRoot);

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 /*
  * Writes a CycloneDX 1.5 SBOM of this package from composer.json, composer.lock
- * and the toolchain lock in .kcode/ (Spec V4.3.3 §32). Runtime packages are
- * "required"; development and toolchain packages are "excluded" because they
- * never ship (§19.6), and the property kariricode:devkit:scope tells the three
- * apart. The dependency graph holds the requirements the locks resolve; a
- * requirement no locked package satisfies is listed on its component and the
- * component is declared incomplete, never silently dropped.
+ * and the toolchain lock in .kcode/ (KaririCode Specification §32). Runtime
+ * packages are "required"; development and toolchain packages are "excluded"
+ * because they never ship (§19.6), and the property kariricode:devkit:scope
+ * tells the three apart. The dependency graph holds the requirements the locks
+ * resolve; a requirement no locked package satisfies is listed on its component
+ * and the component is declared incomplete, never silently dropped.
  *
  * Usage: kcode sbom [output]; an option or a second argument exits 2 and
  * writes nothing. The version comes from

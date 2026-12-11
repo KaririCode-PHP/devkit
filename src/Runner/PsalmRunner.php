@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Runner;
 
+use KaririCode\Devkit\Core\RootConfigs;
 use Override;
 
 /**
@@ -30,7 +31,7 @@ final class PsalmRunner extends AbstractToolRunner
     {
         return [
             '--config',
-            $this->configFile('psalm.xml', 'psalm.xml', 'psalm.xml.dist'),
+            $this->configFile('psalm.xml', ...RootConfigs::PSALM),
             '--no-progress',
             '--show-info=false',
         ];
