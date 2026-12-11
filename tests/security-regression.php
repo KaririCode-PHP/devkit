@@ -22,9 +22,9 @@ use KaririCode\Devkit\Security\SecurityFinding;
 use KaririCode\Devkit\Security\SecurityPolicy;
 
 spl_autoload_register(static function (string $class): void {
-    $prefix = 'KaririCode\\Devkit\\Security\\';
+    $prefix = 'KaririCode\\Devkit\\';
     if (str_starts_with($class, $prefix)) {
-        require __DIR__ . '/../src/Security/' . substr($class, strlen($prefix)) . '.php';
+        require __DIR__ . '/../src/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
     }
 });
 
