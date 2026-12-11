@@ -66,6 +66,8 @@ The [shared checks and evidence guide](../EVIDENCE.md) describes their arguments
 
 Since 1.4.0, `bin/kcode` also registers `assure`, `security:sca`, `security:scan`, `security:image`, `security:dast`, `security:dependencies`, `security:release` and the `docs:*` commands. `Application` prepares neither the toolchain nor the container for them; `assure` calls `Devkit::prepareToolchain()` itself before it runs its controls. The [CLI reference](../CLI.md) owns their options and exit codes, and [Documentation sources and verification](../DOCUMENTATION.md) describes the `docs:*` commands.
 
+(unreleased) `bin/kcode` also registers `spec:check`. `Application` prepares neither the toolchain nor the container for it, and with `--json` it does not reroute the output of attached processes, since the command starts none: the command reads the project when it executes, so a project it cannot read gives an incomplete result instead of an error before the command. The [CLI reference](../CLI.md#specification-conformance) owns its options and exit codes.
+
 ### 3.2 Command-specific options
 
 #### `init`
@@ -90,7 +92,7 @@ Since 1.4.0, `bin/kcode` also registers `assure`, `security:sca`, `security:scan
 |---|---|
 | `--dry-run` or `--check` | Show findings without making changes |
 | `-n` or `--no-interaction` | Apply all removals without prompting |
-| `--keep-configs` | Keep root tool configs (KaririCode Spec V4.3.3 §31) and offer to set `'root_configs' => true` in `devkit.php` (since 1.2.1); superseded tool configs are still removed (since 1.2.0) |
+| `--keep-configs` | Keep root tool configs (KaririCode Specification §31) and offer to set `'root_configs' => true` in `devkit.php` (since 1.2.1); superseded tool configs are still removed (since 1.2.0) |
 
 #### `up` / `down` / `shell` / `exec` / `ps` / `logs` (since 1.2.0)
 

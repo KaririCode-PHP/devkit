@@ -74,7 +74,7 @@ abstract class AbstractToolRunner implements ToolRunner
      *
      * The generated `.kcode/` config, unless the project opted in with
      * devkit.php → `'root_configs' => true`: then a config committed at the
-     * project root wins (KaririCode Spec V4.3.3 §31), while the tools still
+     * project root wins (KaririCode Specification §31), while the tools still
      * come from `.kcode/vendor/`. Candidates are checked in order, mirroring
      * each tool's own lookup.
      *

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Runner;
 
+use KaririCode\Devkit\Core\RootConfigs;
 use Override;
 
 /**
@@ -31,7 +32,7 @@ final class PhpStanRunner extends AbstractToolRunner
         return [
             'analyse',
             '--configuration',
-            $this->configFile('phpstan.neon', 'phpstan.neon', 'phpstan.neon.dist', 'phpstan.dist.neon'),
+            $this->configFile('phpstan.neon', ...RootConfigs::PHPSTAN),
             '--no-progress',
             '--memory-limit=1G',
         ];

@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Integration;
 
+use const JSON_PRETTY_PRINT;
+use const JSON_THROW_ON_ERROR;
+
 use KaririCode\Devkit\Command\QualityScriptCommand;
+use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -439,6 +443,46 @@ final class QualityScriptCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function complexityTakesItsBudgetsFromTheBundledSpecification(): void
+    {
+        $environment = $this->useTheDevelopmentAutoloader();
+        $specification = Specification::bundled();
+        $budget = $this->manifest()['rules']['complexity']['cyclomatic'];
+        $this->assertIsInt($budget);
+
+        // One decision over the budget: 1 + $budget.
+        $this->writeBranchyClass($budget);
+        $result = $this->kcode(['complexity', 'src'], environment: $environment);
+        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringContainsString(\sprintf("violation: Branchy::pick cyclomatic %d > %d\n", $budget + 1, $budget), $result['stderr']);
+
+        $this->writeBranchyClass($budget - 1);
+        $result = $this->kcode(['complexity', 'src'], environment: $environment);
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame(\sprintf("complexity: 1 methods within the §13 budgets of the Specification %s; 0 accepted breaches\n", $specification->version), $result['stdout']);
+    }
+
+    #[Test]
+    public function theComplexityScriptRefusesToRunWithoutTheManifestOrWithAnotherCounting(): void
+    {
+        $this->useTheDevelopmentAutoloader();
+        file_put_contents($this->projectRoot . '/src/Example.php', '<?php final class Example { public function ok(): void {} }');
+
+        $alone = $this->script(['src']);
+        $this->assertSame(2, $alone['exitCode'], $alone['stderr']);
+        $this->assertSame("complexity: run it as kcode complexity, which hands it the specification manifest.\n", $alone['stderr']);
+
+        $manifest = $this->manifest();
+        $this->assertIsArray($manifest['rules']);
+        $this->assertIsArray($manifest['rules']['complexity']);
+        $manifest['rules']['complexity']['matchCountsOnce'] = false;
+        file_put_contents($this->projectRoot . '/manifest.json', json_encode($manifest, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT));
+        $other = $this->script([$this->projectRoot . '/manifest.json', 'src']);
+        $this->assertNotSame(0, $other['exitCode']);
+        $this->assertStringContainsString('counts complexity in a way this script does not: matchCountsOnce.', $other['stdout'] . $other['stderr']);
+    }
+
+    #[Test]
     #[DataProvider('scripts')]
     public function printsTheUsageAndThePurposeOfAScriptWithoutRunningIt(string $command, string $usage, string $purpose): void
     {
@@ -539,6 +583,41 @@ final class QualityScriptCommandTest extends KcodeTestCase
             chmod($directory, 0o700);
             $this->markTestSkipped('This run can write a directory whose mode makes it read-only.');
         }
+    }
+
+    /** @return array<array-key, mixed> The specification manifest bundled with kcode */
+    private function manifest(): array
+    {
+        $manifest = json_decode((string) file_get_contents(Specification::DIRECTORY . '/manifest.json'), true, 64, JSON_THROW_ON_ERROR);
+        $this->assertIsArray($manifest);
+
+        return $manifest;
+    }
+
+    /** A class whose one method has the given number of `if` statements, and so that cyclomatic complexity plus one. */
+    private function writeBranchyClass(int $branches): void
+    {
+        $body = implode('', array_map(static fn (int $value): string => "if (\$value === {$value}) { return {$value}; } ", range(1, $branches)));
+        file_put_contents($this->projectRoot . '/src/Branchy.php', "<?php final class Branchy { public function pick(int \$value): int { {$body}return 0; } }");
+    }
+
+    /**
+     * Run the bundled complexity script itself, as kcode does not.
+     *
+     * @param list<string> $arguments
+     *
+     * @return array{exitCode: int, stdout: string, stderr: string}
+     */
+    private function script(array $arguments): array
+    {
+        $process = proc_open(['php', \dirname(__DIR__, 2) . '/resources/quality/complexity.php', ...$arguments], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $this->projectRoot);
+        $this->assertIsResource($process);
+        $stdout = (string) stream_get_contents($pipes[1]);
+        $stderr = (string) stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+
+        return ['exitCode' => proc_close($process), 'stdout' => $stdout, 'stderr' => $stderr];
     }
 
     /**

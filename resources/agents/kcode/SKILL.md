@@ -44,6 +44,8 @@ the code of their tool.
 - `kcode security` audits the Composer dependencies, `kcode secret:scan` searches the project for
   credential patterns, and `kcode complexity` checks the complexity budgets of `src/`.
 - `kcode docs:lint` checks the Markdown structure and local links of the documentation and prints JSON.
+- `kcode spec:check --json` checks the declarations of `composer.json` and the configuration committed at
+  the root against the KaririCode Specification that kcode bundles: exit 0 passed, 1 failed, 2 incomplete.
 
 ## Through MCP
 

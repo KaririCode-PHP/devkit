@@ -65,6 +65,17 @@ foreach (['semgrep-php.yaml', 'semgrep-config.yaml'] as $ruleset) {
 }
 echo "  + resources/security/: 2 rulesets\n";
 
+// The KaririCode Specification manifest that kcode checks against, and its pin.
+foreach (['manifest.json', 'pin.json'] as $document) {
+    $relative = 'resources/specification/' . $document;
+    $contents = file_get_contents($root . '/' . $relative);
+    if ($contents === false) {
+        throw new RuntimeException('Missing specification resource: ' . $relative);
+    }
+    $phar[$relative] = $contents;
+}
+echo "  + resources/specification/: manifest and pin\n";
+
 // The Agent Skill that kcode agent:skill prints.
 $skill = file_get_contents($root . '/resources/agents/kcode/SKILL.md');
 if ($skill === false) {

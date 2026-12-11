@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Runner;
 
+use KaririCode\Devkit\Core\RootConfigs;
 use Override;
 
 /**
@@ -33,7 +34,7 @@ final class CsFixerRunner extends AbstractToolRunner
         return [
             'fix',
             '--config',
-            $this->configFile('php-cs-fixer.php', '.php-cs-fixer.php', '.php-cs-fixer.dist.php'),
+            $this->configFile('php-cs-fixer.php', ...RootConfigs::PHP_CS_FIXER),
             '--diff',
             '--ansi',
         ];

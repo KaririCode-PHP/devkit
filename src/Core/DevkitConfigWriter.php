@@ -75,7 +75,7 @@ final readonly class DevkitConfigWriter
     public function enableRootConfigs(string $projectRoot): bool
     {
         $path = $projectRoot . DIRECTORY_SEPARATOR . self::CONFIG_FILE;
-        $entry = '    // ── Root tool configs win over .kcode/ (KaririCode Spec V4.3.3 §31) ──' . PHP_EOL
+        $entry = '    // ── Root tool configs win over .kcode/ (KaririCode Specification §31) ──' . PHP_EOL
             . "    'root_configs' => true," . PHP_EOL;
 
         if (! is_file($path)) {

@@ -32,6 +32,7 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-021](adr/ADR-021-devkit-gates-itself.md) | The devkit runs its own gates on itself | Accepted, amended |
 | [ADR-022](adr/ADR-022-coverage-of-launcher-processes.md) | The coverage counts the launcher processes the tests start | Accepted |
 | [ADR-023](adr/ADR-023-path-search-without-a-shell.md) | Tools are found on PATH without a shell | Accepted |
+| [ADR-024](adr/ADR-024-specification-manifest.md) | kcode reads the KaririCode Specification from its manifest | Accepted |
 
 ## Specifications
 

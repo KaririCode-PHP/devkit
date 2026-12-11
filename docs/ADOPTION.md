@@ -41,7 +41,7 @@ Takes a component to "source plus kcode". Presents a full report before changing
 kcode migrate                   # Interactive (default)
 kcode migrate --dry-run         # Report only
 kcode migrate --no-interaction  # Apply everything (CI)
-kcode migrate --keep-configs    # Keep root tool configs (Spec V4.3.3 §31)
+kcode migrate --keep-configs    # Keep root tool configs (Specification §31)
 ```
 
 | Category | Items | Action |

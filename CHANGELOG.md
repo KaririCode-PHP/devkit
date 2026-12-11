@@ -8,6 +8,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- `kcode spec:check` checks a project against the KaririCode Specification that `kcode` bundles: the declarations of `composer.json` under `extra.kariricode` (the ARFA level and version and the ASVS level, required; `spec`, recommended) and the configuration committed at the root (the PHPStan level and baseline, the Psalm `errorLevel` and baseline, the PHP-CS-Fixer rule set, the PHPUnit attributes that fail a run, and `root_configs` in `devkit.php`, without which `kcode` runs its generated configuration). It runs no tool and writes no file. Each check is passed, warning, failed or incomplete; the result is `passed` (exit 0), `failed` (exit 1) or `incomplete` (exit 2), and a warning, such as a `spec` older than the bundled version or a rule-set name the specification accepts in place of the current one, does not fail. `--json` prints one document. See the [CLI reference](docs/CLI.md#specification-conformance).
+- `kcode` bundles the `manifest.json` that the specification repository generates from its text, at the commit `resources/specification/pin.json` names, and refuses it when it differs from the SHA-256 of the pin. The PHAR includes both files. See [ADR-024](docs/adr/ADR-024-specification-manifest.md).
+
+### Changed
+
+- `kcode complexity` reads its budgets from the bundled specification manifest instead of constants of its script, and its summary names the version of the specification. The script refuses a manifest that counts in another way, and refuses to run without one, so it runs only through `kcode complexity`. The budgets are those of the specification 4.4.0, the same as before.
+- With `--json`, `kcode` sends the output of attached processes to standard error only for a command that prepares a toolchain or a container; `spec:check` prepares neither. The commands that accepted `--json` before all prepare a toolchain, so their output does not change.
+- The source and the bundled scripts cite the specification by section only, and the comment `kcode migrate --keep-configs` writes to `devkit.php` reads "KaririCode Specification §31" instead of "KaririCode Spec V4.3.3 §31".
+
 ---
 
 ## [1.5.0] — 2026-12-10
