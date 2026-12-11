@@ -37,6 +37,18 @@ final class WorkspaceTest extends TestCase
     }
 
     #[Test]
+    public function createsTheDirectoryInTheParentItIsGiven(): void
+    {
+        $parent = $this->create();
+        $directory = Workspace::create('kcode-workspace-test-', [], $parent);
+
+        $this->assertIsString($directory);
+        $this->assertSame($parent, \dirname($directory));
+        $this->assertSame(0o700, fileperms($directory) & 0o777);
+        $this->assertNull(Workspace::create('kcode-workspace-test-', [], $parent . '/missing'));
+    }
+
+    #[Test]
     public function createsNothingWhenASubdirectoryCannotBeCreated(): void
     {
         $before = glob(sys_get_temp_dir() . '/kcode-workspace-test-*');

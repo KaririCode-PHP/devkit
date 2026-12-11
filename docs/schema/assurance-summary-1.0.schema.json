@@ -211,6 +211,7 @@
         "tests",
         "mutation",
         "complexity",
+        "performance",
         "architecture",
         "documentation",
         "dependencies",
@@ -236,6 +237,7 @@
           "enum": [
             "quality",
             "complexity",
+            "performance",
             "architecture",
             "documentation",
             "security"
@@ -326,6 +328,8 @@
                 "enum": [
                   "security-evidence.json",
                   "security.sarif",
+                  "performance-evidence.json",
+                  "performance.sarif",
                   "architecture.json",
                   "knowledge.json"
                 ]

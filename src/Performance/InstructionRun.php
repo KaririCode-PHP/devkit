@@ -1,0 +1,14 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Performance;
+
+/** The instructions Valgrind counted in one run of a workload, and what the process reported about itself. */
+final readonly class InstructionRun
+{
+    public function __construct(
+        public int $instructions,
+        public RuntimeRecord $record,
+    ) {}
+}

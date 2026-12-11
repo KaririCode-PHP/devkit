@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "kcode performance evidence",
+  "description": "What kcode perf:audit --json and kcode perf:cachegrind --json print: the command, the commit it checked, the outcome, the findings of the audit and the metrics of the command, sealed by evidence_sha256, the SHA-256 of the compact JSON of the other fields in this order (SPEC-015).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "command", "revision", "php_version", "status", "exit_code", "findings_count", "findings", "metrics", "evidence_sha256"],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "command": { "enum": ["perf:audit", "perf:cachegrind"] },
+    "revision": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "php_version": { "type": "string", "minLength": 5, "maxLength": 64 },
+    "status": { "enum": ["passed", "failed", "incomplete"] },
+    "exit_code": { "enum": [0, 1, 2] },
+    "findings_count": { "type": "integer", "minimum": 0 },
+    "findings": { "type": "array", "items": { "$ref": "performance-finding-1.0.schema.json" } },
+    "metrics": {
+      "type": "object",
+      "properties": {
+        "scope": { "type": "array", "items": { "type": "string" } },
+        "files_scanned": { "type": "integer", "minimum": 0 },
+        "duration_ms": { "type": "integer", "minimum": 0 },
+        "accepted_by_baseline": { "type": "integer", "minimum": 0 },
+        "stale_baseline": { "type": "array", "items": { "type": "string" } },
+        "parse_errors": { "type": "array", "items": { "type": "string" } },
+        "measured_php_version": { "type": "string" },
+        "baseline_php_version": { "type": "string" },
+        "tolerance": { "type": "number", "exclusiveMinimum": 0, "maximum": 0.5 },
+        "lanes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["benchmark", "mode", "instructions", "gc_runs", "ratio", "baseline", "change", "verdict"],
+            "properties": {
+              "benchmark": { "type": "string" },
+              "mode": { "enum": ["plain", "opcache", "jit"] },
+              "instructions": { "type": "integer", "minimum": 1 },
+              "gc_runs": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "minItems": 2, "maxItems": 2 },
+              "ratio": { "type": ["number", "null"] },
+              "baseline": { "type": ["number", "null"] },
+              "change": { "type": ["number", "null"] },
+              "verdict": { "enum": ["passed", "improved", "regressed", "undecided"] }
+            }
+          }
+        }
+      }
+    },
+    "evidence_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

@@ -50,6 +50,14 @@ use KaririCode\Devkit\Exception\ConfigurationException;
  *         'profile'      => 'standard',       // fast or standard
  *         'profiles'     => ['fast' => ['tests' => ['arguments' => ['--suite=Unit']]]],
  *     ],
+ *     'performance'      => [                 // kcode perf:audit and kcode perf:cachegrind (ADR-027)
+ *         'disabled_rules'       => [],                        // KC-PERF rule IDs left out
+ *         'audit_baseline'       => 'perf-audit-baseline.json', // accepted findings with reasons
+ *         'benchmarks'           => ['parse' => ['script' => 'benchmarks/parse.php']],
+ *         'modes'                => ['opcache', 'jit'],         // plain, opcache, jit
+ *         'tolerance'            => 0.01,
+ *         'instruction_baseline' => 'performance-baseline.json',
+ *     ],
  *     'docker'           => [                 // container runtime (kcode up / --docker)
  *         'enabled'      => false,
  *         'php_version'  => '8.4',

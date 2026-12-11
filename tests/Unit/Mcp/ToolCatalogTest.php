@@ -24,7 +24,7 @@ final class ToolCatalogTest extends TestCase
     {
         $tools = new ToolCatalog()->tools();
 
-        $this->assertCount(16, $tools);
+        $this->assertCount(17, $tools);
         foreach ($tools as $tool) {
             $this->assertMatchesRegularExpression('/\A[A-Za-z0-9_.-]{1,128}\z/', $tool['name']);
             $this->assertIsString($tool['title']);
@@ -61,8 +61,10 @@ final class ToolCatalogTest extends TestCase
 
         $this->assertSame(['test', '--json', '--filter=testExample', '--suite=Unit'], $catalog->command('test', ['filter' => 'testExample', 'suite' => 'Unit']));
         $this->assertSame(['assure', '--plan', '--profile=fast'], $catalog->command('assure_plan', ['profile' => 'fast']));
+        $this->assertSame(['perf:audit', '--json'], $catalog->command('perf_audit', []));
         $this->assertSame(['--help', '--json'], $catalog->command('commands', []));
         $this->assertTrue($catalog->printsJson('quality'));
+        $this->assertTrue($catalog->printsJson('perf_audit'));
         $this->assertFalse($catalog->printsJson('assure'));
         $this->assertFalse($catalog->has('format'));
     }
@@ -88,6 +90,7 @@ final class ToolCatalogTest extends TestCase
         yield 'filter with a newline' => ['test', ['filter' => "a\nb"], 'The argument "filter" must be a string'];
         yield 'empty filter' => ['test', ['filter' => ''], 'The argument "filter" must be a string'];
         yield 'unknown profile' => ['assure', ['profile' => 'strict'], 'The argument "profile" must be fast or standard.'];
+        yield 'argument of the performance audit' => ['perf_audit', ['tier' => 'all'], 'The tool perf_audit accepts no argument "tier".'];
         yield 'unknown tool' => ['format', [], 'Unknown tool: format'];
     }
 }

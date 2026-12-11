@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(AssurancePlan::class)]
 final class AssurancePlanTest extends TestCase
 {
-    private const array CONTROLS = ['style', 'static-analysis', 'tests', 'mutation', 'complexity', 'architecture', 'documentation', 'dependencies', 'secrets', 'security-scan'];
+    private const array CONTROLS = ['style', 'static-analysis', 'tests', 'mutation', 'complexity', 'performance', 'architecture', 'documentation', 'dependencies', 'secrets', 'security-scan'];
 
     /**
      * @param array<array-key, mixed> $settings
@@ -146,10 +146,22 @@ final class AssurancePlanTest extends TestCase
         $this->assertFalse(AssurancePlan::execution('tests')['host']);
         $this->assertNull(AssurancePlan::category('security:dast'));
         $this->assertSame(['fast', 'standard'], AssurancePlan::profiles());
-        $this->assertSame(['security-scan', 'architecture', 'documentation'], array_keys(AssurancePlan::REPORTS));
+        $this->assertSame(['security-scan', 'performance', 'architecture', 'documentation'], array_keys(AssurancePlan::REPORTS));
 
         $this->expectException(InvalidArgumentException::class);
         AssurancePlan::execution('unknown');
+    }
+
+    #[Test]
+    public function theSummarySchemaKnowsEveryControlCategoryAndReport(): void
+    {
+        $schema = json_decode((string) file_get_contents(\dirname(__DIR__, 3) . '/docs/schema/assurance-summary-1.0.schema.json'), true, 64, JSON_THROW_ON_ERROR);
+        $categories = array_values(array_unique(array_map(AssurancePlan::category(...), self::CONTROLS)));
+        $reports = array_merge(...array_values(array_map(array_keys(...), AssurancePlan::REPORTS)));
+
+        $this->assertEqualsCanonicalizing(self::CONTROLS, $schema['$defs']['id']['enum']);
+        $this->assertEqualsCanonicalizing($categories, $schema['$defs']['control']['properties']['category']['enum']);
+        $this->assertEqualsCanonicalizing($reports, $schema['$defs']['result']['properties']['evidence']['items']['properties']['file']['enum']);
     }
 
     /** @return iterable<string, array{array<array-key, mixed>, string|null, string}> */

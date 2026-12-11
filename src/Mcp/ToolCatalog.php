@@ -44,6 +44,7 @@ final class ToolCatalog
         'dependency_audit' => ['Dependency audit', 'Audit the Composer dependencies for known security advisories (kcode security, composer audit).', ['security'], [], self::INSPECTS_ONLINE, false],
         'secret_scan' => ['Secret scan', 'Search the project files for credential patterns (kcode secret:scan).', ['secret:scan'], [], self::INSPECTS, false],
         'complexity' => ['Complexity budgets', 'Check the complexity budgets of the methods and classes under src/ (kcode complexity).', ['complexity'], [], self::INSPECTS, false],
+        'perf_audit' => ['Performance audit', 'Report the loops of the source whose cost grows with the square of their array, by rules each proved by measurement (kcode perf:audit --json). Exit code 0 passed, 1 findings, 2 incomplete.', ['perf:audit', '--json'], [], self::INSPECTS, true],
         'docs_lint' => ['Documentation lint', 'Check the Markdown structure and the local links of the documentation (kcode docs:lint).', ['docs:lint'], [], self::INSPECTS, true],
         'docs_verify' => ['Documentation structure', 'Check the minimum documentation structure of the package (kcode docs:verify).', ['docs:verify'], [], self::INSPECTS, true],
         'docs_references' => ['Documentation anchors', 'Check the local Markdown anchors of the documentation (kcode docs:references).', ['docs:references'], [], self::INSPECTS, true],

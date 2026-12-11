@@ -44,7 +44,7 @@ echo "  + src/: $added PHP files\n";
 
 // Bundle only the allowlisted quality resources, with no project-specific
 // baselines or generated artifacts.
-foreach (['complexity.php', 'secret-scan.php', 'sbom.php', 'coverage-evidence.php'] as $script) {
+foreach (['complexity.php', 'secret-scan.php', 'sbom.php', 'coverage-evidence.php', 'perf-audit.php'] as $script) {
     $relative = 'resources/quality/' . $script;
     $contents = file_get_contents($root . '/' . $relative);
     if ($contents === false) {
@@ -52,7 +52,7 @@ foreach (['complexity.php', 'secret-scan.php', 'sbom.php', 'coverage-evidence.ph
     }
     $phar[$relative] = $contents;
 }
-echo "  + resources/quality/: 4 scripts\n";
+echo "  + resources/quality/: 5 scripts\n";
 
 // Rules the Semgrep providers hand to the external tool.
 foreach (['semgrep-php.yaml', 'semgrep-config.yaml'] as $ruleset) {

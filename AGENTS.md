@@ -26,6 +26,7 @@ php bin/kcode cs:fix --check
 php -d default_socket_timeout=600 bin/kcode analyse
 php bin/kcode rector
 php bin/kcode complexity src
+php bin/kcode perf:audit
 php bin/kcode secret:scan
 php bin/kcode docs:lint
 php bin/kcode docs:examples:run
@@ -35,6 +36,7 @@ php bin/kcode test --fail-on-risky --fail-on-warning
 php tests/security-regression.php
 php tests/security-orchestrator.php
 php tests/security-composer.php
+php tests/performance-proof.php   # Valgrind; about three minutes
 php -d phar.readonly=0 bin/build-phar.php && php build/kcode.phar --version
 ```
 

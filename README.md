@@ -97,7 +97,7 @@ flowchart TB
 | Supply chain | `sbom`, `security:dependencies`, `security:release`; the checksum and attestation of each release |
 | Architecture | `docs:architecture` |
 | Knowledge | The other `docs:*` commands |
-| Performance | None |
+| Performance | `perf:audit`, `perf:cachegrind` (unreleased) |
 | Compliance | `spec:check`: the KaririCode Specification |
 
 `kcode assure` is the unified decision of the diagram: it runs
@@ -190,6 +190,8 @@ gives a tool config committed at the project root precedence. See
 | Secret scan | `kcode secret:scan` |
 | Complexity budgets | `kcode complexity` |
 | Conformance with the KaririCode Specification | `kcode spec:check` |
+| Loops whose cost grows with the square of their array (unreleased) | `kcode perf:audit` |
+| Instruction counts of the benchmarks against a baseline (unreleased) | `kcode perf:cachegrind` |
 | CycloneDX SBOM | `kcode sbom` |
 | Selected controls as one decision | `kcode assure --plan`, `kcode assure` |
 | Pinned lock audit with evidence | `kcode security:sca --help` |

@@ -11,11 +11,12 @@ final readonly class Workspace
 {
     /**
      * @param list<string> $subdirectories Created inside the directory, in this order
+     * @param string|null  $parent         Where to create it; the system's temporary directory when null
      * @return string|null Canonical path of a new directory only its owner can enter; null when it cannot be created
      */
-    public static function create(string $prefix, array $subdirectories = []): ?string
+    public static function create(string $prefix, array $subdirectories = [], ?string $parent = null): ?string
     {
-        $directory = sys_get_temp_dir() . '/' . $prefix . bin2hex(random_bytes(8));
+        $directory = ($parent ?? sys_get_temp_dir()) . '/' . $prefix . bin2hex(random_bytes(8));
         $canonical = @mkdir($directory, 0o700) ? realpath($directory) : false;
         if (false === $canonical) {
             return null;

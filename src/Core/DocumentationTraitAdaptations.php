@@ -188,8 +188,9 @@ final readonly class DocumentationTraitAdaptations
     {
         $visibilityChanged = false;
         $finalChanged = false;
-        while ([] !== $parts) {
-            $modifier = strtolower($parts[0]);
+        $consumed = 0;
+        foreach ($parts as $part) {
+            $modifier = strtolower($part);
             if (\in_array($modifier, ['public', 'protected', 'private'], true) && ! $visibilityChanged) {
                 $entry['visibility'] = $modifier;
                 $visibilityChanged = true;
@@ -199,10 +200,10 @@ final readonly class DocumentationTraitAdaptations
             } else {
                 break;
             }
-            array_shift($parts);
+            ++$consumed;
         }
 
-        return [$entry, $parts];
+        return [$entry, \array_slice($parts, $consumed)];
     }
 
     /**

@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Command;
+
+use const JSON_PRETTY_PRINT;
+use const JSON_THROW_ON_ERROR;
+use const JSON_UNESCAPED_SLASHES;
+
+use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Performance\PerformanceEvidence;
+use KaririCode\Devkit\Security\Workspace;
+use Override;
+use RuntimeException;
+
+/**
+ * What `kcode perf:audit` and `kcode perf:cachegrind` share: they run where the project's PHP runs,
+ * print their evidence as JSON on request, and write the files they need in a private directory
+ * that the container sees too (ADR-027): no other user can read them, or plant the record a run writes back.
+ */
+abstract class AbstractPerformanceCommand extends AbstractCommand
+{
+    #[Override]
+    public function requiresContainer(): bool
+    {
+        return true;
+    }
+
+    #[Override]
+    public function supportsJson(): bool
+    {
+        return true;
+    }
+
+    /** The commit of the project, 40 zeros when git cannot tell it. */
+    protected function revision(Devkit $devkit): string
+    {
+        $result = $devkit->executor()->execute('git', ['git', 'rev-parse', '--verify', 'HEAD^{commit}'], false, 30);
+        $revision = trim($result->stdout);
+
+        return $result->success && 1 === preg_match('/\A[0-9a-f]{40}\z/', $revision) ? $revision : str_repeat('0', 40);
+    }
+
+    protected function printEvidence(PerformanceEvidence $evidence): int
+    {
+        $this->line(json_encode($evidence->toArray(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
+
+        return $evidence->exitCode();
+    }
+
+    /**
+     * A new directory only the user can enter, for the files a run hands to PHP and those PHP writes back:
+     * in the project's .kcode directory when PHP runs in a container (mounted at the same path), in the
+     * system's temporary directory otherwise. The caller removes it with Workspace::remove().
+     */
+    protected function privateDirectory(Devkit $devkit): string
+    {
+        $parent = $devkit->executor()->isContainerized() ? $devkit->context()->devkitDir : sys_get_temp_dir();
+        if (! is_dir($parent) && ! mkdir($parent, 0o700, true) && ! is_dir($parent)) {
+            throw new RuntimeException('Cannot create the directory ' . $parent . '.');
+        }
+
+        return Workspace::create('kcode-perf-', [], $parent) ?? throw new RuntimeException('Cannot create a private directory in ' . $parent . '.');
+    }
+
+    /** A new file of the private directory holding the bytes. */
+    protected function privateFile(string $directory, string $name, string $bytes): string
+    {
+        $file = $directory . '/' . $name;
+        if (false === @file_put_contents($file, $bytes, LOCK_EX)) {
+            throw new RuntimeException('Cannot write ' . $file . '.');
+        }
+
+        return $file;
+    }
+}
