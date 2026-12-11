@@ -1,0 +1,12 @@
+# The quality gate of the KaririCode Specification §29.1: level max, no baseline (ADR-026).
+parameters:
+    level: max
+    paths:
+        - src
+        - bin/kcode
+        - bin/build-phar.php
+        - resources/quality
+    tmpDir: .kcode/build/.phpstan
+    checkMissingCallableSignature: true
+    treatPhpDocTypesAsCertain: false
+    reportUnmatchedIgnoredErrors: true
