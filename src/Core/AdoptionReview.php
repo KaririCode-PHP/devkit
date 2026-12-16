@@ -16,11 +16,8 @@ final readonly class AdoptionReview
     /** @var non-empty-list<string> */
     private array $tasks;
 
-    /** @var non-empty-list<string> */
-    private array $command;
-
-    private int $exit;
-    private string $stdout;
+    /** @var array{command: non-empty-list<string>, exit: int, stdout: string} */
+    private array $expected;
 
     /** @param array<string, mixed> $scenario */
     public function __construct(array $scenario, private string $profile)
@@ -33,17 +30,20 @@ final readonly class AdoptionReview
         $this->entry = self::requireString($scenario['entry'] ?? null, 'entry point');
         $profiles = Decoded::map($scenario['profiles'] ?? null);
         $this->tasks = self::requireList($profiles[$profile] ?? null, 'profile tasks');
-        $this->loadExpectedCheck($scenario['check'] ?? null);
+        $this->expected = self::expectedCheck($scenario['check'] ?? null);
     }
 
-    private function loadExpectedCheck(mixed $value): void
+    /** @return array{command: non-empty-list<string>, exit: int, stdout: string} */
+    private static function expectedCheck(mixed $value): array
     {
         $check = Decoded::map($value);
-        $this->command = self::requireList($check['command'] ?? null, 'check command');
-        $this->exit = Decoded::int($check['exit'] ?? null)
+        $command = self::requireList($check['command'] ?? null, 'check command');
+        $exit = Decoded::int($check['exit'] ?? null)
             ?? throw new InvalidArgumentException('Expected an integer exit status.');
-        $this->stdout = Decoded::string($check['stdout'] ?? null)
+        $stdout = Decoded::string($check['stdout'] ?? null)
             ?? throw new InvalidArgumentException('Expected stdout as a string.');
+
+        return ['command' => $command, 'exit' => $exit, 'stdout' => $stdout];
     }
 
     /** @return array<string, mixed> */
@@ -75,7 +75,7 @@ final readonly class AdoptionReview
             ?? throw new InvalidArgumentException('Expected recorded stdout as a string.');
 
         $mismatches = [];
-        foreach (['command' => $command === $this->command, 'exit' => $exit === $this->exit, 'stdout' => $stdout === $this->stdout] as $field => $matches) {
+        foreach (['command' => $command === $this->expected['command'], 'exit' => $exit === $this->expected['exit'], 'stdout' => $stdout === $this->expected['stdout']] as $field => $matches) {
             if (! $matches) {
                 $mismatches[] = $field;
             }
