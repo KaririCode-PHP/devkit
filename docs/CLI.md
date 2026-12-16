@@ -164,6 +164,7 @@ kcode spec:check --json > conformance.json
 | Command | Behavior |
 |---|---|
 | `agent:skill` | Print the Agent Skill (`SKILL.md`) that teaches an AI agent to use `kcode`; it writes no file. See [AI agents](AI-AGENTS.md). |
+| `adoption:review` (unreleased) | Print blind adoption tasks or compare submitted evidence. See [Adoption review](ADOPTION-REVIEW.md). |
 | `mcp` | Serve the safe commands to AI agents over the Model Context Protocol, on standard input and output, until the client closes standard input. See [AI agents](AI-AGENTS.md#mcp-server). |
 
 ### Security

@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- `kcode adoption:review` emits blind onboarding tasks and compares submitted command, exit status and stdout with a pinned scenario. This optional pilot reports a match, not agent competence or attestation.
+
 ---
 
 ## [1.8.0] — 2026-12-11

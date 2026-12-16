@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Command;
+
+use InvalidArgumentException;
+
+use const JSON_PRETTY_PRINT;
+use const JSON_THROW_ON_ERROR;
+use const JSON_UNESCAPED_SLASHES;
+
+use JsonException;
+use KaririCode\Devkit\Core\AdoptionReview;
+use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Core\Devkit;
+use Override;
+
+use const STDOUT;
+
+final class AdoptionReviewCommand extends AbstractCommand
+{
+    #[Override]
+    public function name(): string
+    {
+        return 'adoption:review';
+    }
+
+    #[Override]
+    public function description(): string
+    {
+        return 'Print a blind adoption exercise or check its recorded evidence (experimental)';
+    }
+
+    #[Override]
+    public function help(): void
+    {
+        $this->line('Usage: kcode adoption:review plan <scenario.json> <junior|mid|senior>');
+        $this->line('       kcode adoption:review check <scenario.json> <junior|mid|senior> <evidence.json>');
+        $this->line('Prints JSON; never starts an agent or executes a recorded command.');
+    }
+
+    #[Override]
+    public function execute(Devkit $devkit, array $arguments): int
+    {
+        try {
+            [$mode, $scenario, $profile, $evidence] = $arguments + [null, null, null, null];
+            if (null === $scenario || null === $profile || ! self::validMode($mode, \count($arguments))) {
+                throw new InvalidArgumentException('Use adoption:review --help for usage.');
+            }
+            $review = new AdoptionReview(self::read($scenario), $profile);
+            $result = null === $evidence ? $review->plan() : $review->check(self::read($evidence));
+            fwrite(STDOUT, json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
+
+            return 'mismatch' === ($result['comparison'] ?? null) ? 1 : 0;
+        } catch (InvalidArgumentException|JsonException $error) {
+            $this->error($error->getMessage());
+
+            return 2;
+        }
+    }
+
+    private static function validMode(?string $mode, int $count): bool
+    {
+        return ('plan' === $mode && 3 === $count) || ('check' === $mode && 4 === $count);
+    }
+
+    /** @return array<string, mixed> */
+    private static function read(string $path): array
+    {
+        // Reject stream wrappers, special files and documents larger than 256 KiB.
+        if (str_contains($path, '://') || ! is_file($path)) {
+            throw new InvalidArgumentException('Expected a local JSON file.');
+        }
+        $contents = @file_get_contents($path, false, null, 0, 262145);
+        if (false === $contents || \strlen($contents) > 262144) {
+            throw new InvalidArgumentException('JSON file is unreadable or larger than 256 KiB.');
+        }
+
+        return Decoded::map(json_decode($contents, true, 32, JSON_THROW_ON_ERROR))
+            ?? throw new InvalidArgumentException('Expected a JSON object.');
+    }
+}

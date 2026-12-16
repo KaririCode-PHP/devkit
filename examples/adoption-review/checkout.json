@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "kariricode-checkout",
+  "revision": "cdbcc39d25588a6c0cce8c560ab9204ea4628695",
+  "entry": "Read README.md at the pinned revision of https://github.com/KaririCode-PHP/examples.",
+  "profiles": {
+    "junior": [
+      "Starting from the README, find how to install the prerequisites and run the checkout example.",
+      "Record the exact command, output and exit status; report blockers rather than guessing.",
+      "Explain why retrying the same purchase does not charge again and point to the evidence."
+    ],
+    "mid": [
+      "Run and record the checkout example in an unchanged checkout.",
+      "In a disposable copy, reduce the allowed quantity per purchase to three and test both sides of the new boundary.",
+      "Report the files changed, the tests run, and whether a test can distinguish input rejection from a business refusal."
+    ],
+    "senior": [
+      "Run and record the checkout example in an unchanged checkout.",
+      "Find what prevents a second debit and identify the transaction boundary.",
+      "Test whether a confirmed purchase remains replayable if the quantity ceiling is later tightened. Separate observed behavior, inferred guarantees, and untested production conditions."
+    ]
+  },
+  "check": {
+    "command": ["php", "demo/checkout.php"],
+    "exit": 0,
+    "stdout": "paid 2500\nreplayed 2500\nconflict -\n"
+  }
+}

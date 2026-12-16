@@ -201,6 +201,7 @@ gives a tool config committed at the project root precedence. See
 | Remove generated reports | `kcode clean` |
 | Commands and results as JSON, for tools and agents | `kcode --help --json`, `kcode quality --json` |
 | Agent Skill for AI agents | `kcode agent:skill` |
+| Adoption exercise packet and evidence comparison (unreleased) | `kcode adoption:review --help` |
 | MCP server for AI agents | `kcode mcp` |
 
 `kcode quality` runs the style check, PHPStan, Psalm and PHPUnit, and nothing
