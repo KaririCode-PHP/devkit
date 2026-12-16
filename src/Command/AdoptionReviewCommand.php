@@ -44,7 +44,10 @@ final class AdoptionReviewCommand extends AbstractCommand
     public function execute(Devkit $devkit, array $arguments): int
     {
         try {
-            [$mode, $scenario, $profile, $evidence] = $arguments + [null, null, null, null];
+            $mode = $arguments[0] ?? null;
+            $scenario = $arguments[1] ?? null;
+            $profile = $arguments[2] ?? null;
+            $evidence = $arguments[3] ?? null;
             if (null === $scenario || null === $profile || ! self::validMode($mode, \count($arguments))) {
                 throw new InvalidArgumentException('Use adoption:review --help for usage.');
             }
