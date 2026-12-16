@@ -61,7 +61,7 @@ The *Limits* and *Compatibility* sections come from Specification 4.5.0 (§17.2,
 | Development | The repository's Composer scripts; the tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`). |
 | Security | How to report a vulnerability (`SECURITY.md`). A component's own security behaviour also goes here. |
 | Contributing | `CONTRIBUTING.md`, where to ask (issues), and that pull requests must pass the gates. |
-| License | The SPDX identifier linked to `LICENSE` and the holder named in it. |
+| License | One line, the same in every repository: `[MIT](https://github.com/KaririCode-PHP/devkit/blob/main/LICENSE) © Walmir Silva / KaririCode Framework`. The specification adds the CC BY 4.0 exception of its ARFA text. |
 | Links | Relative for files in the repository; no link to a page that does not exist. |
 | Language | English (Spec §17). A translation is `README.pt-br.md`, same layout, headings translated: Sumário, Situação, Visão geral, Recursos, Requisitos, Instalação, Uso, Limites, Arquitetura, Ecossistema, Erros, Conformidade, Compatibilidade, Atualização, Desenvolvimento, Documentação, Segurança, Contribuição, Histórico de mudanças, Licença. Each file links the other below the description. |
 
@@ -140,7 +140,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-[MIT](LICENSE) © Walmir Silva
+[MIT](https://github.com/KaririCode-PHP/devkit/blob/main/LICENSE) © Walmir Silva / KaririCode Framework
 ````
 
 ## References
