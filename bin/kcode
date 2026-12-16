@@ -134,6 +134,7 @@ declare(strict_types=1);
     $app->register(new \KaririCode\Devkit\Command\LogsCommand());
     $app->register(new \KaririCode\Devkit\Command\CleanCommand());
     $app->register(new \KaririCode\Devkit\Command\AgentSkillCommand());
+    $app->register(new \KaririCode\Devkit\Command\AdoptionReviewCommand());
     // Each tool call of the MCP server is a child of the same launcher.
     $app->register(new \KaririCode\Devkit\Command\McpCommand($launcher));
 
