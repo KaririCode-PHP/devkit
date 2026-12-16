@@ -29,14 +29,16 @@ final readonly class AdoptionReview
             throw new InvalidArgumentException('Unsupported scenario version or profile.');
         }
         $this->id = self::requireString($scenario['id'] ?? null, 'scenario id');
-        $this->revision = self::requireString($scenario['revision'] ?? null, 'scenario revision');
-        if (1 !== preg_match('/\A[0-9a-f]{40}\z/', $this->revision)) {
-            throw new InvalidArgumentException('Scenario revision must be a full Git SHA.');
-        }
+        $this->revision = self::requireRevision($scenario['revision'] ?? null);
         $this->entry = self::requireString($scenario['entry'] ?? null, 'entry point');
         $profiles = Decoded::map($scenario['profiles'] ?? null);
         $this->tasks = self::requireList($profiles[$profile] ?? null, 'profile tasks');
-        $check = Decoded::map($scenario['check'] ?? null);
+        $this->loadExpectedCheck($scenario['check'] ?? null);
+    }
+
+    private function loadExpectedCheck(mixed $value): void
+    {
+        $check = Decoded::map($value);
         $this->command = self::requireList($check['command'] ?? null, 'check command');
         $this->exit = Decoded::int($check['exit'] ?? null)
             ?? throw new InvalidArgumentException('Expected an integer exit status.');
@@ -99,6 +101,16 @@ final readonly class AdoptionReview
                 throw new InvalidArgumentException('Evidence does not match the requested ' . $key . '.');
             }
         }
+    }
+
+    private static function requireRevision(mixed $value): string
+    {
+        $revision = self::requireString($value, 'scenario revision');
+        if (1 !== preg_match('/\A[0-9a-f]{40}\z/', $revision)) {
+            throw new InvalidArgumentException('Scenario revision must be a full Git SHA.');
+        }
+
+        return $revision;
     }
 
     private static function requireString(mixed $value, string $field): string

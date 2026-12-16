@@ -44,13 +44,7 @@ final class AdoptionReviewCommand extends AbstractCommand
     public function execute(Devkit $devkit, array $arguments): int
     {
         try {
-            $mode = $arguments[0] ?? null;
-            $scenario = $arguments[1] ?? null;
-            $profile = $arguments[2] ?? null;
-            $evidence = $arguments[3] ?? null;
-            if (null === $scenario || null === $profile || ! self::validMode($mode, \count($arguments))) {
-                throw new InvalidArgumentException('Use adoption:review --help for usage.');
-            }
+            [$scenario, $profile, $evidence] = self::parseArguments($arguments);
             $review = new AdoptionReview(self::read($scenario), $profile);
             $result = null === $evidence ? $review->plan() : $review->check(self::read($evidence));
             fwrite(STDOUT, json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
@@ -61,6 +55,22 @@ final class AdoptionReviewCommand extends AbstractCommand
 
             return 2;
         }
+    }
+
+    /**
+     * @param list<string> $arguments
+     * @return array{string, string, ?string}
+     */
+    private static function parseArguments(array $arguments): array
+    {
+        $mode = $arguments[0] ?? null;
+        $scenario = $arguments[1] ?? null;
+        $profile = $arguments[2] ?? null;
+        if (null === $scenario || null === $profile || ! self::validMode($mode, \count($arguments))) {
+            throw new InvalidArgumentException('Use adoption:review --help for usage.');
+        }
+
+        return [$scenario, $profile, $arguments[3] ?? null];
     }
 
     private static function validMode(?string $mode, int $count): bool
