@@ -16,13 +16,20 @@ enum RunMode: string
     case Opcache = 'opcache';
     case Jit = 'jit';
 
-    /** @return list<string> The php options that select the mode. */
+    /**
+     * The php options that select the mode. With OPcache on, no file is left out of the cache for being
+     * new: by default OPcache compiles a file saved less than two seconds before the request started
+     * without its optimizer and leaves it out of the cache, so the probe that kcode writes just before the
+     * first lane sometimes changed the count of that lane's first run, never the count of its second.
+     *
+     * @return list<string>
+     */
     public function flags(): array
     {
         return match ($this) {
             self::Plain => ['-d', 'opcache.enable_cli=0'],
-            self::Opcache => ['-d', 'opcache.enable_cli=1', '-d', 'opcache.jit=disable', '-d', 'opcache.jit_buffer_size=0'],
-            self::Jit => ['-d', 'opcache.enable_cli=1', '-d', 'opcache.jit=tracing', '-d', 'opcache.jit_buffer_size=64M'],
+            self::Opcache => ['-d', 'opcache.enable_cli=1', '-d', 'opcache.jit=disable', '-d', 'opcache.jit_buffer_size=0', '-d', 'opcache.file_update_protection=0'],
+            self::Jit => ['-d', 'opcache.enable_cli=1', '-d', 'opcache.jit=tracing', '-d', 'opcache.jit_buffer_size=64M', '-d', 'opcache.file_update_protection=0'],
         };
     }
 

@@ -46,6 +46,14 @@ final class MeasurementTest extends TestCase
     }
 
     #[Test]
+    public function withOpcacheNoFileIsLeftOutOfTheCacheForBeingNew(): void
+    {
+        $this->assertContains('opcache.file_update_protection=0', RunMode::Opcache->flags());
+        $this->assertContains('opcache.file_update_protection=0', RunMode::Jit->flags());
+        $this->assertNotContains('opcache.file_update_protection=0', RunMode::Plain->flags());
+    }
+
+    #[Test]
     #[DataProvider('records')]
     public function aRunProvesItsMode(RunMode $mode, RuntimeRecord $record, ?string $refusal): void
     {
