@@ -93,7 +93,7 @@ readiness: see [Evidence](EVIDENCE.md) and [Mutation testing](MUTATION.md).
 
 | Command | Behavior and options |
 |---|---|
-| `complexity [source-dir [baseline.json]]` | Check the complexity budgets of methods and classes; exit 1 on a hard violation. Since 1.5.0 an option, a third argument or a missing source directory exits 2. Since 1.6.0 the budgets come from the [bundled specification](#specification-conformance), and the summary names its version. |
+| `complexity [source-dir [baseline.json]]` | Check the complexity budgets of methods and classes; exit 1 on a hard violation. Since 1.5.0 an option, a third argument or a missing source directory exits 2. Since 1.6.0 the budgets come from the [bundled specification](#specification-conformance), and the summary names its version. (unreleased) A baseline entry whose reason is `hot-path:<benchmark>/<mode>` keeps a breach for a hot path (§13.5 of the specification) and passes only while `devkit.php` declares that lane of `perf:cachegrind`; when the `performance` entry cannot be read, such an entry exits 2 ([ADR-030](adr/ADR-030-hot-path-complexity-entries.md)). |
 | `secret:scan` | Scan the project files for credential patterns; `--self-test` checks that a planted key is found. Since 1.5.0 any other argument exits 2. |
 | `sbom [output]` | Write a CycloneDX 1.5 document from the Composer locks. Since 1.4.0 it also records scopes, the dependency graph and unresolved requirements. Since 1.5.0 an option or a second argument exits 2 and writes nothing, where 1.4.0 and earlier wrote the document to a file of that name. |
 | `coverage:evidence <coverage.php> <repository> <revision> <run-id> <output.json>` | Export trusted PHPUnit line-coverage evidence. |

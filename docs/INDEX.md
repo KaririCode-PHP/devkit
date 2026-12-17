@@ -38,6 +38,7 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-027](adr/ADR-027-performance-engineering-architecture.md) | A performance rule needs a measurement that proves it | Accepted, amended |
 | [ADR-028](adr/ADR-028-performance-rules-from-the-specification.md) | kcode takes its performance rules and the defaults of its gate from the specification | Accepted |
 | [ADR-029](adr/ADR-029-release-from-a-signed-tag.md) | A release is published from a signed tag that GitHub verifies, with its SBOM | Accepted |
+| [ADR-030](adr/ADR-030-hot-path-complexity-entries.md) | A complexity baseline entry kept for a hot path lives as long as its lane | Accepted |
 
 ## Specifications
 

@@ -24,8 +24,13 @@ specification ([ADR-024](adr/ADR-024-specification-manifest.md)). The script
 that measures refuses a manifest that counts in another way. A baseline lists
 the accepted breaches, each with its reason, and can only shrink: a breach it
 does not list fails, and so does an entry that no longer breaches. A baseline
-that cannot be read fails too. The check parses the code with
-nikic/php-parser, which the default toolchain installs.
+that cannot be read fails too. (unreleased) An entry kept for a hot path, a loop
+that a benchmark lane measures (§13.5 of the specification), gives the reason
+`hot-path:<benchmark>/<mode>`, optionally followed by a note, and lives as long
+as its lane: it fails when `devkit.php` does not declare that lane of
+`kcode perf:cachegrind` ([ADR-030](adr/ADR-030-hot-path-complexity-entries.md)).
+The check parses the code with nikic/php-parser, which the default toolchain
+installs.
 
 `kcode coverage:evidence` loads the PHP coverage report PHPUnit wrote, and
 loading it executes it: give it only a report that your own trusted run
