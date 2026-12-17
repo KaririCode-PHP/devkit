@@ -463,6 +463,60 @@ final class QualityScriptCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function aBaselineEntryKeptForAHotPathLivesAsLongAsItsLane(): void
+    {
+        $environment = $this->useTheDevelopmentAutoloader();
+        $budget = $this->manifest()['rules']['complexity']['cyclomatic'];
+        $this->assertIsInt($budget);
+        $this->writeBranchyClass($budget);
+        mkdir($this->projectRoot . '/benchmarks');
+        file_put_contents($this->projectRoot . '/benchmarks/pick.php', "<?php\n");
+        file_put_contents($this->projectRoot . '/devkit.php', "<?php return ['performance' => ['benchmarks' => ['pick' => ['script' => 'benchmarks/pick.php']]]];\n");
+
+        $this->writeBaseline('hot-path:pick/jit one call per value, see ADR-001');
+        $kept = $this->kcode(['complexity', 'src', 'baseline.json'], environment: $environment);
+        $this->assertSame(0, $kept['exitCode'], $kept['stdout'] . $kept['stderr']);
+        $this->assertStringContainsString('1 accepted breaches, 1 of them on a hot path', $kept['stdout']);
+
+        // The lane of a mode the gate does not measure: performance.modes is opcache and jit by default.
+        $this->writeBaseline('hot-path:pick/plain');
+        $plain = $this->kcode(['complexity', 'src', 'baseline.json'], environment: $environment);
+        $this->assertSame(1, $plain['exitCode'], $plain['stdout']);
+        $this->assertStringContainsString('Branchy::pick: the baseline keeps a cyclomatic breach for the hot path of the lane pick/plain, which devkit.php does not declare', $plain['stderr']);
+
+        $this->writeBaseline('hot-path:');
+        $unnamed = $this->kcode(['complexity', 'src', 'baseline.json'], environment: $environment);
+        $this->assertSame(1, $unnamed['exitCode'], $unnamed['stdout']);
+        $this->assertStringContainsString('Branchy::pick: the baseline keeps a cyclomatic breach for a hot path without naming its lane', $unnamed['stderr']);
+
+        // The lane goes, and the entry with it.
+        file_put_contents($this->projectRoot . '/devkit.php', "<?php return [];\n");
+        $this->writeBaseline('hot-path:pick/jit');
+        $gone = $this->kcode(['complexity', 'src', 'baseline.json'], environment: $environment);
+        $this->assertSame(1, $gone['exitCode'], $gone['stdout']);
+        $this->assertStringContainsString('for the hot path of the lane pick/jit, which devkit.php does not declare', $gone['stderr']);
+    }
+
+    #[Test]
+    public function onlyAHotPathEntryNeedsAPerformanceEntryKcodeCanRead(): void
+    {
+        $environment = $this->useTheDevelopmentAutoloader();
+        $budget = $this->manifest()['rules']['complexity']['cyclomatic'];
+        $this->assertIsInt($budget);
+        $this->writeBranchyClass($budget);
+        file_put_contents($this->projectRoot . '/devkit.php', "<?php return ['performance' => ['benchmarks' => ['Pick' => ['script' => 'missing.php']]]];\n");
+
+        $this->writeBaseline('A table the parser reads once per run.');
+        $ordinary = $this->kcode(['complexity', 'src', 'baseline.json'], environment: $environment);
+        $this->assertSame(0, $ordinary['exitCode'], $ordinary['stdout'] . $ordinary['stderr']);
+
+        $this->writeBaseline('hot-path:pick/jit');
+        $hotPath = $this->kcode(['complexity', 'src', 'baseline.json'], environment: $environment);
+        $this->assertSame(2, $hotPath['exitCode'], $hotPath['stdout']);
+        $this->assertStringContainsString('complexity: Branchy::pick is kept for a hot path, and the lanes of devkit.php cannot be read: performance.benchmarks.Pick:', $hotPath['stderr']);
+    }
+
+    #[Test]
     public function theComplexityScriptRefusesToRunWithoutTheManifestOrWithAnotherCounting(): void
     {
         $this->useTheDevelopmentAutoloader();
@@ -470,14 +524,18 @@ final class QualityScriptCommandTest extends KcodeTestCase
 
         $alone = $this->script(['src']);
         $this->assertSame(2, $alone['exitCode'], $alone['stderr']);
-        $this->assertSame("complexity: run it as kcode complexity, which hands it the specification manifest.\n", $alone['stderr']);
+        $this->assertSame("complexity: run it as kcode complexity, which hands it the specification manifest and the lanes of devkit.php.\n", $alone['stderr']);
+        $withoutLanes = $this->script([Specification::DIRECTORY . '/manifest.json', 'src']);
+        $this->assertSame(2, $withoutLanes['exitCode'], $withoutLanes['stderr']);
+        $this->assertSame($alone['stderr'], $withoutLanes['stderr']);
 
         $manifest = $this->manifest();
         $this->assertIsArray($manifest['rules']);
         $this->assertIsArray($manifest['rules']['complexity']);
         $manifest['rules']['complexity']['matchCountsOnce'] = false;
         file_put_contents($this->projectRoot . '/manifest.json', json_encode($manifest, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT));
-        $other = $this->script([$this->projectRoot . '/manifest.json', 'src']);
+        file_put_contents($this->projectRoot . '/lanes.json', '{"lanes": [], "problem": null}');
+        $other = $this->script([$this->projectRoot . '/manifest.json', $this->projectRoot . '/lanes.json', 'src']);
         $this->assertNotSame(0, $other['exitCode']);
         $this->assertStringContainsString('counts complexity in a way this script does not: matchCountsOnce.', $other['stdout'] . $other['stderr']);
     }
@@ -592,6 +650,12 @@ final class QualityScriptCommandTest extends KcodeTestCase
         $this->assertIsArray($manifest);
 
         return $manifest;
+    }
+
+    /** A baseline that accepts the cyclomatic breach of Branchy::pick for a reason. */
+    private function writeBaseline(string $reason): void
+    {
+        file_put_contents($this->projectRoot . '/baseline.json', json_encode(['cyclomatic' => ['Branchy::pick' => $reason]], JSON_THROW_ON_ERROR));
     }
 
     /** A class whose one method has the given number of `if` statements, and so that cyclomatic complexity plus one. */

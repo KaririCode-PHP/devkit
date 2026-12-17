@@ -23,11 +23,15 @@ declare(strict_types=1);
  *
  * tools/complexity-baseline.json lists the accepted breaches, each with its
  * reason, per metric. It can only shrink: a breach that is not listed fails,
- * and so does an entry that no longer breaches.
+ * and so does an entry that no longer breaches. An entry kept for a hot path
+ * (§13.5) gives the reason hot-path:<lane>, and it lives as long as the lane:
+ * it fails when the lane is not one that devkit.php declares, which kcode
+ * hands to this script after the manifest.
  *
  * Usage: kcode complexity [source-directory [baseline.json]]. Exit 1 on a hard
  * violation, 2 on an option, an extra argument or a missing source directory,
- * and 2 when the script runs without the manifest.
+ * 2 when the script runs without the manifest and the lanes, and 2 when a
+ * hot-path entry needs the lanes of a performance entry kcode could not read.
  */
 use PhpParser\Node;
 use PhpParser\Node\Expr\BinaryOp\BooleanAnd;
@@ -192,10 +196,52 @@ function baseline(string $file, array $budgets): array
     return $baseline;
 }
 
+/**
+ * The lanes of the instruction gate that devkit.php declares, as kcode hands them over, and the problem that kept
+ * kcode from reading them, if any.
+ *
+ * @return array{list<string>, ?string}
+ */
+function lanes(string $file): array
+{
+    $raw = file_get_contents($file);
+    $data = json_decode($raw === false ? '' : $raw, true, 8, JSON_THROW_ON_ERROR);
+    $invalid = new RuntimeException('The lanes kcode hands to the complexity script are not valid.');
+    $entries = is_array($data) ? $data['lanes'] ?? null : null;
+    if (! is_array($entries)) {
+        throw $invalid;
+    }
+    $lanes = [];
+    foreach ($entries as $lane) {
+        $lanes[] = is_string($lane) ? $lane : throw $invalid;
+    }
+    $problem = is_array($data) ? $data['problem'] ?? null : null;
+
+    return [$lanes, null === $problem || is_string($problem) ? $problem : throw $invalid];
+}
+
+/**
+ * The problem of a baseline entry kept for a hot path (§13.5), whose reason is hot-path:<lane>, optionally followed
+ * by a space and a note; null when devkit.php declares the lane.
+ *
+ * @param list<string> $lanes
+ */
+function hotPathProblem(string $where, string $metric, string $reason, array $lanes): ?string
+{
+    $lane = 1 === preg_match('/\Ahot-path:(\S+)/', $reason, $match) ? $match[1] : '';
+
+    return match (true) {
+        '' === $lane => sprintf('%s: the baseline keeps a %s breach for a hot path without naming its lane; give the reason hot-path:<benchmark>/<mode> (§13.5)', $where, $metric),
+        in_array($lane, $lanes, true) => null,
+        default => sprintf('%s: the baseline keeps a %s breach for the hot path of the lane %s, which devkit.php does not declare; declare the lane under performance.benchmarks or remove the entry (§13.5)', $where, $metric, $lane),
+    };
+}
+
 $arguments = array_slice($argv, 1);
 $manifest = array_shift($arguments);
-if ($manifest === null || ! is_file($manifest)) {
-    fwrite(STDERR, "complexity: run it as kcode complexity, which hands it the specification manifest.\n");
+$lanesFile = array_shift($arguments);
+if ($manifest === null || ! is_file($manifest) || $lanesFile === null || ! is_file($lanesFile)) {
+    fwrite(STDERR, "complexity: run it as kcode complexity, which hands it the specification manifest and the lanes of devkit.php.\n");
     exit(2);
 }
 if (count($arguments) > 2 || array_any($arguments, static fn(string $argument): bool => str_starts_with($argument, '-'))) {
@@ -203,6 +249,7 @@ if (count($arguments) > 2 || array_any($arguments, static fn(string $argument): 
     exit(2);
 }
 [$version, $budgets, $maxPublic] = budgets($manifest);
+[$lanes, $unreadableLanes] = lanes($lanesFile);
 
 $directory = $arguments[0] ?? 'src';
 if (! is_dir($directory)) {
@@ -258,10 +305,24 @@ foreach ($files as $file) {
     }
 }
 
+$hotPaths = 0;
 foreach ($accepted as $metric => $entries) {
-    foreach (array_keys($entries) as $where) {
+    foreach ($entries as $where => $reason) {
         if (! isset($breaches[$metric][$where])) {
             $violations[] = sprintf('%s: the baseline accepts a %s breach that no longer exists; remove the entry', $where, $metric);
+        }
+        if (! str_starts_with($reason, 'hot-path:')) {
+            continue;
+        }
+        if (null !== $unreadableLanes) {
+            fwrite(STDERR, sprintf("complexity: %s is kept for a hot path, and the lanes of devkit.php cannot be read: %s\n", $where, $unreadableLanes));
+            exit(2);
+        }
+        $problem = hotPathProblem($where, $metric, $reason, $lanes);
+        if (null === $problem) {
+            ++$hotPaths;
+        } else {
+            $violations[] = $problem;
         }
     }
 }
@@ -280,7 +341,13 @@ foreach ($violations as $violation) {
 
 $acceptedCount = array_sum(array_map(count(...), $accepted));
 echo $violations === []
-    ? sprintf("complexity: %d methods within the §13 budgets of the Specification %s; %d accepted breaches\n", $methods, $version, $acceptedCount)
+    ? sprintf(
+        "complexity: %d methods within the §13 budgets of the Specification %s; %d accepted breaches%s\n",
+        $methods,
+        $version,
+        $acceptedCount,
+        $hotPaths > 0 ? sprintf(', %d of them on a hot path', $hotPaths) : '',
+    )
     : sprintf("complexity: %d violation(s)\n", count($violations));
 
 exit($violations === [] ? 0 : 1);
