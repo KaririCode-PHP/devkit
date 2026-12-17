@@ -67,7 +67,9 @@ that line, with the scanner's version and SHA-256. It holds no excerpt of the so
 ## 4. Proof of a rule
 
 `tests/Fixtures/performance/<rule>/flagged.php` and `clean.php` hold the same named variants. Each is run as
-`php <file> <passes> <n> <variant>` and runs its variant once per pass on `n` items.
+`php <file> <passes> <n> <variant>` and runs its variant once per pass on `n` items. A variant whose form is
+an operator returns what it builds, or its size: OPcache drops an operator whose result is never read, as it
+drops the array union of `KC-PERF-008`, and the count would then measure a loop that does nothing.
 
 `tests/performance-proof.php` passes only when all of the following hold:
 
