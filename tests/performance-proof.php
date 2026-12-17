@@ -46,6 +46,11 @@ const PROOFS = [
     'KC-PERF-001' => ['in_array', 'array_search', 'property'],
     'KC-PERF-002' => ['append', 'prepend', 'property'],
     'KC-PERF-003' => ['empty-test', 'shift-in-condition', 'count-test', 'property'],
+    'KC-PERF-004' => ['one-value', 'two-values', 'property'],
+    'KC-PERF-005' => ['strict', 'loose', 'property'],
+    'KC-PERF-006' => ['empty-test', 'returned-item', 'property'],
+    'KC-PERF-007' => ['append', 'prepend', 'property'],
+    'KC-PERF-008' => ['new-key', 'kept-value', 'property'],
 ];
 /**
  * The n of the sizes n, 2n and 4n of each form. The flagged form needs no more to show its square; the

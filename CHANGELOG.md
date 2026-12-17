@@ -11,10 +11,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Added
 
 - `kcode adoption:review` emits blind onboarding tasks and compares submitted command, exit status and stdout with a pinned scenario. This optional pilot reports a match, not agent competence or attestation.
+- `kcode perf:audit` reports five more loops whose cost grows with the square of their array, the rules `KC-PERF-004` to `KC-PERF-008` of Specification 4.8.0 (E-080): `array_unshift()` on an array the loop keeps; `in_array()` over `array_keys()`; a queue drained by `array_splice($a, 0, 1)`; and an array rebuilt on each iteration with the spread operator, `$a = [...$a, $x]`, or the union operator, `$a = $a + [...]`. Like the first three, each rule has two workloads under `tests/Fixtures/performance/` that `tests/performance-proof.php` measures with Valgrind at three sizes in the three modes, and CI repeats the proof. A rule reports the form its proof measures and no wider one: `array_search()` over `array_keys()`, a splice of another offset or length, the compound `$a += [...]`, which adds in place, and an array a statement of the loop body starts again are not reported. The schema of a finding, still `performance-finding-1.0`, admits the five rules. See [SPEC-015](docs/spec/SPEC-015-performance-audit-and-evidence.md).
 
 ### Changed
 
 - The README standard gives every repository the same License line: MIT, linked to the `LICENSE` of the devkit, © Walmir Silva / KaririCode Framework.
+- `kcode` bundles the manifest of KaririCode Specification 4.8.0 (commit `9cbd54a`, signed tag `v4.8.0`) in place of 4.6.0. §13.3 states the rules `KC-PERF-004` to `KC-PERF-008`, which `kcode perf:audit` now reports (ADR-028: a rule reaches kcode with the version of the specification that states it). §13.4 now also asks the instruction gate of a component on the request path; kcode does not decide which components are, and `kcode perf:cachegrind` is the gate they run. The complexity budgets and the rules `spec:check` reads are unchanged. `kcode complexity` and `spec:check` now name 4.8.0, and a project that declares an earlier version gets the warning of an older `spec`. `composer.json` declares 4.8.0.
 
 ---
 

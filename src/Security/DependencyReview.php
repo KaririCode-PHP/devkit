@@ -184,7 +184,7 @@ final readonly class DependencyReview
             foreach (self::AUDIT as $scope => $provider) {
                 if (\in_array($scope, $package['scopes'], true) && ! isset($matched[$provider][$key])) {
                     $matched[$provider][$key] = true;
-                    $findings = [...$findings, ...($found[$provider][$key] ?? [])];
+                    array_push($findings, ...($found[$provider][$key] ?? []));
                 }
             }
             $packages[] = [

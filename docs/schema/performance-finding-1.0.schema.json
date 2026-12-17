@@ -10,7 +10,7 @@
     "provider": { "const": "devkit-perf-audit" },
     "provider_version": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$" },
     "provider_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-    "rule": { "enum": ["KC-PERF-001", "KC-PERF-002", "KC-PERF-003"] },
+    "rule": { "enum": ["KC-PERF-001", "KC-PERF-002", "KC-PERF-003", "KC-PERF-004", "KC-PERF-005", "KC-PERF-006", "KC-PERF-007", "KC-PERF-008"] },
     "subject": {
       "description": "The file relative to the project root: no control character, and no segment that is empty, . or ..",
       "type": "string",

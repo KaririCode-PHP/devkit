@@ -2,7 +2,7 @@
 
 **Version:** 1.0
 **Status:** Normative
-**Date:** 2026-12-11
+**Date:** 2026-12-11 (revised 2026-12-17)
 
 ## 1. Purpose
 
@@ -15,7 +15,7 @@ The rules, the exponents that prove them and the defaults of the gate are those 
 KaririCode Specification. kcode reads them from `rules.performance` of the manifest it bundles
 ([ADR-028](../adr/ADR-028-performance-rules-from-the-specification.md)). Below, the fields of that entry
 are named in code font, such as `proof.modes` or `quadraticAtLeast`, and the value beside each is the one
-of Specification 4.6.0.
+of Specification 4.8.0.
 
 ## 2. Scope
 
@@ -34,6 +34,11 @@ The specification covers the following:
 | `KC-PERF-001` | `in_array()` or `array_search()` on an array the same loop appends to, with `$a[] =` or `array_push()` | keep the seen values as keys and test them with `isset()` |
 | `KC-PERF-002` | `$a = array_merge(..., $a, ...)` in a loop, in any argument position | collect the parts and merge them once: `array_merge(...$parts)` |
 | `KC-PERF-003` | `array_shift($a)` in a `while` or `do` loop whose condition reads `$a` | read the queue through an index that moves forward, or use `SplQueue` |
+| `KC-PERF-004` (unreleased) | `array_unshift($a, ...)` on an array the loop keeps | append with `$a[] =` and call `array_reverse()` once after the loop |
+| `KC-PERF-005` (unreleased) | `in_array($k, array_keys($map))` in a loop | `isset($map[$k])`, or `array_key_exists($k, $map)` when a value may be `null` |
+| `KC-PERF-006` (unreleased) | `array_splice($a, 0, 1)` on an array the loop keeps | read the queue through an index that moves forward, or use `SplQueue` |
+| `KC-PERF-007` (unreleased) | `$a = [...$a, ...]` on an array the loop keeps, with `...$a` at any position | `$a[] = $x`, or collect the parts and spread them once |
+| `KC-PERF-008` (unreleased) | `$a = $a + [...]` on an array the loop keeps | `$a[$k] = $v` for a new key; test `array_key_exists()` first to keep an existing value, as the union does |
 
 A loop's scope is its body and, for `while` and `do`, its condition. It does not include a closure, an arrow
 function, a function or a class declared in it.
@@ -42,9 +47,19 @@ A rule names an array by its access path: a variable (`$queue`) or a property of
 An array reached any other way is not followed. A call reported for a nested loop and for the loop around it
 is reported once.
 
-`KC-PERF-001` does not report an array that a statement of the loop body itself sets to a value that does
-not read it, such as `$seen = [];`: the array starts again on each iteration, so a search cannot see what an
-earlier iteration appended. A loop nested in the body is a loop of its own.
+A loop keeps an array that no statement of its body sets to a value that does not read it. A statement such
+as `$seen = [];` starts the array again on each iteration, so a search cannot see what an earlier iteration
+appended, and an array that holds one iteration's items does not grow with the loop. `KC-PERF-001` does not
+report a search of an array the body sets that way, and `KC-PERF-004`, `KC-PERF-006`, `KC-PERF-007` and
+`KC-PERF-008` report only an array the loop keeps. A loop nested in the body is a loop of its own.
+
+A rule reads the arguments it names by position; a call that passes them by name is not followed. The
+rules report the forms their proofs measure (§4), and no wider one:
+
+- `KC-PERF-005` reports `in_array()` over `array_keys()`, not `array_search()`;
+- `KC-PERF-006` reports `array_splice()` with the literal offset `0` and length `1`;
+- `KC-PERF-008` reports the assignment `$a = $a + [...]`, whose right operand is an array literal. The
+  compound `$a += [...]` adds to the array in place, at the cost of the new entries, and is not reported.
 
 A finding holds the rule, the file relative to the project root, the line and the occurrence of the rule on
 that line, with the scanner's version and SHA-256. It holds no excerpt of the source.
@@ -52,7 +67,9 @@ that line, with the scanner's version and SHA-256. It holds no excerpt of the so
 ## 4. Proof of a rule
 
 `tests/Fixtures/performance/<rule>/flagged.php` and `clean.php` hold the same named variants. Each is run as
-`php <file> <passes> <n> <variant>` and runs its variant once per pass on `n` items.
+`php <file> <passes> <n> <variant>` and runs its variant once per pass on `n` items. A variant whose form is
+an operator returns what it builds, or its size: OPcache drops an operator whose result is never read, as it
+drops the array union of `KC-PERF-008`, and the count would then measure a loop that does nothing.
 
 `tests/performance-proof.php` passes only when all of the following hold:
 
@@ -246,6 +263,7 @@ For `perf:cachegrind` the metrics are:
 - [ADR-027](../adr/ADR-027-performance-engineering-architecture.md): the decision.
 - [ADR-028](../adr/ADR-028-performance-rules-from-the-specification.md): the values come from the
   specification.
-- KaririCode Specification 4.6.0, §13.3 (algorithmic cost) and §13.4 (measured performance).
+- KaririCode Specification 4.8.0, §13.3 (algorithmic cost) and §13.4 (measured performance); errata E-067
+  to E-069 and E-080.
 - [SPEC-002](SPEC-002-cli-interface.md): JSON output and exit codes of the CLI.
 - [Configuration](../CONFIGURATION.md): the other keys of `devkit.php`.
