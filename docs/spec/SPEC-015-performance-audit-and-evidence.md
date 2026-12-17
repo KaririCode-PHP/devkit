@@ -15,7 +15,7 @@ The rules, the exponents that prove them and the defaults of the gate are those 
 KaririCode Specification. kcode reads them from `rules.performance` of the manifest it bundles
 ([ADR-028](../adr/ADR-028-performance-rules-from-the-specification.md)). Below, the fields of that entry
 are named in code font, such as `proof.modes` or `quadraticAtLeast`, and the value beside each is the one
-of Specification 4.8.0.
+of Specification 4.8.1.
 
 ## 2. Scope
 
@@ -69,7 +69,8 @@ that line, with the scanner's version and SHA-256. It holds no excerpt of the so
 `tests/Fixtures/performance/<rule>/flagged.php` and `clean.php` hold the same named variants. Each is run as
 `php <file> <passes> <n> <variant>` and runs its variant once per pass on `n` items. A variant whose form is
 an operator returns what it builds, or its size: OPcache drops an operator whose result is never read, as it
-drops the array union of `KC-PERF-008`, and the count would then measure a loop that does nothing.
+drops the array union of `KC-PERF-008`, and the count would then measure a loop that does nothing
+(Specification 4.8.1, E-094).
 
 `tests/performance-proof.php` passes only when all of the following hold:
 
@@ -263,7 +264,7 @@ For `perf:cachegrind` the metrics are:
 - [ADR-027](../adr/ADR-027-performance-engineering-architecture.md): the decision.
 - [ADR-028](../adr/ADR-028-performance-rules-from-the-specification.md): the values come from the
   specification.
-- KaririCode Specification 4.8.0, §13.3 (algorithmic cost) and §13.4 (measured performance); errata E-067
-  to E-069 and E-080.
+- KaririCode Specification 4.8.1, §13.3 (algorithmic cost) and §13.4 (measured performance); errata E-067
+  to E-069, E-080 and E-094.
 - [SPEC-002](SPEC-002-cli-interface.md): JSON output and exit codes of the CLI.
 - [Configuration](../CONFIGURATION.md): the other keys of `devkit.php`.
