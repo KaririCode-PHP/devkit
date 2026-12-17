@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- `kcode perf:cachegrind` no longer counts the first lane measured with OPcache high in some runs ([#77](https://github.com/KaririCode-PHP/devkit/issues/77)). kcode writes the probe just before that lane, and OPcache compiles a file saved less than two seconds before the request started without its optimizer and leaves it out of the cache (`opcache.file_update_protection`). The first run of the lane sometimes did that with the probe and the second never did, so the steady pass counted the probe's optimization: `cache-get/opcache` of KaririCode-PHP/cache counted about 8% high in one gate run out of three. The `opcache` and `jit` modes now run with `opcache.file_update_protection=0`, so no file is left out of the cache for being new; the counts of the runs that were right do not change, and neither do baselines recorded with them. The rule proofs, which write their probe before each lane, use the same modes.
+
 ---
 
 ## [1.9.1] — 2026-12-17
