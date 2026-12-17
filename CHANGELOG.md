@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+---
+
+## [1.9.2] — 2026-12-17
+
 ### Fixed
 
 - `kcode perf:cachegrind` no longer counts the first lane measured with OPcache high in some runs ([#77](https://github.com/KaririCode-PHP/devkit/issues/77)). kcode writes the probe just before that lane, and OPcache compiles a file saved less than two seconds before the request started without its optimizer and leaves it out of the cache (`opcache.file_update_protection`). The first run of the lane sometimes did that with the probe and the second never did, so the steady pass counted the probe's optimization: `cache-get/opcache` of KaririCode-PHP/cache counted about 8% high in one gate run out of three. The `opcache` and `jit` modes now run with `opcache.file_update_protection=0`, so no file is left out of the cache for being new; the counts of the runs that were right do not change, and neither do baselines recorded with them. The rule proofs, which write their probe before each lane, use the same modes.
@@ -378,7 +382,8 @@ First tagged release of the CLI toolchain. It combines the initial feature set (
 
 ---
 
-[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.1...HEAD
+[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.2...HEAD
+[1.9.2]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.7.0...v1.8.0
