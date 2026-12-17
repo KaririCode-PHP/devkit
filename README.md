@@ -124,8 +124,8 @@ Download the release PHAR and its checksum, and install the PHAR only when the
 checksum matches (Linux and WSL2):
 
 ```bash
-curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.8.0/kcode.phar
-curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.8.0/kcode.phar.sha256
+curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.9.0/kcode.phar
+curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.9.0/kcode.phar.sha256
 sha256sum -c kcode.phar.sha256 && sudo install -m 0755 kcode.phar /usr/local/bin/kcode
 kcode --version
 ```
@@ -133,7 +133,7 @@ kcode --version
 Or install it with Composer, and add Composer's global bin directory to `PATH`:
 
 ```bash
-composer global require kariricode/devkit:1.8.0
+composer global require kariricode/devkit:1.9.0
 ```
 
 [Releases](docs/RELEASES.md) describes the verification in detail and how to
@@ -201,7 +201,7 @@ gives a tool config committed at the project root precedence. See
 | Remove generated reports | `kcode clean` |
 | Commands and results as JSON, for tools and agents | `kcode --help --json`, `kcode quality --json` |
 | Agent Skill for AI agents | `kcode agent:skill` |
-| Adoption exercise packet and evidence comparison (unreleased) | `kcode adoption:review --help` |
+| Adoption exercise packet and evidence comparison (since 1.9.0) | `kcode adoption:review --help` |
 | MCP server for AI agents | `kcode mcp` |
 
 `kcode quality` runs the style check, PHPStan, Psalm and PHPUnit, and nothing

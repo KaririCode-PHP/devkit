@@ -1,4 +1,4 @@
-# Adoption exercise pilot (unreleased)
+# Adoption exercise pilot
 
 Use an adoption exercise to find friction in a project's README, examples and
 first change. The three profiles set different tasks, not different estimates

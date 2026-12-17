@@ -2,7 +2,7 @@
 
 [Handbook](README.md) · [CLI](CLI.md#json-output) · [ADR-020](adr/ADR-020-agent-integration.md)
 
-For a separate, opt-in test of onboarding and the first project change, see [Adoption review](ADOPTION-REVIEW.md) (unreleased).
+For a separate, opt-in test of onboarding and the first project change, see [Adoption review](ADOPTION-REVIEW.md) (since 1.9.0).
 
 An AI agent can use `kcode` in three ways, and each one works without the others. All of them exist
 since 1.5.0.

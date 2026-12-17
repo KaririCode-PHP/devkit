@@ -34,11 +34,11 @@ The specification covers the following:
 | `KC-PERF-001` | `in_array()` or `array_search()` on an array the same loop appends to, with `$a[] =` or `array_push()` | keep the seen values as keys and test them with `isset()` |
 | `KC-PERF-002` | `$a = array_merge(..., $a, ...)` in a loop, in any argument position | collect the parts and merge them once: `array_merge(...$parts)` |
 | `KC-PERF-003` | `array_shift($a)` in a `while` or `do` loop whose condition reads `$a` | read the queue through an index that moves forward, or use `SplQueue` |
-| `KC-PERF-004` (unreleased) | `array_unshift($a, ...)` on an array the loop keeps | append with `$a[] =` and call `array_reverse()` once after the loop |
-| `KC-PERF-005` (unreleased) | `in_array($k, array_keys($map))` in a loop | `isset($map[$k])`, or `array_key_exists($k, $map)` when a value may be `null` |
-| `KC-PERF-006` (unreleased) | `array_splice($a, 0, 1)` on an array the loop keeps | read the queue through an index that moves forward, or use `SplQueue` |
-| `KC-PERF-007` (unreleased) | `$a = [...$a, ...]` on an array the loop keeps, with `...$a` at any position | `$a[] = $x`, or collect the parts and spread them once |
-| `KC-PERF-008` (unreleased) | `$a = $a + [...]` on an array the loop keeps | `$a[$k] = $v` for a new key; test `array_key_exists()` first to keep an existing value, as the union does |
+| `KC-PERF-004` (since 1.9.0) | `array_unshift($a, ...)` on an array the loop keeps | append with `$a[] =` and call `array_reverse()` once after the loop |
+| `KC-PERF-005` (since 1.9.0) | `in_array($k, array_keys($map))` in a loop | `isset($map[$k])`, or `array_key_exists($k, $map)` when a value may be `null` |
+| `KC-PERF-006` (since 1.9.0) | `array_splice($a, 0, 1)` on an array the loop keeps | read the queue through an index that moves forward, or use `SplQueue` |
+| `KC-PERF-007` (since 1.9.0) | `$a = [...$a, ...]` on an array the loop keeps, with `...$a` at any position | `$a[] = $x`, or collect the parts and spread them once |
+| `KC-PERF-008` (since 1.9.0) | `$a = $a + [...]` on an array the loop keeps | `$a[$k] = $v` for a new key; test `array_key_exists()` first to keep an existing value, as the union does |
 
 A loop's scope is its body and, for `while` and `do`, its condition. It does not include a closure, an arrow
 function, a function or a class declared in it.

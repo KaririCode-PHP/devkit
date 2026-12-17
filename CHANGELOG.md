@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+---
+
+## [1.9.0] — 2026-12-17
+
 ### Added
 
 - `kcode adoption:review` emits blind onboarding tasks and compares submitted command, exit status and stdout with a pinned scenario. This optional pilot reports a match, not agent competence or attestation.
@@ -362,7 +366,8 @@ First tagged release of the CLI toolchain. It combines the initial feature set (
 
 ---
 
-[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.5.0...v1.6.0
