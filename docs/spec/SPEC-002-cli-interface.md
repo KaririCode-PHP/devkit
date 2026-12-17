@@ -1,6 +1,6 @@
 # SPEC-002: CLI Command Interface and Execution Pipeline
 
-**Version:** 1.9.0
+**Version:** 1.9.1
 **Status:** Normative
 **Date:** 2025-02-28 (revised 2026-12-11)
 **Author:** Walmir Silva

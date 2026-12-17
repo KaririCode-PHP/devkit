@@ -10,6 +10,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [1.9.1] — 2026-12-17
+
+### Changed
+
+- `kcode` bundles the manifest of KaririCode Specification 4.8.1 (commit `9bc7283`, signed tag `v4.8.1`) in place of 4.8.0. 4.8.1 is a patch that changes no rule: it names Devkit 1.9.0 as the reference toolchain (E-093) and asks each proof workload to read what its form builds (E-094). The rules, the budgets and the defaults kcode applies are the same. `kcode spec:check` passes a project that declares 4.8.1, which 1.9.0 warned was checked against 4.8.0, and `kcode complexity` and `spec:check` name 4.8.1. `composer.json` declares 4.8.1.
+
+---
+
 ## [1.9.0] — 2026-12-17
 
 ### Added
@@ -366,7 +374,8 @@ First tagged release of the CLI toolchain. It combines the initial feature set (
 
 ---
 
-[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.1...HEAD
+[1.9.1]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.6.0...v1.7.0
