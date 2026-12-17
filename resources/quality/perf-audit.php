@@ -271,11 +271,29 @@ final class PerfAuditScanner
             return;
         }
         $value = $assignment->expr;
-        if ($value instanceof Array_ && array_any($value->items, fn(ArrayItem $item): bool => $item->unpack && $this->path($item->value) === $target)) {
+        if ($value instanceof Array_ && isset($this->spreadPaths($value)[$target])) {
             $this->report('KC-PERF-007', $assignment);
         } elseif ($value instanceof Plus && $value->right instanceof Array_ && $this->path($value->left) === $target) {
             $this->report('KC-PERF-008', $assignment);
         }
+    }
+
+    /**
+     * The access paths an array literal spreads, as `[...$a, $x]` and `[$x, ...$a]` spread `$a`.
+     *
+     * @return array<string, true>
+     */
+    private function spreadPaths(Array_ $array): array
+    {
+        $paths = [];
+        foreach ($array->items as $item) {
+            $path = $item instanceof ArrayItem && $item->unpack ? $this->path($item->value) : null;
+            if (null !== $path) {
+                $paths[$path] = true;
+            }
+        }
+
+        return $paths;
     }
 
     /**
