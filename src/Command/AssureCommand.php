@@ -550,7 +550,7 @@ final class AssureCommand extends AbstractCommand
         }
         $files = [AssuranceSummary::FILE];
         foreach (AssurancePlan::REPORTS as $reports) {
-            $files = [...$files, ...array_keys($reports)];
+            array_push($files, ...array_keys($reports));
         }
         foreach ($files as $file) {
             // What an earlier run left is removed first, so nothing of it can pass for a result of this one.

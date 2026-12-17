@@ -49,11 +49,15 @@ final class PerfAuditCommandTest extends KcodeTestCase
         $this->assertSame(1, $result['exitCode'], $result['stderr']);
         $evidence = $this->decode($result['stdout']);
         $this->assertSame('failed', $evidence['status']);
-        $this->assertSame(10, $evidence['findings_count']);
+        $this->assertSame(25, $evidence['findings_count']);
         $rules = array_count_values(array_column($evidence['findings'], 'rule'));
-        $this->assertSame(['KC-PERF-001' => 3, 'KC-PERF-002' => 3, 'KC-PERF-003' => 4], $rules);
+        ksort($rules);
+        $this->assertSame([
+            'KC-PERF-001' => 3, 'KC-PERF-002' => 3, 'KC-PERF-003' => 4, 'KC-PERF-004' => 3,
+            'KC-PERF-005' => 3, 'KC-PERF-006' => 3, 'KC-PERF-007' => 3, 'KC-PERF-008' => 3,
+        ], $rules);
         $this->assertSame(hash('sha256', (string) file_get_contents(\dirname(__DIR__, 2) . '/resources/quality/perf-audit.php')), $evidence['findings'][0]['provider_sha256']);
-        $this->assertSame(3, $evidence['metrics']['files_scanned']);
+        $this->assertSame(8, $evidence['metrics']['files_scanned']);
     }
 
     #[Test]
@@ -66,7 +70,7 @@ final class PerfAuditCommandTest extends KcodeTestCase
         $result = $this->kcode(['perf:audit'], environment: $this->environment);
 
         $this->assertSame(0, $result['exitCode'], $result['stderr']);
-        $this->assertStringContainsString('perf:audit passed: 3 file(s)', $result['stdout']);
+        $this->assertStringContainsString('perf:audit passed: 8 file(s)', $result['stdout']);
         $this->assertStringContainsString('0 finding(s), 0 accepted by the baseline', $result['stdout']);
     }
 
@@ -82,7 +86,7 @@ final class PerfAuditCommandTest extends KcodeTestCase
         $this->assertStringContainsString('Read the queue through an index that moves forward, or use SplQueue.', $result['stdout']);
         $sarif = $this->decode((string) file_get_contents($this->projectRoot . '/perf.sarif'));
         $this->assertSame('2.1.0', $sarif['version']);
-        $this->assertSame(['KC-PERF-001', 'KC-PERF-002', 'KC-PERF-003'], array_column($sarif['runs'][0]['tool']['driver']['rules'], 'id'));
+        $this->assertSame(array_map(static fn(PerformanceRule $rule): string => $rule->value, PerformanceRule::cases()), array_column($sarif['runs'][0]['tool']['driver']['rules'], 'id'));
         $this->assertSame('KC-PERF-003', $sarif['runs'][0]['results'][0]['ruleId']);
         $this->assertSame(9, $sarif['runs'][0]['results'][0]['locations'][0]['physicalLocation']['region']['startLine']);
     }
@@ -207,6 +211,75 @@ final class PerfAuditCommandTest extends KcodeTestCase
         $this->assertSame(1, $result['exitCode'], $result['stderr']);
         $findings = $this->decode($result['stdout'])['findings'];
         $this->assertSame([['KC-PERF-001', 23]], array_map(static fn(array $finding): array => [$finding['rule'], $finding['line']], $findings));
+    }
+
+    #[Test]
+    public function anArrayBuiltAgainOnEachIterationIsNotReportedUnderTheRulesOfAKeptArray(): void
+    {
+        file_put_contents($this->projectRoot . '/src/Batches.php', <<<'PHP'
+            <?php
+
+            function batches(array $rows, array $seen): array
+            {
+                $batches = [];
+                foreach ($rows as $row) {
+                    $batch = [];
+                    array_unshift($batch, $row);
+                    array_splice($batch, 0, 1);
+                    $batch = [...$batch, $row];
+                    $batch = $batch + ['row' => $row];
+                    $seen += [$row => true];
+                    $batches[] = $batch;
+                }
+                if (in_array('row', array_keys($seen), true)) {
+                    $batches[] = [];
+                }
+
+                return $batches;
+            }
+
+            PHP);
+
+        $result = $this->kcode(['perf:audit', '--json'], environment: $this->environment);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame([], $this->decode($result['stdout'])['findings']);
+    }
+
+    #[Test]
+    public function reportsOnlyTheCallsTheProofsMeasure(): void
+    {
+        file_put_contents($this->projectRoot . '/src/Calls.php', <<<'PHP'
+            <?php
+
+            function calls(array $queue, array $map, array $items): int
+            {
+                $hits = 0;
+                while ([] !== $queue) {
+                    array_splice($queue, 0, 1);
+                    array_splice($queue, offset: 0, length: 1);
+                    $items = [$hits, ...$items];
+                    if (in_array($hits, array_keys($map))) {
+                        ++$hits;
+                    }
+                    if (in_array(haystack: array_keys($map), needle: $hits)) {
+                        ++$hits;
+                    }
+                }
+
+                return $hits + count($items);
+            }
+
+            PHP);
+
+        $result = $this->kcode(['perf:audit', '--json'], environment: $this->environment);
+
+        $this->assertSame(1, $result['exitCode'], $result['stderr']);
+        $findings = $this->decode($result['stdout'])['findings'];
+        $this->assertSame(
+            [['KC-PERF-006', 7], ['KC-PERF-007', 9], ['KC-PERF-005', 10]],
+            array_map(static fn(array $finding): array => [$finding['rule'], $finding['line']], $findings),
+        );
     }
 
     #[Test]

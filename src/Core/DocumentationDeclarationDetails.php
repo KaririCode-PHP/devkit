@@ -19,7 +19,12 @@ final readonly class DocumentationDeclarationDetails
     /** @param list<PhpToken> $tokens */
     public function __construct(private array $tokens, private string $bytes) {}
 
-    /** @return Metadata */
+    /**
+     * The modifiers, attributes and docblock written before a declaration. The tokens are read backwards and
+     * collected in that order, then reversed once, so each list keeps the order of the source.
+     *
+     * @return Metadata
+     */
     public function metadata(int $index): array
     {
         $modifiers = [];
@@ -28,7 +33,7 @@ final readonly class DocumentationDeclarationDetails
         for ($i = $index - 1; $i >= 0; --$i) {
             $token = $this->tokens[$i];
             if ($token->is([T_PUBLIC, T_PROTECTED, T_PRIVATE, T_STATIC, T_FINAL, T_ABSTRACT, T_READONLY])) {
-                array_unshift($modifiers, strtolower($token->text));
+                $modifiers[] = strtolower($token->text);
 
                 continue;
             }
@@ -42,7 +47,7 @@ final readonly class DocumentationDeclarationDetails
                 if (null === $start) {
                     break;
                 }
-                array_unshift($attributes, $this->slice($start, $i));
+                $attributes[] = $this->slice($start, $i);
                 $i = $start;
 
                 continue;
@@ -52,8 +57,8 @@ final readonly class DocumentationDeclarationDetails
         }
 
         return [
-            'modifiers' => $modifiers,
-            'attributes' => $attributes,
+            'modifiers' => array_reverse($modifiers),
+            'attributes' => array_reverse($attributes),
             'phpDoc' => $doc,
             'internal' => null !== $doc && 1 === preg_match('~(?:^|\s|\*)@internal(?:\s|\*|$)~i', $doc),
         ];

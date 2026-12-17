@@ -22,16 +22,20 @@ declare(strict_types=1);
 use PhpParser\Error as PhpParserError;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
+use PhpParser\Node\ArrayItem;
 use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\ArrayDimFetch;
 use PhpParser\Node\Expr\ArrowFunction;
 use PhpParser\Node\Expr\Assign;
+use PhpParser\Node\Expr\BinaryOp\Plus;
 use PhpParser\Node\Expr\Closure;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\Node\Scalar\Int_;
 use PhpParser\Node\Stmt;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\Do_;
@@ -155,11 +159,13 @@ function perfAuditPrintable(string $path): string
 }
 
 /**
- * Finds the three loop forms of the rules in one parsed file.
+ * Finds the loop forms of the rules in one parsed file.
  *
  * A rule names the array a loop works on by its access path: a variable ($queue) or a property of
  * $this ($this->queue). An array reached any other way is not followed, so a finding never rests
- * on a guess about aliasing.
+ * on a guess about aliasing. An array that a statement of the loop body sets to a value that does
+ * not read it starts again on each iteration, so KC-PERF-001, KC-PERF-004 and KC-PERF-006 to
+ * KC-PERF-008 do not follow it.
  */
 final class PerfAuditScanner
 {
@@ -207,24 +213,68 @@ final class PerfAuditScanner
             default => [],
         };
         $scope = [...$condition, ...$loop->stmts];
-        $calls = array_values(array_filter($this->within($scope), static fn(Node $node): bool => $node instanceof FuncCall));
-        $appended = array_diff_key($this->appendedPaths($scope), $this->resetPaths($loop->stmts));
-        $merged = $this->mergeAccumulations($scope);
+        $nodes = $this->within($scope);
+        $reset = $this->resetPaths($loop->stmts);
+        $appended = array_diff_key($this->appendedPaths($scope), $reset);
         $tested = $this->accessPaths($condition);
 
-        foreach ($calls as $call) {
-            if (! $call instanceof FuncCall) {
-                continue;
-            }
-            $name = $this->functionName($call);
-            if (isset(self::SEARCHES[$name]) && isset($appended[$this->argumentPath($call, self::SEARCHES[$name]) ?? ''])) {
-                $this->report('KC-PERF-001', $call);
-            } elseif ('array_shift' === $name && isset($tested[$this->argumentPath($call, 0) ?? ''])) {
-                $this->report('KC-PERF-003', $call);
+        foreach ($nodes as $node) {
+            if ($node instanceof FuncCall) {
+                $this->call($node, $appended, $tested, $reset);
+            } elseif ($node instanceof Assign) {
+                $this->assignment($node, $reset);
             }
         }
-        foreach ($merged as $assignment) {
+        foreach ($this->mergeAccumulations($scope) as $assignment) {
             $this->report('KC-PERF-002', $assignment);
+        }
+    }
+
+    /**
+     * The rules a call of the loop can break: a search of an array the loop appends to (KC-PERF-001), a
+     * queue the loop tests drained by array_shift() (KC-PERF-003), array_unshift() on an array the loop
+     * keeps (KC-PERF-004), in_array() over array_keys() (KC-PERF-005) and array_splice($a, 0, 1) on an array
+     * the loop keeps (KC-PERF-006), the forms their proofs measure.
+     *
+     * @param array<string, true> $appended
+     * @param array<string, true> $tested
+     * @param array<string, true> $reset
+     */
+    private function call(FuncCall $call, array $appended, array $tested, array $reset): void
+    {
+        $name = $this->functionName($call);
+        $target = $this->argumentPath($call, 0);
+        $kept = null !== $target && ! isset($reset[$target]);
+        if (isset(self::SEARCHES[$name]) && isset($appended[$this->argumentPath($call, self::SEARCHES[$name]) ?? ''])) {
+            $this->report('KC-PERF-001', $call);
+        } elseif ('in_array' === $name && $this->isCallTo($call->args[1] ?? null, 'array_keys')) {
+            $this->report('KC-PERF-005', $call);
+        } elseif ('array_shift' === $name && isset($tested[$target ?? ''])) {
+            $this->report('KC-PERF-003', $call);
+        } elseif ('array_unshift' === $name && $kept) {
+            $this->report('KC-PERF-004', $call);
+        } elseif ('array_splice' === $name && $kept && $this->isInteger($call->args[1] ?? null, 0) && $this->isInteger($call->args[2] ?? null, 1)) {
+            $this->report('KC-PERF-006', $call);
+        }
+    }
+
+    /**
+     * The rules an assignment of the loop can break: an array the loop keeps, rebuilt with the spread
+     * operator (`$a = [...$a, $x]`, KC-PERF-007) or with the union operator (`$a = $a + [...]`, KC-PERF-008).
+     *
+     * @param array<string, true> $reset
+     */
+    private function assignment(Assign $assignment, array $reset): void
+    {
+        $target = $this->path($assignment->var);
+        if (null === $target || isset($reset[$target])) {
+            return;
+        }
+        $value = $assignment->expr;
+        if ($value instanceof Array_ && array_any($value->items, fn(ArrayItem $item): bool => $item->unpack && $this->path($item->value) === $target)) {
+            $this->report('KC-PERF-007', $assignment);
+        } elseif ($value instanceof Plus && $value->right instanceof Array_ && $this->path($value->left) === $target) {
+            $this->report('KC-PERF-008', $assignment);
         }
     }
 
@@ -372,6 +422,18 @@ final class PerfAuditScanner
         $argument = $call->args[$position] ?? null;
 
         return $argument instanceof Arg && ! $argument->name instanceof Identifier && ! $argument->unpack ? $this->path($argument->value) : null;
+    }
+
+    /** Whether an argument, passed by position, is a call to the named function, such as `array_keys($map)`. */
+    private function isCallTo(mixed $argument, string $function): bool
+    {
+        return $argument instanceof Arg && ! $argument->name instanceof Identifier && $argument->value instanceof FuncCall && $function === $this->functionName($argument->value);
+    }
+
+    /** Whether an argument is the given integer literal, passed by position. */
+    private function isInteger(mixed $argument, int $value): bool
+    {
+        return $argument instanceof Arg && ! $argument->name instanceof Identifier && $argument->value instanceof Int_ && $value === $argument->value->value;
     }
 
     private function functionName(FuncCall $call): string

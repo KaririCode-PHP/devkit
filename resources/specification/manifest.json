@@ -54,47 +54,47 @@
     },
     "kariricode": {
       "title": "KaririCode Specification",
-      "version": "4.6.0",
+      "version": "4.8.0",
       "status": "release-candidate",
-      "date": "2026-12-11",
+      "date": "2026-12-17",
       "arfa": "1.3",
       "license": "MIT",
       "documents": [
         {
           "path": "spec/00-README.md",
-          "sha256": "a0a3efb4c87fceed6733909170d028e2b907f3ae0b92e905a2133806f521d691"
+          "sha256": "280547ed0988414b3c6ea31cf77fff93d7c0decfee57acbd2bb7806e661b0bd9"
         },
         {
           "path": "spec/01-Foundations.md",
-          "sha256": "8a453b0ac9a6311def2c3c4eca23b041d1dd6cc9a3ea9be935529370d57b0705"
+          "sha256": "9f8f168b2212c729f8007b2decca91027ca0bb9732d11f0cd6e0e81e050778e3"
         },
         {
           "path": "spec/02-Type-System-and-Domain-Modeling.md",
-          "sha256": "937108890dd6a175da33d215572d1c182cbb88ddb96d1a96b941e04feae00e9d"
+          "sha256": "d8803b29849522186dc60cdd2ee6a20e3951da12354f8658460ca01def9d0239"
         },
         {
           "path": "spec/03-Code-Standardization.md",
-          "sha256": "9207a1ac3c35edf9fbc256884d3e0791d7c3b829d173d0b656220b1ffb51c43c"
+          "sha256": "ca977f47fc20cdab1ac8383e1a7ddac395b1267fe34f8b7b13677b20c22925f5"
         },
         {
           "path": "spec/04-Security.md",
-          "sha256": "80cb17997d6d3bfa37467cf9bd4ce86253deb4878134f311af00f89f5aeb40e5"
+          "sha256": "5a7f8ec72e8b278de5908f2f4f7f334bce40352d21e7c59909e4d98e9ecc63eb"
         },
         {
           "path": "spec/05-Aesthetics.md",
-          "sha256": "99790aa2aab6e42ee1bb971d0e76a5badddf424f365bb977aaf9e27b25c2080d"
+          "sha256": "1068f96d5104802bb85ef7f7353172175a849eb9b37d8151006339e96b93fb70"
         },
         {
           "path": "spec/06-Process-and-Governance.md",
-          "sha256": "d5930dda2b12495e0bc3bf3104f82bc6f6e80721af78bedbe3eb39d255e7e385"
+          "sha256": "3c9415a8c9eeae1d8721b369a69f90562a610db39c7e623bcba989e138ee22b1"
         },
         {
           "path": "spec/07-Changelog-and-Errata.md",
-          "sha256": "259287f79bf94a616f83b40d829724f947f4c06bc6c7218c86943bd4da9fb044"
+          "sha256": "4da3c08dd07f2f1c04dd41bacb6341937493addd171791bfce9422b0af5a3294"
         },
         {
           "path": "spec/08-Proof-Checklist.md",
-          "sha256": "312246c900b5b289f522b0571f141fd9c37ec2478fffa6ed9ec53974119f5fff"
+          "sha256": "dcd65b09c46d051d7e317cab19838a5e13e1280f44ead0b74d16bb6c941315a6"
         }
       ]
     }
@@ -164,6 +164,31 @@
             "id": "KC-PERF-003",
             "flags": "drains a queue with `array_shift($a)` in a `while` or `do` whose condition reads `$a`",
             "remedy": "read the queue through an index that moves forward, or use `SplQueue`"
+          },
+          {
+            "id": "KC-PERF-004",
+            "flags": "calls `array_unshift()` on an array it keeps",
+            "remedy": "append with `$a[] =` and call `array_reverse()` once after the loop"
+          },
+          {
+            "id": "KC-PERF-005",
+            "flags": "tests a key with `in_array($k, array_keys($map))`",
+            "remedy": "`isset($map[$k])`, or `array_key_exists($k, $map)` when a value may be `null`"
+          },
+          {
+            "id": "KC-PERF-006",
+            "flags": "drains a queue with `array_splice($a, 0, 1)`",
+            "remedy": "read the queue through an index that moves forward, or use `SplQueue`"
+          },
+          {
+            "id": "KC-PERF-007",
+            "flags": "rebuilds an array with the spread operator, `$a = [...$a, ...]`, the form of `KC-PERF-002` without `array_merge()`",
+            "remedy": "`$a[] = $x`, or collect the parts and spread them once"
+          },
+          {
+            "id": "KC-PERF-008",
+            "flags": "rebuilds an array with the union operator, `$a = $a + [...]`",
+            "remedy": "`$a[$k] = $v` for a new key; test `array_key_exists()` first to keep an existing value, as the union does"
           }
         ],
         "proof": {
@@ -215,7 +240,7 @@
         "undecidedPasses": false,
         "script": "perf-cachegrind",
         "command": "perf:cachegrind",
-        "requiredWhen": "the component states a performance number (§17.4)"
+        "requiredWhen": "the component states a performance number (§17.4) or is on the request path (§13.4)"
       }
     },
     "qualityGate": {
