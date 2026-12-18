@@ -115,8 +115,8 @@ with the command. A run fails with exit 2 in either of these cases:
 | `opcache` | `opcache.enable_cli=1`, `opcache.jit=disable`, `opcache.jit_buffer_size=0`, `opcache.file_update_protection=0` |
 | `jit` | `opcache.enable_cli=1`, `opcache.jit=tracing`, `opcache.jit_buffer_size=64M`, `opcache.file_update_protection=0` |
 
-(unreleased) With OPcache on, `opcache.file_update_protection=0` leaves no file out of the cache for being
-new. By default OPcache compiles a file saved less than two seconds before the request started, counted
+(since 1.9.2) With OPcache on, `opcache.file_update_protection=0` leaves no file out of the cache for
+being new. By default OPcache compiles a file saved less than two seconds before the request started, counted
 in whole seconds, without its optimizer and leaves it out of the cache. The probe is written just before
 the first lane, so the first run of that lane sometimes compiled it that way and the second run never
 did, and the steady pass of the lane counted the probe's optimization: about 8% of the lane
