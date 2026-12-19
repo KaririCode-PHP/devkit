@@ -34,7 +34,7 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
     #[Override]
     protected function usage(): string
     {
-        return 'kcode --no-docker perf:profile <script.php> [--period-ms=10] [--json]';
+        return 'kcode perf:profile <script.php> [--period-ms=10] [--json]';
     }
 
     #[Override]
