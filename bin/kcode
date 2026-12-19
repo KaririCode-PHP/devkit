@@ -125,6 +125,7 @@ declare(strict_types=1);
     $app->register(new \KaririCode\Devkit\Command\SpecificationCheckCommand());
     $app->register(new \KaririCode\Devkit\Command\PerfAuditCommand());
     $app->register(new \KaririCode\Devkit\Command\PerfCachegrindCommand());
+    $app->register(new \KaririCode\Devkit\Command\PerfProfileCommand());
     $app->register(new \KaririCode\Devkit\Command\EvidenceCommand());
     $app->register(new \KaririCode\Devkit\Command\UpCommand());
     $app->register(new \KaririCode\Devkit\Command\DownCommand());
