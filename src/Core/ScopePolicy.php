@@ -13,8 +13,16 @@ use JsonException;
  */
 final readonly class ScopePolicy
 {
-    /** @param array<string, ConformanceProfile> $profiles */
-    private function __construct(public array $profiles) {}
+    /**
+     * @param array<string, ConformanceProfile> $profiles
+     * @param array<string, string> $rationales
+     */
+    private function __construct(
+        public array $profiles,
+        public PolicyIdentity $identity,
+        public string $digest,
+        public array $rationales,
+    ) {}
 
     /**
      * @param list<string> $inventory Independently enumerated Composer scope paths
@@ -51,6 +59,7 @@ final readonly class ScopePolicy
         }
 
         $profiles = [];
+        $rationales = [];
         foreach ($policy['scopes'] as $scope) {
             if (! is_array($scope)
                 || count($scope) !== 3
@@ -69,6 +78,7 @@ final readonly class ScopePolicy
             }
 
             $profiles[$scope['path']] = $profile;
+            $rationales[$scope['path']] = $scope['rationale'];
         }
 
         $actual = array_map(strval(...), array_keys($profiles));
@@ -78,6 +88,6 @@ final readonly class ScopePolicy
             throw new InvalidArgumentException('Scope policy does not cover exact inventory');
         }
 
-        return new self($profiles);
+        return new self($profiles, new PolicyIdentity($repository, $candidateCommit, $specificationRevision), $expectedDigest, $rationales);
     }
 }
