@@ -207,7 +207,10 @@ The provider refuses when:
 
 Gitleaks runs as `gitleaks dir … --redact=100 --ignore-gitleaks-allow --config=<generated> .` in the
 project root. The generated configuration extends the default rules of the pinned release and leaves
-out `vendor/` and `.kcode/`. The scan covers the files in the project directory: not the Git history,
+out `vendor/` and `.kcode/`. It also keeps `generic-api-key` off the recipe digests of `kariricode.lock`:
+a line of a file of that name that maps a relative path with a `/` to exactly 64 lowercase
+hexadecimal digits. Any other value in that file, and the same line in any other file, is still reported, and
+every other rule still applies to that line ([ADR-032](../adr/ADR-032-recipe-digests-are-not-generic-api-keys.md)). The scan covers the files in the project directory: not the Git history,
 not archives, not what a symbolic link points to. Gitleaks itself leaves out some paths, among them
 `.git/` and `node_modules/`.
 

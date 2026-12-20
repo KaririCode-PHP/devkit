@@ -16,6 +16,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [1.9.3] — 2026-12-20
+
+### Fixed
+
+- The Gitleaks provider of `security:scan` no longer reports the SHA-256 recipe digests of
+  `kariricode.lock` under `generic-api-key`; a credential anywhere else in that file still blocks
+  ([ADR-032](docs/adr/ADR-032-recipe-digests-are-not-generic-api-keys.md)).
+
+---
+
 ## [1.9.2] — 2026-12-18
 
 ### Fixed
@@ -388,7 +398,8 @@ First tagged release of the CLI toolchain. It combines the initial feature set (
 
 ---
 
-[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.2...HEAD
+[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.3...HEAD
+[1.9.3]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.2...v1.9.3
 [1.9.2]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.8.0...v1.9.0
