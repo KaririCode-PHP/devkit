@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Architecture;
+
+/** Validates the fixed observation 0.1 wire format, not producer authenticity. */
+final readonly class ObservationSchemaValidator
+{
+    private const array SHAPES = [
+        'root' => ['schemaVersion', 'requirementId', 'subject', 'verifier', 'execution', 'observation', 'artifacts'],
+        'subject' => ['repository', 'revision', 'catalogSha256', 'lockSha256'],
+        'verifier' => ['id', 'sha256'],
+        'execution' => ['runId', 'outcome', 'environmentSha256'],
+        'artifact' => ['name', 'sha256'],
+    ];
+
+    public function accepts(mixed $value): bool
+    {
+        if (! $this->shape($value, 'root') || ! \is_array($value)) {
+            return false;
+        }
+
+        return '0.1' === $value['schemaVersion']
+            && $this->nonempty($value['requirementId'])
+            && $this->record($value['subject'], 'subject')
+            && $this->record($value['verifier'], 'verifier')
+            && $this->record($value['execution'], 'execution')
+            && $this->artifacts($value['artifacts'])
+            && $this->state($value['observation'], $value['execution'], $value['artifacts']);
+    }
+
+    private function shape(mixed $value, string $kind): bool
+    {
+        if (! \is_array($value)) {
+            return false;
+        }
+
+        $required = self::SHAPES[$kind];
+        $allowed = 'execution' === $kind ? [...$required, 'seed'] : $required;
+
+        return [] === array_diff($required, array_keys($value))
+            && [] === array_diff(array_keys($value), $allowed);
+    }
+
+    private function nonempty(mixed $value): bool
+    {
+        return \is_string($value) && '' !== $value;
+    }
+
+    private function record(mixed $value, string $kind): bool
+    {
+        if (! $this->shape($value, $kind) || ! \is_array($value)) {
+            return false;
+        }
+
+        foreach ($value as $key => $field) {
+            if (! \is_string($field)) {
+                return false;
+            }
+            if ('revision' === $key || str_ends_with((string) $key, 'Sha256') || 'sha256' === $key) {
+                $pattern = 'revision' === $key ? '/\\A[a-f0-9]{40}\\z/' : '/\\A[a-f0-9]{64}\\z/';
+                if (1 !== preg_match($pattern, $field)) {
+                    return false;
+                }
+            } elseif ('seed' !== $key && '' === $field) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function artifacts(mixed $value): bool
+    {
+        if (! \is_array($value) || ! array_is_list($value)) {
+            return false;
+        }
+
+        return array_all($value, fn (mixed $entry): bool => $this->record($entry, 'artifact'));
+    }
+
+    private function state(mixed $state, mixed $execution, mixed $artifacts): bool
+    {
+        if (! \is_array($execution) || ! \is_array($artifacts)) {
+            return false;
+        }
+
+        $outcome = $execution['outcome'] ?? null;
+
+        return match ($outcome) {
+            'completed' => match ($state) {
+                'observed', 'disproven' => [] !== $artifacts,
+                'unknown' => true,
+                default => false,
+            },
+            'timeout', 'error' => 'unknown' === $state,
+            'unsupported' => 'unsupported' === $state,
+            default => false,
+        };
+    }
+}
