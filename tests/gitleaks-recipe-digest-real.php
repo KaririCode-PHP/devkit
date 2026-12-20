@@ -43,9 +43,9 @@ foreach ((array) json_decode((string) @file_get_contents($root . '/report.json')
 }
 sort($found);
 $expected = ['generic-api-key kariricode.lock:12', 'generic-api-key kariricode.lock:13', 'generic-api-key other.json:4'];
-array_map('unlink', glob($root . '/app/*') ?: []);
+array_map(unlink(...), glob($root . '/app/*') ?: []);
 rmdir($root . '/app');
-array_map('unlink', glob($root . '/*') ?: []);
+array_map(unlink(...), glob($root . '/*') ?: []);
 rmdir($root);
 if (3 !== $status || $found !== $expected) {
     fwrite(STDERR, 'FAIL exit=' . $status . ' findings=' . implode(', ', $found) . "\n");
