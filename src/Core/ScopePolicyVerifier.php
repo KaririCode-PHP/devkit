@@ -15,6 +15,12 @@ final class ScopePolicyVerifier
 {
     public static function verify(ScopePolicy $candidate, ScopePolicy $approved): void
     {
+        if ($candidate->identity->repository !== $approved->identity->repository
+            || $candidate->identity->specificationRevision !== $approved->identity->specificationRevision
+        ) {
+            throw new InvalidArgumentException('Policy identity mismatch');
+        }
+
         foreach ($candidate->profiles as $path => $profile) {
             if (($approved->profiles[$path] ?? null) !== $profile) {
                 throw new InvalidArgumentException('Unapproved scope classification: ' . $path);
