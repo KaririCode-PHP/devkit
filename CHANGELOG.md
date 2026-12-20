@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- `kcode --no-docker perf:profile` uses Excimer to collect native PHP stack
+  samples from an explicitly selected local workload. Reports omit raw
+  workload output and do not treat an empty profile as success.
+
 ---
 
 ## [1.9.3] — 2026-12-20

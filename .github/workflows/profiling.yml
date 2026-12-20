@@ -1,0 +1,35 @@
+name: Native PHP profiling
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: profiling-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  profile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          extensions: mbstring, excimer-1.2.3
+          coverage: none
+          tools: composer:v2
+        env:
+          fail-fast: 'true'
+      - run: composer install --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
+      - run: php tests/performance-profile-proof.php
+      - name: Verify distribution includes the sampler
+        run: |
+          php -d phar.readonly=0 bin/build-phar.php
+          php -r 'exit((new Phar("build/kcode.phar"))->offsetExists("resources/quality/perf-profile.php") ? 0 : 1);'

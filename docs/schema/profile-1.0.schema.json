@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DevKit native stack profile",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "command", "status", "workload_sha256", "provider", "provider_version", "php_version", "period_ms", "sample_records", "dropped_records", "stacks"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "command": {"const": "perf:profile"},
+    "status": {"const": "collected"},
+    "workload_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "provider": {"const": "excimer"},
+    "provider_version": {"type": "string", "minLength": 1},
+    "php_version": {"type": "string", "minLength": 5},
+    "period_ms": {"type": "integer", "minimum": 2, "maximum": 1000},
+    "sample_records": {"type": "integer", "minimum": 1},
+    "dropped_records": {"type": "integer", "minimum": 0},
+    "stacks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "required": ["stack", "records"],
+        "additionalProperties": false,
+        "properties": {
+          "stack": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 24,
+            "items": {"type": "string", "maxLength": 242}
+          },
+          "records": {"type": "integer", "minimum": 1}
+        }
+      }
+    }
+  }
+}
