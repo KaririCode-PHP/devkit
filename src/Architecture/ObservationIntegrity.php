@@ -26,21 +26,30 @@ final readonly class ObservationIntegrity
             }
         }
 
-        $entries = $observation['artifacts'] ?? null;
+        return [...$errors, ...$this->verifyArtifacts($observation['artifacts'] ?? null, $artifacts)];
+    }
+
+    /**
+     * @param array<string, string> $artifacts
+     * @return list<string>
+     */
+    private function verifyArtifacts(mixed $entries, array $artifacts): array
+    {
         if (! \is_array($entries) || ! array_is_list($entries)) {
-            return [...$errors, 'invalid-artifacts'];
+            return ['invalid-artifacts'];
         }
 
+        $errors = [];
         $seen = [];
+        /** @var mixed $entry The observation may come from an unvalidated caller. */
         foreach ($entries as $entry) {
-            if (! \is_array($entry) || ! \is_string($entry['name'] ?? null) || ! \is_string($entry['sha256'] ?? null)) {
+            $identity = $this->artifactIdentity($entry);
+            if (null === $identity) {
                 $errors[] = 'invalid-artifact';
 
                 continue;
             }
-
-            /** @var array{name: string, sha256: string} $entry Shape checked above. */
-            $name = $entry['name'];
+            $name = $identity['name'];
             if (isset($seen[$name])) {
                 $errors[] = 'duplicate-artifact';
 
@@ -48,7 +57,7 @@ final readonly class ObservationIntegrity
             }
             $seen[$name] = true;
 
-            if (! isset($artifacts[$name]) || ! hash_equals(hash('sha256', $artifacts[$name]), $entry['sha256'])) {
+            if (! $this->matchingBytes($artifacts[$name] ?? null, $identity['sha256'])) {
                 $errors[] = 'artifact-mismatch';
             }
         }
@@ -58,6 +67,22 @@ final readonly class ObservationIntegrity
         }
 
         return $errors;
+    }
+
+    /** @return array{name: string, sha256: string}|null */
+    private function artifactIdentity(mixed $entry): ?array
+    {
+        if (! \is_array($entry) || ! \is_string($entry['name'] ?? null) || ! \is_string($entry['sha256'] ?? null)) {
+            return null;
+        }
+
+        /** @var array{name: string, sha256: string} $entry The two fields were checked above. */
+        return ['name' => $entry['name'], 'sha256' => $entry['sha256']];
+    }
+
+    private function matchingBytes(?string $bytes, string $digest): bool
+    {
+        return null !== $bytes && hash_equals(hash('sha256', $bytes), $digest);
     }
 
     // JSON objects have no member order. Compare both keys and values strictly.

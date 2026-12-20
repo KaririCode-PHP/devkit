@@ -63,21 +63,21 @@ final readonly class ObservationSchemaValidator
             return false;
         }
 
-        foreach ($value as $key => $field) {
-            if (! \is_string($field)) {
-                return false;
-            }
-            if ('revision' === $key || str_ends_with((string) $key, 'Sha256') || 'sha256' === $key) {
-                $pattern = 'revision' === $key ? '/\\A[a-f0-9]{40}\\z/' : '/\\A[a-f0-9]{64}\\z/';
-                if (1 !== preg_match($pattern, $field)) {
-                    return false;
-                }
-            } elseif ('seed' !== $key && '' === $field) {
-                return false;
-            }
+        return array_all($value, fn(mixed $field, int|string $key): bool => $this->validField((string) $key, $field));
+    }
+
+    private function validField(string $key, mixed $field): bool
+    {
+        if (! \is_string($field)) {
+            return false;
         }
 
-        return true;
+        return match (true) {
+            'revision' === $key => 1 === preg_match('/\\A[a-f0-9]{40}\\z/', $field),
+            'sha256' === $key || str_ends_with($key, 'Sha256') => 1 === preg_match('/\\A[a-f0-9]{64}\\z/', $field),
+            'seed' === $key => true,
+            default => '' !== $field,
+        };
     }
 
     private function artifacts(mixed $value): bool
