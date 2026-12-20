@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 // Standalone proof: the ordinary quality matrix does not require a native profiler.
-require dirname(__DIR__) . '/vendor/autoload.php';
+require __DIR__ . '/../vendor/autoload.php';
 
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Security\Workspace;
@@ -19,7 +19,7 @@ function check(bool $condition, string $message): void
 /** @param list<string> $arguments */
 function profile(string $root, array $arguments): ToolResult
 {
-    $command = [PHP_BINARY, dirname(__DIR__) . '/bin/kcode', '--no-docker', 'perf:profile', ...$arguments];
+    $command = [PHP_BINARY, __DIR__ . '/../bin/kcode', '--no-docker', 'perf:profile', ...$arguments];
 
     return new ProcessExecutor($root)->execute('kcode', $command, false, 40);
 }
