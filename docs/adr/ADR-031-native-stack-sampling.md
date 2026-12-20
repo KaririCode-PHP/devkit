@@ -1,4 +1,7 @@
-# ADR-031 — Collect native PHP stacks through an Excimer provider
+# ADR-031: Collect native PHP stacks through an Excimer provider
+
+**Status:** Accepted
+**Date:** 2026-12-20
 
 ## Context
 

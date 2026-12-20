@@ -93,7 +93,7 @@ flowchart TB
 | Supply chain | `sbom`, `security:dependencies`, `security:release`; the checksum and attestation of each release |
 | Architecture | `docs:architecture` |
 | Knowledge | The other `docs:*` commands |
-| Performance | `perf:audit`, `perf:cachegrind`, `perf:profile` (optional Excimer) |
+| Performance | `perf:audit`, `perf:cachegrind`, `perf:profile` (optional Excimer, unreleased) |
 | Compliance | `spec:check`: the KaririCode Specification |
 
 `kcode assure` is the unified decision of the diagram: it runs
