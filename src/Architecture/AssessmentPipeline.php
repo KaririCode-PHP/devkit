@@ -57,7 +57,7 @@ final readonly class AssessmentPipeline
     /** @return array<string, mixed>|null */
     private function decode(string $bytes, string $trustedDigest): ?array
     {
-        if (strlen($bytes) > 8_388_608 || ! hash_equals($trustedDigest, hash('sha256', $bytes))) {
+        if (\strlen($bytes) > 8_388_608 || ! hash_equals($trustedDigest, hash('sha256', $bytes))) {
             return null;
         }
 

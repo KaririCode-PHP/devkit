@@ -27,7 +27,7 @@ final readonly class AttestedAssessment
     public function evaluate(array $required, string $tool, string $toolDigest, ArtifactAttestation $attestation, array $signer, array $expected, array $artifacts): array
     {
         $bytes = @file_get_contents($attestation->path, false, null, 0, 8_388_609);
-        if (false === $bytes || strlen($bytes) > 8_388_608 || ! hash_equals($attestation->sha256, hash('sha256', $bytes))) {
+        if (false === $bytes || \strlen($bytes) > 8_388_608 || ! hash_equals($attestation->sha256, hash('sha256', $bytes))) {
             return $this->incomplete($required);
         }
         if (! $this->provenance->accepts($tool, $toolDigest, $attestation, $signer)) {

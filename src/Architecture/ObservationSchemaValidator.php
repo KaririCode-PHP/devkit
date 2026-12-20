@@ -77,7 +77,7 @@ final readonly class ObservationSchemaValidator
             return false;
         }
 
-        return array_all($value, fn (mixed $entry): bool => $this->record($entry, 'artifact'));
+        return array_all($value, fn(mixed $entry): bool => $this->record($entry, 'artifact'));
     }
 
     private function state(mixed $state, mixed $execution, mixed $artifacts): bool
