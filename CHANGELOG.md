@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- An offline [recipe digest review](docs/security/SECURITY-SCAN.md#recipe-digest-review-unreleased) for pinned Gitleaks 8.30.1 evidence checks published template provenance and retains the original blocking decision.
+
 ---
 
 ## [1.9.2] — 2026-12-18

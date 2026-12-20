@@ -455,6 +455,19 @@ declare(strict_types=1);
         $selected = $scan($clean, ['--only=composer-audit'], $optional);
         $check(0 === $selected['exit'] && ['composer-audit'] === array_keys($selected['reports']), '--only passes when every required provider is selected');
 
+        // Exercise the default detector with an actual recipe field and a second, synthetic credential.
+        $recipe = 'config/packages/rest-api.php';
+        $template = hash('sha256', 'published recipe test bytes');
+        $leaked = hash('sha256', 'nonfunctional credential in the same file');
+        $lock = ['kariricode/rest-api' => ['version' => 'v1.2.3', 'files' => [$recipe => $template]], 'api_key' => $leaked];
+        file_put_contents($clean . '/kariricode.lock', json_encode($lock, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+        $lockRun = $scan($clean, ['--only=gitleaks'], $configuration([], ['gitleaks']), 'medium');
+        unlink($clean . '/kariricode.lock');
+        $lines = $located($lockRun['reports']['gitleaks']['findings'])['kariricode.lock'] ?? [];
+        $check(1 === $lockRun['exit'] && ['generic-api-key'] === ($lines[5] ?? []) && ['generic-api-key'] === ($lines[8] ?? [])
+            && 2 === count($lockRun['reasons']), 'both the recipe digest and the credential in kariricode.lock are reported and block');
+        $check(! str_contains($lockRun['evidence'] . $lockRun['sarif'] . $lockRun['stdout'], $leaked), 'the planted credential stays private');
+
         // ── Operational failures are never a pass. ──
         $wrongPin = $scan($clean, ['--only=gitleaks'], $configuration(['gitleaks' => str_repeat('0', 64)], ['gitleaks']));
         $check(2 === $wrongPin['exit'] && ['incomplete:gitleaks:unavailable'] === $wrongPin['reasons'] && str_contains($wrongPin['stdout'], 'the executable was not admitted'), 'executable with another digest is unavailable');

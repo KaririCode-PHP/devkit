@@ -43,11 +43,7 @@ final readonly class SecurityConfiguration
             throw new InvalidArgumentException('Security configuration exceeds size limit.');
         }
 
-        if (! json_validate($json, 16)) {
-            throw new InvalidArgumentException('Invalid security configuration JSON.');
-        }
-
-        self::rejectDuplicateKeys($json);
+        UniqueJsonKeys::check($json, 16);
 
         return json_decode($json, false, 16, JSON_THROW_ON_ERROR);
     }
@@ -165,70 +161,5 @@ final readonly class SecurityConfiguration
         sort($expected, SORT_STRING);
 
         return $keys === $expected;
-    }
-
-    /** JSON syntax has already been validated; reject duplicate decoded object names. */
-    private static function rejectDuplicateKeys(string $json): void
-    {
-        $stack = [];
-        $length = \strlen($json);
-        for ($i = 0; $i < $length; ++$i) {
-            $char = $json[$i];
-            if ('{' === $char || '[' === $char) {
-                $stack[] = [];
-            } elseif ('}' === $char || ']' === $char) {
-                array_pop($stack);
-            } elseif ('"' === $char) {
-                $start = $i;
-                $i = self::closingQuote($json, $start);
-                self::remember($stack, self::memberName($json, $start, $i));
-            }
-        }
-    }
-
-    /** Position of the quote that ends the string token opening at `$start`. */
-    private static function closingQuote(string $json, int $start): int
-    {
-        $i = $start + 1;
-        while ('"' !== $json[$i]) {
-            if ('\\' === $json[$i]) {
-                ++$i;
-            }
-            ++$i;
-        }
-
-        return $i;
-    }
-
-    /** The decoded name, marked with a colon, when the string token is a member name; null when it is a value. */
-    private static function memberName(string $json, int $start, int $end): ?string
-    {
-        $next = $end + 1 + strspn($json, " \t\r\n", $end + 1);
-        if (':' !== ($json[$next] ?? '')) {
-            return null;
-        }
-        $decoded = json_decode(substr($json, $start, $end - $start + 1), false, 16, JSON_THROW_ON_ERROR);
-        // The document was validated first, and a string token of valid JSON decodes to a string: this only narrows the type.
-        if (! \is_string($decoded)) {
-            throw new InvalidArgumentException('Invalid security configuration property.');
-        }
-
-        return ':' . $decoded;
-    }
-
-    /**
-     * Records a member name in the innermost open object; a name it already holds is a duplicate.
-     * @param array<int, array<string, true>> $stack The names of each open object or array, innermost last
-     */
-    private static function remember(array &$stack, ?string $name): void
-    {
-        if (null === $name) {
-            return;
-        }
-        $index = \count($stack) - 1;
-        if (isset($stack[$index][$name])) {
-            throw new InvalidArgumentException('Duplicate security configuration property.');
-        }
-        $stack[$index][$name] = true;
     }
 }

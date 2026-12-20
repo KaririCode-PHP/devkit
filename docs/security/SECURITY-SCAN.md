@@ -408,3 +408,49 @@ References: [Psalm security analysis](https://psalm.dev/docs/security_analysis/)
 [Gitleaks](https://github.com/gitleaks/gitleaks),
 [Semgrep CLI reference](https://semgrep.dev/docs/cli-reference),
 [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html).
+
+## Recipe digest review (unreleased)
+
+`RecipeDigestReview::review` runs in the independent reviewer, after collection.
+Use the trusted DevKit autoloader and the canonical absolute application root in
+an immutable checkout with locked dependencies installed. Do not execute the
+application or its Composer autoloader in this process.
+
+The arguments are the application root, an independently authenticated
+`EvidenceContext`, the original scan and the published recipe facts. Each of
+the last two arguments is an array with `bytes` and `sha256`. Obtain both pins
+through an authenticated channel outside the checkout. The scanner's complete
+Gitleaks report must come from the required, pinned 8.30.1 provider. The
+reviewer checks the original canonical evidence with `SecurityEvidence::verify`.
+
+The owner prepares a compact UTF-8 JSON object in this key order, with unescaped
+slashes and no trailing line break. Use the independently reviewed source archive
+and the publisher's authenticated release commits for this step. Never build
+the reference data from the application vendor directory.
+
+| Key | Source |
+| --- | --- |
+| `rule` | Literal `kariricode-recipe-sha256-v1` |
+| `application` | Reviewed application directory basename |
+| `revision`, `source_sha256` | Exact clean Git revision and its source archive digest |
+| `composer_lock_sha256`, `recipe_lock_sha256` | SHA-256 of the exact composer.lock and kariricode.lock bytes in that application |
+| `templates` | List of 1 to 128 independently sourced rows, at most one per reported line |
+
+Each row has the following keys in order. Use `line` (one-based integer),
+`package` (KaririCode package name), `version` (release tag), `reference`
+(40-digit commit), `template` (PHP file in recipe/), `target` (the destination
+in the published package manifest), and `sha256` (SHA-256 of the template
+bytes at that commit). Use lowercase hexadecimal digests. Review the exact
+repository URL, version, mapping and source bytes independently when pinning
+the document. The rule compares these facts to the installation, the two
+locks and the precise file, line and column span. A customized destination
+does not change the expected template bytes.
+
+The output records both input digests, the rule version, the original
+`outcome`, and one fingerprint and provenance label per Gitleaks finding.
+A `verified-template` is a review proposal. Keep `unresolved` findings blocked.
+Reject invalid input, any exception or a missing result as incomplete.
+The original JSON, SARIF, severity, provider statuses and release decision stay
+unchanged. Store review records privately. The owner records the application,
+revision, fingerprint, reason, reviewer and decision for each occurrence
+separately. The API has no approval field or publication capability.

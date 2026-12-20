@@ -39,6 +39,7 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-028](adr/ADR-028-performance-rules-from-the-specification.md) | kcode takes its performance rules and the defaults of its gate from the specification | Accepted |
 | [ADR-029](adr/ADR-029-release-from-a-signed-tag.md) | A release is published from a signed tag that GitHub verifies, with its SBOM | Accepted |
 | [ADR-030](adr/ADR-030-hot-path-complexity-entries.md) | A complexity baseline entry kept for a hot path lives as long as its lane | Accepted |
+| [ADR-031](adr/ADR-031-recipe-digest-review.md) | Verify recipe provenance separately from scanner decisions | Proposed (unreleased) |
 
 ## Specifications
 
