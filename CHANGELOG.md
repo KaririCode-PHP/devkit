@@ -8,15 +8,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+---
+
+## [1.10.0] — 2026-12-20
+
 ### Added
 
 - `kcode --no-docker perf:profile` uses Excimer to collect native PHP stack
   samples from an explicitly selected local workload. Reports omit raw
-  workload output and do not treat an empty profile as success.
-
----
-
-## [1.9.3] — 2026-12-20
+  workload output and do not treat an empty profile as success
+  ([ADR-031](docs/adr/ADR-031-native-stack-sampling.md)).
 
 ### Fixed
 
@@ -398,8 +399,8 @@ First tagged release of the CLI toolchain. It combines the initial feature set (
 
 ---
 
-[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.3...HEAD
-[1.9.3]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.2...v1.9.3
+[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.2...v1.10.0
 [1.9.2]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.8.0...v1.9.0

@@ -93,7 +93,7 @@ flowchart TB
 | Supply chain | `sbom`, `security:dependencies`, `security:release`; the checksum and attestation of each release |
 | Architecture | `docs:architecture` |
 | Knowledge | The other `docs:*` commands |
-| Performance | `perf:audit`, `perf:cachegrind`, `perf:profile` (optional Excimer, unreleased) |
+| Performance | `perf:audit`, `perf:cachegrind`, `perf:profile` (optional Excimer) |
 | Compliance | `spec:check`: the KaririCode Specification |
 
 `kcode assure` is the unified decision of the diagram: it runs
@@ -124,8 +124,8 @@ Download the release PHAR and its checksum, and install the PHAR only when the
 checksum matches (Linux and WSL2):
 
 ```bash
-curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.9.3/kcode.phar
-curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.9.3/kcode.phar.sha256
+curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.10.0/kcode.phar
+curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.10.0/kcode.phar.sha256
 sha256sum -c kcode.phar.sha256 && sudo install -m 0755 kcode.phar /usr/local/bin/kcode
 kcode --version
 ```
@@ -133,7 +133,7 @@ kcode --version
 Or install it with Composer, and add Composer's global bin directory to `PATH`:
 
 ```bash
-composer global require kariricode/devkit:1.9.3
+composer global require kariricode/devkit:1.10.0
 ```
 
 [Releases](docs/RELEASES.md) describes the verification in detail and how to
