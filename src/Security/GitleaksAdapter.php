@@ -29,6 +29,14 @@ final readonly class GitleaksAdapter implements ScanProvider
         description = "Installed dependencies and DevKit working files"
         paths = ['''^vendor(?:/|$)''', '''^\.kcode(?:/|$)''']
 
+        [[allowlists]]
+        description = "Recipe digests: members of kariricode.lock that map a relative path to its SHA-256 (ADR-032)"
+        targetRules = ["generic-api-key"]
+        condition = "AND"
+        paths = ['''(?:^|/)kariricode\.lock$''']
+        regexTarget = "line"
+        regexes = ['''^\s*"[\w.-]+(?:/[\w.-]+)+": "[0-9a-f]{64}",?\s*$''']
+
         TOML;
 
     /** @param string $workspace Private directory of this run; the Gitleaks configuration is written there */
