@@ -21,31 +21,33 @@ final readonly class ObservationIntegrity
     {
         $errors = [];
         foreach (['requirementId', 'subject', 'verifier', 'execution'] as $field) {
-            if (!isset($expected[$field], $observation[$field]) || $expected[$field] !== $observation[$field]) {
+            if (! isset($expected[$field], $observation[$field]) || $expected[$field] !== $observation[$field]) {
                 $errors[] = 'context-mismatch:' . $field;
             }
         }
 
         $entries = $observation['artifacts'] ?? null;
-        if (!is_array($entries) || !array_is_list($entries)) {
+        if (! \is_array($entries) || ! array_is_list($entries)) {
             return [...$errors, 'invalid-artifacts'];
         }
 
         $seen = [];
         foreach ($entries as $entry) {
-            if (!is_array($entry) || !is_string($entry['name'] ?? null) || !is_string($entry['sha256'] ?? null)) {
+            if (! \is_array($entry) || ! \is_string($entry['name'] ?? null) || ! \is_string($entry['sha256'] ?? null)) {
                 $errors[] = 'invalid-artifact';
+
                 continue;
             }
 
             $name = $entry['name'];
             if (isset($seen[$name])) {
                 $errors[] = 'duplicate-artifact';
+
                 continue;
             }
             $seen[$name] = true;
 
-            if (!isset($artifacts[$name]) || !hash_equals(hash('sha256', $artifacts[$name]), $entry['sha256'])) {
+            if (! isset($artifacts[$name]) || ! hash_equals(hash('sha256', $artifacts[$name]), $entry['sha256'])) {
                 $errors[] = 'artifact-mismatch';
             }
         }
