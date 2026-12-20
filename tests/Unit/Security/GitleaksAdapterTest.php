@@ -66,6 +66,11 @@ final class GitleaksAdapterTest extends TestCase
         $configuration = (string) file_get_contents($this->workspace . '/gitleaks.toml');
         $this->assertStringContainsString("[extend]\nuseDefault = true", $configuration);
         $this->assertStringContainsString("paths = ['''^vendor(?:/|$)''', '''^\\.kcode(?:/|$)''']", $configuration);
+        // ADR-032: the exception is scoped to one rule, one file name and one line shape, all at once.
+        $this->assertStringContainsString(
+            "targetRules = [\"generic-api-key\"]\ncondition = \"AND\"\npaths = ['''(?:^|/)kariricode\\.lock$''']\nregexTarget = \"line\"",
+            $configuration,
+        );
     }
 
     #[Test]

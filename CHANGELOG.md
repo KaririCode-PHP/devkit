@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- The Gitleaks provider of `security:scan` no longer reports the SHA-256 recipe digests of
+  `kariricode.lock` under `generic-api-key`; a credential anywhere else in that file still blocks
+  ([ADR-032](docs/adr/ADR-032-recipe-digests-are-not-generic-api-keys.md)).
+
 ---
 
 ## [1.9.2] — 2026-12-18
