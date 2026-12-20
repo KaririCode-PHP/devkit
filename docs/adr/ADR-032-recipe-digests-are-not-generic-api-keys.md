@@ -1,6 +1,6 @@
 # ADR-032: Recipe digests of `kariricode.lock` are not generic API keys
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-20
 
 ## Context
