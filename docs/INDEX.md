@@ -39,15 +39,15 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-028](adr/ADR-028-performance-rules-from-the-specification.md) | kcode takes its performance rules and the defaults of its gate from the specification | Accepted |
 | [ADR-029](adr/ADR-029-release-from-a-signed-tag.md) | A release is published from a signed tag that GitHub verifies, with its SBOM | Accepted |
 | [ADR-030](adr/ADR-030-hot-path-complexity-entries.md) | A complexity baseline entry kept for a hot path lives as long as its lane | Accepted |
-| [ADR-032](adr/ADR-032-recipe-digests-are-not-generic-api-keys.md) | Recipe digests of `kariricode.lock` are not generic API keys | Proposed |
+| [ADR-032](adr/ADR-032-recipe-digests-are-not-generic-api-keys.md) | Recipe digests of `kariricode.lock` are not generic API keys | Accepted |
 
 ## Specifications
 
 | Spec | Title | Status |
 |---|---|---|
-| [SPEC-001](spec/SPEC-001-project-detection.md) | Project Detection and Configuration Merging | Normative, version 1.9.2 |
-| [SPEC-002](spec/SPEC-002-cli-interface.md) | CLI Command Interface and Execution Pipeline | Normative, version 1.9.2 |
-| [SPEC-003](spec/SPEC-003-tool-runner.md) | Tool Runner Abstraction and Process Execution | Normative, version 1.9.2 |
+| [SPEC-001](spec/SPEC-001-project-detection.md) | Project Detection and Configuration Merging | Normative, version 1.9.3 |
+| [SPEC-002](spec/SPEC-002-cli-interface.md) | CLI Command Interface and Execution Pipeline | Normative, version 1.9.3 |
+| [SPEC-003](spec/SPEC-003-tool-runner.md) | Tool Runner Abstraction and Process Execution | Normative, version 1.9.3 |
 | [SPEC-004](spec/SPEC-004-documentation-inventory.md) | Documentation source inventory | Normative |
 | [SPEC-005](spec/SPEC-005-security-foundation.md) | Security foundation | Normative |
 | [SPEC-006](spec/SPEC-006-bounded-provider-execution.md) | Bounded provider execution | Normative |
