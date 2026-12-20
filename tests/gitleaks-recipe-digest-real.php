@@ -23,9 +23,9 @@ $configuration = (string) preg_replace('/^ {8}/m', '', $match[1]);
 $root = sys_get_temp_dir() . '/kcode-adr032-' . bin2hex(random_bytes(6));
 mkdir($root . '/app', 0o700, true);
 file_put_contents($root . '/gitleaks.toml', $configuration);
-$digest = static fn (string $seed): string => hash('sha256', $seed);
+$digest = static fn(string $seed): string => hash('sha256', $seed);
 $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-$credential = implode('', array_map(static fn (int $byte): string => $alphabet[$byte % 62], array_values(unpack('C*', substr(hash('sha512', 'adr-032', true), 0, 40)) ?: [])));
+$credential = implode('', array_map(static fn(int $byte): string => $alphabet[$byte % 62], array_values(unpack('C*', substr(hash('sha512', 'adr-032', true), 0, 40)) ?: [])));
 $files = [];
 foreach (['config/auth.php', 'config/secrets.php', 'src/Security/TokenStore.php', 'config/api_keys.php', 'config/credentials.php', 'config/access.php'] as $path) {
     $files[$path] = $digest($path);
