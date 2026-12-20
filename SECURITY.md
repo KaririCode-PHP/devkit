@@ -1,5 +1,18 @@
 # Security policy
 
+## Policy boundaries
+
+This policy covers official KaririCode releases and this repository's
+published material. An upstream flaw is in scope even if first found in a
+downstream application. Use synthetic data in reports; do not send credentials,
+customer data, or production dumps.
+
+Application teams review their integrations and operate their own deployments.
+This policy does not offer incident response for third-party systems, a fixed
+service level, or any additional warranty. It does not change the applicable
+license, separate written agreements, or rights and obligations under
+applicable law. This policy is not permission to test any system.
+
 This policy follows §24.5 of the KaririCode Specification 4.8.1. `composer.json` declares ASVS level 1
 under `extra.kariricode` (since 1.7.0): every level 1 requirement of OWASP ASVS 5.0.0 is mapped below to
 the test that verifies it, or shown not to apply. A requirement without a test is not claimed.
@@ -12,7 +25,7 @@ Security fixes target the latest stable release and the current development bran
 
 Do not open a public issue containing vulnerability details, credentials, exploit material or affected customer data.
 
-Report it through GitHub's [private vulnerability reporting](https://github.com/KaririCode-PHP/devkit/security/advisories/new), enabled for this repository since 2026-12-09. If that form is unavailable to you, contact a repository maintainer privately through an independently verified channel and request a confidential reporting route before transmitting details. Never post sensitive information publicly to obtain a response. The repository maintainer handles the reports.
+Report it through GitHub's [private vulnerability reporting](https://github.com/KaririCode-PHP/devkit/security/advisories/new), enabled for this repository since 2026-12-09. You can also email [security@kariricode.org](mailto:security@kariricode.org). Never post sensitive information publicly to obtain a response. The repository maintainer handles the reports.
 
 Include affected version or commit, affected component, impact, reproduction in an authorized isolated environment, prerequisites and any suggested remediation. Redact credentials, personal data and unrelated system details. Do not send live secrets or test systems without authorization.
 
@@ -36,8 +49,7 @@ These are maintainer targets, counted from the day an advisory is published or a
 | Pinned external tool (Gitleaks, Semgrep, Trivy, ZAP, GitHub CLI) with a security fix | Pin moved within 30 days |
 | Component version without an advisory | Updated within 90 days of a new major or minor release |
 
-No release is published while CI fails, and the release candidate is held back by any finding of the
-security gate below, so a release never ships with an advisory the audit knows of.
+The release gate requires passing CI and a complete security verdict. Known blocking findings prevent release.
 
 ## Threat model
 
