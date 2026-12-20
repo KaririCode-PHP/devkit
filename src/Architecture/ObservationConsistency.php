@@ -20,10 +20,10 @@ final readonly class ObservationConsistency
         foreach ($observations as $entry) {
             $id = $entry['requirementId'];
             $state = $entry['observation'];
-            $previous = $results[$id] ?? 'unknown';
+            $previous = $results[$id] ?? $state;
             $results[$id] = match (true) {
                 $previous === 'disproven', $state === 'disproven' => 'disproven',
-                $previous === 'unknown', $state === 'unknown' => $previous === 'unknown' ? $state : $previous,
+                $previous === 'unknown', $state === 'unknown' => 'unknown',
                 $previous === $state => $state,
                 default => 'unknown',
             };
