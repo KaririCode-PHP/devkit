@@ -436,6 +436,9 @@ the reference data from the application vendor directory.
 | `composer_lock_sha256`, `recipe_lock_sha256` | SHA-256 of the exact composer.lock and kariricode.lock bytes in that application |
 | `templates` | List of 1 to 128 independently sourced rows, at most one per reported line |
 
+Each destination key must occur exactly once in the decoded lock, including
+other objects and JSON-escaped spellings. Ambiguous destinations stay unresolved.
+
 Each row has the following keys in order. Use `line` (one-based integer),
 `package` (KaririCode package name), `version` (release tag), `reference`
 (40-digit commit), `template` (PHP file in recipe/), `target` (the destination

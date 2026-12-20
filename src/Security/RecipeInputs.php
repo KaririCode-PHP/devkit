@@ -72,10 +72,7 @@ final readonly class RecipeInputs
     {
         $field = '            "' . $target . '": "' . $sha256 . '"';
         $text = $this->lines[$line - 1] ?? '';
-        if (($text !== $field && $text !== $field . ',') || 1 !== \count(array_filter(
-            $this->lines,
-            static fn(string $item): bool => $field === $item || $field . ',' === $item,
-        ))) {
+        if (($text !== $field && $text !== $field . ',') || 1 !== self::targetCount($this->recipes, $target)) {
             return false;
         }
         // Gitleaks 8.30.1 uses the final path component and includes the closing quote.
@@ -83,6 +80,28 @@ final readonly class RecipeInputs
         $column = \strlen($field) - \strlen($component) + 2;
 
         return $occurrence === \sprintf('%d:%d-%d:%d', $line, $column, $line, \strlen($field) + 1);
+    }
+
+    /**
+     * Count decoded keys across the whole lock. An escaped spelling in another object
+     * must not let a matching line borrow the package's template mapping.
+     *
+     * @param array<array-key, mixed> $node
+     */
+    private static function targetCount(array $node, string $target): int
+    {
+        $count = 0;
+        foreach (array_keys($node) as $key) {
+            if ($key === $target) {
+                ++$count;
+            }
+            $value = Decoded::array($node[$key]);
+            if (null !== $value) {
+                $count += self::targetCount($value, $target);
+            }
+        }
+
+        return $count;
     }
 
     /** @param array{string, string} $mapping */

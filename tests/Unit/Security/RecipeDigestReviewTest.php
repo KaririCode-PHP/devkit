@@ -189,6 +189,25 @@ final class RecipeDigestReviewTest extends TestCase
 
     #[Test]
     #[Group('fail-closed')]
+    public function aMatchingLineOutsideTheRecipeCannotBorrowItsProvenance(): void
+    {
+        $path = $this->root . '/kariricode.lock';
+        $lines = explode("\n", file_get_contents($path));
+        $field = $lines[4];
+        $lines[4] = str_replace('/', '\/', $field);
+        $raw = substr(implode("\n", $lines), 0, -2) . ",\n    \"other\": {\n        \"files\": {\n" . $field . "\n        }\n    }\n}";
+        file_put_contents($path, $raw);
+        $this->facts['recipe_lock_sha256'] = hash('sha256', $raw);
+        $this->facts['templates'][0]['line'] = 10;
+        $this->record['line'] = 10;
+        $this->record['occurrence'] = '10:31-10:111';
+        $review = $this->review();
+        self::assertSame('failed', $review['outcome']);
+        self::assertSame('unresolved', $review['findings'][0]['provenance']);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
     public function rejectsDuplicateDecodedKeysEvenWithAnUpdatedLockPin(): void
     {
         $path = $this->root . '/kariricode.lock';
