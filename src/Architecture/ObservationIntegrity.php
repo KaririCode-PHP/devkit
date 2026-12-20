@@ -21,7 +21,7 @@ final readonly class ObservationIntegrity
     {
         $errors = [];
         foreach (['requirementId', 'subject', 'verifier', 'execution'] as $field) {
-            if (! isset($expected[$field], $observation[$field]) || $expected[$field] !== $observation[$field]) {
+            if (! isset($expected[$field], $observation[$field]) || ! $this->sameContextValue($expected[$field], $observation[$field])) {
                 $errors[] = 'context-mismatch:' . $field;
             }
         }
@@ -39,6 +39,7 @@ final readonly class ObservationIntegrity
                 continue;
             }
 
+            /** @var array{name: string, sha256: string} $entry Shape checked above. */
             $name = $entry['name'];
             if (isset($seen[$name])) {
                 $errors[] = 'duplicate-artifact';
@@ -57,5 +58,16 @@ final readonly class ObservationIntegrity
         }
 
         return $errors;
+    }
+
+    // JSON objects have no member order. Compare both keys and values strictly.
+    private function sameContextValue(mixed $expected, mixed $observed): bool
+    {
+        if (\is_array($expected) && \is_array($observed)) {
+            ksort($expected, SORT_STRING);
+            ksort($observed, SORT_STRING);
+        }
+
+        return $expected === $observed;
     }
 }

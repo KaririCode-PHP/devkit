@@ -15,15 +15,13 @@ final class AttestedAssessmentTest extends TestCase
     public function testMissingArtifactIsInconclusive(): void
     {
         $digest = str_repeat('a', 64);
-        $result = new AttestedAssessment()->evaluate(
-            ['I1' => true],
-            '/nonexistent/kcode-gh',
-            $digest,
-            new ArtifactAttestation('/nonexistent/observation.json', $digest, '{}'),
-            ['repository' => 'owner/repo', 'revision' => str_repeat('a', 40), 'ref' => 'refs/heads/main', 'workflow' => '.github/workflows/assessment.yml'],
-            [],
-            [],
-        );
-        self::assertSame(['verdict' => 'inconclusive', 'rejected' => [], 'incomplete' => ['I1'], 'invalidEvidence' => 1], $result);
+        $entry = [
+            'attestation' => new ArtifactAttestation('/nonexistent/observation.json', $digest, '{}'),
+            'signer' => ['repository' => 'owner/repo', 'revision' => str_repeat('a', 40), 'ref' => 'refs/heads/main', 'workflow' => '.github/workflows/assessment.yml'],
+            'expected' => [],
+            'artifacts' => [],
+        ];
+        $result = new AttestedAssessment()->evaluate(['I1' => true, 'I2' => true], [$entry, $entry], '/nonexistent/kcode-gh', $digest);
+        self::assertSame(['verdict' => 'inconclusive', 'rejected' => [], 'incomplete' => ['I1', 'I2'], 'invalidEvidence' => 2], $result);
     }
 }

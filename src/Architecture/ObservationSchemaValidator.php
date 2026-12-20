@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Architecture;
 
-/** Validates the fixed observation 0.1 wire format, not producer authenticity. */
+/**
+ * Validates the fixed observation 0.1 wire format, not producer authenticity.
+ *
+ * @phpstan-type ObservationEnvelope array{schemaVersion: string, requirementId: string, subject: array<string, string>, verifier: array<string, string>, execution: array{runId: string, outcome: string, environmentSha256: string, seed?: string}, observation: string, artifacts: list<array{name: string, sha256: string}>}
+ * @psalm-type ObservationEnvelope array{schemaVersion: string, requirementId: string, subject: array<string, string>, verifier: array<string, string>, execution: array{runId: string, outcome: string, environmentSha256: string, seed?: string}, observation: string, artifacts: list<array{name: string, sha256: string}>}
+ */
 final readonly class ObservationSchemaValidator
 {
     private const array SHAPES = [
@@ -15,6 +20,10 @@ final readonly class ObservationSchemaValidator
         'artifact' => ['name', 'sha256'],
     ];
 
+    /**
+     * @psalm-assert-if-true ObservationEnvelope $value
+     * @phpstan-assert-if-true ObservationEnvelope $value
+     */
     public function accepts(mixed $value): bool
     {
         if (! $this->shape($value, 'root') || ! \is_array($value)) {
@@ -86,9 +95,7 @@ final readonly class ObservationSchemaValidator
             return false;
         }
 
-        $outcome = $execution['outcome'] ?? null;
-
-        return match ($outcome) {
+        return match ($execution['outcome'] ?? null) {
             'completed' => match ($state) {
                 'observed', 'disproven' => [] !== $artifacts,
                 'unknown' => true,
