@@ -172,6 +172,53 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "execution": {
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "timeout",
+                  "error"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "observation": {
+            "const": "unknown"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "execution": {
+            "properties": {
+              "outcome": {
+                "const": "completed"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "observation": {
+            "enum": [
+              "observed",
+              "disproven",
+              "unknown"
+            ]
+          }
+        }
+      }
     }
   ]
 }
