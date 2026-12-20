@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 // The launcher writes the validated period beside this private probe.
-if (!extension_loaded('excimer')) {
+if (! extension_loaded('excimer')) {
     exit(78);
 }
 
@@ -17,13 +17,13 @@ $dropped = 0;
 $stacks = [];
 $record = static function (ExcimerLog $log) use (&$records, &$dropped, &$stacks): void {
     foreach ($log as $sample) {
-        if (!$sample instanceof ExcimerLogEntry) {
+        if (! $sample instanceof ExcimerLogEntry) {
             continue;
         }
         ++$records;
         $frames = [];
         foreach ($sample->getTrace() as $frame) {
-            if (!is_array($frame)) {
+            if (! is_array($frame)) {
                 continue;
             }
             $function = $frame['function'] ?? '';
@@ -34,8 +34,9 @@ $record = static function (ExcimerLog $log) use (&$records, &$dropped, &$stacks)
             $frames[] = $class === '' ? $function : $class . '::' . $function;
         }
         $key = implode(';', $frames);
-        if (!isset($stacks[$key]) && count($stacks) >= 64) {
+        if (! isset($stacks[$key]) && count($stacks) >= 64) {
             ++$dropped;
+
             continue;
         }
         $stacks[$key] = ($stacks[$key] ?? 0) + 1;
