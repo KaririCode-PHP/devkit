@@ -58,7 +58,7 @@ final readonly class TrustedPolicyEnforcement
         /** @var mixed $verifier */
         $verifier = $expected['verifier'] ?? null;
 
-        return \is_string($id) && array_key_exists($id, $policy['required'])
+        return \is_string($id) && \array_key_exists($id, $policy['required'])
             && \is_array($subject) && $policy['catalogSha256'] === ($subject['catalogSha256'] ?? null)
             && \is_array($verifier) && \is_string($verifier['id'] ?? null)
             && \is_string($verifier['sha256'] ?? null)
