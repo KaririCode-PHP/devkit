@@ -2,7 +2,7 @@
 
 [Handbook](README.md) · [Building](BUILDING.md) · [Changelog](../CHANGELOG.md)
 
-The latest release is 1.10.0 (2026-12-20). It adds `kcode --no-docker perf:profile`, which collects native PHP stack samples with Excimer from an explicitly selected local workload ([ADR-031](adr/ADR-031-native-stack-sampling.md)). Its Gitleaks provider of `kcode security:scan` no longer reports the SHA-256 recipe digests of `kariricode.lock` under `generic-api-key`, and a credential anywhere else in that file still blocks ([ADR-032](adr/ADR-032-recipe-digests-are-not-generic-api-keys.md)). Like 1.9.1 and 1.9.2, it bundles KaririCode Specification 4.8.1, a patch that changes no rule, so that a project that declares 4.8.1 is checked against it. 1.9.2 (2026-12-18) fixed `kcode perf:cachegrind`, which in some runs counted the first lane measured with OPcache about 8% high: the `opcache` and `jit` modes run with `opcache.file_update_protection=0` ([#77](https://github.com/KaririCode-PHP/devkit/issues/77)). 1.9.0 bundled Specification 4.8.0: `kcode perf:audit` reports the five loops that §13.3 adds, `KC-PERF-004` to `KC-PERF-008`, each proved by a measurement that CI repeats, and `kcode complexity` accepts a baseline entry kept for a hot path (§13.5) only while `devkit.php` declares its lane. It also adds the opt-in pilot `kcode adoption:review`. 1.8.0 bundled Specification 4.6.0, from which `perf:cachegrind` takes its default modes, tolerance and warm-up and the rule proofs their rules, modes and exponents; it was the first release published from its signed tag, and the first whose assets include its CycloneDX SBOM, `kcode.cdx.json`. `kcode perf:audit` and `kcode perf:cachegrind` exist since 1.7.0, and `kcode spec:check` and `kcode docs:examples:run` since 1.6.0. The JSON output of the commands, the Agent Skill and the MCP server exist since 1.5.0; the unified assurance run, the security commands and the documentation commands exist since 1.4.0; shared quality checks, evidence analysis and the experimental measured mutation profiles since 1.3.0. The changelog lists what each release holds. A version tag never moves to another commit. v1.6.0 and v1.7.0 were created as lightweight tags; on 2026-12-11 each was replaced by a tag signed on the same commit, and their releases did not change.
+Release 1.11.0 (2026-12-21) adopts the official KaririCode exception interfaces for audited failures while preserving existing catch behavior. Release 1.10.0 (2026-12-20) adds `kcode --no-docker perf:profile`, which collects native PHP stack samples with Excimer from an explicitly selected local workload ([ADR-031](adr/ADR-031-native-stack-sampling.md)). Its Gitleaks provider of `kcode security:scan` no longer reports the SHA-256 recipe digests of `kariricode.lock` under `generic-api-key`, and a credential anywhere else in that file still blocks ([ADR-032](adr/ADR-032-recipe-digests-are-not-generic-api-keys.md)). Like 1.9.1 and 1.9.2, it bundles KaririCode Specification 4.8.1, a patch that changes no rule, so that a project that declares 4.8.1 is checked against it. 1.9.2 (2026-12-18) fixed `kcode perf:cachegrind`, which in some runs counted the first lane measured with OPcache about 8% high: the `opcache` and `jit` modes run with `opcache.file_update_protection=0` ([#77](https://github.com/KaririCode-PHP/devkit/issues/77)). 1.9.0 bundled Specification 4.8.0: `kcode perf:audit` reports the five loops that §13.3 adds, `KC-PERF-004` to `KC-PERF-008`, each proved by a measurement that CI repeats, and `kcode complexity` accepts a baseline entry kept for a hot path (§13.5) only while `devkit.php` declares its lane. It also adds the opt-in pilot `kcode adoption:review`. 1.8.0 bundled Specification 4.6.0, from which `perf:cachegrind` takes its default modes, tolerance and warm-up and the rule proofs their rules, modes and exponents; it was the first release published from its signed tag, and the first whose assets include its CycloneDX SBOM, `kcode.cdx.json`. `kcode perf:audit` and `kcode perf:cachegrind` exist since 1.7.0, and `kcode spec:check` and `kcode docs:examples:run` since 1.6.0. The JSON output of the commands, the Agent Skill and the MCP server exist since 1.5.0; the unified assurance run, the security commands and the documentation commands exist since 1.4.0; shared quality checks, evidence analysis and the experimental measured mutation profiles since 1.3.0. The changelog lists what each release holds. A version tag never moves to another commit. v1.6.0 and v1.7.0 were created as lightweight tags; on 2026-12-11 each was replaced by a tag signed on the same commit, and their releases did not change.
 
 ## Consumer verification
 
@@ -10,7 +10,7 @@ Choose an explicit tag at [GitHub Releases](https://github.com/KaririCode-PHP/de
 
 Releases from 1.3.0 on carry the PHAR and its checksum file `kcode.phar.sha256`. The workflow that published the earlier releases attached the PHAR only; the SHA-256 of the v1.2.2 `kcode.phar` is `11b889f49c9d11445dabac3ac8c725819cd5e33d30eee609db49691746423487`. Do not reuse a digest for another build.
 
-Releases up to v1.3.1 carry no attestation. From 1.4.0 on, the release workflow also attests the PHAR and publishes the bundle `kcode.phar.sigstore.json`, the GitHub artifact attestation (SLSA build provenance) of the PHAR. Verify it with a GitHub CLI that has the `attestation` command; the trust roots are the ones Sigstore and GitHub publish:
+Releases up to v1.3.1 carry no attestation. Releases from 1.4.0 through 1.11.0 attest the PHAR in the release workflow and publish the bundle `kcode.phar.sigstore.json`, the GitHub artifact attestation (SLSA build provenance) of the PHAR. Verify it with a GitHub CLI that has the `attestation` command; the trust roots are the ones Sigstore and GitHub publish:
 
 ```bash
 sha256sum -c kcode.phar.sha256
@@ -18,6 +18,8 @@ gh attestation verify kcode.phar --repo KaririCode-PHP/devkit \
   --signer-workflow KaririCode-PHP/devkit/.github/workflows/release.yml \
   --source-digest <commit of the release tag> --deny-self-hosted-runners
 ```
+
+For releases using CI promotion (unreleased), use `--signer-workflow KaririCode-PHP/devkit/.github/workflows/ci.yml --source-ref refs/heads/main` instead of the release workflow.
 
 Add `--bundle kcode.phar.sigstore.json` to verify the downloaded bundle without a GitHub account. The attestation says which workflow run built these bytes from which commit; no SLSA level is claimed. See [supply chain](security/SUPPLY-CHAIN.md#release-artifacts).
 
@@ -38,7 +40,7 @@ flowchart TD
     D -->|No| A
     D -->|Yes| E["Merge to main"]
     E --> T["Sign and push the tag vX.Y.Z"]
-    T --> F["Release workflow builds the assets"]
+    T --> F["Release workflow promotes the admitted CI PHAR"]
     F --> G["Verify version, digest and consumer smoke"]
     G --> H["Pin release in consumers"]
 ```
@@ -52,13 +54,21 @@ The [release workflow](../.github/workflows/release.yml) accepts a `v*` tag push
 
 Without the tag it publishes nothing and names the tag to push. A lightweight tag, a tag on another commit or a signature that GitHub does not verify fails the run.
 
-It builds and smoke-tests a candidate in a job with a read-only token, and writes the SBOM of the candidate from its locks. It attests that PHAR in a job that runs no project code, and then publishes the PHAR, its checksum, the attestation bundle and the SBOM from a separate write-permission job. Before it publishes, that job:
+The promotion path (unreleased) builds and smoke-tests the candidate in CI.
+Release downloads the PHAR, its checksum and SBOM, and the admission report and
+attestation bundle from the exact successful main CI run. It checks that the
+admission job succeeded on that attempt and that its report binds those bytes to
+that run, revision and workflow. It independently verifies the PHAR's CI
+attestation. A missing, expired or mismatched candidate stops publication; there
+is no rebuild fallback. If the artifacts expire, rerun the full CI workflow for
+the same current main revision. A partial rerun does not make artifacts from
+another attempt eligible.
 
-- compares the PHAR, the release notes and the SBOM with the digests the candidate job produced;
-- verifies the attestation with `gh attestation verify`;
-- rechecks both workflows, the head of main and the signed tag.
+The separate publish job executes no project code. It rechecks the file digests,
+CI provenance, current main checks and signed tag before publishing, and compares
+the downloaded release PHAR with the admitted digest afterward.
 
-The attestation steps run only when a release is published. The workflow never creates a tag, and a version that already has a release is not republished. Once the version change is on main, a maintainer signs the tag on that commit and pushes it (replace placeholders):
+The workflow never creates a tag, and a version that already has a release is not republished. Once the version change is on main, a maintainer signs the tag on that commit and pushes it (replace placeholders):
 
 ```bash
 git tag -s vX.Y.Z -m "KaririCode Devkit vX.Y.Z" REVIEWED_COMMIT

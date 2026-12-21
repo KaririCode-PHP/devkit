@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- Publish the PHAR admitted by main CI, not a second build of the same commit.
+  Check the admission run, provenance and asset digests before publication
+  ([ADR-034](docs/adr/ADR-034-promote-the-admitted-phar.md)).
+
 ---
 
 ## [1.11.0] — 2026-12-21
