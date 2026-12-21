@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-use InvalidArgumentException;
+use KaririCode\Devkit\Exception\InvalidSecurityAdapterArgumentsException;
+use KaririCode\Devkit\Exception\InvalidSecurityAdapterRegistrationException;
+use KaririCode\Devkit\Exception\InvalidSecurityExecutionPlanException;
 use Throwable;
 
 /** Trusted host integration only; no discovery, implicit install or untrusted execution. */
@@ -18,7 +20,7 @@ final readonly class SecurityOrchestrator
         $directory = $plan->directory;
         if ('Linux' !== PHP_OS_FAMILY || ! str_starts_with($directory, '/') || realpath($directory) !== $directory || ! is_dir($directory)
             || ! array_is_list($plan->adapters) || \count($plan->adapters) > 64) {
-            throw new InvalidArgumentException('Invalid security execution plan.');
+            throw InvalidSecurityExecutionPlanException::incompatibleHostOrInputs();
         }
         $registered = $this->register($configuration, $plan->adapters);
         $context = new EvidenceContext($configuration, $policy, $source, bin2hex(random_bytes(16)));
@@ -50,11 +52,11 @@ final readonly class SecurityOrchestrator
         $registered = [];
         foreach ($adapters as $adapter) {
             if (! $adapter instanceof SecurityProviderAdapter) {
-                throw new InvalidArgumentException('Invalid security adapter.');
+                throw InvalidSecurityAdapterRegistrationException::wrongType();
             }
             $id = $adapter->id();
             if (! isset($configuration->providers[$id]) || isset($registered[$id])) {
-                throw new InvalidArgumentException('Unknown or duplicate security adapter.');
+                throw InvalidSecurityAdapterRegistrationException::unknownOrDuplicateIdentifier();
             }
             $registered[$id] = $adapter;
         }
@@ -71,10 +73,10 @@ final readonly class SecurityOrchestrator
         try {
             $arguments = $adapter->arguments();
             if (! array_is_list($arguments)) {
-                throw new InvalidArgumentException('Invalid adapter arguments.');
+                throw InvalidSecurityAdapterArgumentsException::notAList();
             }
             if (! array_all($arguments, $this->admissibleArgument(...))) {
-                throw new InvalidArgumentException('Invalid adapter argument.');
+                throw InvalidSecurityAdapterArgumentsException::inadmissibleArgument();
             }
             $result = $this->executor->execute($pin, $arguments, $plan->directory, $plan->environment);
             if ($result instanceof ExecutableAdmission) {

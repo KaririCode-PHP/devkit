@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
-use InvalidArgumentException;
+use KaririCode\Devkit\Exception\InvalidAssurancePlanException;
 
 /**
  * The effective plan of `kcode assure`: the controls a profile selects and what the project changes in it.
@@ -59,14 +59,14 @@ final readonly class AssurancePlan
     /**
      * @param array<array-key, mixed> $settings The `assurance` entry of devkit.php
      * @param string|null $profile The profile the caller asks for; the project default applies without one
-     * @throws InvalidArgumentException With fixed text that names the entry that is not accepted
+     * @throws InvalidAssurancePlanException With fixed text that names the entry that is not accepted
      */
     public static function resolve(array $settings, ?string $profile = null): self
     {
         [$default, $changes] = self::configuration($settings);
         $profile ??= $default;
         if (! isset(self::PROFILES[$profile])) {
-            throw new InvalidArgumentException('Unknown profile: the profiles are fast and standard.');
+            throw InvalidAssurancePlanException::unknownProfile();
         }
 
         [$controls, $disabled] = self::selection($profile, $changes[$profile] ?? []);
@@ -88,7 +88,7 @@ final readonly class AssurancePlan
         $default = $settings['profile'] ?? self::DEFAULT_PROFILE;
         $profiles = $settings['profiles'] ?? [];
         if (! \is_string($default) || ! isset(self::PROFILES[$default]) || ! \is_array($profiles)) {
-            throw new InvalidArgumentException('assurance: "profile" is fast or standard, and "profiles" is an array.');
+            throw InvalidAssurancePlanException::invalidProfileSettings();
         }
         self::known($profiles, array_keys(self::PROFILES), 'assurance.profiles');
         $changes = [];
@@ -153,7 +153,7 @@ final readonly class AssurancePlan
     /** @return array{runners: list<string>, findings: list<int>, host: bool} */
     public static function execution(string $id): array
     {
-        [, , $runners, $findings, $host] = self::CONTROLS[$id] ?? throw new InvalidArgumentException('Unknown control.');
+        [, , $runners, $findings, $host] = self::CONTROLS[$id] ?? throw InvalidAssurancePlanException::unknownControl();
 
         return ['runners' => $runners, 'findings' => $findings, 'host' => $host];
     }
@@ -175,7 +175,7 @@ final readonly class AssurancePlan
     private static function changes(mixed $entries, string $path): array
     {
         if (! \is_array($entries)) {
-            throw new InvalidArgumentException($path . ': expected an array of controls.');
+            throw InvalidAssurancePlanException::invalidControlMap($path);
         }
         self::known($entries, array_keys(self::CONTROLS), $path);
         $changes = [];
@@ -193,12 +193,12 @@ final readonly class AssurancePlan
             return $entry ? [] : false;
         }
         if (! \is_array($entry)) {
-            throw new InvalidArgumentException($where . ': expected true, false or an array.');
+            throw InvalidAssurancePlanException::invalidControlSwitch($where);
         }
         self::known($entry, ['required', 'arguments'], $where);
         $change = [];
         if (\array_key_exists('required', $entry)) {
-            $change['required'] = \is_bool($entry['required']) ? $entry['required'] : throw new InvalidArgumentException($where . '.required: expected true or false.');
+            $change['required'] = \is_bool($entry['required']) ? $entry['required'] : throw InvalidAssurancePlanException::invalidRequiredFlag($where . '.required');
         }
         if (\array_key_exists('arguments', $entry)) {
             $change['arguments'] = self::arguments($entry['arguments'], $where . '.arguments');
@@ -211,12 +211,12 @@ final readonly class AssurancePlan
     private static function arguments(mixed $arguments, string $path): array
     {
         if (! \is_array($arguments) || ! array_is_list($arguments) || \count($arguments) > 32) {
-            throw new InvalidArgumentException($path . ': expected a list of at most 32 strings.');
+            throw InvalidAssurancePlanException::invalidArgumentList($path);
         }
         $accepted = [];
         foreach ($arguments as $argument) {
             if (! \is_string($argument) || 1 !== preg_match(self::ARGUMENT, $argument)) {
-                throw new InvalidArgumentException($path . ': each argument is a UTF-8 string of 1 to 1024 characters without control characters.');
+                throw InvalidAssurancePlanException::invalidArgument($path);
             }
             $accepted[] = $argument;
         }
@@ -233,7 +233,7 @@ final readonly class AssurancePlan
         foreach (array_keys($entries) as $key) {
             if (! \in_array($key, $names, true)) {
                 // The key is project text: it is named by its position, never repeated.
-                throw new InvalidArgumentException(\sprintf('%s: unknown entry; the accepted entries are %s.', $path, implode(', ', $names)));
+                throw InvalidAssurancePlanException::unknownEntry($path);
             }
         }
     }

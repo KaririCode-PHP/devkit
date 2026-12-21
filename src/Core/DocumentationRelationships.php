@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Exception\InvalidDocumentationDeclarationException;
 use PhpToken;
-use RuntimeException;
 
 /**
  * Declared type relationships without autoloading or alias resolution.
@@ -51,7 +51,7 @@ final readonly class DocumentationRelationships
             }
         }
 
-        throw new RuntimeException('Missing type relationship body.');
+        throw InvalidDocumentationDeclarationException::missingRelationshipBody();
     }
 
     /** @return list<TraitUse> */
@@ -73,7 +73,7 @@ final readonly class DocumentationRelationships
             $depth += $this->depthChange($token);
         }
 
-        throw new RuntimeException('Unclosed type relationship body.');
+        throw InvalidDocumentationDeclarationException::unclosedRelationshipBody();
     }
 
     /** @return array{TraitUse, int} */
@@ -92,7 +92,7 @@ final readonly class DocumentationRelationships
             }
         }
 
-        throw new RuntimeException('Unclosed trait use declaration.');
+        throw InvalidDocumentationDeclarationException::unclosedTraitUse();
     }
 
     private function adaptationEnd(int $start): int
@@ -105,7 +105,7 @@ final readonly class DocumentationRelationships
             }
         }
 
-        throw new RuntimeException('Unclosed trait adaptation block.');
+        throw InvalidDocumentationDeclarationException::unclosedTraitAdaptation();
     }
 
     private function depthChange(PhpToken $token): int

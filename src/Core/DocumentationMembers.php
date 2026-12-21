@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Exception\InvalidDocumentationLexicalStructureException;
 use PhpToken;
-use RuntimeException;
 
 /**
  * Lexical inventory of directly declared non-method members.
@@ -52,7 +52,7 @@ final readonly class DocumentationMembers
             }
         }
 
-        throw new RuntimeException('Missing type declaration body.');
+        throw InvalidDocumentationLexicalStructureException::missingTypeBody();
     }
 
     private function blockEnd(int $start): int
@@ -65,7 +65,7 @@ final readonly class DocumentationMembers
             }
         }
 
-        throw new RuntimeException('Unclosed member body.');
+        throw InvalidDocumentationLexicalStructureException::unclosedMemberBody();
     }
 
     private function depthChange(PhpToken $token): int
@@ -186,7 +186,7 @@ final readonly class DocumentationMembers
             }
         }
 
-        throw new RuntimeException('Missing member name.');
+        throw InvalidDocumentationLexicalStructureException::missingMemberName();
     }
 
     /** @param array{top: list<int>, end: int} $segment */

@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   candidate:
-    name: Verify main revision and build release candidate
+    name: Select and verify the admitted main CI artifact
     if: github.event_name == 'push' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -29,9 +29,11 @@ jobs:
       version: ${{ steps.check.outputs.version }}
       revision: ${{ steps.check.outputs.revision }}
       tag_object: ${{ steps.check.outputs.tag_object }}
-      phar_sha256: ${{ steps.build.outputs.phar_sha256 }}
-      notes_sha256: ${{ steps.build.outputs.notes_sha256 }}
-      sbom_sha256: ${{ steps.build.outputs.sbom_sha256 }}
+      phar_sha256: ${{ steps.promote.outputs.phar_sha256 }}
+      notes_sha256: ${{ steps.promote.outputs.notes_sha256 }}
+      sbom_sha256: ${{ steps.promote.outputs.sbom_sha256 }}
+      bundle_sha256: ${{ steps.promote.outputs.bundle_sha256 }}
+      ci_run: ${{ steps.check.outputs.ci_run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -98,6 +100,16 @@ jobs:
               exit 0
             fi
           done
+          ci="$(gh api --method GET "repos/$GH_REPO/actions/workflows/ci.yml/runs" \
+            -f branch=main -f event=push -f head_sha="$revision" -f per_page=10 \
+            --jq '.workflow_runs[0] | [.id, .run_attempt, .head_sha, .head_branch, .event, .conclusion, .head_repository.full_name, .path] | @tsv')"
+          IFS=$'\t' read -r ci_run ci_attempt ci_sha ci_branch ci_event ci_result ci_repo ci_path <<< "$ci"
+          [[ "$ci_run" =~ ^[1-9][0-9]*$ && "$ci_attempt" =~ ^[1-9][0-9]*$ ]]
+          test "$ci_sha/$ci_branch/$ci_event/$ci_result" = "$revision/main/push/success"
+          test "$ci_repo" = "$GH_REPO" && test "$ci_path" = '.github/workflows/ci.yml'
+          gh api --paginate "repos/$GH_REPO/actions/runs/$ci_run/attempts/$ci_attempt/jobs?per_page=100" \
+            | jq -es '[.[].jobs[] | select(.name == "Release Candidate Admission") | .conclusion] == ["success"]'
+          printf 'ci_run=%s\nci_attempt=%s\n' "$ci_run" "$ci_attempt" >> "$GITHUB_OUTPUT"
           mkdir -p build
           awk -v version="$version" '
             index($0, "## [" version "]") == 1 { printing = 1; next }
@@ -107,47 +119,30 @@ jobs:
           grep -q '[^[:space:]]' build/release-notes.md
           printf 'version=%s\nrevision=%s\ntag_object=%s\npublish=true\n' "$version" "$revision" "$object" >> "$GITHUB_OUTPUT"
 
-      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
-        if: steps.check.outputs.publish == 'true'
-        with:
-          php-version: '8.4'
-          extensions: phar, zlib
-          ini-values: phar.readonly=0
-          tools: composer:v2
-
-      - name: Build, verify and smoke-test exact PHAR
-        id: build
+      - name: Promote the admitted PHAR without rebuilding or executing it
+        id: promote
         if: steps.check.outputs.publish == 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REVISION: ${{ steps.check.outputs.revision }}
           VERSION: ${{ steps.check.outputs.version }}
+          CI_RUN: ${{ steps.check.outputs.ci_run }}
+          CI_ATTEMPT: ${{ steps.check.outputs.ci_attempt }}
         run: |
           set -euo pipefail
-          php -d phar.readonly=0 bin/build-phar.php
-          actual="$(php build/kcode.phar --version | sed -E 's/\x1b\[[0-9;]*m//g')"
-          test "$actual" = "KaririCode Devkit $VERSION"
-          php build/kcode.phar --help
-          php build/kcode.phar --untrusted security:doctor
-          set +e
-          php build/kcode.phar --untrusted --version
-          refusal=$?
-          set -e
-          test "$refusal" -eq 2
-          php build/kcode.phar --no-docker secret:scan --self-test
-          php build/kcode.phar --no-docker evidence self-test
-          php build/kcode.phar --no-docker init
-          php build/kcode.phar migrate --dry-run
-          (cd build && sha256sum kcode.phar > kcode.phar.sha256)
-          # The SBOM of the release (§32.2), from the locks of this revision: the project lock that Composer
-          # resolves here, without its scripts and plugins, and the toolchain lock that kcode init installed.
-          composer install --no-interaction --prefer-dist --no-progress --no-scripts --no-plugins
-          COMPOSER_ROOT_VERSION="$VERSION" php build/kcode.phar --no-docker sbom build/kcode.cdx.json
-          jq -e --arg version "$VERSION" \
-            '.bomFormat == "CycloneDX" and .specVersion == "1.5" and .metadata.component.version == $version and (.components | length) > 0' \
-            build/kcode.cdx.json > /dev/null
-          printf 'phar_sha256=%s\nnotes_sha256=%s\nsbom_sha256=%s\n' \
-            "$(sha256sum build/kcode.phar | cut -d' ' -f1)" \
-            "$(sha256sum build/release-notes.md | cut -d' ' -f1)" \
-            "$(sha256sum build/kcode.cdx.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          gh run download "$CI_RUN" --repo "$GH_REPO" --name release-candidate --dir candidate
+          gh run download "$CI_RUN" --repo "$GH_REPO" --name release-candidate-admission --dir admission
+          cp candidate/{kcode.phar,kcode.phar.sha256,kcode.cdx.json} build/
+          cp admission/attestation/kcode.phar.sigstore.json build/
+          bash tests/verify-release-promotion.sh build admission/admission/candidate.json "$GH_REPO" "$REVISION" "$VERSION" "$CI_RUN" "$CI_ATTEMPT"
+          gh attestation verify build/kcode.phar --repo "$GH_REPO" --bundle build/kcode.phar.sigstore.json \
+            --signer-workflow "$GH_REPO/.github/workflows/ci.yml" --source-ref refs/heads/main \
+            --source-digest "$REVISION" --deny-self-hosted-runners
+          digest() { sha256sum "$1" | cut -d' ' -f1; }
+          printf 'phar_sha256=%s\nnotes_sha256=%s\nsbom_sha256=%s\nbundle_sha256=%s\n' \
+            "$(digest build/kcode.phar)" "$(digest build/release-notes.md)" \
+            "$(digest build/kcode.cdx.json)" "$(digest build/kcode.phar.sigstore.json)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: steps.check.outputs.publish == 'true'
@@ -156,59 +151,15 @@ jobs:
           path: |
             build/kcode.phar
             build/kcode.phar.sha256
+            build/kcode.phar.sigstore.json
             build/kcode.cdx.json
             build/release-notes.md
           if-no-files-found: error
           retention-days: 7
 
-  # Holds the token that may sign and runs no project code: it attests the bytes the candidate job built.
-  attest:
-    name: Attest build provenance of the release candidate
-    needs: candidate
-    if: needs.candidate.outputs.publish == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      id-token: write
-      attestations: write
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: verified-release
-          path: release
-
-      - name: Recheck the candidate digest
-        env:
-          PHAR_SHA256: ${{ needs.candidate.outputs.phar_sha256 }}
-        run: |
-          set -euo pipefail
-          [[ "$PHAR_SHA256" =~ ^[0-9a-f]{64}$ ]]
-          test -f release/kcode.phar && test ! -L release/kcode.phar
-          test "$(sha256sum release/kcode.phar | cut -d' ' -f1)" = "$PHAR_SHA256"
-
-      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        id: attest
-        with:
-          subject-path: release/kcode.phar
-
-      - name: Keep the attestation bundle
-        env:
-          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
-        run: |
-          set -euo pipefail
-          mkdir attestation
-          cp "$BUNDLE" attestation/kcode.phar.sigstore.json
-
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: release-attestation
-          path: attestation/kcode.phar.sigstore.json
-          if-no-files-found: error
-          retention-days: 7
-
   publish:
     name: Publish the signed tag and verified assets
-    needs: [candidate, attest]
+    needs: candidate
     if: needs.candidate.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -221,11 +172,6 @@ jobs:
           name: verified-release
           path: release
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: release-attestation
-          path: release
-
       - name: Recheck revision and publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -236,6 +182,8 @@ jobs:
           PHAR_SHA256: ${{ needs.candidate.outputs.phar_sha256 }}
           NOTES_SHA256: ${{ needs.candidate.outputs.notes_sha256 }}
           SBOM_SHA256: ${{ needs.candidate.outputs.sbom_sha256 }}
+          BUNDLE_SHA256: ${{ needs.candidate.outputs.bundle_sha256 }}
+          CI_RUN: ${{ needs.candidate.outputs.ci_run }}
         run: |
           set -euo pipefail
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
@@ -246,6 +194,8 @@ jobs:
           [[ "$PHAR_SHA256" =~ ^[0-9a-f]{64}$ ]]
           [[ "$NOTES_SHA256" =~ ^[0-9a-f]{64}$ ]]
           [[ "$SBOM_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$BUNDLE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$CI_RUN" =~ ^[1-9][0-9]*$ ]]
           for file in kcode.phar kcode.phar.sha256 kcode.phar.sigstore.json kcode.cdx.json release-notes.md; do
             test -f "release/$file" && test ! -L "release/$file" || exit 1
           done
@@ -253,10 +203,10 @@ jobs:
           test "$(sha256sum release/kcode.phar | cut -d' ' -f1)" = "$PHAR_SHA256"
           test "$(sha256sum release/release-notes.md | cut -d' ' -f1)" = "$NOTES_SHA256"
           test "$(sha256sum release/kcode.cdx.json | cut -d' ' -f1)" = "$SBOM_SHA256"
-          # Upstream verification, with no project code: these bytes are attested as a build of this
-          # revision by this workflow, on a GitHub-hosted runner.
+          test "$(sha256sum release/kcode.phar.sigstore.json | cut -d' ' -f1)" = "$BUNDLE_SHA256"
+          # No project code runs with the write token. Verify the original main CI provenance.
           gh attestation verify release/kcode.phar --repo "$GH_REPO" --bundle release/kcode.phar.sigstore.json \
-            --source-digest "$REVISION" --signer-workflow "$GH_REPO/.github/workflows/release.yml" --deny-self-hosted-runners
+            --source-digest "$REVISION" --source-ref refs/heads/main --signer-workflow "$GH_REPO/.github/workflows/ci.yml" --deny-self-hosted-runners
           for workflow in ci.yml code-quality.yml; do
             result="$(gh api --method GET "repos/$GH_REPO/actions/workflows/$workflow/runs" \
               -f branch=main -f event=push -f head_sha="$REVISION" -f per_page=10 \
@@ -278,10 +228,11 @@ jobs:
           ## Installation
 
           The tag $tag is signed, and GitHub verifies its signature.
+          This PHAR is the exact artifact admitted by main CI run $CI_RUN.
           Download kcode.phar and kcode.phar.sha256 from this release.
           Run sha256sum -c kcode.phar.sha256 before installing.
           Verify the build provenance with the GitHub CLI:
-          gh attestation verify kcode.phar --repo $GH_REPO --signer-workflow $GH_REPO/.github/workflows/release.yml --source-digest $REVISION
+          gh attestation verify kcode.phar --repo $GH_REPO --signer-workflow $GH_REPO/.github/workflows/ci.yml --source-ref refs/heads/main --source-digest $REVISION
           The PHAR provisions tools into .kcode/; commit devkit.lock for reproducibility.
           Shared evidence commands require host Python 3.10+; distributed mutation is experimental.
           kcode.cdx.json is the CycloneDX 1.5 SBOM of this release, from its Composer locks.
@@ -291,3 +242,6 @@ jobs:
           gh release create "$tag" release/kcode.phar release/kcode.phar.sha256 release/kcode.phar.sigstore.json release/kcode.cdx.json \
             --repo "$GH_REPO" --verify-tag --title "KaririCode Devkit $tag" \
             --notes-file release/release-notes.md
+          verified="$(mktemp -d)"
+          gh release download "$tag" --repo "$GH_REPO" --pattern kcode.phar --dir "$verified"
+          test "$(sha256sum "$verified/kcode.phar" | cut -d' ' -f1)" = "$PHAR_SHA256"

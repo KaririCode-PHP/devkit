@@ -10,18 +10,36 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- `kcode config:providers [source-dir]` builds each `ConfigProvider` of the project and checks its
+  namespace, defaults and schema against each other. It exits 1 on a disagreement and 2 when a provider
+  could not be asked, and says that the component was not booted.
 - Experimental architecture policy preflight for bounded local files and a separate
   attested assessment report. See [the preflight contract](docs/spec/EXPERIMENT-ARCHITECTURE-PREFLIGHT.md).
-
-### Fixed
-
 - Experimental architecture policy 0.2 requires a pinned verifier binding for
   each required ID. A registered but unassigned verifier cannot satisfy that
   requirement. Legacy unscoped policies fail preflight.
 
-- Composer discovery skips executable directories, including a directory named by
-  the explicit environment override. It continues with the next candidate.
-- Native profile reads enforce the size limit while reading the file.
+### Fixed
+
+- Composer discovery skips a directory that is executable, including one that `COMPOSER_BINARY`
+  names, and goes on with the next candidate.
+- `kcode perf:profile` enforces the size limit of the native profile while it reads the file.
+- Publish the PHAR admitted by main CI, not a second build of the same commit.
+  Check the admission run, provenance and asset digests before publication
+  ([ADR-034](docs/adr/ADR-034-promote-the-admitted-phar.md)).
+
+---
+
+## [1.11.0] — 2026-12-21
+
+### Changed
+
+- Migrate audited DevKit failures to named exceptions in the official
+  `kariricode/contract` families. Preserve existing SPL catch behavior and
+  fail-closed audit decisions. Existing configuration and performance
+  exception constructors and catch sites remain supported. The standalone PHAR embeds the required
+  interfaces, not Composer or its toolchain.
+  See [ADR-033](docs/adr/ADR-033-official-exception-contract.md).
 
 ---
 

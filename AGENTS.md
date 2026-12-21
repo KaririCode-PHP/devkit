@@ -5,7 +5,7 @@ Instructions for coding agents that change KaririCode Devkit itself. People star
 
 ## Project
 
-`kcode` is a PHP 8.4 command-line tool with no runtime dependency, distributed as a PHAR and as a
+`kcode` is a PHP 8.4 command-line tool with one official runtime package, distributed as a PHAR and as a
 Composer package. The launcher is `bin/kcode`, the source is in `src/` (its layers are described in
 [Architecture](docs/ARCHITECTURE.md)), the scripts it bundles are in `resources/`, and the tests are in
 `tests/`.
@@ -72,8 +72,8 @@ change that makes it.
 
 ## Rules
 
-- Add no runtime dependency: the `require` of `composer.json` holds PHP only
-  ([ADR-002](docs/adr/ADR-002-zero-dependencies.md)).
+- Add no other runtime package: only the official interfaces in `kariricode/contract` are allowed
+  ([ADR-033](docs/adr/ADR-033-official-exception-contract.md)).
 - Keep PHPStan `level: max` and Psalm `errorLevel="1"` clean without a baseline or a suppression, and do
   not lower a gate to make a change pass ([ADR-026](docs/adr/ADR-026-devkit-meets-the-specification-gate.md)).
   Type a decoded value where it is read, with `Decoded` or a typed reader of `DevkitConfig`, instead of a

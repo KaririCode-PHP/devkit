@@ -78,7 +78,7 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
     {
         $tool = $this->fakes . '/valgrind';
         $header = "#!/bin/sh\n[ \"\$1\" = \"--version\" ] && exit 0\n";
-        foreach (['echo broken >&2; exit 17' => 'exit 17', 'echo no-count >&2' => 'no-count'] as $body => $reason) {
+        foreach (['echo broken >&2; exit 17' => 'exit 17', 'echo no-count >&2' => 'failed (exit 0)'] as $body => $reason) {
             file_put_contents($tool, $header . $body);
             $result = $this->gate(['--update-baseline']);
             self::assertSame(2, $result['exitCode']);
@@ -251,6 +251,23 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
 
         $this->assertSame(2, $result['exitCode']);
         $this->assertStringContainsString('The measured process left no runtime record.', $result['stderr']);
+    }
+
+    #[Test]
+    public function aFailedRunDoesNotPublishArbitraryToolOutput(): void
+    {
+        file_put_contents($this->fakes . '/valgrind', <<<'SH'
+            #!/bin/sh
+            [ "$1" = "--version" ] && exit 0
+            echo 'private-workload-output' >&2
+            exit 13
+            SH);
+
+        $result = $this->gate([]);
+
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertStringContainsString('failed (exit 13).', $result['stderr']);
+        $this->assertStringNotContainsString('private-workload-output', $result['stderr']);
     }
 
     private function configure(string $benchmarks): void

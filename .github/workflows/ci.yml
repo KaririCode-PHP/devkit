@@ -38,17 +38,21 @@ jobs:
         env:
           fail-fast: 'true'
 
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins
+
+      - name: Test release promotion without publishing
+        run: bash tests/release-promotion-test.sh
+
       - name: Security integration preflight
         run: |
           php tests/security-regression.php
           php tests/security-orchestrator.php
           php tests/security-composer.php
 
-      - name: Install dependencies
-        run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins
-
       - name: Composer provider real-tool test
-        run: php tests/security-composer-real.php "$(realpath "$(command -v composer)")"
+        run: |
+          php tests/security-composer-real.php "$(realpath "$(command -v composer)")"
 
       - name: Initialize devkit
         run: php bin/kcode init
@@ -178,8 +182,15 @@ jobs:
             echo 'The PHAR holds version control metadata.'
             exit 1
           fi
-          php build/kcode.phar --version
+          version="$(sed -nE "s/^[[:space:]]*private const string VERSION = '([0-9]+\.[0-9]+\.[0-9]+)';$/\1/p" src/Core/Devkit.php)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          actual="$(php build/kcode.phar --version | sed -E 's/\x1b\[[0-9;]*m//g')"
+          test "$actual" = "KaririCode Devkit $version"
           php build/kcode.phar --help
+          isolated="$(mktemp -d)"
+          cp build/kcode.phar tests/phar-exception-contract.php "$isolated/"
+          php "$isolated/phar-exception-contract.php"
+          rm -r "$isolated"
           php build/kcode.phar --help --json | php -r 'json_decode(stream_get_contents(STDIN), flags: JSON_THROW_ON_ERROR);'
           php build/kcode.phar agent:skill | grep -qx 'name: kcode'
           printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{}}' | php build/kcode.phar mcp | grep -q '"supportedVersions":\["2026-07-28"\]'
@@ -202,6 +213,7 @@ jobs:
           python3 --version
           php build/kcode.phar evidence self-test
           php build/kcode.phar init
+          php build/kcode.phar migrate --dry-run
           echo "✓ PHAR smoke test passed"
 
       # The unified run on this repository, through the PHAR: the plan of both profiles, the fast profile with
@@ -356,7 +368,10 @@ jobs:
           mkdir "$candidate"
           cp build/kcode.phar "$candidate/kcode.phar"
           (cd "$candidate" && sha256sum kcode.phar > kcode.phar.sha256)
-          php build/kcode.phar --no-docker sbom "$candidate/kcode.cdx.json"
+          version="$(sed -nE "s/^[[:space:]]*private const string VERSION = '([0-9]+\.[0-9]+\.[0-9]+)';$/\1/p" src/Core/Devkit.php)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          COMPOSER_ROOT_VERSION="$version" php build/kcode.phar --no-docker sbom "$candidate/kcode.cdx.json"
+          jq -e --arg version "$version" '.metadata.component.version == $version' "$candidate/kcode.cdx.json" >/dev/null
           digest() { sha256sum "$1" | cut -d' ' -f1; }
           # The gate of §24 on this revision: the six providers required, and a finding of low severity or
           # higher blocks. The configuration and the policy stay beside the evidence for the admission.

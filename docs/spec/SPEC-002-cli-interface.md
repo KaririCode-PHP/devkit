@@ -60,6 +60,7 @@ Version 1.3.0 adds the shared commands:
 | `complexity` | yes |
 | `secret:scan` | container only |
 | `sbom` | container only |
+| `config:providers` (unreleased) | container only |
 | `coverage:evidence` | yes |
 | `evidence` | no; host Python only |
 
@@ -189,7 +190,7 @@ kcode cs:fix --check --using-cache=no
 
 ### 4.4 Toolchain preparation (since 1.2.0)
 
-Before a command whose `requiresToolchain()` is `true`, `Application` calls `Devkit::prepareToolchain()`; for `requiresContainer()` only (`security`, `secret:scan`, `sbom`, `docs:examples:run`, `perf:cachegrind`), it calls `Devkit::prepareContainer()`. A non-zero result aborts the command with that exit code.
+Before a command whose `requiresToolchain()` is `true`, `Application` calls `Devkit::prepareToolchain()`; for `requiresContainer()` only (`security`, `secret:scan`, `sbom`, `config:providers`, `docs:examples:run`, `perf:cachegrind`), it calls `Devkit::prepareContainer()`. A non-zero result aborts the command with that exit code.
 
 `prepareToolchain()` provisions KaririCode components and projects that already have `.kcode/` ([ADR-008](../adr/ADR-008-on-demand-provisioning.md)): regenerate stale configs, start the container in Docker mode, install a missing or stale toolchain, run `composer install` when `vendor/autoload.php` is missing. Regenerating the configs and each installation print one `⚙` line. `KCODE_NO_PROVISION` set to `1`, `true`, `yes` or `on` disables provisioning. When a project is not provisioned and has no `.kcode/`, a hint to run `kcode init` is printed, except in container mode.
 

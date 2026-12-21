@@ -69,7 +69,7 @@ maps change. They remain enabled and count against the raw score.
 |---|---|---|
 | AssessmentPipeline, ObservationIntegrity, TrustedPolicyEnforcement | Store false instead of true as the membership marker | The maps are private to each operation. Membership uses isset or key differences, both of which retain false values. |
 | AssessmentPipeline | JSON depth 32 changed to 31 or 33 | Observation 0.1 admits only shallow records and a list of flat artifacts. Deeper documents fail the shape checks even if decoded. |
-| TrustedPolicyLoader | JSON depth 16 changed to 15 or 17 | Policy 0.1 requires scalar fields and two flat maps with scalar values. Nesting near either decoder limit is invalid. |
+| TrustedPolicyLoader | JSON depth 16 changed to 15 or 17 | Policy 0.2 requires scalar fields and three flat maps with scalar values. Nesting near either decoder limit is invalid. |
 
 Catalog metadata can have nested values. The catalog depth limit is therefore
 tested on both sides of the boundary.

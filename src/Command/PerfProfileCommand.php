@@ -7,6 +7,10 @@ namespace KaririCode\Devkit\Command;
 use JsonException;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\DevkitException;
+use KaririCode\Devkit\Exception\InvalidPerfProfileEvidenceException;
+use KaririCode\Devkit\Exception\InvalidPerfProfileRequestException;
+use KaririCode\Devkit\Exception\PerfProfilerUnavailableException;
+use KaririCode\Devkit\Exception\PerfProfilingExecutionException;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\Workspace;
 use Override;
@@ -35,7 +39,7 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
     #[Override]
     protected function usage(): string
     {
-        return 'kcode perf:profile <script.php> [--period-ms=10] [--json]';
+        return InvalidPerfProfileRequestException::USAGE;
     }
 
     #[Override]
@@ -77,14 +81,14 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
     private function source(Devkit $devkit, array $arguments): string
     {
         if ($devkit->executor()->isContainerized()) {
-            throw new RuntimeException('Stack collection currently requires --no-docker.');
+            throw InvalidPerfProfileRequestException::containerNotSupported();
         }
 
         $files = $this->positional($arguments);
         $period = $this->option($arguments, 'period-ms');
         $known = [...$files, '--json', '--period-ms=' . ($period ?? '')];
         if (1 !== \count($files) || \count($arguments) !== \count(array_unique($arguments)) || [] !== array_diff($arguments, $known)) {
-            throw new RuntimeException('Usage: ' . $this->usage());
+            throw InvalidPerfProfileRequestException::invalidInvocation();
         }
 
         return $this->projectFile($devkit->context()->projectRoot, $files[0]);
@@ -94,17 +98,17 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
     {
         $root = realpath($project);
         if (false === $root) {
-            throw new RuntimeException('The Composer project root could not be resolved.');
+            throw InvalidPerfProfileRequestException::projectRootUnresolved();
         }
 
         $path = realpath($root . DIRECTORY_SEPARATOR . $file);
         if (false === $path) {
-            throw new RuntimeException('The PHP workload could not be resolved.');
+            throw InvalidPerfProfileRequestException::workloadUnresolved();
         }
 
         if (! str_starts_with($path, $root . DIRECTORY_SEPARATOR) || ! str_ends_with($path, '.php')
             || ! is_file($path) || ! is_readable($path)) {
-            throw new RuntimeException('Profile a readable PHP script inside the current Composer project.');
+            throw InvalidPerfProfileRequestException::workloadNotAllowed();
         }
 
         return $path;
@@ -115,7 +119,7 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
     {
         $value = $this->option($arguments, 'period-ms') ?? '10';
         if (1 !== preg_match('/\A[0-9]{1,4}\z/', $value) || (int) $value < 2 || (int) $value > 1000) {
-            throw new RuntimeException('The profiling period must be an integer from 2 to 1000 ms.');
+            throw InvalidPerfProfileRequestException::invalidPeriod();
         }
 
         return (int) $value;
@@ -126,7 +130,7 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
     {
         $source = file_get_contents(__DIR__ . '/../../resources/quality/perf-profile.php');
         if (false === $source) {
-            throw new RuntimeException('The packaged Excimer probe is missing.');
+            throw PerfProfilerUnavailableException::probeMissing();
         }
 
         $probe = $this->privateFile(directory: $directory, name: 'probe.php', bytes: $source);
@@ -134,11 +138,11 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
         $digest = hash_file('sha256', $script);
         $result = $devkit->executor()->execute(toolName: 'excimer', command: [PHP_BINARY, '-d', 'auto_prepend_file=' . $probe, $script], inContainer: false, timeoutSeconds: 30);
         if (! $result->success) {
-            throw new RuntimeException(match ($result->exitCode) {
-                78 => 'Excimer is not loaded in the workload PHP interpreter.',
-                124 => 'The profiling workload exceeded 30 seconds; evidence is incomplete.',
-                default => \sprintf('The profiling workload exited with status %d; evidence is incomplete.', $result->exitCode),
-            });
+            throw match ($result->exitCode) {
+                78 => PerfProfilerUnavailableException::extensionMissing(),
+                124 => PerfProfilingExecutionException::deadlineExceeded(),
+                default => PerfProfilingExecutionException::workloadFailed($result->exitCode),
+            };
         }
 
         return $this->record(directory: $directory, digest: $digest, script: $script, period: $period);
@@ -150,7 +154,7 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
         $record = $this->readProbe($directory . '/profile.json', $period);
         [$samples, $stacks] = $this->samples($record);
         if (false === $digest || $digest !== hash_file('sha256', $script)) {
-            throw new RuntimeException('The workload changed during collection; evidence is incomplete.');
+            throw InvalidPerfProfileEvidenceException::workloadChanged();
         }
 
         return [
@@ -174,7 +178,7 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
         $bytes = DocumentFile::read($path, 524_288);
         $record = null === $bytes ? null : json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
         if (! \is_array($record) || 'excimer' !== ($record['provider'] ?? null) || $period !== ($record['period_ms'] ?? null)) {
-            throw new RuntimeException('Excimer did not produce a usable profile record.');
+            throw InvalidPerfProfileEvidenceException::unusableRecord();
         }
 
         return $record;
@@ -189,7 +193,7 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
         $samples = $record['sample_records'] ?? null;
         $stacks = $record['stacks'] ?? null;
         if (! \is_int($samples) || $samples < 1 || ! \is_array($stacks) || [] === $stacks) {
-            throw new RuntimeException('No valid stack sample was collected for the unchanged workload.');
+            throw InvalidPerfProfileEvidenceException::noValidSamples();
         }
 
         return [$samples, $stacks];

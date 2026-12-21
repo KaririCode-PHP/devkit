@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationPortalContent;
+use KaririCode\Devkit\Exception\MissingDocumentationArtifactArgumentException;
+use KaririCode\Devkit\Exception\UnreadableKnowledgeArtifactException;
 use Override;
-use RuntimeException;
 
 final class DocumentationPortalContentCommand extends AbstractCommand
 {
@@ -38,11 +38,11 @@ final class DocumentationPortalContentCommand extends AbstractCommand
             array_shift($arguments);
         }
         if (1 !== \count($arguments)) {
-            throw new InvalidArgumentException('Expected one knowledge artifact file.');
+            throw MissingDocumentationArtifactArgumentException::withOneArtifact();
         }
         $path = $arguments[0];
         if (! is_file($path) || false === ($bytes = file_get_contents($path))) {
-            throw new RuntimeException('Cannot read knowledge artifact: ' . $path);
+            throw UnreadableKnowledgeArtifactException::fileCannotBeRead($path);
         }
         $report = new DocumentationPortalContent()->build($devkit->context()->projectRoot, $bytes, ! $preview);
         $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Exception\InvalidPerformancePolicyException;
 
 /**
  * The part of the `performance` entry of devkit.php that `kcode perf:audit` reads: the rules it
@@ -28,8 +28,8 @@ final readonly class PerformancePolicy
         self::checkKeys($settings);
 
         $rules = [];
-        foreach (Decoded::stringList($settings['disabled_rules'] ?? []) ?? throw new InvalidArgumentException('performance.disabled_rules: expected a list of rule IDs.') as $id) {
-            $rules[$id] = PerformanceRule::tryFrom($id) ?? throw new InvalidArgumentException('performance.disabled_rules: unknown rule ' . $id . '.');
+        foreach (Decoded::stringList($settings['disabled_rules'] ?? []) ?? throw InvalidPerformancePolicyException::invalidDisabledRules() as $id) {
+            $rules[$id] = PerformanceRule::tryFrom($id) ?? throw InvalidPerformancePolicyException::unknownRule($id);
         }
         ksort($rules, SORT_STRING);
 
@@ -45,7 +45,7 @@ final readonly class PerformancePolicy
     {
         foreach (array_keys($settings) as $key) {
             if (! \in_array($key, self::SETTINGS, true)) {
-                throw new InvalidArgumentException('performance: unknown setting ' . $key . '; expected ' . implode(', ', self::SETTINGS) . '.');
+                throw InvalidPerformancePolicyException::unknownSetting($key);
             }
         }
     }
@@ -62,7 +62,7 @@ final readonly class PerformancePolicy
         }
         $value = Decoded::string($settings[$key]) ?? '';
         if ('' === $value || \strlen($value) > 1024 || str_contains($value, "\0")) {
-            throw new InvalidArgumentException('performance.' . $key . ': expected a file path.');
+            throw InvalidPerformancePolicyException::invalidPath($key);
         }
 
         return $value;

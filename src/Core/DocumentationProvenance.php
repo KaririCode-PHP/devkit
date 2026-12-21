@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
-use RuntimeException;
+use KaririCode\Devkit\Exception\DocumentationProvenanceException;
+use KaririCode\Devkit\Exception\InvalidDocumentationRepositoryException;
 
 /**
  * Compare inventory bytes to the exact Git tree of HEAD, without filters.
@@ -57,17 +58,17 @@ final readonly class DocumentationProvenance
     private function head(ProcessExecutor $executor): array
     {
         if ('' !== trim($this->git($executor, ['rev-parse', '--show-prefix']))) {
-            throw new RuntimeException('Composer project must be the Git repository root.');
+            throw InvalidDocumentationRepositoryException::projectNotRepositoryRoot();
         }
 
         $format = trim($this->git($executor, ['rev-parse', '--show-object-format']));
         if (! \in_array($format, ['sha1', 'sha256'], true)) {
-            throw new RuntimeException('Unsupported Git object format.');
+            throw InvalidDocumentationRepositoryException::unsupportedObjectFormat();
         }
 
         $revision = trim($this->git($executor, ['rev-parse', '--verify', 'HEAD^{commit}']));
         if (1 !== preg_match('~^[0-9a-f]{40}([0-9a-f]{24})?$~D', $revision)) {
-            throw new RuntimeException('Invalid Git revision.');
+            throw DocumentationProvenanceException::invalidRevision();
         }
 
         return ['format' => $format, 'revision' => $revision];
@@ -78,7 +79,7 @@ final readonly class DocumentationProvenance
     {
         $result = $executor->execute('git', ['git', ...$arguments], false);
         if (! $result->success) {
-            throw new RuntimeException('Git provenance command failed: ' . $arguments[0]);
+            throw DocumentationProvenanceException::commandFailed($arguments[0]);
         }
 
         return $result->stdout;
@@ -93,7 +94,7 @@ final readonly class DocumentationProvenance
                 continue;
             }
             if (1 !== preg_match('~^([0-9]+) [a-z]+ ([0-9a-f]+)\t(.+)$~sD', $entry, $parts)) {
-                throw new RuntimeException('Malformed Git tree entry.');
+                throw DocumentationProvenanceException::malformedTreeEntry();
             }
             $entries[$parts[3]] = ['mode' => $parts[1], 'oid' => $parts[2]];
         }

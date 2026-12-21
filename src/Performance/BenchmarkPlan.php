@@ -7,6 +7,10 @@ namespace KaririCode\Devkit\Performance;
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\SpecificationPerformance;
+use KaririCode\Devkit\Exception\InvalidBenchmarkDefinitionException;
+use KaririCode\Devkit\Exception\InvalidBenchmarkModeException;
+use KaririCode\Devkit\Exception\InvalidBenchmarkPlanException;
+use KaririCode\Devkit\Exception\InvalidBenchmarkToleranceException;
 
 /**
  * The part of the `performance` entry of devkit.php that `kcode perf:cachegrind` reads:
@@ -48,7 +52,7 @@ final readonly class BenchmarkPlan
     {
         PerformancePolicy::checkKeys($settings);
 
-        $entries = Decoded::map($settings['benchmarks'] ?? []) ?? throw new InvalidArgumentException('performance.benchmarks: expected benchmarks by name.');
+        $entries = Decoded::map($settings['benchmarks'] ?? []) ?? throw InvalidBenchmarkPlanException::expectedNamedBenchmarks();
         $benchmarks = [];
         foreach (array_keys($entries) as $name) {
             $benchmarks[$name] = self::benchmark($name, $entries[$name], $root, $standard->warmup);
@@ -71,7 +75,7 @@ final readonly class BenchmarkPlan
         $selected = self::modes(explode(',', $modes));
         foreach ($selected as $mode) {
             if (! \in_array($mode, $this->modes, true)) {
-                throw new InvalidArgumentException('--mode: ' . $mode->value . ' is not one of performance.modes.');
+                throw InvalidBenchmarkModeException::notInPlan($mode);
             }
         }
 
@@ -84,12 +88,12 @@ final readonly class BenchmarkPlan
 
         try {
             return new Benchmark(
-                1 === preg_match(self::NAME, $name) ? $name : throw new InvalidArgumentException(),
+                1 === preg_match(self::NAME, $name) ? $name : throw InvalidBenchmarkDefinitionException::invalidName(),
                 self::workload($fields, $root, $warmup),
                 self::reference($fields['reference'] ?? null),
             );
-        } catch (InvalidArgumentException) {
-            throw new InvalidArgumentException('performance.benchmarks.' . $name . ': expected a lower-case name and a script inside the project, with optional arguments (strings), warmup (0 to 100) and reference (a benchmark name).');
+        } catch (InvalidArgumentException $failure) {
+            throw InvalidBenchmarkPlanException::invalidDefinition($name, $failure);
         }
     }
 
@@ -97,15 +101,15 @@ final readonly class BenchmarkPlan
     private static function workload(array $fields, string $root, int $warmup): Workload
     {
         return new Workload(
-            self::script($fields['script'] ?? null, $root) ?? throw new InvalidArgumentException(),
-            Decoded::stringList($fields['arguments'] ?? []) ?? throw new InvalidArgumentException(),
-            Decoded::int($fields['warmup'] ?? $warmup) ?? throw new InvalidArgumentException(),
+            self::script($fields['script'] ?? null, $root) ?? throw InvalidBenchmarkDefinitionException::invalidScript(),
+            Decoded::stringList($fields['arguments'] ?? []) ?? throw InvalidBenchmarkDefinitionException::invalidArguments(),
+            Decoded::int($fields['warmup'] ?? $warmup) ?? throw InvalidBenchmarkDefinitionException::invalidWarmup(),
         );
     }
 
     private static function reference(mixed $reference): ?string
     {
-        return null === $reference || \is_string($reference) ? $reference : throw new InvalidArgumentException();
+        return null === $reference || \is_string($reference) ? $reference : throw InvalidBenchmarkDefinitionException::invalidReference();
     }
 
     /** The real path of a script inside the project root; null for anything else. */
@@ -124,7 +128,7 @@ final readonly class BenchmarkPlan
         }
         $reference = $benchmarks[$benchmark->reference] ?? null;
         if (null === $reference || $reference === $benchmark || null !== $reference->reference) {
-            throw new InvalidArgumentException('performance.benchmarks.' . $benchmark->name . ': the reference must be another benchmark that has no reference itself.');
+            throw InvalidBenchmarkPlanException::invalidReference($benchmark->name);
         }
     }
 
@@ -133,10 +137,10 @@ final readonly class BenchmarkPlan
     {
         $modes = [];
         foreach (Decoded::stringList($value) ?? [] as $mode) {
-            $modes[$mode] = RunMode::tryFrom($mode) ?? throw new InvalidArgumentException('performance.modes: ' . $mode . ' is not plain, opcache or jit.');
+            $modes[$mode] = RunMode::tryFrom($mode) ?? throw InvalidBenchmarkModeException::unknown($mode);
         }
         if ([] === $modes) {
-            throw new InvalidArgumentException('performance.modes: expected a non-empty list of plain, opcache and jit.');
+            throw InvalidBenchmarkModeException::missing();
         }
 
         return array_values($modes);
@@ -145,7 +149,7 @@ final readonly class BenchmarkPlan
     private static function tolerance(mixed $value, float $ceiling): float
     {
         if ((! \is_float($value) && ! \is_int($value)) || $value <= 0 || $value > $ceiling) {
-            throw new InvalidArgumentException(\sprintf('performance.tolerance: expected a fraction above 0 and at most %s.', $ceiling));
+            throw InvalidBenchmarkToleranceException::outsideAllowedRange($ceiling);
         }
 
         return (float) $value;

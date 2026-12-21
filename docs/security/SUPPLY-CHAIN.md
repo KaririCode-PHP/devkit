@@ -388,14 +388,16 @@ annotated tag of the version on that revision, whose signature GitHub verifies, 
 ([ADR-029](../adr/ADR-029-release-from-a-signed-tag.md)). The checksum verifies bytes against a digest
 the reader already trusts, not who built them.
 
-Releases up to v1.3.1 carry no attestation. From 1.4.0 on, the workflow also attests the
+Releases up to v1.3.1 carry no attestation. From 1.4.0 through 1.11.0, the release workflow attests the
 PHAR as a GitHub artifact attestation (SLSA build provenance, signed through Sigstore with the identity
 of the workflow run): a job that holds the signing permissions and runs no project code attests the
 bytes the candidate job built, and the publishing job runs
 `gh attestation verify kcode.phar --repo <repository> --bundle kcode.phar.sigstore.json --source-digest <revision> --signer-workflow <repository>/.github/workflows/release.yml --deny-self-hosted-runners`
-before it creates the release. The bundle is published as the asset `kcode.phar.sigstore.json`. This
-path runs only when a release is published; CI exercises the same attestation action and the
-release admission on the candidate of every main revision.
+before it creates the release. The bundle is published as the asset `kcode.phar.sigstore.json`.
+For releases using CI promotion (unreleased), the PHAR, checksum, SBOM and bundle come from the
+successful main CI run. The release workflow verifies that the admission report binds them
+to the exact run attempt and revision, and verifies the original CI provenance. Attestation
+alone does not imply admission.
 
 To verify a downloaded release that carries the attestation, with a GitHub CLI that has the
 `attestation` command:
@@ -406,6 +408,9 @@ gh attestation verify kcode.phar --repo KaririCode-PHP/devkit \
   --signer-workflow KaririCode-PHP/devkit/.github/workflows/release.yml \
   --source-digest <commit of the release tag> --deny-self-hosted-runners
 ```
+
+For a release promoted from main CI, use the signer workflow `.github/workflows/ci.yml` with
+`--source-ref refs/heads/main`. The release notes identify the CI run.
 
 That form asks GitHub for the attestation and needs `gh auth login`. With
 `--bundle kcode.phar.sigstore.json` it verifies the downloaded bundle instead and needs no account. No

@@ -10,7 +10,7 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | ADR | Title | Status |
 |---|---|---|
 | [ADR-001](adr/ADR-001-phar-distribution.md) | PHAR-Based Distribution Strategy | Accepted, superseded in part |
-| [ADR-002](adr/ADR-002-zero-dependencies.md) | Zero External Dependencies in Core | Accepted |
+| [ADR-002](adr/ADR-002-zero-dependencies.md) | Zero External Dependencies in Core | Superseded by ADR-033 |
 | [ADR-003](adr/ADR-003-config-generation.md) | Configuration Generation Over Manual Configuration | Accepted, amended |
 | [ADR-004](adr/ADR-004-binary-resolution.md) | Three-Tier Binary Resolution Strategy | Accepted, amended in 1.1.2, 1.2.0 and 1.5.0 |
 | [ADR-005](adr/ADR-005-kariricode-directory.md) | Centralized `.kcode/` Directory Convention | Accepted, amended in 1.2.0 |
@@ -41,6 +41,8 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-030](adr/ADR-030-hot-path-complexity-entries.md) | A complexity baseline entry kept for a hot path lives as long as its lane | Accepted |
 | [ADR-031](adr/ADR-031-native-stack-sampling.md) | Collect native PHP stacks through an Excimer provider | Accepted |
 | [ADR-032](adr/ADR-032-recipe-digests-are-not-generic-api-keys.md) | Recipe digests of `kariricode.lock` are not generic API keys | Accepted |
+| [ADR-033](adr/ADR-033-official-exception-contract.md) | Official exception contract in the standalone PHAR | Accepted |
+| [ADR-034](adr/ADR-034-promote-the-admitted-phar.md) | A release publishes the PHAR admitted by main CI | Accepted |
 
 ## Specifications
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Mcp;
 
-use InvalidArgumentException;
+use KaririCode\Devkit\Exception\InvalidMcpToolCallException;
 use KaririCode\Devkit\Mcp\ToolCatalog;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -14,6 +14,7 @@ use PHPUnit\Framework\TestCase;
 use stdClass;
 
 #[CoversClass(ToolCatalog::class)]
+#[CoversClass(InvalidMcpToolCallException::class)]
 final class ToolCatalogTest extends TestCase
 {
     /** Commands that change the project, run an arbitrary program, manage containers or attack an application. */
@@ -75,7 +76,8 @@ final class ToolCatalogTest extends TestCase
     #[DataProvider('refusedArguments')]
     public function refusesAnArgumentItDoesNotAccept(string $tool, array $arguments, string $message): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvalidMcpToolCallException::class);
+        $this->expectExceptionCode(19442);
         $this->expectExceptionMessage($message);
 
         new ToolCatalog()->command($tool, $arguments);
@@ -91,6 +93,8 @@ final class ToolCatalogTest extends TestCase
         yield 'empty filter' => ['test', ['filter' => ''], 'The argument "filter" must be a string'];
         yield 'unknown profile' => ['assure', ['profile' => 'strict'], 'The argument "profile" must be fast or standard.'];
         yield 'argument of the performance audit' => ['perf_audit', ['tier' => 'all'], 'The tool perf_audit accepts no argument "tier".'];
+        yield 'nonidentifier argument' => ['quality', ['key with control-space syntax' => 'x'], 'The tool quality accepts no argument "(invalid name)".'];
+        yield 'nonidentifier tool' => ['invalid name', [], 'Unknown tool: (invalid name)'];
         yield 'unknown tool' => ['format', [], 'Unknown tool: format'];
     }
 }

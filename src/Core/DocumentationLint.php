@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
-use RuntimeException;
+use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 
 /**
  * Deliberately bounded Markdown checks, independent of a rendering engine.
@@ -27,7 +27,7 @@ final readonly class DocumentationLint
 
             $text = file_get_contents($root . '/' . $path);
             if (false === $text || hash('sha256', $text) !== $source['sha256']) {
-                throw new RuntimeException('Cannot read stable Markdown source: ' . $path);
+                throw UnreadableDocumentationSourceException::markdownUnreadable($path);
             }
 
             ++$checked;
@@ -42,7 +42,7 @@ final readonly class DocumentationLint
     {
         $lines = preg_split('~\R~', $text);
         if (false === $lines) {
-            throw new RuntimeException('Cannot split Markdown source: ' . $path);
+            throw UnreadableDocumentationSourceException::markdownCannotBeSplit($path);
         }
 
         $prose = $this->prose($lines);

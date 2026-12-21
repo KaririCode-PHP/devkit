@@ -72,7 +72,12 @@ final class SecurityScaCommand extends AbstractCommand
 
             return 2;
         }
-        $adapter = new ComposerAuditAdapter($options['composer-version'], $options['composer-sha256'], $root, 'toolchain' === $options['scope']);
+        $adapter = new ComposerAuditAdapter(
+            version: $options['composer-version'],
+            sha256: $options['composer-sha256'],
+            root: $root,
+            toolchain: 'toolchain' === $options['scope'],
+        );
         $refusal = $adapter->refusal();
         if (null !== $refusal) {
             $this->error($refusal);

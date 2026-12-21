@@ -22,7 +22,7 @@ These requirements imply no scanner, no activation of a reporting channel, no re
 | RG-02 | A synthetic provider passes through admission, execution, finding, policy and evidence. | Clean and blocking cases. |
 | RG-03 | A missing, denied, malformed, incomplete or duplicate report never passes. | The matrix of negative fixtures. |
 | RG-04 | A wrong digest, a forged decision and a changed run are rejected. | The negative fixtures of the evidence. |
-| RG-05 | The existing CI workflow runs the preflight before it installs dependencies, and no workflow was added for it. | Inspection of the workflow and of an actual run. |
+| RG-05 | The existing CI workflow runs the preflight after installing the official Contract, and no workflow was added for it. | Inspection of the workflow and of an actual run. |
 | VD-01 | A public security policy gives guidance for reporting a vulnerability privately. | The root `SECURITY.md` and the link to it in `README.md`. |
 | VD-02 | A process covers triage, remediation, coordinated disclosure and regression. | Review of the process by the maintainer. |
 | VD-03 | Private reporting, a confidential fallback and staffing are confirmed. | An operational responsibility of the maintainer, not a software gate. |
@@ -34,7 +34,7 @@ These requirements imply no scanner, no activation of a reporting channel, no re
 
 It covers a clean run and a clean evidence document; a finding of high and of unknown severity; malformed output, a non-zero exit code and output on `stderr`; a timeout; an output overflow, whose partial data is discarded; a wrong pin; a missing and a duplicate report; deduplication that keeps conflicting classifications; changed bytes, a forged decision under a new digest and another run id.
 
-The step `Security integration preflight` of the `Quality Pipeline` job in `.github/workflows/ci.yml` runs it before the step that installs dependencies. The same step runs `tests/security-orchestrator.php` ([SPEC-014](SPEC-014-security-orchestration.md)) and `tests/security-composer.php`.
+The step `Security integration preflight` of the `Quality Pipeline` job in `.github/workflows/ci.yml` runs after dependency installation so it can load the official Contract. It also runs `tests/security-orchestrator.php` ([SPEC-014](SPEC-014-security-orchestration.md)) and `tests/security-composer.php`.
 
 The script validates no real scanner, no isolation of a hostile process, no publisher identity and no general redaction.
 

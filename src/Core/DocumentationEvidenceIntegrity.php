@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
-use RuntimeException;
+use KaririCode\Devkit\Exception\InvalidDocumentationEvidenceManifestException;
+use KaririCode\Devkit\Exception\UnreadableDocumentationEvidenceException;
 
 /**
  * Compare explicitly pinned evidence bytes to the source inventory.
@@ -85,12 +86,12 @@ final readonly class DocumentationEvidenceIntegrity
     {
         $bytes = file_get_contents($root . '/' . self::MANIFEST);
         if (false === $bytes || hash('sha256', $bytes) !== $sha256) {
-            throw new RuntimeException('Cannot read stable evidence manifest.');
+            throw UnreadableDocumentationEvidenceException::manifestUnreadable();
         }
         $manifest = DocumentationJsonFields::of(json_decode($bytes, true, 512, JSON_THROW_ON_ERROR));
         $artifacts = $manifest?->list('artifacts');
         if ('1.0' !== $manifest?->value('schemaVersion') || null === $artifacts) {
-            throw new RuntimeException('Expected evidence manifest schemaVersion 1.0 and an artifacts list.');
+            throw InvalidDocumentationEvidenceManifestException::schemaMismatch();
         }
 
         return $artifacts;

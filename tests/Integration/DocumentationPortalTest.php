@@ -102,6 +102,17 @@ final class DocumentationPortalTest extends KcodeTestCase
         }
     }
 
+    #[Test]
+    public function doesNotEchoAnArtifactArgumentThatSpansMultipleLines(): void
+    {
+        $result = $this->kcode(['docs:portal', "missing\nsecond-line.json"]);
+
+        $this->assertSame(1, $result['exitCode']);
+        $this->assertSame('', $result['stdout']);
+        $this->assertStringContainsString('Cannot read knowledge artifact.', $result['stderr']);
+        $this->assertStringNotContainsString('second-line.json', $result['stderr']);
+    }
+
     private function fixture(): void
     {
         $this->writeComposerJson(['name' => 'example/library', 'require' => ['php' => '^8.4']]);

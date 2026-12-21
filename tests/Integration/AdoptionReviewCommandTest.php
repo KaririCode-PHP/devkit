@@ -40,9 +40,9 @@ final class AdoptionReviewCommandTest extends KcodeTestCase
         $scenario = json_decode((string) file_get_contents(self::SCENARIO), associative: true, flags: JSON_THROW_ON_ERROR);
         $path = $this->projectRoot . '/scenario.json';
         foreach ([
-            [['id' => ' '], 'non-empty scenario id'],
+            [['id' => ' '], 'non-empty adoption scenario field'],
             [['revision' => 'abcd'], 'full Git SHA'],
-            [['profiles' => ['junior' => ['']]], 'profile tasks'],
+            [['profiles' => ['junior' => ['']]], 'non-empty string list'],
             [['check' => [...$scenario['check'], 'exit' => '0']], 'integer exit status'],
             [['check' => [...$scenario['check'], 'stdout' => null]], 'stdout as a string'],
         ] as [$override, $reason]) {

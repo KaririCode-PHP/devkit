@@ -18,12 +18,7 @@ use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\SecurityProviderAdapter;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
 
-spl_autoload_register(static function (string $class): void {
-    $prefix = 'KaririCode\\Devkit\\';
-    if (str_starts_with($class, $prefix)) {
-        require __DIR__ . '/../src/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
-    }
-});
+require __DIR__ . '/../vendor/autoload.php';
 
 (static function (): void {
     $checks = 0;

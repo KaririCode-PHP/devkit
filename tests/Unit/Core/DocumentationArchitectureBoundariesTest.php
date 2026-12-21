@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
-use InvalidArgumentException;
+use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Devkit\Core\DocumentationArchitectureBoundaries;
+use KaririCode\Devkit\Exception\InvalidDocumentationBoundaryException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(DocumentationArchitectureBoundaries::class)]
+#[CoversClass(InvalidDocumentationBoundaryException::class)]
 final class DocumentationArchitectureBoundariesTest extends TestCase
 {
     #[Test]
@@ -24,25 +26,31 @@ final class DocumentationArchitectureBoundariesTest extends TestCase
         $this->assertSame([], new DocumentationArchitectureBoundaries()->parse([]));
     }
 
-    /** @return iterable<string, array{string, string}> */
+    /** @return iterable<string, array{string, string, ?string}> */
     public static function invalidArguments(): iterable
     {
-        yield 'another option' => ['--strict', 'Expected --forbid=SourceNamespace:TargetNamespace.'];
-        yield 'a bare pair' => ['Demo\Domain:Demo\Infrastructure', 'Expected --forbid=SourceNamespace:TargetNamespace.'];
-        yield 'no target' => ['--forbid=Demo\Domain', 'Invalid namespace boundary: --forbid=Demo\Domain'];
-        yield 'three namespaces' => ['--forbid=Demo:Web:Domain', 'Invalid namespace boundary: --forbid=Demo:Web:Domain'];
-        yield 'an empty segment' => ['--forbid=Demo\\\Domain:Web', 'Invalid namespace boundary: --forbid=Demo\\\Domain:Web'];
-        yield 'a segment that starts with a digit' => ['--forbid=Demo:2Web', 'Invalid namespace boundary: --forbid=Demo:2Web'];
+        yield 'another option' => ['--strict', 'Expected --forbid=SourceNamespace:TargetNamespace.', null];
+        yield 'a bare pair' => ['Demo\Domain:Demo\Infrastructure', 'Expected --forbid=SourceNamespace:TargetNamespace.', null];
+        yield 'no target' => ['--forbid=Demo\Domain', 'Invalid namespace boundary.', '--forbid=Demo\Domain'];
+        yield 'three namespaces' => ['--forbid=Demo:Web:Domain', 'Invalid namespace boundary.', '--forbid=Demo:Web:Domain'];
+        yield 'an empty segment' => ['--forbid=Demo\\\Domain:Web', 'Invalid namespace boundary.', '--forbid=Demo\\\Domain:Web'];
+        yield 'a segment that starts with a digit' => ['--forbid=Demo:2Web', 'Invalid namespace boundary.', '--forbid=Demo:2Web'];
     }
 
     #[Test]
     #[DataProvider('invalidArguments')]
-    public function refusesAnArgumentThatIsNoBoundary(string $argument, string $message): void
+    public function refusesAnArgumentThatIsNoBoundary(string $argument, string $message, ?string $context): void
     {
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage($message);
-
-        new DocumentationArchitectureBoundaries()->parse(['--forbid=Demo:Web', $argument]);
+        try {
+            new DocumentationArchitectureBoundaries()->parse(['--forbid=Demo:Web', $argument]);
+            $this->fail('Expected the malformed boundary to be rejected.');
+        } catch (InvalidDocumentationBoundaryException $failure) {
+            $this->assertInstanceOf(Configuration::class, $failure);
+            $this->assertSame(9961, $failure->getCode());
+            $this->assertSame($message, $failure->getMessage());
+            $this->assertSame($context, $failure->argument);
+            $this->assertStringNotContainsString($argument, $failure->getMessage());
+        }
     }
 
     #[Test]

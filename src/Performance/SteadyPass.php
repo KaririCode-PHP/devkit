@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
-use KaririCode\Devkit\Exception\PerformanceMeasurementException;
+use KaririCode\Devkit\Exception\PerformanceRunFailureException;
 
 /**
  * The instructions of one steady pass of a workload in one mode: the run with one more pass less
@@ -21,7 +21,7 @@ final readonly class SteadyPass
         public InstructionRun $longer,
     ) {
         if ($longer->instructions <= $shorter->instructions) {
-            throw new PerformanceMeasurementException(\sprintf('A pass cost nothing: %d then %d instructions.', $shorter->instructions, $longer->instructions));
+            throw PerformanceRunFailureException::noMeasuredDelta($shorter->instructions, $longer->instructions);
         }
         $this->instructions = $longer->instructions - $shorter->instructions;
     }

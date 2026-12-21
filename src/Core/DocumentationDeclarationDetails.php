@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Exception\InvalidDocumentationDeclarationException;
 use PhpToken;
-use RuntimeException;
 
 /**
  * Declaration metadata and directly declared methods, without reflection or loading code.
@@ -154,7 +154,7 @@ final readonly class DocumentationDeclarationDetails
             }
         }
 
-        throw new RuntimeException('Unclosed method parameter list.');
+        throw InvalidDocumentationDeclarationException::unclosedParameterList();
     }
 
     private function signatureEnd(int $start): int
@@ -165,7 +165,7 @@ final readonly class DocumentationDeclarationDetails
             }
         }
 
-        throw new RuntimeException('Unclosed method signature.');
+        throw InvalidDocumentationDeclarationException::unclosedSignature();
     }
 
     private function findText(int $start, string $text): int
@@ -176,7 +176,7 @@ final readonly class DocumentationDeclarationDetails
             }
         }
 
-        throw new RuntimeException('Missing declaration body.');
+        throw InvalidDocumentationDeclarationException::missingBody();
     }
 
     private function attributeStart(int $end): ?int

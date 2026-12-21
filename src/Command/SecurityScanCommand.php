@@ -6,6 +6,9 @@ namespace KaririCode\Devkit\Command;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Exception\ScanWorkspaceException;
+use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
+use KaririCode\Devkit\Exception\UnsupportedScanProviderException;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
 use KaririCode\Devkit\Security\ConfigurationScope;
 use KaririCode\Devkit\Security\DocumentFile;
@@ -230,13 +233,22 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
     private function adapter(string $id, array $pin, SourceScope $scope, string $workspace): ScanProvider
     {
         return match ($id) {
-            ComposerAuditAdapter::PROJECT => new ComposerAuditAdapter($pin['version'], $pin['sha256'], $scope->root),
-            ComposerAuditAdapter::TOOLCHAIN => new ComposerAuditAdapter($pin['version'], $pin['sha256'], $scope->root, true),
+            ComposerAuditAdapter::PROJECT => new ComposerAuditAdapter(
+                version: $pin['version'],
+                sha256: $pin['sha256'],
+                root: $scope->root,
+            ),
+            ComposerAuditAdapter::TOOLCHAIN => new ComposerAuditAdapter(
+                version: $pin['version'],
+                sha256: $pin['sha256'],
+                root: $scope->root,
+                toolchain: true,
+            ),
             GitleaksAdapter::ID => new GitleaksAdapter($pin['version'], $pin['sha256'], $scope->root, $workspace),
             PsalmTaintAdapter::ID => new PsalmTaintAdapter($pin['version'], $pin['sha256'], $scope, $workspace),
             SemgrepAdapter::ID => new SemgrepAdapter($pin['version'], $pin['sha256'], $scope, $workspace),
             SemgrepAdapter::CONFIGURATION => new SemgrepAdapter($pin['version'], $pin['sha256'], new ConfigurationScope($scope->root), $workspace),
-            default => throw new InvalidArgumentException('Unsupported provider.'),
+            default => throw UnsupportedScanProviderException::notSupported(),
         };
     }
 
@@ -272,7 +284,7 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
     /** Bytes of an owner document; the loader checks their digest and schema. */
     private function document(string $path): string
     {
-        return DocumentFile::read($path, 65_536) ?? throw new InvalidArgumentException('Unreadable owner document.');
+        return DocumentFile::read($path, 65_536) ?? throw UnreadableScanDocumentException::ownerDocument();
     }
 
     /** Private directories for this run; `php` on the tools' PATH is the PHP running this command. */
@@ -280,11 +292,11 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
     {
         foreach (['', '/bin', '/home', '/composer'] as $directory) {
             if (! @mkdir($workspace . $directory, 0o700)) {
-                throw new InvalidArgumentException('Workspace cannot be created.');
+                throw ScanWorkspaceException::directoryUnavailable();
             }
         }
         if (! @symlink(PHP_BINARY, $workspace . '/bin/php')) {
-            throw new InvalidArgumentException('PHP runtime cannot be exposed to the tools.');
+            throw ScanWorkspaceException::phpUnavailable();
         }
     }
 

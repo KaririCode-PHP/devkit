@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
+use KaririCode\Devkit\Exception\InvalidTrustedPolicyException;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -13,6 +14,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(TrustedPolicyLoader::class)]
+#[CoversClass(InvalidTrustedPolicyException::class)]
 final class TrustedPolicyLoaderTest extends TestCase
 {
     private const string POLICY = '{"minimum_blocking_severity":"high","schema_version":"1.0"}';
@@ -31,7 +33,8 @@ final class TrustedPolicyLoaderTest extends TestCase
         $this->assertSame(['audit'], $configuration->required);
         $this->assertSame('/opt/audit', $configuration->providers['audit']['path']);
 
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvalidTrustedPolicyException::class);
+        $this->expectExceptionCode(9804);
         $this->expectExceptionMessage('Owner document integrity check failed.');
         TrustedPolicyLoader::configuration($bytes, hash('sha256', $bytes . ' '));
     }
@@ -50,7 +53,8 @@ final class TrustedPolicyLoaderTest extends TestCase
     #[Test]
     public function checksTheDigestOfAPolicyBeforeItReadsIt(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvalidTrustedPolicyException::class);
+        $this->expectExceptionCode(9804);
         $this->expectExceptionMessage('Owner document integrity check failed.');
         TrustedPolicyLoader::policy('{', str_repeat('0', 64));
     }

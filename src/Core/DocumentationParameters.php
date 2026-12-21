@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Exception\InvalidDocumentationLexicalStructureException;
 use PhpToken;
-use RuntimeException;
 
 /**
  * Extract explicitly declared parameter metadata without evaluating expressions.
@@ -120,7 +120,7 @@ final readonly class DocumentationParameters
             }
         }
 
-        throw new RuntimeException('Unclosed parameter attribute.');
+        throw InvalidDocumentationLexicalStructureException::unclosedParameterAttribute();
     }
 
     private function variable(int $start, int $end): int
@@ -131,7 +131,7 @@ final readonly class DocumentationParameters
             }
         }
 
-        throw new RuntimeException('Missing declared parameter variable.');
+        throw InvalidDocumentationLexicalStructureException::missingParameterVariable();
     }
 
     private function nextCode(int $start, int $end): int

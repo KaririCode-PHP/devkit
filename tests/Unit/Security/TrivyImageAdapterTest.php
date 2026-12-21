@@ -6,6 +6,13 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
 use JsonException;
+use KaririCode\Contract\Exception\Configuration;
+use KaririCode\Contract\Exception\Runtime;
+use KaririCode\Devkit\Exception\TrivyChangedImageArchiveException;
+use KaririCode\Devkit\Exception\TrivyIncompleteScanException;
+use KaririCode\Devkit\Exception\TrivyInvalidReportException;
+use KaririCode\Devkit\Exception\TrivyUnauditableImageException;
+use KaririCode\Devkit\Exception\TrivyUnsupportedVersionException;
 use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\FindingClassification;
@@ -22,6 +29,11 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /** Report shapes are the ones real Trivy 0.71.1 and 0.77.0 wrote for `trivy image --format=json --list-all-pkgs=false`. */
+#[CoversClass(TrivyChangedImageArchiveException::class)]
+#[CoversClass(TrivyIncompleteScanException::class)]
+#[CoversClass(TrivyInvalidReportException::class)]
+#[CoversClass(TrivyUnauditableImageException::class)]
+#[CoversClass(TrivyUnsupportedVersionException::class)]
 #[CoversClass(TrivyImageAdapter::class)]
 #[CoversClass(TrivyFiles::class)]
 #[CoversClass(FindingClassification::class)]
@@ -61,7 +73,7 @@ final class TrivyImageAdapterTest extends TestCase
         foreach (['0.71.0', '0.70.0', '0.69.6', '0.69.5', '0.69.4', '0.69.3', '1.0.0', '0.77', 'v0.77.0', '0.77.0-rc1', ''] as $version) {
             $this->assertFalse(TrivyImageAdapter::supports($version), $version);
         }
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(TrivyUnsupportedVersionException::class);
         new TrivyImageAdapter('0.69.4', str_repeat('a', 64), $this->reference(), new TrivyFiles($this->cache, $this->output));
     }
 
@@ -108,7 +120,7 @@ final class TrivyImageAdapterTest extends TestCase
             $adapter = new TrivyImageAdapter('0.77.0', str_repeat('a', 64), $this->reference(), new TrivyFiles($cache, $this->output));
             $this->assertSame($message, $adapter->refusal(), $cache);
         }
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(TrivyUnauditableImageException::class);
         new TrivyImageAdapter('0.77.0', str_repeat('a', 64), $this->reference(), new TrivyFiles($this->directory . '/missing', $this->output))->arguments();
     }
 
@@ -496,7 +508,7 @@ final class TrivyImageAdapterTest extends TestCase
         $report = $this->report([$this->inventory('lang-pkgs', 'composer-vendor')]);
         file_put_contents($this->directory . '/image.tar', 'another archive');
 
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(TrivyChangedImageArchiveException::class);
         $this->expectExceptionMessage('The image archive changed during the scan.');
         $adapter->normalize($this->completed($report, 0));
     }
@@ -622,5 +634,30 @@ final class TrivyImageAdapterTest extends TestCase
         sort($rows);
 
         return $rows;
+    }
+
+    #[Test]
+    public function usesTheOfficialFailureFamiliesAndFixedCodes(): void
+    {
+        foreach ([
+            [TrivyUnsupportedVersionException::class, Configuration::class, 9640],
+            [TrivyUnauditableImageException::class, Configuration::class, 9641],
+            [TrivyIncompleteScanException::class, Runtime::class, 9642],
+            [TrivyInvalidReportException::class, Runtime::class, 9643],
+            [TrivyChangedImageArchiveException::class, Runtime::class, 9644],
+        ] as [$class, $family, $code]) {
+            $type = new \ReflectionClass($class);
+            $this->assertTrue($type->isFinal());
+            $this->assertTrue($type->getConstructor()?->isPrivate());
+            $this->assertTrue($type->implementsInterface($family));
+            $this->assertTrue($type->isSubclassOf(InvalidArgumentException::class));
+            foreach ($type->getMethods(\ReflectionMethod::IS_STATIC) as $factory) {
+                if ($factory->isPublic() && $factory->getDeclaringClass()->getName() === $class) {
+                    $failure = $factory->invoke(null);
+                    $this->assertInstanceOf($class, $failure);
+                    $this->assertSame($code, $failure->getCode());
+                }
+            }
+        }
     }
 }

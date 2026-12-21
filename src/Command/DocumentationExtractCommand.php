@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationExamples;
 use KaririCode\Devkit\Core\DocumentationSymbols;
+use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
 final class DocumentationExtractCommand extends AbstractCommand
@@ -32,7 +32,7 @@ final class DocumentationExtractCommand extends AbstractCommand
     public function execute(Devkit $devkit, array $arguments): int
     {
         if ([] !== $arguments) {
-            throw new InvalidArgumentException('Unexpected documentation extraction arguments.');
+            throw InvalidDocumentationCommandArgumentsException::duringExtraction();
         }
 
         $root = $devkit->context()->projectRoot;

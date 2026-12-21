@@ -8,9 +8,9 @@ use KaririCode\Devkit\Architecture\TrustedPolicyLoader;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DirectoryTree;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Exception\EvidenceWorkspaceException;
 use KaririCode\Devkit\Security\DocumentFile;
 use Override;
-use RuntimeException;
 
 /**
  * Reusable evidence analysis for Infection and PHPUnit artifacts.
@@ -113,7 +113,7 @@ final class EvidenceCommand extends AbstractCommand
 
         $directory = sys_get_temp_dir() . '/kcode-evidence-' . bin2hex(random_bytes(16));
         if (! mkdir($directory, 0o700)) {
-            throw new RuntimeException('Cannot allocate evidence workspace.');
+            throw EvidenceWorkspaceException::allocationFailed();
         }
 
         try {
@@ -149,7 +149,7 @@ final class EvidenceCommand extends AbstractCommand
         $resources = \dirname(__DIR__, 2) . '/resources/evidence/';
         foreach ([...array_values(self::TOOLS), ...self::SUPPORT, ...self::TESTS] as $script) {
             if (! copy($resources . $script, $directory . '/' . $script)) {
-                throw new RuntimeException('Missing evidence resource: ' . $script);
+                throw EvidenceWorkspaceException::resourceUnavailable($script);
             }
         }
     }

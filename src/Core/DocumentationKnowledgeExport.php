@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
-use RuntimeException;
+use KaririCode\Devkit\Exception\ChangedDocumentationInventoryException;
 
 /** Versioned, deterministic interchange of scoped engineering knowledge. */
 final readonly class DocumentationKnowledgeExport
@@ -63,7 +63,7 @@ final readonly class DocumentationKnowledgeExport
         }
 
         if ($inventory !== $this->inventory->discover($root)) {
-            throw new RuntimeException('Documentation inventory changed during export.');
+            throw ChangedDocumentationInventoryException::changedDuringExport();
         }
 
         $manifest = [];

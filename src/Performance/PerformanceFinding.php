@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
-use InvalidArgumentException;
+use KaririCode\Devkit\Exception\InvalidPerformanceFindingException;
 
 /**
  * One finding of `kcode perf:audit` (schema 1.0): the rule, the file relative to the project root,
@@ -28,11 +28,11 @@ final readonly class PerformanceFinding
     {
         ksort($input, SORT_STRING);
         if (array_keys($input) !== self::KEYS || '1.0' !== $input['schema_version'] || 'devkit-perf-audit' !== $input['provider']) {
-            throw new InvalidArgumentException('Invalid performance finding envelope.');
+            throw InvalidPerformanceFindingException::invalidEnvelope();
         }
 
         return new self(
-            PerformanceRule::tryFrom(\is_string($input['rule']) ? $input['rule'] : '') ?? throw new InvalidArgumentException('Unknown performance rule.'),
+            PerformanceRule::tryFrom(\is_string($input['rule']) ? $input['rule'] : '') ?? throw InvalidPerformanceFindingException::unknownRule(),
             self::subject($input['subject']),
             self::positive($input['line']),
             self::positive($input['occurrence']),
@@ -79,7 +79,7 @@ final readonly class PerformanceFinding
     {
         $path = \is_string($subject) ? $subject : '';
         if (\strlen($path) > 1024 || 1 !== preg_match('/\A\P{Cc}+\z/u', $path) || [] !== array_intersect(explode('/', $path), ['', '.', '..'])) {
-            throw new InvalidArgumentException('Invalid performance finding file.');
+            throw InvalidPerformanceFindingException::invalidFile();
         }
 
         return $path;
@@ -87,12 +87,12 @@ final readonly class PerformanceFinding
 
     private static function positive(mixed $value): int
     {
-        return \is_int($value) && $value >= 1 ? $value : throw new InvalidArgumentException('Invalid performance finding position.');
+        return \is_int($value) && $value >= 1 ? $value : throw InvalidPerformanceFindingException::invalidPosition();
     }
 
     /** @param non-empty-string $pattern */
     private static function text(mixed $value, string $pattern): string
     {
-        return \is_string($value) && 1 === preg_match($pattern, $value) ? $value : throw new InvalidArgumentException('Invalid performance finding field.');
+        return \is_string($value) && 1 === preg_match($pattern, $value) ? $value : throw InvalidPerformanceFindingException::invalidField();
     }
 }

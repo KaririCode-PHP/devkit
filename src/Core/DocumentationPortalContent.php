@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
-use RuntimeException;
+use KaririCode\Devkit\Exception\InvalidDocumentationPortalArtifactException;
 
 /**
  * Hydrate a single admitted artifact against the exact local source inventory.
@@ -40,7 +40,7 @@ final readonly class DocumentationPortalContent
     {
         $sections = DocumentationJsonFields::of(json_decode($bytes, true, 512, JSON_THROW_ON_ERROR))?->array('sections');
         if (null === $sections) {
-            throw new RuntimeException('Invalid portal artifact.');
+            throw InvalidDocumentationPortalArtifactException::artifactRejected();
         }
 
         return $sections;

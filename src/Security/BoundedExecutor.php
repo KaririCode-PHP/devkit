@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 use Closure;
-use InvalidArgumentException;
+use KaririCode\Devkit\Exception\InvalidBoundedExecutionBudgetException;
+use KaririCode\Devkit\Exception\UnsupportedBoundedExecutionEnvironmentException;
 
 /** Host-only execution of independently trusted providers. Not a sandbox. */
 final readonly class BoundedExecutor
@@ -40,10 +41,10 @@ final readonly class BoundedExecutor
     private function validate(string $executable, string $directory, ExecutionBudget $budget): void
     {
         if ($budget->timeoutMs < 1 || $budget->timeoutMs > 300_000 || $budget->outputBytes < 1 || $budget->outputBytes > 16_777_216) {
-            throw new InvalidArgumentException('Invalid execution budget.');
+            throw InvalidBoundedExecutionBudgetException::outsideSupportedRange();
         }
         if ('Linux' !== PHP_OS_FAMILY || ! str_starts_with($executable, '/') || ! is_dir($directory) || ! str_starts_with($directory, '/')) {
-            throw new InvalidArgumentException('Bounded execution requires Linux and absolute paths.');
+            throw UnsupportedBoundedExecutionEnvironmentException::requiresLinuxAndAbsolutePaths();
         }
     }
 

@@ -7,9 +7,12 @@ namespace KaririCode\Devkit\Exception;
 /**
  * Raised when devkit.php overrides or generated configs are invalid.
  *
+ * Retained for existing consumers and catch sites. DevKit itself raises
+ * InvalidDevkitConfigurationException.
+ *
  * @since 1.0.0
  */
-final class ConfigurationException extends DevkitException
+class ConfigurationException extends DevkitException
 {
     public static function invalidOverride(string $key, string $reason): self
     {

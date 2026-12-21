@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Exception\InvalidSecurityPolicyException;
 
 final readonly class SecurityPolicy
 {
@@ -22,7 +22,7 @@ final readonly class SecurityPolicy
             || '1.0' !== $input['schema_version']
             || null === $minimum
             || ! isset(self::RANK[$minimum])) {
-            throw new InvalidArgumentException('Invalid security policy.');
+            throw InvalidSecurityPolicyException::schemaOrSeverityIsInvalid();
         }
 
         return new self($minimum);

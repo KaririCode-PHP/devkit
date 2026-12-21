@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-/** Dependency-free preflight of the Composer provider. Stand-in executable only; see security-composer-real.php. */
+/** Preflight of the Composer provider after installing the official Contract. Stand-in executable only; see security-composer-real.php. */
 
 use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
@@ -13,12 +13,7 @@ use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
 use KaririCode\Devkit\Security\SecurityPolicy;
 
-spl_autoload_register(static function (string $class): void {
-    $prefix = 'KaririCode\\Devkit\\';
-    if (str_starts_with($class, $prefix)) {
-        require __DIR__ . '/../src/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
-    }
-});
+require __DIR__ . '/../vendor/autoload.php';
 
 (static function (): void {
     $checks = 0;
