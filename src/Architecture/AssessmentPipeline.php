@@ -35,7 +35,7 @@ final readonly class AssessmentPipeline
         $runs = [];
         foreach ($evidence as $entry) {
             $observation = $this->decode($entry['bytes'], $entry['trustedDigest']);
-            if (null === $observation || [] !== $this->integrity->verify($observation, $entry['expected'], $entry['artifacts'])) {
+            if (null === $observation || [] !== $this->integrity->verify(observation: $observation, expected: $entry['expected'], artifacts: $entry['artifacts'])) {
                 ++$invalid;
 
                 continue;
@@ -53,11 +53,8 @@ final readonly class AssessmentPipeline
         }
 
         $result = $this->admission->evaluate($required, $this->consistency->summarize($accepted));
-        if (0 !== $invalid && 'admitted' === $result['verdict']) {
-            $result['verdict'] = 'inconclusive';
-        }
 
-        return [...$result, 'invalidEvidence' => $invalid];
+        return AdmissionEvaluator::accountForInvalidEvidence($result, $invalid);
     }
 
     /** @return ObservationEnvelope|null */

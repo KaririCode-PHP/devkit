@@ -6,17 +6,43 @@ namespace KaririCode\Devkit\Tests\Unit\Architecture;
 
 use KaririCode\Devkit\Architecture\ObservationSchemaValidator;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(ObservationSchemaValidator::class)]
+#[Group('fail-closed')]
 final class ObservationSchemaValidatorTest extends TestCase
 {
-    public function testAcceptsValidObservation(): void
+    #[Test]
+    public function constrainsObservationsToTheExecutionOutcome(): void
+    {
+        $fixture = $this->fixture();
+        $validator = new ObservationSchemaValidator();
+        $allowed = [
+            'completed' => ['observed', 'disproven', 'unknown'],
+            'timeout' => ['unknown'],
+            'error' => ['unknown'],
+            'unsupported' => ['unsupported'],
+            'skipped' => [],
+        ];
+        foreach ($allowed as $outcome => $states) {
+            $execution = [...$fixture['execution'], 'seed' => '', 'outcome' => $outcome];
+            foreach (['observed', 'disproven', 'unknown', 'unsupported', 'proven'] as $state) {
+                $observation = [...$fixture, 'execution' => $execution, 'observation' => $state];
+                self::assertSame(\in_array($state, $states, true), $validator->accepts($observation), $outcome . '/' . $state);
+            }
+        }
+    }
+
+    #[Test]
+    public function acceptsValidObservation(): void
     {
         self::assertTrue(new ObservationSchemaValidator()->accepts($this->fixture()));
     }
 
-    public function testRejectsMalformedObservations(): void
+    #[Test]
+    public function rejectsMalformedObservations(): void
     {
         $fixture = $this->fixture();
         $validator = new ObservationSchemaValidator();
@@ -29,6 +55,11 @@ final class ObservationSchemaValidatorTest extends TestCase
             [...$fixture, 'requirementId' => 42],
             [...$fixture, 'verifier' => ['id' => 'test', 'sha256' => 'bad']],
             [...$fixture, 'artifacts' => []],
+            [...$fixture, 'artifacts' => ['result' => $fixture['artifacts'][0]]],
+            [...$fixture, 'artifacts' => [['name' => 'result', 'sha256' => 42]]],
+            [...$fixture, 'execution' => [...$fixture['execution'], 'seed' => 42]],
+            [...$fixture, 'subject' => [...$fixture['subject'], 'revision' => 'main']],
+            [...$fixture, 'verifier' => [...$fixture['verifier'], 'id' => '']],
             [...$fixture, 'execution' => [...$fixture['execution'], 'outcome' => 'timeout']],
             [...$fixture, 'observation' => 'proven'],
         ] as $invalid) {

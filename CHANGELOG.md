@@ -8,6 +8,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Experimental architecture policy preflight for bounded local files and a separate
+  attested assessment report. See [the preflight contract](docs/spec/EXPERIMENT-ARCHITECTURE-PREFLIGHT.md).
+
+### Fixed
+
+- Composer discovery skips executable directories, including a directory named by
+  the explicit environment override. It continues with the next candidate.
+- Native profile reads enforce the size limit while reading the file.
+
 ---
 
 ## [1.10.0] — 2026-12-20

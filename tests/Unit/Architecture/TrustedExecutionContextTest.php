@@ -6,12 +6,36 @@ namespace KaririCode\Devkit\Tests\Unit\Architecture;
 
 use KaririCode\Devkit\Architecture\TrustedExecutionContext;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(TrustedExecutionContext::class)]
+#[Group('fail-closed')]
 final class TrustedExecutionContextTest extends TestCase
 {
+    #[Test]
+    public function rejectsInvalidPinsEvenWhenTheEntryRepeatsThemExactly(): void
+    {
+        $signer = ['repository' => 'owner/trusted', 'revision' => str_repeat('a', 40), 'ref' => 'refs/heads/main', 'workflow' => '.github/workflows/check.yml'];
+        $pins = [
+            'repository' => 'owner/repo',
+            'revision' => str_repeat('b', 40),
+            'lockSha256' => hash('sha256', 'lock'),
+            'environmentSha256' => hash('sha256', 'environment'),
+            'runId' => 'run',
+        ];
+        foreach (array_keys($pins) as $field) {
+            $bad = [...$pins, $field => ''];
+            $context = new TrustedExecutionContext(...[...$bad, 'signer' => $signer]);
+            $expected = [
+                'subject' => array_intersect_key($bad, array_flip(['repository', 'revision', 'lockSha256'])),
+                'execution' => array_intersect_key($bad, array_flip(['environmentSha256', 'runId'])),
+            ];
+            self::assertFalse($context->accepts($expected, $signer), $field);
+        }
+    }
+
     #[Test]
     public function acceptsOnlyThePinnedExecution(): void
     {

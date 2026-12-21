@@ -18,28 +18,6 @@ final readonly class ExecutableAdmissionGate
     ) {}
 
     /**
-     * @param array<string, bool> $required
-     * @param list<array{
-     *     attestation: ArtifactAttestation,
-     *     signer: array{repository: string, revision: string, ref: string, workflow: string},
-     *     expected: array<string, mixed>,
-     *     artifacts: array<string, string>
-     * }> $entries
-     * @return array{exitCode: int, verdict: string, rejected: list<string>, incomplete: list<string>, invalidEvidence: int}
-     */
-    private function evaluate(array $required, array $entries, string $tool, string $toolDigest): array
-    {
-        $result = $this->assessment->evaluate($required, $entries, $tool, $toolDigest);
-        $exitCode = match ($result['verdict']) {
-            'admitted' => 0 === $result['invalidEvidence'] && [] !== $required ? 0 : 2,
-            'rejected' => 1,
-            default => 2,
-        };
-
-        return ['exitCode' => $exitCode, ...$result];
-    }
-
-    /**
      * @param array{policyBytes: string, policyDigest: string, catalogBytes: string} $inputs
      * @param array{path: string, digest: string} $verifier
      * @param list<array{
@@ -52,21 +30,36 @@ final readonly class ExecutableAdmissionGate
      */
     public function evaluatePinned(array $inputs, array $entries, array $verifier, TrustedExecutionContext $context): array
     {
-        $catalogBytes = $inputs['catalogBytes'];
-        $policy = new TrustedPolicyLoader()->load(bytes: $inputs['policyBytes'], trustedDigest: $inputs['policyDigest'], catalogBytes: $catalogBytes);
-        $enforcement = new TrustedPolicyEnforcement();
-        if (null === $policy || ! $enforcement->acceptsCatalog($policy, $catalogBytes)) {
+        $policy = new TrustedPolicyLoader()->loadPlan(
+            bytes: $inputs['policyBytes'],
+            trustedDigest: $inputs['policyDigest'],
+            catalogBytes: $inputs['catalogBytes'],
+        );
+        if (null === $policy) {
             return ['exitCode' => 2, 'verdict' => 'inconclusive', 'rejected' => [], 'incomplete' => [], 'invalidEvidence' => 1];
         }
 
-        $accepted = array_values(array_filter($entries, static fn(array $entry): bool => $enforcement->acceptsContext($policy, $entry['expected']) && $context->accepts($entry['expected'], $entry['signer'])));
-        $result = $this->evaluate(required: $policy['required'], entries: $accepted, tool: $verifier['path'], toolDigest: $verifier['digest']);
-        $result['invalidEvidence'] += \count($entries) - \count($accepted);
-        if (0 !== $result['invalidEvidence'] && 0 === $result['exitCode']) {
-            $result['exitCode'] = 2;
-            $result['verdict'] = 'inconclusive';
+        $enforcement = new TrustedPolicyEnforcement();
+        $accepted = [];
+        foreach ($entries as $entry) {
+            if ($enforcement->acceptsContext($policy, $entry['expected']) && $context->accepts($entry['expected'], $entry['signer'])) {
+                $accepted[] = $entry;
+            }
         }
 
-        return $result;
+        $assessment = $this->assessment->evaluate(
+            required: $policy['required'],
+            entries: $accepted,
+            tool: $verifier['path'],
+            toolDigest: $verifier['digest'],
+        );
+        $result = AdmissionEvaluator::accountForInvalidEvidence($assessment, \count($entries) - \count($accepted));
+        $exitCode = match ($result['verdict']) {
+            'admitted' => 0,
+            'rejected' => 1,
+            default => 2,
+        };
+
+        return ['exitCode' => $exitCode, ...$result];
     }
 }

@@ -6,12 +6,33 @@ namespace KaririCode\Devkit\Tests\Unit\Architecture;
 
 use KaririCode\Devkit\Architecture\TrustedPolicyEnforcement;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(TrustedPolicyEnforcement::class)]
+#[Group('fail-closed')]
 final class TrustedPolicyEnforcementTest extends TestCase
 {
-    public function testCatalogMembershipAndUniqueness(): void
+    #[Test]
+    public function rejectsMalformedCatalogsEvenWhenTheirDigestMatches(): void
+    {
+        $enforcement = new TrustedPolicyEnforcement();
+        foreach ([
+            '{',
+            'null',
+            '{"schemaVersion":"0.2","requirements":[{"id":"I1"}]}',
+            '{"schemaVersion":"0.1"}',
+            '{"schemaVersion":"0.1","requirements":{"first":{"id":"I1"}}}',
+            '{"schemaVersion":"0.1","requirements":[{"id":"I1"},null]}',
+            '{"schemaVersion":"0.1","requirements":[{"id":"I1"},{"id":""}]}',
+        ] as $bytes) {
+            self::assertFalse($enforcement->acceptsCatalog($this->policy($bytes), $bytes));
+        }
+    }
+
+    #[Test]
+    public function catalogMembershipAndUniqueness(): void
     {
         $enforcement = new TrustedPolicyEnforcement();
         $valid = '{"schemaVersion":"0.1","requirements":[{"id":"I1"}]}';
@@ -22,7 +43,8 @@ final class TrustedPolicyEnforcementTest extends TestCase
         self::assertFalse($enforcement->acceptsCatalog($this->policy($valid), $valid . ' '));
     }
 
-    public function testContextMustMatchPolicy(): void
+    #[Test]
+    public function contextMustMatchPolicy(): void
     {
         $policy = $this->policy('{}');
         $context = [
@@ -34,6 +56,10 @@ final class TrustedPolicyEnforcementTest extends TestCase
         self::assertTrue($enforcement->acceptsContext($policy, $context));
         foreach ([
             ['requirementId' => 'I2'],
+            ['requirementId' => []],
+            ['verifier' => []],
+            ['verifier' => ['id' => 'v']],
+            ['verifier' => ['id' => [], 'sha256' => str_repeat('a', 64)]],
             ['subject' => ['catalogSha256' => str_repeat('b', 64)]],
             ['verifier' => ['id' => 'other', 'sha256' => str_repeat('a', 64)]],
             ['verifier' => ['id' => 'v', 'sha256' => str_repeat('b', 64)]],

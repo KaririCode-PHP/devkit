@@ -6,12 +6,48 @@ namespace KaririCode\Devkit\Tests\Unit\Architecture;
 
 use KaririCode\Devkit\Architecture\AssessmentPipeline;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(AssessmentPipeline::class)]
+#[Group('fail-closed')]
 final class AssessmentPipelineTest extends TestCase
 {
-    public function testValidEvidenceAndTamperedBytes(): void
+    #[Test]
+    public function rejectsAValidDocumentBeyondTheByteLimitOrWithAnUnrelatedPin(): void
+    {
+        $pipeline = new AssessmentPipeline();
+        $entry = $this->entry('I1', 'run-1');
+        $bytes = str_pad($entry['bytes'], 8_388_608);
+        $limit = [...$entry, 'bytes' => $bytes, 'trustedDigest' => hash('sha256', $bytes)];
+        self::assertSame('admitted', $pipeline->evaluate(['I1' => true], [$limit])['verdict']);
+        $large = [...$entry, 'bytes' => $bytes . ' ', 'trustedDigest' => hash('sha256', $bytes . ' ')];
+        $wrongPin = [...$entry, 'trustedDigest' => hash('sha256', 'other')];
+        foreach ([$large, $wrongPin] as $invalid) {
+            $result = $pipeline->evaluate(['I1' => true], [$invalid]);
+            self::assertSame(['I1'], $result['incomplete']);
+            self::assertSame(1, $result['invalidEvidence']);
+        }
+    }
+
+    #[Test]
+    public function countsPinnedButInvalidDocumentsWithoutHidingARejection(): void
+    {
+        $entry = $this->entry('I1', 'run-1', state: 'disproven');
+        $batch = [$entry];
+        foreach (['{', 'null', '{}', str_repeat(' ', 8_388_609)] as $bytes) {
+            $batch[] = [...$entry, 'bytes' => $bytes, 'trustedDigest' => hash('sha256', $bytes)];
+        }
+
+        self::assertSame(
+            ['verdict' => 'rejected', 'rejected' => ['I1'], 'incomplete' => [], 'invalidEvidence' => 4],
+            new AssessmentPipeline()->evaluate(['I1' => true], $batch),
+        );
+    }
+
+    #[Test]
+    public function validEvidenceAndTamperedBytes(): void
     {
         $entry = $this->entry('I1', 'run-1');
         $pipeline = new AssessmentPipeline();
@@ -21,7 +57,8 @@ final class AssessmentPipelineTest extends TestCase
         self::assertSame('inconclusive', $pipeline->evaluate(['I1' => true], [[...$entry, 'artifacts' => []]])['verdict']);
     }
 
-    public function testBatchRequiresEveryObligationAndAllowsIndependentRuns(): void
+    #[Test]
+    public function batchRequiresEveryObligationAndAllowsIndependentRuns(): void
     {
         $pipeline = new AssessmentPipeline();
         $required = ['I1' => true, 'I2' => true];
@@ -36,7 +73,8 @@ final class AssessmentPipelineTest extends TestCase
         );
     }
 
-    public function testReplayedRunCannotAdmitOrMaskCounterexample(): void
+    #[Test]
+    public function replayedRunCannotAdmitOrMaskCounterexample(): void
     {
         $pipeline = new AssessmentPipeline();
         $passing = $this->entry('I1', 'run-1');

@@ -7,12 +7,16 @@ namespace KaririCode\Devkit\Tests\Unit\Architecture;
 use KaririCode\Devkit\Architecture\ObservationProvenance;
 use KaririCode\Devkit\Security\ArtifactAttestation;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(ObservationProvenance::class)]
+#[Group('fail-closed')]
 final class ObservationProvenanceTest extends TestCase
 {
-    public function testMissingVerifierCannotAuthenticateEvidence(): void
+    #[Test]
+    public function missingVerifierCannotAuthenticateEvidence(): void
     {
         $digest = str_repeat('a', 64);
         $expected = [
@@ -23,10 +27,10 @@ final class ObservationProvenanceTest extends TestCase
         ];
 
         self::assertFalse(new ObservationProvenance()->accepts(
-            '/nonexistent/kcode-gh',
-            $digest,
-            new ArtifactAttestation('/nonexistent/observation.json', $digest, '{}'),
-            $expected,
+            tool: '/nonexistent/kcode-gh',
+            toolDigest: $digest,
+            artifact: new ArtifactAttestation(path: '/nonexistent/observation.json', sha256: $digest, bundle: '{}'),
+            expected: $expected,
         ));
     }
 }

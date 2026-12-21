@@ -23,7 +23,7 @@ final readonly class ObservationProvenance
      */
     public function accepts(string $tool, string $toolDigest, ArtifactAttestation $artifact, array $expected): bool
     {
-        $result = $this->provenance->verify($tool, $toolDigest, $artifact, $expected);
+        $result = $this->provenance->verify(tool: $tool, toolDigest: $toolDigest, attestation: $artifact, expected: $expected);
 
         return 'passed' === $result['status'];
     }

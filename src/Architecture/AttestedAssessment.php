@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Architecture;
 
 use KaririCode\Devkit\Security\ArtifactAttestation;
+use KaririCode\Devkit\Security\DocumentFile;
 
 /**
  * Experimental adapter. The caller must supply a protected, immutable artifact
@@ -34,7 +35,7 @@ final readonly class AttestedAssessment
         foreach ($entries as $entry) {
             $attestation = $entry['attestation'];
             $bytes = $this->readBounded($attestation);
-            if (null === $bytes || ! $this->provenance->accepts($tool, $toolDigest, $attestation, $entry['signer'])) {
+            if (null === $bytes || ! $this->provenance->accepts(tool: $tool, toolDigest: $toolDigest, artifact: $attestation, expected: $entry['signer'])) {
                 ++$invalid;
 
                 continue;
@@ -48,18 +49,14 @@ final readonly class AttestedAssessment
         }
 
         $result = $this->pipeline->evaluate($required, $evidence);
-        $result['invalidEvidence'] += $invalid;
-        if (0 !== $invalid && 'admitted' === $result['verdict']) {
-            $result['verdict'] = 'inconclusive';
-        }
 
-        return $result;
+        return AdmissionEvaluator::accountForInvalidEvidence($result, $invalid);
     }
 
     private function readBounded(ArtifactAttestation $attestation): ?string
     {
-        $bytes = @file_get_contents($attestation->path, false, null, 0, 8_388_609);
-        if (false === $bytes || \strlen($bytes) > 8_388_608 || ! hash_equals($attestation->sha256, hash('sha256', $bytes))) {
+        $bytes = DocumentFile::read($attestation->path, 8_388_608);
+        if (null === $bytes || ! hash_equals($attestation->sha256, hash('sha256', $bytes))) {
             return null;
         }
 

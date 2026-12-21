@@ -6,18 +6,23 @@ namespace KaririCode\Devkit\Tests\Unit\Architecture;
 
 use KaririCode\Devkit\Architecture\AdmissionEvaluator;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(AdmissionEvaluator::class)]
+#[Group('fail-closed')]
 final class AdmissionEvaluatorTest extends TestCase
 {
-    public function testAdmitsOnlyCompletePermittedObservations(): void
+    #[Test]
+    public function admitsOnlyCompletePermittedObservations(): void
     {
         $engine = new AdmissionEvaluator();
         self::assertSame('admitted', $engine->evaluate(['I1' => true], ['I1' => 'observed'])['verdict']);
     }
 
-    public function testIncompleteAssessmentsNeverPass(): void
+    #[Test]
+    public function incompleteAssessmentsNeverPass(): void
     {
         $engine = new AdmissionEvaluator();
         foreach ([
@@ -32,7 +37,8 @@ final class AdmissionEvaluatorTest extends TestCase
         }
     }
 
-    public function testCounterexampleRejectsEvenWithMissingEvidence(): void
+    #[Test]
+    public function counterexampleRejectsEvenWithMissingEvidence(): void
     {
         $result = new AdmissionEvaluator()->evaluate(['I1' => true, 'I2' => true], ['I1' => 'disproven']);
         self::assertSame(['verdict' => 'rejected', 'rejected' => ['I1'], 'incomplete' => ['I2']], $result);

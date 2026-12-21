@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
-use KaririCode\Devkit\Architecture\TrustedPolicyEnforcement;
 use KaririCode\Devkit\Architecture\TrustedPolicyLoader;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DirectoryTree;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Security\DocumentFile;
 use Override;
 use RuntimeException;
 
@@ -173,22 +173,22 @@ final class EvidenceCommand extends AbstractCommand
         }
 
         [$policyPath, $digest, $catalogPath] = $arguments;
-        if (! is_file($policyPath) || ! is_file($catalogPath)) {
-            $this->error('Architecture policy or catalog missing.');
+        if (str_contains($policyPath, '://') || str_contains($catalogPath, '://')) {
+            $this->error('Expected local policy and catalog paths.');
 
             return 2;
         }
 
-        $policyBytes = @file_get_contents($policyPath, false, null, 0, 1_048_577);
-        $catalogBytes = @file_get_contents($catalogPath, false, null, 0, 8_388_609);
-        if (false === $policyBytes || false === $catalogBytes) {
-            $this->error('Architecture policy or catalog unreadable.');
+        $policyBytes = DocumentFile::read($policyPath, 1_048_576);
+        $catalogBytes = DocumentFile::read($catalogPath, 8_388_608);
+        if (null === $policyBytes || null === $catalogBytes) {
+            $this->error('Architecture policy or catalog missing, unreadable or too large.');
 
             return 2;
         }
 
-        $policy = new TrustedPolicyLoader()->load($policyBytes, $digest, $catalogBytes);
-        if (null === $policy || ! new TrustedPolicyEnforcement()->acceptsCatalog($policy, $catalogBytes)) {
+        $policy = new TrustedPolicyLoader()->loadPlan(bytes: $policyBytes, trustedDigest: $digest, catalogBytes: $catalogBytes);
+        if (null === $policy) {
             $this->error('Architecture policy preflight failed.');
 
             return 2;

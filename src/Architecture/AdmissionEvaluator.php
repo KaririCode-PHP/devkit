@@ -40,4 +40,20 @@ final readonly class AdmissionEvaluator
 
         return ['verdict' => $verdict, 'rejected' => $rejected, 'incomplete' => $incomplete];
     }
+
+    /**
+     * Invalid input at any boundary prevents admission. It must never hide a counterexample.
+     *
+     * @param array{verdict: string, rejected: list<string>, incomplete: list<string>, invalidEvidence?: int} $result
+     * @return array{verdict: string, rejected: list<string>, incomplete: list<string>, invalidEvidence: int}
+     */
+    public static function accountForInvalidEvidence(array $result, int $invalid): array
+    {
+        $result['invalidEvidence'] = ($result['invalidEvidence'] ?? 0) + $invalid;
+        if (0 !== $result['invalidEvidence'] && 'admitted' === $result['verdict']) {
+            $result['verdict'] = 'inconclusive';
+        }
+
+        return $result;
+    }
 }

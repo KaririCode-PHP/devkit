@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Command;
 use JsonException;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\DevkitException;
+use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\Workspace;
 use Override;
 use RuntimeException;
@@ -52,7 +53,7 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
             $path = $this->source($devkit, $arguments);
             $period = $this->period($arguments);
             $directory = $this->privateDirectory($devkit);
-            $record = $this->profile($devkit, $path, $period, $directory);
+            $record = $this->profile(devkit: $devkit, script: $path, period: $period, directory: $directory);
         } catch (DevkitException|JsonException|RuntimeException $error) {
             $this->error($error->getMessage());
 
@@ -128,10 +129,10 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
             throw new RuntimeException('The packaged Excimer probe is missing.');
         }
 
-        $probe = $this->privateFile($directory, 'probe.php', $source);
-        $this->privateFile($directory, 'period.txt', (string) $period);
+        $probe = $this->privateFile(directory: $directory, name: 'probe.php', bytes: $source);
+        $this->privateFile(directory: $directory, name: 'period.txt', bytes: (string) $period);
         $digest = hash_file('sha256', $script);
-        $result = $devkit->executor()->execute('excimer', [PHP_BINARY, '-d', 'auto_prepend_file=' . $probe, $script], false, 30);
+        $result = $devkit->executor()->execute(toolName: 'excimer', command: [PHP_BINARY, '-d', 'auto_prepend_file=' . $probe, $script], inContainer: false, timeoutSeconds: 30);
         if (! $result->success) {
             throw new RuntimeException(match ($result->exitCode) {
                 78 => 'Excimer is not loaded in the workload PHP interpreter.',
@@ -140,7 +141,7 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
             });
         }
 
-        return $this->record($directory, $digest, $script, $period);
+        return $this->record(directory: $directory, digest: $digest, script: $script, period: $period);
     }
 
     /** @return array{sample_records: int, ...} */
@@ -170,9 +171,8 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
     /** @return array<array-key, mixed> */
     private function readProbe(string $path, int $period): array
     {
-        $size = @filesize($path);
-        $bytes = false === $size || $size > 524288 ? false : @file_get_contents($path);
-        $record = false === $bytes ? null : json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
+        $bytes = DocumentFile::read($path, 524_288);
+        $record = null === $bytes ? null : json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
         if (! \is_array($record) || 'excimer' !== ($record['provider'] ?? null) || $period !== ($record['period_ms'] ?? null)) {
             throw new RuntimeException('Excimer did not produce a usable profile record.');
         }

@@ -7,12 +7,16 @@ namespace KaririCode\Devkit\Tests\Unit\Architecture;
 use KaririCode\Devkit\Architecture\ExecutableAdmissionGate;
 use KaririCode\Devkit\Architecture\TrustedExecutionContext;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(ExecutableAdmissionGate::class)]
+#[Group('fail-closed')]
 final class ExecutableAdmissionGateTest extends TestCase
 {
-    public function testMissingEvidenceCannotPass(): void
+    #[Test]
+    public function missingEvidenceCannotPass(): void
     {
         $catalog = '{"schemaVersion":"0.1","requirements":[{"id":"I1"}]}';
         $digest = str_repeat('a', 64);
@@ -24,12 +28,19 @@ final class ExecutableAdmissionGateTest extends TestCase
             'required' => ['I1' => true],
             'verifiers' => ['v' => $digest],
         ], JSON_THROW_ON_ERROR);
-        $context = new TrustedExecutionContext('owner/repo', str_repeat('a', 40), $digest, $digest, 'run-1', [
-            'repository' => 'owner/trusted',
-            'revision' => str_repeat('a', 40),
-            'ref' => 'refs/heads/main',
-            'workflow' => '.github/workflows/assessment.yml',
-        ]);
+        $context = new TrustedExecutionContext(
+            repository: 'owner/repo',
+            revision: str_repeat('a', 40),
+            lockSha256: $digest,
+            environmentSha256: $digest,
+            runId: 'run-1',
+            signer: [
+                'repository' => 'owner/trusted',
+                'revision' => str_repeat('a', 40),
+                'ref' => 'refs/heads/main',
+                'workflow' => '.github/workflows/assessment.yml',
+            ],
+        );
         $gate = new ExecutableAdmissionGate();
         $result = $gate->evaluatePinned(
             inputs: ['policyBytes' => $policy, 'policyDigest' => hash('sha256', $policy), 'catalogBytes' => $catalog],

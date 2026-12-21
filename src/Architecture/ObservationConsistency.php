@@ -23,7 +23,6 @@ final readonly class ObservationConsistency
             $previous = $results[$id] ?? $state;
             $results[$id] = match (true) {
                 $previous === 'disproven', $state === 'disproven' => 'disproven',
-                $previous === 'unknown', $state === 'unknown' => 'unknown',
                 $previous === $state => $state,
                 default => 'unknown',
             };

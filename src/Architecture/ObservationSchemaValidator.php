@@ -26,7 +26,7 @@ final readonly class ObservationSchemaValidator
      */
     public function accepts(mixed $value): bool
     {
-        if (! $this->shape($value, 'root') || ! \is_array($value)) {
+        if (! $this->shape($value, 'root')) {
             return false;
         }
 
@@ -36,9 +36,13 @@ final readonly class ObservationSchemaValidator
             && $this->record($value['verifier'], 'verifier')
             && $this->record($value['execution'], 'execution')
             && $this->artifacts($value['artifacts'])
-            && $this->state($value['observation'], $value['execution'], $value['artifacts']);
+            && $this->state(state: $value['observation'], outcome: $value['execution']['outcome'], hasArtifacts: [] !== $value['artifacts']);
     }
 
+    /**
+     * @phpstan-assert-if-true array<array-key, mixed> $value
+     * @psalm-assert-if-true array<array-key, mixed> $value
+     */
     private function shape(mixed $value, string $kind): bool
     {
         if (! \is_array($value)) {
@@ -57,9 +61,13 @@ final readonly class ObservationSchemaValidator
         return \is_string($value) && '' !== $value;
     }
 
+    /**
+     * @phpstan-assert-if-true array<array-key, string> $value
+     * @psalm-assert-if-true array<array-key, string> $value
+     */
     private function record(mixed $value, string $kind): bool
     {
-        if (! $this->shape($value, $kind) || ! \is_array($value)) {
+        if (! $this->shape($value, $kind)) {
             return false;
         }
 
@@ -80,6 +88,10 @@ final readonly class ObservationSchemaValidator
         };
     }
 
+    /**
+     * @phpstan-assert-if-true list<mixed> $value
+     * @psalm-assert-if-true list<mixed> $value
+     */
     private function artifacts(mixed $value): bool
     {
         if (! \is_array($value) || ! array_is_list($value)) {
@@ -89,15 +101,11 @@ final readonly class ObservationSchemaValidator
         return array_all($value, fn(mixed $entry): bool => $this->record($entry, 'artifact'));
     }
 
-    private function state(mixed $state, mixed $execution, mixed $artifacts): bool
+    private function state(mixed $state, string $outcome, bool $hasArtifacts): bool
     {
-        if (! \is_array($execution) || ! \is_array($artifacts)) {
-            return false;
-        }
-
-        return match ($execution['outcome'] ?? null) {
+        return match ($outcome) {
             'completed' => match ($state) {
-                'observed', 'disproven' => [] !== $artifacts,
+                'observed', 'disproven' => $hasArtifacts,
                 'unknown' => true,
                 default => false,
             },

@@ -15,6 +15,14 @@ use JsonException;
  */
 final readonly class TrustedPolicyLoader
 {
+    /** @return TrustedPolicy|null A pinned policy whose obligations are present in the catalog. */
+    public function loadPlan(string $bytes, string $trustedDigest, string $catalogBytes): ?array
+    {
+        $policy = $this->load(bytes: $bytes, trustedDigest: $trustedDigest, catalogBytes: $catalogBytes);
+
+        return null !== $policy && new TrustedPolicyEnforcement()->acceptsCatalog($policy, $catalogBytes) ? $policy : null;
+    }
+
     /** @return TrustedPolicy|null */
     public function load(string $bytes, string $trustedDigest, string $catalogBytes): ?array
     {
