@@ -47,6 +47,7 @@ final class AttestedAdmissionReportTest extends TestCase
         $this->directory = $directory;
         file_put_contents($directory . '/gh', <<<'SH'
             #!/bin/sh
+            echo "$1 $2" >> "$(dirname "$0")/calls"
             case "$1 $2" in
               'attestation trusted-root') echo '{"mediaType":"fixture"}' ;;
               'attestation verify') test -s "$3" && test -s "$9" && cat "$7" ;;
@@ -70,6 +71,7 @@ final class AttestedAdmissionReportTest extends TestCase
         $entry = $this->entry();
         $entry['expected']['execution']['runId'] = 'run-2';
         $this->assertReport(entries: [$entry], code: 2, verdict: 'inconclusive', invalid: 1, incomplete: ['I1']);
+        self::assertFileDoesNotExist($this->directory . '/calls');
     }
 
     #[Test]
@@ -84,6 +86,7 @@ final class AttestedAdmissionReportTest extends TestCase
     public function admitsCompleteEvidenceBoundToThePolicyAndRun(): void
     {
         $this->assertReport(entries: [$this->entry()], code: 0, verdict: 'admitted');
+        self::assertSame("attestation trusted-root\nattestation verify\n", file_get_contents($this->directory . '/calls'));
     }
 
     #[Test]
@@ -121,10 +124,23 @@ final class AttestedAdmissionReportTest extends TestCase
         $entry = $this->entry();
         file_put_contents($entry['attestation']->path, ' ', FILE_APPEND);
         $this->assertReport(entries: [$entry], code: 2, verdict: 'inconclusive', invalid: 1, incomplete: ['I1']);
+        self::assertFileDoesNotExist($this->directory . '/calls');
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function verifiesAnEightMiBObservationButNeverStartsTheToolForAnExtraByte(): void
+    {
+        $tooLarge = $this->entry(size: 8_388_609);
+        $this->assertReport(entries: [$tooLarge], code: 2, verdict: 'inconclusive', invalid: 1, incomplete: ['I1']);
+        self::assertFileDoesNotExist($this->directory . '/calls');
+
+        $this->assertReport(entries: [$this->entry(size: 8_388_608)], code: 0, verdict: 'admitted');
+        self::assertFileExists($this->directory . '/calls');
     }
 
     /** @return array{attestation: ArtifactAttestation, signer: array<string, string>, expected: array<string, mixed>, artifacts: array<string, string>} */
-    private function entry(string $state = 'observed', ?string $attestedDigest = null): array
+    private function entry(string $state = 'observed', ?string $attestedDigest = null, int $size = 0): array
     {
         $expected = [
             'requirementId' => 'I1',
@@ -143,6 +159,7 @@ final class AttestedAdmissionReportTest extends TestCase
             'observation' => $state,
             'artifacts' => [['name' => 'result', 'sha256' => hash('sha256', 'sample')]],
         ], JSON_THROW_ON_ERROR);
+        $bytes = str_pad($bytes, $size);
         $path = $this->directory . '/' . bin2hex(random_bytes(8)) . '.json';
         file_put_contents($path, $bytes);
         $digest = hash('sha256', $bytes);

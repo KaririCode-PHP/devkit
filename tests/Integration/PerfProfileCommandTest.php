@@ -28,6 +28,23 @@ final class PerfProfileCommandTest extends KcodeTestCase
         WORKLOAD;
 
     #[Test]
+    public function refusesToStartWhenTheProbeOrPrivateDirectoryIsUnavailable(): void
+    {
+        file_put_contents($this->projectRoot . '/busy.php', '<?php touch("unexpected");');
+        $command = ['--no-docker', 'perf:profile', 'busy.php'];
+        $blocked = $this->kcode($command, environment: ['TMPDIR' => $this->projectRoot . '/composer.json']);
+        self::assertSame(2, $blocked['exitCode'], $blocked['stderr']);
+        self::assertStringContainsString('Cannot create the directory', $blocked['stderr']);
+        self::assertFileDoesNotExist($this->projectRoot . '/unexpected');
+
+        $environment = $this->withUnreadable(\dirname(__DIR__, 2) . '/resources');
+        $missing = $this->kcode($command, environment: $environment);
+        self::assertSame(2, $missing['exitCode'], $missing['stderr']);
+        self::assertStringContainsString('packaged Excimer probe is missing', $missing['stderr']);
+        self::assertFileDoesNotExist($this->projectRoot . '/unexpected');
+    }
+
+    #[Test]
     public function listsTheHostProfilerAndRefusesAmbiguousOrInvalidPeriods(): void
     {
         self::assertStringContainsString('Collect real PHP stack samples', $this->kcode(['--help', '--json'])['stdout']);

@@ -15,6 +15,23 @@ use PHPUnit\Framework\TestCase;
 final class TrustedPolicyEnforcementTest extends TestCase
 {
     #[Test]
+    public function boundsCatalogSizeAndDecoderDepthIndependentlyOfThePin(): void
+    {
+        $enforcement = new TrustedPolicyEnforcement();
+        $prefix = '{"schemaVersion":"0.1","requirements":[{"id":"I1"}],"metadata":';
+        $limit = str_pad($prefix . 'null}', 8_388_608);
+        self::assertTrue($enforcement->acceptsCatalog($this->policy($limit), $limit));
+        $large = $limit . ' ';
+        self::assertFalse($enforcement->acceptsCatalog($this->policy($large), $large));
+
+        // The root object consumes the first level of the 32-level decoder budget.
+        foreach ([30 => true, 31 => false] as $levels => $accepted) {
+            $catalog = $prefix . str_repeat('[', $levels) . '0' . str_repeat(']', $levels) . '}';
+            self::assertSame($accepted, $enforcement->acceptsCatalog($this->policy($catalog), $catalog));
+        }
+    }
+
+    #[Test]
     public function rejectsMalformedCatalogsEvenWhenTheirDigestMatches(): void
     {
         $enforcement = new TrustedPolicyEnforcement();

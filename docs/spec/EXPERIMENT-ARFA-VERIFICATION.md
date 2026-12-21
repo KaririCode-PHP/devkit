@@ -20,5 +20,61 @@ Execution completion is not success. A zero exit code alone is not an observatio
 ## Trust boundary
 The candidate cannot choose its own required obligations, trusted verifier, oracle, or expected digest. Bind repository, revision, catalog, lock, verifier, environment and run identity. Verify artifact bytes against trusted digests; schema validation alone establishes no authenticity. Run untrusted code isolated, without secrets. Keep stdout/stderr out of admission decisions unless interpreted by a trusted parser; redact secrets from artifacts. Do not treat hashes supplied solely by the candidate as provenance.
 
-## Next implementation
-Validate schema and cross-field constraints, add positive and adversarial fixtures, reject duplicate artifacts and wrong context, implement a pure admission evaluator only after policy review. Then connect Configurator and DI adapters. Preserve existing security and release gates. No CLI output or release changes in this experiment.
+## Verification (unreleased)
+
+The native report evaluates a pinned plan. The [policy preflight](EXPERIMENT-ARCHITECTURE-PREFLIGHT.md)
+checks only that plan. Neither is a release approval. The integration test uses a
+stand-in at the external GitHub CLI boundary. It checks that invalid context or
+changed bytes stop processing before the first invocation.
+
+Run the focused suite after Devkit initialization on Linux.
+
+```sh
+php .kcode/vendor/bin/phpunit --no-coverage tests/Unit/Architecture tests/Integration/AttestedAdmissionReportTest.php
+```
+
+### Mutation review
+
+The architecture experiment is measured separately from the repository-wide
+coverage floor. For a focused run, use Infection 0.35.5 with PCOV and this
+configuration in a temporary file named `.infection.local.json` at the repository root.
+
+```json
+{
+  "source": {"directories": ["src/Architecture"]},
+  "phpUnit": {"configDir": ".", "customPath": ".kcode/vendor/bin/phpunit"},
+  "logs": {"text": ".kcode/build/architecture-mutants.txt"},
+  "mutators": {"@default": true},
+  "minMsi": 80,
+  "minCoveredMsi": 80
+}
+```
+
+```sh
+infection --configuration=.infection.local.json --threads=4 --with-uncovered \
+  --test-framework-extra-args="--filter='Architecture|AttestedAdmissionReportTest'" \
+  --no-progress --no-interaction
+```
+
+With PHP 8.4.28, PCOV and PHPUnit 12.5.50, the focused run detected 434 of
+441 mutants. All were covered. Both raw scores were 98.41% against the 80%
+floors of Specification §19.4. The test double only models the GitHub CLI
+response. A production attestation still requires independent verification.
+
+Seven mutations remain equivalent for the supported shapes with unique JSON
+keys. Review them again whenever the shapes or the consumers of the internal
+maps change. They remain enabled and count against the raw score.
+
+| Location | Mutation | Reason the public outcome is unchanged |
+|---|---|---|
+| AssessmentPipeline, ObservationIntegrity, TrustedPolicyEnforcement | Store false instead of true as the membership marker | The maps are private to each operation. Membership uses isset or key differences, both of which retain false values. |
+| AssessmentPipeline | JSON depth 32 changed to 31 or 33 | Observation 0.1 admits only shallow records and a list of flat artifacts. Deeper documents fail the shape checks even if decoded. |
+| TrustedPolicyLoader | JSON depth 16 changed to 15 or 17 | Policy 0.1 requires scalar fields and two flat maps with scalar values. Nesting near either decoder limit is invalid. |
+
+Catalog metadata can have nested values. The catalog depth limit is therefore
+tested on both sides of the boundary.
+
+## Remaining integration work
+
+Connect Configurator and DI adapters after policy review. Keep the existing
+security and release gates independent of this experiment.

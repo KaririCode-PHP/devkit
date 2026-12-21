@@ -136,6 +136,27 @@ final class PhpUnitRunnerCoverageTest extends TestCase
     }
 
     #[Test]
+    public function requestingCoverageInTheEnvironmentCannotLoadAMissingDriver(): void
+    {
+        $runner = var_export(\dirname(__DIR__, 3) . '/src/Runner', true);
+        $probe = <<<PHP
+            require {$runner} . '/../Contract/ToolRunner.php';
+            require {$runner} . '/AbstractToolRunner.php';
+            require {$runner} . '/PhpUnitRunner.php';
+            putenv('XDEBUG_MODE=coverage');
+            echo KaririCode\\Devkit\\Runner\\PhpUnitRunner::hostHasCoverageDriver() ? 'yes' : 'no';
+            PHP;
+        $result = new ProcessExecutor($this->projectRoot)->execute(
+            toolName: 'php',
+            command: [PHP_BINARY, '-n', '-d', 'pcov.enabled=0', '-r', $probe],
+            inContainer: false,
+        );
+
+        self::assertSame(0, $result->exitCode, $result->stderr);
+        self::assertSame('no', $result->stdout);
+    }
+
+    #[Test]
     public function hostProbeReflectsTheLoadedExtensions(): void
     {
         $expected = (\extension_loaded('pcov') && (bool) \ini_get('pcov.enabled'))
