@@ -11,6 +11,7 @@ use KaririCode\Devkit\Exception\InvalidPerfProfileEvidenceException;
 use KaririCode\Devkit\Exception\InvalidPerfProfileRequestException;
 use KaririCode\Devkit\Exception\PerfProfilerUnavailableException;
 use KaririCode\Devkit\Exception\PerfProfilingExecutionException;
+use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\Workspace;
 use Override;
 use RuntimeException;
@@ -174,9 +175,8 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
     /** @return array<array-key, mixed> */
     private function readProbe(string $path, int $period): array
     {
-        $size = @filesize($path);
-        $bytes = false === $size || $size > 524288 ? false : @file_get_contents($path);
-        $record = false === $bytes ? null : json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
+        $bytes = DocumentFile::read($path, 524_288);
+        $record = null === $bytes ? null : json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
         if (! \is_array($record) || 'excimer' !== ($record['provider'] ?? null) || $period !== ($record['period_ms'] ?? null)) {
             throw InvalidPerfProfileEvidenceException::unusableRecord();
         }
