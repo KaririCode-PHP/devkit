@@ -1,0 +1,124 @@
+{
+  "status": "observed-static-subset",
+  "repositories": {
+    "async-primitives": {
+      "revision": "f346a6ff23a857511587eb69784b2dcfb1808d10",
+      "files": 42,
+      "directSplThrows": 0,
+      "parseErrors": 0,
+      "factoryTextCandidates": 2
+    },
+    "async": {
+      "revision": "0e1e518dacc2c97a92a87549d2ce6b2b1887c8ff",
+      "files": 50,
+      "directSplThrows": 0,
+      "parseErrors": 0,
+      "factoryTextCandidates": 0
+    },
+    "cache": {
+      "revision": "4231e103dbd2f71110af294b9902f8d5274657f8",
+      "files": 71,
+      "directSplThrows": 0,
+      "parseErrors": 0,
+      "factoryTextCandidates": 0
+    },
+    "circuit-breaker": {
+      "revision": "5933d56fa6338153369862c64d23d4a185e1a29e",
+      "files": 29,
+      "directSplThrows": 0,
+      "parseErrors": 0,
+      "factoryTextCandidates": 2
+    },
+    "configurator": {
+      "revision": "d2faf3275c6a1c7b2213aa1fb21c45cda8914f1d",
+      "files": 56,
+      "directSplThrows": 0,
+      "parseErrors": 0,
+      "factoryTextCandidates": 0
+    },
+    "dependency-injection": {
+      "revision": "bc070449b8d22789a3297949f2e4e3035d757c09",
+      "files": 37,
+      "directSplThrows": 0,
+      "parseErrors": 0,
+      "factoryTextCandidates": 6
+    },
+    "devkit": {
+      "revision": "3086c044a2c2499d52fcd2623c276daa3ad1687c",
+      "files": 218,
+      "directSplThrows": 297,
+      "parseErrors": 0,
+      "factoryTextCandidates": 2
+    },
+    "dotenv": {
+      "revision": "7ae2f01a949c7446a9cbfd89bc93b87a1efda58d",
+      "files": 61,
+      "directSplThrows": 0,
+      "parseErrors": 0,
+      "factoryTextCandidates": 2
+    },
+    "eventloop": {
+      "revision": "d8b419f0e68004843639198dbaaed69181d74911",
+      "files": 37,
+      "directSplThrows": 0,
+      "parseErrors": 0,
+      "factoryTextCandidates": 0
+    },
+    "logging": {
+      "revision": "25a1cf81d53d7e5440610d7e0fc8ea648143b918",
+      "files": 55,
+      "directSplThrows": 0,
+      "parseErrors": 0,
+      "factoryTextCandidates": 2
+    },
+    "nosql": {
+      "revision": "6059430d0ea8012fdf8c66fde073292495a7d479",
+      "files": 116,
+      "directSplThrows": 0,
+      "parseErrors": 0,
+      "factoryTextCandidates": 0
+    },
+    "observability": {
+      "revision": "be12279f7d2cbe2c1ed1b6dc339c69382b8ee56f",
+      "files": 146,
+      "directSplThrows": 0,
+      "parseErrors": 0,
+      "factoryTextCandidates": 0
+    },
+    "queue": {
+      "revision": "783144713d49816f6b574c90a674df817b6ab9f0",
+      "files": 90,
+      "directSplThrows": 0,
+      "parseErrors": 0,
+      "factoryTextCandidates": 0
+    },
+    "redis": {
+      "revision": "5a04ea7f48a943d4cc1cf83888123cdb131a5f68",
+      "files": 166,
+      "directSplThrows": 0,
+      "parseErrors": 0,
+      "factoryTextCandidates": 0
+    },
+    "runtime": {
+      "revision": "6b33eeb19a6fcd66a500db470ccb8549e2150fd2",
+      "files": 33,
+      "directSplThrows": 0,
+      "parseErrors": 0,
+      "factoryTextCandidates": 0
+    },
+    "serializer": {
+      "revision": "de678984f1eb66044d88988fd961604d26a9bb6a",
+      "files": 37,
+      "directSplThrows": 0,
+      "parseErrors": 0,
+      "factoryTextCandidates": 1
+    },
+    "template": {
+      "revision": "35d91e6b61e3cdef97dcda58979c9819284bdde0",
+      "files": 101,
+      "directSplThrows": 0,
+      "parseErrors": 0,
+      "factoryTextCandidates": 6
+    }
+  }
+}
