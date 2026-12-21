@@ -71,7 +71,13 @@ final readonly class TrustedPolicyLoader
         return $this->hasSupportedVersions($policy)
             && $this->digest($policy['catalogSha256'] ?? null)
             && $this->map($policy['required'] ?? null, false)
-            && $this->map($policy['verifiers'] ?? null, true)
+            && $this->hasScopedVerifiers($policy);
+    }
+
+    /** @param array<array-key, mixed> $policy */
+    private function hasScopedVerifiers(array $policy): bool
+    {
+        return $this->map($policy['verifiers'] ?? null, true)
             && $this->bindings(
                 bindings: $policy['requirementVerifiers'] ?? null,
                 required: $policy['required'] ?? null,
