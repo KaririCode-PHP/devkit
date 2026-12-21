@@ -25,6 +25,9 @@ final readonly class ComposerResolver
         '/usr/bin/composer',
     ];
 
+    /** @param list<string> $globalPaths Ordered system installation candidates. */
+    public function __construct(private array $globalPaths = self::GLOBAL_PATHS) {}
+
     /**
      * Return the absolute path to a usable Composer binary.
      *
@@ -41,8 +44,8 @@ final readonly class ComposerResolver
         }
 
         // 3. Known global install locations
-        foreach (self::GLOBAL_PATHS as $candidate) {
-            if (is_executable($candidate)) {
+        foreach ($this->globalPaths as $candidate) {
+            if (self::usable($candidate)) {
                 return $candidate;
             }
         }
@@ -56,7 +59,7 @@ final readonly class ComposerResolver
     {
         $path = getenv('COMPOSER_BINARY');
 
-        return \is_string($path) && '' !== $path && is_executable($path) ? $path : null;
+        return \is_string($path) && '' !== $path && self::usable($path) ? $path : null;
     }
 
     /** The user-level Composer PHAR, when it is executable. */
@@ -70,6 +73,11 @@ final readonly class ComposerResolver
 
         $userPhar = $home . '/.composer/composer';
 
-        return is_executable($userPhar) ? $userPhar : null;
+        return self::usable($userPhar) ? $userPhar : null;
+    }
+
+    private static function usable(string $path): bool
+    {
+        return is_file($path) && is_executable($path);
     }
 }

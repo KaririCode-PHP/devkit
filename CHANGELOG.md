@@ -16,6 +16,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- Composer discovery skips a directory that is executable, including one that `COMPOSER_BINARY`
+  names, and goes on with the next candidate.
+- `kcode perf:profile` enforces the size limit of the native profile while it reads the file.
 - Publish the PHAR admitted by main CI, not a second build of the same commit.
   Check the admission run, provenance and asset digests before publication
   ([ADR-034](docs/adr/ADR-034-promote-the-admitted-phar.md)).
