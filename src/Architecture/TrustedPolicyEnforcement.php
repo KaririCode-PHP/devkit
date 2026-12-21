@@ -41,7 +41,7 @@ final readonly class TrustedPolicyEnforcement
         $ids = [];
         /** @var mixed $requirement */
         foreach ($requirements as $requirement) {
-                $id = \is_array($requirement) ? ($requirement['id'] ?? null) : null;
+            $id = \is_array($requirement) ? ($requirement['id'] ?? null) : null;
             if (! \is_string($id) || '' === $id || isset($ids[$id])) {
                 return false;
             }
