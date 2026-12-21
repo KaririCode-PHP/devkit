@@ -6,6 +6,8 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
 use JsonException;
+use KaririCode\Contract\Exception\Configuration;
+use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Devkit\Exception\TrivyChangedImageArchiveException;
 use KaririCode\Devkit\Exception\TrivyIncompleteScanException;
 use KaririCode\Devkit\Exception\TrivyInvalidReportException;
@@ -638,11 +640,11 @@ final class TrivyImageAdapterTest extends TestCase
     public function usesTheOfficialFailureFamiliesAndFixedCodes(): void
     {
         foreach ([
-            [TrivyUnsupportedVersionException::class, \KaririCode\Contract\Exception\Configuration::class, 9640],
-            [TrivyUnauditableImageException::class, \KaririCode\Contract\Exception\Configuration::class, 9641],
-            [TrivyIncompleteScanException::class, \KaririCode\Contract\Exception\Runtime::class, 9642],
-            [TrivyInvalidReportException::class, \KaririCode\Contract\Exception\Runtime::class, 9643],
-            [TrivyChangedImageArchiveException::class, \KaririCode\Contract\Exception\Runtime::class, 9644],
+            [TrivyUnsupportedVersionException::class, Configuration::class, 9640],
+            [TrivyUnauditableImageException::class, Configuration::class, 9641],
+            [TrivyIncompleteScanException::class, Runtime::class, 9642],
+            [TrivyInvalidReportException::class, Runtime::class, 9643],
+            [TrivyChangedImageArchiveException::class, Runtime::class, 9644],
         ] as [$class, $family, $code]) {
             $type = new \ReflectionClass($class);
             $this->assertTrue($type->isFinal());

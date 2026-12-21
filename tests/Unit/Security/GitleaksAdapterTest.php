@@ -6,6 +6,8 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
 use JsonException;
+use KaririCode\Contract\Exception\Configuration;
+use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Devkit\Exception\GitleaksIncompleteScanException;
 use KaririCode\Devkit\Exception\GitleaksInvalidReportException;
 use KaririCode\Devkit\Exception\GitleaksUnauditableProjectException;
@@ -214,10 +216,10 @@ final class GitleaksAdapterTest extends TestCase
     public function usesTheOfficialFailureFamiliesAndFixedCodes(): void
     {
         foreach ([
-            [GitleaksUnsupportedVersionException::class, \KaririCode\Contract\Exception\Configuration::class, 9680],
-            [GitleaksUnauditableProjectException::class, \KaririCode\Contract\Exception\Configuration::class, 9681],
-            [GitleaksIncompleteScanException::class, \KaririCode\Contract\Exception\Runtime::class, 9682],
-            [GitleaksInvalidReportException::class, \KaririCode\Contract\Exception\Runtime::class, 9683],
+            [GitleaksUnsupportedVersionException::class, Configuration::class, 9680],
+            [GitleaksUnauditableProjectException::class, Configuration::class, 9681],
+            [GitleaksIncompleteScanException::class, Runtime::class, 9682],
+            [GitleaksInvalidReportException::class, Runtime::class, 9683],
         ] as [$class, $family, $code]) {
             $type = new \ReflectionClass($class);
             $this->assertTrue($type->isFinal());

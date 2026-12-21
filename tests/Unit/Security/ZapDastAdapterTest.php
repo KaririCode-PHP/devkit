@@ -6,6 +6,8 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
 use JsonException;
+use KaririCode\Contract\Exception\Configuration;
+use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Devkit\Exception\ZapIncompleteScanException;
 use KaririCode\Devkit\Exception\ZapInvalidReportException;
 use KaririCode\Devkit\Exception\ZapInvalidScannerConfigurationException;
@@ -688,10 +690,10 @@ final class ZapDastAdapterTest extends TestCase
     public function usesTheOfficialFailureFamiliesAndFixedCodes(): void
     {
         foreach ([
-            [ZapInvalidScannerConfigurationException::class, \KaririCode\Contract\Exception\Configuration::class, 9650],
-            [ZapUnauditableApplicationException::class, \KaririCode\Contract\Exception\Configuration::class, 9651],
-            [ZapIncompleteScanException::class, \KaririCode\Contract\Exception\Runtime::class, 9652],
-            [ZapInvalidReportException::class, \KaririCode\Contract\Exception\Runtime::class, 9653],
+            [ZapInvalidScannerConfigurationException::class, Configuration::class, 9650],
+            [ZapUnauditableApplicationException::class, Configuration::class, 9651],
+            [ZapIncompleteScanException::class, Runtime::class, 9652],
+            [ZapInvalidReportException::class, Runtime::class, 9653],
         ] as [$class, $family, $code]) {
             $type = new \ReflectionClass($class);
             $this->assertTrue($type->isFinal());

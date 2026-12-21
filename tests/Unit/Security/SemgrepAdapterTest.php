@@ -6,6 +6,8 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
 use JsonException;
+use KaririCode\Contract\Exception\Configuration;
+use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Devkit\Exception\InvalidSecurityFindingException;
 use KaririCode\Devkit\Exception\SemgrepIncompleteScanException;
 use KaririCode\Devkit\Exception\SemgrepInvalidReportException;
@@ -446,10 +448,10 @@ final class SemgrepAdapterTest extends TestCase
     public function usesTheOfficialFailureFamiliesAndFixedCodes(): void
     {
         foreach ([
-            [SemgrepUnsupportedVersionException::class, \KaririCode\Contract\Exception\Configuration::class, 9660],
-            [SemgrepUnauditableScopeException::class, \KaririCode\Contract\Exception\Configuration::class, 9661],
-            [SemgrepIncompleteScanException::class, \KaririCode\Contract\Exception\Runtime::class, 9662],
-            [SemgrepInvalidReportException::class, \KaririCode\Contract\Exception\Runtime::class, 9663],
+            [SemgrepUnsupportedVersionException::class, Configuration::class, 9660],
+            [SemgrepUnauditableScopeException::class, Configuration::class, 9661],
+            [SemgrepIncompleteScanException::class, Runtime::class, 9662],
+            [SemgrepInvalidReportException::class, Runtime::class, 9663],
         ] as [$class, $family, $code]) {
             $type = new \ReflectionClass($class);
             $this->assertTrue($type->isFinal());

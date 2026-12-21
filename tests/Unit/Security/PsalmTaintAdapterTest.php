@@ -6,6 +6,8 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
 use JsonException;
+use KaririCode\Contract\Exception\Configuration;
+use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Devkit\Exception\PsalmIncompleteScanException;
 use KaririCode\Devkit\Exception\PsalmInvalidReportException;
 use KaririCode\Devkit\Exception\PsalmUnauditableSourceException;
@@ -255,10 +257,10 @@ final class PsalmTaintAdapterTest extends TestCase
     public function usesTheOfficialFailureFamiliesAndFixedCodes(): void
     {
         foreach ([
-            [PsalmUnsupportedVersionException::class, \KaririCode\Contract\Exception\Configuration::class, 9670],
-            [PsalmUnauditableSourceException::class, \KaririCode\Contract\Exception\Configuration::class, 9671],
-            [PsalmIncompleteScanException::class, \KaririCode\Contract\Exception\Runtime::class, 9672],
-            [PsalmInvalidReportException::class, \KaririCode\Contract\Exception\Runtime::class, 9673],
+            [PsalmUnsupportedVersionException::class, Configuration::class, 9670],
+            [PsalmUnauditableSourceException::class, Configuration::class, 9671],
+            [PsalmIncompleteScanException::class, Runtime::class, 9672],
+            [PsalmInvalidReportException::class, Runtime::class, 9673],
         ] as [$class, $family, $code]) {
             $type = new \ReflectionClass($class);
             $this->assertTrue($type->isFinal());
