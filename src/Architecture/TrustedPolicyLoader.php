@@ -26,7 +26,7 @@ final readonly class TrustedPolicyLoader
     /** @return TrustedPolicy|null */
     public function load(string $bytes, string $trustedDigest, string $catalogBytes): ?array
     {
-        if (\strlen($bytes) > 1_048_576 || \strlen($catalogBytes) > 8_388_608 || ! hash_equals($trustedDigest, hash('sha256', $bytes))) {
+        if (! $this->authenticates(bytes: $bytes, trustedDigest: $trustedDigest, catalogBytes: $catalogBytes)) {
             return null;
         }
 
@@ -49,6 +49,13 @@ final readonly class TrustedPolicyLoader
         }
 
         return $policy;
+    }
+
+    private function authenticates(string $bytes, string $trustedDigest, string $catalogBytes): bool
+    {
+        return \strlen($bytes) <= 1_048_576
+            && \strlen($catalogBytes) <= 8_388_608
+            && hash_equals($trustedDigest, hash('sha256', $bytes));
     }
 
     /**
