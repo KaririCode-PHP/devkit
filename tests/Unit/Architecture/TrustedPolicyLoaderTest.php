@@ -110,16 +110,37 @@ final class TrustedPolicyLoaderTest extends TestCase
         }
     }
 
+    #[Test]
+    public function rejectsAPlanWithoutOneRegisteredVerifierPerRequiredId(): void
+    {
+        $loader = new TrustedPolicyLoader();
+        foreach ([
+            ['schemaVersion' => '0.1'],
+            ['requirementVerifiers' => null],
+            ['requirementVerifiers' => []],
+            ['required' => ['I1' => true, 'I2' => false], 'requirementVerifiers' => ['I1' => 'v']],
+            ['requirementVerifiers' => ['I1' => 'v', 'I2' => 'v']],
+            ['requirementVerifiers' => ['I1' => 'unknown']],
+            ['requirementVerifiers' => ['I1' => ['v']]],
+        ] as $override) {
+            $bytes = $this->policy($override);
+            self::assertNull($loader->load(bytes: $bytes, trustedDigest: hash('sha256', $bytes), catalogBytes: '{}'));
+        }
+    }
+
     /** @param array<string, mixed> $overrides */
     private function policy(array $overrides = []): string
     {
+        $required = $overrides['required'] ?? ['I1' => true];
+
         return json_encode(array_replace([
-            'schemaVersion' => '0.1',
+            'schemaVersion' => '0.2',
             'specification' => '4.8.1',
             'arfa' => '1.3',
             'catalogSha256' => hash('sha256', '{}'),
-            'required' => ['I1' => true],
+            'required' => $required,
             'verifiers' => ['v' => str_repeat('a', 64)],
+            'requirementVerifiers' => \is_array($required) ? array_fill_keys(array_keys($required), 'v') : [],
         ], $overrides), JSON_THROW_ON_ERROR);
     }
 }

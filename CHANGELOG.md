@@ -15,6 +15,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- Experimental architecture policy 0.2 requires a pinned verifier binding for
+  each required ID. A registered but unassigned verifier cannot satisfy that
+  requirement. Legacy unscoped policies fail preflight.
+
 - Composer discovery skips executable directories, including a directory named by
   the explicit environment override. It continues with the next candidate.
 - Native profile reads enforce the size limit while reading the file.

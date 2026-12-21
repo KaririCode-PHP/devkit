@@ -27,7 +27,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(AdmissionEvaluator::class)]
 final class AttestedAdmissionReportTest extends TestCase
 {
-    private const string CATALOG = '{"schemaVersion":"0.1","requirements":[{"id":"I1"}]}';
+    private const string CATALOG = '{"schemaVersion":"0.1","requirements":[{"id":"I1"},{"id":"I2"}]}';
     private const array SIGNER = [
         'repository' => 'owner/trusted',
         'revision' => '0123456789abcdef0123456789abcdef01234567',
@@ -139,18 +139,40 @@ final class AttestedAdmissionReportTest extends TestCase
         self::assertFileExists($this->directory . '/calls');
     }
 
+    #[Test]
+    #[Group('fail-closed')]
+    public function registeredVerifierCannotApproveAnotherRequirement(): void
+    {
+        $this->assertReport(
+            entries: [$this->entry(requirement: 'I2')],
+            code: 2,
+            verdict: 'inconclusive',
+            invalid: 1,
+            incomplete: ['I2'],
+            requirement: 'I2',
+        );
+        self::assertFileDoesNotExist($this->directory . '/calls');
+
+        $this->assertReport(
+            entries: [$this->entry(requirement: 'I2', verifier: 'other')],
+            code: 0,
+            verdict: 'admitted',
+            requirement: 'I2',
+        );
+    }
+
     /** @return array{attestation: ArtifactAttestation, signer: array<string, string>, expected: array<string, mixed>, artifacts: array<string, string>} */
-    private function entry(string $state = 'observed', ?string $attestedDigest = null, int $size = 0): array
+    private function entry(string $state = 'observed', ?string $attestedDigest = null, int $size = 0, string $requirement = 'I1', string $verifier = 'check'): array
     {
         $expected = [
-            'requirementId' => 'I1',
+            'requirementId' => $requirement,
             'subject' => [
                 'repository' => 'owner/repo',
                 'revision' => str_repeat('a', 40),
                 'catalogSha256' => hash('sha256', self::CATALOG),
                 'lockSha256' => hash('sha256', 'lock'),
             ],
-            'verifier' => ['id' => 'check', 'sha256' => hash('sha256', 'verifier')],
+            'verifier' => ['id' => $verifier, 'sha256' => hash('sha256', 'verifier')],
             'execution' => ['runId' => 'run-1', 'outcome' => 'completed', 'environmentSha256' => hash('sha256', 'environment')],
         ];
         $bytes = json_encode([
@@ -198,15 +220,16 @@ final class AttestedAdmissionReportTest extends TestCase
      * @param list<string> $rejected
      * @param list<string> $incomplete
      */
-    private function assertReport(array $entries, int $code, string $verdict, int $invalid = 0, array $rejected = [], array $incomplete = []): void
+    private function assertReport(array $entries, int $code, string $verdict, int $invalid = 0, array $rejected = [], array $incomplete = [], string $requirement = 'I1'): void
     {
         $policy = json_encode([
-            'schemaVersion' => '0.1',
+            'schemaVersion' => '0.2',
             'specification' => '4.8.1',
             'arfa' => '1.3',
             'catalogSha256' => hash('sha256', self::CATALOG),
-            'required' => ['I1' => true],
-            'verifiers' => ['check' => hash('sha256', 'verifier')],
+            'required' => [$requirement => true],
+            'verifiers' => ['check' => hash('sha256', 'verifier'), 'other' => hash('sha256', 'verifier')],
+            'requirementVerifiers' => [$requirement => 'I1' === $requirement ? 'check' : 'other'],
         ], JSON_THROW_ON_ERROR);
         $tool = $this->directory . '/gh';
         $report = new AttestedAdmissionReport()->execute(

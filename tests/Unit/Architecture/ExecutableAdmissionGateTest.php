@@ -21,12 +21,13 @@ final class ExecutableAdmissionGateTest extends TestCase
         $catalog = '{"schemaVersion":"0.1","requirements":[{"id":"I1"}]}';
         $digest = str_repeat('a', 64);
         $policy = json_encode([
-            'schemaVersion' => '0.1',
+            'schemaVersion' => '0.2',
             'specification' => '4.8.1',
             'arfa' => '1.3',
             'catalogSha256' => hash('sha256', $catalog),
             'required' => ['I1' => true],
             'verifiers' => ['v' => $digest],
+            'requirementVerifiers' => ['I1' => 'v'],
         ], JSON_THROW_ON_ERROR);
         $context = new TrustedExecutionContext(
             repository: 'owner/repo',

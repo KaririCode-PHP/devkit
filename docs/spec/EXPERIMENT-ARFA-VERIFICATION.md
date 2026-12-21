@@ -8,7 +8,7 @@ ToolResult and Security/BoundedResult already represent process execution. Execu
 ## Ports (conceptual, not PHP APIs)
 - Catalog reader: pinned catalog bytes -> validated obligations; duplicate IDs or unknown schema fail.
 - Applicability evaluator: trusted profile + component capability mapping -> required, excluded with justification, or unresolved.
-- Planner: obligations + trusted verifier registry -> ordered verification tasks, explicit missing verifiers.
+- Planner: obligations + trusted verifier registry -> ordered verification tasks, explicit missing verifiers. Policy 0.2 binds each requirement to one registered verifier ID and its digest; registry membership alone does not authorize an observation.
 - Runner: task + pinned execution context -> bounded process result and artifacts.
 - Interpreter: process result + independently checked oracle -> observation, counterexample or unknown.
 - Evidence validator: observation + trusted expected context + artifact bytes -> accepted or invalid evidence.

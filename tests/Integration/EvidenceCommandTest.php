@@ -91,12 +91,13 @@ final class EvidenceCommandTest extends KcodeTestCase
     {
         $catalog = '{"schemaVersion":"0.1","requirements":[{"id":"I1"}]}';
         $policy = json_encode([
-            'schemaVersion' => '0.1',
+            'schemaVersion' => '0.2',
             'specification' => '4.8.1',
             'arfa' => '1.3',
             'catalogSha256' => hash('sha256', $catalog),
             'required' => [$id => true],
             'verifiers' => ['fixture' => hash('sha256', 'fixture')],
+            'requirementVerifiers' => [$id => 'fixture'],
         ], JSON_THROW_ON_ERROR);
         $path = $this->directory . '/' . $id . '.json';
         file_put_contents($path, $policy);

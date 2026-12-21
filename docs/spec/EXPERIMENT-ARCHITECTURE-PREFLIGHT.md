@@ -10,6 +10,15 @@ Use local regular files. Stream wrappers are refused. The maximum sizes are 1 Mi
 for the policy and 8 MiB for the catalog. Each required identifier must appear in
 the pinned catalog, which must contain no duplicate requirement identifiers.
 
+Policy schema 0.2 requires a `requirementVerifiers` object. Its keys must be
+exactly the keys of `required`, and each value must name one ID registered in
+`verifiers` with a pinned digest. For example, `"requirementVerifiers": {"I1": "state"}`
+authorizes `state` only for `I1` unless another explicit binding names it.
+A matching digest under a different verifier ID does not authorize that ID.
+Regenerate and independently approve the policy digest when migrating;
+legacy 0.1 policies with a global allowlist are rejected. Catalog and observation
+schemas remain 0.1.
+
 The separate native report uses exit 0 for admission, 1 for a verified
 counterexample and 2 for an inconclusive result. Invalid entries count across
 context, provenance and integrity checks. They prevent admission even in a

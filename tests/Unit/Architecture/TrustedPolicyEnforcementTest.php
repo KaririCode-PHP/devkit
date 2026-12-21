@@ -85,16 +85,17 @@ final class TrustedPolicyEnforcementTest extends TestCase
         }
     }
 
-    /** @return array{schemaVersion: string, specification: string, arfa: string, catalogSha256: string, required: array<string, bool>, verifiers: array<string, string>} */
+    /** @return array{schemaVersion: string, specification: string, arfa: string, catalogSha256: string, required: array<string, bool>, verifiers: array<string, string>, requirementVerifiers: array<string, string>} */
     private function policy(string $catalog): array
     {
         return [
-            'schemaVersion' => '0.1',
+            'schemaVersion' => '0.2',
             'specification' => '4.8.1',
             'arfa' => '1.3',
             'catalogSha256' => hash('sha256', $catalog),
             'required' => ['I1' => true],
-            'verifiers' => ['v' => str_repeat('a', 64)],
+            'verifiers' => ['v' => str_repeat('a', 64), 'other' => str_repeat('a', 64)],
+            'requirementVerifiers' => ['I1' => 'v'],
         ];
     }
 }

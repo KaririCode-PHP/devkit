@@ -10,8 +10,8 @@ use JsonException;
  * Loads a bounded experimental policy from bytes authenticated by an
  * independently supplied SHA-256 pin. Never trust a pin from the candidate.
  *
- * @phpstan-type TrustedPolicy array{schemaVersion: string, specification: string, arfa: string, catalogSha256: string, required: array<string, bool>, verifiers: array<string, string>}
- * @psalm-type TrustedPolicy array{schemaVersion: string, specification: string, arfa: string, catalogSha256: string, required: array<string, bool>, verifiers: array<string, string>}
+ * @phpstan-type TrustedPolicy array{schemaVersion: string, specification: string, arfa: string, catalogSha256: string, required: array<string, bool>, verifiers: array<string, string>, requirementVerifiers: array<string, string>}
+ * @psalm-type TrustedPolicy array{schemaVersion: string, specification: string, arfa: string, catalogSha256: string, required: array<string, bool>, verifiers: array<string, string>, requirementVerifiers: array<string, string>}
  */
 final readonly class TrustedPolicyLoader
 {
@@ -64,20 +64,25 @@ final readonly class TrustedPolicyLoader
      */
     private function accepts(mixed $policy): bool
     {
-        if (! \is_array($policy) || 6 !== \count($policy)) {
+        if (! \is_array($policy) || 7 !== \count($policy)) {
             return false;
         }
 
         return $this->hasSupportedVersions($policy)
             && $this->digest($policy['catalogSha256'] ?? null)
             && $this->map($policy['required'] ?? null, false)
-            && $this->map($policy['verifiers'] ?? null, true);
+            && $this->map($policy['verifiers'] ?? null, true)
+            && $this->bindings(
+                bindings: $policy['requirementVerifiers'] ?? null,
+                required: $policy['required'] ?? null,
+                verifiers: $policy['verifiers'] ?? null,
+            );
     }
 
     /** @param array<array-key, mixed> $policy */
     private function hasSupportedVersions(array $policy): bool
     {
-        return '0.1' === ($policy['schemaVersion'] ?? null)
+        return '0.2' === ($policy['schemaVersion'] ?? null)
             && '4.8.1' === ($policy['specification'] ?? null)
             && '1.3' === ($policy['arfa'] ?? null);
     }
@@ -102,6 +107,13 @@ final readonly class TrustedPolicyLoader
         }
 
         return array_all($ids, static fn(string $id): bool => isset($required['ARFA-1.3-' . $id]));
+    }
+
+    private function bindings(mixed $bindings, mixed $required, mixed $verifiers): bool
+    {
+        return \is_array($bindings) && \is_array($required) && \is_array($verifiers)
+            && [] === array_diff_key($required, $bindings) && [] === array_diff_key($bindings, $required)
+            && array_all($bindings, static fn(mixed $id): bool => \is_string($id) && isset($verifiers[$id]));
     }
 
     private function digest(mixed $value): bool

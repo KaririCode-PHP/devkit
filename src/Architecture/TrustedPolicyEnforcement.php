@@ -73,11 +73,16 @@ final readonly class TrustedPolicyEnforcement
      */
     public function acceptsContext(array $policy, array $expected): bool
     {
-        return isset($expected['requirementId'])
-            && \is_string($expected['requirementId'])
-            && \array_key_exists($expected['requirementId'], $policy['required'])
+        $requirement = $expected['requirementId'] ?? null;
+
+        return \is_string($requirement)
+            && \array_key_exists($requirement, $policy['required'])
             && $this->matchesCatalog($policy['catalogSha256'], $expected['subject'] ?? null)
-            && $this->acceptsVerifier($policy['verifiers'], $expected['verifier'] ?? null);
+            && $this->acceptsVerifier(
+                verifiers: $policy['verifiers'],
+                authorized: $policy['requirementVerifiers'][$requirement] ?? null,
+                verifier: $expected['verifier'] ?? null,
+            );
     }
 
     private function matchesCatalog(string $catalogSha256, mixed $subject): bool
@@ -86,12 +91,11 @@ final readonly class TrustedPolicyEnforcement
     }
 
     /** @param array<string, string> $verifiers */
-    private function acceptsVerifier(array $verifiers, mixed $verifier): bool
+    private function acceptsVerifier(array $verifiers, ?string $authorized, mixed $verifier): bool
     {
-        return \is_array($verifier)
-            && isset($verifier['id'], $verifier['sha256'])
-            && \is_string($verifier['id']) && \is_string($verifier['sha256'])
-            && isset($verifiers[$verifier['id']])
-            && hash_equals($verifiers[$verifier['id']], $verifier['sha256']);
+        return null !== $authorized && isset($verifiers[$authorized])
+            && \is_array($verifier) && $authorized === ($verifier['id'] ?? null)
+            && isset($verifier['sha256']) && \is_string($verifier['sha256'])
+            && hash_equals($verifiers[$authorized], $verifier['sha256']);
     }
 }
