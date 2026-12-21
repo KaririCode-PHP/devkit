@@ -15,6 +15,39 @@ use PHPUnit\Framework\TestCase;
 final class TrustedPolicyLoaderTest extends TestCase
 {
     #[Test]
+    public function rejectsEverySingleOmissionFromCumulativeLevelPlans(): void
+    {
+        $loader = new TrustedPolicyLoader();
+        $required = [];
+        foreach ([
+            1 => ['I1 I2 I3 I4 A2 A3 L1-DPO L1-SYNC L1-PROTOCOL', 1, 13],
+            2 => ['L2-FUTURE L2-LOOP L2-PIPELINE L2-IO L2-DOC L2-DETECT', 14, 19],
+            3 => ['L3-WORKER L3-STREAM L3-METRICS L3-ADAPT', 20, 24],
+        ] as $level => [$ids, $first, $last]) {
+            foreach (explode(' ', $ids) as $id) {
+                $required['ARFA-1.3-' . $id] = true;
+            }
+            foreach (range($first, $last) as $number) {
+                $required['ARFA-1.3-D' . str_pad((string) $number, 2, '0', STR_PAD_LEFT)] = true;
+            }
+            $catalog = json_encode(['schemaVersion' => '0.1', 'requirements' => array_map(static fn(string $id): array => ['id' => $id], array_keys($required))], JSON_THROW_ON_ERROR);
+            $base = ['experimentalLevel' => $level, 'catalogSha256' => hash('sha256', $catalog)];
+            $policy = $this->policy($base + ['required' => $required]);
+            self::assertNotNull($loader->loadPlan(bytes: $policy, trustedDigest: hash('sha256', $policy), catalogBytes: $catalog));
+            foreach (array_keys($required) as $id) {
+                $partial = $required;
+                unset($partial[$id]);
+                $policy = $this->policy($base + ['required' => $partial]);
+                self::assertNull($loader->loadPlan(bytes: $policy, trustedDigest: hash('sha256', $policy), catalogBytes: $catalog), $id);
+            }
+        }
+        foreach ([null, '1', 0, 4, true] as $invalid) {
+            $policy = $this->policy(['experimentalLevel' => $invalid, 'required' => $required, 'catalogSha256' => hash('sha256', $catalog)]);
+            self::assertNull($loader->loadPlan(bytes: $policy, trustedDigest: hash('sha256', $policy), catalogBytes: $catalog));
+        }
+    }
+
+    #[Test]
     public function loadsOnlyPlansWithPinnedCatalogMembership(): void
     {
         $loader = new TrustedPolicyLoader();

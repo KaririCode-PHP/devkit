@@ -37,6 +37,13 @@ final readonly class TrustedPolicyLoader
             return null;
         }
 
+        if (\is_array($policy) && \array_key_exists('experimentalLevel', $policy)) {
+            if (! $this->coversLevel($policy['experimentalLevel'], $policy['required'] ?? null)) {
+                return null;
+            }
+            unset($policy['experimentalLevel']);
+        }
+
         if (! $this->accepts($policy) || ! hash_equals($policy['catalogSha256'], hash('sha256', $catalogBytes))) {
             return null;
         }
@@ -66,6 +73,28 @@ final readonly class TrustedPolicyLoader
         return '0.1' === ($policy['schemaVersion'] ?? null)
             && '4.8.1' === ($policy['specification'] ?? null)
             && '1.3' === ($policy['arfa'] ?? null);
+    }
+
+    /** Cumulative floor for the experimental catalog at specification e457f38. */
+    private function coversLevel(mixed $level, mixed $required): bool
+    {
+        if (! \is_array($required) || ! \in_array($level, [1, 2, 3], true)) {
+            return false;
+        }
+
+        $ids = ['I1', 'I2', 'I3', 'I4', 'A2', 'A3', 'L1-DPO', 'L1-SYNC', 'L1-PROTOCOL'];
+        if ($level >= 2) {
+            $ids = [...$ids, 'L2-FUTURE', 'L2-LOOP', 'L2-PIPELINE', 'L2-IO', 'L2-DOC', 'L2-DETECT'];
+        }
+        if (3 === $level) {
+            $ids = [...$ids, 'L3-WORKER', 'L3-STREAM', 'L3-METRICS', 'L3-ADAPT'];
+        }
+        $last = [1 => 13, 2 => 19, 3 => 24][$level];
+        foreach (range(1, $last) as $number) {
+            $ids[] = \sprintf('D%02d', $number);
+        }
+
+        return array_all($ids, static fn(string $id): bool => isset($required['ARFA-1.3-' . $id]));
     }
 
     private function digest(mixed $value): bool

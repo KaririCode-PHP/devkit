@@ -14,3 +14,16 @@ The separate native report uses exit 0 for admission, 1 for a verified
 counterexample and 2 for an inconclusive result. Invalid entries count across
 context, provenance and integrity checks. They prevent admission even in a
 complete batch, while a verified counterexample still takes precedence.
+
+## Experimental runtime plans
+
+The trusted policy author can set the top-level integer `experimentalLevel`
+to 1, 2 or 3. The loader then requires a cumulative minimum of 22, 34 or
+43 IDs from [the draft catalog](https://github.com/KaririCode-PHP/specification/blob/e457f38aa42337ead0e8986332c1da1b1042feb9/arfa/experimental-requirements.json).
+These counts include the Appendix D checklist. Keep both the catalog digest
+and the policy digest under independent review. A false flag still requires
+the obligation and prevents admission based solely on an observation.
+
+Omitting the field retains component-specific policy checks. Never promote
+a component result to a runtime level. The loader checks the ID set only.
+A successful preflight supplies no evidence of execution or conformance.
