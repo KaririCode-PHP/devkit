@@ -27,7 +27,7 @@ final readonly class ExecutableAdmissionGate
      * }> $entries
      * @return array{exitCode: int, verdict: string, rejected: list<string>, incomplete: list<string>, invalidEvidence: int}
      */
-    public function evaluate(array $required, array $entries, string $tool, string $toolDigest): array
+    private function evaluate(array $required, array $entries, string $tool, string $toolDigest): array
     {
         $result = $this->assessment->evaluate($required, $entries, $tool, $toolDigest);
         $exitCode = match ($result['verdict']) {
@@ -48,7 +48,7 @@ final readonly class ExecutableAdmissionGate
      * }> $entries
      * @return array{exitCode: int, verdict: string, rejected: list<string>, incomplete: list<string>, invalidEvidence: int}
      */
-    public function evaluatePinned(string $policyBytes, string $policyDigest, string $catalogBytes, array $entries, string $tool, string $toolDigest): array
+    public function evaluatePinned(string $policyBytes, string $policyDigest, string $catalogBytes, array $entries, string $tool, string $toolDigest, TrustedExecutionContext $context): array
     {
         $policy = new TrustedPolicyLoader()->load($policyBytes, $policyDigest, $catalogBytes);
         $enforcement = new TrustedPolicyEnforcement();
@@ -56,7 +56,7 @@ final readonly class ExecutableAdmissionGate
             return ['exitCode' => 2, 'verdict' => 'inconclusive', 'rejected' => [], 'incomplete' => [], 'invalidEvidence' => 1];
         }
 
-        $accepted = array_values(array_filter($entries, static fn(array $entry): bool => $enforcement->acceptsContext($policy, $entry['expected'])));
+        $accepted = array_values(array_filter($entries, static fn(array $entry): bool => $enforcement->acceptsContext($policy, $entry['expected']) && $context->accepts($entry['expected'], $entry['signer'])));
         $result = $this->evaluate($policy['required'], $accepted, $tool, $toolDigest);
         $result['invalidEvidence'] += \count($entries) - \count($accepted);
         if (0 !== $result['invalidEvidence'] && 0 === $result['exitCode']) {
