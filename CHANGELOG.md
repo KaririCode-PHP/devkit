@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- `kcode config:providers [source-dir]` builds each `ConfigProvider` of the project and checks its
+  namespace, defaults and schema against each other. It exits 1 on a disagreement and 2 when a provider
+  could not be asked, and says that the component was not booted.
+
 ### Fixed
 
 - Publish the PHAR admitted by main CI, not a second build of the same commit.

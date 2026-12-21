@@ -119,7 +119,7 @@ declare(strict_types=1);
     $app->register(new \KaririCode\Devkit\Command\AssureCommand($launcher));
     $app->register(new \KaririCode\Devkit\Command\FormatCommand());
     $app->register(new \KaririCode\Devkit\Command\RunCommand());
-    foreach (['complexity', 'secret:scan', 'sbom', 'coverage:evidence'] as $qualityCommand) {
+    foreach (['complexity', 'secret:scan', 'sbom', 'config:providers', 'coverage:evidence'] as $qualityCommand) {
         $app->register(new \KaririCode\Devkit\Command\QualityScriptCommand($qualityCommand));
     }
     $app->register(new \KaririCode\Devkit\Command\SpecificationCheckCommand());

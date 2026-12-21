@@ -233,8 +233,17 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
     private function adapter(string $id, array $pin, SourceScope $scope, string $workspace): ScanProvider
     {
         return match ($id) {
-            ComposerAuditAdapter::PROJECT => new ComposerAuditAdapter($pin['version'], $pin['sha256'], $scope->root),
-            ComposerAuditAdapter::TOOLCHAIN => new ComposerAuditAdapter($pin['version'], $pin['sha256'], $scope->root, true),
+            ComposerAuditAdapter::PROJECT => new ComposerAuditAdapter(
+                version: $pin['version'],
+                sha256: $pin['sha256'],
+                root: $scope->root,
+            ),
+            ComposerAuditAdapter::TOOLCHAIN => new ComposerAuditAdapter(
+                version: $pin['version'],
+                sha256: $pin['sha256'],
+                root: $scope->root,
+                toolchain: true,
+            ),
             GitleaksAdapter::ID => new GitleaksAdapter($pin['version'], $pin['sha256'], $scope->root, $workspace),
             PsalmTaintAdapter::ID => new PsalmTaintAdapter($pin['version'], $pin['sha256'], $scope, $workspace),
             SemgrepAdapter::ID => new SemgrepAdapter($pin['version'], $pin['sha256'], $scope, $workspace),
