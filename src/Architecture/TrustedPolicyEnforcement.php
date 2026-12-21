@@ -59,14 +59,14 @@ final readonly class TrustedPolicyEnforcement
     {
         /** @var mixed $id */
         $id = $expected['requirementId'] ?? null;
-        $subject = $expected['subject'] ?? null;
-        $verifier = $expected['verifier'] ?? null;
+        $subject = \is_array($expected['subject'] ?? null) ? $expected['subject'] : [];
+        $verifier = \is_array($expected['verifier'] ?? null) ? $expected['verifier'] : [];
 
-        $verifierId = \is_array($verifier) ? ($verifier['id'] ?? null) : null;
-        $digest = \is_array($verifier) ? ($verifier['sha256'] ?? null) : null;
+        $verifierId = \is_string($verifier['id'] ?? null) ? $verifier['id'] : null;
+        $digest = \is_string($verifier['sha256'] ?? null) ? $verifier['sha256'] : null;
 
         return \is_string($id) && \array_key_exists($id, $policy['required'])
-            && \is_array($subject) && $policy['catalogSha256'] === ($subject['catalogSha256'] ?? null)
+            && $policy['catalogSha256'] === ($subject['catalogSha256'] ?? null)
             && \is_string($verifierId) && \is_string($digest)
             && isset($policy['verifiers'][$verifierId])
             && hash_equals($policy['verifiers'][$verifierId], $digest);
