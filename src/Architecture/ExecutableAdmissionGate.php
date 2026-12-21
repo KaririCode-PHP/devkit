@@ -38,4 +38,32 @@ final readonly class ExecutableAdmissionGate
 
         return ['exitCode' => $exitCode, ...$result];
     }
+
+    /**
+     * @param list<array{
+     *     attestation: ArtifactAttestation,
+     *     signer: array{repository: string, revision: string, ref: string, workflow: string},
+     *     expected: array<string, mixed>,
+     *     artifacts: array<string, string>
+     * }> $entries
+     * @return array{exitCode: int, verdict: string, rejected: list<string>, incomplete: list<string>, invalidEvidence: int}
+     */
+    public function evaluatePinned(string $policyBytes, string $policyDigest, string $catalogBytes, array $entries, string $tool, string $toolDigest): array
+    {
+        $policy = new TrustedPolicyLoader()->load($policyBytes, $policyDigest, $catalogBytes);
+        $enforcement = new TrustedPolicyEnforcement();
+        if (null === $policy || ! $enforcement->acceptsCatalog($policy, $catalogBytes)) {
+            return ['exitCode' => 2, 'verdict' => 'inconclusive', 'rejected' => [], 'incomplete' => [], 'invalidEvidence' => 1];
+        }
+
+        $accepted = array_values(array_filter($entries, static fn(array $entry): bool => $enforcement->acceptsContext($policy, $entry['expected'])));
+        $result = $this->evaluate($policy['required'], $accepted, $tool, $toolDigest);
+        $result['invalidEvidence'] += \count($entries) - \count($accepted);
+        if (0 !== $result['invalidEvidence'] && 0 === $result['exitCode']) {
+            $result['exitCode'] = 2;
+            $result['verdict'] = 'inconclusive';
+        }
+
+        return $result;
+    }
 }
