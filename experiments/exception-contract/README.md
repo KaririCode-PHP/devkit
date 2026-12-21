@@ -4,10 +4,18 @@ This development-only audit checks a static subset of KaririCode
 Specification 4.8.1 §8.4. It does not change the PHAR, enforce a
 repository-wide gate, replace conformance tests, or claim ARFA admission.
 
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| [`bin/audit-exception-contract.php`](bin/audit-exception-contract.php) | Runs the static review without loading the audited project. |
+| [`tests/fixtures/ExceptionConstruction.php`](tests/fixtures/ExceptionConstruction.php) | Positive and negative controls for AST name resolution. |
+| [`evidence/2026-12-21/repository-baseline.json`](evidence/2026-12-21/repository-baseline.json) | Dated observations tied to repository revisions; not an allowlist. |
+
 Run from a DevKit checkout with development dependencies installed:
 
 ```sh
-php experiments/exception-contract/audit.php vendor/autoload.php src
+php experiments/exception-contract/bin/audit-exception-contract.php vendor/autoload.php src
 ```
 
 Exit 0 means no direct generic SPL throw was observed. Exit 1 means at
@@ -15,6 +23,16 @@ least one was found. Exit 2 means a missing source or parse failure.
 The JSON also identifies named factory parameters that need a human
 review. A parameter name alone does not prove the caller writes the
 error message. A zero finding count does not establish §8.4 conformance.
+
+To verify the fixture, run the same entry point against its source directory:
+
+```sh
+php experiments/exception-contract/bin/audit-exception-contract.php \
+  vendor/autoload.php experiments/exception-contract/tests/fixtures
+```
+
+Expect exit 1, exactly two diagnostics for direct SPL throws and no parse
+errors. The local type, named construction and rethrow are not flagged.
 
 ## Initial observations
 
