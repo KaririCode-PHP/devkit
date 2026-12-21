@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationPortalCatalog;
+use KaririCode\Devkit\Exception\MissingDocumentationArtifactArgumentException;
+use KaririCode\Devkit\Exception\UnreadableKnowledgeArtifactException;
 use Override;
-use RuntimeException;
 
 final class DocumentationPortalCommand extends AbstractCommand
 {
@@ -38,12 +38,12 @@ final class DocumentationPortalCommand extends AbstractCommand
             array_shift($arguments);
         }
         if ([] === $arguments) {
-            throw new InvalidArgumentException('Expected knowledge artifact file paths.');
+            throw MissingDocumentationArtifactArgumentException::withArtifactPaths();
         }
         $artifacts = [];
         foreach ($arguments as $path) {
             if (! is_file($path) || false === ($bytes = file_get_contents($path))) {
-                throw new RuntimeException('Cannot read knowledge artifact: ' . $path);
+                throw UnreadableKnowledgeArtifactException::fileCannotBeRead($path);
             }
             $artifacts[] = $bytes;
         }

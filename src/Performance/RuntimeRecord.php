@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
-use InvalidArgumentException;
 use JsonException;
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Exception\MissingMeasuredRuntimeRecordException;
 
 /**
  * What a measured PHP process reports about itself when it ends: its version, whether OPcache and
@@ -50,7 +50,7 @@ final readonly class RuntimeRecord
         $fields = self::fields($json);
 
         return new self(
-            Decoded::string($fields['php_version'] ?? null) ?? throw new InvalidArgumentException('The measured process left no runtime record.'),
+            Decoded::string($fields['php_version'] ?? null) ?? throw MissingMeasuredRuntimeRecordException::notProduced(),
             true === ($fields['opcache'] ?? null),
             true === ($fields['jit'] ?? null),
             Decoded::int($fields['gc_runs'] ?? null) ?? 0,
@@ -63,8 +63,8 @@ final readonly class RuntimeRecord
     {
         try {
             return Decoded::map(json_decode($json, true, 4, JSON_THROW_ON_ERROR)) ?? [];
-        } catch (JsonException) {
-            return [];
+        } catch (JsonException $exception) {
+            throw MissingMeasuredRuntimeRecordException::notProduced($exception);
         }
     }
 }

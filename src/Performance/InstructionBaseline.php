@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
-use InvalidArgumentException;
 use JsonException;
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Exception\InvalidInstructionBaselineException;
 
 /**
  * The committed instruction counts `kcode perf:cachegrind` compares against: per lane
@@ -29,12 +29,12 @@ final readonly class InstructionBaseline
         $document = self::document($json);
         $phpVersion = Decoded::string($document['php_version'] ?? null);
         if ('1.0' !== ($document['schema_version'] ?? null) || null === $phpVersion) {
-            throw new InvalidArgumentException('The instruction baseline is not a schema 1.0 document with a php_version.');
+            throw InvalidInstructionBaselineException::invalidDocument();
         }
         $recorded = Decoded::map($document['lanes'] ?? null) ?? [];
         $lanes = [];
         foreach (array_keys($recorded) as $key) {
-            $lanes[$key] = self::lane($recorded[$key]) ?? throw new InvalidArgumentException('The instruction baseline has an invalid lane ' . $key . '.');
+            $lanes[$key] = self::lane($recorded[$key]) ?? throw InvalidInstructionBaselineException::invalidLane($key);
         }
 
         return new self($phpVersion, $lanes);

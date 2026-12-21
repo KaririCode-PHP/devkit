@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Security;
 use InvalidArgumentException;
 use JsonException;
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Exception\InvalidActiveScanAuthorizationException;
 
 /**
  * Owner authorization of an active scan: the application origins that may be attacked. An active scan sends
@@ -29,24 +30,24 @@ final readonly class ActiveScanAuthorization
     {
         try {
             $listed = self::listedTargets(json_decode($json, true, 4, JSON_THROW_ON_ERROR));
-        } catch (JsonException) {
-            throw new InvalidArgumentException('Invalid authorization JSON.');
+        } catch (JsonException $failure) {
+            throw InvalidActiveScanAuthorizationException::invalidJson($failure);
         }
         $targets = Decoded::strings($listed);
         if ([] === $targets || \count($targets) !== \count($listed)) {
-            throw new InvalidArgumentException('Invalid authorized target.');
+            throw InvalidActiveScanAuthorizationException::invalidTarget();
         }
         $authorized = [];
         foreach ($targets as $target) {
             if (! LoopbackTarget::fromOrigin($target) instanceof LoopbackTarget || ([] !== $authorized && strcmp($authorized[array_key_last($authorized)], $target) >= 0)) {
-                throw new InvalidArgumentException('Invalid authorized target.');
+                throw InvalidActiveScanAuthorizationException::invalidTarget();
             }
             $authorized[] = $target;
         }
         // Exact canonical representation rejects another property, duplicate names and noncanonical input.
         $canonical = json_encode(['authorized_targets' => $authorized, 'schema_version' => '1.0'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         if (! hash_equals($canonical, $json)) {
-            throw new InvalidArgumentException('Authorization document is not canonical.');
+            throw InvalidActiveScanAuthorizationException::nonCanonicalDocument();
         }
 
         return new self($authorized);
@@ -63,7 +64,7 @@ final readonly class ActiveScanAuthorization
         $targets = Decoded::array($document['authorized_targets'] ?? null);
         if (null === $document || '1.0' !== ($document['schema_version'] ?? null)
             || null === $targets || ! array_is_list($targets) || [] === $targets || \count($targets) > self::MAX_TARGETS) {
-            throw new InvalidArgumentException('Invalid authorization document.');
+            throw InvalidActiveScanAuthorizationException::invalidDocument();
         }
 
         return $targets;

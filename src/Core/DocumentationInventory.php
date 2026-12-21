@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 use FilesystemIterator;
+use KaririCode\Devkit\Exception\InvalidDocumentationSourceException;
+use KaririCode\Devkit\Exception\UnusableDocumentationSourceException;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
-use RuntimeException;
 use SplFileInfo;
 
 /**
@@ -128,7 +129,7 @@ final class DocumentationInventory
     private function rejectLink(string $path): void
     {
         if (is_link($path)) {
-            throw new RuntimeException('Documentation source cannot be a symbolic link: ' . $path);
+            throw InvalidDocumentationSourceException::symbolicLink($path);
         }
     }
 
@@ -137,7 +138,7 @@ final class DocumentationInventory
     {
         $hash = hash_file('sha256', $root . '/' . $path);
         if (false === $hash) {
-            throw new RuntimeException('Cannot hash documentation source: ' . $path);
+            throw UnusableDocumentationSourceException::hashUnavailable($path);
         }
 
         return ['path' => $path, 'role' => $role, 'sha256' => $hash];
@@ -168,11 +169,11 @@ final class DocumentationInventory
     {
         $content = file_get_contents($root . '/composer.json');
         if (false === $content) {
-            throw new RuntimeException('Cannot read composer.json.');
+            throw UnusableDocumentationSourceException::manifestUnreadable();
         }
         $metadata = json_decode($content, true, 512, JSON_THROW_ON_ERROR);
         if (! \is_array($metadata)) {
-            throw new RuntimeException('composer.json must contain package metadata.');
+            throw InvalidDocumentationSourceException::invalidPackageMetadata();
         }
 
         return [

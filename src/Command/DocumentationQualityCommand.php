@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationQuality;
+use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
 final class DocumentationQualityCommand extends AbstractCommand
@@ -40,14 +40,14 @@ final class DocumentationQualityCommand extends AbstractCommand
         $quality = new DocumentationQuality();
         if ($this->examples) {
             if ([] !== $arguments && ['--require-complete'] !== $arguments) {
-                throw new InvalidArgumentException('Expected --require-complete or no arguments.');
+                throw InvalidDocumentationCommandArgumentsException::withCompletionRequirement();
             }
             $report = $quality->verifyExamples($root, [] !== $arguments);
         } else {
             $minimum = null;
             if ([] !== $arguments) {
                 if (1 !== \count($arguments) || 1 !== preg_match('/^--min=(100|[1-9]?[0-9])$/D', $arguments[0], $match)) {
-                    throw new InvalidArgumentException('Expected --min=0..100 or no arguments.');
+                    throw InvalidDocumentationCommandArgumentsException::withPercentageMinimum();
                 }
                 $minimum = (int) $match[1];
             }

@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Security;
 use InvalidArgumentException;
 use JsonException;
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Exception\InvalidVerifiedAttestationException;
+use KaririCode\Devkit\Exception\UnsupportedReleaseVerificationOutputException;
 
 /**
  * Verification of a GitHub artifact attestation (SLSA build provenance in a Sigstore bundle) with a pinned
@@ -163,11 +165,11 @@ final readonly class ReleaseProvenance
     {
         try {
             $entries = Decoded::array(json_decode($output, true, 64, JSON_THROW_ON_ERROR));
-        } catch (JsonException) {
-            throw new InvalidArgumentException('Invalid verification output.');
+        } catch (JsonException $exception) {
+            throw UnsupportedReleaseVerificationOutputException::malformedJson($exception);
         }
         if (null === $entries || ! array_is_list($entries) || [] === $entries || \count($entries) > 64) {
-            throw new InvalidArgumentException('Invalid verification output.');
+            throw UnsupportedReleaseVerificationOutputException::invalidEntryList();
         }
 
         return array_map($this->attestation(...), $entries);
@@ -182,10 +184,10 @@ final readonly class ReleaseProvenance
         $predicate = Decoded::string($this->member($statement, 'predicateType'));
         $subjects = Decoded::array($this->member($statement, 'subject'));
         if (null === $certificate || null === $predicate) {
-            throw new InvalidArgumentException('Invalid verified attestation.');
+            throw InvalidVerifiedAttestationException::missingCertificateOrPredicate();
         }
         if (null === $subjects || \count($subjects) > 4096) {
-            throw new InvalidArgumentException('Invalid verified attestation.');
+            throw InvalidVerifiedAttestationException::invalidSubjects();
         }
 
         return ['certificate' => $this->fields($certificate), 'predicate' => $predicate, 'subjects' => $this->digests($subjects)];

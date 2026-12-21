@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Exception;
+
+use InvalidArgumentException;
+use KaririCode\Contract\Exception\Configuration;
+
+final class InvalidProviderSpecificationException extends InvalidArgumentException implements Configuration
+{
+    private function __construct(string $message)
+    {
+        parent::__construct($message, 9805);
+    }
+
+    public static function duplicateProvider(): self
+    {
+        return new self('Duplicate provider identifier.');
+    }
+
+    public static function invalidProviderFields(): self
+    {
+        return new self('Invalid provider fields.');
+    }
+
+    public static function invalidProviderText(): self
+    {
+        return new self('Invalid provider configuration.');
+    }
+
+    public static function invalidExecutablePath(): self
+    {
+        return new self('Invalid provider configuration.');
+    }
+
+    public static function invalidProviderLimit(): self
+    {
+        return new self('Invalid provider configuration.');
+    }
+}

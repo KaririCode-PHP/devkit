@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 use PhpToken;
-use RuntimeException;
 
 use const T_DOC_COMMENT;
 
@@ -44,7 +44,7 @@ final readonly class DocumentationExampleCollection
 
             $bytes = file_get_contents($root . '/' . $source['path']);
             if (false === $bytes || hash('sha256', $bytes) !== $source['sha256']) {
-                throw new RuntimeException('Cannot read stable example source: ' . $source['path']);
+                throw UnreadableDocumentationSourceException::exampleUnreadable($source['path']);
             }
 
             $found = 'markdown' === $kind ? $this->fenced(explode("\n", $bytes), 1) : $this->docblocks($bytes);

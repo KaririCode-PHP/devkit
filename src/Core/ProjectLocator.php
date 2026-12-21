@@ -6,7 +6,7 @@ namespace KaririCode\Devkit\Core;
 
 use const DIRECTORY_SEPARATOR;
 
-use KaririCode\Devkit\Exception\DevkitException;
+use KaririCode\Devkit\Exception\ProjectManifestNotFoundException;
 
 /**
  * Locates the project root for a globally installed `kcode`.
@@ -29,7 +29,7 @@ final readonly class ProjectLocator
     /**
      * Return the absolute path of the nearest directory containing `composer.json`.
      *
-     * @throws DevkitException When no `composer.json` exists up to the filesystem root.
+     * @throws ProjectManifestNotFoundException When no `composer.json` exists up to the filesystem root.
      */
     public function locate(string $startDirectory): string
     {
@@ -43,7 +43,7 @@ final readonly class ProjectLocator
             $parent = \dirname($directory);
 
             if ($parent === $directory) {
-                throw DevkitException::projectNotDetected($startDirectory);
+                throw ProjectManifestNotFoundException::atPath($startDirectory);
             }
 
             $directory = $parent;

@@ -234,9 +234,19 @@ declare(strict_types=1);
         $check(0 === $result['exit'], 'DevKit inventories itself: ' . $summary);
         $result = $kcode($repository, ['security:dependencies', '--sbom=' . $out . '/devkit.cdx.json', '--json=' . $out . '/devkit-review.json']);
         $review = 0 === $result['exit'] ? $decode($out . '/devkit-review.json') : [];
+        $runtimePackages = array_column(array_filter(
+            $review['packages'] ?? [],
+            static fn(array $package): bool => in_array('runtime', $package['scopes'], true),
+        ), 'name');
         $check(
-            0 === $result['exit'] && 'inventoried' === $review['toolchain'] && $review['scopes']['runtime']['packages'] === 0 && $review['scopes']['toolchain']['packages'] > 0,
-            sprintf('DevKit reviews itself: no runtime package, %d development and %d toolchain packages', $review['scopes']['development']['packages'], $review['scopes']['toolchain']['packages']),
+            0 === $result['exit'] && 'inventoried' === $review['toolchain']
+                && 1 === $review['scopes']['runtime']['packages'] && ['kariricode/contract'] === $runtimePackages
+                && $review['scopes']['toolchain']['packages'] > 0,
+            sprintf(
+                'DevKit reviews itself: kariricode/contract is the only runtime package, with %d development and %d toolchain packages',
+                $review['scopes']['development']['packages'] ?? 0,
+                $review['scopes']['toolchain']['packages'] ?? 0,
+            ),
         );
 
         // 4. The license identifiers the generator accepts are those of the schema its output is validated against.

@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
-use RuntimeException;
+use KaririCode\Devkit\Exception\InvalidDocumentationTraceabilityManifestException;
+use KaririCode\Devkit\Exception\UnreadableDocumentationTraceabilityException;
 
 /**
  * Verify explicit documentation links against inventoried source identities.
@@ -141,12 +142,12 @@ final readonly class DocumentationTraceability
     {
         $bytes = file_get_contents($root . '/' . self::MANIFEST);
         if (false === $bytes || hash('sha256', $bytes) !== $sha256) {
-            throw new RuntimeException('Cannot read stable traceability manifest.');
+            throw UnreadableDocumentationTraceabilityException::manifestUnreadable();
         }
         $manifest = DocumentationJsonFields::of(json_decode($bytes, true, 512, JSON_THROW_ON_ERROR));
         $links = $manifest?->list('links');
         if ('1.0' !== $manifest?->value('schemaVersion') || null === $links) {
-            throw new RuntimeException('Invalid traceability manifest: expected schemaVersion 1.0 and a links list.');
+            throw InvalidDocumentationTraceabilityManifestException::schemaMismatch();
         }
 
         return $links;

@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-use InvalidArgumentException;
 use JsonException;
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Exception\IncompleteComposerAuditException;
+use KaririCode\Devkit\Exception\InvalidComposerAuditJsonException;
+use KaririCode\Devkit\Exception\InvalidComposerAuditReportException;
+use KaririCode\Devkit\Exception\UnauditableComposerLockException;
+use KaririCode\Devkit\Exception\UnsupportedComposerAuditVersionException;
 use stdClass;
 
 /**
@@ -28,7 +32,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     public function __construct(private string $version, private string $sha256, private string $root, private bool $toolchain = false)
     {
         if (! self::supports($version)) {
-            throw new InvalidArgumentException('Unsupported Composer version.');
+            throw UnsupportedComposerAuditVersionException::unsupported();
         }
     }
 
@@ -91,7 +95,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     public function arguments(): array
     {
         if (null !== $this->refusal()) {
-            throw new InvalidArgumentException('The Composer lock cannot be audited reliably.');
+            throw UnauditableComposerLockException::targetRefused();
         }
         $arguments = ['audit', '--locked', '--format=json', '--abandoned=fail', '--no-plugins', '--no-scripts', '--no-interaction', '--no-ansi'];
 
@@ -102,13 +106,13 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     public function normalize(BoundedResult $result): array
     {
         if (ExecutionOutcome::Completed !== $result->outcome || null === $result->exitCode) {
-            throw new InvalidArgumentException('Composer audit did not complete.');
+            throw IncompleteComposerAuditException::processDidNotComplete();
         }
         if (0 === $result->exitCode && '' === $result->stdout && self::NO_PACKAGES === trim($result->stderr)) {
             return [];
         }
         if ('' !== trim($result->stderr)) {
-            throw new InvalidArgumentException('Composer audit did not produce an admissible result.');
+            throw InvalidComposerAuditReportException::diagnosticOutputPresent();
         }
         $report = $this->report($result->stdout);
         $advisories = $this->map($report->advisories);
@@ -116,7 +120,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
         $abandoned = $this->map($report->abandoned);
         $findings = [...$findings, ...$this->abandoned($abandoned)];
         if ($result->exitCode !== $this->expectedExit(\count($advisories), \count($abandoned))) {
-            throw new InvalidArgumentException('Composer audit exit status contradicts its report.');
+            throw InvalidComposerAuditReportException::exitStatusContradictsReport();
         }
 
         return FindingSet::normalize($findings);
@@ -125,14 +129,18 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     /** The decoded report, once it holds its advisories and abandoned packages, and nothing that hides one. */
     private function report(string $stdout): stdClass
     {
-        $report = Decoded::object(json_decode($stdout, false, 32, JSON_THROW_ON_ERROR));
+        try {
+            $report = Decoded::object(json_decode($stdout, associative: false, depth: 32, flags: JSON_THROW_ON_ERROR));
+        } catch (JsonException $failure) {
+            throw InvalidComposerAuditJsonException::decodingFailed($failure);
+        }
         if (! $report instanceof \stdClass || ! property_exists($report, 'advisories') || ! property_exists($report, 'abandoned')) {
-            throw new InvalidArgumentException('Composer audit report is incomplete.');
+            throw InvalidComposerAuditReportException::missingRequiredSections();
         }
         $fields = get_object_vars($report);
         foreach (array_keys($fields) as $key) {
             if (! \in_array($key, ['advisories', 'abandoned'], true) && (! \in_array($key, ['ignored-advisories', 'unreachable-repositories', 'filter', 'cooldown'], true) || ! $this->emptyMap($fields[$key]))) {
-                throw new InvalidArgumentException('Unsupported or incomplete Composer audit report.');
+                throw InvalidComposerAuditReportException::unsupportedReportSections();
             }
         }
 
@@ -148,7 +156,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
         $findings = [];
         foreach ($advisories as $package => $entries) {
             if (! \is_array($entries) || [] === $entries) {
-                throw new InvalidArgumentException('Invalid Composer advisory list.');
+                throw InvalidComposerAuditReportException::invalidAdvisoryList();
             }
             array_push($findings, ...array_values(array_map(fn(mixed $advisory): SecurityFinding => $this->advisory($package, $advisory), $entries)));
         }
@@ -160,7 +168,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     {
         $id = $advisory instanceof stdClass ? Decoded::string($advisory->advisoryId ?? null) : null;
         if (! $advisory instanceof stdClass || ($advisory->packageName ?? null) !== $package || null === $id) {
-            throw new InvalidArgumentException('Invalid Composer advisory identity.');
+            throw InvalidComposerAuditReportException::invalidAdvisoryIdentity();
         }
         $severity = $this->severity($advisory->severity ?? 'unknown');
         $cve = $this->cve($advisory->cve ?? null);
@@ -178,7 +186,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     private function cve(mixed $declared): ?string
     {
         if (null !== $declared && (! \is_string($declared) || 1 !== preg_match('/\ACVE-[0-9]{4}-[0-9]{4,16}\z/', $declared))) {
-            throw new InvalidArgumentException('Invalid Composer advisory CVE.');
+            throw InvalidComposerAuditReportException::invalidAdvisoryCve();
         }
 
         return $declared;
@@ -193,7 +201,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
         $findings = [];
         foreach ($abandoned as $package => $replacement) {
             if (null !== $replacement && ! \is_string($replacement)) {
-                throw new InvalidArgumentException('Invalid abandoned package report.');
+                throw InvalidComposerAuditReportException::invalidAbandonedPackage();
             }
             $findings[] = $this->finding($package, 'composer-abandoned', 'unknown', null);
         }
@@ -248,13 +256,13 @@ final readonly class ComposerAuditAdapter implements ScanProvider
             return [];
         }
         if (! $value instanceof stdClass) {
-            throw new InvalidArgumentException('Invalid Composer audit map.');
+            throw InvalidComposerAuditReportException::invalidAuditMap();
         }
         $entries = (array) $value;
         // The array cast turns a numeric JSON object name into an integer key; reject it as a package name.
         foreach (array_keys($entries) as $package) {
             if (! \is_string($package) || 1 !== preg_match('~\A[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*\z~', $package)) {
-                throw new InvalidArgumentException('Invalid Composer package name.');
+                throw InvalidComposerAuditReportException::invalidPackageName();
             }
         }
 

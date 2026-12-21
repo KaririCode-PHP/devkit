@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Performance;
 
 use InvalidArgumentException;
+use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Devkit\Core\DocumentationJsonFields;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\SpecificationPerformance;
+use KaririCode\Devkit\Exception\InvalidBenchmarkDefinitionException;
+use KaririCode\Devkit\Exception\InvalidBenchmarkPlanException;
 use KaririCode\Devkit\Performance\Benchmark;
 use KaririCode\Devkit\Performance\BenchmarkPlan;
 use KaririCode\Devkit\Performance\PerformancePolicy;
@@ -23,6 +26,8 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Benchmark::class)]
 #[CoversClass(PerformancePolicy::class)]
 #[CoversClass(Workload::class)]
+#[CoversClass(InvalidBenchmarkDefinitionException::class)]
+#[CoversClass(InvalidBenchmarkPlanException::class)]
 #[UsesClass(Specification::class)]
 #[UsesClass(SpecificationPerformance::class)]
 #[UsesClass(DocumentationJsonFields::class)]
@@ -96,6 +101,23 @@ final class BenchmarkPlanTest extends TestCase
     {
         $this->expectExceptionMessage('performance.tolerance: expected a fraction above 0 and at most 0.3.');
         BenchmarkPlan::fromArray(['tolerance' => 0.31], $this->root, $this->standard());
+    }
+
+    #[Test]
+    public function invalidDefinitionPreservesTypedContextAndDoesNotEchoControlCharacters(): void
+    {
+        $name = "invalid\nname";
+
+        try {
+            BenchmarkPlan::fromArray(settings: ['benchmarks' => [$name => []]], root: $this->root, standard: $this->standard());
+            $this->fail('The malformed benchmark was admitted.');
+        } catch (InvalidBenchmarkPlanException $exception) {
+            $this->assertInstanceOf(Configuration::class, $exception);
+            $this->assertSame(9700, $exception->getCode());
+            $this->assertSame($name, $exception->context);
+            $this->assertStringNotContainsString("\n", $exception->getMessage());
+            $this->assertInstanceOf(InvalidBenchmarkDefinitionException::class, $exception->getPrevious());
+        }
     }
 
     /** @param array<string, mixed> $settings */

@@ -12,10 +12,11 @@ use const JSON_UNESCAPED_SLASHES;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\ProjectContext;
 use KaririCode\Devkit\Core\Specification;
+use KaririCode\Devkit\Exception\QualityScriptWorkspaceException;
+use KaririCode\Devkit\Exception\UnknownQualityScriptException;
 use KaririCode\Devkit\Performance\BenchmarkPlan;
 use KaririCode\Devkit\Performance\InstructionGate;
 use Override;
-use RuntimeException;
 
 /**
  * Exposes versioned quality scripts bundled with kcode in the target project.
@@ -44,7 +45,7 @@ final class QualityScriptCommand extends AbstractCommand
 
     public function __construct(private readonly string $commandName)
     {
-        $this->definition = self::SCRIPTS[$commandName] ?? throw new InvalidArgumentException('Unknown bundled quality command.');
+        $this->definition = self::SCRIPTS[$commandName] ?? throw UnknownQualityScriptException::commandNotBundled();
     }
 
     #[Override]
@@ -84,7 +85,7 @@ final class QualityScriptCommand extends AbstractCommand
         $context = $devkit->context();
         $directory = $executor->isContainerized() ? $context->devkitDir : sys_get_temp_dir();
         if (! is_dir($directory) && ! mkdir($directory, 0o700, true) && ! is_dir($directory)) {
-            throw new RuntimeException('Cannot create quality-script directory.');
+            throw QualityScriptWorkspaceException::directoryUnavailable();
         }
 
         // The CLI cannot execute phar:// files directly. Materialize only the
@@ -138,18 +139,18 @@ final class QualityScriptCommand extends AbstractCommand
     {
         $file = tempnam($directory, 'kcode-quality-');
         if (false === $file) {
-            throw new RuntimeException('Cannot allocate quality-script file.');
+            throw QualityScriptWorkspaceException::fileAllocationFailed();
         }
 
-        $problem = match (true) {
-            realpath(\dirname($file)) !== realpath($directory) => 'Quality-script allocation escaped its requested directory.',
-            '' === $bytes || false === file_put_contents($file, $bytes) => 'Cannot materialize bundled quality script.',
-            default => null,
-        };
-        if (null !== $problem) {
+        if (realpath(\dirname($file)) !== realpath($directory)) {
             unlink($file);
 
-            throw new RuntimeException($problem);
+            throw QualityScriptWorkspaceException::fileOutsideDirectory();
+        }
+        if ('' === $bytes || false === file_put_contents($file, $bytes)) {
+            unlink($file);
+
+            throw QualityScriptWorkspaceException::materializationFailed();
         }
 
         return $file;

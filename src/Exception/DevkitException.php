@@ -13,6 +13,7 @@ use RuntimeException;
  */
 class DevkitException extends RuntimeException
 {
+    /** @deprecated Use ProjectManifestNotFoundException::atPath() at the throw site. */
     public static function projectNotDetected(string $path): self
     {
         return new self(\sprintf(
@@ -21,6 +22,7 @@ class DevkitException extends RuntimeException
         ));
     }
 
+    /** @deprecated Use InvalidProjectManifestException::atPath() at the throw site. */
     public static function invalidManifest(string $path): self
     {
         return new self(\sprintf(
@@ -29,6 +31,7 @@ class DevkitException extends RuntimeException
         ));
     }
 
+    /** @deprecated Use DevkitDirectoryNotWritableException::atPath() at the throw site. */
     public static function directoryNotWritable(string $path): self
     {
         return new self(\sprintf(

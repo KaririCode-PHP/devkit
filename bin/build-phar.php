@@ -5,8 +5,8 @@ declare(strict_types=1);
 /**
  * Manual PHAR builder for kcode — bypasses Box chdir() bug on PHP 8.4.
  *
- * The PHAR is intentionally lean: it bundles only the KaririCode\Devkit
- * source classes and a minimal PSR-4 autoloader. Dev tools (phpunit,
+ * The PHAR bundles the DevKit sources, the required official Contract
+ * interfaces, and a minimal PSR-4 autoloader. Dev tools (phpunit,
  * phpstan, etc.) are NOT bundled — `kcode init` installs them dynamically
  * into .kcode/vendor/ of the target project via composer.
  */
@@ -97,20 +97,30 @@ foreach ($evidenceFiles as $file) {
 }
 echo "  + resources/evidence/: " . count($evidenceFiles) . " scripts\n";
 
-// ── 2. Minimal PSR-4 autoloader (no Composer vendor/ needed) ─
-// The project has zero PHP production dependencies.
-// We generate a lean autoloader that maps KaririCode\Devkit → src/.
+// Copy only the official interfaces used by this PHAR, plus their package license.
+$contract = 'vendor/kariricode/contract/';
+foreach (['LICENSE', 'src/Exception/ExceptionInterface.php', 'src/Exception/Configuration.php', 'src/Exception/Runtime.php', 'src/Exception/Protocol.php'] as $file) {
+    $contents = @file_get_contents($root . '/' . $contract . $file);
+    if ($contents === false) {
+        throw new RuntimeException('Missing official Contract file: ' . $file . '. Run composer install first.');
+    }
+    $phar[$contract . $file] = $contents;
+}
+
+// ── 2. Minimal PSR-4 autoloader (no external Composer install needed) ─
 $autoloader = <<<'PHP'
     <?php
     spl_autoload_register(static function (string $class): void {
-        $prefix = 'KaririCode\\Devkit\\';
-        if (!str_starts_with($class, $prefix)) {
+        foreach (['KaririCode\\Devkit\\' => '../src/', 'KaririCode\\Contract\\' => 'kariricode/contract/src/'] as $prefix => $directory) {
+            if (!str_starts_with($class, $prefix)) {
+                continue;
+            }
+            $relative = substr($class, strlen($prefix));
+            $file = __DIR__ . '/' . $directory . str_replace('\\', '/', $relative) . '.php';
+            if (is_file($file)) {
+                require $file;
+            }
             return;
-        }
-        $relative = substr($class, strlen($prefix));
-        $file = 'phar://kcode.phar/src/' . str_replace('\\', '/', $relative) . '.php';
-        if (is_file($file)) {
-            require $file;
         }
     });
     PHP;

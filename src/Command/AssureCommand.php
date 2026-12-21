@@ -11,6 +11,7 @@ use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
+use KaririCode\Devkit\Exception\InvalidAssurancePlanException;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityPolicy;
@@ -146,8 +147,9 @@ final class AssureCommand extends AbstractCommand
             $this->error($refusal->getMessage());
         } catch (DevkitException) {
             $this->error('No Composer project found: run inside a directory tree that has a valid composer.json.');
+        } catch (InvalidAssurancePlanException $refusal) {
+            $this->error($refusal->diagnostic());
         } catch (InvalidArgumentException $refusal) {
-            // Fixed text of the plan: it names the entry of devkit.php that is not accepted, never its value.
             $this->error($refusal->getMessage());
         }
 

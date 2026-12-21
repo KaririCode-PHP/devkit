@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Exception\TrivyChangedImageArchiveException;
+use KaririCode\Devkit\Exception\TrivyIncompleteScanException;
+use KaririCode\Devkit\Exception\TrivyInvalidReportException;
+use KaririCode\Devkit\Exception\TrivyUnauditableImageException;
+use KaririCode\Devkit\Exception\TrivyUnsupportedVersionException;
 use stdClass;
 
 /**
@@ -52,7 +56,7 @@ final class TrivyImageAdapter implements ScanProvider
         private readonly TrivyFiles $files,
     ) {
         if (! self::supports($version)) {
-            throw new InvalidArgumentException('Unsupported Trivy version.');
+            throw TrivyUnsupportedVersionException::unsupported();
         }
     }
 
@@ -88,7 +92,7 @@ final class TrivyImageAdapter implements ScanProvider
     public function arguments(): array
     {
         if (null !== $this->refusal()) {
-            throw new InvalidArgumentException('The image cannot be scanned reliably.');
+            throw TrivyUnauditableImageException::targetRefused();
         }
 
         return [
@@ -108,14 +112,14 @@ final class TrivyImageAdapter implements ScanProvider
         $this->inspected = null;
         $this->tooLarge = false;
         if (ExecutionOutcome::Completed !== $result->outcome || ! \in_array($result->exitCode, [0, self::FOUND], true)) {
-            throw new InvalidArgumentException('Trivy did not produce an admissible result.');
+            throw TrivyIncompleteScanException::processDidNotComplete();
         }
         $report = $this->report($this->read());
         $id = $this->image($report);
         [$findings, $inventories] = $this->results($report->Results ?? []);
         // An image without a package inventory Trivy can read was not checked at all: that is not a clean result.
         if ([] === $inventories || (self::FOUND === $result->exitCode) !== ([] !== $findings)) {
-            throw new InvalidArgumentException('Trivy checked no package inventory, or its exit status contradicts its report.');
+            throw TrivyInvalidReportException::invalidInventoryOrExitCode();
         }
         /** @var stdClass $metadata report() admitted it as an object */
         $metadata = $report->Metadata;
@@ -159,7 +163,7 @@ final class TrivyImageAdapter implements ScanProvider
         $this->tooLarge = false !== $size && ($size > self::REPORT_BYTES || ! DocumentFile::fits($size, self::MEMORY_FACTOR));
         $bytes = false === $size || $this->tooLarge ? null : DocumentFile::read($output, self::REPORT_BYTES);
         if (null === $bytes) {
-            throw new InvalidArgumentException('Trivy wrote no report, or one too large to read.');
+            throw TrivyInvalidReportException::missingOrOversized();
         }
 
         return $bytes;
@@ -171,7 +175,7 @@ final class TrivyImageAdapter implements ScanProvider
         $report = json_decode($bytes, false, 64, JSON_THROW_ON_ERROR);
         if (! $report instanceof stdClass || 2 !== ($report->SchemaVersion ?? null) || 'container_image' !== ($report->ArtifactType ?? null)
             || ! $this->declared($report->Trivy ?? null) || ! ($report->Metadata ?? null) instanceof stdClass) {
-            throw new InvalidArgumentException('Unsupported Trivy report, or the executable is not the declared release.');
+            throw TrivyInvalidReportException::unsupportedSchemaOrVersion();
         }
 
         return $report;
@@ -189,7 +193,7 @@ final class TrivyImageAdapter implements ScanProvider
         $metadata = Decoded::object($report->Metadata ?? null);
         $id = Decoded::string($metadata->ImageID ?? null);
         if (null === $id || 1 !== preg_match('/\Asha256:[0-9a-f]{64}\z/', $id) || ! $this->scanned($metadata->RepoDigests ?? null)) {
-            throw new InvalidArgumentException('Trivy does not report the selected image.');
+            throw TrivyInvalidReportException::imageMismatch();
         }
 
         return $id;
@@ -215,7 +219,7 @@ final class TrivyImageAdapter implements ScanProvider
     private function results(mixed $results): array
     {
         if (! \is_array($results) || ! array_is_list($results)) {
-            throw new InvalidArgumentException('Invalid Trivy results.');
+            throw TrivyInvalidReportException::invalidResults();
         }
         $findings = [];
         $inventories = [];
@@ -235,14 +239,14 @@ final class TrivyImageAdapter implements ScanProvider
     private function inventory(mixed $entry): array
     {
         if (! $entry instanceof stdClass) {
-            throw new InvalidArgumentException('Unsupported Trivy result.');
+            throw TrivyInvalidReportException::unsupportedResult();
         }
         $class = $entry->Class ?? null;
         $type = $entry->Type ?? null;
         $vulnerabilities = $entry->Vulnerabilities ?? [];
         if (! \in_array($class, ['os-pkgs', 'lang-pkgs'], true) || ! \is_string($type) || '' === $type
             || ! \is_array($vulnerabilities) || ! array_is_list($vulnerabilities)) {
-            throw new InvalidArgumentException('Unsupported Trivy result.');
+            throw TrivyInvalidReportException::unsupportedResult();
         }
 
         return [$type, \sprintf('%s (%s)', $this->token($type), $class), $vulnerabilities];
@@ -253,7 +257,7 @@ final class TrivyImageAdapter implements ScanProvider
         $id = $vulnerability instanceof stdClass ? ($vulnerability->VulnerabilityID ?? null) : null;
         $severity = $vulnerability instanceof stdClass ? ($vulnerability->Severity ?? null) : null;
         if (! $vulnerability instanceof stdClass || ! \is_string($id) || ! \is_string($severity) || ! isset(self::SEVERITIES[$severity])) {
-            throw new InvalidArgumentException('Invalid Trivy vulnerability.');
+            throw TrivyInvalidReportException::invalidVulnerability();
         }
 
         return $this->finding($this->package($type, $vulnerability), $id, $this->classification($id, self::SEVERITIES[$severity], $vulnerability));
@@ -265,7 +269,7 @@ final class TrivyImageAdapter implements ScanProvider
         $name = $vulnerability->PkgName ?? null;
         $installed = $vulnerability->InstalledVersion ?? null;
         if (! \is_string($name) || '' === $name || ! \is_string($installed) || '' === $installed) {
-            throw new InvalidArgumentException('Invalid Trivy vulnerability.');
+            throw TrivyInvalidReportException::invalidVulnerability();
         }
 
         return $this->token($type) . '/' . $this->token($name) . '@' . $this->token($installed);
@@ -348,7 +352,7 @@ final class TrivyImageAdapter implements ScanProvider
         $family = $os->Family ?? null;
         $name = $os->Name ?? null;
         if (! \is_string($family) || '' === $family || ! \is_string($name) || '' === $name) {
-            throw new InvalidArgumentException('Invalid Trivy operating system report.');
+            throw TrivyInvalidReportException::invalidOperatingSystem();
         }
 
         return [$this->token($family) . ' ' . $this->token($name), $this->ended($os)];
@@ -357,7 +361,7 @@ final class TrivyImageAdapter implements ScanProvider
     /** Whether the release no longer receives security fixes: Trivy leaves EOSL out while it does, and writes true. */
     private function ended(stdClass $os): bool
     {
-        return property_exists($os, 'EOSL') && (Decoded::bool($os->EOSL) ?? throw new InvalidArgumentException('Invalid Trivy operating system report.'));
+        return property_exists($os, 'EOSL') && (Decoded::bool($os->EOSL) ?? throw TrivyInvalidReportException::invalidOperatingSystem());
     }
 
     /**
@@ -369,13 +373,13 @@ final class TrivyImageAdapter implements ScanProvider
     {
         // The archive is measured before the scan: evidence for a file that changed meanwhile would name other bytes.
         if (! $this->image->unchanged()) {
-            throw new InvalidArgumentException('The image archive changed during the scan.');
+            throw TrivyChangedImageArchiveException::changedDuringScan();
         }
         $normalized = FindingSet::normalize($findings);
         if (\count($normalized) > ProviderScanReport::MAX_FINDINGS) {
             $this->tooLarge = true;
 
-            throw new InvalidArgumentException('Trivy reported more vulnerabilities than one report holds.');
+            throw TrivyInvalidReportException::tooManyVulnerabilities();
         }
 
         return $normalized;

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 use ParseError;
 use PhpToken;
-use RuntimeException;
 
 /** Index PHP examples without running them. */
 final readonly class DocumentationExamples
@@ -26,7 +26,7 @@ final readonly class DocumentationExamples
 
             $bytes = file_get_contents($root . '/' . $path);
             if (false === $bytes || hash('sha256', $bytes) !== $source['sha256']) {
-                throw new RuntimeException('Cannot read stable example source: ' . $path);
+                throw UnreadableDocumentationSourceException::exampleUnreadable($path);
             }
 
             if ('md' === $extension) {

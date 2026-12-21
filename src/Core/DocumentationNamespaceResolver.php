@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Exception\InvalidDocumentationLexicalStructureException;
 use PhpToken;
-use RuntimeException;
 
 /**
  * Resolve declared class-like names in their lexical namespace/import context.
@@ -110,7 +110,7 @@ final readonly class DocumentationNamespaceResolver
             }
         }
 
-        throw new RuntimeException('Unclosed namespace declaration.');
+        throw InvalidDocumentationLexicalStructureException::unclosedNamespaceDeclaration();
     }
 
     /** Whether a use statement starts at the token: an import, not the variables of a closure. */
@@ -157,7 +157,7 @@ final readonly class DocumentationNamespaceResolver
             $entry[] = $this->entryText($token);
         }
 
-        throw new RuntimeException('Unclosed namespace import.');
+        throw InvalidDocumentationLexicalStructureException::unclosedNamespaceImport();
     }
 
     /**

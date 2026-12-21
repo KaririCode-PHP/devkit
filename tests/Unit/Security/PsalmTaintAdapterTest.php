@@ -6,6 +6,12 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
 use JsonException;
+use KaririCode\Contract\Exception\Configuration;
+use KaririCode\Contract\Exception\Runtime;
+use KaririCode\Devkit\Exception\PsalmIncompleteScanException;
+use KaririCode\Devkit\Exception\PsalmInvalidReportException;
+use KaririCode\Devkit\Exception\PsalmUnauditableSourceException;
+use KaririCode\Devkit\Exception\PsalmUnsupportedVersionException;
 use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\PsalmTaintAdapter;
@@ -18,6 +24,10 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /** Issue shapes are the ones real Psalm 6.21.4 printed with `--taint-analysis --output-format=json`. */
+#[CoversClass(PsalmIncompleteScanException::class)]
+#[CoversClass(PsalmInvalidReportException::class)]
+#[CoversClass(PsalmUnauditableSourceException::class)]
+#[CoversClass(PsalmUnsupportedVersionException::class)]
 #[CoversClass(PsalmTaintAdapter::class)]
 final class PsalmTaintAdapterTest extends TestCase
 {
@@ -51,7 +61,7 @@ final class PsalmTaintAdapterTest extends TestCase
         foreach (['5.26.1', '7.0.0', '6.21', '6.21.4-beta1', 'dev-master', ''] as $version) {
             $this->assertFalse(PsalmTaintAdapter::supports($version), $version);
         }
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(PsalmUnsupportedVersionException::class);
         new PsalmTaintAdapter('5.26.1', str_repeat('a', 64), new SourceScope($this->root, ['src']), $this->workspace);
     }
 
@@ -90,7 +100,7 @@ final class PsalmTaintAdapterTest extends TestCase
         $adapter = $this->adapter();
 
         $this->assertStringContainsString($reason, (string) $adapter->refusal());
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(PsalmUnauditableSourceException::class);
         $adapter->arguments();
     }
 
@@ -135,7 +145,7 @@ final class PsalmTaintAdapterTest extends TestCase
     {
         $adapter = new PsalmTaintAdapter('6.21.4', str_repeat('a', 64), new SourceScope($this->root, ['src']), $this->workspace . '/missing');
 
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(PsalmUnauditableSourceException::class);
         $adapter->arguments();
     }
 
@@ -171,7 +181,7 @@ final class PsalmTaintAdapterTest extends TestCase
     #[Group('fail-closed')]
     #[Test]
     #[DataProvider('inadmissibleResults')]
-    public function rejectsAResultItCannotTrust(ExecutionOutcome $outcome, ?int $exitCode, array|string $report, string $stderr, string $message, string $class = InvalidArgumentException::class): void
+    public function rejectsAResultItCannotTrust(ExecutionOutcome $outcome, ?int $exitCode, array|string $report, string $stderr, string $message, string $class = PsalmInvalidReportException::class): void
     {
         $stdout = \is_string($report) ? $report : str_replace('ROOT', $this->root, json_encode($report, JSON_THROW_ON_ERROR));
 
@@ -193,10 +203,10 @@ final class PsalmTaintAdapterTest extends TestCase
         $location = 'Invalid Psalm issue location.';
         $outside = 'Psalm reported an issue outside the analysed source.';
 
-        yield 'timeout' => [ExecutionOutcome::Timeout, null, '', '', $refused];
-        yield 'analysis failure' => [ExecutionOutcome::Completed, 1, '', '', $refused];
-        yield 'unknown exit status' => [ExecutionOutcome::Completed, 255, '[]', '', $refused];
-        yield 'diagnostic on the error stream' => [ExecutionOutcome::Completed, 0, '[]', 'Warning: stderr-canary', $refused];
+        yield 'timeout' => [ExecutionOutcome::Timeout, null, '', '', $refused, PsalmIncompleteScanException::class];
+        yield 'analysis failure' => [ExecutionOutcome::Completed, 1, '', '', $refused, PsalmIncompleteScanException::class];
+        yield 'unknown exit status' => [ExecutionOutcome::Completed, 255, '[]', '', $refused, PsalmIncompleteScanException::class];
+        yield 'diagnostic on the error stream' => [ExecutionOutcome::Completed, 0, '[]', 'Warning: stderr-canary', $refused, PsalmIncompleteScanException::class];
         yield 'blank error stream' => [ExecutionOutcome::Completed, 2, '{', " \n", 'Syntax error', JsonException::class];
         yield 'issues with a success status' => [ExecutionOutcome::Completed, 0, [$issue], '', $contradicts];
         yield 'no issue with a failure status' => [ExecutionOutcome::Completed, 2, [], '', $contradicts];
@@ -241,5 +251,29 @@ final class PsalmTaintAdapterTest extends TestCase
             'snippet_to' => 308, 'column_from' => $columnFrom, 'column_to' => $columnTo, 'shortcode' => 244, 'error_level' => -2,
             'taint_trace' => [['file_name' => 'src/Page.php', 'label' => 'trace-canary']], 'other_references' => null,
         ];
+    }
+
+    #[Test]
+    public function usesTheOfficialFailureFamiliesAndFixedCodes(): void
+    {
+        foreach ([
+            [PsalmUnsupportedVersionException::class, Configuration::class, 9670],
+            [PsalmUnauditableSourceException::class, Configuration::class, 9671],
+            [PsalmIncompleteScanException::class, Runtime::class, 9672],
+            [PsalmInvalidReportException::class, Runtime::class, 9673],
+        ] as [$class, $family, $code]) {
+            $type = new \ReflectionClass($class);
+            $this->assertTrue($type->isFinal());
+            $this->assertTrue($type->getConstructor()?->isPrivate());
+            $this->assertTrue($type->implementsInterface($family));
+            $this->assertTrue($type->isSubclassOf(InvalidArgumentException::class));
+            foreach ($type->getMethods(\ReflectionMethod::IS_STATIC) as $factory) {
+                if ($factory->isPublic() && $factory->getDeclaringClass()->getName() === $class) {
+                    $failure = $factory->invoke(null);
+                    $this->assertInstanceOf($class, $failure);
+                    $this->assertSame($code, $failure->getCode());
+                }
+            }
+        }
     }
 }

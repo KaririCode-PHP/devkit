@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
-use RuntimeException;
+use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 
 /**
  * Validate simple local Markdown fragments using a bounded ASCII anchor profile.
@@ -60,7 +60,7 @@ final readonly class DocumentationReferences
             }
             $text = file_get_contents($root . '/' . $path);
             if (false === $text || hash('sha256', $text) !== $source['sha256']) {
-                throw new RuntimeException('Cannot read stable Markdown source: ' . $path);
+                throw UnreadableDocumentationSourceException::markdownUnreadable($path);
             }
             $documents[$path] = $this->lines($text);
         }

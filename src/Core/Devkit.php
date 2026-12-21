@@ -11,7 +11,8 @@ use const FILE_APPEND;
 
 use KaririCode\Devkit\Contract\ConfigGenerator;
 use KaririCode\Devkit\Contract\ToolRunner;
-use KaririCode\Devkit\Exception\DevkitException;
+use KaririCode\Devkit\Exception\DevkitDirectoryNotWritableException;
+use KaririCode\Devkit\Exception\UnknownDevkitToolException;
 use KaririCode\Devkit\ValueObject\QualityReport;
 use KaririCode\Devkit\ValueObject\ToolResult;
 
@@ -33,7 +34,7 @@ final class Devkit
     /** The tools of `kcode quality`, in the order they run. */
     public const array QUALITY_TOOLS = ['cs-fixer', 'phpstan', 'psalm', 'phpunit'];
 
-    private const string VERSION = '1.10.0';
+    private const string VERSION = '1.11.0';
 
     private const string NO_PROVISION_VARIABLE = 'KCODE_NO_PROVISION';
 
@@ -349,11 +350,7 @@ final class Devkit
         $runner = $this->runners[$toolName] ?? null;
 
         if (null === $runner) {
-            throw new DevkitException(\sprintf(
-                'Unknown tool "%s". Available: %s',
-                $toolName,
-                implode(', ', array_keys($this->runners)),
-            ));
+            throw UnknownDevkitToolException::notRegistered($toolName);
         }
 
         return $runner->run($arguments);
@@ -513,7 +510,7 @@ final class Devkit
     {
         foreach ([$context->devkitDir, $context->buildDir] as $directoryPath) {
             if (! is_dir($directoryPath) && ! mkdir($directoryPath, 0o755, true)) {
-                throw DevkitException::directoryNotWritable($directoryPath);
+                throw DevkitDirectoryNotWritableException::atPath($directoryPath);
             }
         }
     }
@@ -552,7 +549,7 @@ final class Devkit
     private function writeGitIgnore(string $path, string $content, int $flags = 0): void
     {
         if (false === file_put_contents($path, $content, $flags)) {
-            throw DevkitException::directoryNotWritable($path);
+            throw DevkitDirectoryNotWritableException::atPath($path);
         }
     }
 

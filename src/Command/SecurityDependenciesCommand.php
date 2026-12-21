@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Command;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Exception\UnreadableDependencyReviewInputException;
 use KaririCode\Devkit\Security\DependencyInventory;
 use KaririCode\Devkit\Security\DependencyReview;
 use KaririCode\Devkit\Security\DocumentFile;
@@ -73,7 +74,7 @@ final class SecurityDependenciesCommand extends AbstractCommand
 
         try {
             if (null === $sbom) {
-                throw new InvalidArgumentException('Unreadable SBOM.');
+                throw UnreadableDependencyReviewInputException::sbom();
             }
             $inventory = DependencyInventory::fromCycloneDx($sbom);
         } catch (InvalidArgumentException) {
@@ -82,7 +83,7 @@ final class SecurityDependenciesCommand extends AbstractCommand
         $evidence = isset($options['evidence']) ? DocumentFile::read($options['evidence'], 8_388_608) : null;
 
         try {
-            return DependencyReview::create($inventory, hash('sha256', $sbom), isset($options['evidence']) ? $evidence ?? throw new InvalidArgumentException('Unreadable evidence.') : null);
+            return DependencyReview::create($inventory, hash('sha256', $sbom), isset($options['evidence']) ? $evidence ?? throw UnreadableDependencyReviewInputException::evidence() : null);
         } catch (InvalidArgumentException) {
             return 'The evidence was not admitted: it must be the evidence JSON of kcode security:scan or security:sca, of at most 8 MiB.';
         }

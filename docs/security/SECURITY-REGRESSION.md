@@ -45,7 +45,7 @@ php tests/security-composer.php
 php tests/security-composer-real.php "$(realpath "$(command -v composer)")"
 ```
 
-The first script is a third dependency-free preflight: 36 checks of the adapter, for both lock scopes,
+The first script is a preflight after `composer install`: 36 checks of the adapter, for both lock scopes,
 and of the pinned process with a stand-in executable (92 checks across the three preflights). The
 second needs `composer install`, a real Composer 2.8.0 or newer and network access; it runs
 `kcode security:sca` against reference locks and makes 22 checks, 8 of them for the toolchain scope.

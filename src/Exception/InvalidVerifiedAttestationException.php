@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Exception;
+
+use InvalidArgumentException;
+use KaririCode\Contract\Exception\Runtime;
+
+final class InvalidVerifiedAttestationException extends InvalidArgumentException implements Runtime
+{
+    private function __construct()
+    {
+        parent::__construct('Invalid verified attestation.', 9924);
+    }
+
+    public static function missingCertificateOrPredicate(): self
+    {
+        return new self();
+    }
+
+    public static function invalidSubjects(): self
+    {
+        return new self();
+    }
+}

@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Exception\PsalmIncompleteScanException;
+use KaririCode\Devkit\Exception\PsalmInvalidReportException;
+use KaririCode\Devkit\Exception\PsalmUnauditableSourceException;
+use KaririCode\Devkit\Exception\PsalmUnsupportedVersionException;
 use ParseError;
 use stdClass;
 
@@ -24,7 +27,7 @@ final readonly class PsalmTaintAdapter implements ScanProvider
     public function __construct(private string $version, private string $sha256, private SourceScope $scope, private string $workspace)
     {
         if (! self::supports($version)) {
-            throw new InvalidArgumentException('Unsupported Psalm version.');
+            throw PsalmUnsupportedVersionException::unsupported();
         }
     }
 
@@ -81,7 +84,7 @@ final readonly class PsalmTaintAdapter implements ScanProvider
     {
         $configuration = $this->workspace . '/psalm-taint.xml';
         if (null !== $this->refusal() || false === @file_put_contents($configuration, $this->configuration())) {
-            throw new InvalidArgumentException('The source cannot be analysed reliably.');
+            throw PsalmUnauditableSourceException::targetRefused();
         }
 
         return ['--taint-analysis', '--config=' . $configuration, '--output-format=json', '--no-progress', '--no-cache'];
@@ -104,11 +107,11 @@ final readonly class PsalmTaintAdapter implements ScanProvider
     {
         // Psalm exits 0 without issues, 2 with issues and 1 when it could not analyse.
         if (ExecutionOutcome::Completed !== $result->outcome || ! \in_array($result->exitCode, [0, 2], true) || '' !== trim($result->stderr)) {
-            throw new InvalidArgumentException('Psalm did not produce an admissible result.');
+            throw PsalmIncompleteScanException::processDidNotComplete();
         }
         $issues = Decoded::array(json_decode($result->stdout, false, 64, JSON_THROW_ON_ERROR));
         if (null === $issues || ! array_is_list($issues) || (0 === $result->exitCode) !== ([] === $issues)) {
-            throw new InvalidArgumentException('Psalm exit status contradicts its report.');
+            throw PsalmInvalidReportException::exitCodeMismatch();
         }
 
         return $issues;
@@ -119,10 +122,10 @@ final readonly class PsalmTaintAdapter implements ScanProvider
     {
         // Two conditions: Psalm loses the null check of $path across str_starts_with in one.
         if (null === $type || null === $path || 1 !== preg_match('/\ATainted[A-Za-z]{1,60}\z/', $type)) {
-            throw new InvalidArgumentException('Unsupported Psalm issue.');
+            throw PsalmInvalidReportException::unsupportedIssue();
         }
         if (! str_starts_with($path, $prefix)) {
-            throw new InvalidArgumentException('Unsupported Psalm issue.');
+            throw PsalmInvalidReportException::unsupportedIssue();
         }
 
         return substr($path, \strlen($prefix));
@@ -133,12 +136,12 @@ final readonly class PsalmTaintAdapter implements ScanProvider
     {
         $prefix = $this->scope->root . '/';
         if (! $issue instanceof stdClass) {
-            throw new InvalidArgumentException('Unsupported Psalm issue.');
+            throw PsalmInvalidReportException::unsupportedIssue();
         }
         $file = $this->file(Decoded::string($issue->type ?? null), Decoded::string($issue->file_path ?? null), $prefix);
         $position = $this->position($issue);
         if (! isset($scope[$file])) {
-            throw new InvalidArgumentException('Psalm reported an issue outside the analysed source.');
+            throw PsalmInvalidReportException::issueOutsideSource();
         }
 
         return SecurityFinding::fromArray([
@@ -159,7 +162,7 @@ final readonly class PsalmTaintAdapter implements ScanProvider
         foreach (['line_from', 'column_from', 'line_to', 'column_to'] as $field) {
             $value = $issue->{$field} ?? null;
             if (! \is_int($value) || $value < 1) {
-                throw new InvalidArgumentException('Invalid Psalm issue location.');
+                throw PsalmInvalidReportException::invalidIssueLocation();
             }
             $position[] = $value;
         }

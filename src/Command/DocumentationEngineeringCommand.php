@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationEvidenceIntegrity;
 use KaririCode\Devkit\Core\DocumentationTraceability;
 use KaririCode\Devkit\Core\DocumentationTraceabilityCoverage;
+use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
 final class DocumentationEngineeringCommand extends AbstractCommand
@@ -37,7 +37,7 @@ final class DocumentationEngineeringCommand extends AbstractCommand
     public function execute(Devkit $devkit, array $arguments): int
     {
         if ([] !== $arguments && ['--strict'] !== $arguments) {
-            throw new InvalidArgumentException('Expected --strict or no arguments.');
+            throw InvalidDocumentationCommandArgumentsException::withStrictMode();
         }
         $root = $devkit->context()->projectRoot;
         $strict = [] !== $arguments;

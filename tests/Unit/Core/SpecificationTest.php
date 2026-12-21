@@ -11,6 +11,7 @@ use KaririCode\Devkit\Command\PerfCachegrindCommand;
 use KaririCode\Devkit\Core\DocumentationJsonFields;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\SpecificationPerformance;
+use KaririCode\Devkit\Exception\BundledSpecificationException;
 use KaririCode\Devkit\Performance\PerformancePolicy;
 use KaririCode\Devkit\Performance\PerformanceRule;
 use KaririCode\Devkit\Performance\RunMode;
@@ -19,9 +20,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 
 #[CoversClass(Specification::class)]
+#[CoversClass(BundledSpecificationException::class)]
 #[CoversClass(SpecificationPerformance::class)]
 #[UsesClass(DocumentationJsonFields::class)]
 final class SpecificationTest extends TestCase
@@ -117,7 +118,8 @@ final class SpecificationTest extends TestCase
     {
         SpecificationFixture::write($this->directory, SpecificationFixture::manifest(), str_repeat('0', 64));
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(BundledSpecificationException::class);
+        $this->expectExceptionCode(19440);
         $this->expectExceptionMessage('The bundled specification manifest does not match the SHA-256 of its pin.');
         Specification::load($this->directory);
     }
@@ -158,7 +160,8 @@ final class SpecificationTest extends TestCase
     #[DataProvider('brokenRules')]
     public function refusesAManifestWithoutARuleItReads(callable $change, string $field): void
     {
-        $this->expectException(RuntimeException::class);
+        $this->expectException(BundledSpecificationException::class);
+        $this->expectExceptionCode(19440);
         $this->expectExceptionMessage('The bundled specification has no valid ' . $field . '.');
 
         SpecificationFixture::load($this->directory, $change(SpecificationFixture::manifest()));

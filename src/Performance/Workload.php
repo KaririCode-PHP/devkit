@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
-use InvalidArgumentException;
+use KaririCode\Devkit\Exception\InvalidPerformanceWorkloadException;
 
 /**
  * A PHP script that repeats one unit of work: it receives the number of passes as its first
@@ -25,7 +25,7 @@ final readonly class Workload
         public int $warmup,
     ) {
         if (! str_starts_with($script, '/') || $warmup < 0 || $warmup > 100) {
-            throw new InvalidArgumentException('A workload needs an absolute script path and 0 to 100 warm-up passes.');
+            throw InvalidPerformanceWorkloadException::invalidScriptOrWarmup();
         }
     }
 }

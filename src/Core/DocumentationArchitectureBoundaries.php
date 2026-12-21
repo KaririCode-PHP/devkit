@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
-use InvalidArgumentException;
+use KaririCode\Devkit\Exception\InvalidDocumentationBoundaryException;
 
 /**
  * Explicit forbidden namespace-prefix pairs over internal declaration edges.
@@ -24,11 +24,11 @@ final class DocumentationArchitectureBoundaries
         $rules = [];
         foreach ($arguments as $argument) {
             if (! str_starts_with($argument, '--forbid=')) {
-                throw new InvalidArgumentException('Expected --forbid=SourceNamespace:TargetNamespace.');
+                throw InvalidDocumentationBoundaryException::invalidOption();
             }
             $parts = explode(':', substr($argument, 9));
             if (2 !== \count($parts) || ! $this->valid($parts[0]) || ! $this->valid($parts[1])) {
-                throw new InvalidArgumentException('Invalid namespace boundary: ' . $argument);
+                throw InvalidDocumentationBoundaryException::invalidNamespacePair($argument);
             }
             $rules[] = ['from' => strtolower($parts[0]), 'to' => strtolower($parts[1])];
         }

@@ -8,8 +8,9 @@ use const DIRECTORY_SEPARATOR;
 use const JSON_THROW_ON_ERROR;
 
 use JsonException;
-use KaririCode\Devkit\Exception\ConfigurationException;
-use KaririCode\Devkit\Exception\DevkitException;
+use KaririCode\Devkit\Exception\InvalidDevkitConfigurationException;
+use KaririCode\Devkit\Exception\InvalidProjectManifestException;
+use KaririCode\Devkit\Exception\ProjectManifestNotFoundException;
 use KaririCode\Devkit\ValueObject\DockerSettings;
 
 /**
@@ -84,19 +85,19 @@ final class ProjectDetector
         $composerPath = $workingDirectory . DIRECTORY_SEPARATOR . 'composer.json';
 
         if (! is_file($composerPath)) {
-            throw DevkitException::projectNotDetected($workingDirectory);
+            throw ProjectManifestNotFoundException::atPath($workingDirectory);
         }
 
         $raw = file_get_contents($composerPath);
 
         if (false === $raw) {
-            throw DevkitException::projectNotDetected($workingDirectory);
+            throw ProjectManifestNotFoundException::atPath($workingDirectory);
         }
 
         try {
-            return Decoded::map(json_decode($raw, true, 512, JSON_THROW_ON_ERROR)) ?? throw DevkitException::invalidManifest($workingDirectory);
-        } catch (JsonException) {
-            throw DevkitException::invalidManifest($workingDirectory);
+            return Decoded::map(json_decode($raw, true, 512, JSON_THROW_ON_ERROR)) ?? throw InvalidProjectManifestException::atPath($workingDirectory);
+        } catch (JsonException $failure) {
+            throw InvalidProjectManifestException::atPath($workingDirectory, $failure);
         }
     }
 
@@ -130,7 +131,7 @@ final class ProjectDetector
         $profile = $config->string('quality_profile', $legacyComponent ? 'kariricode' : 'generic');
 
         if (! \in_array($profile, ['generic', 'kariricode'], true)) {
-            throw ConfigurationException::invalidOverride('quality_profile', 'Expected generic or kariricode.');
+            throw InvalidDevkitConfigurationException::expectedQualityProfile();
         }
 
         return $profile;

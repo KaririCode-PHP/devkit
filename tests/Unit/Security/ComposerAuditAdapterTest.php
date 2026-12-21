@@ -6,6 +6,13 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
 use JsonException;
+use KaririCode\Contract\Exception\Runtime;
+use KaririCode\Devkit\Exception\IncompleteComposerAuditException;
+use KaririCode\Devkit\Exception\InvalidComposerAuditJsonException;
+use KaririCode\Devkit\Exception\InvalidComposerAuditReportException;
+use KaririCode\Devkit\Exception\InvalidSecurityFindingException;
+use KaririCode\Devkit\Exception\UnauditableComposerLockException;
+use KaririCode\Devkit\Exception\UnsupportedComposerAuditVersionException;
 use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
 use KaririCode\Devkit\Security\ExecutionOutcome;
@@ -18,6 +25,11 @@ use PHPUnit\Framework\TestCase;
 
 /** Report shapes are the ones real Composer 2.8.0–2.11.3 binaries printed for the reference locks. */
 #[CoversClass(ComposerAuditAdapter::class)]
+#[CoversClass(UnsupportedComposerAuditVersionException::class)]
+#[CoversClass(UnauditableComposerLockException::class)]
+#[CoversClass(IncompleteComposerAuditException::class)]
+#[CoversClass(InvalidComposerAuditJsonException::class)]
+#[CoversClass(InvalidComposerAuditReportException::class)]
 final class ComposerAuditAdapterTest extends TestCase
 {
     private const string CLEAN = '{"advisories":[],"abandoned":[]}';
@@ -87,7 +99,8 @@ final class ComposerAuditAdapterTest extends TestCase
 
         $this->assertSame($reason, $adapter->refusal());
         $this->assertNull(new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root, ! $toolchain)->refusal());
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(UnauditableComposerLockException::class);
+        $this->expectExceptionCode(9602);
         $this->expectExceptionMessage('The Composer lock cannot be audited reliably.');
         $adapter->arguments();
     }
@@ -141,7 +154,8 @@ final class ComposerAuditAdapterTest extends TestCase
     {
         $this->assertSame($supported, ComposerAuditAdapter::supports($version));
         if (! $supported) {
-            $this->expectException(InvalidArgumentException::class);
+            $this->expectException(UnsupportedComposerAuditVersionException::class);
+            $this->expectExceptionCode(9601);
         }
         $this->assertInstanceOf(ComposerAuditAdapter::class, new ComposerAuditAdapter($version, str_repeat('a', 64), $this->root));
     }
@@ -223,7 +237,8 @@ final class ComposerAuditAdapterTest extends TestCase
             try {
                 $this->normalize($version, $report, $exitCode);
                 $this->fail("Composer {$version} exit {$exitCode} was accepted.");
-            } catch (InvalidArgumentException $exception) {
+            } catch (InvalidComposerAuditReportException $exception) {
+                $this->assertSame(9604, $exception->getCode());
                 $this->assertSame('Composer audit exit status contradicts its report.', $exception->getMessage());
             }
         }
@@ -263,7 +278,7 @@ final class ComposerAuditAdapterTest extends TestCase
 
     #[Test]
     #[DataProvider('inadmissibleResults')]
-    public function rejectsInadmissibleResults(string $report, int $exitCode, string $stderr, string $message, string $class = InvalidArgumentException::class): void
+    public function rejectsInadmissibleResults(string $report, int $exitCode, string $stderr, string $message, string $class = InvalidComposerAuditReportException::class): void
     {
         try {
             $this->normalize('2.11.3', $report, $exitCode, $stderr);
@@ -291,8 +306,8 @@ final class ComposerAuditAdapterTest extends TestCase
         yield 'no-package notice with a failure status' => ['', 1, 'No packages - skipping audit.', $refused];
         yield 'no-package notice with a report' => [self::CLEAN, 0, 'No packages - skipping audit.', $refused];
         yield 'warning next to output that is not JSON' => ['{', 0, 'warning', $refused];
-        yield 'output that is not JSON' => ['In JsonFile.php line 401:', 1, '', 'Syntax error', JsonException::class];
-        yield 'report nested too deep' => [str_repeat('[', 33) . str_repeat(']', 33), 0, '', 'Maximum stack depth exceeded', JsonException::class];
+        yield 'output that is not JSON' => ['In JsonFile.php line 401:', 1, '', 'Composer audit output is not valid JSON.', InvalidComposerAuditJsonException::class];
+        yield 'report nested too deep' => [str_repeat('[', 33) . str_repeat(']', 33), 0, '', 'Composer audit output is not valid JSON.', InvalidComposerAuditJsonException::class];
         yield 'report without advisories' => ['{"abandoned":[]}', 0, '', $incomplete];
         yield 'report without abandoned' => ['{"advisories":[]}', 0, '', $incomplete];
         yield 'report is a list' => ['[]', 0, '', $incomplete];
@@ -318,7 +333,7 @@ final class ComposerAuditAdapterTest extends TestCase
         yield 'advisory without a package name' => [str_replace('"packageName":"erusev/parsedown",', '', self::ONE_ADVISORY), 1, '', $identity];
         yield 'advisory without identifier' => ['{"advisories":{"erusev/parsedown":[{"packageName":"erusev/parsedown"}]},"abandoned":[]}', 1, '', $identity];
         yield 'advisory identifier that is a number' => [str_replace('"PKSA-x5pn-v2gj-rt1g"', '7', self::ONE_ADVISORY), 1, '', $identity];
-        yield 'advisory identifier with a space' => [str_replace('PKSA-x5pn-v2gj-rt1g', 'PKSA x5pn', self::ONE_ADVISORY), 1, '', 'Invalid finding identity.'];
+        yield 'advisory identifier with a space' => [str_replace('PKSA-x5pn-v2gj-rt1g', 'PKSA x5pn', self::ONE_ADVISORY), 1, '', 'Invalid finding identity.', InvalidSecurityFindingException::class];
         yield 'malformed CVE' => [str_replace('CVE-2019-10905', 'cve-2019', self::ONE_ADVISORY), 1, '', $cve];
         yield 'CVE that is a number' => [str_replace('"CVE-2019-10905"', '2019', self::ONE_ADVISORY), 1, '', $cve];
         yield 'malformed CVE for another package' => [str_replace(['CVE-2019-10905', '"packageName":"erusev/parsedown"'], ['cve-2019', '"packageName":"other/package"'], self::ONE_ADVISORY), 1, '', $identity];
@@ -338,14 +353,17 @@ final class ComposerAuditAdapterTest extends TestCase
         try {
             $adapter->normalize(new BoundedResult(ExecutionOutcome::Completed, 1, 'In JsonFile.php line 401:', ''));
             $this->fail('Non-JSON output was accepted.');
-        } catch (JsonException) {
-            $this->addToAssertionCount(1);
+        } catch (InvalidComposerAuditJsonException $failure) {
+            $this->assertSame(9605, $failure->getCode());
+            $this->assertInstanceOf(JsonException::class, $failure->getPrevious());
         }
         foreach ([[ExecutionOutcome::Timeout, null, ''], [ExecutionOutcome::Completed, null, ''], [ExecutionOutcome::Cancelled, 0, 'No packages - skipping audit.']] as [$outcome, $exitCode, $stderr]) {
             try {
                 $adapter->normalize(new BoundedResult($outcome, $exitCode, '', $stderr));
                 $this->fail('A process that did not complete was accepted.');
-            } catch (InvalidArgumentException $exception) {
+            } catch (IncompleteComposerAuditException $exception) {
+                $this->assertInstanceOf(Runtime::class, $exception);
+                $this->assertSame(9603, $exception->getCode());
                 $this->assertSame('Composer audit did not complete.', $exception->getMessage());
             }
         }

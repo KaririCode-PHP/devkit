@@ -15,6 +15,7 @@ use const JSON_UNESCAPED_UNICODE;
 use JsonException;
 use KaririCode\Devkit\Command\ToolReport;
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Exception\InvalidMcpToolCallException;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use stdClass;
 
@@ -202,7 +203,7 @@ final class McpProtocol
         $name = Decoded::string($params['name'] ?? null);
         $known = null !== $name && $this->catalog->has($name);
 
-        return 'tools/list' === $method || $known ? null : $this->error($id, -32602, 'Unknown tool: ' . ($name ?? 'no name'));
+        return 'tools/list' === $method || $known ? null : $this->error($id, -32602, 'Unknown tool: ' . (null === $name ? 'no name' : InvalidMcpToolCallException::identifier($name)));
     }
 
     /**
@@ -244,7 +245,7 @@ final class McpProtocol
         $name = Decoded::string($params['name'] ?? null) ?? '';
 
         try {
-            $command = $this->catalog->command($name, Decoded::array($params['arguments'] ?? []) ?? throw new InvalidArgumentException('The arguments of a tool call must be an object.'));
+            $command = $this->catalog->command($name, Decoded::array($params['arguments'] ?? []) ?? throw InvalidMcpToolCallException::argumentsNotObject());
         } catch (InvalidArgumentException $exception) {
             return ['content' => [['type' => 'text', 'text' => $exception->getMessage()]], 'isError' => true];
         }

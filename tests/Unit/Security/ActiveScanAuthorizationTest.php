@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
+use KaririCode\Devkit\Exception\InvalidActiveScanAuthorizationException;
 use KaririCode\Devkit\Security\ActiveScanAuthorization;
 use KaririCode\Devkit\Security\LoopbackTarget;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
@@ -15,6 +16,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(ActiveScanAuthorization::class)]
+#[CoversClass(InvalidActiveScanAuthorizationException::class)]
 #[CoversClass(TrustedPolicyLoader::class)]
 final class ActiveScanAuthorizationTest extends TestCase
 {
@@ -48,7 +50,8 @@ final class ActiveScanAuthorizationTest extends TestCase
     #[DataProvider('otherDocuments')]
     public function refusesADocumentThatIsNotTheCanonicalFormOfItsSchema(string $document, string $message): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvalidActiveScanAuthorizationException::class);
+        $this->expectExceptionCode(9803);
         $this->expectExceptionMessage($message);
         ActiveScanAuthorization::fromJson($document);
     }

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 use PhpToken;
-use RuntimeException;
 
 /**
  * Named PHP declaration inventory; does not load application code.
@@ -38,7 +38,7 @@ final readonly class DocumentationSymbols
 
             $bytes = file_get_contents($root . '/' . $source['path']);
             if (false === $bytes || hash('sha256', $bytes) !== $source['sha256']) {
-                throw new RuntimeException('Cannot read stable PHP source: ' . $source['path']);
+                throw UnreadableDocumentationSourceException::phpUnreadable($source['path']);
             }
 
             array_push($symbols, ...$this->declarations($bytes, $source));
