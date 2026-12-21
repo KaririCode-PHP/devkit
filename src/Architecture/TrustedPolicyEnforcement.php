@@ -29,26 +29,42 @@ final readonly class TrustedPolicyEnforcement
             return false;
         }
 
+        $ids = $this->catalogIds($catalog);
+
+        return null !== $ids && [] !== $policy['required'] && [] === array_diff_key($policy['required'], $ids);
+    }
+
+    /** @return array<array-key, true>|null */
+    private function catalogIds(mixed $catalog): ?array
+    {
         if (! \is_array($catalog) || '0.1' !== ($catalog['schemaVersion'] ?? null)) {
-            return false;
+            return null;
         }
 
-        $requirements = $catalog['requirements'] ?? null;
-        if (! \is_array($requirements) || ! array_is_list($requirements)) {
-            return false;
+        if (! isset($catalog['requirements']) || ! \is_array($catalog['requirements']) || ! array_is_list($catalog['requirements'])) {
+            return null;
         }
 
+        return $this->requirementIds($catalog['requirements']);
+    }
+
+    /**
+     * @param list<mixed> $requirements
+     * @return array<array-key, true>|null
+     */
+    private function requirementIds(array $requirements): ?array
+    {
         $ids = [];
         /** @var mixed $requirement */
         foreach ($requirements as $requirement) {
             $id = \is_array($requirement) ? ($requirement['id'] ?? null) : null;
             if (! \is_string($id) || '' === $id || isset($ids[$id])) {
-                return false;
+                return null;
             }
             $ids[$id] = true;
         }
 
-        return [] !== $policy['required'] && [] === array_diff_key($policy['required'], $ids);
+        return $ids;
     }
 
     /**

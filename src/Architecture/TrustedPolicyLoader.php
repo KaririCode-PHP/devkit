@@ -46,12 +46,18 @@ final readonly class TrustedPolicyLoader
             return false;
         }
 
-        return '0.1' === ($policy['schemaVersion'] ?? null)
-            && '4.8.1' === ($policy['specification'] ?? null)
-            && '1.3' === ($policy['arfa'] ?? null)
+        return $this->hasSupportedVersions($policy)
             && $this->digest($policy['catalogSha256'] ?? null)
             && $this->map($policy['required'] ?? null, false)
             && $this->map($policy['verifiers'] ?? null, true);
+    }
+
+    /** @param array<array-key, mixed> $policy */
+    private function hasSupportedVersions(array $policy): bool
+    {
+        return '0.1' === ($policy['schemaVersion'] ?? null)
+            && '4.8.1' === ($policy['specification'] ?? null)
+            && '1.3' === ($policy['arfa'] ?? null);
     }
 
     private function digest(mixed $value): bool

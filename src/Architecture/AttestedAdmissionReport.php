@@ -18,6 +18,8 @@ final readonly class AttestedAdmissionReport
     ) {}
 
     /**
+     * @param array{policyBytes: string, policyDigest: string, catalogBytes: string} $inputs
+     * @param array{path: string, digest: string} $verifier
      * @param list<array{
      *     attestation: ArtifactAttestation,
      *     signer: array{repository: string, revision: string, ref: string, workflow: string},
@@ -26,17 +28,17 @@ final readonly class AttestedAdmissionReport
      * }> $entries
      * @return array{exitCode: int, json: string}
      */
-    public function execute(string $policyBytes, string $policyDigest, string $catalogBytes, array $entries, string $tool, string $toolDigest, TrustedExecutionContext $context): array
+    public function execute(array $inputs, array $entries, array $verifier, TrustedExecutionContext $context): array
     {
-        $result = $this->gate->evaluatePinned($policyBytes, $policyDigest, $catalogBytes, $entries, $tool, $toolDigest, $context);
+        $result = $this->gate->evaluatePinned(inputs: $inputs, entries: $entries, verifier: $verifier, context: $context);
 
         return [
             'exitCode' => $result['exitCode'],
             'json' => json_encode([
                 'schemaVersion' => '0.1',
                 'scope' => 'experimental-architecture-admission',
-                'policySha256' => hash('sha256', $policyBytes),
-                'catalogSha256' => hash('sha256', $catalogBytes),
+                'policySha256' => hash('sha256', $inputs['policyBytes']),
+                'catalogSha256' => hash('sha256', $inputs['catalogBytes']),
                 ...$result,
             ], JSON_THROW_ON_ERROR),
         ];

@@ -40,6 +40,8 @@ final readonly class ExecutableAdmissionGate
     }
 
     /**
+     * @param array{policyBytes: string, policyDigest: string, catalogBytes: string} $inputs
+     * @param array{path: string, digest: string} $verifier
      * @param list<array{
      *     attestation: ArtifactAttestation,
      *     signer: array{repository: string, revision: string, ref: string, workflow: string},
@@ -48,16 +50,17 @@ final readonly class ExecutableAdmissionGate
      * }> $entries
      * @return array{exitCode: int, verdict: string, rejected: list<string>, incomplete: list<string>, invalidEvidence: int}
      */
-    public function evaluatePinned(string $policyBytes, string $policyDigest, string $catalogBytes, array $entries, string $tool, string $toolDigest, TrustedExecutionContext $context): array
+    public function evaluatePinned(array $inputs, array $entries, array $verifier, TrustedExecutionContext $context): array
     {
-        $policy = new TrustedPolicyLoader()->load($policyBytes, $policyDigest, $catalogBytes);
+        $catalogBytes = $inputs['catalogBytes'];
+        $policy = new TrustedPolicyLoader()->load(bytes: $inputs['policyBytes'], trustedDigest: $inputs['policyDigest'], catalogBytes: $catalogBytes);
         $enforcement = new TrustedPolicyEnforcement();
         if (null === $policy || ! $enforcement->acceptsCatalog($policy, $catalogBytes)) {
             return ['exitCode' => 2, 'verdict' => 'inconclusive', 'rejected' => [], 'incomplete' => [], 'invalidEvidence' => 1];
         }
 
         $accepted = array_values(array_filter($entries, static fn(array $entry): bool => $enforcement->acceptsContext($policy, $entry['expected']) && $context->accepts($entry['expected'], $entry['signer'])));
-        $result = $this->evaluate($policy['required'], $accepted, $tool, $toolDigest);
+        $result = $this->evaluate(required: $policy['required'], entries: $accepted, tool: $verifier['path'], toolDigest: $verifier['digest']);
         $result['invalidEvidence'] += \count($entries) - \count($accepted);
         if (0 !== $result['invalidEvidence'] && 0 === $result['exitCode']) {
             $result['exitCode'] = 2;

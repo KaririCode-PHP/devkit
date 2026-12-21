@@ -31,10 +31,20 @@ final class ExecutableAdmissionGateTest extends TestCase
             'workflow' => '.github/workflows/assessment.yml',
         ]);
         $gate = new ExecutableAdmissionGate();
-        $result = $gate->evaluatePinned($policy, hash('sha256', $policy), $catalog, [], '/nonexistent/gh', $digest, $context);
+        $result = $gate->evaluatePinned(
+            inputs: ['policyBytes' => $policy, 'policyDigest' => hash('sha256', $policy), 'catalogBytes' => $catalog],
+            entries: [],
+            verifier: ['path' => '/nonexistent/gh', 'digest' => $digest],
+            context: $context,
+        );
         self::assertSame(2, $result['exitCode']);
         self::assertSame(['I1'], $result['incomplete']);
-        $result = $gate->evaluatePinned($policy, $digest, $catalog, [], '/nonexistent/gh', $digest, $context);
+        $result = $gate->evaluatePinned(
+            inputs: ['policyBytes' => $policy, 'policyDigest' => $digest, 'catalogBytes' => $catalog],
+            entries: [],
+            verifier: ['path' => '/nonexistent/gh', 'digest' => $digest],
+            context: $context,
+        );
         self::assertSame(2, $result['exitCode']);
         self::assertSame(1, $result['invalidEvidence']);
     }
