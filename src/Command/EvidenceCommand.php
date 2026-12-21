@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
+use KaririCode\Devkit\Architecture\TrustedPolicyLoader;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DirectoryTree;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Exception\EvidenceWorkspaceException;
+use KaririCode\Devkit\Security\DocumentFile;
 use Override;
 
 /**
@@ -66,7 +68,7 @@ final class EvidenceCommand extends AbstractCommand
     public function help(): void
     {
         $this->line('Usage: kcode evidence <operation> [arguments...]');
-        $this->line('Operations: ' . implode(', ', [...array_keys(self::TOOLS), 'self-test']));
+        $this->line('Operations: ' . implode(', ', [...array_keys(self::TOOLS), 'self-test', 'architecture-policy-check']));
     }
 
     /** The arguments after the operation go to its Python script, `--help` included. */
@@ -84,6 +86,10 @@ final class EvidenceCommand extends AbstractCommand
             $this->help();
 
             return 0;
+        }
+
+        if ('architecture-policy-check' === $operation) {
+            return $this->checkArchitecturePolicy($arguments);
         }
 
         if ('self-test' !== $operation && ! isset(self::TOOLS[$operation])) {
@@ -151,5 +157,45 @@ final class EvidenceCommand extends AbstractCommand
     private function removeWorkspace(string $directory): void
     {
         DirectoryTree::remove($directory);
+    }
+
+    /**
+     * Preflight only: the digest must originate outside the candidate.
+     *
+     * @param list<string> $arguments
+     */
+    private function checkArchitecturePolicy(array $arguments): int
+    {
+        if (3 !== \count($arguments)) {
+            $this->error('Usage: kcode evidence architecture-policy-check <policy-file> <trusted-sha256> <catalog-file>');
+
+            return 2;
+        }
+
+        [$policyPath, $digest, $catalogPath] = $arguments;
+        if (str_contains($policyPath, '://') || str_contains($catalogPath, '://')) {
+            $this->error('Expected local policy and catalog paths.');
+
+            return 2;
+        }
+
+        $policyBytes = DocumentFile::read($policyPath, 1_048_576);
+        $catalogBytes = DocumentFile::read($catalogPath, 8_388_608);
+        if (null === $policyBytes || null === $catalogBytes) {
+            $this->error('Architecture policy or catalog missing, unreadable or too large.');
+
+            return 2;
+        }
+
+        $policy = new TrustedPolicyLoader()->loadPlan(bytes: $policyBytes, trustedDigest: $digest, catalogBytes: $catalogBytes);
+        if (null === $policy) {
+            $this->error('Architecture policy preflight failed.');
+
+            return 2;
+        }
+
+        $this->line('Architecture policy preflight passed; admission not assessed.');
+
+        return 0;
     }
 }

@@ -13,6 +13,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `kcode config:providers [source-dir]` builds each `ConfigProvider` of the project and checks its
   namespace, defaults and schema against each other. It exits 1 on a disagreement and 2 when a provider
   could not be asked, and says that the component was not booted.
+- Experimental architecture policy preflight for bounded local files and a separate
+  attested assessment report. See [the preflight contract](docs/spec/EXPERIMENT-ARCHITECTURE-PREFLIGHT.md).
+- Experimental architecture policy 0.2 requires a pinned verifier binding for
+  each required ID. A registered but unassigned verifier cannot satisfy that
+  requirement. Legacy unscoped policies fail preflight.
 
 ### Fixed
 

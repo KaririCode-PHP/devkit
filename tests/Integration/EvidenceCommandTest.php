@@ -9,6 +9,7 @@ use const JSON_THROW_ON_ERROR;
 use KaririCode\Devkit\Command\EvidenceCommand;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -45,6 +46,64 @@ final class EvidenceCommandTest extends KcodeTestCase
         foreach (['bin', 'tmp'] as $name) {
             mkdir($this->directory . '/' . $name, 0o700, true);
         }
+    }
+
+    #[Test]
+    public function acceptsAPinnedPolicyWithoutClaimingAdmissionOrInvokingPython(): void
+    {
+        $arguments = $this->policyArguments();
+        $result = $this->kcode(['evidence', 'architecture-policy-check', ...$arguments], environment: $this->python());
+
+        self::assertSame(0, $result['exitCode'], $result['stderr']);
+        self::assertSame("Architecture policy preflight passed; admission not assessed.\n", $result['stdout']);
+        self::assertSame([], $this->started());
+        self::assertSame('', $this->composerCalls());
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function refusesInvalidPolicyInputsBeforeStartingTools(): void
+    {
+        [$policy, $digest, $catalog] = $this->policyArguments();
+        $large = $this->directory . '/large';
+        file_put_contents($large, str_repeat(' ', 8_388_609));
+        foreach ([
+            [[], 'Usage:'],
+            [['file://' . $policy, $digest, $catalog], 'local policy'],
+            [[$policy, $digest, 'file://' . $catalog], 'local policy'],
+            [[$policy, $digest, $catalog . '.missing'], 'missing'],
+            [[$large, $digest, $catalog], 'too large'],
+            [[$policy, $digest, $large], 'too large'],
+            [[$policy, str_repeat('0', 64), $catalog], 'preflight failed'],
+            [[$policy, $digest, $policy], 'preflight failed'],
+            [$this->policyArguments('absent'), 'preflight failed'],
+        ] as [$arguments, $reason]) {
+            $result = $this->kcode(['evidence', 'architecture-policy-check', ...$arguments], environment: $this->python());
+            self::assertSame(2, $result['exitCode']);
+            self::assertStringContainsString($reason, $result['stderr']);
+            self::assertSame('', $result['stdout']);
+        }
+        self::assertSame([], $this->started());
+    }
+
+    /** @return array{string, string, string} */
+    private function policyArguments(string $id = 'I1'): array
+    {
+        $catalog = '{"schemaVersion":"0.1","requirements":[{"id":"I1"}]}';
+        $policy = json_encode([
+            'schemaVersion' => '0.2',
+            'specification' => '4.8.1',
+            'arfa' => '1.3',
+            'catalogSha256' => hash('sha256', $catalog),
+            'required' => [$id => true],
+            'verifiers' => ['fixture' => hash('sha256', 'fixture')],
+            'requirementVerifiers' => [$id => 'fixture'],
+        ], JSON_THROW_ON_ERROR);
+        $path = $this->directory . '/' . $id . '.json';
+        file_put_contents($path, $policy);
+        file_put_contents($this->directory . '/catalog.json', $catalog);
+
+        return [$path, hash('sha256', $policy), $this->directory . '/catalog.json'];
     }
 
     #[Test]
@@ -90,7 +149,7 @@ final class EvidenceCommandTest extends KcodeTestCase
         $this->assertSame(
             "Usage: kcode evidence <operation> [arguments...]\n"
             . 'Operations: inventory, execution-audit, duration-profile, correlation, validate, hotspots, baseline-regression, '
-            . "review-queue, verify-manifest, skip-audit, coverage-overlap, mutation-orchestrator, self-test\n",
+            . "review-queue, verify-manifest, skip-audit, coverage-overlap, mutation-orchestrator, self-test, architecture-policy-check\n",
             $result['stdout'],
         );
         $this->assertSame([], $this->started());

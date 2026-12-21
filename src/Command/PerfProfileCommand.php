@@ -57,7 +57,7 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
             $path = $this->source($devkit, $arguments);
             $period = $this->period($arguments);
             $directory = $this->privateDirectory($devkit);
-            $record = $this->profile($devkit, $path, $period, $directory);
+            $record = $this->profile(devkit: $devkit, script: $path, period: $period, directory: $directory);
         } catch (DevkitException|JsonException|RuntimeException $error) {
             $this->error($error->getMessage());
 
@@ -133,10 +133,10 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
             throw PerfProfilerUnavailableException::probeMissing();
         }
 
-        $probe = $this->privateFile($directory, 'probe.php', $source);
-        $this->privateFile($directory, 'period.txt', (string) $period);
+        $probe = $this->privateFile(directory: $directory, name: 'probe.php', bytes: $source);
+        $this->privateFile(directory: $directory, name: 'period.txt', bytes: (string) $period);
         $digest = hash_file('sha256', $script);
-        $result = $devkit->executor()->execute('excimer', [PHP_BINARY, '-d', 'auto_prepend_file=' . $probe, $script], false, 30);
+        $result = $devkit->executor()->execute(toolName: 'excimer', command: [PHP_BINARY, '-d', 'auto_prepend_file=' . $probe, $script], inContainer: false, timeoutSeconds: 30);
         if (! $result->success) {
             throw match ($result->exitCode) {
                 78 => PerfProfilerUnavailableException::extensionMissing(),
@@ -145,7 +145,7 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
             };
         }
 
-        return $this->record($directory, $digest, $script, $period);
+        return $this->record(directory: $directory, digest: $digest, script: $script, period: $period);
     }
 
     /** @return array{sample_records: int, ...} */

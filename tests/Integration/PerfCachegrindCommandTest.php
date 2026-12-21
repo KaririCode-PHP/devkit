@@ -57,6 +57,48 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function reportsInvalidOrUnwritableBaselines(): void
+    {
+        self::assertStringContainsString('Count the instructions', $this->kcode(['--help', '--json'])['stdout']);
+        $path = $this->projectRoot . '/instructions.json';
+        file_put_contents($path, '{}');
+        $bad = $this->gate([]);
+        self::assertSame(2, $bad['exitCode']);
+        self::assertStringContainsString('not a schema 1.0 document', $bad['stderr']);
+
+        unlink($path);
+        mkdir($path);
+        $blocked = $this->gate(['--update-baseline']);
+        self::assertSame(2, $blocked['exitCode']);
+        self::assertStringContainsString('Cannot write the instruction baseline', $blocked['stderr']);
+    }
+
+    #[Test]
+    public function refusesFailedProcessesMissingCountsAndInstrumentedMeasurements(): void
+    {
+        $tool = $this->fakes . '/valgrind';
+        $header = "#!/bin/sh\n[ \"\$1\" = \"--version\" ] && exit 0\n";
+        foreach (['echo broken >&2; exit 17' => 'exit 17', 'echo no-count >&2' => 'failed (exit 0)'] as $body => $reason) {
+            file_put_contents($tool, $header . $body);
+            $result = $this->gate(['--update-baseline']);
+            self::assertSame(2, $result['exitCode']);
+            self::assertStringContainsString($reason, $result['stderr']);
+        }
+        file_put_contents($tool, $header . <<<'SH'
+            for opt in "$@"; do
+              case "$opt" in
+                auto_prepend_file=*) echo '{"php_version":"8.4","instrumented":true}' > "${opt#*=}.json" ;;
+              esac
+            done
+            echo 'I refs: 12' >&2
+            SH);
+        $instrumented = $this->gate(['--update-baseline']);
+        self::assertSame(2, $instrumented['exitCode']);
+        self::assertStringContainsString('instrumented the run', $instrumented['stderr']);
+        self::assertFileDoesNotExist($this->projectRoot . '/instructions.json');
+    }
+
+    #[Test]
     public function recordsTheBaselineAndPassesAgainstIt(): void
     {
         $recorded = $this->gate(['--update-baseline']);

@@ -20,6 +20,47 @@ final class AdoptionReviewCommandTest extends KcodeTestCase
     private const string SHA = 'cdbcc39d25588a6c0cce8c560ab9204ea4628695';
 
     #[Test]
+    public function explainsTheExerciseAndRefusesAmbiguousArguments(): void
+    {
+        self::assertStringContainsString('blind adoption exercise', $this->kcode(['--help', '--json'])['stdout']);
+        $help = $this->kcode(['adoption:review', '--help']);
+        self::assertStringContainsString('adoption:review plan', $help['stdout']);
+        self::assertStringContainsString('adoption:review check', $help['stdout']);
+        self::assertStringContainsString('never starts an agent', $help['stdout']);
+        foreach ([[], ['check', self::SCENARIO, 'junior'], ['plan', self::SCENARIO, 'junior', 'extra']] as $arguments) {
+            $result = $this->kcode(['adoption:review', ...$arguments]);
+            self::assertSame(2, $result['exitCode']);
+            self::assertStringContainsString('for usage', $result['stderr']);
+        }
+    }
+
+    #[Test]
+    public function refusesMalformedScenariosAndRecordedRunsInsteadOfCoercingThem(): void
+    {
+        $scenario = json_decode((string) file_get_contents(self::SCENARIO), associative: true, flags: JSON_THROW_ON_ERROR);
+        $path = $this->projectRoot . '/scenario.json';
+        foreach ([
+            [['id' => ' '], 'non-empty adoption scenario field'],
+            [['revision' => 'abcd'], 'full Git SHA'],
+            [['profiles' => ['junior' => ['']]], 'non-empty string list'],
+            [['check' => [...$scenario['check'], 'exit' => '0']], 'integer exit status'],
+            [['check' => [...$scenario['check'], 'stdout' => null]], 'stdout as a string'],
+        ] as [$override, $reason]) {
+            file_put_contents($path, json_encode([...$scenario, ...$override], JSON_THROW_ON_ERROR));
+            $result = $this->kcode(['adoption:review', 'plan', $path, 'junior']);
+            self::assertSame(2, $result['exitCode']);
+            self::assertStringContainsString($reason, $result['stderr']);
+        }
+        foreach (['exit' => '0', 'stdout' => false] as $field => $bad) {
+            $evidence = $this->evidence();
+            $evidence['run'][$field] = $bad;
+            $result = $this->compare($evidence);
+            self::assertSame(2, $result['exitCode']);
+            self::assertStringContainsString('recorded', $result['stderr']);
+        }
+    }
+
+    #[Test]
     public function printsBlindPacketsWithoutPreparingTheToolchain(): void
     {
         foreach (['junior', 'mid', 'senior'] as $profile) {

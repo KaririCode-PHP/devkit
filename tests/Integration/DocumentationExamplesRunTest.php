@@ -71,6 +71,24 @@ final class DocumentationExamplesRunTest extends KcodeTestCase
     }
 
     #[Test]
+    public function explainsTimedOutAndFailedExamplesInTheHumanReport(): void
+    {
+        file_put_contents($this->projectRoot . '/README.md', implode("\n", [
+            '# Examples',
+            self::FENCE . 'php',
+            'sleep(5);',
+            self::FENCE,
+            self::FENCE . 'php',
+            'throw new RuntimeException("example failed");',
+            self::FENCE,
+        ]));
+        $report = $this->kcode(['docs:examples:run', '--timeout=1']);
+        self::assertSame(1, $report['exitCode'], $report['stderr']);
+        self::assertStringContainsString('stopped after 1 s', $report['stdout']);
+        self::assertStringContainsString('example failed', $report['stdout']);
+    }
+
+    #[Test]
     public function runsTheExamplesAndPrintsOneJsonDocument(): void
     {
         $result = $this->kcode(['docs:examples:run', '--json']);
