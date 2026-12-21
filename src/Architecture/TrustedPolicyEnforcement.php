@@ -29,17 +29,25 @@ final readonly class TrustedPolicyEnforcement
             return false;
         }
 
-        if (! \is_array($catalog) || '0.1' !== ($catalog['schemaVersion'] ?? null) || ! \is_array($catalog['requirements'] ?? null) || ! array_is_list($catalog['requirements'])) {
+        if (! \is_array($catalog) || '0.1' !== ($catalog['schemaVersion'] ?? null)) {
+            return false;
+        }
+
+        /** @var mixed $requirements */
+        $requirements = $catalog['requirements'] ?? null;
+        if (! \is_array($requirements) || ! array_is_list($requirements)) {
             return false;
         }
 
         $ids = [];
         /** @var mixed $requirement */
-        foreach ($catalog['requirements'] as $requirement) {
-            if (! \is_array($requirement) || ! \is_string($requirement['id'] ?? null) || '' === $requirement['id'] || isset($ids[$requirement['id']])) {
+        foreach ($requirements as $requirement) {
+            /** @var mixed $id */
+            $id = \is_array($requirement) ? ($requirement['id'] ?? null) : null;
+            if (! \is_string($id) || '' === $id || isset($ids[$id])) {
                 return false;
             }
-            $ids[$requirement['id']] = true;
+            $ids[$id] = true;
         }
 
         return [] !== $policy['required'] && [] === array_diff_key($policy['required'], $ids);
@@ -58,11 +66,15 @@ final readonly class TrustedPolicyEnforcement
         /** @var mixed $verifier */
         $verifier = $expected['verifier'] ?? null;
 
+        /** @var mixed $verifierId */
+        $verifierId = \is_array($verifier) ? ($verifier['id'] ?? null) : null;
+        /** @var mixed $digest */
+        $digest = \is_array($verifier) ? ($verifier['sha256'] ?? null) : null;
+
         return \is_string($id) && \array_key_exists($id, $policy['required'])
             && \is_array($subject) && $policy['catalogSha256'] === ($subject['catalogSha256'] ?? null)
-            && \is_array($verifier) && \is_string($verifier['id'] ?? null)
-            && \is_string($verifier['sha256'] ?? null)
-            && isset($policy['verifiers'][$verifier['id']])
-            && hash_equals($policy['verifiers'][$verifier['id']], $verifier['sha256']);
+            && \is_string($verifierId) && \is_string($digest)
+            && isset($policy['verifiers'][$verifierId])
+            && hash_equals($policy['verifiers'][$verifierId], $digest);
     }
 }
