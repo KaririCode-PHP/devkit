@@ -59,16 +59,24 @@ final readonly class TrustedPolicyEnforcement
     {
         /** @var mixed $id */
         $id = $expected['requirementId'] ?? null;
-        $subject = \is_array($expected['subject'] ?? null) ? $expected['subject'] : [];
-        $verifier = \is_array($expected['verifier'] ?? null) ? $expected['verifier'] : [];
-
-        $verifierId = \is_string($verifier['id'] ?? null) ? $verifier['id'] : null;
-        $digest = \is_string($verifier['sha256'] ?? null) ? $verifier['sha256'] : null;
 
         return \is_string($id) && \array_key_exists($id, $policy['required'])
-            && $policy['catalogSha256'] === ($subject['catalogSha256'] ?? null)
-            && \is_string($verifierId) && \is_string($digest)
-            && isset($policy['verifiers'][$verifierId])
-            && hash_equals($policy['verifiers'][$verifierId], $digest);
+            && $this->matchesCatalog($policy['catalogSha256'], $expected['subject'] ?? null)
+            && $this->acceptsVerifier($policy['verifiers'], $expected['verifier'] ?? null);
+    }
+
+    private function matchesCatalog(string $catalogSha256, mixed $subject): bool
+    {
+        return \is_array($subject) && $catalogSha256 === ($subject['catalogSha256'] ?? null);
+    }
+
+    /** @param array<string, string> $verifiers */
+    private function acceptsVerifier(array $verifiers, mixed $verifier): bool
+    {
+        return \is_array($verifier)
+            && isset($verifier['id'], $verifier['sha256'])
+            && \is_string($verifier['id']) && \is_string($verifier['sha256'])
+            && isset($verifiers[$verifier['id']])
+            && hash_equals($verifiers[$verifier['id']], $verifier['sha256']);
     }
 }
