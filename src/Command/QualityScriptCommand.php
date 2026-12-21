@@ -37,6 +37,7 @@ final class QualityScriptCommand extends AbstractCommand
         'complexity' => ['complexity.php', 'Check architectural complexity budgets [source-dir [baseline.json]]', true, '[<source-dir> [<baseline.json>]]', true, true],
         'secret:scan' => ['secret-scan.php', 'Scan project files for credential patterns [--self-test]', false, '[--self-test]', false, false],
         'sbom' => ['sbom.php', 'Generate CycloneDX 1.5 from Composer locks [output]', false, '[<output>]', false, false],
+        'config:providers' => ['config-providers.php', 'Check that the configuration each ConfigProvider declares agrees with itself [source-dir]', false, '[<source-dir>]', false, false],
         'coverage:evidence' => ['coverage-evidence.php', 'Export trusted PHPUnit line-coverage evidence', true, '<coverage.php> <repository> <revision> <run_id> <output.json>', false, false],
     ];
 
