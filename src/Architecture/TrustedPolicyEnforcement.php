@@ -57,10 +57,9 @@ final readonly class TrustedPolicyEnforcement
      */
     public function acceptsContext(array $policy, array $expected): bool
     {
-        /** @var mixed $id */
-        $id = $expected['requirementId'] ?? null;
-
-        return \is_string($id) && \array_key_exists($id, $policy['required'])
+        return isset($expected['requirementId'])
+            && \is_string($expected['requirementId'])
+            && \array_key_exists($expected['requirementId'], $policy['required'])
             && $this->matchesCatalog($policy['catalogSha256'], $expected['subject'] ?? null)
             && $this->acceptsVerifier($policy['verifiers'], $expected['verifier'] ?? null);
     }
