@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "0.1",
+  "kind": "experimental-admission-checkpoint",
+  "verdict": "inconclusive",
+  "subjects": [
+    {
+      "repository": "KaririCode-PHP/configurator",
+      "revision": "85c759bd2e3857674119676a9e2435811cd3303d",
+      "pullRequest": 13
+    },
+    {
+      "repository": "KaririCode-PHP/devkit",
+      "revision": "8cecf01bf1e57174e4078fafd02832b34c484f0a",
+      "pullRequest": 89
+    },
+    {
+      "repository": "KaririCode-PHP/specification",
+      "revision": "71bb4f7d2d3bbaee338e0dc63cb535093e45a592",
+      "pullRequest": 43
+    },
+    {
+      "repository": "KaririCode-PHP/cli",
+      "revision": "a6d869144c3cbeac937be388f105ab24d80543a3",
+      "pullRequest": 44
+    }
+  ],
+  "blockers": [
+    "candidate CI incomplete",
+    "targeted mutation evidence incomplete",
+    "comparative snapshot benchmark incomplete",
+    "applicable ASVS control evidence incomplete",
+    "independent attestation incomplete",
+    "catalog applicability and coverage incomplete"
+  ],
+  "note": "Informational checkpoint only; not a trusted observation or release attestation."
+}
