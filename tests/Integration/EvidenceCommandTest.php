@@ -90,7 +90,7 @@ final class EvidenceCommandTest extends KcodeTestCase
         $this->assertSame(
             "Usage: kcode evidence <operation> [arguments...]\n"
             . 'Operations: inventory, execution-audit, duration-profile, correlation, validate, hotspots, baseline-regression, '
-            . "review-queue, verify-manifest, skip-audit, coverage-overlap, mutation-orchestrator, self-test\n",
+            . "review-queue, verify-manifest, skip-audit, coverage-overlap, mutation-orchestrator, self-test, architecture-policy-check\n",
             $result['stdout'],
         );
         $this->assertSame([], $this->started());
