@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Architecture;
+
+use JsonException;
+
+/**
+ * Loads a bounded experimental policy from bytes authenticated by an
+ * independently supplied SHA-256 pin. Never trust a pin from the candidate.
+ *
+ * @phpstan-type TrustedPolicy array{schemaVersion: string, specification: string, arfa: string, catalogSha256: string, required: array<string, bool>, verifiers: array<string, string>}
+ * @psalm-type TrustedPolicy array{schemaVersion: string, specification: string, arfa: string, catalogSha256: string, required: array<string, bool>, verifiers: array<string, string>}
+ */
+final readonly class TrustedPolicyLoader
+{
+    /** @return TrustedPolicy|null */
+    public function load(string $bytes, string $trustedDigest, string $catalogBytes): ?array
+    {
+        if (\strlen($bytes) > 1_048_576 || \strlen($catalogBytes) > 8_388_608 || ! hash_equals($trustedDigest, hash('sha256', $bytes))) {
+            return null;
+        }
+
+        try {
+            /** @var mixed $policy Untrusted until validated. */
+            $policy = json_decode($bytes, true, 16, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            return null;
+        }
+
+        if (! $this->accepts($policy) || ! hash_equals($policy['catalogSha256'], hash('sha256', $catalogBytes))) {
+            return null;
+        }
+
+        return $policy;
+    }
+
+    /**
+     * @phpstan-assert-if-true TrustedPolicy $policy
+     * @psalm-assert-if-true TrustedPolicy $policy
+     */
+    private function accepts(mixed $policy): bool
+    {
+        if (! \is_array($policy) || 6 !== \count($policy)) {
+            return false;
+        }
+
+        return '0.1' === ($policy['schemaVersion'] ?? null)
+            && '4.8.1' === ($policy['specification'] ?? null)
+            && '1.3' === ($policy['arfa'] ?? null)
+            && $this->digest($policy['catalogSha256'] ?? null)
+            && $this->map($policy['required'] ?? null, false)
+            && $this->map($policy['verifiers'] ?? null, true);
+    }
+
+    private function digest(mixed $value): bool
+    {
+        return \is_string($value) && 1 === preg_match('/\\A[a-f0-9]{64}\\z/', $value);
+    }
+
+    private function map(mixed $value, bool $digests): bool
+    {
+        if (! \is_array($value) || [] === $value) {
+            return false;
+        }
+
+        return array_all($value, fn(mixed $entry, int|string $id): bool => \is_string($id) && '' !== $id && ($digests ? $this->digest($entry) : \is_bool($entry)));
+    }
+}
