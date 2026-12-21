@@ -28,9 +28,7 @@ final readonly class TrustedExecutionContext
      */
     public function accepts(array $expected, array $signer): bool
     {
-        /** @var mixed $subject */
         $subject = $expected['subject'] ?? null;
-        /** @var mixed $execution */
         $execution = $expected['execution'] ?? null;
         ksort($signer);
         $trustedSigner = $this->signer;

@@ -33,7 +33,6 @@ final readonly class TrustedPolicyEnforcement
             return false;
         }
 
-        /** @var mixed $requirements */
         $requirements = $catalog['requirements'] ?? null;
         if (! \is_array($requirements) || ! array_is_list($requirements)) {
             return false;
@@ -42,8 +41,7 @@ final readonly class TrustedPolicyEnforcement
         $ids = [];
         /** @var mixed $requirement */
         foreach ($requirements as $requirement) {
-            /** @var mixed $id */
-            $id = \is_array($requirement) ? ($requirement['id'] ?? null) : null;
+                $id = \is_array($requirement) ? ($requirement['id'] ?? null) : null;
             if (! \is_string($id) || '' === $id || isset($ids[$id])) {
                 return false;
             }
@@ -61,14 +59,10 @@ final readonly class TrustedPolicyEnforcement
     {
         /** @var mixed $id */
         $id = $expected['requirementId'] ?? null;
-        /** @var mixed $subject */
         $subject = $expected['subject'] ?? null;
-        /** @var mixed $verifier */
         $verifier = $expected['verifier'] ?? null;
 
-        /** @var mixed $verifierId */
         $verifierId = \is_array($verifier) ? ($verifier['id'] ?? null) : null;
-        /** @var mixed $digest */
         $digest = \is_array($verifier) ? ($verifier['sha256'] ?? null) : null;
 
         return \is_string($id) && \array_key_exists($id, $policy['required'])
