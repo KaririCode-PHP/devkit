@@ -1,0 +1,100 @@
+name: Configurator component pilot (unattested)
+
+# Runs by hand, on main only, and signs nothing: its observations are unattested. The maintainer approves
+# the pins and the signer before any job attests them (tests/experiments/configurator-pilot/README.md).
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  observe:
+    # workflow_dispatch accepts any ref; only the trusted source may observe.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PHP_IMAGE: php@sha256:87a911012bbab838509cab230518a83504289868f75d39c855f38030033fa5f3
+      BASELINE: d2faf3275c6a1c7b2213aa1fb21c45cda8914f1d
+      CANDIDATE: 2332b664bcbbbba85c5d290a7209ca00f81725d5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          path: verifier
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: KaririCode-PHP/configurator
+          ref: d2faf3275c6a1c7b2213aa1fb21c45cda8914f1d
+          persist-credentials: false
+          path: baseline
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: KaririCode-PHP/configurator
+          ref: 2332b664bcbbbba85c5d290a7209ca00f81725d5
+          persist-credentials: false
+          path: candidate
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          tools: composer:2.11.4
+          coverage: none
+        env:
+          fail-fast: 'true'
+      - name: Validate input pins and install locked dependencies without scripts or plugins
+        run: |
+          set -euo pipefail
+          pilot="$GITHUB_WORKSPACE/verifier/tests/experiments/configurator-pilot"
+          (cd "$pilot" && sha256sum --check --strict pins.sha256)
+          for role in baseline candidate; do
+            case "$role" in
+              baseline) revision="$BASELINE" ;;
+              candidate) revision="$CANDIDATE" ;;
+            esac
+            (
+              cd "$role"
+              test "$(git rev-parse HEAD)" = "$revision"
+              test -z "$(git status --porcelain)"
+              sha256sum --check --strict "$pilot/$revision.locks.sha256"
+              composer install --no-dev --no-interaction --no-progress --prefer-dist --no-plugins --no-scripts
+              sha256sum --check --strict "$pilot/$revision.locks.sha256"
+              test -z "$(git status --porcelain)"
+            )
+          done
+      - name: Observe the public contract in separate unprivileged containers
+        run: |
+          set -euo pipefail
+          pilot="$GITHUB_WORKSPACE/verifier/tests/experiments/configurator-pilot"
+          mkdir receipts
+          docker pull "$PHP_IMAGE"
+          for role in baseline candidate; do
+            actual=0
+            (
+              ulimit -f 64
+              timeout 30 docker run --rm --network none --read-only --cap-drop ALL \
+                --security-opt no-new-privileges --user 65534:65534 --pids-limit 32 \
+                --memory 128m --cpus 1 --tmpfs /tmp:rw,noexec,nosuid,size=8m \
+                --mount "type=bind,src=$GITHUB_WORKSPACE/$role,dst=/project,readonly" \
+                --mount "type=bind,src=$pilot/sealed-snapshot.php,dst=/oracle.php,readonly" \
+                "$PHP_IMAGE" php /oracle.php /project
+            ) > "receipts/$role.json" 2> "receipts/$role.stderr" || actual=$?
+            bash "$pilot/build-observation.sh" "receipts/$role.json" "receipts/$role.stderr" "$actual" \
+              "$(git -C "$role" rev-parse HEAD)" "$role/composer.lock" "${PHP_IMAGE#*@sha256:}" \
+              "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$role" > "receipts/$role.observation.json"
+          done
+          # The baseline has to fail every check, or the oracle does not tell the two revisions apart.
+          jq -e '.observation == "disproven"' receipts/baseline.observation.json
+          jq -e '[.checks[]] | any | not' receipts/baseline.json
+          jq -e '.observation == "observed"' receipts/candidate.observation.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: ${{ !cancelled() }}
+        with:
+          name: configurator-pilot-unattested
+          path: receipts/
+          if-no-files-found: ignore
+          retention-days: 7

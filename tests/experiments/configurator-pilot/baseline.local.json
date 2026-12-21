@@ -1,0 +1,16 @@
+{
+    "componentRequirement": "KC-CFG-SEALED-ALIASES-01",
+    "checks": {
+        "input.scalar-reference-detached": false,
+        "input.array-reference-detached": false,
+        "input.object-detached": false,
+        "input.nested-object-detached": false,
+        "input.date-detached": false,
+        "output.get.detached": false,
+        "output.get-section.detached": false,
+        "output.getArray.detached": false,
+        "output.all.detached": false,
+        "output.date.detached": false
+    },
+    "passed": false
+}
