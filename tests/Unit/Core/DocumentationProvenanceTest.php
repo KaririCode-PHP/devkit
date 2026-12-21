@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
+use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Devkit\Core\DocumentationProvenance;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Exception\DocumentationProvenanceException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -63,9 +65,14 @@ final class DocumentationProvenanceTest extends DocumentationProjectTestCase
         $executor = new ProcessExecutor($this->root);
         $this->assertTrue($executor->execute('git', ['git', 'update-ref', '-d', 'HEAD'], false)->success);
 
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Git provenance command failed: rev-parse');
-        new DocumentationProvenance()->verify($this->root);
+        try {
+            new DocumentationProvenance()->verify($this->root);
+            $this->fail('A repository without a commit was verified.');
+        } catch (DocumentationProvenanceException $exception) {
+            $this->assertInstanceOf(Runtime::class, $exception);
+            $this->assertSame('Git provenance command failed.', $exception->getMessage());
+            $this->assertSame('rev-parse', $exception->command);
+        }
     }
 
     /** @return iterable<string, array{string, string, string, string}> The object format, revision and tree entry git answers with, and the refusal */

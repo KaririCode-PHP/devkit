@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ---
 
 ## [Unreleased]
+### Changed
+
+- Migrate audited DevKit failures to named exceptions in the official
+  `kariricode/contract` families. Preserve existing SPL catch behavior and
+  fail-closed audit decisions. The standalone PHAR embeds the required
+  interfaces, not Composer or its toolchain.
+  See [ADR-033](docs/adr/ADR-033-official-exception-contract.md).
 
 ---
 

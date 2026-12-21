@@ -7,7 +7,7 @@ namespace KaririCode\Devkit\Core;
 use const JSON_THROW_ON_ERROR;
 
 use JsonException;
-use RuntimeException;
+use KaririCode\Devkit\Exception\BundledSpecificationException;
 
 /**
  * The KaririCode Specification that this build of kcode checks against.
@@ -68,7 +68,7 @@ final readonly class Specification
         $pin = self::document(self::read($directory . '/pin.json'), 'pin.json');
         $manifest = self::read($directory . '/manifest.json');
         if (! hash_equals(self::need($pin->string('manifestSha256'), 'pin.json manifestSha256'), hash('sha256', $manifest))) {
-            throw new RuntimeException('The bundled specification manifest does not match the SHA-256 of its pin.');
+            throw BundledSpecificationException::pinMismatch();
         }
 
         $document = self::document($manifest, 'manifest.json');
@@ -123,7 +123,7 @@ final readonly class Specification
     {
         $bytes = is_file($path) ? file_get_contents($path) : false;
         if (false === $bytes) {
-            throw new RuntimeException('The bundled specification is missing ' . basename($path) . '.');
+            throw BundledSpecificationException::missingDocument(basename($path));
         }
 
         return $bytes;
@@ -133,8 +133,8 @@ final readonly class Specification
     {
         try {
             $decoded = Decoded::array(json_decode($bytes, true, 64, JSON_THROW_ON_ERROR));
-        } catch (JsonException) {
-            throw new RuntimeException('The bundled specification ' . $name . ' is not valid JSON.');
+        } catch (JsonException $failure) {
+            throw BundledSpecificationException::invalidJson($name, $failure);
         }
 
         return self::need(null !== $decoded && ! array_is_list($decoded) ? new DocumentationJsonFields($decoded) : null, $name);
@@ -156,12 +156,12 @@ final readonly class Specification
      */
     private static function need(mixed $value, string $field): mixed
     {
-        return $value ?? throw new RuntimeException('The bundled specification has no valid ' . $field . '.');
+        return $value ?? throw BundledSpecificationException::invalidField($field);
     }
 
     private static function flag(mixed $value, string $field): bool
     {
-        return \is_bool($value) ? $value : throw new RuntimeException('The bundled specification has no valid ' . $field . '.');
+        return \is_bool($value) ? $value : throw BundledSpecificationException::invalidField($field);
     }
 
     /**

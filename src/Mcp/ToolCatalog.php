@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Mcp;
 
 use InvalidArgumentException;
+use KaririCode\Devkit\Exception\InvalidMcpToolCallException;
 
 /**
  * The kcode commands the MCP server exposes, as MCP tools. Each tool is one existing command; none of them
@@ -53,11 +54,11 @@ final class ToolCatalog
         'commands' => ['Command list', 'List every kcode command of this version, including those this server does not expose (kcode --help --json).', ['--help', '--json'], [], self::INSPECTS, true],
     ];
 
-    /** Accepted argument => its JSON Schema, the kcode option it becomes, and the rule a value follows. */
+    /** Accepted argument => its JSON Schema and the kcode option it becomes. */
     private const array ARGUMENTS = [
-        'filter' => [['type' => 'string', 'minLength' => 1, 'maxLength' => 256, 'description' => 'Run only the tests whose name matches this PHPUnit filter'], '--filter=', 'a string of 1 to 256 characters without control characters'],
-        'suite' => [['type' => 'string', 'pattern' => '^[A-Za-z0-9_.-]{1,64}$', 'description' => 'Run only this PHPUnit test suite'], '--suite=', '1 to 64 letters, digits, dots, underscores or hyphens'],
-        'profile' => [['type' => 'string', 'enum' => ['fast', 'standard'], 'description' => 'The assurance profile; the project default when absent'], '--profile=', 'fast or standard'],
+        'filter' => [['type' => 'string', 'minLength' => 1, 'maxLength' => 256, 'description' => 'Run only the tests whose name matches this PHPUnit filter'], '--filter='],
+        'suite' => [['type' => 'string', 'pattern' => '^[A-Za-z0-9_.-]{1,64}$', 'description' => 'Run only this PHPUnit test suite'], '--suite='],
+        'profile' => [['type' => 'string', 'enum' => ['fast', 'standard'], 'description' => 'The assurance profile; the project default when absent'], '--profile='],
     ];
 
     /** A filter value: no control character. */
@@ -106,14 +107,14 @@ final class ToolCatalog
      */
     public function command(string $name, array $arguments): array
     {
-        $definition = self::TOOLS[$name] ?? throw new InvalidArgumentException("Unknown tool: {$name}");
+        $definition = self::TOOLS[$name] ?? throw InvalidMcpToolCallException::unknownTool($name);
         $command = $definition[2];
 
         foreach (array_keys($arguments) as $argument) {
             $key = (string) $argument;
 
             if (! \in_array($key, $definition[3], true)) {
-                throw new InvalidArgumentException(\sprintf('The tool %s accepts no argument "%s".', $name, $key));
+                throw InvalidMcpToolCallException::unknownArgument($name, $key);
             }
 
             $command[] = self::ARGUMENTS[$key][1] . $this->value($key, $arguments[$argument]);
@@ -163,7 +164,11 @@ final class ToolCatalog
         };
 
         if (! $valid) {
-            throw new InvalidArgumentException(\sprintf('The argument "%s" must be %s.', $argument, self::ARGUMENTS[$argument][2]));
+            throw match ($argument) {
+                'suite' => InvalidMcpToolCallException::suiteInvalid(),
+                'profile' => InvalidMcpToolCallException::profileInvalid(),
+                default => InvalidMcpToolCallException::filterInvalid(),
+            };
         }
 
         return $value;

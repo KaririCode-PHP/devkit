@@ -21,7 +21,7 @@ final readonly class SteadyPass
         public InstructionRun $longer,
     ) {
         if ($longer->instructions <= $shorter->instructions) {
-            throw new PerformanceMeasurementException(\sprintf('A pass cost nothing: %d then %d instructions.', $shorter->instructions, $longer->instructions));
+            throw PerformanceMeasurementException::noMeasuredDelta($shorter->instructions, $longer->instructions);
         }
         $this->instructions = $longer->instructions - $shorter->instructions;
     }

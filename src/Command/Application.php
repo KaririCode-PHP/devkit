@@ -10,6 +10,8 @@ use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Exception\UnexpectedDocumentationPolicyArgumentException;
+use KaririCode\Devkit\Exception\UnreadableKnowledgeArtifactException;
 
 use const PHP_EOL;
 use const STDERR;
@@ -93,13 +95,25 @@ final class Application
 
             return $command->execute($this->devkit, $argv);
         } catch (Throwable $exception) {
-            fwrite(STDERR, "\033[31m✗\033[0m {$exception->getMessage()}" . PHP_EOL);
+            fwrite(STDERR, "\033[31m✗\033[0m " . self::failureText($exception) . PHP_EOL);
 
             return 1;
         }
     }
 
     // ── Internals ─────────────────────────────────────────────────
+
+    /** Render only public CLI argument context, never the content of an artifact. */
+    private static function failureText(Throwable $exception): string
+    {
+        $context = match (true) {
+            $exception instanceof UnreadableKnowledgeArtifactException => 1 === preg_match('/\A[^\p{C}\p{Zl}\p{Zp}]{1,512}\z/u', $exception->path) ? $exception->path : null,
+            $exception instanceof UnexpectedDocumentationPolicyArgumentException => 1 === preg_match('/\A(?:--[a-z][a-z0-9-]{0,40}|--min=[0-9]{0,3})\z/', $exception->argument) ? $exception->argument : null,
+            default => null,
+        };
+
+        return null === $context ? $exception->getMessage() : rtrim($exception->getMessage(), '.') . ': ' . $context;
+    }
 
     /**
      * Prepare what the command needs: the toolchain, or only the container.

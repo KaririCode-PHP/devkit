@@ -6,6 +6,11 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
 use JsonException;
+use KaririCode\Devkit\Exception\InvalidSecurityFindingException;
+use KaririCode\Devkit\Exception\SemgrepIncompleteScanException;
+use KaririCode\Devkit\Exception\SemgrepInvalidReportException;
+use KaririCode\Devkit\Exception\SemgrepUnauditableScopeException;
+use KaririCode\Devkit\Exception\SemgrepUnsupportedVersionException;
 use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ConfigurationScope;
 use KaririCode\Devkit\Security\ExecutionOutcome;
@@ -19,6 +24,10 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /** Report shapes are the ones a real Semgrep 1.188.0 printed for `semgrep scan --json`. */
+#[CoversClass(SemgrepIncompleteScanException::class)]
+#[CoversClass(SemgrepInvalidReportException::class)]
+#[CoversClass(SemgrepUnauditableScopeException::class)]
+#[CoversClass(SemgrepUnsupportedVersionException::class)]
 #[CoversClass(SemgrepAdapter::class)]
 final class SemgrepAdapterTest extends TestCase
 {
@@ -53,7 +62,7 @@ final class SemgrepAdapterTest extends TestCase
         foreach (['1.187.9', '1.100.0', '0.120.0', '2.0.0', '1.188', '1.188.0rc1', ''] as $version) {
             $this->assertFalse(SemgrepAdapter::supports($version), $version);
         }
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(SemgrepUnsupportedVersionException::class);
         new SemgrepAdapter('1.187.0', str_repeat('a', 64), new SourceScope($this->root, ['src']), $this->workspace);
     }
 
@@ -147,7 +156,7 @@ final class SemgrepAdapterTest extends TestCase
         }
         $adapter = $this->adapter();
         $this->assertSame('The declared source directories hold more PHP files than one Semgrep run can be given.', $adapter->refusal());
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(SemgrepUnauditableScopeException::class);
         $adapter->arguments();
     }
 
@@ -166,14 +175,14 @@ final class SemgrepAdapterTest extends TestCase
         }
         $adapter = $this->configurationAdapter();
         $this->assertSame('The project holds more configuration files than one Semgrep run can be given.', $adapter->refusal());
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(SemgrepUnauditableScopeException::class);
         $adapter->arguments();
     }
 
     #[Test]
     public function doesNotRunWithoutAWorkspace(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(SemgrepUnauditableScopeException::class);
         new SemgrepAdapter('1.188.0', str_repeat('a', 64), new SourceScope($this->root, ['src']), $this->workspace . '/missing')->arguments();
     }
 
@@ -199,7 +208,7 @@ final class SemgrepAdapterTest extends TestCase
         mkdir($this->root . '/empty');
         $adapter = new SemgrepAdapter('1.188.0', str_repeat('a', 64), new SourceScope($this->root, ['empty']), $this->workspace);
 
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(SemgrepInvalidReportException::class);
         $this->expectExceptionMessage('Semgrep did not scan every file in scope, or its exit status contradicts its report.');
         $adapter->normalize(new BoundedResult(ExecutionOutcome::Completed, 0, json_encode(['paths' => ['scanned' => []]] + self::report([]), JSON_THROW_ON_ERROR), ''));
     }
@@ -308,7 +317,7 @@ final class SemgrepAdapterTest extends TestCase
     #[Group('fail-closed')]
     #[Test]
     #[DataProvider('inadmissibleResults')]
-    public function rejectsAResultItCannotTrust(ExecutionOutcome $outcome, ?int $exitCode, array|string $report, string $stderr, string $message, string $class = InvalidArgumentException::class): void
+    public function rejectsAResultItCannotTrust(ExecutionOutcome $outcome, ?int $exitCode, array|string $report, string $stderr, string $message, string $class = SemgrepInvalidReportException::class): void
     {
         try {
             $this->adapter()->normalize(new BoundedResult($outcome, $exitCode, \is_string($report) ? $report : json_encode($report, JSON_THROW_ON_ERROR), $stderr));
@@ -331,12 +340,12 @@ final class SemgrepAdapterTest extends TestCase
         $unsupported = 'Unsupported Semgrep finding.';
         $location = 'Invalid Semgrep finding location.';
 
-        yield 'timeout' => [ExecutionOutcome::Timeout, null, '', '', $refused];
-        yield 'completed without an exit status' => [ExecutionOutcome::Completed, null, self::report([]), '', $refused];
-        yield 'fatal error' => [ExecutionOutcome::Completed, 2, self::report([]), '', $refused];
-        yield 'missing configuration' => [ExecutionOutcome::Completed, 7, self::report([]), '', $refused];
-        yield 'diagnostic on the error stream' => [ExecutionOutcome::Completed, 0, self::report([]), 'stderr-canary', $refused];
-        yield 'diagnostic next to a report cut short' => [ExecutionOutcome::Completed, 1, '{"version":"1.188.0","results":[', " warning\n", $refused];
+        yield 'timeout' => [ExecutionOutcome::Timeout, null, '', '', $refused, SemgrepIncompleteScanException::class];
+        yield 'completed without an exit status' => [ExecutionOutcome::Completed, null, self::report([]), '', $refused, SemgrepIncompleteScanException::class];
+        yield 'fatal error' => [ExecutionOutcome::Completed, 2, self::report([]), '', $refused, SemgrepIncompleteScanException::class];
+        yield 'missing configuration' => [ExecutionOutcome::Completed, 7, self::report([]), '', $refused, SemgrepIncompleteScanException::class];
+        yield 'diagnostic on the error stream' => [ExecutionOutcome::Completed, 0, self::report([]), 'stderr-canary', $refused, SemgrepIncompleteScanException::class];
+        yield 'diagnostic next to a report cut short' => [ExecutionOutcome::Completed, 1, '{"version":"1.188.0","results":[', " warning\n", $refused, SemgrepIncompleteScanException::class];
         yield 'findings with a success status' => [ExecutionOutcome::Completed, 0, $found, '', $incomplete];
         yield 'no finding with the finding status' => [ExecutionOutcome::Completed, 1, self::report([]), '', $incomplete];
         yield 'report cut short' => [ExecutionOutcome::Completed, 1, '{"version":"1.188.0","results":[', '', 'Syntax error', JsonException::class];
@@ -366,7 +375,7 @@ final class SemgrepAdapterTest extends TestCase
         yield 'finding is not an object' => [ExecutionOutcome::Completed, 1, self::report(['kcode.php.rule']), '', $unsupported];
         yield 'finding outside the scope' => [ExecutionOutcome::Completed, 1, self::report([['path' => 'vendor/a.php'] + $match]), '', $unsupported];
         yield 'finding without a rule' => [ExecutionOutcome::Completed, 1, self::report([array_diff_key($match, ['check_id' => true])]), '', $unsupported];
-        yield 'finding with an unsupported rule name' => [ExecutionOutcome::Completed, 1, self::report([['check_id' => 'rule with spaces'] + $match]), '', 'Invalid finding identity.'];
+        yield 'finding with an unsupported rule name' => [ExecutionOutcome::Completed, 1, self::report([['check_id' => 'rule with spaces'] + $match]), '', 'Invalid finding identity.', InvalidSecurityFindingException::class];
         yield 'finding without a path' => [ExecutionOutcome::Completed, 1, self::report([array_diff_key($match, ['path' => true])]), '', $unsupported];
         yield 'finding whose path is a list' => [ExecutionOutcome::Completed, 1, self::report([['path' => ['src/Page.php']] + $match]), '', $unsupported];
         yield 'finding without a start' => [ExecutionOutcome::Completed, 1, self::report([array_diff_key($match, ['start' => true])]), '', $unsupported];
@@ -431,5 +440,29 @@ final class SemgrepAdapterTest extends TestCase
             'check_id' => $rule, 'path' => $path, 'start' => ['line' => $line, 'col' => 9, 'offset' => 70],
             'end' => ['line' => $line, 'col' => 40, 'offset' => 101], 'extra' => $extra,
         ];
+    }
+
+    #[Test]
+    public function usesTheOfficialFailureFamiliesAndFixedCodes(): void
+    {
+        foreach ([
+            [SemgrepUnsupportedVersionException::class, \KaririCode\Contract\Exception\Configuration::class, 9660],
+            [SemgrepUnauditableScopeException::class, \KaririCode\Contract\Exception\Configuration::class, 9661],
+            [SemgrepIncompleteScanException::class, \KaririCode\Contract\Exception\Runtime::class, 9662],
+            [SemgrepInvalidReportException::class, \KaririCode\Contract\Exception\Runtime::class, 9663],
+        ] as [$class, $family, $code]) {
+            $type = new \ReflectionClass($class);
+            $this->assertTrue($type->isFinal());
+            $this->assertTrue($type->getConstructor()?->isPrivate());
+            $this->assertTrue($type->implementsInterface($family));
+            $this->assertTrue($type->isSubclassOf(InvalidArgumentException::class));
+            foreach ($type->getMethods(\ReflectionMethod::IS_STATIC) as $factory) {
+                if ($factory->isPublic() && $factory->getDeclaringClass()->getName() === $class) {
+                    $failure = $factory->invoke(null);
+                    $this->assertInstanceOf($class, $failure);
+                    $this->assertSame($code, $failure->getCode());
+                }
+            }
+        }
     }
 }

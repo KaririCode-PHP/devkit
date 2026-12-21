@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-/** Dependency-free integration preflight. Synthetic provider only. */
+/** Integration preflight after installing the official Contract. Synthetic provider only. */
 
 use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\EvidenceContext;
@@ -21,12 +21,7 @@ use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityFinding;
 use KaririCode\Devkit\Security\SecurityPolicy;
 
-spl_autoload_register(static function (string $class): void {
-    $prefix = 'KaririCode\\Devkit\\';
-    if (str_starts_with($class, $prefix)) {
-        require __DIR__ . '/../src/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
-    }
-});
+require __DIR__ . '/../vendor/autoload.php';
 
 (static function (): void {
     if ('Linux' !== PHP_OS_FAMILY) {

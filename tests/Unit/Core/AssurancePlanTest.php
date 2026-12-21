@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use InvalidArgumentException;
+use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Devkit\Core\AssurancePlan;
+use KaririCode\Devkit\Exception\InvalidAssurancePlanException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -197,8 +199,10 @@ final class AssurancePlanTest extends TestCase
         try {
             AssurancePlan::resolve($settings, $profile);
             $this->fail('The settings were accepted.');
-        } catch (InvalidArgumentException $refusal) {
-            $this->assertStringStartsWith($message, $refusal->getMessage());
+        } catch (InvalidAssurancePlanException $refusal) {
+            $this->assertInstanceOf(Configuration::class, $refusal);
+            $this->assertSame(9752, $refusal->getCode());
+            $this->assertStringStartsWith($message, $refusal->diagnostic());
         }
     }
 
@@ -208,8 +212,9 @@ final class AssurancePlanTest extends TestCase
         try {
             AssurancePlan::resolve(["\e[31mkey" => true, 'profiles' => []]);
             $this->fail('The settings were accepted.');
-        } catch (InvalidArgumentException $refusal) {
-            $this->assertSame('assurance: unknown entry; the accepted entries are profile, profiles.', $refusal->getMessage());
+        } catch (InvalidAssurancePlanException $refusal) {
+            $this->assertSame('unknown entry.', $refusal->getMessage());
+            $this->assertSame('assurance: unknown entry.', $refusal->diagnostic());
         }
     }
 }

@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use JsonException;
+use KaririCode\Contract\Exception\Configuration;
+use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Devkit\Core\DocumentationInventory;
+use KaririCode\Devkit\Exception\InvalidDocumentationSourceException;
+use KaririCode\Devkit\Exception\UnusableDocumentationSourceException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -183,8 +187,10 @@ final class DocumentationInventoryTest extends DocumentationProjectTestCase
             try {
                 new DocumentationInventory()->discover($this->root);
                 $this->fail('An unreadable source was inventoried.');
-            } catch (RuntimeException $exception) {
-                $this->assertSame('Cannot hash documentation source: docs/private.md', $exception->getMessage());
+            } catch (UnusableDocumentationSourceException $exception) {
+                $this->assertInstanceOf(Runtime::class, $exception);
+                $this->assertSame('Cannot hash documentation source.', $exception->getMessage());
+                $this->assertSame('docs/private.md', $exception->path);
             }
         });
 
@@ -200,9 +206,14 @@ final class DocumentationInventoryTest extends DocumentationProjectTestCase
             $this->markTestSkipped('Symbolic links are unavailable.');
         }
 
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Documentation source cannot be a symbolic link: ' . $this->root . '/docs/guide.md');
-        new DocumentationInventory()->discover($this->root);
+        try {
+            new DocumentationInventory()->discover($this->root);
+            $this->fail('A symbolic link was inventoried.');
+        } catch (InvalidDocumentationSourceException $exception) {
+            $this->assertInstanceOf(Configuration::class, $exception);
+            $this->assertSame('Documentation source cannot be a symbolic link.', $exception->getMessage());
+            $this->assertSame($this->root . '/docs/guide.md', $exception->path);
+        }
     }
 
     /**

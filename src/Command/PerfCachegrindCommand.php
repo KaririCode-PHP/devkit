@@ -8,6 +8,8 @@ use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Exception\DevkitException;
+use KaririCode\Devkit\Exception\NoConfiguredBenchmarkException;
+use KaririCode\Devkit\Exception\ValgrindUnavailableException;
 use KaririCode\Devkit\Performance\BenchmarkPlan;
 use KaririCode\Devkit\Performance\InstructionBaseline;
 use KaririCode\Devkit\Performance\InstructionCounter;
@@ -87,10 +89,10 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
     private function measure(Devkit $devkit, BenchmarkPlan $plan): array
     {
         if ([] === $plan->benchmarks) {
-            throw new InvalidArgumentException('Declare the benchmarks in the performance entry of devkit.php: performance.benchmarks.');
+            throw NoConfiguredBenchmarkException::notDeclared();
         }
         if (! $devkit->executor()->execute('valgrind', ['valgrind', '--version'], true, 60)->success) {
-            throw new RuntimeException('Valgrind is not installed where PHP runs: install it (apt-get install valgrind), or add it to the container image.');
+            throw ValgrindUnavailableException::notInstalled();
         }
 
         $workspace = $this->privateDirectory($devkit);

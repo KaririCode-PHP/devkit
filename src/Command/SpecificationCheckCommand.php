@@ -16,6 +16,7 @@ use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\SpecificationDeclarations;
 use KaririCode\Devkit\Core\SpecificationQualityGate;
 use KaririCode\Devkit\Exception\DevkitException;
+use KaririCode\Devkit\Exception\InvalidProjectManifestException;
 use Override;
 use RuntimeException;
 
@@ -113,7 +114,7 @@ final class SpecificationCheckCommand extends AbstractCommand
     {
         $raw = file_get_contents($root . DIRECTORY_SEPARATOR . 'composer.json');
 
-        return (false === $raw ? null : Decoded::array(json_decode($raw, true))) ?? throw DevkitException::invalidManifest($root);
+        return (false === $raw ? null : Decoded::array(json_decode($raw, true))) ?? throw InvalidProjectManifestException::atPath($root);
     }
 
     /**

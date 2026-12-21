@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-use InvalidArgumentException;
+use KaririCode\Devkit\Exception\InvalidProviderSpecificationException;
+use KaririCode\Devkit\Exception\InvalidSecurityConfigurationException;
 use stdClass;
 
 /** Owner-supplied declarative configuration; no checkout discovery or merging. */
@@ -40,11 +41,11 @@ final readonly class SecurityConfiguration
     private static function decode(string $json): mixed
     {
         if (\strlen($json) > 65_536) {
-            throw new InvalidArgumentException('Security configuration exceeds size limit.');
+            throw InvalidSecurityConfigurationException::sizeExceeded();
         }
 
         if (! json_validate($json, 16)) {
-            throw new InvalidArgumentException('Invalid security configuration JSON.');
+            throw InvalidSecurityConfigurationException::invalidJson();
         }
 
         self::rejectDuplicateKeys($json);
@@ -59,10 +60,10 @@ final readonly class SecurityConfiguration
     private static function lists(mixed $root): array
     {
         if (! $root instanceof stdClass || ! self::hasKeys($root, ['schema_version', 'required', 'providers']) || '1.0' !== $root->schema_version) {
-            throw new InvalidArgumentException('Invalid security configuration envelope.');
+            throw InvalidSecurityConfigurationException::invalidEnvelope();
         }
         if (! \is_array($root->required) || [] === $root->required || ! \is_array($root->providers) || \count($root->providers) > 64) {
-            throw new InvalidArgumentException('Invalid provider or required-control list.');
+            throw InvalidSecurityConfigurationException::invalidRequiredOrProviderList();
         }
 
         return [$root->required, $root->providers];
@@ -78,7 +79,7 @@ final readonly class SecurityConfiguration
         foreach (array_keys($entries) as $position) {
             [$id, $provider] = self::parseProvider($entries[$position]);
             if (isset($providers[$id])) {
-                throw new InvalidArgumentException('Duplicate provider identifier.');
+                throw InvalidProviderSpecificationException::duplicateProvider();
             }
             $providers[$id] = $provider;
         }
@@ -97,7 +98,7 @@ final readonly class SecurityConfiguration
         $seen = [];
         foreach ($ids as $id) {
             if (! \is_string($id) || ! isset($providers[$id]) || isset($seen[$id])) {
-                throw new InvalidArgumentException('Unknown or duplicate required provider.');
+                throw InvalidSecurityConfigurationException::invalidRequiredProvider();
             }
             $seen[$id] = true;
             $required[] = $id;
@@ -112,7 +113,7 @@ final readonly class SecurityConfiguration
     private static function parseProvider(mixed $entry): array
     {
         if (! $entry instanceof stdClass || ! self::hasKeys($entry, ['id', 'version', 'path', 'sha256', 'timeout_ms', 'output_bytes'])) {
-            throw new InvalidArgumentException('Invalid provider fields.');
+            throw InvalidProviderSpecificationException::invalidProviderFields();
         }
 
         return [self::text($entry->id, '/\A[a-z][a-z0-9-]{0,63}\z/'), [
@@ -131,7 +132,7 @@ final readonly class SecurityConfiguration
     private static function text(mixed $value, string $pattern): string
     {
         if (! \is_string($value) || 1 !== preg_match($pattern, $value)) {
-            throw new InvalidArgumentException('Invalid provider configuration.');
+            throw InvalidProviderSpecificationException::invalidProviderText();
         }
 
         return $value;
@@ -141,7 +142,7 @@ final readonly class SecurityConfiguration
     private static function executablePath(mixed $value): string
     {
         if (! \is_string($value) || 1 !== preg_match(self::EXECUTABLE_PATH, $value)) {
-            throw new InvalidArgumentException('Invalid provider configuration.');
+            throw InvalidProviderSpecificationException::invalidExecutablePath();
         }
 
         return $value;
@@ -151,7 +152,7 @@ final readonly class SecurityConfiguration
     private static function limit(mixed $value, int $maximum): int
     {
         if (! \is_int($value) || $value < 1 || $value > $maximum) {
-            throw new InvalidArgumentException('Invalid provider configuration.');
+            throw InvalidProviderSpecificationException::invalidProviderLimit();
         }
 
         return $value;
@@ -210,7 +211,7 @@ final readonly class SecurityConfiguration
         $decoded = json_decode(substr($json, $start, $end - $start + 1), false, 16, JSON_THROW_ON_ERROR);
         // The document was validated first, and a string token of valid JSON decodes to a string: this only narrows the type.
         if (! \is_string($decoded)) {
-            throw new InvalidArgumentException('Invalid security configuration property.');
+            throw InvalidSecurityConfigurationException::invalidProperty();
         }
 
         return ':' . $decoded;
@@ -227,7 +228,7 @@ final readonly class SecurityConfiguration
         }
         $index = \count($stack) - 1;
         if (isset($stack[$index][$name])) {
-            throw new InvalidArgumentException('Duplicate security configuration property.');
+            throw InvalidSecurityConfigurationException::duplicateProperty();
         }
         $stack[$index][$name] = true;
     }

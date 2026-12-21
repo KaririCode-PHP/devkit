@@ -14,6 +14,8 @@ use JsonException;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\DevkitException;
+use KaririCode\Devkit\Exception\IncompletePerformanceScanException;
+use KaririCode\Devkit\Exception\InvalidPerformanceScanTargetException;
 use KaririCode\Devkit\Performance\AuditScope;
 use KaririCode\Devkit\Performance\PerformanceEvidence;
 use KaririCode\Devkit\Performance\PerformanceFinding;
@@ -175,25 +177,52 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
         }
 
         if (! \in_array($result->exitCode, [0, 2], true)) {
-            throw new RuntimeException('The performance scanner did not complete: ' . trim($result->stderr));
+            throw IncompletePerformanceScanException::executionFailed($result->exitCode);
         }
 
-        return $this->scanned($result);
+        $document = $this->document($result->stdout);
+        if ([] === $document) {
+            $this->refuseUnreportedScan($result, $paths);
+        }
+
+        return $this->scanned($document, $result->exitCode);
     }
 
-    /** @return Scan */
-    private function scanned(ToolResult $result): array
+    /**
+     * @param array<string, mixed> $scan
+     * @return Scan
+     */
+    private function scanned(array $scan, int $exitCode): array
     {
-        $scan = $this->document($result->stdout);
-        $incomplete = new RuntimeException('The performance scanner did not complete: ' . trim($result->stderr));
-
         return [
-            'scope' => Decoded::stringList($scan['scope'] ?? null) ?? throw $incomplete,
-            'files_scanned' => Decoded::int($scan['files_scanned'] ?? null) ?? throw $incomplete,
-            'parse_errors' => Decoded::stringList($scan['parse_errors'] ?? null) ?? throw $incomplete,
-            'duration_ms' => Decoded::int($scan['duration_ms'] ?? null) ?? throw $incomplete,
+            'scope' => Decoded::stringList($scan['scope'] ?? null) ?? throw IncompletePerformanceScanException::invalidReport($exitCode),
+            'files_scanned' => Decoded::int($scan['files_scanned'] ?? null) ?? throw IncompletePerformanceScanException::invalidReport($exitCode),
+            'parse_errors' => Decoded::stringList($scan['parse_errors'] ?? null) ?? throw IncompletePerformanceScanException::invalidReport($exitCode),
+            'duration_ms' => Decoded::int($scan['duration_ms'] ?? null) ?? throw IncompletePerformanceScanException::invalidReport($exitCode),
             'findings' => array_map(PerformanceFinding::fromArray(...), Decoded::arrays($scan['findings'] ?? null)),
         ];
+    }
+
+    /** @param list<string> $paths */
+    private function refuseUnreportedScan(ToolResult $result, array $paths): never
+    {
+        $diagnostic = rtrim($result->stderr, "\r\n");
+        if ('perf-audit: nikic/php-parser is not installed in .kcode/vendor; run kcode init first.' === $diagnostic) {
+            throw InvalidPerformanceScanTargetException::toolchainMissing($result->exitCode);
+        }
+
+        // Only translate a documented diagnostic for a path actually passed to the scanner.
+        // Do not repeat arbitrary process output in the CLI error.
+        foreach ($paths as $path) {
+            if ('perf-audit: no such path: ' . $path === $diagnostic) {
+                throw InvalidPerformanceScanTargetException::missingPath($result->exitCode, $path);
+            }
+            if ('perf-audit: outside the project root: ' . $path === $diagnostic) {
+                throw InvalidPerformanceScanTargetException::outsideProject($result->exitCode, $path);
+            }
+        }
+
+        throw IncompletePerformanceScanException::invalidReport($result->exitCode);
     }
 
     /**

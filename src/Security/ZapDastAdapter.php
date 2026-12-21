@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Exception\ZapIncompleteScanException;
+use KaririCode\Devkit\Exception\ZapInvalidReportException;
+use KaririCode\Devkit\Exception\ZapInvalidScannerConfigurationException;
+use KaririCode\Devkit\Exception\ZapUnauditableApplicationException;
 use stdClass;
 
 /**
@@ -38,7 +41,7 @@ final class ZapDastAdapter implements ScanProvider
         private readonly ZapRuntime $runtime,
     ) {
         if (! self::supports($version) || $runtime->port < 1 || $runtime->port > 65_535 || $runtime->port === $target->port) {
-            throw new InvalidArgumentException('Unsupported ZAP version or proxy port.');
+            throw ZapInvalidScannerConfigurationException::unsupportedVersionOrProxyPort();
         }
     }
 
@@ -155,7 +158,7 @@ final class ZapDastAdapter implements ScanProvider
     public function arguments(): array
     {
         if (null !== $this->refusal()) {
-            throw new InvalidArgumentException('The application cannot be scanned reliably.');
+            throw ZapUnauditableApplicationException::targetRefused();
         }
 
         return [
@@ -176,7 +179,7 @@ final class ZapDastAdapter implements ScanProvider
         $this->tooLarge = false;
         // ZAP ends with 1 after an error of its plan and with 2 after a warning: neither is a complete scan.
         if (ExecutionOutcome::Completed !== $result->outcome || 0 !== $result->exitCode) {
-            throw new InvalidArgumentException('ZAP did not complete its plan.');
+            throw ZapIncompleteScanException::planDidNotComplete();
         }
         $findings = [];
         $sites = $this->sites($this->read());
@@ -190,7 +193,7 @@ final class ZapDastAdapter implements ScanProvider
         if (\count($normalized) > ProviderScanReport::MAX_FINDINGS) {
             $this->tooLarge = true;
 
-            throw new InvalidArgumentException('ZAP reported more alerts than one report holds.');
+            throw ZapInvalidReportException::tooManyAlerts();
         }
 
         return $normalized;
@@ -235,7 +238,7 @@ final class ZapDastAdapter implements ScanProvider
         $this->tooLarge = false !== $size && ($size > self::REPORT_BYTES || ! DocumentFile::fits($size, self::MEMORY_FACTOR));
         $bytes = false === $size || $this->tooLarge ? null : DocumentFile::read($file, self::REPORT_BYTES);
         if (null === $bytes) {
-            throw new InvalidArgumentException('ZAP wrote no report, or one too large to read.');
+            throw ZapInvalidReportException::missingOrOversized();
         }
 
         return $bytes;
@@ -251,11 +254,11 @@ final class ZapDastAdapter implements ScanProvider
         $sites = $this->member($report, 'site');
         if (! $report instanceof stdClass || 'ZAP' !== ($report->{'@programName'} ?? null) || $this->version !== ($report->{'@version'} ?? null)
             || ! \is_array($sites) || ! array_is_list($sites)) {
-            throw new InvalidArgumentException('Unsupported ZAP report, or the launcher is not the declared release.');
+            throw ZapInvalidReportException::unsupportedSchemaOrVersion();
         }
         // ZAP lists every site it holds a request for: no site means that nothing was scanned.
         if ([] === $sites) {
-            throw new InvalidArgumentException('ZAP reports no request to the target.');
+            throw ZapInvalidReportException::noTargetRequest();
         }
 
         return $sites;
@@ -269,13 +272,13 @@ final class ZapDastAdapter implements ScanProvider
     {
         $alerts = $this->member($site, 'alerts');
         if (! $site instanceof stdClass || ! \is_array($alerts) || ! array_is_list($alerts)) {
-            throw new InvalidArgumentException('Invalid ZAP site.');
+            throw ZapInvalidReportException::invalidSite();
         }
         // Another site than the target means that requests left it.
         if ($this->target->origin !== ($site->{'@name'} ?? null)) {
             $this->strayed = true;
 
-            throw new InvalidArgumentException('ZAP reports a site that is not the target.');
+            throw ZapInvalidReportException::siteOutsideTarget();
         }
 
         return $alerts;
@@ -289,7 +292,7 @@ final class ZapDastAdapter implements ScanProvider
         $instances = Decoded::array($this->member($alert, 'instances'));
         if (null === $rule || 1 !== preg_match('/\A[0-9]{1,9}(?:-[0-9]{1,4})?\z/', $rule) || ! $classification instanceof FindingClassification
             || null === $instances || ! array_is_list($instances) || [] === $instances) {
-            throw new InvalidArgumentException('Invalid ZAP alert.');
+            throw ZapInvalidReportException::invalidAlert();
         }
 
         return array_map(fn(mixed $instance): SecurityFinding => $this->finding($this->subject($instance), $rule, $classification), $instances);
@@ -321,13 +324,13 @@ final class ZapDastAdapter implements ScanProvider
         $method = $this->member($instance, 'method');
         $input = $this->member($instance, 'param');
         if (! \is_string($url) || ! \is_string($method) || 1 !== preg_match('/\A[A-Z]{1,16}\z/', $method) || ! \is_string($input)) {
-            throw new InvalidArgumentException('Invalid ZAP alert instance.');
+            throw ZapInvalidReportException::invalidAlertInstance();
         }
         $path = $this->target->path($url);
         if (null === $path) {
             $this->strayed = true;
 
-            throw new InvalidArgumentException('ZAP reports a request outside the target.');
+            throw ZapInvalidReportException::requestOutsideTarget();
         }
         // The query is left out: it holds the attack, and can hold a token of the application.
         $subject = $method . ':' . $this->token($path) . ('' === $input ? '' : '@' . $this->token($input));
@@ -335,7 +338,7 @@ final class ZapDastAdapter implements ScanProvider
         if (\strlen($subject) > self::SUBJECT_BYTES) {
             $this->tooLarge = true;
 
-            throw new InvalidArgumentException('ZAP reports a request too long to name.');
+            throw ZapInvalidReportException::requestTooLong();
         }
 
         return $subject;

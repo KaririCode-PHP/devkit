@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Exception\MissingMeasuredRuntimeRecordException;
 use KaririCode\Devkit\Exception\PerformanceMeasurementException;
 
 /**
@@ -74,25 +74,17 @@ final readonly class InstructionCounter
         @unlink($recordFile);
 
         if (! $result->success || 1 !== preg_match('/I\s+refs:\s+([\d,]+)/', $result->stderr, $match)) {
-            throw new PerformanceMeasurementException(\sprintf(
-                '%s with %d passes in mode %s failed (exit %d): %s',
-                basename($workload->script),
-                $passes,
-                $mode->value,
-                $result->exitCode,
-                substr(trim($result->stderr), -2000),
-            ));
+            throw PerformanceMeasurementException::executionFailed(workload: $workload, passes: $passes, mode: $mode, exitCode: $result->exitCode);
         }
 
         try {
             $runtime = RuntimeRecord::fromJson($record);
-        } catch (InvalidArgumentException $exception) {
-            throw new PerformanceMeasurementException($exception->getMessage(), $exception->getCode(), $exception);
+        } catch (MissingMeasuredRuntimeRecordException $exception) {
+            throw PerformanceMeasurementException::missingRuntimeRecord($exception);
         }
 
-        $refusal = $mode->refusal($runtime);
-        if (null !== $refusal) {
-            throw new PerformanceMeasurementException(\sprintf('Mode %s: %s', $mode->value, $refusal));
+        if (null !== $mode->refusal($runtime)) {
+            throw PerformanceMeasurementException::unexpectedMode($mode, $runtime);
         }
 
         return new InstructionRun((int) str_replace(',', '', $match[1]), $runtime);

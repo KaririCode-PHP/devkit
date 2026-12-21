@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Core;
 
 use InvalidArgumentException;
 use JsonException;
+use KaririCode\Devkit\Exception\AssuranceSummaryBudgetException;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\EvidenceContext;
 use KaririCode\Devkit\Security\ScannedSource;
@@ -104,7 +105,7 @@ final readonly class AssuranceSummary
             'limitations' => self::LIMITATIONS,
         ]);
         if (\strlen($bytes) > self::MAX_BYTES) {
-            throw new InvalidArgumentException('Summary byte budget exceeded.');
+            throw AssuranceSummaryBudgetException::bytesExceeded();
         }
 
         return $bytes;

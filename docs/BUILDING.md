@@ -2,7 +2,7 @@
 
 [Handbook](README.md) · [Releases](RELEASES.md)
 
-PHP 8.4+ with Phar and zlib, Composer 2.x for contributor tests, optional `make`. PHAR creation requires `phar.readonly=0`; reading a PHAR at run time does not.
+PHP 8.4+ with Phar and zlib, Composer 2.x for builds and contributor tests, optional `make`. PHAR creation requires `phar.readonly=0`; reading a PHAR at run time does not.
 
 ```bash
 composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts
@@ -17,7 +17,7 @@ Alternatively use `make install`, `make quality`, `make build`, `make verify` an
 
 ## Archive contents
 
-The native builder (`bin/build-phar.php`) adds the PHP classes under `src/`, `bin/kcode`, `LICENSE` and an inline PSR-4 autoloader, and compresses the files with GZ. Since 1.3.0 it also adds the allowlisted scripts of `resources/quality` and every Python script of `resources/evidence`; the allowlist holds four scripts, and five since 1.7.0, which adds `perf-audit.php`. Since 1.4.0 it also adds the two Semgrep rule files of `resources/security`, which `kcode security:scan` uses. Since 1.5.0 it also adds the Agent Skill `resources/agents/kcode/SKILL.md`, which `kcode agent:skill` prints. Since 1.6.0 it also adds the specification manifest and its pin from `resources/specification`, which `kcode complexity` and `kcode spec:check` read. Tool dependencies are not bundled: the `.kcode/vendor` of the target project is provisioned at run time. `box.json` is left from the Box-based build that the native builder replaced; no script or workflow reads it.
+The native builder (`bin/build-phar.php`) adds the PHP classes under `src/`, `bin/kcode`, `LICENSE` and an inline PSR-4 autoloader, and compresses the files with GZ. Since 1.3.0 it also adds the allowlisted scripts of `resources/quality` and every Python script of `resources/evidence`; the allowlist holds four scripts, and five since 1.7.0, which adds `perf-audit.php`. Since 1.4.0 it also adds the two Semgrep rule files of `resources/security`, which `kcode security:scan` uses. Since 1.5.0 it also adds the Agent Skill `resources/agents/kcode/SKILL.md`, which `kcode agent:skill` prints. Since 1.6.0 it also adds the specification manifest and its pin from `resources/specification`, which `kcode complexity` and `kcode spec:check` read. The build packages only the required official Contract exception interfaces and their license; running the finished PHAR does not require Composer or a neighboring vendor directory. Tool dependencies are not bundled: the `.kcode/vendor` of the target project is provisioned at run time. `box.json` is left from the Box-based build that the native builder replaced; no script or workflow reads it.
 
 ```mermaid
 flowchart LR

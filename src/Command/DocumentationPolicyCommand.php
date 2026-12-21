@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationInventory;
 use KaririCode\Devkit\Core\DocumentationLint;
 use KaririCode\Devkit\Core\DocumentationProvenance;
 use KaririCode\Devkit\Core\DocumentationQuality;
 use KaririCode\Devkit\Core\DocumentationReferences;
+use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
+use KaririCode\Devkit\Exception\UnexpectedDocumentationPolicyArgumentException;
 use Override;
 
 final class DocumentationPolicyCommand extends AbstractCommand
@@ -76,7 +77,7 @@ final class DocumentationPolicyCommand extends AbstractCommand
     private function references(string $root, array $arguments): int
     {
         if ([] !== $arguments) {
-            throw new InvalidArgumentException('Unexpected reference check arguments.');
+            throw InvalidDocumentationCommandArgumentsException::duringReferenceCheck();
         }
         $report = new DocumentationReferences()->check($root);
         $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
@@ -104,7 +105,7 @@ final class DocumentationPolicyCommand extends AbstractCommand
             } elseif ('--provenance' === $argument && ! $provenance) {
                 $provenance = true;
             } else {
-                throw new InvalidArgumentException('Unexpected or duplicate documentation policy argument: ' . $argument);
+                throw UnexpectedDocumentationPolicyArgumentException::unexpectedOrDuplicate($argument);
             }
         }
 

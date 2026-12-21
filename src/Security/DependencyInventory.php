@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-use InvalidArgumentException;
 use JsonException;
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Exception\InvalidDependencyInventoryException;
+use KaririCode\Devkit\Exception\InvalidDependencyInventoryMetadataException;
 
 /**
  * The packages a CycloneDX SBOM written by `kcode sbom` lists, with the scopes and licenses it states.
@@ -62,16 +63,16 @@ final readonly class DependencyInventory
     private static function decode(string $bytes): array
     {
         if (\strlen($bytes) > self::MAX_BYTES) {
-            throw new InvalidArgumentException('SBOM exceeds size limit.');
+            throw InvalidDependencyInventoryException::sizeExceeded();
         }
 
         try {
             $document = json_decode($bytes, true, 32, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            throw new InvalidArgumentException('Invalid SBOM JSON.');
+        } catch (JsonException $failure) {
+            throw InvalidDependencyInventoryException::invalidJson($failure);
         }
         if (! \is_array($document) || 'CycloneDX' !== ($document['bomFormat'] ?? null) || '1.5' !== ($document['specVersion'] ?? null)) {
-            throw new InvalidArgumentException('Not a CycloneDX 1.5 SBOM of kcode sbom.');
+            throw InvalidDependencyInventoryException::unsupportedDocument();
         }
 
         return $document;
@@ -89,7 +90,7 @@ final readonly class DependencyInventory
         $root = Decoded::array($metadata['component'] ?? null);
         $components = Decoded::array($document['components'] ?? null);
         if (null === $root || null === $components || ! array_is_list($components) || \count($components) > self::MAX_PACKAGES) {
-            throw new InvalidArgumentException('Not a CycloneDX 1.5 SBOM of kcode sbom.');
+            throw InvalidDependencyInventoryException::unsupportedDocument();
         }
 
         return [$root, self::properties($metadata['properties'] ?? null), $components];
@@ -103,7 +104,7 @@ final readonly class DependencyInventory
     {
         $toolchain = $properties['toolchain'] ?? [];
         if (1 !== \count($toolchain) || ! \in_array($toolchain[0], self::TOOLCHAIN, true)) {
-            throw new InvalidArgumentException('The SBOM does not state whether the toolchain was inventoried.');
+            throw InvalidDependencyInventoryException::missingToolchainState();
         }
 
         return $toolchain[0];
@@ -118,13 +119,13 @@ final readonly class DependencyInventory
         $packages = [];
         $seen = [];
         foreach (array_keys($components) as $position) {
-            $component = Decoded::array($components[$position]) ?? throw new InvalidArgumentException('Invalid SBOM component.');
+            $component = Decoded::array($components[$position]) ?? throw InvalidDependencyInventoryException::invalidComponent();
             $properties = self::properties($component['properties'] ?? null);
             $scopes = $properties['scope'] ?? [];
             $package = self::identity($component);
             $key = strtolower($package['name']) . '@' . $package['version'];
             if (! self::supported($scopes) || isset($seen[$key])) {
-                throw new InvalidArgumentException('An SBOM component has no supported scope or is listed twice.');
+                throw InvalidDependencyInventoryException::invalidComponentScope();
             }
             $seen[$key] = true;
             $packages[] = $package + ['scopes' => $scopes] + self::licenses($component['licenses'] ?? [])
@@ -148,7 +149,7 @@ final readonly class DependencyInventory
             foreach (array_unique(array_map(static fn(string $scope): string => 'toolchain' === $scope ? 'toolchain' : 'project', $package['scopes'])) as $lock) {
                 $key = $lock . ' ' . strtolower($package['name']);
                 if (isset($locked[$key])) {
-                    throw new InvalidArgumentException('An SBOM lists one package at two versions in one lock.');
+                    throw InvalidDependencyInventoryException::conflictingLockVersions();
                 }
                 $locked[$key] = true;
             }
@@ -173,7 +174,7 @@ final readonly class DependencyInventory
         $name = self::name($component['group'] ?? null, $component['name'] ?? null);
         $version = $component['version'] ?? null;
         if (null === $name || ! \is_string($version) || 1 !== preg_match(self::TEXT, $version)) {
-            throw new InvalidArgumentException('An SBOM component has no usable name or version.');
+            throw InvalidDependencyInventoryException::invalidComponentIdentity();
         }
 
         return ['name' => $name, 'version' => $version];
@@ -198,14 +199,14 @@ final readonly class DependencyInventory
             return [];
         }
         if (! \is_array($properties) || ! array_is_list($properties) || \count($properties) > 1_000) {
-            throw new InvalidArgumentException('Invalid SBOM properties.');
+            throw InvalidDependencyInventoryMetadataException::invalidProperties();
         }
         $values = [];
         foreach (array_keys($properties) as $position) {
             [$name, $value] = self::property($properties[$position]);
             if (str_starts_with($name, 'kariricode:devkit:')) {
                 if (1 !== preg_match(self::TEXT, $value)) {
-                    throw new InvalidArgumentException('Invalid SBOM property value.');
+                    throw InvalidDependencyInventoryMetadataException::invalidPropertyValue();
                 }
                 $values[substr($name, 18)][] = $value;
             }
@@ -221,7 +222,7 @@ final readonly class DependencyInventory
         $name = Decoded::string($fields['name'] ?? null);
         $value = Decoded::string($fields['value'] ?? null);
         if (null === $name || null === $value) {
-            throw new InvalidArgumentException('Invalid SBOM property.');
+            throw InvalidDependencyInventoryMetadataException::invalidProperty();
         }
 
         return [$name, $value];
@@ -234,7 +235,7 @@ final readonly class DependencyInventory
     private static function licenses(mixed $entries): array
     {
         if (! \is_array($entries) || ! array_is_list($entries) || \count($entries) > 64) {
-            throw new InvalidArgumentException('Invalid SBOM license list.');
+            throw InvalidDependencyInventoryMetadataException::invalidLicenseList();
         }
         $licenses = [];
         $unidentified = [];
@@ -267,7 +268,7 @@ final readonly class DependencyInventory
         return match (true) {
             \is_string($id) && null === $name && 1 === preg_match('/\A[A-Za-z0-9.+-]{1,64}\z/', $id) => [true, $id],
             \is_string($name) && null === $id => [false, self::printable($name, '(license text not shown)')],
-            default => throw new InvalidArgumentException('Invalid SBOM license.'),
+            default => throw InvalidDependencyInventoryMetadataException::invalidLicense(),
         };
     }
 

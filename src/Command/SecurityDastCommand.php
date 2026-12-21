@@ -6,6 +6,8 @@ namespace KaririCode\Devkit\Command;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Exception\DastStartupException;
+use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\ExecutionPlan;
 use KaririCode\Devkit\Security\LoopbackTarget;
@@ -23,7 +25,6 @@ use KaririCode\Devkit\Security\Workspace;
 use KaririCode\Devkit\Security\ZapDastAdapter;
 use KaririCode\Devkit\Security\ZapRuntime;
 use Override;
-use RuntimeException;
 use Throwable;
 
 /**
@@ -135,7 +136,7 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
     private function admit(array $options): array|string
     {
         try {
-            $policy = TrustedPolicyLoader::policy(DocumentFile::read($options['policy'], 65_536) ?? throw new InvalidArgumentException('Unreadable policy.'), $options['policy-sha256']);
+            $policy = TrustedPolicyLoader::policy(DocumentFile::read($options['policy'], 65_536) ?? throw UnreadableScanDocumentException::policy(), $options['policy-sha256']);
         } catch (InvalidArgumentException) {
             return 'The policy was not admitted: the file must exist, hold at most 64 KiB, match its SHA-256 and follow its schema.';
         }
@@ -145,7 +146,7 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
         }
 
         try {
-            $authorization = TrustedPolicyLoader::authorization(DocumentFile::read($options['authorization'], 65_536) ?? throw new InvalidArgumentException('Unreadable authorization.'), $options['authorization-sha256']);
+            $authorization = TrustedPolicyLoader::authorization(DocumentFile::read($options['authorization'], 65_536) ?? throw UnreadableScanDocumentException::authorization(), $options['authorization-sha256']);
         } catch (InvalidArgumentException) {
             return 'The authorization was not admitted: the file must exist, hold at most 64 KiB, match its SHA-256 and be the canonical JSON of its schema, such as {"authorized_targets":["http://127.0.0.1:8080"],"schema_version":"1.0"}.';
         }
@@ -171,7 +172,7 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
             return 2;
         }
         if (false === @file_put_contents($workspace . '/plan.yaml', $adapter->plan())) {
-            throw new RuntimeException('The plan cannot be written.');
+            throw DastStartupException::planNotWritable();
         }
         $seconds = (int) ($options['max-seconds'] ?? self::MAX_SECONDS);
         // The evidence is bound to the target: the SHA-256 of its origin.
@@ -201,7 +202,7 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
      */
     private function adapter(array $options, LoopbackTarget $target, string $workspace): ZapDastAdapter
     {
-        $port = ZapDastAdapter::proxyPort($target) ?? throw new RuntimeException('No free loopback port.');
+        $port = ZapDastAdapter::proxyPort($target) ?? throw DastStartupException::noFreeLoopbackPort();
 
         return new ZapDastAdapter($options['zap-version'], $options['zap-sha256'], $target, new ZapRuntime($options['zap'], $workspace, $port, $options['java-home'] ?? null));
     }

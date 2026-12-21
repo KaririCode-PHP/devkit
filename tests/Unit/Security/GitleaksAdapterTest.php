@@ -6,6 +6,11 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
 use JsonException;
+use KaririCode\Devkit\Exception\GitleaksIncompleteScanException;
+use KaririCode\Devkit\Exception\GitleaksInvalidReportException;
+use KaririCode\Devkit\Exception\GitleaksUnauditableProjectException;
+use KaririCode\Devkit\Exception\GitleaksUnsupportedVersionException;
+use KaririCode\Devkit\Exception\InvalidSecurityFindingException;
 use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\GitleaksAdapter;
@@ -17,6 +22,10 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /** Report and log shapes are the ones a real Gitleaks 8.30.1 printed for `gitleaks dir` with `--redact=100`. */
+#[CoversClass(GitleaksIncompleteScanException::class)]
+#[CoversClass(GitleaksInvalidReportException::class)]
+#[CoversClass(GitleaksUnauditableProjectException::class)]
+#[CoversClass(GitleaksUnsupportedVersionException::class)]
 #[CoversClass(GitleaksAdapter::class)]
 final class GitleaksAdapterTest extends TestCase
 {
@@ -48,7 +57,7 @@ final class GitleaksAdapterTest extends TestCase
         foreach (['8.24.3', '7.6.1', '9.0.0', '8.30', 'v8.30.1', '8.30.1-rc1', ''] as $version) {
             $this->assertFalse(GitleaksAdapter::supports($version), $version);
         }
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(GitleaksUnsupportedVersionException::class);
         new GitleaksAdapter('8.24.3', str_repeat('a', 64), $this->root, $this->workspace);
     }
 
@@ -84,14 +93,14 @@ final class GitleaksAdapterTest extends TestCase
         symlink($this->root . '/missing', $this->root . '/.gitleaksignore');
         $this->assertStringContainsString('The project has a .gitleaksignore', (string) $adapter->refusal());
 
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(GitleaksUnauditableProjectException::class);
         $adapter->arguments();
     }
 
     #[Test]
     public function doesNotRunWithoutAWorkspace(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(GitleaksUnauditableProjectException::class);
         new GitleaksAdapter('8.30.1', str_repeat('a', 64), $this->root, $this->workspace . '/missing')->arguments();
     }
 
@@ -130,7 +139,7 @@ final class GitleaksAdapterTest extends TestCase
     #[Group('fail-closed')]
     #[Test]
     #[DataProvider('inadmissibleResults')]
-    public function rejectsAResultItCannotTrust(ExecutionOutcome $outcome, ?int $exitCode, array|string $report, string $stderr, string $message, string $class = InvalidArgumentException::class): void
+    public function rejectsAResultItCannotTrust(ExecutionOutcome $outcome, ?int $exitCode, array|string $report, string $stderr, string $message, string $class = GitleaksInvalidReportException::class): void
     {
         try {
             $this->adapter()->normalize(new BoundedResult($outcome, $exitCode, \is_string($report) ? $report : json_encode($report, JSON_THROW_ON_ERROR), $stderr));
@@ -150,10 +159,10 @@ final class GitleaksAdapterTest extends TestCase
         $unsupported = 'Unsupported or unredacted Gitleaks finding.';
         $location = 'Invalid Gitleaks finding location.';
 
-        yield 'timeout' => [ExecutionOutcome::Timeout, null, '', '', $refused];
-        yield 'tool failure' => [ExecutionOutcome::Completed, 1, '[]', "9:40AM ERR stderr-canary\n", $refused];
-        yield 'unknown option' => [ExecutionOutcome::Completed, 126, '', 'Error: unknown flag', $refused];
-        yield 'tool failure before its output is read' => [ExecutionOutcome::Completed, 1, '{', '', $refused];
+        yield 'timeout' => [ExecutionOutcome::Timeout, null, '', '', $refused, GitleaksIncompleteScanException::class];
+        yield 'tool failure' => [ExecutionOutcome::Completed, 1, '[]', "9:40AM ERR stderr-canary\n", $refused, GitleaksIncompleteScanException::class];
+        yield 'unknown option' => [ExecutionOutcome::Completed, 126, '', 'Error: unknown flag', $refused, GitleaksIncompleteScanException::class];
+        yield 'tool failure before its output is read' => [ExecutionOutcome::Completed, 1, '{', '', $refused, GitleaksIncompleteScanException::class];
         yield 'leaks with a success status' => [ExecutionOutcome::Completed, 0, [$leak], $found, $contradicts];
         yield 'no leak with the leak status' => [ExecutionOutcome::Completed, 3, [], '', $contradicts];
         yield 'skipped directory' => [ExecutionOutcome::Completed, 0, [], "9:40AM WRN skipping directory error=\"permission denied\" path=locked\n", $contradicts];
@@ -174,16 +183,16 @@ final class GitleaksAdapterTest extends TestCase
         yield 'symbolic link not stated' => [ExecutionOutcome::Completed, 3, [array_diff_key($leak, ['SymlinkFile' => true])], $found, $unsupported];
         yield 'rule missing' => [ExecutionOutcome::Completed, 3, [array_diff_key($leak, ['RuleID' => true])], $found, $unsupported];
         yield 'file that is not text' => [ExecutionOutcome::Completed, 3, [['File' => 7] + $leak], $found, $unsupported];
-        yield 'file outside the project' => [ExecutionOutcome::Completed, 3, [['File' => '../outside.env'] + $leak], $found, 'Invalid source location.'];
-        yield 'absolute file' => [ExecutionOutcome::Completed, 3, [['File' => '/etc/passwd'] + $leak], $found, 'Invalid source location.'];
-        yield 'line zero' => [ExecutionOutcome::Completed, 3, [['StartLine' => 0] + $leak], $found, 'Invalid source location.'];
+        yield 'file outside the project' => [ExecutionOutcome::Completed, 3, [['File' => '../outside.env'] + $leak], $found, 'Invalid source location.', InvalidSecurityFindingException::class];
+        yield 'absolute file' => [ExecutionOutcome::Completed, 3, [['File' => '/etc/passwd'] + $leak], $found, 'Invalid source location.', InvalidSecurityFindingException::class];
+        yield 'line zero' => [ExecutionOutcome::Completed, 3, [['StartLine' => 0] + $leak], $found, 'Invalid source location.', InvalidSecurityFindingException::class];
         yield 'negative column' => [ExecutionOutcome::Completed, 3, [['StartColumn' => -1] + $leak], $found, $location];
         yield 'line is text' => [ExecutionOutcome::Completed, 3, [['EndLine' => '2'] + $leak], $found, $location];
         yield 'column missing' => [ExecutionOutcome::Completed, 3, [array_diff_key($leak, ['EndColumn' => true])], $found, $location];
         yield 'unredacted secret before a wrong location' => [ExecutionOutcome::Completed, 3, [['Secret' => 'x', 'StartLine' => -1] + $leak], $found, $unsupported];
         yield 'wrong location before a file outside the project' => [ExecutionOutcome::Completed, 3, [['EndColumn' => -1, 'File' => '../x'] + $leak], $found, $location];
         yield 'first leak decides' => [ExecutionOutcome::Completed, 3, [['StartColumn' => -1] + $leak, 'github-pat'], "9:40AM WRN leaks found: 2\n", $location];
-        yield 'later leak is refused too' => [ExecutionOutcome::Completed, 3, [$leak, ['File' => '/etc/passwd'] + $leak], "9:40AM WRN leaks found: 2\n", 'Invalid source location.'];
+        yield 'later leak is refused too' => [ExecutionOutcome::Completed, 3, [$leak, ['File' => '/etc/passwd'] + $leak], "9:40AM WRN leaks found: 2\n", 'Invalid source location.', InvalidSecurityFindingException::class];
     }
 
     private function adapter(): GitleaksAdapter
@@ -199,5 +208,29 @@ final class GitleaksAdapterTest extends TestCase
             'Match' => 'REDACTED', 'Secret' => 'REDACTED', 'File' => $file, 'SymlinkFile' => '', 'Commit' => '', 'Entropy' => 4.9,
             'Author' => '', 'Email' => '', 'Date' => '', 'Message' => '', 'Tags' => [], 'Fingerprint' => $file . ':' . $rule . ':' . $line,
         ];
+    }
+
+    #[Test]
+    public function usesTheOfficialFailureFamiliesAndFixedCodes(): void
+    {
+        foreach ([
+            [GitleaksUnsupportedVersionException::class, \KaririCode\Contract\Exception\Configuration::class, 9680],
+            [GitleaksUnauditableProjectException::class, \KaririCode\Contract\Exception\Configuration::class, 9681],
+            [GitleaksIncompleteScanException::class, \KaririCode\Contract\Exception\Runtime::class, 9682],
+            [GitleaksInvalidReportException::class, \KaririCode\Contract\Exception\Runtime::class, 9683],
+        ] as [$class, $family, $code]) {
+            $type = new \ReflectionClass($class);
+            $this->assertTrue($type->isFinal());
+            $this->assertTrue($type->getConstructor()?->isPrivate());
+            $this->assertTrue($type->implementsInterface($family));
+            $this->assertTrue($type->isSubclassOf(InvalidArgumentException::class));
+            foreach ($type->getMethods(\ReflectionMethod::IS_STATIC) as $factory) {
+                if ($factory->isPublic() && $factory->getDeclaringClass()->getName() === $class) {
+                    $failure = $factory->invoke(null);
+                    $this->assertInstanceOf($class, $failure);
+                    $this->assertSame($code, $failure->getCode());
+                }
+            }
+        }
     }
 }

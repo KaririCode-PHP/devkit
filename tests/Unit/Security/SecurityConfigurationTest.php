@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
+use KaririCode\Contract\Exception\Configuration;
+use KaririCode\Devkit\Exception\InvalidProviderSpecificationException;
+use KaririCode\Devkit\Exception\InvalidSecurityConfigurationException;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -13,6 +16,8 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(SecurityConfiguration::class)]
+#[CoversClass(InvalidSecurityConfigurationException::class)]
+#[CoversClass(InvalidProviderSpecificationException::class)]
 final class SecurityConfigurationTest extends TestCase
 {
     #[Test]
@@ -149,6 +154,13 @@ final class SecurityConfigurationTest extends TestCase
             SecurityConfiguration::fromJson($json);
             $this->fail('Invalid configuration was admitted.');
         } catch (InvalidArgumentException $exception) {
+            $this->assertInstanceOf(Configuration::class, $exception);
+            if ($exception instanceof InvalidProviderSpecificationException) {
+                $this->assertSame(9805, $exception->getCode());
+            } else {
+                $this->assertInstanceOf(InvalidSecurityConfigurationException::class, $exception);
+                $this->assertSame(9800, $exception->getCode());
+            }
             $this->assertNotSame('', $exception->getMessage());
         }
     }

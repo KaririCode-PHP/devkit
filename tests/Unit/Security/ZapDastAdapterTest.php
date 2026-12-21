@@ -6,6 +6,10 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
 use JsonException;
+use KaririCode\Devkit\Exception\ZapIncompleteScanException;
+use KaririCode\Devkit\Exception\ZapInvalidReportException;
+use KaririCode\Devkit\Exception\ZapInvalidScannerConfigurationException;
+use KaririCode\Devkit\Exception\ZapUnauditableApplicationException;
 use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\LoopbackTarget;
@@ -21,6 +25,10 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /** Report shapes are the ones real ZAP 2.17.1 wrote with the `traditional-json` template. */
+#[CoversClass(ZapIncompleteScanException::class)]
+#[CoversClass(ZapInvalidReportException::class)]
+#[CoversClass(ZapInvalidScannerConfigurationException::class)]
+#[CoversClass(ZapUnauditableApplicationException::class)]
 #[CoversClass(ZapDastAdapter::class)]
 #[CoversClass(ZapRuntime::class)]
 final class ZapDastAdapterTest extends TestCase
@@ -77,7 +85,7 @@ final class ZapDastAdapterTest extends TestCase
     #[DataProvider('unusableRuns')]
     public function cannotBeBuiltForAnotherReleaseOrWithoutAProxyPortOfItsOwn(array $arguments): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(ZapInvalidScannerConfigurationException::class);
         $this->expectExceptionMessage('Unsupported ZAP version or proxy port.');
         new ZapDastAdapter($arguments[0], str_repeat('a', 64), $this->target(), new ZapRuntime($this->launcher, $this->workspace, $arguments[1]));
     }
@@ -244,7 +252,7 @@ final class ZapDastAdapterTest extends TestCase
         $adapter = new ZapDastAdapter('2.17.1', str_repeat('a', 64), $this->target(), new ZapRuntime($this->launcher, $workspace, 39_001));
 
         $this->assertSame('The temporary directory cannot be passed to Java: its path may hold letters, digits and the characters / . _ + - only.', $adapter->refusal());
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(ZapUnauditableApplicationException::class);
         $adapter->arguments();
     }
 
@@ -508,7 +516,7 @@ final class ZapDastAdapterTest extends TestCase
                 $this->assertSame('ZAP did not complete its plan.', $exception->getMessage());
             }
         }
-        $unsupported = [InvalidArgumentException::class, 'Unsupported ZAP report, or the launcher is not the declared release.'];
+        $unsupported = [ZapInvalidReportException::class, 'Unsupported ZAP report, or the launcher is not the declared release.'];
         // The cut report ends inside a string, which the JSON parser names a control character error.
         $written = [
             '' => [JsonException::class, 'Syntax error'], '[]' => $unsupported, '"text"' => $unsupported, 'null' => $unsupported,
@@ -674,5 +682,29 @@ final class ZapDastAdapterTest extends TestCase
         sort($facts);
 
         return $facts;
+    }
+
+    #[Test]
+    public function usesTheOfficialFailureFamiliesAndFixedCodes(): void
+    {
+        foreach ([
+            [ZapInvalidScannerConfigurationException::class, \KaririCode\Contract\Exception\Configuration::class, 9650],
+            [ZapUnauditableApplicationException::class, \KaririCode\Contract\Exception\Configuration::class, 9651],
+            [ZapIncompleteScanException::class, \KaririCode\Contract\Exception\Runtime::class, 9652],
+            [ZapInvalidReportException::class, \KaririCode\Contract\Exception\Runtime::class, 9653],
+        ] as [$class, $family, $code]) {
+            $type = new \ReflectionClass($class);
+            $this->assertTrue($type->isFinal());
+            $this->assertTrue($type->getConstructor()?->isPrivate());
+            $this->assertTrue($type->implementsInterface($family));
+            $this->assertTrue($type->isSubclassOf(InvalidArgumentException::class));
+            foreach ($type->getMethods(\ReflectionMethod::IS_STATIC) as $factory) {
+                if ($factory->isPublic() && $factory->getDeclaringClass()->getName() === $class) {
+                    $failure = $factory->invoke(null);
+                    $this->assertInstanceOf($class, $failure);
+                    $this->assertSame($code, $failure->getCode());
+                }
+            }
+        }
     }
 }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-use InvalidArgumentException;
+use KaririCode\Devkit\Exception\InvalidSecurityPolicyEvaluationException;
 
 /** Evaluates normalized reports supplied by trusted adapters, not raw process output. */
 final readonly class SecurityPolicyEngine
@@ -16,7 +16,7 @@ final readonly class SecurityPolicyEngine
     public function evaluate(SecurityConfiguration $configuration, SecurityPolicy $policy, string $scope, array $reports): array
     {
         if (1 !== preg_match('/\A[0-9a-f]{64}\z/', $scope) || ! array_is_list($reports) || \count($reports) > 64) {
-            throw new InvalidArgumentException('Invalid policy evaluation input.');
+            throw InvalidSecurityPolicyEvaluationException::malformedScopeOrReportList();
         }
         $seen = [];
         $reasons = [];

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-use InvalidArgumentException;
+use KaririCode\Devkit\Exception\InvalidProviderScanReportException;
 
 final readonly class ProviderScanReport
 {
@@ -27,12 +27,12 @@ final readonly class ProviderScanReport
             || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $origin->sha256)
             || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $origin->scope)
             || ! array_is_list($findings) || \count($findings) > self::MAX_FINDINGS) {
-            throw new InvalidArgumentException('Invalid provider report metadata.');
+            throw InvalidProviderScanReportException::malformedMetadata();
         }
         $copy = [];
         foreach ($findings as $finding) {
             if (! $finding instanceof SecurityFinding) {
-                throw new InvalidArgumentException('Invalid finding in provider report.');
+                throw InvalidProviderScanReportException::wrongFindingType();
             }
             $copy[] = $finding;
         }

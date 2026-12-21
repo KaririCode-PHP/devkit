@@ -8,10 +8,13 @@ use InvalidArgumentException;
 
 use const JSON_THROW_ON_ERROR;
 
+use JsonException;
+use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Devkit\Core\DocumentationJsonFields;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\SpecificationPerformance;
+use KaririCode\Devkit\Exception\MissingMeasuredRuntimeRecordException;
 use KaririCode\Devkit\Exception\PerformanceMeasurementException;
 use KaririCode\Devkit\Performance\InstructionCounter;
 use KaririCode\Devkit\Performance\InstructionRun;
@@ -27,6 +30,8 @@ use PHPUnit\Framework\TestCase;
 
 #[CoversClass(RunMode::class)]
 #[CoversClass(RuntimeRecord::class)]
+#[CoversClass(MissingMeasuredRuntimeRecordException::class)]
+#[CoversClass(PerformanceMeasurementException::class)]
 #[CoversClass(SteadyPass::class)]
 #[CoversClass(InstructionRun::class)]
 #[CoversClass(Workload::class)]
@@ -113,8 +118,15 @@ final class MeasurementTest extends TestCase
     #[Test]
     public function anUnreadableRecordIsRefused(): void
     {
-        $this->expectExceptionMessage('The measured process left no runtime record.');
-        RuntimeRecord::fromJson('{');
+        try {
+            RuntimeRecord::fromJson('{');
+            $this->fail('The malformed runtime record was accepted.');
+        } catch (MissingMeasuredRuntimeRecordException $exception) {
+            $this->assertInstanceOf(Runtime::class, $exception);
+            $this->assertSame(9723, $exception->getCode());
+            $this->assertSame('The measured process left no runtime record.', $exception->getMessage());
+            $this->assertInstanceOf(JsonException::class, $exception->getPrevious());
+        }
     }
 
     #[Test]
@@ -159,6 +171,7 @@ final class MeasurementTest extends TestCase
         $run = new InstructionRun(1_000, new RuntimeRecord('8.4.21', false, false, 0, false));
 
         $this->expectException(PerformanceMeasurementException::class);
+        $this->expectExceptionCode(9728);
         $this->expectExceptionMessage('A pass cost nothing: 1000 then 1000 instructions.');
         new SteadyPass(RunMode::Plain, $run, $run);
     }

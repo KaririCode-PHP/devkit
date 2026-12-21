@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-use InvalidArgumentException;
+use KaririCode\Devkit\Exception\GitleaksIncompleteScanException;
+use KaririCode\Devkit\Exception\GitleaksInvalidReportException;
+use KaririCode\Devkit\Exception\GitleaksUnauditableProjectException;
+use KaririCode\Devkit\Exception\GitleaksUnsupportedVersionException;
 use stdClass;
 
 /**
@@ -43,7 +46,7 @@ final readonly class GitleaksAdapter implements ScanProvider
     public function __construct(private string $version, private string $sha256, private string $root, private string $workspace)
     {
         if (! self::supports($version)) {
-            throw new InvalidArgumentException('Unsupported Gitleaks version.');
+            throw GitleaksUnsupportedVersionException::unsupported();
         }
     }
 
@@ -75,7 +78,7 @@ final readonly class GitleaksAdapter implements ScanProvider
     {
         $configuration = $this->workspace . '/gitleaks.toml';
         if (null !== $this->refusal() || false === @file_put_contents($configuration, self::CONFIGURATION)) {
-            throw new InvalidArgumentException('The project cannot be scanned reliably.');
+            throw GitleaksUnauditableProjectException::targetRefused();
         }
 
         return [
@@ -97,17 +100,17 @@ final readonly class GitleaksAdapter implements ScanProvider
     private function leaks(BoundedResult $result): array
     {
         if (ExecutionOutcome::Completed !== $result->outcome || ! \in_array($result->exitCode, [0, self::LEAKS], true)) {
-            throw new InvalidArgumentException('Gitleaks did not produce an admissible result.');
+            throw GitleaksIncompleteScanException::processDidNotComplete();
         }
         $leaks = json_decode($result->stdout, false, 16, JSON_THROW_ON_ERROR);
         if (! \is_array($leaks) || ! array_is_list($leaks)) {
-            throw new InvalidArgumentException('Invalid Gitleaks report.');
+            throw GitleaksInvalidReportException::reportIsNotAList();
         }
         // A skipped file or directory is only a warning to Gitleaks: anything but its own count makes the scan partial.
         $expected = [] === $leaks ? '' : \sprintf('WRN leaks found: %d', \count($leaks));
         $stderr = (string) preg_replace('/\A[0-9]{1,2}:[0-9]{2}[AP]M /', '', trim($result->stderr));
         if ($stderr !== $expected || (0 === $result->exitCode) !== ([] === $leaks)) {
-            throw new InvalidArgumentException('Gitleaks exit status or log contradicts its report.');
+            throw GitleaksInvalidReportException::exitCodeOrLogMismatch();
         }
 
         return $leaks;
@@ -118,7 +121,7 @@ final readonly class GitleaksAdapter implements ScanProvider
         // Gitleaks writes SymlinkFile on every finding, empty unless it reached the file through a link.
         if (! $leak instanceof stdClass || ! \is_string($leak->RuleID ?? null) || ! \is_string($leak->File ?? null)
             || 'REDACTED' !== ($leak->Secret ?? null) || '' !== ($leak->SymlinkFile ?? null)) {
-            throw new InvalidArgumentException('Unsupported or unredacted Gitleaks finding.');
+            throw GitleaksInvalidReportException::unsupportedOrUnredactedFinding();
         }
         $position = $this->position($leak);
 
@@ -140,7 +143,7 @@ final readonly class GitleaksAdapter implements ScanProvider
         foreach (['StartLine', 'StartColumn', 'EndLine', 'EndColumn'] as $field) {
             $value = $leak->{$field} ?? null;
             if (! \is_int($value) || $value < 0) {
-                throw new InvalidArgumentException('Invalid Gitleaks finding location.');
+                throw GitleaksInvalidReportException::invalidFindingLocation();
             }
             $position[] = $value;
         }

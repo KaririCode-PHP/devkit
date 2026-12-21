@@ -82,7 +82,7 @@ final readonly class DockerSettings
         $value = $settings[$key] ?? $default;
 
         if (! \is_bool($value)) {
-            throw ConfigurationException::invalidOverride(self::KEY_PREFIX . $key, 'Expected boolean.');
+            throw ConfigurationException::requiresShape(self::KEY_PREFIX . $key, ConfigurationValueShape::Boolean);
         }
 
         return $value;
@@ -98,7 +98,7 @@ final readonly class DockerSettings
         }
 
         if (! \is_string($value) || '' === trim($value)) {
-            throw ConfigurationException::invalidOverride(self::KEY_PREFIX . $key, 'Expected a non-empty string.');
+            throw ConfigurationException::requiresShape(self::KEY_PREFIX . $key, ConfigurationValueShape::NonemptyString);
         }
 
         return $value;
@@ -114,7 +114,7 @@ final readonly class DockerSettings
             return null;
         }
 
-        return Decoded::stringList($settings[$key]) ?? throw ConfigurationException::invalidOverride(self::KEY_PREFIX . $key, 'Expected a list of strings.');
+        return Decoded::stringList($settings[$key]) ?? throw ConfigurationException::requiresShape(self::KEY_PREFIX . $key, ConfigurationValueShape::StringList);
     }
 
     /**
@@ -140,7 +140,7 @@ final readonly class DockerSettings
             \is_bool($value) => $value ? '1' : '0',
             \is_string($value) => $value,
             \is_int($value), \is_float($value) => (string) $value,
-            default => throw ConfigurationException::invalidOverride(self::KEY_PREFIX . $key . '.' . $name, 'Expected a scalar value.'),
+            default => throw ConfigurationException::requiresShape(self::KEY_PREFIX . $key . '.' . $name, ConfigurationValueShape::Scalar),
         };
     }
 
@@ -150,10 +150,10 @@ final readonly class DockerSettings
      */
     private static function map(array $settings, string $key): array
     {
-        $value = Decoded::array($settings[$key] ?? []) ?? throw ConfigurationException::invalidOverride(self::KEY_PREFIX . $key, 'Expected an associative array.');
+        $value = Decoded::array($settings[$key] ?? []) ?? throw ConfigurationException::requiresShape(self::KEY_PREFIX . $key, ConfigurationValueShape::AssociativeArray);
 
         if ([] !== $value && array_is_list($value)) {
-            throw ConfigurationException::invalidOverride(self::KEY_PREFIX . $key, 'Expected an associative array.');
+            throw ConfigurationException::requiresShape(self::KEY_PREFIX . $key, ConfigurationValueShape::AssociativeArray);
         }
 
         return self::named($value);
@@ -183,10 +183,7 @@ final readonly class DockerSettings
         }
 
         if (! \is_array($definition) || array_is_list($definition)) {
-            throw ConfigurationException::invalidOverride(
-                self::KEY_PREFIX . 'services.' . $name,
-                'Expected an image name or a Compose service array.',
-            );
+            throw ConfigurationException::requiresShape(self::KEY_PREFIX . 'services.' . $name, ConfigurationValueShape::ComposeService);
         }
 
         return self::named($definition);

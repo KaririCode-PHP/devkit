@@ -38,17 +38,18 @@ jobs:
         env:
           fail-fast: 'true'
 
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins
+
       - name: Security integration preflight
         run: |
           php tests/security-regression.php
           php tests/security-orchestrator.php
           php tests/security-composer.php
 
-      - name: Install dependencies
-        run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins
-
       - name: Composer provider real-tool test
-        run: php tests/security-composer-real.php "$(realpath "$(command -v composer)")"
+        run: |
+          php tests/security-composer-real.php "$(realpath "$(command -v composer)")"
 
       - name: Initialize devkit
         run: php bin/kcode init
@@ -180,6 +181,10 @@ jobs:
           fi
           php build/kcode.phar --version
           php build/kcode.phar --help
+          isolated="$(mktemp -d)"
+          cp build/kcode.phar tests/phar-exception-contract.php "$isolated/"
+          php "$isolated/phar-exception-contract.php"
+          rm -r "$isolated"
           php build/kcode.phar --help --json | php -r 'json_decode(stream_get_contents(STDIN), flags: JSON_THROW_ON_ERROR);'
           php build/kcode.phar agent:skill | grep -qx 'name: kcode'
           printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{}}' | php build/kcode.phar mcp | grep -q '"supportedVersions":\["2026-07-28"\]'

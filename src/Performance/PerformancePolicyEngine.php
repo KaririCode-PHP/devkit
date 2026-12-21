@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
-use InvalidArgumentException;
 use JsonException;
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Exception\InvalidPerformanceBaselineException;
 use KaririCode\Devkit\Security\DocumentFile;
 
 /**
@@ -55,15 +55,15 @@ final readonly class PerformancePolicyEngine
      */
     public static function loadBaseline(string $path): array
     {
-        $raw = DocumentFile::read($path, 1_048_576) ?? throw new InvalidArgumentException('Cannot read the performance baseline ' . $path . ' (at most 1 MiB).');
+        $raw = DocumentFile::read($path, 1_048_576) ?? throw InvalidPerformanceBaselineException::unreadable($path);
 
         try {
             $entries = Decoded::stringMap(json_decode($raw, true, 4, JSON_THROW_ON_ERROR));
-        } catch (JsonException) {
-            $entries = null;
+        } catch (JsonException $exception) {
+            throw InvalidPerformanceBaselineException::invalidDocument($exception);
         }
         if (null === $entries || \in_array('', array_map(trim(...), $entries), true) || [] !== preg_grep(self::KEY, array_keys($entries), PREG_GREP_INVERT)) {
-            throw new InvalidArgumentException('The performance baseline must be a JSON object of finding keys (rule:file:line:occurrence) and non-empty reasons.');
+            throw InvalidPerformanceBaselineException::invalidDocument();
         }
 
         return $entries;

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationKnowledgeExport;
+use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
 final class DocumentationExportCommand extends AbstractCommand
@@ -36,7 +36,7 @@ final class DocumentationExportCommand extends AbstractCommand
         if (1 === \count($arguments) && str_starts_with($arguments[0], '--release=')) {
             $tag = substr($arguments[0], 10);
         } elseif ([] !== $arguments && ['--provenance'] !== $arguments) {
-            throw new InvalidArgumentException('Expected --provenance, --release=TAG or no arguments.');
+            throw InvalidDocumentationCommandArgumentsException::duringExport();
         }
 
         $report = new DocumentationKnowledgeExport()->build($devkit->context()->projectRoot, ['--provenance'] === $arguments, $tag);

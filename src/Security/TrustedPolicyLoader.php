@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-use InvalidArgumentException;
 use JsonException;
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Exception\InvalidTrustedPolicyException;
 
 /** Digests must be obtained independently from an authenticated owner channel. */
 final readonly class TrustedPolicyLoader
@@ -32,17 +32,17 @@ final readonly class TrustedPolicyLoader
 
         try {
             $data = Decoded::array(json_decode($bytes, true, 16, JSON_THROW_ON_ERROR));
-        } catch (JsonException) {
-            throw new InvalidArgumentException('Invalid policy JSON.');
+        } catch (JsonException $failure) {
+            throw InvalidTrustedPolicyException::invalidJson($failure);
         }
         if (null === $data) {
-            throw new InvalidArgumentException('Invalid policy document.');
+            throw InvalidTrustedPolicyException::invalidDocument();
         }
-        $policy = SecurityPolicy::fromArray(Decoded::map($data) ?? throw new InvalidArgumentException('Invalid policy property.'));
+        $policy = SecurityPolicy::fromArray(Decoded::map($data) ?? throw InvalidTrustedPolicyException::invalidProperty());
         $canonical = json_encode(['minimum_blocking_severity' => $policy->minimumBlockingSeverity, 'schema_version' => '1.0'], JSON_THROW_ON_ERROR);
         // Exact canonical representation rejects duplicate names and noncanonical input.
         if (! hash_equals($canonical, $bytes)) {
-            throw new InvalidArgumentException('Policy document is not canonical.');
+            throw InvalidTrustedPolicyException::nonCanonicalDocument();
         }
 
         return $policy;
@@ -52,7 +52,7 @@ final readonly class TrustedPolicyLoader
     {
         if (\strlen($bytes) > 65_536 || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $expectedDigest)
             || ! hash_equals($expectedDigest, hash('sha256', $bytes))) {
-            throw new InvalidArgumentException('Owner document integrity check failed.');
+            throw InvalidTrustedPolicyException::ownerDocumentIntegrityFailed();
         }
     }
 }

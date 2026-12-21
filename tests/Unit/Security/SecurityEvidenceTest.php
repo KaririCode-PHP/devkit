@@ -5,6 +5,19 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
+use JsonException;
+use KaririCode\Contract\Exception\Configuration;
+use KaririCode\Contract\Exception\Runtime;
+use KaririCode\Devkit\Exception\EvidenceBudgetExceededException;
+use KaririCode\Devkit\Exception\EvidenceIntegrityException;
+use KaririCode\Devkit\Exception\InvalidDeclaredEvidenceContextException;
+use KaririCode\Devkit\Exception\InvalidEvidenceContextException;
+use KaririCode\Devkit\Exception\InvalidEvidenceFindingException;
+use KaririCode\Devkit\Exception\InvalidEvidenceInputException;
+use KaririCode\Devkit\Exception\InvalidEvidenceJsonException;
+use KaririCode\Devkit\Exception\InvalidEvidenceReportException;
+use KaririCode\Devkit\Exception\InvalidEvidenceReportListException;
+use KaririCode\Devkit\Exception\NoncanonicalEvidenceException;
 use KaririCode\Devkit\Security\EvidenceContext;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\ReportOrigin;
@@ -20,6 +33,16 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(SecurityEvidence::class)]
+#[CoversClass(EvidenceBudgetExceededException::class)]
+#[CoversClass(EvidenceIntegrityException::class)]
+#[CoversClass(InvalidDeclaredEvidenceContextException::class)]
+#[CoversClass(InvalidEvidenceContextException::class)]
+#[CoversClass(InvalidEvidenceFindingException::class)]
+#[CoversClass(InvalidEvidenceInputException::class)]
+#[CoversClass(InvalidEvidenceJsonException::class)]
+#[CoversClass(InvalidEvidenceReportException::class)]
+#[CoversClass(InvalidEvidenceReportListException::class)]
+#[CoversClass(NoncanonicalEvidenceException::class)]
 #[CoversClass(EvidenceContext::class)]
 #[CoversClass(ScannedSource::class)]
 final class SecurityEvidenceTest extends TestCase
@@ -354,6 +377,53 @@ final class SecurityEvidenceTest extends TestCase
             ['revision' => str_repeat('e', 64), 'source_sha256' => $this->source(), 'dirty' => true, 'run_id' => $this->runId()],
             SecurityEvidence::declaredContext(json_encode(['context' => ['revision' => str_repeat('e', 64), 'dirty' => true, 'extra' => 1] + $context], JSON_THROW_ON_ERROR)),
         );
+    }
+
+    #[Test]
+    public function retainsTheDecodeFailureWithoutPublishingItsDetails(): void
+    {
+        try {
+            SecurityEvidence::reports('{');
+            $this->fail('Invalid JSON was admitted.');
+        } catch (InvalidEvidenceJsonException $exception) {
+            $this->assertInstanceOf(Runtime::class, $exception);
+            $this->assertSame(9627, $exception->getCode());
+            $this->assertSame('Invalid evidence JSON.', $exception->getMessage());
+            $this->assertInstanceOf(JsonException::class, $exception->getPrevious());
+        }
+    }
+
+    #[Test]
+    public function exposesTheByteBudgetAsTypedData(): void
+    {
+        try {
+            SecurityEvidence::reports(str_repeat(' ', 8_388_609));
+            $this->fail('Oversized evidence was admitted.');
+        } catch (EvidenceBudgetExceededException $exception) {
+            $this->assertInstanceOf(Runtime::class, $exception);
+            $this->assertSame(9624, $exception->getCode());
+            $this->assertSame(8_388_608, $exception->limit);
+        }
+    }
+
+    #[Test]
+    public function distinguishesInvalidCallerContextFromInvalidEvidence(): void
+    {
+        try {
+            SecurityEvidence::scope($this->context('HEAD'));
+            $this->fail('An invalid expected context was used.');
+        } catch (InvalidEvidenceContextException $exception) {
+            $this->assertInstanceOf(Configuration::class, $exception);
+            $this->assertSame(9620, $exception->getCode());
+        }
+
+        try {
+            SecurityEvidence::declaredContext('{"context":{}}');
+            $this->fail('A malformed declared context was read.');
+        } catch (InvalidDeclaredEvidenceContextException $exception) {
+            $this->assertInstanceOf(Runtime::class, $exception);
+            $this->assertSame(9621, $exception->getCode());
+        }
     }
 
     private function assertRefused(callable $operation, string $message): void

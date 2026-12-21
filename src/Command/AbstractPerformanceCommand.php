@@ -9,10 +9,10 @@ use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Exception\PerformanceWorkspaceException;
 use KaririCode\Devkit\Performance\PerformanceEvidence;
 use KaririCode\Devkit\Security\Workspace;
 use Override;
-use RuntimeException;
 
 /**
  * What `kcode perf:audit` and `kcode perf:cachegrind` share: they run where the project's PHP runs,
@@ -58,10 +58,10 @@ abstract class AbstractPerformanceCommand extends AbstractCommand
     {
         $parent = $devkit->executor()->isContainerized() ? $devkit->context()->devkitDir : sys_get_temp_dir();
         if (! is_dir($parent) && ! mkdir($parent, 0o700, true) && ! is_dir($parent)) {
-            throw new RuntimeException('Cannot create the directory ' . $parent . '.');
+            throw PerformanceWorkspaceException::parentDirectoryFailed($parent);
         }
 
-        return Workspace::create('kcode-perf-', [], $parent) ?? throw new RuntimeException('Cannot create a private directory in ' . $parent . '.');
+        return Workspace::create('kcode-perf-', [], $parent) ?? throw PerformanceWorkspaceException::privateDirectoryFailed($parent);
     }
 
     /** A new file of the private directory holding the bytes. */
@@ -69,7 +69,7 @@ abstract class AbstractPerformanceCommand extends AbstractCommand
     {
         $file = $directory . '/' . $name;
         if (false === @file_put_contents($file, $bytes, LOCK_EX)) {
-            throw new RuntimeException('Cannot write ' . $file . '.');
+            throw PerformanceWorkspaceException::fileWriteFailed($file);
         }
 
         return $file;

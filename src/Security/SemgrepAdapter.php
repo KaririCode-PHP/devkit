@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Exception\SemgrepIncompleteScanException;
+use KaririCode\Devkit\Exception\SemgrepInvalidReportException;
+use KaririCode\Devkit\Exception\SemgrepUnauditableScopeException;
+use KaririCode\Devkit\Exception\SemgrepUnsupportedVersionException;
 use stdClass;
 
 /**
@@ -37,7 +40,7 @@ final readonly class SemgrepAdapter implements ScanProvider
     public function __construct(private string $version, private string $sha256, private SourceScope|ConfigurationScope $scope, private string $workspace)
     {
         if (! self::supports($version)) {
-            throw new InvalidArgumentException('Unsupported Semgrep version.');
+            throw SemgrepUnsupportedVersionException::unsupported();
         }
     }
 
@@ -76,7 +79,7 @@ final readonly class SemgrepAdapter implements ScanProvider
         $shipped = $this->scope instanceof ConfigurationScope ? self::CONFIGURATION_RULES : self::RULES;
         $rules = $this->workspace . '/' . basename($shipped);
         if (null !== $this->refusal() || ! @copy($shipped, $rules)) {
-            throw new InvalidArgumentException('The scope cannot be scanned reliably.');
+            throw SemgrepUnauditableScopeException::targetRefused();
         }
 
         return [
@@ -94,13 +97,13 @@ final readonly class SemgrepAdapter implements ScanProvider
     {
         // Semgrep exits 0 without findings and, with --error, 1 with findings; every other status is a failure.
         if (ExecutionOutcome::Completed !== $result->outcome || ! \in_array($result->exitCode, [0, 1], true) || '' !== trim($result->stderr)) {
-            throw new InvalidArgumentException('Semgrep did not produce an admissible result.');
+            throw SemgrepIncompleteScanException::processDidNotComplete();
         }
         [$results, $scanned] = $this->report($result->stdout);
         $scope = array_flip($this->scope->files());
         // Semgrep can drop a file without an error: every file in scope must be listed as scanned.
         if ([] === $scope || [] !== array_diff_key($scope, $scanned) || (0 === $result->exitCode) !== ([] === $results)) {
-            throw new InvalidArgumentException('Semgrep did not scan every file in scope, or its exit status contradicts its report.');
+            throw SemgrepInvalidReportException::invalidScopeOrExitCode();
         }
 
         return FindingSet::normalize(array_map(fn(mixed $match): SecurityFinding => $this->finding($match, $scope), $results));
@@ -117,7 +120,7 @@ final readonly class SemgrepAdapter implements ScanProvider
         $results = Decoded::array($report->results ?? null);
         $scanned = Decoded::array(Decoded::object($report->paths ?? null)->scanned ?? null);
         if (! $report instanceof \stdClass || ! $this->complete($report) || null === $results || ! array_is_list($results) || null === $scanned) {
-            throw new InvalidArgumentException('Semgrep report is partial, failed or from another version.');
+            throw SemgrepInvalidReportException::partialFailedOrVersionMismatch();
         }
 
         return [$results, $this->scanned($scanned)];
@@ -141,7 +144,7 @@ final readonly class SemgrepAdapter implements ScanProvider
     {
         $scanned = Decoded::strings($paths);
         if (\count($scanned) !== \count($paths)) {
-            throw new InvalidArgumentException('Invalid Semgrep scanned path.');
+            throw SemgrepInvalidReportException::invalidScannedPath();
         }
 
         return array_fill_keys($scanned, true);
@@ -155,7 +158,7 @@ final readonly class SemgrepAdapter implements ScanProvider
         $path = Decoded::string($object->path ?? null);
         // A match names its rule and a file of the scope.
         if (null === $rule || null === $path || ! isset($scope[$path])) {
-            throw new InvalidArgumentException('Unsupported Semgrep finding.');
+            throw SemgrepInvalidReportException::unsupportedFinding();
         }
         $classification = $this->classification(Decoded::object($object->extra ?? null));
         $position = $this->position(Decoded::object($object->start ?? null), Decoded::object($object->end ?? null));
@@ -173,12 +176,12 @@ final readonly class SemgrepAdapter implements ScanProvider
     private function position(?stdClass $start, ?stdClass $end): array
     {
         if (! $start instanceof stdClass || ! $end instanceof stdClass) {
-            throw new InvalidArgumentException('Unsupported Semgrep finding.');
+            throw SemgrepInvalidReportException::unsupportedFinding();
         }
         $position = [];
         foreach ([$start->line ?? null, $start->col ?? null, $end->line ?? null, $end->col ?? null] as $value) {
             if (! \is_int($value) || $value < 1) {
-                throw new InvalidArgumentException('Invalid Semgrep finding location.');
+                throw SemgrepInvalidReportException::invalidFindingLocation();
             }
             $position[] = $value;
         }
@@ -194,7 +197,7 @@ final readonly class SemgrepAdapter implements ScanProvider
     private function classification(?stdClass $extra): array
     {
         if (! $extra instanceof stdClass) {
-            throw new InvalidArgumentException('Unsupported Semgrep finding.');
+            throw SemgrepInvalidReportException::unsupportedFinding();
         }
         $metadata = Decoded::object($extra->metadata ?? null);
         $severity = Decoded::string($extra->severity ?? null);

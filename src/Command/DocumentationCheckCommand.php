@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationLint;
 use KaririCode\Devkit\Core\DocumentationProvenance;
+use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
 final class DocumentationCheckCommand extends AbstractCommand
@@ -32,7 +32,7 @@ final class DocumentationCheckCommand extends AbstractCommand
     public function execute(Devkit $devkit, array $arguments): int
     {
         if ([] !== $arguments) {
-            throw new InvalidArgumentException('Unexpected documentation check arguments.');
+            throw InvalidDocumentationCommandArgumentsException::duringCheck();
         }
 
         $root = $devkit->context()->projectRoot;

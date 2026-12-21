@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
-use InvalidArgumentException;
+use KaririCode\Devkit\Exception\InvalidPerformanceEvidenceException;
 
 /**
  * The JSON evidence of a performance command (schema 1.0): the command, the revision it checked, the
@@ -30,7 +30,7 @@ final readonly class PerformanceEvidence
         public array $metrics,
     ) {
         if (! \in_array($command, self::COMMANDS, true) || 1 !== preg_match('/\A[0-9a-f]{40}\z/', $revision) || ! isset(self::STATUSES[$status])) {
-            throw new InvalidArgumentException('Invalid performance evidence header.');
+            throw InvalidPerformanceEvidenceException::invalidHeader();
         }
     }
 

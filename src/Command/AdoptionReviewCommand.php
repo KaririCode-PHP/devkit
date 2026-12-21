@@ -14,6 +14,8 @@ use JsonException;
 use KaririCode\Devkit\Core\AdoptionReview;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Exception\AdoptionReviewDocumentException;
+use KaririCode\Devkit\Exception\AdoptionReviewModeException;
 use Override;
 
 use const STDOUT;
@@ -67,7 +69,7 @@ final class AdoptionReviewCommand extends AbstractCommand
         $scenario = $arguments[1] ?? null;
         $profile = $arguments[2] ?? null;
         if (null === $scenario || null === $profile || ! self::validMode($mode, \count($arguments))) {
-            throw new InvalidArgumentException('Use adoption:review --help for usage.');
+            throw AdoptionReviewModeException::invalidArguments();
         }
 
         return [$scenario, $profile, $arguments[3] ?? null];
@@ -83,14 +85,14 @@ final class AdoptionReviewCommand extends AbstractCommand
     {
         // Reject stream wrappers, special files and documents larger than 256 KiB.
         if (str_contains($path, '://') || ! is_file($path)) {
-            throw new InvalidArgumentException('Expected a local JSON file.');
+            throw AdoptionReviewDocumentException::notLocalFile();
         }
         $contents = @file_get_contents($path, false, null, 0, 262145);
         if (false === $contents || \strlen($contents) > 262144) {
-            throw new InvalidArgumentException('JSON file is unreadable or larger than 256 KiB.');
+            throw AdoptionReviewDocumentException::unreadableOrOversized();
         }
 
         return Decoded::map(json_decode($contents, true, 32, JSON_THROW_ON_ERROR))
-            ?? throw new InvalidArgumentException('Expected a JSON object.');
+            ?? throw AdoptionReviewDocumentException::notJsonObject();
     }
 }

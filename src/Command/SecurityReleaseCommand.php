@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Command;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
 use KaririCode\Devkit\Security\ArtifactAttestation;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\ReleaseAdmission;
@@ -139,7 +140,7 @@ final class SecurityReleaseCommand extends AbstractCommand
     private function configuration(string $path, string $digest): ?SecurityConfiguration
     {
         try {
-            return TrustedPolicyLoader::configuration(DocumentFile::read($path, 65_536) ?? throw new InvalidArgumentException('Unreadable owner document.'), $digest);
+            return TrustedPolicyLoader::configuration(DocumentFile::read($path, 65_536) ?? throw UnreadableScanDocumentException::ownerDocument(), $digest);
         } catch (InvalidArgumentException) {
             return null;
         }
@@ -148,7 +149,7 @@ final class SecurityReleaseCommand extends AbstractCommand
     private function policy(string $path, string $digest): ?SecurityPolicy
     {
         try {
-            return TrustedPolicyLoader::policy(DocumentFile::read($path, 65_536) ?? throw new InvalidArgumentException('Unreadable owner document.'), $digest);
+            return TrustedPolicyLoader::policy(DocumentFile::read($path, 65_536) ?? throw UnreadableScanDocumentException::ownerDocument(), $digest);
         } catch (InvalidArgumentException) {
             return null;
         }

@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
+use KaririCode\Contract\Exception\Runtime;
+use KaririCode\Devkit\Exception\InvalidDependencyInventoryException;
+use KaririCode\Devkit\Exception\InvalidDependencyInventoryMetadataException;
 use KaririCode\Devkit\Security\DependencyInventory;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -12,6 +15,8 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(DependencyInventory::class)]
+#[CoversClass(InvalidDependencyInventoryException::class)]
+#[CoversClass(InvalidDependencyInventoryMetadataException::class)]
 final class DependencyInventoryTest extends TestCase
 {
     #[Test]
@@ -132,6 +137,13 @@ final class DependencyInventoryTest extends TestCase
             DependencyInventory::fromCycloneDx($bytes);
             $this->fail('The document was read.');
         } catch (InvalidArgumentException $exception) {
+            $this->assertInstanceOf(Runtime::class, $exception);
+            if ($exception instanceof InvalidDependencyInventoryMetadataException) {
+                $this->assertSame(9806, $exception->getCode());
+            } else {
+                $this->assertInstanceOf(InvalidDependencyInventoryException::class, $exception);
+                $this->assertSame(9802, $exception->getCode());
+            }
             $this->assertSame($message, $exception->getMessage());
         }
     }

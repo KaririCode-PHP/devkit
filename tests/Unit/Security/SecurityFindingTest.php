@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
+use KaririCode\Devkit\Exception\InvalidSecurityFindingException;
 use KaririCode\Devkit\Security\FindingSet;
 use KaririCode\Devkit\Security\SecurityFinding;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -14,6 +15,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(SecurityFinding::class)]
+#[CoversClass(InvalidSecurityFindingException::class)]
 #[CoversClass(FindingSet::class)]
 final class SecurityFindingTest extends TestCase
 {
@@ -108,6 +110,8 @@ final class SecurityFindingTest extends TestCase
             SecurityFinding::fromArray(array_replace($this->fixture(), $override));
             $this->fail('Invalid finding was admitted.');
         } catch (InvalidArgumentException $exception) {
+            $this->assertInstanceOf(InvalidSecurityFindingException::class, $exception);
+            $this->assertSame(9801, $exception->getCode());
             $this->assertSame($message, $exception->getMessage());
         }
     }

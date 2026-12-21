@@ -211,6 +211,23 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
         $this->assertStringContainsString('The measured process left no runtime record.', $result['stderr']);
     }
 
+    #[Test]
+    public function aFailedRunDoesNotPublishArbitraryToolOutput(): void
+    {
+        file_put_contents($this->fakes . '/valgrind', <<<'SH'
+            #!/bin/sh
+            [ "$1" = "--version" ] && exit 0
+            echo 'private-workload-output' >&2
+            exit 13
+            SH);
+
+        $result = $this->gate([]);
+
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertStringContainsString('failed (exit 13).', $result['stderr']);
+        $this->assertStringNotContainsString('private-workload-output', $result['stderr']);
+    }
+
     private function configure(string $benchmarks): void
     {
         file_put_contents($this->projectRoot . '/devkit.php', "<?php return ['performance' => ['benchmarks' => {$benchmarks}, 'modes' => ['plain'], 'instruction_baseline' => 'instructions.json']];\n");
