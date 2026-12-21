@@ -28,8 +28,8 @@ final readonly class TrustedExecutionContext
      */
     public function accepts(array $expected, array $signer): bool
     {
-        $subject = $expected['subject'] ?? null;
-        $execution = $expected['execution'] ?? null;
+        $subject = \is_array($expected['subject'] ?? null) ? $expected['subject'] : [];
+        $execution = \is_array($expected['execution'] ?? null) ? $expected['execution'] : [];
         ksort($signer);
         $trustedSigner = $this->signer;
         ksort($trustedSigner);
@@ -39,7 +39,6 @@ final readonly class TrustedExecutionContext
             && 1 === preg_match('/\\A[a-f0-9]{64}\\z/', $this->lockSha256)
             && 1 === preg_match('/\\A[a-f0-9]{64}\\z/', $this->environmentSha256)
             && $trustedSigner === $signer
-            && \is_array($subject) && \is_array($execution)
             && $this->repository === ($subject['repository'] ?? null)
             && $this->revision === ($subject['revision'] ?? null)
             && $this->lockSha256 === ($subject['lockSha256'] ?? null)
