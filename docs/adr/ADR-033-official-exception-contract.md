@@ -25,8 +25,9 @@ a migrated failure to preserve existing catches. New exceptions use their
 own named static constructors with fixed messages and codes; diagnostic
 context is separate, and translated errors keep their cause.
 
-Keep legacy factories for compatibility while moving production throw
-sites off them. An incomplete audit still fails closed; the absence of
+Keep legacy constructors and factories for compatibility while moving
+production throw sites to final subclasses with private constructors.
+Preserve catch sites for the configuration and performance base types. An incomplete audit still fails closed; the absence of
 findings must never substitute for a report.
 
 ## Verification

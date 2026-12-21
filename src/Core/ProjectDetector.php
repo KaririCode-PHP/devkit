@@ -8,7 +8,7 @@ use const DIRECTORY_SEPARATOR;
 use const JSON_THROW_ON_ERROR;
 
 use JsonException;
-use KaririCode\Devkit\Exception\ConfigurationException;
+use KaririCode\Devkit\Exception\InvalidDevkitConfigurationException;
 use KaririCode\Devkit\Exception\InvalidProjectManifestException;
 use KaririCode\Devkit\Exception\ProjectManifestNotFoundException;
 use KaririCode\Devkit\ValueObject\DockerSettings;
@@ -131,7 +131,7 @@ final class ProjectDetector
         $profile = $config->string('quality_profile', $legacyComponent ? 'kariricode' : 'generic');
 
         if (! \in_array($profile, ['generic', 'kariricode'], true)) {
-            throw ConfigurationException::expectedQualityProfile();
+            throw InvalidDevkitConfigurationException::expectedQualityProfile();
         }
 
         return $profile;

@@ -6,7 +6,7 @@ namespace KaririCode\Devkit\Performance;
 
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Exception\MissingMeasuredRuntimeRecordException;
-use KaririCode\Devkit\Exception\PerformanceMeasurementException;
+use KaririCode\Devkit\Exception\PerformanceRunFailureException;
 
 /**
  * Counts with Valgrind's Cachegrind the instructions of one steady pass of a workload.
@@ -74,17 +74,17 @@ final readonly class InstructionCounter
         @unlink($recordFile);
 
         if (! $result->success || 1 !== preg_match('/I\s+refs:\s+([\d,]+)/', $result->stderr, $match)) {
-            throw PerformanceMeasurementException::executionFailed(workload: $workload, passes: $passes, mode: $mode, exitCode: $result->exitCode);
+            throw PerformanceRunFailureException::executionFailed(workload: $workload, passes: $passes, mode: $mode, exitCode: $result->exitCode);
         }
 
         try {
             $runtime = RuntimeRecord::fromJson($record);
         } catch (MissingMeasuredRuntimeRecordException $exception) {
-            throw PerformanceMeasurementException::missingRuntimeRecord($exception);
+            throw PerformanceRunFailureException::missingRuntimeRecord($exception);
         }
 
         if (null !== $mode->refusal($runtime)) {
-            throw PerformanceMeasurementException::unexpectedMode($mode, $runtime);
+            throw PerformanceRunFailureException::unexpectedMode($mode, $runtime);
         }
 
         return new InstructionRun((int) str_replace(',', '', $match[1]), $runtime);

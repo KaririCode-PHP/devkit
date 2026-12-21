@@ -6,7 +6,7 @@ namespace KaririCode\Devkit\Core;
 
 use const DIRECTORY_SEPARATOR;
 
-use KaririCode\Devkit\Exception\ConfigurationException;
+use KaririCode\Devkit\Exception\InvalidDevkitConfigurationException;
 use KaririCode\Devkit\ValueObject\ConfigurationValueShape;
 
 /**
@@ -98,13 +98,13 @@ final readonly class DevkitConfig
         }
 
         if (! is_readable($configPath)) {
-            throw ConfigurationException::fileNotReadable($configPath);
+            throw InvalidDevkitConfigurationException::fileNotReadable($configPath);
         }
 
         $loaded = require $configPath;
 
         if (! \is_array($loaded)) {
-            throw ConfigurationException::configurationMustReturnArray();
+            throw InvalidDevkitConfigurationException::configurationMustReturnArray();
         }
 
         /** @var array<string, mixed> $loaded */
@@ -114,19 +114,19 @@ final readonly class DevkitConfig
     /** A boolean setting, or the default when devkit.php does not set it. */
     public function bool(string $key, bool $default): bool
     {
-        return $this->sets($key) ? Decoded::bool($this->overrides[$key]) ?? throw ConfigurationException::typeMismatch(key: $key, expected: ConfigurationValueShape::Boolean, actual: $this->overrides[$key]) : $default;
+        return $this->sets($key) ? Decoded::bool($this->overrides[$key]) ?? throw InvalidDevkitConfigurationException::typeMismatch(key: $key, expected: ConfigurationValueShape::Boolean, actual: $this->overrides[$key]) : $default;
     }
 
     /** An integer setting, or the default when devkit.php does not set it. */
     public function int(string $key, int $default): int
     {
-        return $this->sets($key) ? Decoded::int($this->overrides[$key]) ?? throw ConfigurationException::typeMismatch(key: $key, expected: ConfigurationValueShape::Integer, actual: $this->overrides[$key]) : $default;
+        return $this->sets($key) ? Decoded::int($this->overrides[$key]) ?? throw InvalidDevkitConfigurationException::typeMismatch(key: $key, expected: ConfigurationValueShape::Integer, actual: $this->overrides[$key]) : $default;
     }
 
     /** A string setting, or the default when devkit.php does not set it. */
     public function string(string $key, string $default): string
     {
-        return $this->sets($key) ? Decoded::string($this->overrides[$key]) ?? throw ConfigurationException::typeMismatch(key: $key, expected: ConfigurationValueShape::String, actual: $this->overrides[$key]) : $default;
+        return $this->sets($key) ? Decoded::string($this->overrides[$key]) ?? throw InvalidDevkitConfigurationException::typeMismatch(key: $key, expected: ConfigurationValueShape::String, actual: $this->overrides[$key]) : $default;
     }
 
     /**
@@ -137,7 +137,7 @@ final readonly class DevkitConfig
      */
     public function stringList(string $key, ?array $default): ?array
     {
-        return $this->sets($key) ? Decoded::stringList($this->overrides[$key]) ?? throw ConfigurationException::typeMismatch(key: $key, expected: ConfigurationValueShape::StringList, actual: $this->overrides[$key]) : $default;
+        return $this->sets($key) ? Decoded::stringList($this->overrides[$key]) ?? throw InvalidDevkitConfigurationException::typeMismatch(key: $key, expected: ConfigurationValueShape::StringList, actual: $this->overrides[$key]) : $default;
     }
 
     /**
@@ -148,7 +148,7 @@ final readonly class DevkitConfig
      */
     public function stringMap(string $key, array $default): array
     {
-        return $this->sets($key) ? Decoded::stringMap($this->overrides[$key]) ?? throw ConfigurationException::typeMismatch(key: $key, expected: ConfigurationValueShape::StringsByName, actual: $this->overrides[$key]) : $default;
+        return $this->sets($key) ? Decoded::stringMap($this->overrides[$key]) ?? throw InvalidDevkitConfigurationException::typeMismatch(key: $key, expected: ConfigurationValueShape::StringsByName, actual: $this->overrides[$key]) : $default;
     }
 
     /**
@@ -159,7 +159,7 @@ final readonly class DevkitConfig
      */
     public function map(string $key, array $default): array
     {
-        return $this->sets($key) ? Decoded::map($this->overrides[$key]) ?? throw ConfigurationException::typeMismatch(key: $key, expected: ConfigurationValueShape::ValuesByName, actual: $this->overrides[$key]) : $default;
+        return $this->sets($key) ? Decoded::map($this->overrides[$key]) ?? throw InvalidDevkitConfigurationException::typeMismatch(key: $key, expected: ConfigurationValueShape::ValuesByName, actual: $this->overrides[$key]) : $default;
     }
 
     /**
@@ -170,7 +170,7 @@ final readonly class DevkitConfig
      */
     public function array(string $key, array $default): array
     {
-        return $this->sets($key) ? Decoded::array($this->overrides[$key]) ?? throw ConfigurationException::typeMismatch(key: $key, expected: ConfigurationValueShape::Array, actual: $this->overrides[$key]) : $default;
+        return $this->sets($key) ? Decoded::array($this->overrides[$key]) ?? throw InvalidDevkitConfigurationException::typeMismatch(key: $key, expected: ConfigurationValueShape::Array, actual: $this->overrides[$key]) : $default;
     }
 
     private function sets(string $key): bool
