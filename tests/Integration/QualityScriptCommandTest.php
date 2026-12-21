@@ -558,6 +558,7 @@ final class QualityScriptCommandTest extends KcodeTestCase
         yield 'complexity' => ['complexity', '[<source-dir> [<baseline.json>]]', 'Check architectural complexity budgets [source-dir [baseline.json]]'];
         yield 'secret:scan' => ['secret:scan', '[--self-test]', 'Scan project files for credential patterns [--self-test]'];
         yield 'sbom' => ['sbom', '[<output>]', 'Generate CycloneDX 1.5 from Composer locks [output]'];
+        yield 'config:providers' => ['config:providers', '[<source-dir>]', 'Check that the configuration each ConfigProvider declares agrees with itself [source-dir]'];
         yield 'coverage:evidence' => ['coverage:evidence', '<coverage.php> <repository> <revision> <run_id> <output.json>', 'Export trusted PHPUnit line-coverage evidence'];
     }
 

@@ -44,7 +44,7 @@ echo "  + src/: $added PHP files\n";
 
 // Bundle only the allowlisted quality resources, with no project-specific
 // baselines or generated artifacts.
-foreach (['complexity.php', 'secret-scan.php', 'sbom.php', 'coverage-evidence.php', 'perf-audit.php', 'perf-profile.php'] as $script) {
+foreach (['complexity.php', 'secret-scan.php', 'sbom.php', 'config-providers.php', 'coverage-evidence.php', 'perf-audit.php', 'perf-profile.php'] as $script) {
     $relative = 'resources/quality/' . $script;
     $contents = file_get_contents($root . '/' . $relative);
     if ($contents === false) {

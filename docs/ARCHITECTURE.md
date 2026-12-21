@@ -33,7 +33,7 @@ flowchart TD
 | `src/Performance` | The rules, policy, findings and evidence of `perf:audit`, and the benchmarks, run modes, instruction counts and baseline of `perf:cachegrind` |
 | `src/ValueObject` | Immutable settings and results |
 | `src/Exception` | The exceptions `kcode` raises |
-| `resources/quality` | The PHP scripts of `complexity`, `secret:scan`, `sbom`, `coverage:evidence` and `perf:audit` |
+| `resources/quality` | The PHP scripts of `complexity`, `secret:scan`, `sbom`, `config:providers`, `coverage:evidence` and `perf:audit` |
 | `resources/evidence` | The Python scripts of `kcode evidence` |
 | `resources/security` | The Semgrep rules of the security scan |
 | `resources/specification` | The KaririCode Specification manifest that `kcode` checks against, and its pin |
