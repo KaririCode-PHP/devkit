@@ -49,8 +49,8 @@ final class ConfigProvidersScriptTest extends KcodeTestCase
     {
         $this->writeProvider(
             'CacheConfigProvider',
-            defaults: "['driver' => 'array', 'redis.port' => 6379, 'pool' => ['size' => 4], 'ratio' => 1.0, 'tags' => [], 'prefix' => null]",
-            schema: "['driver' => 'string', 'redis.port' => 'int', 'pool.size' => 'numeric', 'ratio' => 'float', 'tags' => 'array', 'prefix' => '?string', 'clock' => \\DateTimeInterface::class, 'secret' => 'string']",
+            defaults: "['driver' => 'array', 'redis.port' => 6379, 'pool' => ['size' => 4], 'ratio' => 1.0, 'tags' => [], 'prefix' => null, 'host' => null]",
+            schema: "['driver' => 'string', 'redis.port' => 'int', 'pool.size' => 'numeric', 'ratio' => 'float', 'tags' => 'array', 'prefix' => '?string', 'host' => 'string', 'clock' => \\DateTimeInterface::class, 'secret' => 'string']",
         );
 
         $result = $this->kcode(['config:providers']);
@@ -77,7 +77,10 @@ final class ConfigProvidersScriptTest extends KcodeTestCase
     {
         yield 'a default of another type' => ['cache', "['ttl' => 'a-private-value']", "['ttl' => 'int']", "default 'ttl' is string where the schema says int"];
         yield 'an integer under float' => ['cache', "['ratio' => 1]", "['ratio' => 'float']", "default 'ratio' is int where the schema says float"];
-        yield 'a null default of a required key' => ['cache', "['ttl' => null]", "['ttl' => 'int']", "default 'ttl' is null where the schema says int"];
+        yield 'a nested array under a dotted key' => ['cache', "['redis.pool' => ['size' => 'big']]", "['redis.pool.size' => 'int']", "default 'redis.pool.size' is string where the schema says int"];
+        yield 'a key above another that is no array' => ['cache', "['redis.port' => 1]", "['redis' => 'string']", "default 'redis' is array where the schema says string"];
+        yield 'a key written twice' => ['cache', "['redis' => [], 'redis.port' => 1]", "['redis.port' => 'int']", "default 'redis.port' and default 'redis' overlap"];
+        yield 'a nested key without a type' => ['cache', "['pool' => ['size' => 4, 'sizee' => 5]]", "['pool.size' => 'int']", "default 'pool.sizee' has no type in the schema"];
         yield 'a default without a type' => ['cache', "['ttl' => 1, 'tll' => 2]", "['ttl' => 'int']", "default 'tll' has no type in the schema"];
         yield 'a type that does not exist' => ['cache', "['ttl' => 1]", "['ttl' => 'integr']", "schema 'ttl' names 'integr', which is neither a type nor a class"];
         yield 'a descriptor that is no string' => ['cache', "['ttl' => 1]", "['ttl' => ['int']]", "schema 'ttl' is array, not the name of a type"];
@@ -102,17 +105,60 @@ final class ConfigProvidersScriptTest extends KcodeTestCase
     {
         $this->writeProvider('CacheConfigProvider', '[]', '[]', constructor: 'public function __construct(string $path) {}');
         $this->writeProvider('QueueConfigProvider', "['ttl' => 1]", "['ttl' => 'string']", 'queue');
-        file_put_contents($this->projectRoot . '/src/Misplaced.php', '<?php namespace KaririCode\Demo; final class LostConfigProvider {}');
+        file_put_contents($this->projectRoot . '/src/Misplaced.php', '<?php namespace KaririCode\Demo; use KaririCode\Contract\Configuration\ConfigProvider; final class LostConfigProvider implements ConfigProvider {}');
+        $this->writeProvider('StaticConfigProvider', '[]', '[]', 'static', 'private function __construct() {}');
 
         $result = $this->kcode(['config:providers']);
 
         $this->assertSame(
             "KaririCode\\Demo\\CacheConfigProvider: could not be asked: ArgumentCountError\n"
             . "KaririCode\\Demo\\LostConfigProvider: could not be asked: LogicException\n"
-            . "KaririCode\\Demo\\QueueConfigProvider: default 'ttl' is int where the schema says string\n",
+            . "KaririCode\\Demo\\QueueConfigProvider: default 'ttl' is int where the schema says string\n"
+            . "KaririCode\\Demo\\StaticConfigProvider: could not be asked: ReflectionException\n",
             $result['stderr'],
         );
         $this->assertSame(2, $result['exitCode']);
+    }
+
+    #[Test]
+    public function asksAProviderHoweverItIsDeclared(): void
+    {
+        $this->writeProvider('BaseConfigProvider', "['ttl' => 1]", "['ttl' => 'string']", 'base');
+        $base = str_replace('final readonly class', 'abstract class', (string) file_get_contents($this->projectRoot . '/src/BaseConfigProvider.php'));
+        file_put_contents($this->projectRoot . '/src/BaseConfigProvider.php', $base);
+        file_put_contents($this->projectRoot . '/src/CacheSettings.php', '<?php namespace KaririCode\Demo; final class CacheSettings extends BaseConfigProvider {}');
+        $this->writeProvider('Aliased', "['ttl' => 1]", "['ttl' => 'bool']", 'aliased');
+        $aliased = str_replace(['ConfigProvider;', 'implements ConfigProvider'], ['ConfigProvider as Declares;', 'implements Declares'], (string) file_get_contents($this->projectRoot . '/src/Aliased.php'));
+        file_put_contents($this->projectRoot . '/src/Aliased.php', str_replace('final readonly class', 'interface First {} final readonly class', $aliased));
+
+        $result = $this->kcode(['config:providers']);
+
+        $this->assertSame(
+            "KaririCode\\Demo\\Aliased: default 'ttl' is int where the schema says bool\n"
+            . "KaririCode\\Demo\\CacheSettings: default 'ttl' is int where the schema says string\n",
+            $result['stderr'],
+        );
+        $this->assertSame(1, $result['exitCode']);
+    }
+
+    #[Test]
+    public function codeThatEndsTheProcessIsNotAPass(): void
+    {
+        $this->writeProvider('CacheConfigProvider', '[]', '[]', constructor: 'public function __construct() { exit(0); }');
+
+        $result = $this->kcode(['config:providers']);
+
+        $this->assertSame("config-providers: the code of the project ended the process\n", $result['stderr']);
+        $this->assertSame(2, $result['exitCode']);
+    }
+
+    #[Test]
+    public function aProjectWithoutTheContractThatOnlyMentionsItPasses(): void
+    {
+        file_put_contents($this->projectRoot . '/vendor/autoload.php', '<?php');
+        file_put_contents($this->projectRoot . '/src/Reader.php', '<?php namespace KaririCode\Demo; /** Reads what a ConfigProvider declares. */ final class Reader extends \Absent\Base {}');
+
+        $this->assertSame(0, $this->kcode(['config:providers'])['exitCode']);
     }
 
     #[Test]

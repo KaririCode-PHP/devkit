@@ -9,8 +9,8 @@ declare(strict_types=1);
  *
  * Usage: kcode config:providers [<source-dir>]
  *
- * It runs the code of the project: the autoloader of vendor/, each source file that names the contract
- * and the constructor and the three methods of each provider. It does not boot the component, read a
+ * It runs the code of the project: the autoloader of vendor/, each source file that declares a
+ * provider and the constructor and the three methods of each provider. It does not boot the component, read a
  * configuration file or reach a server, so a pass says that the declaration agrees with itself and not
  * that the component works with it. That needs a test that boots the component.
  *
@@ -22,26 +22,68 @@ use KaririCode\Contract\Configuration\ConfigProvider;
 
 const SCALAR_TYPES = ['string', 'int', 'integer', 'float', 'double', 'bool', 'boolean', 'array', 'numeric', 'scalar'];
 
-/** The class a source file declares, or null when it declares none. */
-function declaredClass(string $source): ?string
+/**
+ * The names a source file gives the contract, `ConfigProvider` or the alias of its `use`, and the
+ * classes and interfaces it declares, each with the short names it extends or implements.
+ *
+ * @return array{aliases: list<string>, types: array<string, array{class: bool, parents: list<string>}>}
+ */
+function declarations(string $source): array
 {
     $tokens = array_values(array_filter(PhpToken::tokenize($source), static fn(PhpToken $token): bool => ! $token->isIgnorable()));
     $namespace = '';
+    $aliases = ['ConfigProvider'];
+    $types = [];
+    $previous = '';
     foreach ($tokens as $position => $token) {
         $next = $tokens[$position + 1] ?? null;
-        if ($token->is(T_NAMESPACE) && $next !== null) {
+        if ($next === null) {
+            break;
+        }
+        if ($token->is(T_NAMESPACE) && $next->is([T_STRING, T_NAME_QUALIFIED])) {
             $namespace = $next->text . '\\';
         }
-        if ($token->is(T_CLASS) && $next !== null && $next->is(T_STRING)) {
-            return $namespace . $next->text;
+        if ($token->is(T_AS) && $next->is(T_STRING) && shortName($previous) === 'ConfigProvider') {
+            $aliases[] = $next->text;
         }
+        if ($token->is([T_CLASS, T_INTERFACE]) && $next->is(T_STRING)) {
+            $types[$namespace . $next->text] = ['class' => $token->is(T_CLASS), 'parents' => parents($tokens, $position + 2)];
+        }
+        $previous = $token->text;
     }
 
-    return null;
+    return ['aliases' => $aliases, 'types' => $types];
+}
+
+/** The last segment of a name, qualified or not. */
+function shortName(string $name): string
+{
+    return substr((string) strrchr('\\' . $name, '\\'), 1);
 }
 
 /**
- * The classes of the source directory whose file names the contract, in the order of their paths.
+ * The short names between the name of a type and its body.
+ *
+ * @param list<PhpToken> $tokens
+ *
+ * @return list<string>
+ */
+function parents(array $tokens, int $position): array
+{
+    $names = [];
+    for (; isset($tokens[$position]) && $tokens[$position]->text !== '{'; ++$position) {
+        if ($tokens[$position]->is([T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE])) {
+            $names[] = shortName($tokens[$position]->text);
+        }
+    }
+
+    return $names;
+}
+
+/**
+ * The classes of the source directory that implement the contract, by its name, its alias or a parent of
+ * the directory, in the order of their paths. The names are read and no file is run; providerOf() then
+ * asks PHP whether the class is a provider.
  *
  * @return list<string>
  */
@@ -55,16 +97,30 @@ function candidates(string $source): array
     }
     sort($paths);
 
-    $classes = [];
+    $types = [];
+    $contracts = [];
     foreach ($paths as $path) {
-        $contents = (string) file_get_contents($path);
-        $class = str_contains($contents, 'ConfigProvider') ? declaredClass($contents) : null;
-        if ($class !== null) {
-            $classes[] = $class;
+        ['aliases' => $aliases, 'types' => $declared] = declarations((string) file_get_contents($path));
+        $types += $declared;
+        foreach ($declared as $name => $type) {
+            if (array_intersect($type['parents'], $aliases) !== []) {
+                $contracts[shortName($name)] = $name;
+            }
         }
     }
+    do {
+        $known = count($contracts);
+        foreach ($types as $name => $type) {
+            if (array_intersect($type['parents'], array_keys($contracts)) !== []) {
+                $contracts[shortName($name)] ??= $name;
+            }
+        }
+    } while (count($contracts) > $known);
 
-    return $classes;
+    return array_values(array_filter(
+        array_keys($types),
+        static fn(string $name): bool => $types[$name]['class'] && isset($contracts[shortName($name)]),
+    ));
 }
 
 /** The provider a class is, or null for a class that is none or that only its children can build. */
@@ -74,15 +130,19 @@ function providerOf(string $class): ?ConfigProvider
         throw new LogicException('The autoloader does not find the class.');
     }
     $reflection = new ReflectionClass($class);
-    $provider = $reflection->implementsInterface(ConfigProvider::class) && $reflection->isInstantiable() ? $reflection->newInstance() : null;
+    if (! $reflection->implementsInterface(ConfigProvider::class) || $reflection->isAbstract()) {
+        return null;
+    }
+    // A private constructor throws here: a provider the script cannot build is not a pass.
+    $provider = $reflection->newInstance();
 
     return $provider instanceof ConfigProvider ? $provider : null;
 }
 
-/** Whether a default may stand under a schema type, as kariricode/configurator reads one. */
+/** Whether a default may stand under a schema type. A null stands under any, as in kariricode/configurator. */
 function accepts(string $type, mixed $value): bool
 {
-    return match ($type) {
+    return $value === null || match ($type) {
         'string' => is_string($value),
         'int', 'integer' => is_int($value),
         'float', 'double' => is_float($value),
@@ -94,63 +154,90 @@ function accepts(string $type, mixed $value): bool
     };
 }
 
+/** The first of the other keys that holds this one or that this one holds, or null. */
+function overlap(string $key, string ...$others): ?string
+{
+    return array_find($others, static fn(string $other): bool => str_starts_with($key . '.', $other . '.') || str_starts_with($other . '.', $key . '.'));
+}
+
 /**
- * The value of a key of the defaults, which a provider may write as a dotted path or as nested arrays.
+ * The defaults as one tree, whether the provider writes a key as a dotted path or as nested arrays.
  *
  * @param array<array-key, mixed> $defaults
  *
- * @return array{bool, mixed} whether the key is there, and its value
+ * @return array{tree: array<array-key, mixed>, problems: list<string>}
  */
-function defaultOf(array $defaults, string $key): array
+function expand(array $defaults): array
 {
-    if (array_key_exists($key, $defaults)) {
-        return [true, $defaults[$key]];
-    }
-    $value = $defaults;
-    foreach (explode('.', $key) as $segment) {
-        if (! is_array($value) || ! array_key_exists($segment, $value)) {
-            return [false, null];
+    $tree = [];
+    $keys = [];
+    $problems = [];
+    foreach ($defaults as $name => $value) {
+        $key = (string) $name;
+        $other = overlap($key, ...$keys);
+        if ($other !== null) {
+            $problems[] = "default '{$key}' and default '{$other}' overlap";
         }
-        $value = $value[$segment];
+        $keys[] = $key;
+        foreach (array_reverse(explode('.', $key)) as $segment) {
+            $value = [$segment => $value];
+        }
+        $tree = array_replace_recursive($tree, $value);
     }
 
-    return [true, $value];
+    return ['tree' => $tree, 'problems' => $problems];
+}
+
+/**
+ * The value at a path of the tree; null when the path is absent.
+ *
+ * @param array<array-key, mixed> $tree
+ */
+function valueAt(array $tree, string $path): mixed
+{
+    $value = $tree;
+    foreach (explode('.', $path) as $segment) {
+        if (! is_array($value)) {
+            return null;
+        }
+        $value = $value[$segment] ?? null;
+    }
+
+    return $value;
 }
 
 /** What is wrong with one key of the schema, or null. A message names keys and types, never a value. */
-function problemOfType(string $key, mixed $descriptor, bool $present, mixed $default): ?string
+function problemOfType(string $key, mixed $descriptor, mixed $default): ?string
 {
     if (! is_string($descriptor)) {
         return "schema '{$key}' is " . get_debug_type($descriptor) . ', not the name of a type';
     }
-    $type = ltrim($descriptor, '?');
+    $type = str_starts_with($descriptor, '?') ? substr($descriptor, 1) : $descriptor;
     if (! in_array($type, SCALAR_TYPES, true) && ! class_exists($type) && ! interface_exists($type)) {
         return "schema '{$key}' names '{$descriptor}', which is neither a type nor a class";
     }
-    if (! $present || ($default === null && $descriptor !== $type) || accepts($type, $default)) {
-        return null;
-    }
 
-    return "default '{$key}' is " . get_debug_type($default) . " where the schema says {$descriptor}";
+    return accepts($type, $default) ? null : "default '{$key}' is " . get_debug_type($default) . " where the schema says {$descriptor}";
 }
 
 /**
- * The keys of the defaults that no key of the schema covers: neither the key itself, nor a key above it
- * (`channels` covers `channels.app`), nor a key below it (`logging.level` types a part of `logging`).
+ * The paths of the tree that no key of the schema types, neither the path itself nor one above it.
  *
- * @param array<array-key, mixed> $defaults
- * @param array<array-key, mixed> $schema
+ * @param array<array-key, mixed> $tree
+ * @param list<string>            $typed
  *
  * @return list<string>
  */
-function untypedKeys(array $defaults, array $schema): array
+function untypedPaths(array $tree, array $typed, string $prefix = ''): array
 {
     $untyped = [];
-    foreach (array_map(strval(...), array_keys($defaults)) as $key) {
-        $covers = static fn(int|string $typed): bool => $typed === $key || str_starts_with($key, $typed . '.') || str_starts_with((string) $typed, $key . '.');
-        if (! array_any(array_keys($schema), $covers)) {
-            $untyped[] = "default '{$key}' has no type in the schema";
+    foreach ($tree as $name => $value) {
+        $path = $prefix . $name;
+        if (in_array($path, $typed, true)) {
+            continue;
         }
+        $reaches = array_any($typed, static fn(string $key): bool => str_starts_with($key, $path . '.'));
+        $untyped = [...$untyped, ...($reaches && is_array($value) ? untypedPaths($value, $typed, $path . '.') : ["default '{$path}' has no type in the schema"])];
     }
 
     return $untyped;
@@ -163,18 +250,19 @@ function untypedKeys(array $defaults, array $schema): array
  */
 function disagreements(ConfigProvider $provider): array
 {
-    $defaults = $provider->defaults();
     $schema = $provider->schema();
-    $problems = preg_match('/^[A-Za-z0-9_-]+$/D', $provider->namespace()) === 1 ? [] : ['the namespace is not one top-level key'];
-    foreach ($schema as $key => $descriptor) {
-        [$present, $default] = defaultOf($defaults, (string) $key);
-        $problem = problemOfType((string) $key, $descriptor, $present, $default);
+    ['tree' => $tree, 'problems' => $problems] = expand($provider->defaults());
+    if (preg_match('/^[A-Za-z0-9_-]+$/D', $provider->namespace()) !== 1) {
+        $problems[] = 'the namespace is not one top-level key';
+    }
+    foreach ($schema as $name => $descriptor) {
+        $problem = problemOfType((string) $name, $descriptor, valueAt($tree, (string) $name));
         if ($problem !== null) {
             $problems[] = $problem;
         }
     }
 
-    return [...$problems, ...untypedKeys($defaults, $schema)];
+    return [...$problems, ...untypedPaths($tree, array_map(strval(...), array_keys($schema)))];
 }
 
 $arguments = array_slice($argv, 1);
@@ -189,6 +277,14 @@ if (! is_dir($source) || ! is_file($autoload)) {
     exit(2);
 }
 require $autoload;
+
+// Code of the project that ends the process would end this check with its own status.
+register_shutdown_function(static function (): void {
+    if (! defined('CONFIG_PROVIDERS_FINISHED')) {
+        fwrite(STDERR, "config-providers: the code of the project ended the process\n");
+        exit(2);
+    }
+});
 
 $status = 0;
 $owners = [];
@@ -216,4 +312,5 @@ foreach (candidates($source) as $name) {
     $status = max($status, $problems === [] ? 0 : 1);
 }
 fwrite(STDOUT, 'config-providers: ' . count($owners) . " namespace(s) declared; the component was not booted\n");
+define('CONFIG_PROVIDERS_FINISHED', true);
 exit($status);
