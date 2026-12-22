@@ -35,7 +35,7 @@ final class ToolCatalog
      * @var array<string, Definition>
      */
     private const array TOOLS = [
-        'quality' => ['Quality pipeline', 'Run the code style check, PHPStan, Psalm and PHPUnit (kcode quality). The report gives each tool its status, exit code and output; exit code 1 when any tool fails.', ['quality', '--json'], [], self::RUNS_TESTS, true],
+        'quality' => ['Quality pipeline', 'Run the code style check, PHPStan, Psalm, the check of declared configuration and PHPUnit (kcode quality). The report gives each tool its status, exit code and output; exit code 1 when any tool fails.', ['quality', '--json'], [], self::RUNS_TESTS, true],
         'test' => ['Tests', 'Run the PHPUnit tests (kcode test). Narrow them with filter or suite. The report gives the exit code and the PHPUnit output.', ['test', '--json'], ['filter', 'suite'], self::RUNS_TESTS, true],
         'analyse' => ['Static analysis', 'Run PHPStan and Psalm (kcode analyse). The report gives each analyser its status and output, which names file and line.', ['analyse', '--json'], [], self::INSPECTS, true],
         'cs_check' => ['Code style check', 'Report code style violations with PHP-CS-Fixer without changing any file (kcode cs:fix --check).', ['cs:fix', '--check', '--json'], [], self::INSPECTS, true],

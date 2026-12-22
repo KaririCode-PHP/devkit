@@ -19,7 +19,7 @@ final class ToolReportTest extends TestCase
         $document = ToolReport::document('analyse', 2, [
             new ToolResult('phpstan', 0, "\033[32m[OK] No errors\033[0m\n", '', 1.23456),
             new ToolResult('psalm', 2, "ERROR: TaintedSql\n", "\033[1mwarning\033[0m on stderr\n", 2.5),
-        ], ['phpunit']);
+        ], ['phpunit' => '']);
 
         $this->assertSame([
             'schema_version' => '1.0',
