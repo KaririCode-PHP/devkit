@@ -18,6 +18,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Experimental architecture policy 0.2 requires a pinned verifier binding for
   each required ID. A registered but unassigned verifier cannot satisfy that
   requirement. Legacy unscoped policies fail preflight.
+- Experimental Configurator pilot: a manual workflow that observes the isolation of a sealed configuration.
+  Its observations are unattested. See [the pilot](tests/experiments/configurator-pilot/README.md).
 
 ### Fixed
 

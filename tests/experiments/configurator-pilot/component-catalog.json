@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "0.1",
+  "requirements": [
+    {
+      "id": "KC-CFG-SEALED-ALIASES-01",
+      "scope": "configurator component only",
+      "obligation": "Sealed configuration preserves the published scalar and supported record values when input aliases or values returned by get, getArray, and all are mutated."
+    }
+  ]
+}
