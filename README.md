@@ -205,7 +205,8 @@ gives a tool config committed at the project root precedence. See
 | MCP server for AI agents | `kcode mcp` |
 
 `kcode quality` runs the style check, PHPStan, Psalm and PHPUnit, and nothing
-else. Mutation testing, complexity budgets, the performance audit, secret
+else; from the next release on it also checks the configuration that the
+project's `ConfigProvider` classes declare, when it has any. Mutation testing, complexity budgets, the performance audit, secret
 scanning and the SBOM are separate commands, to run as gates of their own;
 `kcode assure` can select the first four as controls. `kcode --help` lists
 every command, and the [CLI reference](docs/CLI.md) describes them.

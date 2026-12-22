@@ -43,6 +43,7 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-032](adr/ADR-032-recipe-digests-are-not-generic-api-keys.md) | Recipe digests of `kariricode.lock` are not generic API keys | Accepted |
 | [ADR-033](adr/ADR-033-official-exception-contract.md) | Official exception contract in the standalone PHAR | Accepted |
 | [ADR-034](adr/ADR-034-promote-the-admitted-phar.md) | A release publishes the PHAR admitted by main CI | Accepted |
+| [ADR-035](adr/ADR-035-declared-configuration-in-quality.md) | `kcode quality` checks declared configuration | Accepted |
 
 ## Specifications
 

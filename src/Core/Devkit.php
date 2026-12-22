@@ -32,7 +32,7 @@ use const PHP_EOL;
 final class Devkit
 {
     /** The tools of `kcode quality`, in the order they run. */
-    public const array QUALITY_TOOLS = ['cs-fixer', 'phpstan', 'psalm', 'phpunit'];
+    public const array QUALITY_TOOLS = ['cs-fixer', 'phpstan', 'psalm', 'config-providers', 'phpunit'];
 
     private const string VERSION = '1.11.0';
 

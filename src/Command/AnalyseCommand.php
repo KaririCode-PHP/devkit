@@ -97,7 +97,7 @@ final class AnalyseCommand extends AbstractCommand
             if ($devkit->isToolAvailable($tool)) {
                 $results[] = $devkit->run($tool, $arguments);
             } else {
-                $skipped[] = $tool;
+                $skipped[$tool] = '';
             }
         }
 

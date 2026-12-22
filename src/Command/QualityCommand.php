@@ -15,6 +15,9 @@ use Override;
  */
 final class QualityCommand extends AbstractCommand
 {
+    /** A step that depends on the project, not on the toolchain: absent, it is neither a pass nor a missing tool. */
+    private const array NOT_APPLICABLE = ['config-providers' => 'does not apply: no class of the source implements ConfigProvider'];
+
     #[Override]
     public function name(): string
     {
@@ -24,7 +27,7 @@ final class QualityCommand extends AbstractCommand
     #[Override]
     public function description(): string
     {
-        return 'Full pipeline: cs:check → analyse → test';
+        return 'Full pipeline: cs:check → analyse → config:providers → test';
     }
 
     #[Override]
@@ -50,7 +53,8 @@ final class QualityCommand extends AbstractCommand
     {
         if ($this->hasFlag($arguments, '--json')) {
             $report = $devkit->quality();
-            $skipped = array_values(array_filter(Devkit::QUALITY_TOOLS, static fn(string $tool): bool => ! $devkit->isToolAvailable($tool)));
+            $missing = array_filter(Devkit::QUALITY_TOOLS, static fn(string $tool): bool => ! $devkit->isToolAvailable($tool));
+            $skipped = [...array_fill_keys($missing, ''), ...array_intersect_key(self::NOT_APPLICABLE, array_flip($missing))];
 
             return $this->printToolReport($this->name(), $report->passed ? 0 : 1, $report->results, $skipped);
         }
@@ -61,6 +65,10 @@ final class QualityCommand extends AbstractCommand
 
         foreach ($report->results as $result) {
             $this->renderToolResult($result);
+        }
+
+        if (! $devkit->isToolAvailable('config-providers')) {
+            $this->line('- config-providers ' . self::NOT_APPLICABLE['config-providers']);
         }
 
         // Summary

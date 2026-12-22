@@ -21,7 +21,7 @@ final class QualityCommandTest extends KcodeTestCase
     public function printsItsUsageAndDescription(): void
     {
         $this->assertSame(
-            "Usage: kcode quality [--json]\n\nFull pipeline: cs:check → analyse → test\n",
+            "Usage: kcode quality [--json]\n\nFull pipeline: cs:check → analyse → config:providers → test\n",
             $this->kcode(['quality', '--help'])['stdout'],
         );
     }

@@ -44,7 +44,7 @@ final class JsonOutputTest extends KcodeTestCase
         $this->assertSame(['--help', '--version', '--docker', '--no-docker'], array_column($catalog['options'], 'name'));
 
         $commands = array_column($catalog['commands'], null, 'name');
-        $this->assertSame(['name' => 'quality', 'description' => 'Full pipeline: cs:check → analyse → test', 'toolchain' => true, 'container' => true, 'json' => true], $commands['quality']);
+        $this->assertSame(['name' => 'quality', 'description' => 'Full pipeline: cs:check → analyse → config:providers → test', 'toolchain' => true, 'container' => true, 'json' => true], $commands['quality']);
         foreach (['test', 'analyse', 'cs:fix', 'rector'] as $name) {
             $this->assertTrue($commands[$name]['json'], $name);
         }
@@ -69,8 +69,8 @@ final class JsonOutputTest extends KcodeTestCase
         $this->assertSame('quality', $report['command']);
         $this->assertTrue($report['passed']);
         $this->assertSame(0, $report['exit_code']);
-        $this->assertSame(['cs-fixer', 'phpstan', 'psalm', 'phpunit'], array_column($report['tools'], 'tool'));
-        $this->assertSame(['passed'], array_values(array_unique(array_column($report['tools'], 'status'))));
+        $this->assertSame(['cs-fixer', 'phpstan', 'psalm', 'phpunit', 'config-providers'], array_column($report['tools'], 'tool'));
+        $this->assertSame(['passed', 'skipped'], array_values(array_unique(array_column($report['tools'], 'status'))));
         $this->assertStringContainsString('php-cs-fixer fix', $report['tools'][0]['output']);
     }
 
@@ -104,7 +104,7 @@ final class JsonOutputTest extends KcodeTestCase
 
         $report = $this->decode($this->kcode(['quality', '--json'])['stdout']);
 
-        $this->assertSame(['cs-fixer', 'phpstan', 'phpunit', 'psalm'], array_column($report['tools'], 'tool'));
+        $this->assertSame(['cs-fixer', 'phpstan', 'phpunit', 'psalm', 'config-providers'], array_column($report['tools'], 'tool'));
         $this->assertSame('skipped', $report['tools'][3]['status']);
         $this->assertTrue($report['passed']);
     }
