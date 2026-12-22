@@ -14,6 +14,7 @@ use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
+use stdClass;
 
 /**
  * `kcode mcp` as an MCP client meets it: a process that reads one JSON-RPC message per line on standard
@@ -25,8 +26,6 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(McpProtocol::class)]
 final class McpCommandTest extends KcodeTestCase
 {
-    private const array STATELESS = ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => []];
-
     #[Test]
     public function servesAStatefulClientThroughTheLauncher(): void
     {
@@ -59,10 +58,11 @@ final class McpCommandTest extends KcodeTestCase
     #[Test]
     public function servesAStatelessClient(): void
     {
+        $meta = ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => new stdClass()];
         $result = $this->kcode(['mcp'], null, [], $this->lines([
-            ['jsonrpc' => '2.0', 'id' => 'discover', 'method' => 'server/discover', 'params' => []],
-            ['jsonrpc' => '2.0', 'id' => 'style', 'method' => 'tools/call', 'params' => ['name' => 'cs_check', 'arguments' => [], '_meta' => self::STATELESS]],
-            ['jsonrpc' => '2.0', 'id' => 'list', 'method' => 'tools/call', 'params' => ['name' => 'commands', 'arguments' => [], '_meta' => self::STATELESS]],
+            ['jsonrpc' => '2.0', 'id' => 'discover', 'method' => 'server/discover', 'params' => ['_meta' => $meta]],
+            ['jsonrpc' => '2.0', 'id' => 'style', 'method' => 'tools/call', 'params' => ['name' => 'cs_check', 'arguments' => [], '_meta' => $meta]],
+            ['jsonrpc' => '2.0', 'id' => 'list', 'method' => 'tools/call', 'params' => ['name' => 'commands', 'arguments' => [], '_meta' => $meta]],
         ]));
 
         $this->assertSame(0, $result['exitCode'], $result['stderr']);
@@ -72,6 +72,22 @@ final class McpCommandTest extends KcodeTestCase
         $this->assertSame('cs-fixer', $style['result']['structuredContent']['report']['tools'][0]['tool']);
         $this->assertStringContainsString('--dry-run', $style['result']['structuredContent']['report']['tools'][0]['output']);
         $this->assertContains('mcp', array_column($list['result']['structuredContent']['report']['commands'], 'name'));
+    }
+
+    #[Test]
+    public function answersTheSharedWireVectorsThroughTheLauncher(): void
+    {
+        /** @var array{vectors: list<array{name: string, line: string, answer: array<string, mixed>|null}>} $file */
+        $file = json_decode((string) file_get_contents(__DIR__ . '/../Fixtures/mcp/wire-vectors.json'), true, 64, JSON_THROW_ON_ERROR);
+        $result = $this->kcode(['mcp'], null, [], implode("\n", array_column($file['vectors'], 'line')) . "\n");
+
+        $this->assertSame(0, $result['exitCode'], $result['stderr']);
+        // An error without an id says which line it answers only by its place.
+        $expected = array_values(array_filter(array_column($file['vectors'], 'answer')));
+        $this->assertSame(
+            array_map(static fn(array $answer): array => [\array_key_exists('id', $answer), $answer['id'] ?? null, $answer['code'] ?? null], $expected),
+            array_map(static fn(array $answer): array => [\array_key_exists('id', $answer), $answer['id'] ?? null, $answer['error']['code'] ?? null], $this->responses($result['stdout'])),
+        );
     }
 
     #[Test]

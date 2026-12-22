@@ -45,6 +45,12 @@ client starts it as a subprocess in the project directory and closes its standar
 opens no network port. It implements the stateless revision 2026-07-28 and answers the `initialize`
 handshake of 2025-11-25, 2025-06-18 and 2025-03-26 clients.
 
+The metadata of each request decides which of the two answers it. In the stateless revision every request,
+`server/discover` included, carries the protocol version and the client capabilities in `params._meta`.
+Without them, or with a value of another type, the answer is `-32602`; `ping`, which that revision removed,
+is an unknown method. An error about a message whose `id` cannot be read has no `id`, except after an
+`initialize`, when it is the `null` of JSON-RPC 2.0.
+
 Most clients take the command in their configuration file. For example, a project-level `.mcp.json`:
 
 ```json
@@ -98,6 +104,7 @@ Limits:
 - A long run, such as the tests of a large project, can exceed the timeout of a client; the server does
   not report progress while a command runs.
 - MCP annotations are hints for the client, not enforcement.
+- A message that repeats a name is read with its last value, as `json_decode()` does; the `id` is no exception.
 
 ## Contributing to Devkit with an agent
 

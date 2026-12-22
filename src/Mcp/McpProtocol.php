@@ -22,9 +22,10 @@ use stdClass;
 /**
  * The Model Context Protocol, tools only, for one stdio connection. It serves the stateless revision
  * 2026-07-28, whose requests carry their protocol version in `_meta`, and the handshake of the stateful
- * revisions up to 2025-11-25, which an `initialize` request selects for the rest of the process.
+ * revisions up to 2025-11-25, which an `initialize` request selects for the rest of the process. The
+ * metadata of a request decides which of the two answers it.
  *
- * @phpstan-type Response array{jsonrpc: '2.0', id: int|string|null, result?: mixed, error?: array{code: int, message: string, data?: mixed}}
+ * @phpstan-type Response array{jsonrpc: '2.0', id?: int|string|null, result?: mixed, error?: array{code: int, message: string, data?: mixed}}
  */
 final class McpProtocol
 {
@@ -39,10 +40,6 @@ final class McpProtocol
 
     /** A JSON report larger than this is left out of a tool result. */
     public const int REPORT_LIMIT = 524_288;
-
-    private const string META_VERSION = 'io.modelcontextprotocol/protocolVersion';
-
-    private const string META_CAPABILITIES = 'io.modelcontextprotocol/clientCapabilities';
 
     private const string META_SERVER = 'io.modelcontextprotocol/serverInfo';
 
@@ -74,7 +71,7 @@ final class McpProtocol
             return $this->encode($this->error(null, -32700, 'Parse error.'));
         }
 
-        $response = $this->handle($message);
+        $response = $this->handle($message, $line);
 
         return null === $response ? null : $this->encode($response);
     }
@@ -89,21 +86,21 @@ final class McpProtocol
      * @param array<array-key, mixed>|null $message The decoded line, when it is an array
      * @return Response|null
      */
-    private function handle(?array $message): ?array
+    private function handle(?array $message, string $line): ?array
     {
         if (null === $message || array_is_list($message)) {
             return $this->error(null, -32600, 'Invalid Request: send one JSON-RPC object per line; batches are not supported.');
         }
 
         // A notification is never answered, whatever its method.
-        return \array_key_exists('id', $message) ? $this->answer($message) : null;
+        return \array_key_exists('id', $message) ? $this->answer($message, RequestMetadata::of($line)) : null;
     }
 
     /**
      * @param array<array-key, mixed> $message A request: a message with an id
      * @return Response
      */
-    private function answer(array $message): array
+    private function answer(array $message, RequestMetadata $metadata): array
     {
         $id = \is_int($message['id']) || \is_string($message['id']) ? $message['id'] : null;
         $method = Decoded::string($message['method'] ?? null);
@@ -114,7 +111,7 @@ final class McpProtocol
         }
 
         return null !== $params
-            ? $this->request($method, $params, $id)
+            ? $this->request($method, $params, $id, $metadata)
             : $this->error($id, -32602, 'Invalid params: params must be an object.');
     }
 
@@ -122,13 +119,44 @@ final class McpProtocol
      * @param array<array-key, mixed> $params
      * @return Response
      */
-    private function request(string $method, array $params, int|string $id): array
+    private function request(string $method, array $params, int|string $id, RequestMetadata $metadata): array
+    {
+        return match (true) {
+            'initialize' === $method => $this->initialize($params, $id),
+            // Only the stateless revision has a discovery, so a discovery needs its metadata.
+            $metadata->isStateless, 'server/discover' === $method => $this->refusal($metadata, $id) ?? $this->stateless($method, $params, $id),
+            default => $this->stateful($method, $params, $id),
+        };
+    }
+
+    /**
+     * A request of the stateless revision, whose metadata was accepted.
+     *
+     * @param array<array-key, mixed> $params
+     * @return Response
+     */
+    private function stateless(string $method, array $params, int|string $id): array
     {
         return match ($method) {
-            'initialize' => $this->initialize($params, $id),
-            'ping' => $this->result($id, new stdClass()),
             'server/discover' => $this->result($id, $this->discover()),
-            'tools/list', 'tools/call' => $this->tools($method, $params, $id),
+            'tools/list', 'tools/call' => $this->unknownTool($method, $params, $id) ?? $this->result($id, $this->decorate($method, $this->tools($method, $params))),
+            default => $this->error($id, -32601, "Method not found: {$method}"),
+        };
+    }
+
+    /**
+     * A request of the handshake revisions, after the handshake. A `ping` may come before it.
+     *
+     * @param array<array-key, mixed> $params
+     * @return Response
+     */
+    private function stateful(string $method, array $params, int|string $id): array
+    {
+        return match ($method) {
+            'ping' => $this->result($id, new stdClass()),
+            'tools/list', 'tools/call' => $this->initialized
+                ? $this->unknownTool($method, $params, $id) ?? $this->result($id, $this->tools($method, $params))
+                : $this->error($id, -32602, 'Invalid params: send initialize first, or the _meta of protocol version ' . self::REVISION . '.'),
             default => $this->error($id, -32601, "Method not found: {$method}"),
         };
     }
@@ -166,40 +194,21 @@ final class McpProtocol
 
     /**
      * @param array<array-key, mixed> $params
-     * @return Response
+     * @return array<string, mixed>
      */
-    private function tools(string $method, array $params, int|string $id): array
+    private function tools(string $method, array $params): array
     {
-        $stateless = $this->isStateless($params);
-        $problem = $this->problem($method, $params, $id, $stateless);
-
-        if (null !== $problem) {
-            return $problem;
-        }
-
-        $result = 'tools/list' === $method ? ['tools' => $this->catalog->tools()] : $this->call($params);
-
-        return $this->result($id, $stateless ? $this->decorate($method, $result) : $result);
+        return 'tools/list' === $method ? ['tools' => $this->catalog->tools()] : $this->call($params);
     }
 
     /**
-     * The error that answers a tools request this server cannot serve, or null.
+     * The error for a call of a tool this server does not have, or null.
      *
      * @param array<array-key, mixed> $params
      * @return Response|null
      */
-    private function problem(string $method, array $params, int|string $id, bool $stateless): ?array
+    private function unknownTool(string $method, array $params, int|string $id): ?array
     {
-        $refusal = $stateless ? $this->refusal($params, $id) : null;
-
-        if (null !== $refusal) {
-            return $refusal;
-        }
-
-        if (! $stateless && ! $this->initialized) {
-            return $this->error($id, -32602, 'Invalid params: send initialize first, or the _meta of protocol version ' . self::REVISION . '.');
-        }
-
         $name = Decoded::string($params['name'] ?? null);
         $known = null !== $name && $this->catalog->has($name);
 
@@ -207,22 +216,18 @@ final class McpProtocol
     }
 
     /**
-     * The error for a stateless request this server does not accept, or null.
+     * The error for a stateless request whose metadata this server does not accept, or null.
      *
-     * @param array<array-key, mixed> $params
      * @return Response|null
      */
-    private function refusal(array $params, int|string $id): ?array
+    private function refusal(RequestMetadata $metadata, int|string $id): ?array
     {
-        $meta = Decoded::array($params['_meta'] ?? null) ?? [];
-
-        if (self::REVISION !== ($meta[self::META_VERSION] ?? null)) {
-            return $this->error($id, -32022, 'Unsupported protocol version', ['supported' => [self::REVISION], 'requested' => $meta[self::META_VERSION] ?? null]);
-        }
-
-        return \is_array($meta[self::META_CAPABILITIES] ?? null)
-            ? null
-            : $this->error($id, -32602, 'Invalid params: _meta must carry ' . self::META_CAPABILITIES . '.');
+        return match (true) {
+            null === $metadata->version => $this->error($id, -32602, 'Invalid params: _meta must carry ' . RequestMetadata::VERSION . ', a string.'),
+            self::REVISION !== $metadata->version => $this->error($id, -32022, 'Unsupported protocol version', ['supported' => [self::REVISION], 'requested' => $metadata->version]),
+            ! $metadata->declaresCapabilities => $this->error($id, -32602, 'Invalid params: _meta must carry ' . RequestMetadata::CAPABILITIES . ', an object.'),
+            default => null,
+        };
     }
 
     /**
@@ -266,12 +271,6 @@ final class McpProtocol
         return $keep ? [...$structured, 'report' => $report] : $structured;
     }
 
-    /** @param array<array-key, mixed> $params */
-    private function isStateless(array $params): bool
-    {
-        return \array_key_exists(self::META_VERSION, Decoded::array($params['_meta'] ?? null) ?? []);
-    }
-
     /** @return array{name: string, title: string, version: string} */
     private function serverInfo(): array
     {
@@ -299,11 +298,18 @@ final class McpProtocol
         return ['jsonrpc' => '2.0', 'id' => $id, 'result' => $result];
     }
 
-    /** @return Response */
+    /**
+     * An error without an id is about a message whose id cannot be read. MCP leaves such an id out; a client
+     * that chose a handshake revision keeps the null of JSON-RPC 2.0.
+     *
+     * @return Response
+     */
     private function error(int|string|null $id, int $code, string $message, mixed $data = null): array
     {
         $error = null === $data ? ['code' => $code, 'message' => $message] : ['code' => $code, 'message' => $message, 'data' => $data];
 
-        return ['jsonrpc' => '2.0', 'id' => $id, 'error' => $error];
+        return null === $id && ! $this->initialized
+            ? ['jsonrpc' => '2.0', 'error' => $error]
+            : ['jsonrpc' => '2.0', 'id' => $id, 'error' => $error];
     }
 }
