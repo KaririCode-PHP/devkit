@@ -1,11 +1,22 @@
 name: Configurator component pilot (unattested)
 
-# Runs by hand, on main only, and signs nothing: its observations are unattested. The maintainer approves
-# the pins and the signer before any job attests them (tests/experiments/configurator-pilot/README.md).
-on: workflow_dispatch
+# Runs by hand, on main only. Without an approved policy digest it signs nothing. With one, a second job signs
+# the observations and a third assesses them (tests/experiments/configurator-pilot/README.md).
+on:
+  workflow_dispatch:
+    inputs:
+      policy-sha256:
+        description: SHA-256 of the policy the maintainer approved; leave empty for an unattested run
+        type: string
+        default: ''
 
 permissions:
   contents: read
+
+env:
+  PHP_IMAGE: php@sha256:87a911012bbab838509cab230518a83504289868f75d39c855f38030033fa5f3
+  BASELINE: d2faf3275c6a1c7b2213aa1fb21c45cda8914f1d
+  CANDIDATE: 2332b664bcbbbba85c5d290a7209ca00f81725d5
 
 concurrency:
   group: ${{ github.workflow }}
@@ -17,10 +28,10 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    env:
-      PHP_IMAGE: php@sha256:87a911012bbab838509cab230518a83504289868f75d39c855f38030033fa5f3
-      BASELINE: d2faf3275c6a1c7b2213aa1fb21c45cda8914f1d
-      CANDIDATE: 2332b664bcbbbba85c5d290a7209ca00f81725d5
+    outputs:
+      baseline_sha256: ${{ steps.observe.outputs.baseline_sha256 }}
+      candidate_sha256: ${{ steps.observe.outputs.candidate_sha256 }}
+      run: ${{ steps.observe.outputs.run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -46,6 +57,14 @@ jobs:
           coverage: none
         env:
           fail-fast: 'true'
+      - name: Check the approved policy digest
+        if: inputs.policy-sha256 != ''
+        env:
+          POLICY_SHA256: ${{ inputs.policy-sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$POLICY_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          test "$(sha256sum verifier/tests/experiments/configurator-pilot/policy-proposal.json | cut -d' ' -f1)" = "$POLICY_SHA256"
       - name: Validate input pins and install locked dependencies without scripts or plugins
         run: |
           set -euo pipefail
@@ -67,6 +86,7 @@ jobs:
             )
           done
       - name: Observe the public contract in separate unprivileged containers
+        id: observe
         run: |
           set -euo pipefail
           pilot="$GITHUB_WORKSPACE/verifier/tests/experiments/configurator-pilot"
@@ -91,10 +111,141 @@ jobs:
           jq -e '.observation == "disproven"' receipts/baseline.observation.json
           jq -e '[.checks[]] | any | not' receipts/baseline.json
           jq -e '.observation == "observed"' receipts/candidate.observation.json
+          for role in baseline candidate; do
+            echo "${role}_sha256=$(sha256sum "receipts/$role.observation.json" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          done
+          echo "run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: ${{ !cancelled() }}
         with:
-          name: configurator-pilot-unattested
+          name: configurator-pilot-observations
           path: receipts/
           if-no-files-found: ignore
           retention-days: 7
+
+  # The only job that may sign. It checks out nothing and runs no code of either project. The maintainer adds
+  # the required reviewers to the environment; without them GitHub approves the job by itself.
+  attest:
+    name: Attest the observations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: observe
+    if: github.ref == 'refs/heads/main' && inputs.policy-sha256 != ''
+    environment: configurator-attestation
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: configurator-pilot-observations
+          path: receipts
+      - name: Recheck the observation digests
+        env:
+          BASELINE_SHA256: ${{ needs.observe.outputs.baseline_sha256 }}
+          CANDIDATE_SHA256: ${{ needs.observe.outputs.candidate_sha256 }}
+        run: |
+          set -euo pipefail
+          check() {
+            [[ "$2" =~ ^[0-9a-f]{64}$ ]]
+            test -f "$1" && test ! -L "$1"
+            test "$(sha256sum "$1" | cut -d' ' -f1)" = "$2"
+          }
+          check receipts/baseline.observation.json "$BASELINE_SHA256"
+          check receipts/candidate.observation.json "$CANDIDATE_SHA256"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        id: attest
+        with:
+          subject-path: |
+            receipts/baseline.observation.json
+            receipts/candidate.observation.json
+      - name: Keep the attestation bundle
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          mkdir attestation
+          cp "$BUNDLE" attestation/observations.sigstore.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: configurator-pilot-attestation
+          path: attestation/observations.sigstore.json
+          if-no-files-found: error
+          retention-days: 7
+
+  # Reads the signed observations with a read-only token. It never checks out or runs the Configurator.
+  assess:
+    name: Assess the attested observations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [observe, attest]
+    if: github.ref == 'refs/heads/main' && inputs.policy-sha256 != ''
+    env:
+      # The GitHub CLI release of ci.yml.
+      PINNED_GH_VERSION: 2.106.1
+      PINNED_GH_ARCHIVE_SHA256: 1bbab1a7006c882dcfb729ea48dd592958b0a681b38da26692018f941955266d
+      PINNED_GH_SHA256: d7c84653fee9e492ca7da25ba8619635e9d7b6d6d7ce3f1f0e0dea67bb61675c
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          coverage: none
+        env:
+          fail-fast: 'true'
+      - name: Install the runtime of the DevKit
+        run: composer install --no-dev --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: configurator-pilot-observations
+          path: receipts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: configurator-pilot-attestation
+          path: attestation
+      - name: Install pinned GitHub CLI
+        run: |
+          archive="gh_${PINNED_GH_VERSION}_linux_amd64"
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/$archive.tar.gz" \
+            "https://github.com/cli/cli/releases/download/v${PINNED_GH_VERSION}/$archive.tar.gz"
+          echo "${PINNED_GH_ARCHIVE_SHA256}  ${RUNNER_TEMP}/$archive.tar.gz" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/gh"
+          tar -xzf "$RUNNER_TEMP/$archive.tar.gz" -C "$RUNNER_TEMP/gh" --strip-components=2 "$archive/bin/gh"
+          echo "${PINNED_GH_SHA256}  ${RUNNER_TEMP}/gh/gh" | sha256sum --check --strict
+      # The candidate is admitted and the baseline rejected. The candidate is held back when its bytes change,
+      # when another commit is expected to have signed it and when the policy is not the approved one.
+      - name: Assess the observations
+        env:
+          POLICY_SHA256: ${{ inputs.policy-sha256 }}
+          RUN: ${{ needs.observe.outputs.run }}
+        run: |
+          set -euo pipefail
+          mkdir admission
+          cp receipts/candidate.observation.json modified.observation.json
+          printf '\n' >> modified.observation.json
+          assess() {
+            local expected="$1" verdict="$2" report="admission/$3.json" role="$4" revision="$5" observation="$6" signer="$7" policy="$8" status=0
+            php tests/experiments/configurator-pilot/admit.php "--observation=$observation" "--receipt=receipts/$role.json" \
+              --bundle=attestation/observations.sigstore.json "--revision=$revision" "--image-sha256=${PHP_IMAGE#*@sha256:}" \
+              "--run=$RUN-$role" "--gh=$RUNNER_TEMP/gh/gh" "--gh-sha256=$PINNED_GH_SHA256" "--policy-sha256=$policy" \
+              "--signer-revision=$signer" "--signer-ref=$GITHUB_REF" > "$report" || status=$?
+            cat "$report"
+            test "$status" -eq "$expected"
+            test "$(jq --raw-output .verdict "$report")" = "$verdict"
+          }
+          zeros="$(printf '0%.0s' {1..64})"
+          assess 0 admitted candidate candidate "$CANDIDATE" receipts/candidate.observation.json "$GITHUB_SHA" "$POLICY_SHA256"
+          assess 1 rejected baseline baseline "$BASELINE" receipts/baseline.observation.json "$GITHUB_SHA" "$POLICY_SHA256"
+          assess 2 inconclusive modified candidate "$CANDIDATE" modified.observation.json "$GITHUB_SHA" "$POLICY_SHA256"
+          assess 2 inconclusive other-signer candidate "$CANDIDATE" receipts/candidate.observation.json "${zeros:0:40}" "$POLICY_SHA256"
+          assess 2 inconclusive other-policy candidate "$CANDIDATE" receipts/candidate.observation.json "$GITHUB_SHA" "$zeros"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: configurator-pilot-admission
+          path: |
+            admission/
+            attestation/observations.sigstore.json
+          if-no-files-found: error
+          retention-days: 90
