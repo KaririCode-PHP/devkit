@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+---
+
+## [1.12.0] — 2026-12-22
+
 ### Added
 
 - `kcode config:providers [source-dir]` builds each `ConfigProvider` of the project and checks its

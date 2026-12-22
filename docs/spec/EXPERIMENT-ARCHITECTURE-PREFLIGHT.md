@@ -1,4 +1,4 @@
-# Experimental architecture policy preflight (unreleased)
+# Experimental architecture policy preflight
 
 ```sh
 kcode evidence architecture-policy-check policy.json "$TRUSTED_POLICY_SHA256" catalog.json

@@ -394,7 +394,7 @@ of the workflow run): a job that holds the signing permissions and runs no proje
 bytes the candidate job built, and the publishing job runs
 `gh attestation verify kcode.phar --repo <repository> --bundle kcode.phar.sigstore.json --source-digest <revision> --signer-workflow <repository>/.github/workflows/release.yml --deny-self-hosted-runners`
 before it creates the release. The bundle is published as the asset `kcode.phar.sigstore.json`.
-For releases using CI promotion (unreleased), the PHAR, checksum, SBOM and bundle come from the
+From 1.12.0 on, the PHAR, checksum, SBOM and bundle come from the
 successful main CI run. The release workflow verifies that the admission report binds them
 to the exact run attempt and revision, and verifies the original CI provenance. Attestation
 alone does not imply admission.

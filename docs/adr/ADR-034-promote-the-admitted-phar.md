@@ -1,6 +1,6 @@
 # ADR-034: Publish the PHAR admitted by main CI
 
-**Status:** Accepted (unreleased)
+**Status:** Accepted
 **Date:** 2026-12-21
 
 ## Context

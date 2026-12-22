@@ -16,7 +16,7 @@
 The [technical index](INDEX.md) lists every document, including the security
 engineering records and the research behind them.
 
-The latest release is 1.10.0. A command or setting marked "(unreleased)" exists
+The latest release is 1.12.0. A command or setting marked "(unreleased)" exists
 only on the `main` branch; the [changelog](../CHANGELOG.md#unreleased) lists
 those changes.
 

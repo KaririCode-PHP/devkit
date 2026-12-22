@@ -1,6 +1,6 @@
 # ADR-033: Official exception contract in the standalone PHAR
 
-**Status:** Accepted (unreleased)
+**Status:** Accepted
 **Date:** 2026-12-21
 **Supersedes:** [ADR-002](ADR-002-zero-dependencies.md)
 
