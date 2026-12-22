@@ -104,7 +104,10 @@ Limits:
 - A long run, such as the tests of a large project, can exceed the timeout of a client; the server does
   not report progress while a command runs.
 - MCP annotations are hints for the client, not enforcement.
-- A message that repeats a name is read with its last value, as `json_decode()` does; the `id` is no exception.
+- The server offers the tools of MCP and none of its other features, and does not claim full conformance with
+  the revision 2026-07-28. One limit is known: a message that repeats a name is read with its last value, as
+  `json_decode()` does, so a request with two `id` members is answered under the last one. `kariricode/mcp`
+  refuses such a message, without an `id`.
 
 ## Contributing to Devkit with an agent
 

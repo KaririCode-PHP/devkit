@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+---
+
+## [1.12.1] — 2026-12-22
+
 ### Fixed
 
 - `kcode mcp` follows the stateless revision 2026-07-28 in five answers where it did not. An error about a
@@ -16,6 +20,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   removed it. A protocol version that is not a string is refused with `-32602`, and no longer sent back with
   `-32022`. The client capabilities have to be a JSON object, so `[]` is refused. A client of the handshake
   revisions gets the same answers as before. The tests read the wire vectors that `kariricode/mcp` has too.
+
+### Known limits
+
+- `kcode mcp` does not claim full conformance with MCP 2026-07-28. A message that repeats a name is still read
+  with its last value, so a request with two `id` members is answered under the last one. See
+  [AI agents](docs/AI-AGENTS.md#mcp-server).
 
 ---
 
