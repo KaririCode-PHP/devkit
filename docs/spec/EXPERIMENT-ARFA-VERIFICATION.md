@@ -20,7 +20,7 @@ Execution completion is not success. A zero exit code alone is not an observatio
 ## Trust boundary
 The candidate cannot choose its own required obligations, trusted verifier, oracle, or expected digest. Bind repository, revision, catalog, lock, verifier, environment and run identity. Verify artifact bytes against trusted digests; schema validation alone establishes no authenticity. Run untrusted code isolated, without secrets. Keep stdout/stderr out of admission decisions unless interpreted by a trusted parser; redact secrets from artifacts. Do not treat hashes supplied solely by the candidate as provenance.
 
-## Verification (unreleased)
+## Verification
 
 The native report evaluates a pinned plan. The [policy preflight](EXPERIMENT-ARCHITECTURE-PREFLIGHT.md)
 checks only that plan. Neither is a release approval. The integration test uses a

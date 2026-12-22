@@ -1,6 +1,6 @@
 # SPEC-002: CLI Command Interface and Execution Pipeline
 
-**Version:** 1.10.0
+**Version:** 1.12.0
 **Status:** Normative
 **Date:** 2025-02-28 (revised 2026-12-11)
 **Author:** Walmir Silva
@@ -60,7 +60,7 @@ Version 1.3.0 adds the shared commands:
 | `complexity` | yes |
 | `secret:scan` | container only |
 | `sbom` | container only |
-| `config:providers` (unreleased) | container only |
+| `config:providers` | container only |
 | `coverage:evidence` | yes |
 | `evidence` | no; host Python only |
 

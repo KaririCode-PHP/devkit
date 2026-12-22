@@ -1,6 +1,6 @@
 # ADR-035: `kcode quality` checks declared configuration
 
-**Status:** Accepted (unreleased)
+**Status:** Accepted
 **Date:** 2026-12-21
 
 ## Context

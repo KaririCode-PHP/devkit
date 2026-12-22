@@ -82,7 +82,7 @@ hypotheses drawn from those boundaries, not confirmed exploits.
 | Tampering | A vulnerable or replaced dependency ships in a release | Audit of both locks, the security gate on the candidate, pinned actions, build provenance attested through Sigstore, and a release admission that rechecks it | Upstream compromise before an advisory exists; the locks are not committed | 15.2.1 |
 | Information disclosure | The PHAR carries version-control metadata | The PHAR holds `src/`, `bin/kcode`, `LICENSE` and the bundled resources only, and CI fails on a `.git` or `.github` path in it | None known | 13.4.1 |
 
-## Experimental architecture checks (unreleased)
+## Experimental architecture checks
 
 `EvidenceCommandTest` verifies local input limits, catalog membership and the
 separation between preflight and admission. `AttestedAdmissionReportTest` uses
