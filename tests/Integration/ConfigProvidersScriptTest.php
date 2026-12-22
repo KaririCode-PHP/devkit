@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Integration;
 
+use const JSON_THROW_ON_ERROR;
+
 use KaririCode\Devkit\Command\QualityScriptCommand;
+use KaririCode\Devkit\Core\BundledFiles;
+use KaririCode\Devkit\Runner\ConfigProvidersRunner;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -13,6 +17,8 @@ use PHPUnit\Framework\Attributes\Test;
 
 /** `kcode config:providers` on a project whose vendor/ holds the ConfigProvider contract. */
 #[CoversClass(QualityScriptCommand::class)]
+#[CoversClass(ConfigProvidersRunner::class)]
+#[CoversClass(BundledFiles::class)]
 final class ConfigProvidersScriptTest extends KcodeTestCase
 {
     private const string PASSED = "config-providers: 1 namespace(s) declared; the component was not booted\n";
@@ -98,6 +104,60 @@ final class ConfigProvidersScriptTest extends KcodeTestCase
 
         $this->assertSame("KaririCode\\Demo\\SecondConfigProvider: the namespace 'cache' already belongs to KaririCode\\Demo\\FirstConfigProvider\n", $result['stderr']);
         $this->assertSame(1, $result['exitCode']);
+    }
+
+    #[Test]
+    public function theQualityPipelineChecksTheProvidersOfAProject(): void
+    {
+        $this->writeProvider('CacheConfigProvider', "['ttl' => 60]", "['ttl' => 'int']");
+
+        $report = $this->quality();
+
+        $this->assertSame(['cs-fixer', 'phpstan', 'psalm', 'config-providers', 'phpunit'], array_column($report['tools'], 'tool'));
+        $this->assertSame(['passed', 0, trim(self::PASSED)], [$report['tools'][3]['status'], $report['tools'][3]['exit_code'], $report['tools'][3]['output']]);
+        $this->assertTrue($report['passed']);
+    }
+
+    /** @return iterable<string, array{string, string, int, string}> */
+    public static function providersThatStopThePipeline(): iterable
+    {
+        yield 'a disagreement' => ["['ttl' => 'hunter2']", '', 1, "default 'ttl' is string where the schema says int"];
+        yield 'a provider that cannot be asked' => ["['ttl' => 60]", 'private function __construct() {}', 2, 'could not be asked: ReflectionException'];
+    }
+
+    #[Test]
+    #[DataProvider('providersThatStopThePipeline')]
+    public function theQualityPipelineFailsAndTellsADisagreementFromAnUnansweredQuestion(string $defaults, string $constructor, int $exitCode, string $message): void
+    {
+        $this->writeProvider('CacheConfigProvider', $defaults, "['ttl' => 'int']", constructor: $constructor);
+
+        $report = $this->quality();
+
+        $this->assertFalse($report['passed']);
+        $this->assertSame(['failed', $exitCode], [$report['tools'][3]['status'], $report['tools'][3]['exit_code']]);
+        $this->assertStringContainsString($message, $report['tools'][3]['output']);
+        $this->assertStringNotContainsString('hunter2', $report['tools'][3]['output']);
+    }
+
+    #[Test]
+    public function theCheckDoesNotApplyToAProjectThatOnlyReadsProviders(): void
+    {
+        file_put_contents($this->projectRoot . '/src/Builder.php', '<?php namespace KaririCode\Demo; use KaririCode\Contract\Configuration\ConfigProvider; final class Builder { public function with(ConfigProvider $provider): void {} }');
+
+        $report = $this->quality();
+
+        $this->assertSame(['config-providers', 'skipped', null, 'does not apply: no class of the source implements ConfigProvider'], array_values(array_intersect_key($report['tools'][4], array_flip(['tool', 'status', 'exit_code', 'output']))));
+        $this->assertTrue($report['passed']);
+        $this->assertStringContainsString('- config-providers does not apply: no class of the source implements ConfigProvider', $this->kcode(['quality'])['stdout']);
+    }
+
+    /** @return array{passed: bool, tools: list<array{tool: string, status: string, exit_code: int|null, output: string}>} */
+    private function quality(): array
+    {
+        /** @var array{passed: bool, tools: list<array{tool: string, status: string, exit_code: int|null, output: string}>} $report */
+        $report = json_decode($this->kcode(['quality', '--json'])['stdout'], true, 512, JSON_THROW_ON_ERROR);
+
+        return $report;
     }
 
     #[Test]

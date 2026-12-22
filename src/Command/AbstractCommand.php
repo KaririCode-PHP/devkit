@@ -116,7 +116,7 @@ abstract class AbstractCommand
      * Print the JSON report of the tools a command ran, and return the exit code of the command.
      *
      * @param list<ToolResult> $results The tools that ran, in the order of the run
-     * @param list<string> $skipped The tools that are not installed
+     * @param array<string, string> $skipped The tools that did not run, each with the reason; empty when it is not installed
      */
     protected function printToolReport(string $command, int $exitCode, array $results, array $skipped = []): int
     {

@@ -40,7 +40,7 @@ A `--help` after a literal `--` is passed on like any other argument.
 |---|---|
 | `init` | Generate `.kcode/` and install the toolchain. `--config` scaffolds `devkit.php`, `--lock` writes `devkit.lock`, `--skip-install` generates the configuration only. |
 | `migrate` | Remove what `kcode` replaces: the Docker scaffolding, the root tool configs and cache paths, and the QA tools and scripts in `composer.json`. `--dry-run` (or `--check`) previews, `--keep-configs` keeps the root configs and offers to set `root_configs`, `-n` (`--no-interaction`) applies every change without asking. |
-| `quality` | Style check, PHPStan, Psalm and PHPUnit, in that order. Every installed tool runs, even after a failure; a tool that is not installed is skipped. |
+| `quality` | Style check, PHPStan, Psalm, `config:providers` (unreleased) and PHPUnit, in that order. Every installed tool runs, even after a failure; a tool that is not installed is skipped. The check of providers applies only to a project whose source implements `ConfigProvider`, and the report says so when it does not ([ADR-035](adr/ADR-035-declared-configuration-in-quality.md)). |
 | `test` | PHPUnit. `--suite=<name>` selects a test suite and `--coverage` writes an HTML report to `.kcode/build/coverage`; other arguments, such as `--filter`, go to PHPUnit. |
 | `analyse` | PHPStan and Psalm. |
 | `cs:fix` | PHP-CS-Fixer; `--check` reports without changing files. |
@@ -218,7 +218,7 @@ kcode test --json --filter=testExample
 | `passed` | `true` when the exit code is 0 |
 | `exit_code` | The exit code of the command |
 | `total_seconds` | The time the tools took |
-| `tools` | One entry per tool, in the order of the run, then the tools that are not installed: `tool`, `status` (`passed`, `failed` or `skipped`), `exit_code` (`null` when skipped), `seconds` and `output`, the standard output and error of the tool without terminal colour codes |
+| `tools` | One entry per tool, in the order of the run, then the tools that did not run: `tool`, `status` (`passed`, `failed` or `skipped`), `exit_code` (`null` when skipped), `seconds` and `output`, which says why a step does not apply and is empty for a tool that is not installed; otherwise the standard output and error of the tool without terminal colour codes |
 
 ## Startup trust mode
 

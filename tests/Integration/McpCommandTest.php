@@ -48,7 +48,7 @@ final class McpCommandTest extends KcodeTestCase
         $quality = $responses[2]['result']['structuredContent'];
         $this->assertSame(0, $quality['exit_code']);
         $this->assertTrue($quality['passed']);
-        $this->assertSame(['cs-fixer', 'phpstan', 'psalm', 'phpunit'], array_column($quality['report']['tools'], 'tool'));
+        $this->assertSame(['cs-fixer', 'phpstan', 'psalm', 'phpunit', 'config-providers'], array_column($quality['report']['tools'], 'tool'));
         $this->assertStringContainsString('Installing the toolchain', $quality['output']);
 
         $test = $responses[3]['result']['structuredContent'];

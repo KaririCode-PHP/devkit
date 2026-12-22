@@ -9,10 +9,10 @@ use InvalidArgumentException;
 use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
+use KaririCode\Devkit\Core\BundledFiles;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\ProjectContext;
 use KaririCode\Devkit\Core\Specification;
-use KaririCode\Devkit\Exception\QualityScriptWorkspaceException;
 use KaririCode\Devkit\Exception\UnknownQualityScriptException;
 use KaririCode\Devkit\Performance\BenchmarkPlan;
 use KaririCode\Devkit\Performance\InstructionGate;
@@ -84,32 +84,16 @@ final class QualityScriptCommand extends AbstractCommand
     {
         $executor = $devkit->executor();
         $context = $devkit->context();
-        $directory = $executor->isContainerized() ? $context->devkitDir : sys_get_temp_dir();
-        if (! is_dir($directory) && ! mkdir($directory, 0o700, true) && ! is_dir($directory)) {
-            throw QualityScriptWorkspaceException::directoryUnavailable();
+        // The specification manifest and the lanes, for the scripts that read them.
+        $contents = [BundledFiles::script($this->definition[0])];
+        if ($this->definition[4]) {
+            $contents[] = Specification::bundled()->manifest;
+        }
+        if ($this->definition[5]) {
+            $contents[] = $this->lanes($context);
         }
 
-        // The CLI cannot execute phar:// files directly. Materialize only the
-        // selected resource, and the specification manifest and the lanes a
-        // script reads, in private temporary files, accessible in Docker when
-        // the project is mounted at its host path.
-        $manifest = $this->definition[4] ? Specification::bundled()->manifest : null;
-        $lanes = $this->definition[5] ? $this->lanes($context) : null;
-        $files = [$this->materialize($directory, (string) file_get_contents(\dirname(__DIR__, 2) . '/resources/quality/' . $this->definition[0]))];
-
-        try {
-            foreach ([$manifest, $lanes] as $input) {
-                if (null !== $input) {
-                    $files[] = $this->materialize($directory, $input);
-                }
-            }
-
-            return $executor->passthru(['php', ...$files, ...$arguments]);
-        } finally {
-            foreach ($files as $file) {
-                unlink($file);
-            }
-        }
+        return new BundledFiles($executor, $context)->with($contents, static fn(array $files): int => $executor->passthru(['php', ...$files, ...$arguments]));
     }
 
     /**
@@ -133,27 +117,5 @@ final class QualityScriptCommand extends AbstractCommand
         }
 
         return json_encode($document, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
-    }
-
-    /** Write bytes to a new private file of the directory; nothing is left behind when that fails. */
-    private function materialize(string $directory, string $bytes): string
-    {
-        $file = tempnam($directory, 'kcode-quality-');
-        if (false === $file) {
-            throw QualityScriptWorkspaceException::fileAllocationFailed();
-        }
-
-        if (realpath(\dirname($file)) !== realpath($directory)) {
-            unlink($file);
-
-            throw QualityScriptWorkspaceException::fileOutsideDirectory();
-        }
-        if ('' === $bytes || false === file_put_contents($file, $bytes)) {
-            unlink($file);
-
-            throw QualityScriptWorkspaceException::materializationFailed();
-        }
-
-        return $file;
     }
 }
