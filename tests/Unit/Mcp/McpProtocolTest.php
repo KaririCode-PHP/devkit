@@ -7,17 +7,19 @@ namespace KaririCode\Devkit\Tests\Unit\Mcp;
 use const JSON_THROW_ON_ERROR;
 
 use KaririCode\Devkit\Mcp\McpProtocol;
+use KaririCode\Devkit\Mcp\RequestMetadata;
 use KaririCode\Devkit\Mcp\ToolCatalog;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 
 #[CoversClass(McpProtocol::class)]
+#[CoversClass(RequestMetadata::class)]
 final class McpProtocolTest extends TestCase
 {
-    private const array STATELESS = ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => []];
-
     /** @var list<list<string>> */
     private array $commands = [];
 
@@ -69,17 +71,17 @@ final class McpProtocolTest extends TestCase
     {
         $protocol = $this->protocol();
 
-        $discover = $this->send($protocol, 'server/discover')['result'];
+        $discover = $this->send($protocol, 'server/discover', ['_meta' => self::stateless()])['result'];
         $this->assertSame('complete', $discover['resultType']);
         $this->assertSame(['2026-07-28'], $discover['supportedVersions']);
         $this->assertSame('kcode', $discover['_meta']['io.modelcontextprotocol/serverInfo']['name']);
 
-        $list = $this->send($protocol, 'tools/list', ['_meta' => self::STATELESS])['result'];
+        $list = $this->send($protocol, 'tools/list', ['_meta' => self::stateless()])['result'];
         $this->assertSame(['resultType', 'tools', 'ttlMs', 'cacheScope', '_meta'], array_keys($list));
         $this->assertSame('public', $list['cacheScope']);
 
         $this->next = new ToolResult('kcode', 0, "Plan of profile fast\n", '', 0.2);
-        $call = $this->send($protocol, 'tools/call', ['name' => 'assure_plan', 'arguments' => ['profile' => 'fast'], '_meta' => self::STATELESS])['result'];
+        $call = $this->send($protocol, 'tools/call', ['name' => 'assure_plan', 'arguments' => ['profile' => 'fast'], '_meta' => self::stateless()])['result'];
         $this->assertSame('complete', $call['resultType']);
         $this->assertSame(['exit_code' => 0, 'passed' => true, 'output' => 'Plan of profile fast', 'truncated' => false], $call['structuredContent']);
         $this->assertSame([['assure', '--plan', '--profile=fast']], $this->commands);
@@ -102,20 +104,85 @@ final class McpProtocolTest extends TestCase
         $this->assertSame([], $this->commands);
     }
 
+    /** @param array<string, mixed>|null $answer The members the answer must have; without `id` here, it must have none */
+    #[DataProvider('wireVectors')]
+    #[Test]
+    public function answersTheWireVectorsItSharesWithTheMcpComponent(string $line, ?array $answer): void
+    {
+        $reply = $this->protocol()->reply($line);
+
+        if (null === $answer) {
+            $this->assertNull($reply);
+
+            return;
+        }
+
+        $message = $this->decode($reply);
+        $this->assertSame(\array_key_exists('id', $answer), \array_key_exists('id', $message), (string) $reply);
+        $this->assertSame($answer['id'] ?? null, $message['id'] ?? null);
+        $this->assertSame($answer['code'] ?? null, $message['error']['code'] ?? null, (string) $reply);
+        $this->assertSame($answer['data'] ?? null, $message['error']['data'] ?? null);
+        $this->assertSame($answer['result'] ?? [], array_intersect_key($message['result'] ?? [], $answer['result'] ?? []));
+        $this->assertSame([], $this->commands);
+    }
+
+    /** @return iterable<string, array{string, array<string, mixed>|null}> */
+    public static function wireVectors(): iterable
+    {
+        /** @var array{vectors: list<array{name: string, line: string, answer: array<string, mixed>|null}>} $file */
+        $file = json_decode((string) file_get_contents(\dirname(__DIR__, 2) . '/Fixtures/mcp/wire-vectors.json'), true, 64, JSON_THROW_ON_ERROR);
+
+        foreach ($file['vectors'] as $vector) {
+            yield $vector['name'] => [$vector['line'], $vector['answer']];
+        }
+    }
+
+    #[Test]
+    public function checksTheMetadataBeforeTheMethodOfAStatelessRequest(): void
+    {
+        $old = ['_meta' => ['io.modelcontextprotocol/protocolVersion' => '1900-01-01', 'io.modelcontextprotocol/clientCapabilities' => new stdClass()]];
+
+        foreach (['server/discover', 'tools/list', 'ping', 'resources/list'] as $method) {
+            $this->assertSame(-32022, $this->send($this->protocol(), $method, $old)['error']['code'], $method);
+        }
+
+        // Discovery belongs to the stateless revision, so a handshake does not stand in for its metadata.
+        $protocol = $this->protocol();
+        $this->send($protocol, 'initialize', ['protocolVersion' => '2025-11-25']);
+        $this->assertSame(-32602, $this->send($protocol, 'server/discover')['error']['code']);
+        $this->assertSame('complete', $this->send($protocol, 'server/discover', ['_meta' => self::stateless()])['result']['resultType']);
+    }
+
+    #[Test]
+    public function keepsWhatAClientOfTheHandshakeRevisionsRelatesTo(): void
+    {
+        $protocol = $this->protocol();
+
+        // A ping may come before the handshake, and a request without the metadata is not of the stateless revision.
+        $this->assertSame('{"jsonrpc":"2.0","id":1,"result":{}}', $protocol->reply('{"jsonrpc":"2.0","id":1,"method":"ping"}'));
+        $this->assertSame('{"jsonrpc":"2.0","id":2,"result":{}}', $protocol->reply('{"jsonrpc":"2.0","id":2,"method":"ping","params":{"_meta":{"progressToken":7}}}'));
+
+        $this->send($protocol, 'initialize', ['protocolVersion' => '2025-06-18']);
+        $this->assertSame('{"jsonrpc":"2.0","id":3,"result":{}}', $protocol->reply('{"jsonrpc":"2.0","id":3,"method":"ping"}'));
+        $this->assertSame('{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error."}}', $protocol->reply('{not json'));
+        $this->assertSame('{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request."}}', $protocol->reply('{"jsonrpc":"2.0","id":1.5,"method":"ping"}'));
+        $this->assertStringContainsString('"id":null', $protocol->oversized());
+    }
+
     #[Test]
     public function separatesProtocolErrorsFromToolErrors(): void
     {
         $protocol = $this->protocol();
 
-        $unknown = $this->send($protocol, 'tools/call', ['name' => 'format', '_meta' => self::STATELESS]);
+        $unknown = $this->send($protocol, 'tools/call', ['name' => 'format', '_meta' => self::stateless()]);
         $this->assertSame(['code' => -32602, 'message' => 'Unknown tool: format'], $unknown['error']);
 
-        $invalid = $this->send($protocol, 'tools/call', ['name' => 'test', 'arguments' => ['suite' => 'a b'], '_meta' => self::STATELESS])['result'];
+        $invalid = $this->send($protocol, 'tools/call', ['name' => 'test', 'arguments' => ['suite' => 'a b'], '_meta' => self::stateless()])['result'];
         $this->assertTrue($invalid['isError']);
         $this->assertSame('The argument "suite" must be 1 to 64 letters, digits, dots, underscores or hyphens.', $invalid['content'][0]['text']);
         $this->assertArrayNotHasKey('structuredContent', $invalid);
 
-        $notAnObject = $this->send($protocol, 'tools/call', ['name' => 'quality', 'arguments' => 'all', '_meta' => self::STATELESS])['result'];
+        $notAnObject = $this->send($protocol, 'tools/call', ['name' => 'quality', 'arguments' => 'all', '_meta' => self::stateless()])['result'];
         $this->assertTrue($notAnObject['isError']);
         $this->assertSame([], $this->commands);
     }
@@ -125,14 +192,14 @@ final class McpProtocolTest extends TestCase
     {
         $protocol = $this->protocol();
 
-        $this->assertSame('{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error."}}', $protocol->reply('{not json'));
+        $this->assertSame('{"jsonrpc":"2.0","error":{"code":-32700,"message":"Parse error."}}', $protocol->reply('{not json'));
         $this->assertSame(-32600, $this->decode($protocol->reply('[{"jsonrpc":"2.0","id":1,"method":"ping"}]'))['error']['code']);
         $this->assertSame(-32600, $this->decode($protocol->reply('{"jsonrpc":"1.0","id":1,"method":"ping"}'))['error']['code']);
         $this->assertSame(-32600, $this->decode($protocol->reply('{"jsonrpc":"2.0","id":{"x":1},"method":"ping"}'))['error']['code']);
         $this->assertSame(-32602, $this->decode($protocol->reply('{"jsonrpc":"2.0","id":1,"method":"tools/list","params":"x"}'))['error']['code']);
         $this->assertSame(['code' => -32601, 'message' => 'Method not found: resources/list'], $this->decode($protocol->reply('{"jsonrpc":"2.0","id":"a","method":"resources/list"}'))['error']);
         $this->assertNull($protocol->reply('{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}'));
-        $this->assertSame(-32600, $this->decode($protocol->oversized())['error']['code']);
+        $this->assertSame('{"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid Request: a message is limited to 1 MiB."}}', $protocol->oversized());
     }
 
     #[Test]
@@ -151,6 +218,12 @@ final class McpProtocolTest extends TestCase
         $oversized = $this->send($protocol, 'tools/call', ['name' => 'docs_lint'])['result']['structuredContent'];
         $this->assertArrayNotHasKey('report', $oversized);
         $this->assertTrue($oversized['truncated']);
+    }
+
+    /** @return array<string, mixed> The metadata of a stateless request; json_encode() would write an empty array as [] */
+    private static function stateless(): array
+    {
+        return ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => new stdClass()];
     }
 
     private function protocol(): McpProtocol

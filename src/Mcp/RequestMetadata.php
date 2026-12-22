@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Mcp;
+
+use KaririCode\Devkit\Core\Decoded;
+use stdClass;
+
+/**
+ * What a request says about itself in `params._meta`, where the stateless revision carries the protocol
+ * version and the capabilities of the client on every request.
+ */
+final readonly class RequestMetadata
+{
+    /** The member that makes a request one of the stateless revision. */
+    public const string VERSION = 'io.modelcontextprotocol/protocolVersion';
+
+    public const string CAPABILITIES = 'io.modelcontextprotocol/clientCapabilities';
+
+    /**
+     * @param bool $isStateless Whether the request names a protocol version, whatever its type
+     * @param string|null $version The version, or null when it is missing or is not a string
+     * @param bool $declaresCapabilities Whether the capabilities are there and are a JSON object
+     */
+    private function __construct(
+        public bool $isStateless,
+        public ?string $version,
+        public bool $declaresCapabilities,
+    ) {}
+
+    /** Reads a line that holds one JSON object. It decodes objects as objects, because as arrays {} and [] are the same. */
+    public static function of(string $line): self
+    {
+        $members = (array) Decoded::object(self::member(self::member(json_decode($line, false, 64), 'params'), '_meta'));
+
+        return new self(
+            isStateless: \array_key_exists(self::VERSION, $members),
+            version: Decoded::string($members[self::VERSION] ?? null),
+            declaresCapabilities: ($members[self::CAPABILITIES] ?? null) instanceof stdClass,
+        );
+    }
+
+    private static function member(mixed $value, string $name): mixed
+    {
+        return ((array) Decoded::object($value))[$name] ?? null;
+    }
+}

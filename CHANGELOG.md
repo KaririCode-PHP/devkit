@@ -8,6 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- `kcode mcp` follows the stateless revision 2026-07-28 in five answers where it did not. An error about a
+  message whose `id` cannot be read has no `id`, instead of `null`. `server/discover` needs the metadata of
+  the request, as the other methods do. `ping` with that metadata is an unknown method, because the revision
+  removed it. A protocol version that is not a string is refused with `-32602`, and no longer sent back with
+  `-32022`. The client capabilities have to be a JSON object, so `[]` is refused. A client of the handshake
+  revisions gets the same answers as before. The tests read the wire vectors that `kariricode/mcp` has too.
+
 ---
 
 ## [1.12.0] — 2026-12-22
