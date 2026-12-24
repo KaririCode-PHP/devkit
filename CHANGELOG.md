@@ -8,6 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- Reject an explicitly null assurance profile or profile map instead of treating it
+  as absent, including a profile that was not selected (Specification §31.1).
+
 ---
 
 ## [1.12.1] — 2026-12-22
