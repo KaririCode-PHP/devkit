@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- Bundle the official Specification 4.9.0 manifest and its exact release pin. Existing
+  policy admission, declarations of verified component versions, and quality thresholds
+  are unchanged. The bundled manifest update does not certify new normative requirements.
+
 ---
 
 ## [1.12.1] — 2026-12-22
