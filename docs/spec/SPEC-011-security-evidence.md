@@ -33,6 +33,12 @@ A finding is its canonical record ([SPEC-009](SPEC-009-security-finding.md)). Th
 
 The canonical encoding is PHP `json_encode()` with `JSON_THROW_ON_ERROR` and `JSON_UNESCAPED_SLASHES` and the fixed field order that `SecurityEvidence` emits. It is not a general implementation of RFC 8785. Bytes that were encoded again with whitespace or with another key order are refused.
 
+For security configuration 1.1, append the normalized `composer_transport`
+object to the canonical configuration before hashing. Configuration 1.0
+retains its existing byte representation. The evidence envelope remains 1.0;
+verification recomputes the digest from the authenticated owner configuration
+and refuses any mismatch, including a change in transport or endpoint.
+
 ## 4. Requirements
 
 | ID | Requirement | Acceptance |
@@ -44,6 +50,7 @@ The canonical encoding is PHP `json_encode()` with `JSON_THROW_ON_ERROR` and `JS
 | EV-05 | Reports and findings are reconstructed through their validating constructors, and evidence presented under another trusted context is rejected. | A wrong revision, source, policy, configuration, dirty state and run. |
 | EV-06 | Evidence holds at most 8388608 bytes (8 MiB), 64 reports and 10000 findings in total, and is decoded to a depth of at most 16. | Oversized bytes and counts. |
 | EV-07 | Raw scanner output and executable paths stay out of the envelope. | Review of the normalized contract. Sanitization by the adapter is required. |
+| EV-08 | The configuration digest binds the exact normalized transport for configuration 1.1 while preserving the original digest for 1.0. | Change transport mode or endpoint; reject mismatched evidence. |
 
 ## 5. Operations
 
