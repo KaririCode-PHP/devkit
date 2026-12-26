@@ -21,6 +21,25 @@ The shared commands do not change acceptance thresholds or mask failures.
 | `tools/sbom.php` | `kcode sbom sbom.cdx.json` | Keep the artifact retention, the lock provenance and the output path. |
 | `tools/quality/coverage-evidence.php` | `kcode coverage:evidence` | Keep the source layout, the revision and the run identity. |
 
+## Cognitive-complexity extension (1.14.0 release target)
+
+Only migrate after verifying the admitted, signed DevKit release and its
+Specification pin. For a root PHPStan configuration using the abandoned
+`tomasvotruba/cognitive-complexity` extension, replace the include with
+`.kcode/cognitive/extension.neon` and retain the existing
+`cognitive_complexity` parameters, paths and exclusions. The E-099 method
+limit remains 15; keep any stricter method and independent class limits.
+Nonempty dependency-tree selectors prevent migration until independently
+verified controls are available ([ADR-040](../adr/ADR-040-first-party-cognitive-complexity.md)).
+
+Remove the abandoned tool pin from `devkit.php` and regenerate the governed
+tool lock without unrelated dependency updates. Review the exact package
+metadata diff, run `kcode init --lock` and verify the generated extension
+before `kcode quality` and the existing `kcode complexity` gate.
+A project that only installed the old package but did not include its rule
+must retain its existing complexity gate. A successful lock migration is
+not component admission; execute all applicable gates on the exact candidate.
+
 ## Evidence operations
 
 Release 1.3.0 added eleven evidence operations, the experimental mutation

@@ -10,6 +10,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [1.14.0] — 2026-12-26
+
+### Added
+
+- Opt-in first-party PHPStan cognitive extension with the E-099 method
+  reference and a conservative independent legacy class-budget check.
+  Unsupported dependency-tree selectors fail closed; existing consumer
+  configurations and dependency locks remain unchanged pending admission
+  (ADR-040).
+
+### Changed
+
+- Pin the signed Specification 4.10.1 manifest (E-099), independently verified
+  for the exact source commit and release artifact. `kcode complexity` refuses
+  a missing or incompatible numerical cognitive reference; the ceiling remains
+  15 and the existing PHPStan rules are retained during migration.
+
+---
+
 ## [1.13.0] — 2026-12-26
 
 ### Added

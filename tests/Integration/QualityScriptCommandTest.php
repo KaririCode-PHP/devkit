@@ -526,6 +526,47 @@ final class QualityScriptCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function cognitiveBudgetRejectsOnlyScoresAboveFifteen(): void
+    {
+        $environment = $this->useTheDevelopmentAutoloader();
+        // Two groups of three nested decisions cost twelve cognitive points.
+        $core = str_repeat('if ($a) { if ($b) { if ($c) {} } }', 2);
+        $cases = [
+            14 => 'if ($a) {} if ($b) {}',
+            15 => 'if ($a) { if ($b) {} }',
+            16 => 'if ($a) { if ($b) {} } if ($c) {}',
+        ];
+        foreach ($cases as $score => $tail) {
+            $source = '<?php class Boundary { public function pick($a, $b, $c) { ' . $core . $tail . ' } }';
+            file_put_contents($this->projectRoot . '/src/Boundary.php', $source);
+            $result = $this->kcode(['complexity', 'src'], environment: $environment);
+
+            $this->assertSame($score > 15 ? 1 : 0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+            if ($score > 15) {
+                $this->assertSame("violation: Boundary::pick cognitive 16 > 15\n", $result['stderr']);
+            }
+        }
+    }
+
+    #[Test]
+    public function cognitiveBudgetAlsoRejectsNamedFunctions(): void
+    {
+        $environment = $this->useTheDevelopmentAutoloader();
+        $source = '<?php function boundary($a, $b, $c) { '
+            . str_repeat('if ($a) { if ($b) { if ($c) {} } }', 2)
+            . 'if ($a) { if ($b) {} } if ($c) {} }';
+        file_put_contents($this->projectRoot . '/src/functions.php', $source);
+        $result = $this->kcode(['complexity', 'src'], environment: $environment);
+        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringContainsString('function boundary cognitive 16 > 15', $result['stderr']);
+
+        file_put_contents($this->projectRoot . '/src/functions.php', '<?php function ok() {}');
+        $accepted = $this->kcode(['complexity', 'src'], environment: $environment);
+        $this->assertSame(0, $accepted['exitCode'], $accepted['stdout'] . $accepted['stderr']);
+        $this->assertStringContainsString('1 named functions checked for cognitive complexity', $accepted['stdout']);
+    }
+
+    #[Test]
     public function aBaselineEntryKeptForAHotPathLivesAsLongAsItsLane(): void
     {
         $environment = $this->useTheDevelopmentAutoloader();
@@ -598,9 +639,51 @@ final class QualityScriptCommandTest extends KcodeTestCase
         $manifest['rules']['complexity']['matchCountsOnce'] = false;
         file_put_contents($this->projectRoot . '/manifest.json', json_encode($manifest, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT));
         file_put_contents($this->projectRoot . '/lanes.json', '{"lanes": [], "problem": null}');
-        $other = $this->script([$this->projectRoot . '/manifest.json', $this->projectRoot . '/lanes.json', 'src']);
+        $other = $this->script([$this->projectRoot . '/manifest.json', $this->projectRoot . '/lanes.json', \dirname(__DIR__, 2) . '/resources/quality/cognitive/CognitiveComplexity.php', 'src']);
         $this->assertNotSame(0, $other['exitCode']);
         $this->assertStringContainsString('counts complexity in a way this script does not: matchCountsOnce.', $other['stdout'] . $other['stderr']);
+
+        $missing = $this->script([$this->projectRoot . '/manifest.json', $this->projectRoot . '/lanes.json', 'src']);
+        $this->assertSame(2, $missing['exitCode'], $missing['stdout'] . $missing['stderr']);
+        $this->assertSame("complexity: the bundled cognitive scorer is unavailable.\n", $missing['stderr']);
+
+        $manifest['rules']['complexity']['matchCountsOnce'] = true;
+        unset($manifest['rules']['complexity']['cognitive']);
+        file_put_contents($this->projectRoot . '/manifest.json', json_encode($manifest, JSON_THROW_ON_ERROR));
+        $invalid = $this->script([$this->projectRoot . '/manifest.json', $this->projectRoot . '/lanes.json', \dirname(__DIR__, 2) . '/resources/quality/cognitive/CognitiveComplexity.php', 'src']);
+        $this->assertNotSame(0, $invalid['exitCode']);
+        $this->assertStringContainsString('no complexity budget for cognitive', $invalid['stdout'] . $invalid['stderr']);
+    }
+
+    #[Test]
+    #[DataProvider('incompatibleCognitiveReferences')]
+    public function theComplexityScriptRejectsAnIncompatibleCognitiveReference(mixed $reference): void
+    {
+        $this->useTheDevelopmentAutoloader();
+        file_put_contents($this->projectRoot . '/src/Example.php', '<?php final class Example { public function ok(): void {} }');
+        $manifest = $this->manifest();
+        $this->assertIsArray($manifest['rules']);
+        $this->assertIsArray($manifest['rules']['complexity']);
+        if ($reference === null) {
+            unset($manifest['rules']['complexity']['cognitiveReference']);
+        } else {
+            $manifest['rules']['complexity']['cognitiveReference'] = $reference;
+        }
+        file_put_contents($this->projectRoot . '/manifest.json', json_encode($manifest, JSON_THROW_ON_ERROR));
+        file_put_contents($this->projectRoot . '/lanes.json', '{"lanes": [], "problem": null}');
+
+        $result = $this->script([$this->projectRoot . '/manifest.json', $this->projectRoot . '/lanes.json', \dirname(__DIR__, 2) . '/resources/quality/cognitive/CognitiveComplexity.php', 'src']);
+        $this->assertNotSame(0, $result['exitCode']);
+        $this->assertStringContainsString('counts complexity in a way this script does not: cognitiveReference.', $result['stdout'] . $result['stderr']);
+    }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function incompatibleCognitiveReferences(): iterable
+    {
+        yield 'missing' => [null];
+        yield 'previous' => ['1.2.0'];
+        yield 'future' => ['1.4.0'];
+        yield 'wrong type' => [1.3];
     }
 
     #[Test]

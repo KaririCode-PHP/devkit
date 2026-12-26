@@ -31,17 +31,7 @@ final class DocumentationApiSurface
                 $declaration = new DocumentationApiDeclaration($member['kind'], $member['name'], $member['line'], $member['phpDoc']);
                 $items[] = $this->item($declaration, $symbol['internal'] || $member['internal'], $public);
             }
-            $candidates = 0;
-            $documented = 0;
-            foreach ($items as $item) {
-                if (! \in_array($item['status'], ['candidate', 'explicit-api'], true)) {
-                    continue;
-                }
-                ++$candidates;
-                if ($item['documented']) {
-                    ++$documented;
-                }
-            }
+            [$candidates, $documented] = $this->counts($items);
             $surfaces[] = [
                 'name' => $symbol['name'],
                 'items' => $items,
@@ -52,6 +42,27 @@ final class DocumentationApiSurface
         }
 
         return $surfaces;
+    }
+
+    /**
+     * @param list<Item> $items
+     * @return array{int, int}
+     */
+    private function counts(array $items): array
+    {
+        $candidates = 0;
+        $documented = 0;
+        foreach ($items as $item) {
+            if (! \in_array($item['status'], ['candidate', 'explicit-api'], true)) {
+                continue;
+            }
+            ++$candidates;
+            if ($item['documented']) {
+                ++$documented;
+            }
+        }
+
+        return [$candidates, $documented];
     }
 
     /** @return Item */
