@@ -29,8 +29,14 @@ final readonly class SecurityOrchestrator
         $reports = [];
         foreach ($registered as $id => $adapter) {
             $pin = $configuration->providers[$id];
+            $origin = new ReportOrigin($id, $pin['version'], $pin['sha256'], $scope);
+            if ($this->refusesTransport($configuration, $adapter)) {
+                $reports[] = new ProviderScanReport($origin, ScanStatus::Error, []);
+
+                continue;
+            }
             $reports[] = $this->scan(
-                new ReportOrigin($id, $pin['version'], $pin['sha256'], $scope),
+                $origin,
                 new ProviderPin($pin['path'], $pin['sha256'], new ExecutionBudget($pin['timeout_ms'], $pin['output_bytes'])),
                 $adapter,
                 $this->providerPlan($configuration, $adapter, $plan),
@@ -76,6 +82,13 @@ final readonly class SecurityOrchestrator
                 throw InvalidSecurityExecutionPlanException::incompatibleHostOrInputs();
             }
         }
+    }
+
+    private function refusesTransport(SecurityConfiguration $configuration, SecurityProviderAdapter $adapter): bool
+    {
+        return $configuration->composerTransport instanceof ComposerTransport
+            && $adapter instanceof ComposerAuditAdapter
+            && null !== $adapter->governedTransportRefusal();
     }
 
     /** Scope the execution plan to the official Composer adapter and the owner-declared transport. */

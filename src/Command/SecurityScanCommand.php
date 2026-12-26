@@ -10,6 +10,7 @@ use KaririCode\Devkit\Exception\ScanWorkspaceException;
 use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
 use KaririCode\Devkit\Exception\UnsupportedScanProviderException;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
+use KaririCode\Devkit\Security\ComposerTransport;
 use KaririCode\Devkit\Security\ConfigurationScope;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\ExecutionPlan;
@@ -177,13 +178,22 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
         foreach ($scan->reports as $report) {
             if (ScanStatus::Complete !== $report->status) {
                 $adapter = $adapters[$report->provider] ?? null;
-                $notes[$report->provider] = $adapter?->refusal() ?? self::INCOMPLETE[$report->status->value] ?? 'the scan did not complete.';
+                $notes[$report->provider] = $this->providerRefusal($configuration, $adapter) ?? self::INCOMPLETE[$report->status->value] ?? 'the scan did not complete.';
             }
         }
         $versions = array_map(static fn(array $pin): string => $pin['version'], $configuration->providers);
         $this->line(rtrim(SecurityReport::summary($scan, $policy, $versions, $notes)));
 
         return $this->record($options, $result['evidence'], $scan, $this->artifacts($adapters));
+    }
+
+    private function providerRefusal(SecurityConfiguration $configuration, ?ScanProvider $adapter): ?string
+    {
+        if ($adapter instanceof ComposerAuditAdapter && $configuration->composerTransport instanceof ComposerTransport) {
+            return $adapter->governedTransportRefusal();
+        }
+
+        return $adapter?->refusal();
     }
 
     /**

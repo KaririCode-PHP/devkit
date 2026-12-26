@@ -369,7 +369,8 @@ declare(strict_types=1);
         [$vulnerable, $labels, $secretLines, $missedSecrets] = $build('vulnerable', 'mixed', 'vulnerable');
         $full = $scan($vulnerable);
         $timings['all providers, vulnerable corpus'] = $full['seconds'];
-        $check(1 === $full['exit'], 'vulnerable corpus exits 1: every provider completed and findings block');
+        $statuses = array_map(static fn(array $report): string => $report['status'], $full['reports']);
+        $check(1 === $full['exit'], 'vulnerable corpus exits 1: every provider completed and findings block (exit=' . $full['exit'] . ', provider statuses=' . json_encode($statuses, JSON_THROW_ON_ERROR) . ')');
         $check('' === $full['stderr'], 'a failed gate writes nothing to the error stream');
         $check(array_keys($providers) === array_keys($full['reports']) && ['complete'] === array_values(array_unique(array_column($full['reports'], 'status'))), 'six providers report a complete scan');
         foreach (['psalm-taint', 'semgrep', 'semgrep-config'] as $detector) {

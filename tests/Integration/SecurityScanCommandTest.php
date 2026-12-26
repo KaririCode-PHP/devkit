@@ -207,6 +207,30 @@ final class SecurityScanCommandTest extends KcodeTestCase
 
     #[Group('fail-closed')]
     #[Test]
+    public function governedManifestRefusalDoesNotChangeLegacyAuditCoverage(): void
+    {
+        file_put_contents($this->projectRoot . '/composer.json', '{"config":{"secure-http":false}}');
+        $this->tool('composer-audit', self::ADVISORY, 1);
+        $json = $this->directory . '/out/evidence.json';
+
+        $legacy = $this->scan(['json' => $json]);
+        self::assertSame(1, $legacy['exitCode'], $legacy['stdout'] . $legacy['stderr']);
+        $legacyReports = array_column($this->decode((string) file_get_contents($json))['reports'], null, 'provider');
+        self::assertSame('complete', $legacyReports['composer-audit']['status']);
+        self::assertNotEmpty($legacyReports['composer-audit']['findings']);
+
+        $this->transport = ['mode' => 'direct'];
+        $governed = $this->scan(['json' => $json]);
+        self::assertSame(2, $governed['exitCode'], $governed['stdout'] . $governed['stderr']);
+        $reports = array_column($this->decode((string) file_get_contents($json))['reports'], null, 'provider');
+        self::assertSame('error', $reports['composer-audit']['status']);
+        self::assertSame([], $reports['composer-audit']['findings']);
+        self::assertSame('complete', $reports['composer-audit-toolchain']['status']);
+        self::assertStringContainsString('The audited composer.json overrides secure transport or certificate authority settings.', $governed['stdout']);
+    }
+
+    #[Group('fail-closed')]
+    #[Test]
     public function transportFailureDoesNotReuseEarlierSuccessfulEvidence(): void
     {
         $this->transport = ['mode' => 'proxy', 'endpoint' => 'https://proxy.example.invalid:443'];

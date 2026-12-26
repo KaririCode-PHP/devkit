@@ -91,7 +91,7 @@ final class ComposerAuditAdapterTest extends TestCase
     {
         $manifest = '{"config":{"secure-http":true,"disable-tls":false},"repositories":[{"type":"composer","url":"https://example.invalid","options":{"ssl":{"verify_peer":true,"verify_peer_name":true,"allow_self_signed":false}}}]}';
         file_put_contents($this->root . '/composer.json', $manifest);
-        self::assertNull(new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root)->refusal());
+        self::assertNull(new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root)->governedTransportRefusal());
     }
 
     #[Test]
@@ -102,7 +102,8 @@ final class ComposerAuditAdapterTest extends TestCase
         file_put_contents($this->root . '/.kcode/composer.json', $manifest);
         foreach ([false, true] as $toolchain) {
             $adapter = new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root, $toolchain);
-            self::assertSame('The audited composer.json overrides secure transport or certificate authority settings.', $adapter->refusal());
+            self::assertSame('The audited composer.json overrides secure transport or certificate authority settings.', $adapter->governedTransportRefusal());
+            self::assertNull($adapter->refusal(), 'The legacy direct-only adapter retains its original refusal contract.');
         }
     }
 
