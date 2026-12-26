@@ -1,6 +1,6 @@
 # ADR-040: First-party cognitive-complexity measurement
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-26
 
 ## Context

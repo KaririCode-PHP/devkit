@@ -47,7 +47,7 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-037](adr/ADR-037-explicit-opengrep-rule-provider.md) | Explicit opt-in OpenGrep report contract | Proposed |
 | [ADR-038](adr/ADR-038-official-release-security-floor.md) | Enforce the official release security floor | Proposed |
 | [ADR-039](adr/ADR-039-asvs-component-minima.md) | ASVS component minima and expected repository | Accepted |
-| [ADR-040](adr/ADR-040-first-party-cognitive-complexity.md) | First-party cognitive-complexity measurement | Proposed |
+| [ADR-040](adr/ADR-040-first-party-cognitive-complexity.md) | First-party cognitive-complexity measurement | Accepted |
 
 ## Specifications
 
