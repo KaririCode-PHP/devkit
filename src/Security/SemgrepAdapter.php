@@ -127,8 +127,8 @@ final readonly class SemgrepAdapter implements ScanProvider
     private function hasUnignoredFinding(array $results): bool
     {
         $found = false;
-        foreach ($results as $match) {
-            $extra = Decoded::object(Decoded::object($match)->extra ?? null);
+        for ($index = 0, $count = \count($results); $index < $count; ++$index) {
+            $extra = Decoded::object(Decoded::object($results[$index])->extra ?? null);
             $ignored = Decoded::bool($extra->is_ignored ?? null);
             if (null === $ignored) {
                 throw SemgrepInvalidReportException::unsupportedFinding();
