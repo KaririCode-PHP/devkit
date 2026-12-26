@@ -84,11 +84,59 @@ final readonly class ComposerAuditAdapter implements ScanProvider
         if (! $config instanceof stdClass || property_exists($config, 'audit') || property_exists($config, 'policy')) {
             return 'The audited composer.json sets config.audit or config.policy; custom audit policies are not supported.';
         }
+        if ($this->unsafeManifestTransport($project, $config)) {
+            return 'The audited composer.json overrides secure transport or certificate authority settings.';
+        }
         if ($this->disablesPackagist($project->repositories ?? null)) {
             return 'The audited composer.json disables packagist.org; advisory coverage cannot be established.';
         }
 
         return null;
+    }
+
+    private function unsafeManifestTransport(stdClass $project, stdClass $config): bool
+    {
+        return $this->unsafeTransport($config) || $this->unsafeRepositoryTransport($project->repositories ?? null);
+    }
+
+    private function unsafeTransport(stdClass $config): bool
+    {
+        return (property_exists($config, 'secure-http') && true !== $config->{'secure-http'})
+            || (property_exists($config, 'disable-tls') && false !== $config->{'disable-tls'})
+            || property_exists($config, 'cafile') || property_exists($config, 'capath');
+    }
+
+    private function unsafeRepositoryTransport(mixed $repositories): bool
+    {
+        if (! $repositories instanceof stdClass && ! \is_array($repositories)) {
+            return false;
+        }
+
+        return array_any((array) $repositories, $this->unsafeRepository(...));
+    }
+
+    private function unsafeRepository(mixed $repository): bool
+    {
+        if (! $repository instanceof stdClass || ! property_exists($repository, 'options')) {
+            return false;
+        }
+        $options = Decoded::object($repository->options);
+        if (null === $options) {
+            return true;
+        }
+        // Repository stream options are another source of transport settings.
+        $ssl = Decoded::object($options->ssl ?? new stdClass());
+        $http = Decoded::object($options->http ?? new stdClass());
+
+        return null === $ssl || null === $http || $this->unsafeSsl($ssl) || property_exists($http, 'proxy');
+    }
+
+    private function unsafeSsl(stdClass $ssl): bool
+    {
+        return (property_exists($ssl, 'verify_peer') && true !== $ssl->verify_peer)
+            || (property_exists($ssl, 'verify_peer_name') && true !== $ssl->verify_peer_name)
+            || (property_exists($ssl, 'allow_self_signed') && false !== $ssl->allow_self_signed)
+            || array_any(['cafile', 'capath', 'peer_name', 'peer_fingerprint'], static fn(string $key): bool => property_exists($ssl, $key));
     }
 
     #[\Override]

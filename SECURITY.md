@@ -148,6 +148,13 @@ start and the pinned executables, are not claimed until the level is.
 
 ## Security gate
 
+The owner-governed Composer transport extension (unreleased) implements ADR-036. The
+`ComposerTransportTest` class exercises CF-08, CF-09 and EV-08, the
+`SecurityScanCommandTest::ownerTransportIsScopedToTheTwoComposerProviders` and
+`transportFailureDoesNotReuseEarlierSuccessfulEvidence` tests exercise the CLI boundary
+with stand-in providers, and `ComposerAuditAdapterTest::refusesUnsafeTransportConfiguration`
+exercises manifest refusal. These controls do not represent real advisory retrieval through a proxy.
+
 The release candidate of every CI run is scanned with `kcode security:scan` through the PHAR it builds
 (`tests/security-self-scan.php`, since 1.7.0): the six providers (`composer-audit`,
 `composer-audit-toolchain`, `gitleaks`, `psalm-taint`, `semgrep`, `semgrep-config`) are required, and a

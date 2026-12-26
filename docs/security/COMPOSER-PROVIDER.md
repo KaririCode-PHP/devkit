@@ -77,6 +77,7 @@ These cases exit 2 before Composer runs, because each one can hide findings:
   ignored abandoned packages, disabled policies).
 - `composer.json` disables packagist.org. Real Composer 2.8.12 and 2.11.3 report a known-vulnerable lock
   as clean, with exit 0 and no warning, when no repository provides advisories.
+- The audited manifest disables secure transport, TLS verification or overrides CA paths.
 - The Composer home holds global configuration or credentials.
 - The Composer version is outside the supported range, or `kcode` runs through its container.
 
@@ -84,10 +85,12 @@ These cases exit 2 before Composer runs, because each one can hide findings:
 
 Composer runs as `composer audit --locked --format=json --abandoned=fail --no-plugins --no-scripts
 --no-interaction --no-ansi` in the project root, with `--working-dir=.kcode` for the toolchain scope.
-Its environment is exactly `PATH` (the directory of the PHP binary), `COMPOSER_HOME` and
+For the standalone `security:sca` command the environment is exactly `PATH` (the directory of the PHP binary), `COMPOSER_HOME` and
 `COMPOSER_ROOT_VERSION=1.0.0`. Nothing is inherited, so no credential,
 proxy or `COMPOSER_*` override reaches it. `COMPOSER_ROOT_VERSION` stops Composer from calling git to
 guess the root version; without it a library with no `version` field gets a warning on standard error.
+The unified scan can additionally use an authenticated 1.1 owner configuration (unreleased; see
+[the unified scan guide](SECURITY-SCAN.md#owner-governed-composer-transport-unreleased)). Standalone SCA remains direct-only.
 
 The report is accepted only when all of this holds:
 

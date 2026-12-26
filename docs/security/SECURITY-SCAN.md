@@ -85,6 +85,23 @@ code and configuration checks (selecting the admitted engine for each), both dep
 taint and Gitleaks, along with the separate fail-closed and secret-scan gates. A diagnostic pass is not
 full admission. A returned finding marked ignored by OpenGrep is still evaluated by the policy.
 
+### Owner-governed Composer transport (unreleased)
+
+[Configuration 1.1](../schema/security-configuration-1.1.schema.json) extends the same
+owner document by the required `composer_transport` field and changes `schema_version` to `1.1`.
+Use `{"mode":"direct"}` for explicit direct transport, or
+`{"mode":"proxy","endpoint":"https://proxy.example.invalid:443"}` for an explicit,
+independently authorized proxy endpoint. The endpoint is illustrative; no network use is authorized by this example.
+Only canonical lowercase DNS names, IPv4 or bracketed IPv6 addresses with explicit port numbers are accepted.
+Credentials, paths, query strings, fragments and ambiguous endpoints are refused. No ambient proxy,
+credential or TLS override is inherited. Only the two official Composer audit adapters receive the
+owner-declared proxy configuration; all other providers remain isolated. Origin TLS verification is required.
+
+The authenticated configuration digest binds transport to evidence. An unsuccessful audit or a
+non-admissible report stays incomplete, and a previous run cannot be treated as evidence for a new candidate.
+The independently approved transport is not itself a network authorization or a guarantee of reachable
+advisories. See [ADR-036](../adr/ADR-036-owner-governed-composer-transport.md).
+
 Policy ([schema](../schema/security-policy-1.0.schema.json)): the lowest severity that blocks, as these
 exact bytes with no space and no final newline. A finding of unknown severity always blocks.
 

@@ -22,6 +22,7 @@ final readonly class SecurityOrchestrator
             || ! array_is_list($plan->adapters) || \count($plan->adapters) > 64) {
             throw InvalidSecurityExecutionPlanException::incompatibleHostOrInputs();
         }
+        $this->validateEnvironment($configuration, $plan);
         $registered = $this->register($configuration, $plan->adapters);
         $context = new EvidenceContext($configuration, $policy, $source, bin2hex(random_bytes(16)));
         $scope = SecurityEvidence::scope($context);
@@ -32,7 +33,7 @@ final readonly class SecurityOrchestrator
                 new ReportOrigin($id, $pin['version'], $pin['sha256'], $scope),
                 new ProviderPin($pin['path'], $pin['sha256'], new ExecutionBudget($pin['timeout_ms'], $pin['output_bytes'])),
                 $adapter,
-                $plan,
+                $this->providerPlan($configuration, $adapter, $plan),
             );
         }
         $bytes = SecurityEvidence::create($context, $reports);
@@ -63,6 +64,28 @@ final readonly class SecurityOrchestrator
         ksort($registered, SORT_STRING);
 
         return $registered;
+    }
+
+    private function validateEnvironment(SecurityConfiguration $configuration, ExecutionPlan $plan): void
+    {
+        if (null === $configuration->composerTransport) {
+            return;
+        }
+        foreach ($plan->environment as $name => $value) {
+            if (! \in_array($name, ['PATH', 'HOME', 'COMPOSER_HOME', 'COMPOSER_ROOT_VERSION'], true) || str_contains($value, "\0")) {
+                throw InvalidSecurityExecutionPlanException::incompatibleHostOrInputs();
+            }
+        }
+    }
+
+    /** Scope the execution plan to the official Composer adapter and the owner-declared transport. */
+    private function providerPlan(SecurityConfiguration $configuration, SecurityProviderAdapter $adapter, ExecutionPlan $plan): ExecutionPlan
+    {
+        if (! $adapter instanceof ComposerAuditAdapter || null === $configuration->composerTransport) {
+            return $plan;
+        }
+
+        return new ExecutionPlan($plan->directory, [$adapter], $plan->environment + $configuration->composerTransport->environment());
     }
 
     private function scan(ReportOrigin $origin, ProviderPin $pin, SecurityProviderAdapter $adapter, ExecutionPlan $plan): ProviderScanReport
