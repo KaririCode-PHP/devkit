@@ -156,7 +156,7 @@ file it includes could set the value. The result is `passed` (exit 0),
 `composer.json`), the exit statuses the specification gives its security gate;
 incomplete wins over failed.
 
-The ASVS component minimum check (unreleased) consumes the generated §22
+The ASVS component minimum check (1.13.0 release target) consumes the generated §22
 minimums, when available in the bundled manifest. Local feedback reads the
 canonical package name from `composer.json`; this alone is not an identity
 proof. An independent owner-controlled caller can use

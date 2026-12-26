@@ -85,7 +85,9 @@ code and configuration checks (selecting the admitted engine for each), both dep
 taint and Gitleaks, along with the separate fail-closed and secret-scan gates. A diagnostic pass is not
 full admission. A returned finding marked ignored by OpenGrep is still evaluated by the policy.
 
-### Owner-governed Composer transport (unreleased)
+### Owner-governed Composer transport
+
+Release target: 1.13.0.
 
 [Configuration 1.1](../schema/security-configuration-1.1.schema.json) extends the same
 owner document by the required `composer_transport` field and changes `schema_version` to `1.1`.
