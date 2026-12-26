@@ -22,6 +22,11 @@ trusts.
 `cs:fix` and `rector` print a JSON report with `--json`. The [CLI reference](CLI.md#json-output)
 describes both documents.
 
+The quality pipeline reports its own controls, not release admission. A skipped
+control is not a pass, and a successful assurance profile establishes only the
+controls that its plan selected. Verify each applicable mandatory gate and
+candidate-bound evidence before making a conformance or admission claim.
+
 ## Agent Skill
 
 `kcode agent:skill` prints a skill in the format of the

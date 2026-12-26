@@ -25,22 +25,29 @@ without the flag.
 
 | Question | Command |
 |---|---|
-| Does everything pass? | `kcode quality --json` |
+| Does the development quality pipeline pass? | `kcode quality --json` |
 | Do the tests pass? | `kcode test --json`, with `--filter=<name>` or `--suite=<name>` to narrow it |
 | Does static analysis pass? | `kcode analyse --json` |
 | Is the code style right? | `kcode cs:fix --check --json` |
 | What would Rector change? | `kcode rector --json` |
 
 Read `passed` and `exit_code` first. Then read each entry of `tools`: `status` is `passed`, `failed` or
-`skipped` (the tool is not installed), and `output` holds the tool's own messages, which name the file
-and the line. Fix the code and run the same command again. `kcode quality` exits with 1 when any tool
+`skipped`; read `output` for the reason, including a missing tool or an inapplicable configuration
+check. A skipped control is not a passed control. Fix the code and run the same command again. `kcode quality` exits with 1 when any tool
 fails; `analyse` exits with the highest code of PHPStan and Psalm; the single-tool commands exit with
 the code of their tool.
+
+This is the development quality pipeline, not release admission. It checks style, PHPStan, Psalm,
+declared configuration providers where applicable, and PHPUnit. A passing result does not establish
+Specification or ARFA conformance, ASVS, mutation score, performance or an independently
+verified release. Report findings, missing evidence and justified inapplicability separately.
 
 ## Other gates
 
 - `kcode assure --plan` shows the controls of the project's assurance profile without running them, and
-  `kcode assure` runs them as one decision: exit 0 passed, 1 findings, 2 incomplete.
+  `kcode assure` runs only the selected profile controls as one decision: exit 0 passed, 1 findings,
+  2 incomplete. Verify that the applicable mandatory controls are selected and the evidence belongs
+  to the exact candidate. Do not use a fast or partial profile as release admission.
 - `kcode security` audits the Composer dependencies, `kcode secret:scan` searches the project for
   credential patterns, `kcode complexity` checks the complexity budgets of `src/`, and
   `kcode perf:audit --json` reports the loops whose cost grows with the square of their array.
