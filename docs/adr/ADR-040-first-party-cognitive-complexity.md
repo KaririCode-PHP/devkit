@@ -46,3 +46,25 @@ inventory any separately configured class or dependency-tree controls,
 correct actual breaches, and verify candidate admission. No previous
 version or consumer lock is changed in this slice. A passing local check
 does not establish release admission.
+
+### Independent legacy class constraint
+
+The current six AI-related configurations also define a class budget of
+1,000 and empty dependency-tree selectors, with analysis of both source
+and tests (and Service Client's existing fixture exclusion). This class
+budget is separate from the Specification's 1.3.0 method metric. A
+substitution with a sum of 1.3.0 method scores decreased 11 of 414 legacy
+class scores, so it is not an equivalent replacement.
+
+A deterministic compatibility candidate preserves the 1.2.0 class sum
+with a conservative initial previous depth of zero per method. The old
+visitor retains previous depth across methods; resetting it can only
+increase the first increment, never suppress an old violation. In the
+measured 964-class corpus (six current AI-related candidates plus DevKit),
+960 scores were identical to the actual 1.2.0 class analyzer and four
+were higher, with no lower scores. The boundary fixtures distribute the
+class score across individually compliant methods, including 999, 1,000
+and 1,001. This is an independently tested candidate, not yet wired into
+PHPStan. Nonempty dependency-tree selectors must retain their existing
+check until an independently verified replacement exists. No consumer
+configuration or dependency is removed by this increment.
