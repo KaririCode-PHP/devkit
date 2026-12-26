@@ -1,0 +1,47 @@
+# ADR-040: First-party cognitive-complexity measurement
+
+**Status:** Proposed
+**Date:** 2026-12-26
+
+## Context
+
+Specification §13.1 names the PHPStan cognitive-complexity rule and sets a
+ceiling of 15. The package `tomasvotruba/cognitive-complexity` is abandoned.
+Its 1.2.0 and 1.3.0 implementations disagree on homogeneous Boolean runs,
+mixed operators, match expressions and nested closures. In particular,
+the suggested successor admitted a fixture scoring 16 in the reference.
+Replacing the package without a differential check could weaken a gate.
+
+## Decision
+
+Bundle a first-party scorer using the PHP syntax tree already installed
+for the toolchain. Measure methods and named functions in `kcode complexity`
+using the cognitive ceiling from the verified Specification manifest.
+Missing scorer or budget cannot pass. The existing PHPStan configurations
+and dependency locks are unchanged by this candidate.
+
+The candidate is compared with the actual 1.3.0 scorer, not an assumed
+implementation of the SonarSource paper. An else or elseif inherits the
+enclosing if depth without adding its own, explicit break and continue
+operands count, anonymous-class bodies contribute to the enclosing
+function, and recursive calls have no special increment in that reference.
+The separate §13.1 nesting budget is not changed.
+
+## Evidence and consequences
+
+The initial differential measured 2,181 methods and functions in DevKit
+and Serializer: every score matched the 1.3.0 reference. Regression fixtures
+cover scores 14, 15 and 16, nested branches, Boolean operators, match,
+catch, ternary, nested closures, explicit jumps, anonymous classes and
+recursion. An integration fixture isolates cognitive score 16 while the
+other hard method budgets still pass. A named function with excessive
+complexity must also fail. The candidate does not accept a cognitive
+baseline as a way to suppress a new finding.
+
+The normative reference and migration require independent Specification
+review. Before removing the abandoned dependency, establish that the
+first-party check is mandatory in the affected quality workflows,
+inventory any separately configured class or dependency-tree controls,
+correct actual breaches, and verify candidate admission. No previous
+version or consumer lock is changed in this slice. A passing local check
+does not establish release admission.

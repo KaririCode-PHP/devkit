@@ -8,10 +8,12 @@ declare(strict_types=1);
  * toolchain) and counted as §13.1 says. The budgets are not written here:
  * they come from rules.complexity of the specification manifest that kcode
  * bundles, which `kcode complexity` hands to this script as its first
- * argument. Cognitive complexity is a PHPStan rule
- * (tomasvotruba/cognitive-complexity, phpstan.neon); this script checks:
+ * argument. Cognitive complexity is also checked here with the bundled
+ * first-party scorer; the existing PHPStan rule remains in place during
+ * the reference migration. This script checks:
  *
  *   cyclomatic complexity per method  (McCabe; a match counts once)
+ *   cognitive complexity per method or named function (hard, no new baseline)
  *   nesting depth per method
  *   parameters per method             (exempt: the constructor of a readonly
  *                                      class whose parameters are all
@@ -33,6 +35,7 @@ declare(strict_types=1);
  * 2 when the script runs without the manifest and the lanes, and 2 when a
  * hot-path entry needs the lanes of a performance entry kcode could not read.
  */
+use KaririCode\Devkit\Quality\CognitiveComplexity;
 use PhpParser\Node;
 use PhpParser\Node\Expr\BinaryOp\BooleanAnd;
 use PhpParser\Node\Expr\BinaryOp\BooleanOr;
@@ -52,6 +55,7 @@ use PhpParser\Node\Stmt\Do_;
 use PhpParser\Node\Stmt\ElseIf_;
 use PhpParser\Node\Stmt\For_;
 use PhpParser\Node\Stmt\Foreach_;
+use PhpParser\Node\Stmt\Function_;
 use PhpParser\Node\Stmt\If_;
 use PhpParser\Node\Stmt\Switch_;
 use PhpParser\Node\Stmt\TryCatch;
@@ -128,7 +132,7 @@ function isParameterObjectConstructor(ClassLike $type, ClassMethod $method): boo
  * accepted: a match counts once, the Parameter Object constructor is exempt
  * and the public methods are a soft budget.
  *
- * @return array{string, array{cyclomatic: int, nesting: int, parameters: int}, int}
+ * @return array{string, array{cyclomatic: int, nesting: int, parameters: int}, int, int}
  */
 function budgets(string $manifest): array
 {
@@ -142,7 +146,7 @@ function budgets(string $manifest): array
         : [];
     $budgets = [];
 
-    foreach (['cyclomatic', 'nesting', 'parameters', 'publicMethods'] as $metric) {
+    foreach (['cyclomatic', 'nesting', 'parameters', 'publicMethods', 'cognitive'] as $metric) {
         $budget = $rules[$metric] ?? null;
         if (! is_int($budget) || $budget < 1) {
             throw new RuntimeException('The specification manifest has no complexity budget for ' . $metric . '.');
@@ -161,7 +165,7 @@ function budgets(string $manifest): array
         throw new RuntimeException('The specification manifest has no version.');
     }
 
-    return [$version, ['cyclomatic' => $budgets['cyclomatic'], 'nesting' => $budgets['nesting'], 'parameters' => $budgets['parameters']], $budgets['publicMethods']];
+    return [$version, ['cyclomatic' => $budgets['cyclomatic'], 'nesting' => $budgets['nesting'], 'parameters' => $budgets['parameters']], $budgets['publicMethods'], $budgets['cognitive']];
 }
 
 /**
@@ -240,15 +244,21 @@ function hotPathProblem(string $where, string $metric, string $reason, array $la
 $arguments = array_slice($argv, 1);
 $manifest = array_shift($arguments);
 $lanesFile = array_shift($arguments);
+$scorerFile = array_shift($arguments);
 if ($manifest === null || ! is_file($manifest) || $lanesFile === null || ! is_file($lanesFile)) {
     fwrite(STDERR, "complexity: run it as kcode complexity, which hands it the specification manifest and the lanes of devkit.php.\n");
     exit(2);
 }
+if ($scorerFile === null || ! is_file($scorerFile)) {
+    fwrite(STDERR, "complexity: the bundled cognitive scorer is unavailable.\n");
+    exit(2);
+}
+require $scorerFile;
 if (count($arguments) > 2 || array_any($arguments, static fn(string $argument): bool => str_starts_with($argument, '-'))) {
     fwrite(STDERR, "Usage: kcode complexity [<source-dir> [<baseline.json>]]\n");
     exit(2);
 }
-[$version, $budgets, $maxPublic] = budgets($manifest);
+[$version, $budgets, $maxPublic, $maxCognitive] = budgets($manifest);
 [$lanes, $unreadableLanes] = lanes($lanesFile);
 
 $directory = $arguments[0] ?? 'src';
@@ -262,6 +272,8 @@ $breaches = [];
 $violations = [];
 $warnings = [];
 $methods = 0;
+$functions = 0;
+$cognitive = new CognitiveComplexity();
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS));
 
 foreach ($files as $file) {
@@ -271,6 +283,14 @@ foreach ($files as $file) {
 
     $ast = $parser->parse((string) file_get_contents($file->getPathname())) ?? [];
 
+    foreach (new NodeFinder()->findInstanceOf($ast, Function_::class) as $function) {
+        ++$functions;
+        $score = $cognitive->score($function);
+        if ($score > $maxCognitive) {
+            $violations[] = sprintf('%s:%d function %s cognitive %d > %d', $file->getPathname(), $function->getStartLine(), $function->name, $score, $maxCognitive);
+        }
+    }
+
     foreach (new NodeFinder()->findInstanceOf($ast, ClassLike::class) as $type) {
         $name = $type->name?->toString() ?? '(anonymous)';
         $public = 0;
@@ -279,6 +299,10 @@ foreach ($files as $file) {
             ++$methods;
             $where = sprintf('%s::%s', $name, $method->name->toString());
             $public += $method->isPublic() ? 1 : 0;
+            $score = $cognitive->score($method);
+            if ($score > $maxCognitive) {
+                $violations[] = sprintf('%s cognitive %d > %d', $where, $score, $maxCognitive);
+            }
 
             $measured = [
                 'cyclomatic' => cyclomatic($method),
@@ -327,8 +351,8 @@ foreach ($accepted as $metric => $entries) {
     }
 }
 
-if ($methods === 0) {
-    $violations[] = 'No methods were measured; verify the source directory.';
+if ($methods === 0 && $functions === 0) {
+    $violations[] = 'No methods or named functions were measured; verify the source directory.';
 }
 
 foreach ($warnings as $warning) {
@@ -339,6 +363,9 @@ foreach ($violations as $violation) {
     fwrite(STDERR, "violation: {$violation}\n");
 }
 
+if ($functions > 0) {
+    echo sprintf("complexity: %d named functions checked for cognitive complexity\n", $functions);
+}
 $acceptedCount = array_sum(array_map(count(...), $accepted));
 echo $violations === []
     ? sprintf(

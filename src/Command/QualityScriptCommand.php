@@ -93,6 +93,10 @@ final class QualityScriptCommand extends AbstractCommand
             $contents[] = $this->lanes($context);
         }
 
+        if ('complexity' === $this->commandName) {
+            $contents[] = BundledFiles::script('cognitive/CognitiveComplexity.php');
+        }
+
         return new BundledFiles($executor, $context)->with($contents, static fn(array $files): int => $executor->passthru(['php', ...$files, ...$arguments]));
     }
 

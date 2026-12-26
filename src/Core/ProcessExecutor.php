@@ -239,20 +239,29 @@ final readonly class ProcessExecutor
                 break;
             }
 
-            foreach ($open as $name => $pipe) {
-                $chunk = fread($pipe, 8192);
-
-                if (\is_string($chunk) && '' !== $chunk) {
-                    $buffers[$name] .= $chunk;
-                }
-
-                if (feof($pipe)) {
-                    unset($open[$name]);
-                }
-            }
+            $this->readPipes($open, $buffers);
         }
 
         return [$buffers['stdout'], $buffers['stderr'], false];
+    }
+
+    /**
+     * @param array<string, resource> $open
+     * @param array<string, string> $buffers
+     */
+    private function readPipes(array &$open, array &$buffers): void
+    {
+        foreach ($open as $name => $pipe) {
+            $chunk = fread($pipe, 8192);
+
+            if (\is_string($chunk) && '' !== $chunk) {
+                $buffers[$name] .= $chunk;
+            }
+
+            if (feof($pipe)) {
+                unset($open[$name]);
+            }
+        }
     }
 
     /** The stream_select() wait in microseconds: one second, or what is left before the deadline if less. */
