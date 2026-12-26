@@ -31,7 +31,7 @@ use PHPUnit\Framework\Attributes\Test;
 final class SecurityReleaseCommandTest extends KcodeTestCase
 {
     private const string REVISION = 'eb14bc4cb0cf759a6d22870cbfe545a08c69852e';
-    private const string REPOSITORY = 'https://github.com/KaririCode-PHP/devkit';
+    private const string REPOSITORY = 'https://github.com/acme/shop';
     private const string SIGNER = self::REPOSITORY . '/.github/workflows/ci.yml@refs/heads/main';
     private const string RUN = self::REPOSITORY . '/actions/runs/48110666323/attempts/1';
     private const string INVALID = 'Invalid arguments; see kcode security:release --help.';
@@ -135,7 +135,7 @@ final class SecurityReleaseCommandTest extends KcodeTestCase
         $this->assertStringStartsWith(
             "Release admission of kcode.phar\n"
             . \sprintf("Artifact: SHA-256 %s, 27 bytes.\n", $this->digest)
-            . \sprintf("Expected: KaririCode-PHP/devkit at revision %s on refs/heads/main, built by .github/workflows/ci.yml.\n", self::REVISION)
+            . \sprintf("Expected: acme/shop at revision %s on refs/heads/main, built by .github/workflows/ci.yml.\n", self::REVISION)
             . \sprintf("Attested: revision %s on refs/heads/main, signed by %s, run %s.\n", self::REVISION, self::SIGNER, self::RUN)
             . \sprintf("Evidence: SHA-256 %s, 0 finding(s), 0 blocking.\n", $evidence)
             . \sprintf("Inventory: kcode-fixture/clean 1.4.0, 1 package(s), toolchain inventoried; SBOM SHA-256 %s.\n", $sbom)
@@ -149,7 +149,7 @@ final class SecurityReleaseCommandTest extends KcodeTestCase
         $this->assertSame(['schema_version', 'result', 'artifact', 'expected', 'controls', 'provenance', 'evidence', 'inventory'], array_keys($document));
         $this->assertSame(['1.0', 'admitted'], [$document['schema_version'], $document['result']]);
         $this->assertSame(['name' => 'kcode.phar', 'sha256' => $this->digest, 'bytes' => 27], $document['artifact']);
-        $this->assertSame(['repository' => 'KaririCode-PHP/devkit', 'revision' => self::REVISION, 'ref' => 'refs/heads/main', 'workflow' => '.github/workflows/ci.yml'], $document['expected']);
+        $this->assertSame(['repository' => 'acme/shop', 'revision' => self::REVISION, 'ref' => 'refs/heads/main', 'workflow' => '.github/workflows/ci.yml'], $document['expected']);
         $this->assertSame(self::PASSED, $this->controls($document));
         $this->assertSame(
             [
@@ -179,7 +179,7 @@ final class SecurityReleaseCommandTest extends KcodeTestCase
 
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $this->assertMatchesRegularExpression(
-            '~\Aattestation trusted-root\nattestation verify ' . preg_quote($this->candidate, '~') . '/kcode\.phar --repo KaririCode-PHP/devkit'
+            '~\Aattestation trusted-root\nattestation verify ' . preg_quote($this->candidate, '~') . '/kcode\.phar --repo acme/shop'
             . ' --bundle (/[^ ]+/kcode-release-[0-9a-f]{16})/bundle\.json --custom-trusted-root \1/trusted_root\.jsonl --deny-self-hosted-runners --format json\n\z~',
             (string) file_get_contents($this->tool . '/calls'),
         );
@@ -411,7 +411,7 @@ final class SecurityReleaseCommandTest extends KcodeTestCase
         yield 'a relative tool path' => [['--gh=gh'], 'gh'];
         yield 'an uppercase digest' => [['--gh-sha256=' . str_repeat('A', 64)], 'gh-sha256'];
         yield 'a repository without an owner' => [['--repository=devkit'], 'repository'];
-        yield 'a repository URL' => [['--repository=https://github.com/KaririCode-PHP/devkit'], 'repository'];
+        yield 'a repository URL' => [['--repository=https://github.com/acme/shop'], 'repository'];
         yield 'an abbreviated revision' => [['--revision=eb14bc4'], 'revision'];
         yield 'a branch name instead of a ref' => [['--ref=main'], 'ref'];
         yield 'a ref with an option of the tool' => [['--ref=refs/heads/main --owner=x'], 'ref'];
@@ -474,7 +474,7 @@ final class SecurityReleaseCommandTest extends KcodeTestCase
             'provenance' => $this->candidate . '/attestation.json',
             'gh' => $this->tool . '/gh',
             'gh-sha256' => (string) hash_file('sha256', $this->tool . '/gh'),
-            'repository' => 'KaririCode-PHP/devkit',
+            'repository' => 'acme/shop',
             'revision' => self::REVISION,
             'ref' => 'refs/heads/main',
             'workflow' => '.github/workflows/ci.yml',

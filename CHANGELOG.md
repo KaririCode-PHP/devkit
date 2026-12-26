@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+---
+
+## [1.13.0] — 2026-12-26
+
 ### Added
 
 - Explicit opt-in OpenGrep 2.2.0 code and configuration providers for the shipped rules (Specification §24.2, E-098). An ignored finding remains evidence and is evaluated by the owner policy.
@@ -17,6 +21,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Bundle the official Specification 4.9.0 manifest and its exact release pin. Existing
   policy admission, declarations of verified component versions, and quality thresholds
   are unchanged. The bundled manifest update does not certify new normative requirements.
+
+### Fixed
+
+- Release security admission checks the official component security floor under Specification §24.2–§24.3. General-purpose artifact admission for third-party repositories retains its owner-policy semantics.
 
 ---
 

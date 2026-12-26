@@ -153,7 +153,10 @@ The release candidate of every CI run is scanned with `kcode security:scan` thro
 `composer-audit-toolchain`, `gitleaks`, `psalm-taint`, `semgrep`, `semgrep-config`) are required, and a
 finding of severity `low` or higher blocks, stricter than the `medium` of §24.3. CI fails unless the result
 is `passed`. On `main`, the release admission checks that evidence against the attested candidate.
-`kcode spec:check` and the `fail-closed` suite run in the quality job.
+`kcode spec:check` and the `fail-closed` suite run in the quality job. The release security
+control also enforces the official minimum provider and policy requirements (since 1.13.0;
+`ReleaseAdmissionTest::officialReleaseRefusesIncompleteSecurityFloor`,
+`officialReleaseDoesNotSubstituteAnEngineForAnotherRequiredEngine`).
 
 ## Supply chain
 

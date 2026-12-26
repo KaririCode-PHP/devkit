@@ -29,10 +29,10 @@ final class ReleaseAdmissionTest extends TestCase
     private const string DIGEST = '5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef';
     private const string TOOL = 'd7c84653fee9e492ca7da25ba8619635e9d7b6d6d7ce3f1f0e0dea67bb61675c';
     private const string BUNDLE = '1b85551b3538a7e99af1c86785d11c4cad6c55cc5c245578cb9c59403f14593a';
-    private const string SIGNER = 'https://github.com/KaririCode-PHP/devkit/.github/workflows/ci.yml@refs/heads/main';
-    private const string RUN = 'https://github.com/KaririCode-PHP/devkit/actions/runs/48110666323/attempts/1';
+    private const string SIGNER = 'https://github.com/acme/shop/.github/workflows/ci.yml@refs/heads/main';
+    private const string RUN = 'https://github.com/acme/shop/actions/runs/48110666323/attempts/1';
     private const array ARTIFACT = ['name' => 'kcode.phar', 'sha256' => self::DIGEST, 'bytes' => 1_048_576];
-    private const array EXPECTED = ['repository' => 'KaririCode-PHP/devkit', 'revision' => self::REVISION, 'ref' => 'refs/heads/main', 'workflow' => '.github/workflows/ci.yml'];
+    private const array EXPECTED = ['repository' => 'acme/shop', 'revision' => self::REVISION, 'ref' => 'refs/heads/main', 'workflow' => '.github/workflows/ci.yml'];
     private const array ATTESTED = ['revision' => self::REVISION, 'ref' => 'refs/heads/main', 'signer' => self::SIGNER, 'run' => self::RUN];
     private const array VERIFIED = ['status' => 'passed', 'reason' => 'verified', 'attested' => self::ATTESTED];
     private const array AUDITS = ['composer-audit' => [], 'composer-audit-toolchain' => []];
@@ -82,6 +82,93 @@ final class ReleaseAdmissionTest extends TestCase
         );
     }
 
+    /** @param array<string, list<SecurityFinding>> $findings
+     * @param list<string> $required
+     */
+    #[Group('fail-closed')]
+    #[Test]
+    #[DataProvider('incompleteKaririCodeFloor')]
+    public function officialReleaseRefusesIncompleteSecurityFloor(array $findings, array $required, string $severity): void
+    {
+        $admission = $this->officialAdmission(self::evidence($findings, severity: $severity, required: $required));
+
+        $this->assertSame('incomplete', $admission->result);
+        $this->assertSame(2, $admission->exitCode());
+    }
+
+    /** @return iterable<string, array{array<string, list<SecurityFinding>>, list<string>, string}> */
+    public static function incompleteKaririCodeFloor(): iterable
+    {
+        $complete = self::AUDITS + ['psalm-taint' => [], 'gitleaks' => [], 'semgrep' => [], 'semgrep-config' => []];
+        foreach (array_keys($complete) as $id) {
+            $missing = array_diff_key($complete, [$id => true]);
+            yield 'missing ' . $id => [$missing, array_keys($missing), 'medium'];
+            yield 'optional ' . $id => [$complete, array_keys($missing), 'medium'];
+        }
+        yield 'threshold above medium' => [$complete, array_keys($complete), 'high'];
+        yield 'no configuration rule engine' => [
+            self::AUDITS + ['psalm-taint' => [], 'gitleaks' => [], 'opengrep' => []],
+            ['composer-audit', 'composer-audit-toolchain', 'psalm-taint', 'gitleaks', 'opengrep'],
+            'medium',
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('completeKaririCodeFloor')]
+    public function officialReleaseAdmitsCompleteSecurityFloor(string $code, string $config, string $severity): void
+    {
+        $evidence = self::evidence(self::AUDITS + ['psalm-taint' => [], 'gitleaks' => [], $code => [], $config => []], severity: $severity);
+        $admission = $this->officialAdmission($evidence);
+
+        $this->assertSame('admitted', $admission->result);
+        $this->assertSame(0, $admission->exitCode());
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function completeKaririCodeFloor(): iterable
+    {
+        foreach (['semgrep', 'opengrep'] as $code) {
+            foreach (['semgrep-config', 'opengrep-config'] as $config) {
+                foreach (['medium', 'low', 'info'] as $severity) {
+                    yield "$code/$config/$severity" => [$code, $config, $severity];
+                }
+            }
+        }
+    }
+
+    #[Group('fail-closed')]
+    #[Test]
+    public function officialReleaseRefusesAnOmittedToolchainInventory(): void
+    {
+        $evidence = self::evidence(self::AUDITS + ['psalm-taint' => [], 'gitleaks' => [], 'semgrep' => [], 'semgrep-config' => []], severity: 'medium');
+        $admission = $this->officialAdmission($evidence, self::sbom([self::component('vendor/http', '2.1.0', ['runtime'], ['MIT'])], toolchain: 'not-inventoried'));
+
+        $this->assertSame('incomplete', $admission->result);
+        $this->assertSame('incomplete security-floor-incomplete', $this->controls($admission)['security-scan']);
+    }
+
+    #[Group('fail-closed')]
+    #[Test]
+    public function officialReleaseDoesNotSubstituteAnEngineForAnotherRequiredEngine(): void
+    {
+        $providers = self::AUDITS + ['psalm-taint' => [], 'gitleaks' => [], 'semgrep' => [], 'opengrep' => [], 'opengrep-config' => []];
+        $evidence = self::evidence($providers, ['semgrep' => ScanStatus::Error], severity: 'medium');
+        $admission = $this->officialAdmission($evidence);
+
+        $this->assertSame('incomplete', $admission->result);
+        $this->assertSame('incomplete scan-incomplete', $this->controls($admission)['security-scan']);
+    }
+
+    /** @param array{bytes: string|null, sha256: string, configuration: SecurityConfiguration|null, policy: SecurityPolicy|null} $evidence */
+    private function officialAdmission(array $evidence, ?string $sbom = null): ReleaseAdmission
+    {
+        $expected = ['repository' => 'kArIrIcOdE-pHp/devkit'] + self::EXPECTED;
+        $attested = ['signer' => 'https://github.com/KaririCode-PHP/devkit/.github/workflows/ci.yml@refs/heads/main', 'run' => 'https://github.com/KaririCode-PHP/devkit/actions/runs/48110666323/attempts/1'] + self::ATTESTED;
+        $provenance = $this->provenance(['attested' => $attested] + self::VERIFIED);
+
+        return ReleaseAdmission::evaluate(self::ARTIFACT, $expected, new ReleaseRecords(self::DIGEST . "  kcode.phar\n", $provenance, $sbom ?? self::sbom(), $evidence));
+    }
+
     #[Test]
     public function summarizesAnAdmission(): void
     {
@@ -97,7 +184,7 @@ final class ReleaseAdmissionTest extends TestCase
         $this->assertSame(<<<TEXT
             Release admission of kcode.phar
             Artifact: SHA-256 {$artifactDigest}, 1048576 bytes.
-            Expected: KaririCode-PHP/devkit at revision {$revision} on refs/heads/main, built by .github/workflows/ci.yml.
+            Expected: acme/shop at revision {$revision} on refs/heads/main, built by .github/workflows/ci.yml.
             Attested: revision {$revision} on refs/heads/main, signed by {$signer}, run {$run}.
             Evidence: SHA-256 {$evidenceDigest}, 0 finding(s), 0 blocking.
             Inventory: acme/shop 1.0.0, 3 package(s), toolchain inventoried; SBOM SHA-256 {$sbomDigest}.

@@ -47,6 +47,7 @@ final readonly class ReleaseAdmission
         'evidence-revision-mismatch' => 'The evidence was produced for another revision than --revision. Run "kcode security:scan" on the candidate revision.',
         'evidence-uncommitted-changes' => 'The evidence was produced for a checkout with uncommitted changes. Run "kcode security:scan --state=clean" on a clean checkout of the candidate revision.',
         'evidence-not-verified' => 'The evidence does not verify under this configuration and policy: it was produced with other owner documents, or it is not the unmodified output of "kcode security:scan".',
+        'security-floor-incomplete' => 'For an official KaririCode release, require both dependency audits, Psalm taint, Gitleaks, a code rule provider and a configuration rule provider, an inventoried toolchain, and a medium-or-stricter policy.',
         'scan-incomplete' => 'A required provider of the scan is missing or did not complete. Read the summary of that "kcode security:scan" run, fix what it names and scan again.',
         'audit-not-performed' => 'The evidence holds no completed dependency audit for every lock of the inventory. Configure composer-audit, and composer-audit-toolchain when the project has a toolchain lock, and scan again.',
         'blocking-findings' => 'The scan holds findings that block under the policy. "kcode security:scan" lists them and "kcode security:dependencies" names the affected packages; fix them and scan again.',
@@ -90,7 +91,7 @@ final readonly class ReleaseAdmission
         $verification = $records->provenance['result'] ?? [
             'status' => 'incomplete', 'reason' => null === $artifact['sha256'] ? 'artifact-unreadable' : 'bundle-missing', 'attested' => null,
         ];
-        $scan = self::scan($records->evidence, $expected['revision'], $inventory);
+        $scan = self::scan($records->evidence, $expected, $inventory);
         // Only evidence that verified says anything about the packages of the inventory.
         $review = $inventory instanceof DependencyInventory ? DependencyReview::create($inventory, hash('sha256', (string) $records->sbom), null === $scan['evidence'] ? null : $records->evidence['bytes']) : null;
         $controls = [
@@ -267,11 +268,13 @@ final readonly class ReleaseAdmission
      * The scan evidence of the expected revision: verified under the owner documents, decided by the
      * policy, and holding a completed dependency audit for each lock the inventory covers.
      * @param array{bytes: string|null, sha256: string, configuration: SecurityConfiguration|null, policy: SecurityPolicy|null} $evidence
+     * @param Expected $expected
      * @return array{status: string, reason: string, evidence: array{sha256: string, findings: int, blocking: int}|null}
      */
-    private static function scan(array $evidence, string $revision, ?DependencyInventory $inventory): array
+    private static function scan(array $evidence, array $expected, ?DependencyInventory $inventory): array
     {
         $refused = static fn(string $reason): array => ['status' => 'incomplete', 'reason' => $reason, 'evidence' => null];
+        $revision = $expected['revision'];
         $bytes = $evidence['bytes'];
         if (null === $bytes) {
             return $refused('evidence-missing');
@@ -288,12 +291,13 @@ final readonly class ReleaseAdmission
             if ($declared['revision'] !== $revision || $declared['dirty']) {
                 return $refused($declared['revision'] !== $revision ? 'evidence-revision-mismatch' : 'evidence-uncommitted-changes');
             }
-            $decision = SecurityEvidence::verify($bytes, $evidence['sha256'], new EvidenceContext($evidence['configuration'], $evidence['policy'], new ScannedSource($revision, $declared['source_sha256'], false), $declared['run_id']));
+            $context = new EvidenceContext($evidence['configuration'], $evidence['policy'], new ScannedSource($revision, $declared['source_sha256'], false), $declared['run_id']);
+            $decision = SecurityEvidence::verify($bytes, $evidence['sha256'], $context);
             $reports = SecurityEvidence::reports($bytes);
         } catch (InvalidArgumentException) {
             return $refused('evidence-not-verified');
         }
-        [$status, $reason] = self::judged($decision, $reports, $inventory);
+        [$status, $reason] = self::checkedFloor(self::judged($decision, $reports, $inventory), $expected['repository'], $context, $inventory);
 
         return ['status' => $status, 'reason' => $reason, 'evidence' => [
             'sha256' => $evidence['sha256'],
@@ -328,6 +332,36 @@ final readonly class ReleaseAdmission
             'failed' === $outcome => ['failed', 'blocking-findings'],
             default => ['passed', 'no-blocking-findings'],
         };
+    }
+
+    /**
+     * Preserve earlier incomplete reasons; never treat the official component floor as optional.
+     * @param array{string, string} $judgment
+     * @return array{string, string}
+     */
+    private static function checkedFloor(array $judgment, string $repository, EvidenceContext $context, ?DependencyInventory $inventory): array
+    {
+        if ('scan-incomplete' === $judgment[1] || 'audit-not-performed' === $judgment[1]
+            || ! str_starts_with(strtolower($repository), 'kariricode-php/')
+            || self::hasKaririCodeFloor($context->configuration, $context->policy, $inventory)) {
+            return $judgment;
+        }
+
+        return ['incomplete', 'security-floor-incomplete'];
+    }
+
+    /** The official component security floor (Specification section 24.2–24.3). Diagnostic scans remain configurable. */
+    private static function hasKaririCodeFloor(SecurityConfiguration $configuration, SecurityPolicy $policy, ?DependencyInventory $inventory): bool
+    {
+        $required = $configuration->required;
+        $mandatory = [ComposerAuditAdapter::PROJECT, ComposerAuditAdapter::TOOLCHAIN, PsalmTaintAdapter::ID, GitleaksAdapter::ID];
+
+        return $policy->blocks('medium')
+            && $inventory instanceof DependencyInventory
+            && 'inventoried' === $inventory->toolchain
+            && [] === array_diff($mandatory, $required)
+            && [] !== array_intersect(['semgrep', 'opengrep'], $required)
+            && [] !== array_intersect(['semgrep-config', 'opengrep-config'], $required);
     }
 
     /** @return array{string, string} Status and reason of the dependency inventory */
