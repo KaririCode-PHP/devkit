@@ -14,6 +14,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   policy admission, declarations of verified component versions, and quality thresholds
   are unchanged. The bundled manifest update does not certify new normative requirements.
 
+### Fixed
+
+- Reject an explicitly null assurance profile or profile map instead of treating it
+  as absent, including a profile that was not selected (Specification §31.1).
+
 ---
 
 ## [1.12.1] — 2026-12-22

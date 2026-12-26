@@ -177,6 +177,9 @@ final class AssurancePlanTest extends TestCase
         yield 'changes that are not an array' => [['profiles' => ['fast' => 'tests']], null, 'assurance.profiles.fast: expected an array of controls'];
         yield 'a list of controls instead of a map' => [['profiles' => ['fast' => ['tests']]], null, 'assurance.profiles.fast: unknown entry'];
         yield 'control that does not exist' => [['profiles' => ['standard' => ['security:dast' => true]]], null, 'assurance.profiles.standard: unknown entry'];
+        yield 'explicit null profile' => [['profile' => null], null, 'assurance: "profile" is fast or standard'];
+        yield 'explicit null profiles' => [['profiles' => null], null, 'assurance: "profile" is fast or standard'];
+        yield 'explicit null unselected profile' => [['profiles' => ['fast' => null]], 'standard', 'assurance.profiles.fast: expected an array of controls'];
         yield 'control that is neither a switch nor an array' => [['profiles' => ['fast' => ['tests' => 'yes']]], null, 'assurance.profiles.fast.tests: expected true, false or an array'];
         yield 'unknown setting of a control' => [['profiles' => ['fast' => ['tests' => ['requried' => false]]]], null, 'assurance.profiles.fast.tests: unknown entry'];
         yield 'required that is not a boolean' => [['profiles' => ['fast' => ['tests' => ['required' => 0]]]], null, 'assurance.profiles.fast.tests.required: expected true or false'];
