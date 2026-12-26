@@ -37,7 +37,6 @@ final readonly class SecurityEvidence
             || 1 !== preg_match('/\A[0-9a-f]{32}\z/', $context->runId)) {
             throw InvalidEvidenceContextException::malformed();
         }
-        $configuration = $context->configuration;
 
         return [
             'schema_version' => '1.0',
@@ -45,9 +44,20 @@ final readonly class SecurityEvidence
             'source_sha256' => $source->sha256,
             'dirty' => $source->dirty,
             'run_id' => $context->runId,
-            'configuration_sha256' => hash('sha256', self::encode(['schema_version' => '1.0', 'required' => $configuration->required, 'providers' => $configuration->providers])),
+            'configuration_sha256' => self::configurationDigest($context->configuration),
             'policy_sha256' => hash('sha256', self::encode(['schema_version' => '1.0', 'minimum_blocking_severity' => $context->policy->minimumBlockingSeverity])),
         ];
+    }
+
+    private static function configurationDigest(SecurityConfiguration $configuration): string
+    {
+        $transport = $configuration->composerTransport;
+        $record = ['schema_version' => $transport instanceof ComposerTransport ? '1.1' : '1.0', 'required' => $configuration->required, 'providers' => $configuration->providers];
+        if ($transport instanceof ComposerTransport) {
+            $record['composer_transport'] = $transport->canonicalRecord();
+        }
+
+        return hash('sha256', self::encode($record));
     }
 
     /** @param list<ProviderScanReport> $reports */

@@ -17,6 +17,7 @@ use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -50,6 +51,9 @@ final class SecurityScanCommandTest extends KcodeTestCase
 
     /** @var array<string, string> Version by configured provider id */
     private array $configured = self::VERSIONS;
+
+    /** @var array<string, string>|null */
+    private ?array $transport = null;
 
     protected function setUp(): void
     {
@@ -176,6 +180,74 @@ final class SecurityScanCommandTest extends KcodeTestCase
         }
         $this->assertSame([$this->temporary . '/' . basename($workspaces[0])], array_values(array_unique($workspaces)));
         $this->assertSame([], $this->entries($this->temporary));
+    }
+
+    #[Test]
+    public function ownerTransportIsScopedToTheTwoComposerProviders(): void
+    {
+        $endpoint = 'https://proxy.example.invalid:443';
+        $this->transport = ['mode' => 'proxy', 'endpoint' => $endpoint];
+        $result = $this->scan([], [
+            'http_proxy' => 'ambient-canary', 'https_proxy' => 'ambient-canary',
+            'HTTPS_PROXY' => 'ambient-canary', 'NO_PROXY' => 'ambient-canary',
+            'COMPOSER_AUTH' => 'ambient-canary', 'CURL_CA_BUNDLE' => 'ambient-canary',
+        ]);
+        self::assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        foreach (array_keys(self::VERSIONS) as $id) {
+            $expected = str_starts_with($id, 'composer-audit') ? "$endpoint|$endpoint" : 'unset|unset';
+            self::assertSame($expected . "|unset|unset|unset|unset\n", $this->logged($id, 'transport'));
+        }
+        $this->transport = ['mode' => 'direct'];
+        $direct = $this->scan([], ['http_proxy' => 'ambient-canary', 'https_proxy' => 'ambient-canary']);
+        self::assertSame(0, $direct['exitCode']);
+        foreach (array_keys(self::VERSIONS) as $id) {
+            self::assertSame("unset|unset|unset|unset|unset|unset\n", $this->logged($id, 'transport'));
+        }
+    }
+
+    #[Group('fail-closed')]
+    #[Test]
+    public function governedManifestRefusalDoesNotChangeLegacyAuditCoverage(): void
+    {
+        file_put_contents($this->projectRoot . '/composer.json', '{"config":{"secure-http":false}}');
+        $this->tool('composer-audit', self::ADVISORY, 1);
+        $json = $this->directory . '/out/evidence.json';
+
+        $legacy = $this->scan(['json' => $json]);
+        self::assertSame(1, $legacy['exitCode'], $legacy['stdout'] . $legacy['stderr']);
+        $legacyReports = array_column($this->decode((string) file_get_contents($json))['reports'], null, 'provider');
+        self::assertSame('complete', $legacyReports['composer-audit']['status']);
+        self::assertNotEmpty($legacyReports['composer-audit']['findings']);
+
+        $this->transport = ['mode' => 'direct'];
+        $governed = $this->scan(['json' => $json]);
+        self::assertSame(2, $governed['exitCode'], $governed['stdout'] . $governed['stderr']);
+        $reports = array_column($this->decode((string) file_get_contents($json))['reports'], null, 'provider');
+        self::assertSame('error', $reports['composer-audit']['status']);
+        self::assertSame([], $reports['composer-audit']['findings']);
+        self::assertSame('complete', $reports['composer-audit-toolchain']['status']);
+        self::assertStringContainsString('The audited composer.json overrides secure transport or certificate authority settings.', $governed['stdout']);
+    }
+
+    #[Group('fail-closed')]
+    #[Test]
+    public function transportFailureDoesNotReuseEarlierSuccessfulEvidence(): void
+    {
+        $this->transport = ['mode' => 'proxy', 'endpoint' => 'https://proxy.example.invalid:443'];
+        $json = $this->directory . '/out/evidence.json';
+        $clean = $this->scan(['json' => $json]);
+        self::assertSame(0, $clean['exitCode']);
+        $first = (string) file_get_contents($json);
+        $this->tool('composer-audit', '', 100, 'transport-canary');
+        $failed = $this->scan(['json' => $json]);
+        $second = (string) file_get_contents($json);
+        self::assertSame(2, $failed['exitCode']);
+        self::assertNotSame($first, $second);
+        $decision = $this->decode($second)['decision'];
+        self::assertFalse($decision['passed']);
+        self::assertContains('incomplete:composer-audit:error', $decision['reasons']);
+        self::assertStringNotContainsString('transport-canary', $failed['stdout'] . $failed['stderr'] . $second);
+        self::assertStringNotContainsString('proxy.example.invalid', $failed['stdout'] . $failed['stderr'] . $second);
     }
 
     #[Test]
@@ -875,8 +947,12 @@ final class SecurityScanCommandTest extends KcodeTestCase
                 'timeout_ms' => 20_000, 'output_bytes' => 1_048_576,
             ], $this->entries[$id] ?? []);
         }
+        $record = ['schema_version' => null === $this->transport ? '1.0' : '1.1', 'required' => $this->required ?? array_column($providers, 'id'), 'providers' => $providers];
+        if (null !== $this->transport) {
+            $record['composer_transport'] = $this->transport;
+        }
         file_put_contents($this->directory . '/config.json', json_encode(
-            ['schema_version' => '1.0', 'required' => $this->required ?? array_column($providers, 'id'), 'providers' => $providers],
+            $record,
             JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
         ));
     }
@@ -901,6 +977,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
             <<<'SH'
                 #!/bin/sh
                 printf '%%s|%%s|%%s|%%s|%%s|%%s\n' "$PATH" "$HOME" "$COMPOSER_HOME" "$COMPOSER_ROOT_VERSION" "${KCODE_TEST_CANARY-unset}${COMPOSER_AUTH-}" "$PWD" > %1$s.environment
+                printf '%%s|%%s|%%s|%%s|%%s|%%s\n' "${http_proxy-unset}" "${https_proxy-unset}" "${HTTPS_PROXY-unset}" "${NO_PROXY-unset}" "${COMPOSER_AUTH-unset}" "${CURL_CA_BUNDLE-unset}" > %1$s.transport
                 printf '%%s\n' "$@" > %1$s.arguments
                 [ -L "${PATH%%%%:*}/php" ] && [ -d "$HOME" ] && [ -d "$COMPOSER_HOME" ] && echo ready > %1$s.workspace
                 %5$s

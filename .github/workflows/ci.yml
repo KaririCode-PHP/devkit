@@ -105,6 +105,58 @@ jobs:
       - name: Coverage floor
         run: php tests/coverage-floor.php .kcode/build/clover.xml 95
 
+  composer-transport-proof:
+    name: Composer Owner Transport Proof
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins
+
+      - name: Authorized isolated Composer transport proof
+        run: |
+          # Only the ephemeral GitHub-hosted runner is authorized. Prevent its package installation
+          # from starting the distribution's default service; the test starts its own loopback listener.
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          sudo systemctl mask --runtime squid.service
+          sudo apt-get update
+          version="$(apt-cache policy squid | awk '/Candidate:/ {print $2}')"
+          test -n "$version"
+          digest="$(apt-cache show "squid=$version" | awk '/^SHA256:/ && !digest {digest=$2} END {print digest}')"
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          package_dir="$(mktemp -d "$RUNNER_TEMP/kcode-squid-package.XXXXXX")"
+          trap 'rm -rf "$package_dir"' EXIT
+          (cd "$package_dir"; apt-get download "squid=$version")
+          packages=("$package_dir"/squid_*.deb)
+          test "${#packages[@]}" -eq 1
+          test -f "${packages[0]}"
+          printf '%s  %s\n' "$digest" "${packages[0]}" | sha256sum -c -
+          sudo apt-get install --no-install-recommends --yes "squid=$version"
+          test "$(dpkg-query -W -f='${Version}' squid)" = "$version"
+          if systemctl is-active --quiet squid.service; then
+            echo 'Refusing a runner with a default Squid service.'
+            exit 2
+          fi
+          php tests/security-composer-transport-real.php "$(realpath "$(command -v composer)")" "$(realpath "$(command -v squid)")" "$version" "$digest" "$RUNNER_TEMP/composer-transport-proof.json"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: composer-transport-proof
+          path: ${{ runner.temp }}/composer-transport-proof.json
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Each rule of kcode perf:audit holds only while a measurement proves it: Valgrind counts the instructions of
   # the flagged and the recommended form at three sizes, without OPcache, with OPcache and with the tracing JIT,
   # and the flagged form must grow quadratically, the other linearly (ADR-027).
@@ -150,7 +202,7 @@ jobs:
     name: PHAR Build Smoke Test
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    needs: quality
+    needs: [quality, composer-transport-proof]
     outputs:
       phar_sha256: ${{ steps.candidate.outputs.phar_sha256 }}
       evidence_sha256: ${{ steps.candidate.outputs.evidence_sha256 }}

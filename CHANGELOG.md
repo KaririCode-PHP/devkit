@@ -8,7 +8,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Owner-governed direct or explicit Composer transport for the unified security scan
+  (ADR-036, SPEC-008/011/014, [#104](https://github.com/KaririCode-PHP/devkit/issues/104)).
+  Configuration 1.1 binds transport to evidence, protects the provider environment
+  and refuses insecure manifest transport in configuration 1.1. Configuration 1.0 retains its behavior and evidence format.
+
+### Changed
+
 - Distinguish development quality and selected assurance controls from release admission in the Agent Skill.
+
+### Fixed
+
+- Reject an explicitly null assurance profile or profile map instead of treating it
+  as absent, including a profile that was not selected (Specification §31.1).
 
 ---
 

@@ -85,6 +85,36 @@ code and configuration checks (selecting the admitted engine for each), both dep
 taint and Gitleaks, along with the separate fail-closed and secret-scan gates. A diagnostic pass is not
 full admission. A returned finding marked ignored by OpenGrep is still evaluated by the policy.
 
+### Owner-governed Composer transport (unreleased)
+
+[Configuration 1.1](../schema/security-configuration-1.1.schema.json) extends the same
+owner document by the required `composer_transport` field and changes `schema_version` to `1.1`.
+Use `{"mode":"direct"}` for explicit direct transport, or
+`{"mode":"proxy","endpoint":"https://proxy.example.invalid:443"}` for an explicit,
+independently authorized proxy endpoint. The endpoint is illustrative; no network use is authorized by this example.
+Only canonical lowercase DNS names, IPv4 or bracketed IPv6 addresses with explicit port numbers are accepted.
+Credentials, paths, query strings, fragments and ambiguous endpoints are refused. No ambient proxy,
+credential or TLS override is inherited. Only the two official Composer audit adapters receive the
+owner-declared proxy configuration; all other providers remain isolated. Origin TLS verification is required.
+
+The authenticated configuration digest binds transport to evidence. An unsuccessful audit or a
+non-admissible report stays incomplete, and a previous run cannot be treated as evidence for a new candidate.
+The independently approved transport is not itself a network authorization or a guarantee of reachable
+advisories. See [ADR-036](../adr/ADR-036-owner-governed-composer-transport.md).
+
+The CI-only `Composer Owner Transport Proof` job tests both official Composer audit providers
+against the existing public reference locks. It compares actual direct and proxied advisory
+identities, checks a permitted CONNECT tunnel per proxied run, and proves that a stopped proxy
+yields incomplete evidence instead of falling back or reusing a previous clean report. The
+maintainer-authorized GitHub-hosted runner provisions a distro-authenticated Squid package at
+an exact observed version; its private disposable listener accepts CONNECT only to
+`repo.packagist.org:443` and `packagist.org:443`. No default proxy service, credentials, TLS
+interception, arbitrary relay or ambient network route is used. The artifact contains only
+normalized statuses, advisory identities, counts and hashes, not raw tool or proxy logs.
+The proof is not release admission, and connectivity failure remains blocking. No proxy is
+installed or run on a developer machine by this test.
+
+
 Policy ([schema](../schema/security-policy-1.0.schema.json)): the lowest severity that blocks, as these
 exact bytes with no space and no final newline. A finding of unknown severity always blocks.
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
+use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Exception\InvalidProviderSpecificationException;
 use KaririCode\Devkit\Exception\InvalidSecurityConfigurationException;
 use stdClass;
@@ -24,17 +25,18 @@ final readonly class SecurityConfiguration
     private function __construct(
         public array $required,
         public array $providers,
+        public ?ComposerTransport $composerTransport,
     ) {}
 
     public static function fromJson(string $json): self
     {
-        [$ids, $entries] = self::lists(self::decode($json));
+        [$ids, $entries, $transport] = self::lists(self::decode($json));
         $providers = self::providers($entries);
         $required = self::required($ids, $providers);
         sort($required, SORT_STRING);
         ksort($providers, SORT_STRING);
 
-        return new self($required, $providers);
+        return new self($required, $providers, $transport);
     }
 
     /** The decoded document, once its size, its syntax and the uniqueness of its member names are checked. */
@@ -54,19 +56,34 @@ final readonly class SecurityConfiguration
     }
 
     /**
-     * The required ids and the provider entries of a version 1.0 envelope, not checked yet.
-     * @return array{non-empty-array<mixed>, array<mixed>}
+     * The required ids and the provider entries of a supported envelope, not checked yet.
+     * @return array{non-empty-array<mixed>, array<mixed>, ?ComposerTransport}
      */
     private static function lists(mixed $root): array
     {
-        if (! $root instanceof stdClass || ! self::hasKeys($root, ['schema_version', 'required', 'providers']) || '1.0' !== $root->schema_version) {
+        if (! $root instanceof stdClass) {
             throw InvalidSecurityConfigurationException::invalidEnvelope();
         }
+        $transport = self::transport($root);
         if (! \is_array($root->required) || [] === $root->required || ! \is_array($root->providers) || \count($root->providers) > 64) {
             throw InvalidSecurityConfigurationException::invalidRequiredOrProviderList();
         }
 
-        return [$root->required, $root->providers];
+        return [$root->required, $root->providers, $transport];
+    }
+
+    private static function transport(stdClass $root): ?ComposerTransport
+    {
+        $base = ['schema_version', 'required', 'providers'];
+        $version = Decoded::string($root->schema_version ?? null);
+        if ('1.0' === $version && self::hasKeys($root, $base)) {
+            return null;
+        }
+        if ('1.1' === $version && self::hasKeys($root, [...$base, 'composer_transport'])) {
+            return ComposerTransport::fromDecoded($root->composer_transport);
+        }
+
+        throw InvalidSecurityConfigurationException::invalidEnvelope();
     }
 
     /**
