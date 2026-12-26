@@ -45,6 +45,7 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-034](adr/ADR-034-promote-the-admitted-phar.md) | A release publishes the PHAR admitted by main CI | Accepted |
 | [ADR-035](adr/ADR-035-declared-configuration-in-quality.md) | `kcode quality` checks declared configuration | Accepted |
 | [ADR-037](adr/ADR-037-explicit-opengrep-rule-provider.md) | Explicit opt-in OpenGrep report contract | Proposed |
+| [ADR-038](adr/ADR-038-official-release-security-floor.md) | Enforce the official release security floor | Proposed |
 
 ## Specifications
 

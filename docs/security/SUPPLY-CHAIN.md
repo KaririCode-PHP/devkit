@@ -183,9 +183,18 @@ is given once.
 |---|---|---|
 | `artifact-integrity` | The SHA-256 of the artifact is the one the checksum file (`sha256sum` output) records in its only entry for that file name | `failed`: `sha256-mismatch`. `incomplete`: `artifact-unreadable`, `checksum-not-admitted` |
 | `provenance` | The attestation verifies against the Sigstore trust roots for these bytes and this repository, and its signing certificate names the expected revision, ref and workflow, on a GitHub-hosted runner | `failed`: `not-verified`, `revision-mismatch`, `ref-mismatch`, `workflow-mismatch`, `predicate-mismatch`, `subject-mismatch`, `issuer-mismatch`, `repository-mismatch`, `runner-mismatch`. `incomplete`: `bundle-missing`, `trust-roots-unavailable`, `tool-not-admitted`, `tool-timeout`, `tool-error`, `unsupported-output`, `unsupported-platform`, `artifact-unreadable` |
-| `security-scan` | The evidence is the file `--evidence-sha256` names, was produced for `--revision` on a clean checkout, verifies under the owner configuration and policy, holds no finding that blocks, and holds a completed `composer-audit` report, and a completed `composer-audit-toolchain` report unless the SBOM says that no toolchain lock was inventoried | `failed`: `blocking-findings`. `incomplete`: `evidence-missing`, `owner-documents-not-admitted`, `evidence-digest-mismatch`, `evidence-revision-mismatch`, `evidence-uncommitted-changes`, `evidence-not-verified`, `scan-incomplete`, `audit-not-performed` |
+| `security-scan` | The evidence is the file `--evidence-sha256` names, was produced for `--revision` on a clean checkout, verifies under the owner configuration and policy, holds no finding that blocks, and holds a completed `composer-audit` report, and a completed `composer-audit-toolchain` report unless the SBOM says that no toolchain lock was inventoried. Official KaririCode repositories must also meet the security floor below | `failed`: `blocking-findings`. `incomplete`: `evidence-missing`, `owner-documents-not-admitted`, `evidence-digest-mismatch`, `evidence-revision-mismatch`, `evidence-uncommitted-changes`, `evidence-not-verified`, `scan-incomplete`, `audit-not-performed`, `security-floor-incomplete` |
 | `dependency-inventory` | The SBOM is admitted, holds no unresolved requirement, and every finding of the evidence belongs to a package it lists | `incomplete`: `sbom-not-admitted`, `unresolved-requirements`, `evidence-mismatch` |
 | `license-review` | Never judged. It is `reported`, with `all-identified` or `not-all-identified` | `incomplete`: `sbom-not-admitted` |
+
+For an official `KaririCode-PHP/*` repository, whose identity must verify in the artifact attestation
+(case-insensitive GitHub owner name), the configured required providers must cover both dependency
+audits, Psalm taint, Gitleaks, a code rule engine, and a configuration rule engine (Specification
+§24.2–§24.3). The toolchain inventory must include its manifest and lock, and the blocking threshold
+must be medium or stricter. A missing requirement yields `security-floor-incomplete`.
+The general-purpose artifact admission of other repositories remains governed by their owner policy.
+This security-scan control does not replace the separate fail-closed suite, secret-scan self-test,
+threat model, ASVS evidence or the other release gates.
 
 A control is `failed` when what was verified contradicts the release: the bytes differ, the attestation
 does not verify or names another source, or findings block. It is `incomplete` when it could not be

@@ -18,6 +18,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   policy admission, declarations of verified component versions, and quality thresholds
   are unchanged. The bundled manifest update does not certify new normative requirements.
 
+### Fixed
+
+- Release security admission checks the official component security floor under Specification §24.2–§24.3. General-purpose artifact admission for third-party repositories retains its owner-policy semantics.
+
 ---
 
 ## [1.12.1] — 2026-12-22
