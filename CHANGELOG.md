@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- Pin the signed Specification 4.10.1 manifest (E-099), independently verified
+  for the exact source commit and release artifact. `kcode complexity` refuses
+  a missing or incompatible numerical cognitive reference; the ceiling remains
+  15 and the existing PHPStan rules are retained during migration.
+
 ---
 
 ## [1.13.0] — 2026-12-26

@@ -656,6 +656,37 @@ final class QualityScriptCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    #[DataProvider('incompatibleCognitiveReferences')]
+    public function theComplexityScriptRejectsAnIncompatibleCognitiveReference(mixed $reference): void
+    {
+        $this->useTheDevelopmentAutoloader();
+        file_put_contents($this->projectRoot . '/src/Example.php', '<?php final class Example { public function ok(): void {} }');
+        $manifest = $this->manifest();
+        $this->assertIsArray($manifest['rules']);
+        $this->assertIsArray($manifest['rules']['complexity']);
+        if ($reference === null) {
+            unset($manifest['rules']['complexity']['cognitiveReference']);
+        } else {
+            $manifest['rules']['complexity']['cognitiveReference'] = $reference;
+        }
+        file_put_contents($this->projectRoot . '/manifest.json', json_encode($manifest, JSON_THROW_ON_ERROR));
+        file_put_contents($this->projectRoot . '/lanes.json', '{"lanes": [], "problem": null}');
+
+        $result = $this->script([$this->projectRoot . '/manifest.json', $this->projectRoot . '/lanes.json', \dirname(__DIR__, 2) . '/resources/quality/cognitive/CognitiveComplexity.php', 'src']);
+        $this->assertNotSame(0, $result['exitCode']);
+        $this->assertStringContainsString('counts complexity in a way this script does not: cognitiveReference.', $result['stdout'] . $result['stderr']);
+    }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function incompatibleCognitiveReferences(): iterable
+    {
+        yield 'missing' => [null];
+        yield 'previous' => ['1.2.0'];
+        yield 'future' => ['1.4.0'];
+        yield 'wrong type' => [1.3];
+    }
+
+    #[Test]
     #[DataProvider('scripts')]
     public function printsTheUsageAndThePurposeOfAScriptWithoutRunningIt(string $command, string $usage, string $purpose): void
     {

@@ -45,6 +45,8 @@ use PhpParser\Node\Stmt\While_;
  */
 final class CognitiveComplexity
 {
+    public const string REFERENCE_VERSION = '1.3.0';
+
     private const array NESTED_DECISIONS = [
         If_::class, For_::class, Foreach_::class, While_::class, Do_::class,
         Switch_::class, Match_::class, Catch_::class, Ternary::class,

@@ -5,8 +5,9 @@
 
 ## Context
 
-Specification §13.1 names the PHPStan cognitive-complexity rule and sets a
-ceiling of 15. The package `tomasvotruba/cognitive-complexity` is abandoned.
+Specification §13.1 originally named the PHPStan cognitive-complexity rule
+and set a ceiling of 15. Signed Specification 4.10.1 (E-099) clarifies the
+1.3.0 numerical reference. The package `tomasvotruba/cognitive-complexity` is abandoned.
 Its 1.2.0 and 1.3.0 implementations disagree on homogeneous Boolean runs,
 mixed operators, match expressions and nested closures. In particular,
 the suggested successor admitted a fixture scoring 16 in the reference.
@@ -17,7 +18,7 @@ Replacing the package without a differential check could weaken a gate.
 Bundle a first-party scorer using the PHP syntax tree already installed
 for the toolchain. Measure methods and named functions in `kcode complexity`
 using the cognitive ceiling from the verified Specification manifest.
-Missing scorer or budget cannot pass. The existing PHPStan configurations
+Missing scorer, budget or matching numerical reference cannot pass. The existing PHPStan configurations
 and dependency locks are unchanged by this candidate.
 
 The candidate is compared with the actual 1.3.0 scorer, not an assumed
@@ -38,8 +39,8 @@ other hard method budgets still pass. A named function with excessive
 complexity must also fail. The candidate does not accept a cognitive
 baseline as a way to suppress a new finding.
 
-The normative reference and migration require independent Specification
-review. Before removing the abandoned dependency, establish that the
+The normative reference is now clarified by the independently reviewed
+and signed Specification 4.10.1 release. Migration still requires admission. Before removing the abandoned dependency, establish that the
 first-party check is mandatory in the affected quality workflows,
 inventory any separately configured class or dependency-tree controls,
 correct actual breaches, and verify candidate admission. No previous

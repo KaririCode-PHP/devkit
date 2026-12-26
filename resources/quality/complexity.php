@@ -161,7 +161,7 @@ function budgets(string $manifest): array
         $budgets[$metric] = $budget;
     }
 
-    $counting = ['matchCountsOnce' => true, 'promotedReadonlyConstructorExempt' => true, 'publicMethodsBlocking' => false];
+    $counting = ['matchCountsOnce' => true, 'promotedReadonlyConstructorExempt' => true, 'publicMethodsBlocking' => false, 'cognitiveReference' => CognitiveComplexity::REFERENCE_VERSION];
     foreach ($counting as $rule => $expected) {
         if (($rules[$rule] ?? null) !== $expected) {
             throw new RuntimeException('The specification manifest counts complexity in a way this script does not: ' . $rule . '.');
