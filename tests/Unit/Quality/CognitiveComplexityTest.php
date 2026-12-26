@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Quality;
 
 use KaririCode\Devkit\Quality\CognitiveComplexity;
+use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\Function_;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -28,6 +29,17 @@ final class CognitiveComplexityTest extends TestCase
         self::assertSame($expected, $scorer->score($nodes[0]));
     }
 
+    #[Test]
+    public function directMethodRecursionHasNoReferenceIncrement(): void
+    {
+        $parser = new ParserFactory()->createForNewestSupportedVersion();
+        $nodes = $parser->parse('<?php class Fixture { public function visit() { return $this->visit(); } }');
+        self::assertInstanceOf(Class_::class, $nodes[0] ?? null);
+
+        $method = $nodes[0]->getMethods()[0];
+        self::assertSame(0, new CognitiveComplexity()->score($method));
+    }
+
     /** @return iterable<string, array{string, int}> */
     public static function cases(): iterable
     {
@@ -49,6 +61,18 @@ final class CognitiveComplexityTest extends TestCase
         yield 'else-if-else' => ['if ($a) { ++$x; } elseif ($b) { --$x; } else { $x = 0; }', 3];
         yield 'break-and-continue' => ['while ($a) { break; continue; }', 1];
         yield 'labeled-jumps' => ['while ($a) { while ($b) { break 2; continue 2; } }', 5];
+        // These scores were verified against the actual 1.3.0 reference scorer.
+        yield 'nested-elseif' => ['if ($a) {} elseif ($b) { if ($c) {} }', 4];
+        yield 'nested-else' => ['if ($a) {} elseif ($b) {} else { if ($c) {} }', 5];
+        yield 'elseif-condition' => ['if ($a) {} elseif ($b ? $c : $d) {}', 4];
+        yield 'explicit-one-jumps' => ['while ($a) { break 1; continue 1; }', 3];
+        yield 'boolean-condition' => ['if ($a && $b && $c) {}', 2];
+        yield 'grouped-boolean' => ['return ($a && $b) || ($c && $d);', 3];
+        yield 'negated-group' => ['return $a && !($b && $c);', 2];
+        yield 'parentheses-only' => ['return ($a && $b) && ($c && $d);', 1];
+        yield 'anonymous-class' => ['return new class { public function m() { if ($a) {} } };', 1];
+        yield 'anonymous-class-nested' => ['if ($a) { return new class { public function m() { if ($b) {} } }; }', 3];
+        yield 'direct-function-recursion' => ['return fixture();', 0];
         yield 'goto' => ['goto done; done: return 0;', 1];
     }
 }

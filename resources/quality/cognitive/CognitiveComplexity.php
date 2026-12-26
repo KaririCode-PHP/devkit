@@ -31,6 +31,13 @@ use PhpParser\Node\Stmt\While_;
  *
  * The AST is read without mutation. A homogeneous Boolean-operator run
  * contributes once; nesting adds the current depth to a flow decision.
+ * Reference: tomasvotruba/cognitive-complexity 1.3.0. An elseif or else
+ * contributes one point without adding a level of its own; its children
+ * inherit the enclosing If_ level. Explicit break/continue operands,
+ * including 1, contribute one. Anonymous-class method bodies are traversed
+ * in the enclosing function and recursive calls have no special increment.
+ * These are reference-compatibility choices, not claims of equivalence to
+ * every variant of the SonarSource metric or the separate nesting budget.
  * This is a research candidate until the exact differential and gates pass.
  *
  * @internal
