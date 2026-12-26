@@ -64,7 +64,26 @@ measured 964-class corpus (six current AI-related candidates plus DevKit),
 960 scores were identical to the actual 1.2.0 class analyzer and four
 were higher, with no lower scores. The boundary fixtures distribute the
 class score across individually compliant methods, including 999, 1,000
-and 1,001. This is an independently tested candidate, not yet wired into
-PHPStan. Nonempty dependency-tree selectors must retain their existing
-check until an independently verified replacement exists. No consumer
-configuration or dependency is removed by this increment.
+and 1,001. The first-party PHPStan extension now applies both controls throughout
+the configured analysis paths. Nonempty dependency-tree selectors fail
+closed: their existing independent check must be retained until an
+independently verified replacement exists.
+
+### Explicit migration of PHPStan configurations
+
+The extension is distributed in the DevKit PHAR and generated through
+the existing configuration lifecycle under `.kcode/cognitive/`. A
+consumer can replace the abandoned package's extension include with
+`.kcode/cognitive/extension.neon` after adopting the admitted DevKit
+version. Keep the existing analysis paths, exclusions and configured
+class and function budgets unchanged. The independent class guard and
+reference method rule are non-ignorable; a method ceiling above 15
+is rejected. An existing nonempty dependency-tree selector prevents
+migration rather than silently removing that control.
+
+Integration tests execute the real governed PHPStan invocation after
+`kcode init --skip-install`, compare the six generated resource hashes
+with the bundled files, and verify both the method boundary (14/15/16)
+and the independent class boundary (999/1,000/1,001). They reject an
+unsupported selector and an excessive method ceiling. No consumer
+configuration or dependency is removed by this candidate.

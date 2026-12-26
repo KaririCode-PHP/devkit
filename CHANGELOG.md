@@ -8,6 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Opt-in first-party PHPStan cognitive extension with the E-099 method
+  reference and a conservative independent legacy class-budget check.
+  Unsupported dependency-tree selectors fail closed; existing consumer
+  configurations and dependency locks remain unchanged pending admission
+  (ADR-040).
+
 ### Changed
 
 - Pin the signed Specification 4.10.1 manifest (E-099), independently verified

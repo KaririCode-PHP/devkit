@@ -55,6 +55,9 @@ declare(strict_types=1);
     $devkit->addGenerator(new \KaririCode\Devkit\Configuration\KcodeComposerGenerator());
     $devkit->addGenerator(new \KaririCode\Devkit\Configuration\PhpUnitConfigGenerator());
     $devkit->addGenerator(new \KaririCode\Devkit\Configuration\PhpStanConfigGenerator());
+    foreach (\KaririCode\Devkit\Configuration\CognitiveExtensionFileGenerator::FILES as $file) {
+        $devkit->addGenerator(new \KaririCode\Devkit\Configuration\CognitiveExtensionFileGenerator($file));
+    }
     $devkit->addGenerator(new \KaririCode\Devkit\Configuration\CsFixerConfigGenerator());
     $devkit->addGenerator(new \KaririCode\Devkit\Configuration\RectorConfigGenerator());
     $devkit->addGenerator(new \KaririCode\Devkit\Configuration\PsalmConfigGenerator());

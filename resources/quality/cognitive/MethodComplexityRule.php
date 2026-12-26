@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Quality;
+
+use InvalidArgumentException;
+use Override;
+use PhpParser\Node;
+use PhpParser\Node\FunctionLike;
+use PhpParser\Node\Stmt\ClassMethod;
+use PhpParser\Node\Stmt\Function_;
+use PHPStan\Analyser\Scope;
+use PHPStan\Rules\Rule;
+use PHPStan\Rules\RuleErrorBuilder;
+
+/**
+ * Applies the admitted 1.3.0 reference to the actual PHPStan analysis scope.
+ *
+ * @implements Rule<FunctionLike>
+ *
+ * @internal
+ */
+final readonly class MethodComplexityRule implements Rule
+{
+    public function __construct(private int $ceiling)
+    {
+        if ($ceiling < 1 || $ceiling > 15) {
+            throw new InvalidArgumentException('Cognitive complexity ceiling must be between 1 and 15.');
+        }
+    }
+
+    #[Override]
+    public function getNodeType(): string
+    {
+        return FunctionLike::class;
+    }
+
+    #[Override]
+    public function processNode(Node $node, Scope $scope): array
+    {
+        if (! $node instanceof ClassMethod && ! $node instanceof Function_) {
+            return [];
+        }
+
+        $score = new CognitiveComplexity()->score($node);
+        if ($score <= $this->ceiling) {
+            return [];
+        }
+
+        return [RuleErrorBuilder::message(\sprintf('Reference cognitive complexity for %s is %d, limit %d.', $node->name->toString(), $score, $this->ceiling))
+            ->identifier('kariricode.cognitiveComplexity')->nonIgnorable()->build()];
+    }
+}

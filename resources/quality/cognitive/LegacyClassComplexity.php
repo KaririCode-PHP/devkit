@@ -91,13 +91,7 @@ final class LegacyClassComplexity
     /** @param list<class-string<Node>> $types */
     private function matches(Node $node, array $types): bool
     {
-        foreach ($types as $type) {
-            if ($node instanceof $type) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($types, fn(string $type): bool => $node instanceof $type);
     }
 
     private function isJump(Node $node): bool

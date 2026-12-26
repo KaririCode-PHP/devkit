@@ -1,0 +1,27 @@
+includes:
+    - bootstrap.php
+
+parametersSchema:
+    cognitive_complexity: structure([
+        class: int()
+        function: int()
+        dependency_tree: int()
+        dependency_tree_types: listOf(string())
+    ])
+
+parameters:
+    cognitive_complexity:
+        class: 40
+        function: 9
+        dependency_tree: 150
+        dependency_tree_types: []
+
+services:
+    -
+        class: KaririCode\Devkit\Quality\MethodComplexityRule
+        arguments: [%cognitive_complexity.function%]
+        tags: [phpstan.rules.rule]
+    -
+        class: KaririCode\Devkit\Quality\LegacyClassComplexityRule
+        arguments: [%cognitive_complexity.class%, %cognitive_complexity.dependency_tree_types%]
+        tags: [phpstan.rules.rule]
