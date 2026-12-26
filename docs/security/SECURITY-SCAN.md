@@ -20,8 +20,8 @@ the files it names; a passing scan is not proof that the project is secure.
 | `gitleaks` | Gitleaks | Project files outside `vendor/` and `.kcode/` | stable 8.x from 8.25.0 | 8.25.0 and 8.30.1 |
 | `semgrep` | Semgrep with the eight PHP rules shipped with Devkit | PHP files of the source directories | stable 1.x from 1.188.0 | 1.188.0 |
 | `semgrep-config` | Semgrep with the twelve configuration rules shipped with Devkit | `composer.json`, GitHub Actions workflows, Dockerfiles and PHP ini files of the project | stable 1.x from 1.188.0 | 1.188.0 |
-| `opengrep` (unreleased) | OpenGrep with the same eight PHP rules | PHP source files | 2.2.0 only | 2.2.0; differential corpus and known parser controls |
-| `opengrep-config` (unreleased) | OpenGrep with the same twelve configuration rules | same configuration files | 2.2.0 only | 2.2.0; differential corpus and known parser controls |
+| `opengrep` (since 1.13.0) | OpenGrep with the same eight PHP rules | PHP source files | 2.2.0 only | 2.2.0; differential corpus and known parser controls |
+| `opengrep-config` (since 1.13.0) | OpenGrep with the same twelve configuration rules | same configuration files | 2.2.0 only | 2.2.0; differential corpus and known parser controls |
 
 A release in the accepted range that is not listed as validated is accepted but untested: its report
 is still checked strictly, so a changed format ends as an incomplete scan, not as a wrong result.
@@ -38,7 +38,7 @@ Installation is the owner's task:
   page. Semgrep is a Python package; install a pinned release into its own virtual environment. This
   repository's CI installs Semgrep 1.188.0 from `tests/semgrep-pip.lock` with `pip --require-hashes`.
   One installation serves both Semgrep providers: each is configured with the same path and SHA-256.
-- **OpenGrep** (unreleased): the owner verifies the official executable provenance and pins the absolute path,
+- **OpenGrep** (since 1.13.0): the owner verifies the official executable provenance and pins the absolute path,
   release 2.2.0 and SHA-256 explicitly. Both rule providers use the same shipped rules. No implicit fallback occurs.
   The pinned binary is validated by `tests/security-opengrep-real.php`; CI verifies the upstream
   Sigstore signature and runs the differential proof against the hash-locked Semgrep installation.

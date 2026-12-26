@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+---
+
+## [1.13.0] — 2026-12-26
+
 ### Added
 
 - Explicit opt-in OpenGrep 2.2.0 code and configuration providers for the shipped rules (Specification §24.2, E-098). An ignored finding remains evidence and is evaluated by the owner policy.
