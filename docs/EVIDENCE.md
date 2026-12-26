@@ -49,6 +49,20 @@ value given to a name such as `password` or `api_key`. An IP address or
 `http://127.0.0.1:8080@example.com`, are a host and not a credential, and are
 not reported (since 1.5.0). No marker in a file silences a finding.
 
+Unreleased: in a SQL file explicitly beginning with the psql error-stop
+setting, the first simple CREATE ROLE statement may bind its password
+through a single-quoted psql variable. This token represents an external
+value, not the literal password. Only the exact matching token is classified
+this way, and only when the variable name appears once in the file; previous
+SQL, unknown role options, a repeated variable, or ambiguous syntax retain
+the finding. Other credential rules still examine the same token and file.
+Direct nonempty SQL password literals (including escape, Unicode and
+dollar-quoted forms) are also reported. This is a narrow lexical check,
+not a SQL parser, a guarantee that external values are safe, or a substitute
+for the full security scan. See PostgreSQL's
+[psql variable interpolation](https://www.postgresql.org/docs/17/app-psql.html#APP-PSQL-INTERPOLATION)
+and [CREATE ROLE syntax](https://www.postgresql.org/docs/17/sql-createrole.html).
+
 An SBOM does not prove that no vulnerability is present.
 [Supply-chain assurance](security/SUPPLY-CHAIN.md) describes what the SBOM
 states and what it leaves out.

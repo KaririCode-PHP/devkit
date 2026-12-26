@@ -255,6 +255,7 @@
                 "evidence-uncommitted-changes",
                 "evidence-not-verified",
                 "scan-incomplete",
+                "security-floor-incomplete",
                 "audit-not-performed"
               ]
             },

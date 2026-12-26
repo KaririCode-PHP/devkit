@@ -1,6 +1,6 @@
 # SPEC-001: Project Detection and Configuration Merging
 
-**Version:** 1.12.1
+**Version:** 1.13.0
 **Status:** Normative
 **Date:** 2025-02-28 (revised 2026-12-11)
 **Author:** Walmir Silva

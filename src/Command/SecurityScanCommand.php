@@ -10,11 +10,13 @@ use KaririCode\Devkit\Exception\ScanWorkspaceException;
 use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
 use KaririCode\Devkit\Exception\UnsupportedScanProviderException;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
+use KaririCode\Devkit\Security\ComposerTransport;
 use KaririCode\Devkit\Security\ConfigurationScope;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\ExecutionPlan;
 use KaririCode\Devkit\Security\GitleaksAdapter;
 use KaririCode\Devkit\Security\PsalmTaintAdapter;
+use KaririCode\Devkit\Security\RuleEngine;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanProvider;
 use KaririCode\Devkit\Security\ScanResult;
@@ -64,6 +66,8 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
         PsalmTaintAdapter::ID => 'Psalm, a stable 6.x release',
         SemgrepAdapter::ID => 'Semgrep, a stable 1.x release from 1.188.0',
         SemgrepAdapter::CONFIGURATION => 'Semgrep, a stable 1.x release from 1.188.0',
+        'opengrep' => 'OpenGrep 2.2.0',
+        'opengrep-config' => 'OpenGrep 2.2.0',
     ];
 
     private const array INCOMPLETE = [
@@ -174,13 +178,22 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
         foreach ($scan->reports as $report) {
             if (ScanStatus::Complete !== $report->status) {
                 $adapter = $adapters[$report->provider] ?? null;
-                $notes[$report->provider] = $adapter?->refusal() ?? self::INCOMPLETE[$report->status->value] ?? 'the scan did not complete.';
+                $notes[$report->provider] = $this->providerRefusal($configuration, $adapter) ?? self::INCOMPLETE[$report->status->value] ?? 'the scan did not complete.';
             }
         }
         $versions = array_map(static fn(array $pin): string => $pin['version'], $configuration->providers);
         $this->line(rtrim(SecurityReport::summary($scan, $policy, $versions, $notes)));
 
         return $this->record($options, $result['evidence'], $scan, $this->artifacts($adapters));
+    }
+
+    private function providerRefusal(SecurityConfiguration $configuration, ?ScanProvider $adapter): ?string
+    {
+        if ($adapter instanceof ComposerAuditAdapter && $configuration->composerTransport instanceof ComposerTransport) {
+            return $adapter->governedTransportRefusal();
+        }
+
+        return $adapter?->refusal();
     }
 
     /**
@@ -248,6 +261,8 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
             PsalmTaintAdapter::ID => new PsalmTaintAdapter($pin['version'], $pin['sha256'], $scope, $workspace),
             SemgrepAdapter::ID => new SemgrepAdapter($pin['version'], $pin['sha256'], $scope, $workspace),
             SemgrepAdapter::CONFIGURATION => new SemgrepAdapter($pin['version'], $pin['sha256'], new ConfigurationScope($scope->root), $workspace),
+            'opengrep' => new SemgrepAdapter($pin['version'], $pin['sha256'], $scope, $workspace, RuleEngine::OpenGrep),
+            'opengrep-config' => new SemgrepAdapter($pin['version'], $pin['sha256'], new ConfigurationScope($scope->root), $workspace, RuleEngine::OpenGrep),
             default => throw UnsupportedScanProviderException::notSupported(),
         };
     }
@@ -328,7 +343,9 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
             Providers: composer-audit (composer.lock), composer-audit-toolchain (.kcode/composer.lock),
             psalm-taint and semgrep (PHP files of the declared source directories), gitleaks (project files
             outside vendor/ and .kcode/), semgrep-config (composer.json, GitHub Actions workflows, Dockerfiles
-            and PHP ini files of the project). A configured provider that is not required is left out when
+            and PHP ini files of the project). OpenGrep 2.2.0 is an explicit alternative:
+            opengrep (PHP source), opengrep-config (configuration). Nothing is substituted automatically.
+            A configured provider that is not required is left out when
             its executable is not installed; installed, it has to complete like a required one.
 
             Exit codes: 0 every required provider completed and no finding blocks; 1 every selected provider

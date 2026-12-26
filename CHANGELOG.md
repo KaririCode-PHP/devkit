@@ -8,10 +8,41 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Owner-governed direct or explicit Composer transport for the unified security scan
+  (ADR-036, SPEC-008/011/014, [#104](https://github.com/KaririCode-PHP/devkit/issues/104)).
+  Configuration 1.1 binds transport to evidence, protects the provider environment
+  and refuses insecure manifest transport in configuration 1.1. Configuration 1.0 retains its behavior and evidence format.
+
 ### Fixed
 
 - Reject an explicitly null assurance profile or profile map instead of treating it
   as absent, including a profile that was not selected (Specification §31.1).
+
+---
+
+## [1.13.0] — 2026-12-26
+
+### Added
+
+- Explicit opt-in OpenGrep 2.2.0 code and configuration providers for the shipped rules (Specification §24.2, E-098). An ignored finding remains evidence and is evaluated by the owner policy.
+
+### Changed
+
+- Bundle the official Specification 4.9.0 manifest and its exact release pin. Existing
+  policy admission, declarations of verified component versions, and quality thresholds
+  are unchanged. The bundled manifest update does not certify new normative requirements.
+
+### Fixed
+
+- Release security admission checks the official component security floor under Specification §24.2–§24.3. General-purpose artifact admission for third-party repositories retains its owner-policy semantics.
+
+- Distinguish the SQL-literal variable binding in an unambiguous first psql
+  CREATE ROLE statement from a hard-coded password ([#108](https://github.com/KaririCode-PHP/devkit/issues/108)).
+  Preserve findings for all ambiguous contexts, other credential patterns,
+  and directly embedded SQL password literals. No ignore list or threshold
+  changes.
 
 ---
 

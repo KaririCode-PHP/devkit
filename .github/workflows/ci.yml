@@ -105,6 +105,58 @@ jobs:
       - name: Coverage floor
         run: php tests/coverage-floor.php .kcode/build/clover.xml 95
 
+  composer-transport-proof:
+    name: Composer Owner Transport Proof
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins
+
+      - name: Authorized isolated Composer transport proof
+        run: |
+          # Only the ephemeral GitHub-hosted runner is authorized. Prevent its package installation
+          # from starting the distribution's default service; the test starts its own loopback listener.
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          sudo systemctl mask --runtime squid.service
+          sudo apt-get update
+          version="$(apt-cache policy squid | awk '/Candidate:/ {print $2}')"
+          test -n "$version"
+          digest="$(apt-cache show "squid=$version" | awk '/^SHA256:/ && !digest {digest=$2} END {print digest}')"
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          package_dir="$(mktemp -d "$RUNNER_TEMP/kcode-squid-package.XXXXXX")"
+          trap 'rm -rf "$package_dir"' EXIT
+          (cd "$package_dir"; apt-get download "squid=$version")
+          packages=("$package_dir"/squid_*.deb)
+          test "${#packages[@]}" -eq 1
+          test -f "${packages[0]}"
+          printf '%s  %s\n' "$digest" "${packages[0]}" | sha256sum -c -
+          sudo apt-get install --no-install-recommends --yes "squid=$version"
+          test "$(dpkg-query -W -f='${Version}' squid)" = "$version"
+          if systemctl is-active --quiet squid.service; then
+            echo 'Refusing a runner with a default Squid service.'
+            exit 2
+          fi
+          php tests/security-composer-transport-real.php "$(realpath "$(command -v composer)")" "$(realpath "$(command -v squid)")" "$version" "$digest" "$RUNNER_TEMP/composer-transport-proof.json"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: composer-transport-proof
+          path: ${{ runner.temp }}/composer-transport-proof.json
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Each rule of kcode perf:audit holds only while a measurement proves it: Valgrind counts the instructions of
   # the flagged and the recommended form at three sizes, without OPcache, with OPcache and with the tracing JIT,
   # and the flagged form must grow quadratically, the other linearly (ADR-027).
@@ -150,7 +202,7 @@ jobs:
     name: PHAR Build Smoke Test
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    needs: quality
+    needs: [quality, composer-transport-proof]
     outputs:
       phar_sha256: ${{ steps.candidate.outputs.phar_sha256 }}
       evidence_sha256: ${{ steps.candidate.outputs.evidence_sha256 }}
@@ -252,6 +304,32 @@ jobs:
           tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/gitleaks" gitleaks
           python3 -m venv "$RUNNER_TEMP/semgrep"
           "$RUNNER_TEMP/semgrep/bin/pip" install --disable-pip-version-check --quiet --no-deps --require-hashes --requirement tests/semgrep-pip.lock
+
+      - name: Verify pinned OpenGrep release and differential rule corpus
+        env:
+          OPENGREP_SHA256: c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74
+          COSIGN_SHA256: 064954c5d8c7e3b28188eee5b1727b31c411550bc5fefd41aa672d3c761d103a
+        run: |
+          directory="$RUNNER_TEMP/opengrep"
+          mkdir "$directory"
+          for asset in opengrep_linux_x86 opengrep_linux_x86.cert opengrep_linux_x86.sig; do
+            curl --fail --silent --show-error --location --retry 3 --output "$directory/$asset" \
+              "https://github.com/opengrep/opengrep/releases/download/v2.2.0/$asset"
+          done
+          curl --fail --silent --show-error --location --retry 3 --output "$directory/cosign" \
+            "https://github.com/sigstore/cosign/releases/download/v2.6.1/cosign-linux-amd64"
+          echo "$OPENGREP_SHA256  $directory/opengrep_linux_x86" | sha256sum --check --strict
+          echo "04b9c573ec8313da16029345b4e2fc666e29b95e54044a376fb412b97fd84f6e  $directory/opengrep_linux_x86.cert" | sha256sum --check --strict
+          echo "cde66dcf1840eb1718155f726dee61b3d012fedc9aaead74f4c20878807cf6fa  $directory/opengrep_linux_x86.sig" | sha256sum --check --strict
+          echo "$COSIGN_SHA256  $directory/cosign" | sha256sum --check --strict
+          chmod 0700 "$directory/cosign" "$directory/opengrep_linux_x86"
+          "$directory/cosign" verify-blob --cert "$directory/opengrep_linux_x86.cert" \
+            --signature "$directory/opengrep_linux_x86.sig" \
+            --certificate-identity 'https://github.com/opengrep/opengrep/.github/workflows/rolling-release.yml@refs/heads/main' \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$directory/opengrep_linux_x86"
+          semgrep="$RUNNER_TEMP/semgrep/bin/semgrep"
+          php tests/security-opengrep-real.php "$semgrep" "$(sha256sum "$semgrep" | cut -d' ' -f1)" \
+            "$directory/opengrep_linux_x86" "$OPENGREP_SHA256"
 
       - name: Install pinned GitHub CLI
         run: |

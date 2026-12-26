@@ -12,6 +12,7 @@ use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(QualityScriptCommand::class)]
@@ -73,6 +74,68 @@ final class QualityScriptCommandTest extends KcodeTestCase
             "credentials.txt:1: credential in a URL\ncredentials.txt:2: credential in a URL\ncredentials.txt:3: credential in a URL\ncredentials.txt:4: credential in a URL\n",
             $result['stderr'],
         );
+    }
+
+    #[Test]
+    #[DataProvider('psqlPasswordCases')]
+    #[Group('fail-closed')]
+    public function secretScanDistinguishesPsqlBindingsWithoutHidingCredentials(
+        string $extension,
+        string $contents,
+        string $findings,
+    ): void {
+        $filename = 'probe.' . $extension;
+        file_put_contents($this->projectRoot . '/' . $filename, $contents);
+
+        $result = $this->kcode(['secret:scan']);
+
+        $this->assertSame($findings === '' ? 0 : 1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame(str_replace('FILE', $filename, $findings), $result['stderr']);
+        $this->assertStringNotContainsString('synthetic-test-value', $result['stdout'] . $result['stderr']);
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function psqlPasswordCases(): iterable
+    {
+        // Generate all credential-shaped controls at runtime (Spec §23.5).
+        $marker = "\\set ON_ERROR_STOP on\n";
+        $role = 'CREATE ROLE app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS ';
+        $keyword = 'PASSWORD';
+        $variable = 'app_password';
+        $binding = $keyword . " :'{$variable}';\n";
+        $fixture = $marker . "-- application boundary\n" . $role . $binding;
+        $literal = "'synthetic-test-value'";
+        $finding = "FILE:2: hard-coded secret\n";
+
+        yield 'historical psql fixture' => ['sql', $fixture, ''];
+        yield 'CRLF' => ['SQL', str_replace("\n", "\r\n", $fixture), ''];
+        yield 'no final newline' => ['sql', rtrim($fixture), ''];
+        yield 'another language' => ['yaml', $fixture, "FILE:3: hard-coded secret\n"];
+        yield 'no psql marker' => ['sql', $role . $binding, "FILE:1: hard-coded secret\n"];
+        yield 'invalid psql marker' => ['sql', str_replace('ON_ERROR_STOP', 'NOT_A_MARKER', $marker) . $role . $binding, $finding];
+        yield 'SQL before binding' => ['sql', $marker . "SELECT 1;\n" . $role . $binding, "FILE:3: hard-coded secret\n"];
+        yield 'unknown lexical state' => ['sql', $marker . "DO $$\n" . $role . $binding . '$$;', "FILE:3: hard-coded secret\n"];
+        yield 'same-line additional statement' => ['sql', $marker . $role . rtrim($binding) . ' ' . $keyword . ' = ' . $literal, $finding . $finding];
+        yield 'second role binding not classified' => ['sql', $fixture . $role . str_replace($variable, 'other_password', $binding), "FILE:4: hard-coded secret\n"];
+        yield 'unknown option' => ['sql', $marker . $role . 'UNKNOWN ' . $binding, $finding];
+        yield 'whitespace after colon' => ['sql', $marker . $role . str_replace(":'", ": '", $binding), $finding];
+        yield 'identifier not SQL literal' => ['sql', $marker . $role . str_replace("'", '"', $binding), $finding];
+        yield 'invalid variable name' => ['sql', $marker . $role . str_replace('_', '-', $binding), $finding];
+        yield 'local assignment' => ['sql', $marker . "\\set {$variable} {$literal}\n" . $role . $binding, "FILE:3: hard-coded secret\n"];
+        yield 'later reference remains ambiguous' => ['sql', $fixture . "-- {$variable}\n", "FILE:3: hard-coded secret\n"];
+        yield 'generic assignment still detected' => ['sql', $fixture . $keyword . ' = ' . $literal, "FILE:4: hard-coded secret\n"];
+        yield 'SQL literal still detected' => ['sql', $fixture . $role . $keyword . ' ' . $literal, "FILE:4: hard-coded SQL password\n"];
+        yield 'SQL literal alone' => ['sql', $role . $keyword . ' ' . $literal, "FILE:1: hard-coded SQL password\n"];
+        yield 'SQL escape literal' => ['sql', $role . $keyword . ' E' . $literal, "FILE:1: hard-coded SQL password\n"];
+        yield 'SQL Unicode literal' => ['sql', $role . $keyword . ' U&' . $literal, "FILE:1: hard-coded SQL password\n"];
+        yield 'SQL dollar quoted literal' => ['sql', $role . $keyword . ' $tag$' . trim($literal, "'") . '$tag$', "FILE:1: hard-coded SQL password\n"];
+        yield 'SQL short literal' => ['sql', $role . $keyword . " 'x'", "FILE:1: hard-coded SQL password\n"];
+        yield 'SQL password disabled' => ['sql', $role . $keyword . ' NULL;', ''];
+        yield 'SQL empty literal' => ['sql', $role . $keyword . " '';", ''];
+        yield 'SQL empty dollar quoted literal' => ['sql', $role . $keyword . ' $tag$$tag$;', ''];
+        yield 'SQL apostrophe literal' => ['sql', $role . $keyword . " '''';", "FILE:1: hard-coded SQL password\n"];
+        $signature = 'AKIA' . str_repeat('Z', 16);
+        yield 'other rule on interpolation name' => ['sql', str_replace($variable, $signature, $fixture), "FILE:3: AWS access key id\n"];
     }
 
     #[Test]
