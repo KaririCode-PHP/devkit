@@ -19,10 +19,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Distinguish development quality and selected assurance controls from release admission in the Agent Skill.
 
+- Bundle the signed KaririCode Specification 4.10.0 release manifest (commit
+  `2e04f0f`, tag `v4.10.0`) and its exact SHA-256 pin. This changes neither
+  the declared component verification levels nor the admission thresholds.
+
 ### Fixed
 
 - Reject an explicitly null assurance profile or profile map instead of treating it
   as absent, including a profile that was not selected (Specification §31.1).
+
+- Consume generated Specification §22 ASVS minima when present, and optionally
+  bind declaration checks to an independently supplied repository identity.
+  A repository-bound check cannot pass with a historical manifest lacking
+  those minima; this does not certify ASVS controls.
 
 ---
 

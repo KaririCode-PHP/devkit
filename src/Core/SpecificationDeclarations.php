@@ -27,11 +27,20 @@ final readonly class SpecificationDeclarations
      *
      * @return list<Result>
      */
-    public function check(array $composer): array
+    public function check(array $composer, ?string $expectedRepository = null): array
     {
         $key = explode('.', $this->specification->declarationKey);
 
-        return $this->results($this->at($composer, $key), $this->at($composer, \array_slice($key, 0, -1)));
+        $declarations = Decoded::array($this->at($composer, $key));
+        $results = $this->results($declarations, $this->at($composer, \array_slice($key, 0, -1)));
+        $check = $this->checkName('asvs.level');
+        foreach ($results as $index => $result) {
+            if ($check === $result['check'] && 'passed' === $result['status']) {
+                $results[$index] = $this->enforceAsvsMinimum($result, $composer['name'] ?? null, $this->at($declarations, ['asvs', 'level']), $expectedRepository);
+            }
+        }
+
+        return $results;
     }
 
     /**
@@ -114,6 +123,36 @@ final readonly class SpecificationDeclarations
         return \in_array($level, $levels, true)
             ? $this->result($check, 'passed', 'ASVS level ' . $this->show($level))
             : $this->result($check, 'failed', \sprintf('%s is not an ASVS level: %s', $this->show($level), implode(', ', $levels)));
+    }
+
+    /** @param Result $result
+     * @return Result
+     */
+    private function enforceAsvsMinimum(array $result, mixed $package, mixed $level, ?string $expectedRepository): array
+    {
+        $check = $result['check'];
+        if (null !== $expectedRepository && (! \is_string($package) || ! SpecificationAsvsMinimums::matchesRepository($package, $expectedRepository))) {
+            return $this->result($check, 'failed', 'Composer package does not match the independently supplied repository');
+        }
+
+        $policy = $this->specification->asvsMinimums;
+        if (! $policy instanceof SpecificationAsvsMinimums) {
+            return null === $expectedRepository
+                ? $result
+                : $this->result($check, 'incomplete', 'The bundled specification does not express ASVS component minima');
+        }
+
+        if (! \is_string($package) || ! \is_int($level)) {
+            return $this->result($check, 'incomplete', 'A valid canonical Composer package and declared ASVS level are required');
+        }
+        $minimum = $policy->minimumFor($package);
+        if (null === $minimum) {
+            return $this->result($check, 'incomplete', 'A valid canonical Composer package and declared ASVS level are required');
+        }
+
+        return $level < $minimum
+            ? $this->result($check, 'failed', \sprintf('ASVS level %d is below the §22 minimum %d for %s', $level, $minimum, $package))
+            : $this->result($check, 'passed', \sprintf('ASVS level %d meets the §22 minimum %d for %s', $level, $minimum, $package));
     }
 
     /** @return Result */

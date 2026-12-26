@@ -54,47 +54,47 @@
     },
     "kariricode": {
       "title": "KaririCode Specification",
-      "version": "4.9.0",
+      "version": "4.10.0",
       "status": "release-candidate",
-      "date": "2026-12-21",
+      "date": "2026-12-25",
       "arfa": "1.3",
       "license": "MIT",
       "documents": [
         {
           "path": "spec/00-README.md",
-          "sha256": "2b608a4ef20d435d3c829f576f9c850431b7f21359ca9a2b76d39dec94f58527"
+          "sha256": "b9261ae5cdf2670cd31e7c4d4f6253fa1fd8555a4fbbbd6314dc6a5f08ad9b37"
         },
         {
           "path": "spec/01-Foundations.md",
-          "sha256": "1f617eb05512da685bced83b41dfd1b699f9614302a1d5db3849c5da9ff837a6"
+          "sha256": "333519cad0a69a77c2f13f3ae9e54f1c08af661fa1c770c02c136174f19a9acd"
         },
         {
           "path": "spec/02-Type-System-and-Domain-Modeling.md",
-          "sha256": "784ea17557140e36e8238ec271b3f419a059b69de35f39bf3fa408df5c8c461a"
+          "sha256": "d3207e73ef9fdafbf5be68dc018c9076320e0e5a1fbb260b94ee3ff4af48de33"
         },
         {
           "path": "spec/03-Code-Standardization.md",
-          "sha256": "9b37f51e713c4cee362132131312a0bb76d1cdf8239831e477b3ccb545f54558"
+          "sha256": "b7df4ecbdb3d3fd0fb36f1a3c1cd5b7d42838f6b82419a6f30ff302ad7ad6492"
         },
         {
           "path": "spec/04-Security.md",
-          "sha256": "fbdc90995b4cd19f41ff9544ce799505a651a58f8516c08cf6e6c4d1e3efe58d"
+          "sha256": "d52fdbeac66581ab916d2e8e865369380db123835c71e6e5fb78a1f4edbddc65"
         },
         {
           "path": "spec/05-Aesthetics.md",
-          "sha256": "ca66e2327c8a0159dee781a7b90bf397aa705d5c829de27e4d36e187883ad1ea"
+          "sha256": "d058dd319daa76c044f19262cee34f2a250be0715aff6c493c5513b1a7dfd6cb"
         },
         {
           "path": "spec/06-Process-and-Governance.md",
-          "sha256": "52443755663621f3e3be79e2c5e7519577c2264ea71567b1c8771aa037d590a1"
+          "sha256": "f82a124546bfb50b882846daa517d900cb0d0a463ccb9f79fc455cb103764b31"
         },
         {
           "path": "spec/07-Changelog-and-Errata.md",
-          "sha256": "99aedd3804e0b7047c25d1e76de4d0a29a2eb2644514bd0e36d5ad8517de1b22"
+          "sha256": "74e83ffc222b4a4761ebf30f70a32b367eaeeaadd859b174ae0167f3c688734e"
         },
         {
           "path": "spec/08-Proof-Checklist.md",
-          "sha256": "3a997b456b981c26311c10682861a071a0253ae8947a762746ec7cdea59f9edd"
+          "sha256": "05d1844bb6fa55843c40ac8a4323fe3d6236cca81ea53d8e5a97d05aedaae3fc"
         }
       ]
     }
@@ -285,7 +285,19 @@
         1,
         2,
         3
-      ]
+      ],
+      "asvsMinimums": {
+        "default": 1,
+        "components": {
+          "authenticator": 2,
+          "authorization": 2,
+          "database": 2,
+          "http": 2,
+          "nosql": 2,
+          "orm": 2,
+          "tenancy": 2
+        }
+      }
     },
     "documentation": {
       "docblockLabels": [
@@ -357,6 +369,21 @@
         "Compatibility",
         "Security"
       ],
+      "portalProfile": {
+        "id": "documentation-portal",
+        "requiredControls": [
+          "scope",
+          "content",
+          "examples",
+          "dependencies",
+          "security",
+          "build",
+          "browser",
+          "publication"
+        ],
+        "nonApplicableVerdict": "not-applicable",
+        "ownerPolicyRequired": true
+      },
       "examples": {
         "sources": [
           "README.md",

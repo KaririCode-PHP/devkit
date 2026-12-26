@@ -13,6 +13,7 @@ use const JSON_UNESCAPED_UNICODE;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\Specification;
+use KaririCode\Devkit\Core\SpecificationAsvsMinimums;
 use KaririCode\Devkit\Core\SpecificationDeclarations;
 use KaririCode\Devkit\Core\SpecificationQualityGate;
 use KaririCode\Devkit\Exception\DevkitException;
@@ -55,7 +56,7 @@ final class SpecificationCheckCommand extends AbstractCommand
     #[Override]
     protected function usage(): string
     {
-        return 'kcode spec:check [--json]';
+        return 'kcode spec:check [--json] [--repository=<owner>/<name>]';
     }
 
     #[Override]
@@ -67,8 +68,8 @@ final class SpecificationCheckCommand extends AbstractCommand
     #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        $json = ['--json'] === $arguments;
-        if (! $json && [] !== $arguments) {
+        $options = $this->options($arguments);
+        if (null === $options) {
             $this->error('Usage: ' . $this->usage());
 
             return 2;
@@ -82,15 +83,38 @@ final class SpecificationCheckCommand extends AbstractCommand
             return self::UNREADABLE;
         }
 
-        $results = $this->results($devkit, $specification);
+        $results = $this->results($devkit, $specification, $options['repository']);
         $verdict = $this->verdict($results);
-        $json ? $this->document($specification, $verdict, $results) : $this->report($specification, $verdict, $results);
+        $options['json'] ? $this->document($specification, $verdict, $results, $options['repository']) : $this->report($specification, $verdict, $results, $options['repository']);
 
         return $specification->exitStatus[$verdict];
     }
 
+    /** @param list<string> $arguments
+     * @return array{json: bool, repository: ?string}|null
+     */
+    private function options(array $arguments): ?array
+    {
+        $json = false;
+        $repository = null;
+        foreach ($arguments as $argument) {
+            if ('--json' === $argument && ! $json) {
+                $json = true;
+            } elseif (str_starts_with($argument, '--repository=') && null === $repository) {
+                $repository = substr($argument, 13);
+                if (null === SpecificationAsvsMinimums::repositoryComponent($repository)) {
+                    return null;
+                }
+            } else {
+                return null;
+            }
+        }
+
+        return ['json' => $json, 'repository' => $repository];
+    }
+
     /** @return list<Result> */
-    private function results(Devkit $devkit, Specification $specification): array
+    private function results(Devkit $devkit, Specification $specification, ?string $repository): array
     {
         try {
             $context = $devkit->context();
@@ -100,7 +124,7 @@ final class SpecificationCheckCommand extends AbstractCommand
         }
 
         return [
-            ...new SpecificationDeclarations($specification)->check($composer),
+            ...new SpecificationDeclarations($specification)->check($composer, $repository),
             ...new SpecificationQualityGate($specification)->check($context),
         ];
     }
@@ -137,7 +161,7 @@ final class SpecificationCheckCommand extends AbstractCommand
      * @param 'passed'|'failed'|'incomplete' $verdict
      * @param list<Result>                   $results
      */
-    private function report(Specification $specification, string $verdict, array $results): void
+    private function report(Specification $specification, string $verdict, array $results, ?string $repository): void
     {
         $this->line(\sprintf(
             'KaririCode Specification %s (%s), ARFA %s, from %s',
@@ -147,6 +171,9 @@ final class SpecificationCheckCommand extends AbstractCommand
             $specification->source(),
         ));
         $this->line();
+        if (null !== $repository) {
+            $this->line('Expected repository: ' . $repository);
+        }
         foreach ($results as $result) {
             $this->line(\sprintf('%s %s: %s', self::MARKS[$result['status']], $result['check'], $result['message']));
         }
@@ -166,7 +193,7 @@ final class SpecificationCheckCommand extends AbstractCommand
      * @param 'passed'|'failed'|'incomplete' $verdict
      * @param list<Result>                   $results
      */
-    private function document(Specification $specification, string $verdict, array $results): void
+    private function document(Specification $specification, string $verdict, array $results, ?string $repository): void
     {
         $this->line(json_encode([
             'schema_version' => '1.0',
@@ -178,6 +205,7 @@ final class SpecificationCheckCommand extends AbstractCommand
                 'status' => $specification->status,
                 'arfa' => $specification->arfaVersion,
             ],
+            ...(null === $repository ? [] : ['expected_repository' => $repository]),
             'status' => $verdict,
             'exit_code' => $specification->exitStatus[$verdict],
             'checks' => $results,
