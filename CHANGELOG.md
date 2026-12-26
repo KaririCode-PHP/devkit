@@ -8,14 +8,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-### Fixed
-
-- Distinguish the SQL-literal variable binding in an unambiguous first psql
-  CREATE ROLE statement from a hard-coded password ([#108](https://github.com/KaririCode-PHP/devkit/issues/108)).
-  Preserve findings for all ambiguous contexts, other credential patterns,
-  and directly embedded SQL password literals. No ignore list or threshold
-  changes.
-
 ---
 
 ## [1.13.0] — 2026-12-26
@@ -33,6 +25,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Fixed
 
 - Release security admission checks the official component security floor under Specification §24.2–§24.3. General-purpose artifact admission for third-party repositories retains its owner-policy semantics.
+
+- Distinguish the SQL-literal variable binding in an unambiguous first psql
+  CREATE ROLE statement from a hard-coded password ([#108](https://github.com/KaririCode-PHP/devkit/issues/108)).
+  Preserve findings for all ambiguous contexts, other credential patterns,
+  and directly embedded SQL password literals. No ignore list or threshold
+  changes.
 
 ---
 
