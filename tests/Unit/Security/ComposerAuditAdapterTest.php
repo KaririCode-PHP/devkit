@@ -87,6 +87,47 @@ final class ComposerAuditAdapterTest extends TestCase
     }
 
     #[Test]
+    public function acceptsRetainedSecureTransportDefaults(): void
+    {
+        $manifest = '{"config":{"secure-http":true,"disable-tls":false},"repositories":[{"type":"composer","url":"https://example.invalid","options":{"ssl":{"verify_peer":true,"verify_peer_name":true,"allow_self_signed":false}}}]}';
+        file_put_contents($this->root . '/composer.json', $manifest);
+        self::assertNull(new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root)->governedTransportRefusal());
+    }
+
+    #[Test]
+    #[DataProvider('unsafeTransportManifests')]
+    public function refusesUnsafeTransportConfiguration(string $manifest): void
+    {
+        file_put_contents($this->root . '/composer.json', $manifest);
+        file_put_contents($this->root . '/.kcode/composer.json', $manifest);
+        foreach ([false, true] as $toolchain) {
+            $adapter = new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root, $toolchain);
+            self::assertSame('The audited composer.json overrides secure transport or certificate authority settings.', $adapter->governedTransportRefusal());
+            self::assertNull($adapter->refusal(), 'The legacy direct-only adapter retains its original refusal contract.');
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function unsafeTransportManifests(): iterable
+    {
+        yield 'insecure HTTP' => ['{"config":{"secure-http":false}}'];
+        yield 'disabled TLS' => ['{"config":{"disable-tls":true}}'];
+        yield 'CA file' => ['{"config":{"cafile":"/untrusted/ca.pem"}}'];
+        yield 'CA path' => ['{"config":{"capath":"/untrusted/certs"}}'];
+        yield 'ambiguous boolean' => ['{"config":{"secure-http":"true"}}'];
+        yield 'repository peer verification' => ['{"repositories":[{"type":"composer","url":"https://example.invalid","options":{"ssl":{"verify_peer":false}}}]}'];
+        yield 'repository peer name verification' => ['{"repositories":{"mirror":{"type":"composer","url":"https://example.invalid","options":{"ssl":{"verify_peer_name":false}}}}}'];
+        yield 'repository allows self signed' => ['{"repositories":[{"options":{"ssl":{"allow_self_signed":true}}}]}'];
+        yield 'repository CA path' => ['{"repositories":[{"options":{"ssl":{"capath":"/untrusted/certs"}}}]}'];
+        yield 'repository CA file' => ['{"repositories":[{"options":{"ssl":{"cafile":"/untrusted/ca.pem"}}}]}'];
+        yield 'repository peer identity' => ['{"repositories":[{"options":{"ssl":{"peer_name":"example.invalid"}}}]}'];
+        yield 'repository proxy' => ['{"repositories":[{"options":{"http":{"proxy":"tcp://other.example.invalid:80"}}}]}'];
+        yield 'repository malformed SSL' => ['{"repositories":[{"options":{"ssl":true}}]}'];
+        yield 'repository malformed options' => ['{"repositories":[{"options":true}]}'];
+
+    }
+
+    #[Test]
     #[DataProvider('unreliableTargets')]
     public function refusesATargetItCannotAuditReliably(bool $toolchain, ?string $manifest, bool $lock, string $reason): void
     {

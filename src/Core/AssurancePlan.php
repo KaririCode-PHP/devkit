@@ -85,15 +85,17 @@ final readonly class AssurancePlan
     private static function configuration(array $settings): array
     {
         self::known($settings, ['profile', 'profiles'], 'assurance');
-        $default = $settings['profile'] ?? self::DEFAULT_PROFILE;
-        $profiles = $settings['profiles'] ?? [];
+        $settings += ['profile' => self::DEFAULT_PROFILE, 'profiles' => []];
+        $default = $settings['profile'];
+        $profiles = $settings['profiles'];
         if (! \is_string($default) || ! isset(self::PROFILES[$default]) || ! \is_array($profiles)) {
             throw InvalidAssurancePlanException::invalidProfileSettings();
         }
         self::known($profiles, array_keys(self::PROFILES), 'assurance.profiles');
+        $profiles += array_fill_keys(array_keys(self::PROFILES), []);
         $changes = [];
         foreach (array_keys(self::PROFILES) as $name) {
-            $changes[$name] = self::changes($profiles[$name] ?? [], 'assurance.profiles.' . $name);
+            $changes[$name] = self::changes($profiles[$name], 'assurance.profiles.' . $name);
         }
 
         return [$default, $changes];

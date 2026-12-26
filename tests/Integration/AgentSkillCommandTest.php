@@ -57,6 +57,18 @@ final class AgentSkillCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function distinguishesQualityAndSelectedAssuranceFromReleaseAdmission(): void
+    {
+        $result = $this->kcode(['agent:skill'], \dirname($this->projectRoot));
+
+        $this->assertSame(0, $result['exitCode'], $result['stderr']);
+        $this->assertStringContainsString('quality pipeline, not release admission', $result['stdout']);
+        $this->assertStringContainsString('A skipped control is not a passed control.', $result['stdout']);
+        $this->assertStringContainsString('only the selected profile controls', $result['stdout']);
+        $this->assertStringNotContainsString('Does everything pass?', $result['stdout']);
+    }
+
+    #[Test]
     public function refusesArgumentsAndExplainsItsUse(): void
     {
         $refused = $this->kcode(['agent:skill', '--write=.claude'], \dirname($this->projectRoot));
