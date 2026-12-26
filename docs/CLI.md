@@ -154,7 +154,20 @@ current one. A check is incomplete when a file cannot be read, or when only a
 file it includes could set the value. The result is `passed` (exit 0),
 `failed` (exit 1) or `incomplete` (exit 2, also for an unreadable
 `composer.json`), the exit statuses the specification gives its security gate;
-incomplete wins over failed. An argument other than `--json` exits 2.
+incomplete wins over failed.
+
+The ASVS component minimum check (unreleased) consumes the generated §22
+minimums, when available in the bundled manifest. Local feedback reads the
+canonical package name from `composer.json`; this alone is not an identity
+proof. An independent owner-controlled caller can use
+`--repository=KaririCode-PHP/<name>` to bind that declaration to the expected
+repository and reject a renamed package. The caller must obtain that identity
+outside the candidate and validate it independently; the option does not
+authenticate the caller or establish an admission verdict. Historical manifests
+without component minima retain their declaration-only check in local mode, but
+return an incomplete result when an expected repository is supplied. The
+owner-bound JSON report includes `expected_repository`.
+Unknown or repeated arguments exit 2.
 
 ```bash
 kcode spec:check

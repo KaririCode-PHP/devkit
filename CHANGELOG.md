@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- Consume the machine-readable §22 ASVS minima when present and support an
+  independently supplied `--repository` for package-identity comparison
+  in `spec:check`. Bound verification is incomplete on older manifests without
+  the minima; meeting a declared floor is not ASVS certification.
+
 ### Changed
 
 - Bundle the official Specification 4.9.0 manifest and its exact release pin. Existing

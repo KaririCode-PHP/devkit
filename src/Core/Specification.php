@@ -42,6 +42,7 @@ final readonly class Specification
         public string $arfaVersion,
         public array $arfaLevels,
         public array $asvsLevels,
+        public ?SpecificationAsvsMinimums $asvsMinimums,
         public string $declarationKey,
         public array $requiredDeclarations,
         public array $recommendedDeclarations,
@@ -76,7 +77,9 @@ final readonly class Specification
         $rules = self::node($document, 'rules');
         $declarations = self::node($rules, 'declarations', 'rules.declarations');
         $gate = self::node($rules, 'qualityGate', 'rules.qualityGate');
+        $securityData = self::need($rules->array('security'), 'rules.security');
         $security = self::node($rules, 'security', 'rules.security');
+        $asvsLevels = self::integers($security->list('asvsLevels'), 'rules.security.asvsLevels');
         $phpstan = self::node($gate, 'phpstan', 'rules.qualityGate.phpstan');
         $psalm = self::node($gate, 'psalm', 'rules.qualityGate.psalm');
         $codeStyle = self::node($gate, 'phpCsFixer', 'rules.qualityGate.phpCsFixer');
@@ -88,7 +91,8 @@ final readonly class Specification
             status: self::need($kariricode->string('status'), 'specifications.kariricode.status'),
             arfaVersion: self::need($kariricode->string('arfa'), 'specifications.kariricode.arfa'),
             arfaLevels: self::levels($rules->list('arfaLevels')),
-            asvsLevels: self::integers($security->list('asvsLevels'), 'rules.security.asvsLevels'),
+            asvsLevels: $asvsLevels,
+            asvsMinimums: SpecificationAsvsMinimums::read($securityData, $asvsLevels),
             declarationKey: self::need($declarations->string('composerKey'), 'rules.declarations.composerKey'),
             requiredDeclarations: self::strings($declarations->list('required'), 'rules.declarations.required'),
             recommendedDeclarations: self::strings($declarations->list('recommended'), 'rules.declarations.recommended'),
