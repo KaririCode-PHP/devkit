@@ -23,7 +23,36 @@ $patterns = [
     'hard-coded secret' => '/\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)\b\s*(?:=>|[:=])\s*[\'"][^\'"\s]{12,}[\'"]/i',
 ];
 
-$scan = static function (string $root) use ($patterns): array {
+// psql's colon followed immediately by a single-quoted name denotes an
+// externally supplied value, not the password itself. Recognize only the
+// unambiguous first CREATE ROLE statement of an explicit psql script. Do not
+// ignore a whole line/file or attempt to infer SQL lexical state after code.
+//
+// https://www.postgresql.org/docs/17/app-psql.html#APP-PSQL-INTERPOLATION
+// https://www.postgresql.org/docs/17/sql-createrole.html
+$psqlPasswordBinding = static function (string $text): ?int {
+    $pattern = <<<'REGEX'
+        ~\A[ \t]*\\set[ \t]+ON_ERROR_STOP[ \t]+on[ \t]*\r?\n
+        (?:[ \t]*+(?:--[^\r\n]*+)?\r?\n)*+
+        [ \t]*(?i:CREATE[ \t]+ROLE[ \t]+[A-Z_][A-Z0-9_]*[ \t]+
+        (?:WITH[ \t]+)?
+        (?:(?:LOGIN|NOLOGIN|SUPERUSER|NOSUPERUSER|CREATEDB|NOCREATEDB|CREATEROLE|NOCREATEROLE|INHERIT|NOINHERIT|REPLICATION|NOREPLICATION|BYPASSRLS|NOBYPASSRLS)[ \t]+)*
+        (?<binding>PASSWORD[ \t]+:'(?<name>[A-Z_][A-Z0-9_]*)'))[ \t]*;[ \t]*(?:\r?\n|\z)~x
+        REGEX;
+    $matched = preg_match($pattern, $text, $matches, PREG_OFFSET_CAPTURE);
+    if ($matched === false) {
+        throw new RuntimeException('Secret pattern evaluation failed: psql password binding');
+    }
+    if ($matched === 0) {
+        return null;
+    }
+
+    // A second occurrence could be a local assignment rather than an
+    // externally supplied variable. Leave this ambiguity as a finding.
+    return substr_count($text, $matches['name'][0]) === 1 ? $matches['binding'][1] : null;
+};
+
+$scan = static function (string $root) use ($patterns, $psqlPasswordBinding): array {
     $findings = [];
     $files = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
         new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
@@ -44,13 +73,25 @@ $scan = static function (string $root) use ($patterns): array {
             continue;
         }
 
-        foreach ($patterns as $label => $pattern) {
+        $filePatterns = $patterns;
+        $psqlOffset = null;
+        if (strtolower($file->getExtension()) === 'sql') {
+            $psqlOffset = $psqlPasswordBinding($text);
+            // A direct SQL password literal is not a variable binding, and
+            // must be reported even without an assignment separator.
+            $filePatterns['hard-coded SQL password'] = '/\bPASSWORD\s+(?:(?:E|U&)?[\'](?:[^\']|[\'][\'])|(?<delimiter>\$(?:[A-Z_][A-Z0-9_]*)?\$)(?!\k<delimiter>))/i';
+        }
+
+        foreach ($filePatterns as $label => $pattern) {
             $count = preg_match_all($pattern, $text, $matches, PREG_OFFSET_CAPTURE);
             if ($count === false) {
                 throw new RuntimeException('Secret pattern evaluation failed: ' . $label);
             }
             if ($count > 0) {
                 foreach ($matches[0] as [, $offset]) {
+                    if ($label === 'hard-coded secret' && $offset === $psqlOffset) {
+                        continue;
+                    }
                     $line = substr_count($text, "\n", 0, $offset) + 1;
                     $relative = substr($file->getPathname(), strlen($root) + 1);
                     // Never allow terminal escape sequences or forged lines in diagnostics.
