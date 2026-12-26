@@ -52,8 +52,8 @@ final readonly class SecurityEvidence
     private static function configurationDigest(SecurityConfiguration $configuration): string
     {
         $transport = $configuration->composerTransport;
-        $record = ['schema_version' => null === $transport ? '1.0' : '1.1', 'required' => $configuration->required, 'providers' => $configuration->providers];
-        if (null !== $transport) {
+        $record = ['schema_version' => $transport instanceof ComposerTransport ? '1.1' : '1.0', 'required' => $configuration->required, 'providers' => $configuration->providers];
+        if ($transport instanceof ComposerTransport) {
             $record['composer_transport'] = $transport->canonicalRecord();
         }
 

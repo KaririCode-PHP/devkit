@@ -68,7 +68,7 @@ final readonly class SecurityOrchestrator
 
     private function validateEnvironment(SecurityConfiguration $configuration, ExecutionPlan $plan): void
     {
-        if (null === $configuration->composerTransport) {
+        if (! $configuration->composerTransport instanceof ComposerTransport) {
             return;
         }
         foreach ($plan->environment as $name => $value) {
@@ -81,7 +81,7 @@ final readonly class SecurityOrchestrator
     /** Scope the execution plan to the official Composer adapter and the owner-declared transport. */
     private function providerPlan(SecurityConfiguration $configuration, SecurityProviderAdapter $adapter, ExecutionPlan $plan): ExecutionPlan
     {
-        if (! $adapter instanceof ComposerAuditAdapter || null === $configuration->composerTransport) {
+        if (! $adapter instanceof ComposerAuditAdapter || ! $configuration->composerTransport instanceof ComposerTransport) {
             return $plan;
         }
 

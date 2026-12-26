@@ -121,14 +121,14 @@ final readonly class ComposerAuditAdapter implements ScanProvider
             return false;
         }
         $options = Decoded::object($repository->options);
-        if (null === $options) {
+        if (! $options instanceof stdClass) {
             return true;
         }
         // Repository stream options are another source of transport settings.
         $ssl = Decoded::object($options->ssl ?? new stdClass());
         $http = Decoded::object($options->http ?? new stdClass());
 
-        return null === $ssl || null === $http || $this->unsafeSsl($ssl) || property_exists($http, 'proxy');
+        return ! $ssl instanceof stdClass || ! $http instanceof stdClass || $this->unsafeSsl($ssl) || property_exists($http, 'proxy');
     }
 
     private function unsafeSsl(stdClass $ssl): bool
