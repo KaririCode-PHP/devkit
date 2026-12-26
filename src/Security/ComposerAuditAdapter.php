@@ -58,6 +58,17 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     #[\Override]
     public function refusal(): ?string
     {
+        return $this->targetRefusal(false);
+    }
+
+    /** Configuration 1.1 additionally refuses a manifest that would override the owner-declared transport. */
+    public function governedTransportRefusal(): ?string
+    {
+        return $this->targetRefusal(true);
+    }
+
+    private function targetRefusal(bool $governedTransport): ?string
+    {
         $directory = $this->toolchain ? $this->root . '/.kcode' : $this->root;
         $manifest = @file_get_contents($directory . '/composer.json', false, null, 0, 1_048_577);
         if (false === $manifest || \strlen($manifest) > 1_048_576 || ! is_file($directory . '/composer.lock')) {
@@ -66,11 +77,11 @@ final readonly class ComposerAuditAdapter implements ScanProvider
                 : 'A composer.json of at most 1 MiB and a composer.lock are required in the project root.';
         }
 
-        return $this->manifestRefusal($manifest);
+        return $this->manifestRefusal($manifest, $governedTransport);
     }
 
     /** Why the manifest could change what the audit reports, or null when it cannot. */
-    private function manifestRefusal(string $manifest): ?string
+    private function manifestRefusal(string $manifest, bool $governedTransport): ?string
     {
         try {
             $project = json_decode($manifest, false, 64, JSON_THROW_ON_ERROR);
@@ -84,11 +95,65 @@ final readonly class ComposerAuditAdapter implements ScanProvider
         if (! $config instanceof stdClass || property_exists($config, 'audit') || property_exists($config, 'policy')) {
             return 'The audited composer.json sets config.audit or config.policy; custom audit policies are not supported.';
         }
+
+        return $this->additionalManifestRefusal($project, $config, $governedTransport);
+    }
+
+    private function additionalManifestRefusal(stdClass $project, stdClass $config, bool $governedTransport): ?string
+    {
+        if ($governedTransport && $this->unsafeManifestTransport($project, $config)) {
+            return 'The audited composer.json overrides secure transport or certificate authority settings.';
+        }
         if ($this->disablesPackagist($project->repositories ?? null)) {
             return 'The audited composer.json disables packagist.org; advisory coverage cannot be established.';
         }
 
         return null;
+    }
+
+    private function unsafeManifestTransport(stdClass $project, stdClass $config): bool
+    {
+        return $this->unsafeTransport($config) || $this->unsafeRepositoryTransport($project->repositories ?? null);
+    }
+
+    private function unsafeTransport(stdClass $config): bool
+    {
+        return (property_exists($config, 'secure-http') && true !== $config->{'secure-http'})
+            || (property_exists($config, 'disable-tls') && false !== $config->{'disable-tls'})
+            || property_exists($config, 'cafile') || property_exists($config, 'capath');
+    }
+
+    private function unsafeRepositoryTransport(mixed $repositories): bool
+    {
+        if (! $repositories instanceof stdClass && ! \is_array($repositories)) {
+            return false;
+        }
+
+        return array_any((array) $repositories, $this->unsafeRepository(...));
+    }
+
+    private function unsafeRepository(mixed $repository): bool
+    {
+        if (! $repository instanceof stdClass || ! property_exists($repository, 'options')) {
+            return false;
+        }
+        $options = Decoded::object($repository->options);
+        if (! $options instanceof stdClass) {
+            return true;
+        }
+        // Repository stream options are another source of transport settings.
+        $ssl = Decoded::object($options->ssl ?? new stdClass());
+        $http = Decoded::object($options->http ?? new stdClass());
+
+        return ! $ssl instanceof stdClass || ! $http instanceof stdClass || $this->unsafeSsl($ssl) || property_exists($http, 'proxy');
+    }
+
+    private function unsafeSsl(stdClass $ssl): bool
+    {
+        return (property_exists($ssl, 'verify_peer') && true !== $ssl->verify_peer)
+            || (property_exists($ssl, 'verify_peer_name') && true !== $ssl->verify_peer_name)
+            || (property_exists($ssl, 'allow_self_signed') && false !== $ssl->allow_self_signed)
+            || array_any(['cafile', 'capath', 'peer_name', 'peer_fingerprint'], static fn(string $key): bool => property_exists($ssl, $key));
     }
 
     #[\Override]
