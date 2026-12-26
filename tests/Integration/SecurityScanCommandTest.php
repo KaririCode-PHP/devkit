@@ -490,6 +490,41 @@ final class SecurityScanCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function openGrepIsExplicitAndAnIgnoredFindingStillBlocks(): void
+    {
+        $this->configured = ['opengrep' => '2.2.0', 'opengrep-config' => '2.2.0'];
+        $this->required = array_keys($this->configured);
+        $match = $this->match('HIGH');
+        $match['extra']['is_ignored'] = true;
+        $this->tool('opengrep', str_replace('1.188.0', '2.2.0', self::semgrep([$match])));
+        $this->tool('opengrep-config', str_replace('1.188.0', '2.2.0', self::semgrep([], ['composer.json'])));
+        $json = $this->directory . '/out/evidence.json';
+        $result = $this->scan(['json' => $json]);
+
+        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame(['opengrep', 'opengrep-config'], $this->started());
+        $this->assertStringNotContainsString('--metrics=off', $this->logged('opengrep', 'arguments'));
+        $this->assertStringContainsString('--scan-unknown-extensions', $this->logged('opengrep-config', 'arguments'));
+        $this->assertStringContainsString('BLOCK  opengrep:', $result['stdout']);
+        $evidence = $this->decode((string) file_get_contents($json));
+        $this->assertSame(['opengrep', 'opengrep-config'], array_column($evidence['reports'], 'provider'));
+        $this->assertSame('opengrep', $evidence['reports'][0]['findings'][0]['provider']);
+    }
+
+    #[Test]
+    public function openGrepDoesNotSubstituteForAnUnavailableRequiredSemgrep(): void
+    {
+        $this->configured = ['opengrep' => '2.2.0', 'semgrep' => '1.188.0'];
+        $this->required = array_keys($this->configured);
+        $this->tool('opengrep', str_replace('1.188.0', '2.2.0', self::semgrep([])));
+        unlink($this->directory . '/semgrep');
+        $result = $this->scan();
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame(['opengrep'], $this->started());
+        $this->assertStringContainsString('semgrep: the executable was not admitted', $result['stdout']);
+    }
+
+    #[Test]
     public function leavesOutAnOptionalProviderThatIsNotInstalled(): void
     {
         $this->required = ['composer-audit', 'composer-audit-toolchain', 'gitleaks', 'psalm-taint'];
@@ -576,7 +611,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
 
         $this->assertSame(2, $result['exitCode']);
         $this->assertSame('', $result['stdout']);
-        $this->assertStringContainsString('The configuration names a provider this command does not run. Supported: composer-audit, composer-audit-toolchain, gitleaks, psalm-taint, semgrep, semgrep-config.', $result['stderr']);
+        $this->assertStringContainsString('The configuration names a provider this command does not run. Supported: composer-audit, composer-audit-toolchain, gitleaks, psalm-taint, semgrep, semgrep-config, opengrep, opengrep-config.', $result['stderr']);
 
         $this->entries = [];
         $unknown = $this->scan(['only' => 'gitleaks,sonar']);
