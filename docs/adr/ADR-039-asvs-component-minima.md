@@ -1,6 +1,6 @@
 # ADR-039: ASVS component minima and expected repository
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-26
 
 ## Context
