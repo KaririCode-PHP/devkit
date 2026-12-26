@@ -37,9 +37,9 @@ final readonly class SemgrepAdapter implements ScanProvider
     ];
 
     /** @param string $workspace Private directory of this run; the rules are copied there for Semgrep to read */
-    public function __construct(private string $version, private string $sha256, private SourceScope|ConfigurationScope $scope, private string $workspace)
+    public function __construct(private string $version, private string $sha256, private SourceScope|ConfigurationScope $scope, private string $workspace, private RuleEngine $engine = RuleEngine::Semgrep)
     {
-        if (! self::supports($version)) {
+        if (! $engine->supports($version)) {
             throw SemgrepUnsupportedVersionException::unsupported();
         }
     }
@@ -50,13 +50,13 @@ final readonly class SemgrepAdapter implements ScanProvider
      */
     public static function supports(string $version): bool
     {
-        return 1 === preg_match('/\A1\.[0-9]{1,4}\.[0-9]{1,4}\z/', $version) && version_compare($version, '1.188.0', '>=');
+        return RuleEngine::Semgrep->supports($version);
     }
 
     #[\Override]
     public function id(): string
     {
-        return $this->scope instanceof ConfigurationScope ? self::CONFIGURATION : self::ID;
+        return $this->engine->value . ($this->scope instanceof ConfigurationScope ? '-config' : '');
     }
 
     #[\Override]
@@ -83,7 +83,7 @@ final readonly class SemgrepAdapter implements ScanProvider
         }
 
         return [
-            'scan', '--json', '--quiet', '--error', '--metrics=off', '--disable-version-check', '--no-rewrite-rule-ids',
+            'scan', '--json', '--quiet', '--error', ...$this->engine->extraArguments(), '--no-rewrite-rule-ids',
             // No `nosemgrep` comment, ignore file or size limit may take a file or a finding out of the result.
             '--disable-nosem', '--no-git-ignore', '--max-target-bytes=0',
             // A configuration file is known by its name, not by an extension: each rule states the names it reads.
@@ -102,11 +102,41 @@ final readonly class SemgrepAdapter implements ScanProvider
         [$results, $scanned] = $this->report($result->stdout);
         $scope = array_flip($this->scope->files());
         // Semgrep can drop a file without an error: every file in scope must be listed as scanned.
-        if ([] === $scope || [] !== array_diff_key($scope, $scanned) || (0 === $result->exitCode) !== ([] === $results)) {
+        if ([] === $scope || [] !== array_diff_key($scope, $scanned) || ! $this->consistent($results, $scope, $scanned, $result->exitCode)) {
             throw SemgrepInvalidReportException::invalidScopeOrExitCode();
         }
 
         return FindingSet::normalize(array_map(fn(mixed $match): SecurityFinding => $this->finding($match, $scope), $results));
+    }
+
+    /**
+     * @param list<mixed> $results
+     * @param array<string, int> $scope
+     * @param array<string, true> $scanned
+     */
+    private function consistent(array $results, array $scope, array $scanned, int $exit): bool
+    {
+        if (RuleEngine::Semgrep === $this->engine) {
+            return (0 === $exit) === ([] === $results);
+        }
+
+        return [] === array_diff_key($scanned, $scope) && (0 === $exit) === ! $this->hasUnignoredFinding($results);
+    }
+
+    /** @param list<mixed> $results */
+    private function hasUnignoredFinding(array $results): bool
+    {
+        $found = false;
+        foreach ($results as $match) {
+            $extra = Decoded::object(Decoded::object($match)->extra ?? null);
+            $ignored = Decoded::bool($extra->is_ignored ?? null);
+            if (null === $ignored) {
+                throw SemgrepInvalidReportException::unsupportedFinding();
+            }
+            $found = $found || ! $ignored;
+        }
+
+        return $found;
     }
 
     /**
@@ -143,7 +173,7 @@ final readonly class SemgrepAdapter implements ScanProvider
     private function scanned(array $paths): array
     {
         $scanned = Decoded::strings($paths);
-        if (\count($scanned) !== \count($paths)) {
+        if (\count($scanned) !== \count($paths) || (RuleEngine::OpenGrep === $this->engine && \count(array_unique($scanned)) !== \count($scanned))) {
             throw SemgrepInvalidReportException::invalidScannedPath();
         }
 

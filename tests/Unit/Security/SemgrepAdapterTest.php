@@ -16,6 +16,7 @@ use KaririCode\Devkit\Exception\SemgrepUnsupportedVersionException;
 use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ConfigurationScope;
 use KaririCode\Devkit\Security\ExecutionOutcome;
+use KaririCode\Devkit\Security\RuleEngine;
 use KaririCode\Devkit\Security\SemgrepAdapter;
 use KaririCode\Devkit\Security\SourceScope;
 use Override;
@@ -31,6 +32,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(SemgrepUnauditableScopeException::class)]
 #[CoversClass(SemgrepUnsupportedVersionException::class)]
 #[CoversClass(SemgrepAdapter::class)]
+#[CoversClass(RuleEngine::class)]
 final class SemgrepAdapterTest extends TestCase
 {
     private string $root = '';
@@ -392,6 +394,74 @@ final class SemgrepAdapterTest extends TestCase
         yield 'finding at line zero with an unsupported rule name' => [ExecutionOutcome::Completed, 1, self::report([['check_id' => 'rule with spaces'] + $lineZero]), '', $location];
         yield 'finding at line zero before one outside the scope' => [ExecutionOutcome::Completed, 1, self::report([$lineZero, ['path' => 'vendor/a.php'] + $match]), '', $location];
         yield 'finding outside the scope before one at line zero' => [ExecutionOutcome::Completed, 1, self::report([['path' => 'vendor/a.php'] + $match, $lineZero]), '', $unsupported];
+    }
+
+    #[Test]
+    public function openGrepIsExplicitlySelectedAndPinned(): void
+    {
+        $adapter = $this->openGrep();
+        $this->assertSame('opengrep', $adapter->id());
+        $this->assertSame([
+            'scan', '--json', '--quiet', '--error', '--no-rewrite-rule-ids',
+            '--disable-nosem', '--no-git-ignore', '--max-target-bytes=0',
+            '--config=' . $this->workspace . '/semgrep-php.yaml', 'src/Http/Client.php', 'src/Page.php',
+        ], $adapter->arguments());
+        $this->assertFileEquals(SemgrepAdapter::RULES, $this->workspace . '/semgrep-php.yaml');
+        $this->assertFalse(RuleEngine::OpenGrep->supports('2.2.1'));
+        $this->assertFalse(RuleEngine::OpenGrep->supports('1.188.0'));
+        $this->expectException(SemgrepUnsupportedVersionException::class);
+        new SemgrepAdapter('2.2.1', str_repeat('a', 64), new SourceScope($this->root, ['src']), $this->workspace, RuleEngine::OpenGrep);
+    }
+
+    #[Test]
+    public function openGrepKeepsSuppressedFindingsEvenWhenItExitsZero(): void
+    {
+        $match = self::match('kcode.php.eval-of-dynamic-code', 'src/Page.php', 5, 'HIGH', ['confidence' => 'HIGH']);
+        $match['extra']['is_ignored'] = true;
+        $report = ['version' => '2.2.0'] + self::report([$match]);
+        $findings = $this->openGrep()->normalize(new BoundedResult(ExecutionOutcome::Completed, 0, json_encode($report, JSON_THROW_ON_ERROR), ''));
+        $this->assertCount(1, $findings);
+        $this->assertSame('opengrep', $findings[0]->toArray()['provider']);
+        $this->assertSame('high', $findings[0]->toArray()['severity']);
+        $match['extra']['is_ignored'] = false;
+        $findings = $this->openGrep()->normalize(new BoundedResult(ExecutionOutcome::Completed, 1, json_encode(['version' => '2.2.0'] + self::report([$match]), JSON_THROW_ON_ERROR), ''));
+        $this->assertCount(1, $findings);
+        $this->assertSame([], $this->openGrep()->normalize(new BoundedResult(ExecutionOutcome::Completed, 0, json_encode(['version' => '2.2.0'] + self::report([]), JSON_THROW_ON_ERROR), '')));
+    }
+
+    /** @param array<string, mixed> $changes */
+    #[Test]
+    #[Group('fail-closed')]
+    #[DataProvider('invalidOpenGrepReports')]
+    public function rejectsIncompleteOpenGrepReports(array $changes, int $exit): void
+    {
+        $report = $changes + ['version' => '2.2.0'] + self::report([]);
+        $this->expectException(SemgrepInvalidReportException::class);
+        $this->openGrep()->normalize(new BoundedResult(ExecutionOutcome::Completed, $exit, json_encode($report, JSON_THROW_ON_ERROR), ''));
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, int}> */
+    public static function invalidOpenGrepReports(): iterable
+    {
+        $match = self::match('kcode.php.eval-of-dynamic-code', 'src/Page.php', 5, 'HIGH', ['confidence' => 'HIGH']);
+        yield 'missing ignored indicator' => [['results' => [$match]], 1];
+        $match['extra']['is_ignored'] = 'false';
+        yield 'invalid ignored indicator' => [['results' => [$match]], 1];
+        $match['extra']['is_ignored'] = false;
+        yield 'zero exit hides unignored finding' => [['results' => [$match]], 0];
+        $match['extra']['is_ignored'] = true;
+        yield 'one exit with only ignored finding' => [['results' => [$match]], 1];
+        yield 'missing file' => [['paths' => ['scanned' => ['src/Page.php']]], 0];
+        yield 'extra file' => [['paths' => ['scanned' => ['src/Page.php', 'src/Http/Client.php', 'other.php']]], 0];
+        yield 'duplicate file' => [['paths' => ['scanned' => ['src/Page.php', 'src/Http/Client.php', 'src/Page.php']]], 0];
+        yield 'reported parser error' => [['errors' => [['type' => 'Partial parsing']]], 0];
+        yield 'skipped rule' => [['skipped_rules' => [['rule_id' => 'rule']]], 0];
+        yield 'wrong report version' => [['version' => '2.2.1'], 0];
+    }
+
+    private function openGrep(): SemgrepAdapter
+    {
+        return new SemgrepAdapter('2.2.0', str_repeat('a', 64), new SourceScope($this->root, ['src']), $this->workspace, RuleEngine::OpenGrep);
     }
 
     private function adapter(): SemgrepAdapter

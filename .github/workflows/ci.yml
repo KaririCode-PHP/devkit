@@ -253,6 +253,32 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/semgrep"
           "$RUNNER_TEMP/semgrep/bin/pip" install --disable-pip-version-check --quiet --no-deps --require-hashes --requirement tests/semgrep-pip.lock
 
+      - name: Verify pinned OpenGrep release and differential rule corpus
+        env:
+          OPENGREP_SHA256: c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74
+          COSIGN_SHA256: 064954c5d8c7e3b28188eee5b1727b31c411550bc5fefd41aa672d3c761d103a
+        run: |
+          directory="$RUNNER_TEMP/opengrep"
+          mkdir "$directory"
+          for asset in opengrep_linux_x86 opengrep_linux_x86.cert opengrep_linux_x86.sig; do
+            curl --fail --silent --show-error --location --retry 3 --output "$directory/$asset" \
+              "https://github.com/opengrep/opengrep/releases/download/v2.2.0/$asset"
+          done
+          curl --fail --silent --show-error --location --retry 3 --output "$directory/cosign" \
+            "https://github.com/sigstore/cosign/releases/download/v2.6.1/cosign-linux-amd64"
+          echo "$OPENGREP_SHA256  $directory/opengrep_linux_x86" | sha256sum --check --strict
+          echo "04b9c573ec8313da16029345b4e2fc666e29b95e54044a376fb412b97fd84f6e  $directory/opengrep_linux_x86.cert" | sha256sum --check --strict
+          echo "cde66dcf1840eb1718155f726dee61b3d012fedc9aaead74f4c20878807cf6fa  $directory/opengrep_linux_x86.sig" | sha256sum --check --strict
+          echo "$COSIGN_SHA256  $directory/cosign" | sha256sum --check --strict
+          chmod 0700 "$directory/cosign" "$directory/opengrep_linux_x86"
+          "$directory/cosign" verify-blob --cert "$directory/opengrep_linux_x86.cert" \
+            --signature "$directory/opengrep_linux_x86.sig" \
+            --certificate-identity 'https://github.com/opengrep/opengrep/.github/workflows/rolling-release.yml@refs/heads/main' \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$directory/opengrep_linux_x86"
+          semgrep="$RUNNER_TEMP/semgrep/bin/semgrep"
+          php tests/security-opengrep-real.php "$semgrep" "$(sha256sum "$semgrep" | cut -d' ' -f1)" \
+            "$directory/opengrep_linux_x86" "$OPENGREP_SHA256"
+
       - name: Install pinned GitHub CLI
         run: |
           archive="gh_${PINNED_GH_VERSION}_linux_amd64"

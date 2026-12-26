@@ -20,6 +20,8 @@ the files it names; a passing scan is not proof that the project is secure.
 | `gitleaks` | Gitleaks | Project files outside `vendor/` and `.kcode/` | stable 8.x from 8.25.0 | 8.25.0 and 8.30.1 |
 | `semgrep` | Semgrep with the eight PHP rules shipped with Devkit | PHP files of the source directories | stable 1.x from 1.188.0 | 1.188.0 |
 | `semgrep-config` | Semgrep with the twelve configuration rules shipped with Devkit | `composer.json`, GitHub Actions workflows, Dockerfiles and PHP ini files of the project | stable 1.x from 1.188.0 | 1.188.0 |
+| `opengrep` (unreleased) | OpenGrep with the same eight PHP rules | PHP source files | 2.2.0 only | 2.2.0; differential corpus and known parser controls |
+| `opengrep-config` (unreleased) | OpenGrep with the same twelve configuration rules | same configuration files | 2.2.0 only | 2.2.0; differential corpus and known parser controls |
 
 A release in the accepted range that is not listed as validated is accepted but untested: its report
 is still checked strictly, so a changed format ends as an incomplete scan, not as a wrong result.
@@ -36,6 +38,10 @@ Installation is the owner's task:
   page. Semgrep is a Python package; install a pinned release into its own virtual environment. This
   repository's CI installs Semgrep 1.188.0 from `tests/semgrep-pip.lock` with `pip --require-hashes`.
   One installation serves both Semgrep providers: each is configured with the same path and SHA-256.
+- **OpenGrep** (unreleased): the owner verifies the official executable provenance and pins the absolute path,
+  release 2.2.0 and SHA-256 explicitly. Both rule providers use the same shipped rules. No implicit fallback occurs.
+  The pinned binary is validated by `tests/security-opengrep-real.php`; CI verifies the upstream
+  Sigstore signature and runs the differential proof against the hash-locked Semgrep installation.
 
 ## Requirements
 
@@ -60,7 +66,7 @@ Configuration ([schema](../schema/security-configuration-1.0.schema.json)):
 ```json
 {
   "schema_version": "1.0",
-  "required": ["composer-audit", "composer-audit-toolchain", "gitleaks", "psalm-taint", "semgrep"],
+  "required": ["composer-audit", "composer-audit-toolchain", "gitleaks", "psalm-taint", "semgrep", "semgrep-config"],
   "providers": [
     {"id": "composer-audit", "version": "2.11.3", "path": "/usr/local/bin/composer", "sha256": "<sha256>", "timeout_ms": 120000, "output_bytes": 4194304},
     {"id": "composer-audit-toolchain", "version": "2.11.3", "path": "/usr/local/bin/composer", "sha256": "<sha256>", "timeout_ms": 120000, "output_bytes": 4194304},
@@ -74,8 +80,10 @@ Configuration ([schema](../schema/security-configuration-1.0.schema.json)):
 
 `required` lists the providers that must complete. A provider that is configured but not required is
 optional. `timeout_ms` is at most 300000 and `output_bytes` at most 16777216. The configuration may
-hold a subset of the six providers; any other provider id is refused. The example requires the five
-detection providers and leaves the configuration rules optional.
+hold a subset of supported providers for diagnostics. For a full §24.2 admission, the owner requires both
+code and configuration checks (selecting the admitted engine for each), both dependency audits, Psalm
+taint and Gitleaks, along with the separate fail-closed and secret-scan gates. A diagnostic pass is not
+full admission. A returned finding marked ignored by OpenGrep is still evaluated by the policy.
 
 Policy ([schema](../schema/security-policy-1.0.schema.json)): the lowest severity that blocks, as these
 exact bytes with no space and no final newline. A finding of unknown severity always blocks.
