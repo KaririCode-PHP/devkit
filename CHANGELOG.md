@@ -15,6 +15,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   Configuration 1.1 binds transport to evidence, protects the provider environment
   and refuses insecure manifest transport in configuration 1.1. Configuration 1.0 retains its behavior and evidence format.
 
+### Fixed
+
+- Reject an explicitly null assurance profile or profile map instead of treating it
+  as absent, including a profile that was not selected (Specification §31.1).
+
 ---
 
 ## [1.13.0] — 2026-12-26
