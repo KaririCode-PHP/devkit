@@ -9,6 +9,7 @@ use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Exception\NoConfiguredBenchmarkException;
+use KaririCode\Devkit\Exception\PerformanceRunFailureException;
 use KaririCode\Devkit\Exception\ValgrindUnavailableException;
 use KaririCode\Devkit\Performance\BenchmarkPlan;
 use KaririCode\Devkit\Performance\InstructionBaseline;
@@ -76,13 +77,13 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
             $plan = BenchmarkPlan::fromArray($context->performance, $context->projectRoot, Specification::bundled()->performance);
             $plan = null === $mode ? $plan : $plan->withModes($mode);
             $measured = $this->measure($devkit, $plan);
+
+            return $update ? $this->record($plan, $measured, $this->baselineFile($devkit, $plan)) : $this->check($devkit, $plan, $measured, $json);
         } catch (DevkitException|InvalidArgumentException|RuntimeException $exception) {
             $this->error($exception->getMessage());
 
             return 2;
         }
-
-        return $update ? $this->record($plan, $measured, $this->baselineFile($devkit, $plan)) : $this->check($devkit, $plan, $measured, $json);
     }
 
     /** @return array<string, SteadyPass> By lane */
@@ -191,8 +192,14 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
     /** @param array<string, SteadyPass> $measured */
     private function phpVersion(array $measured): string
     {
-        $first = reset($measured);
+        $version = null;
+        foreach ($measured as $pass) {
+            $version ??= $pass->longer->record->phpVersion;
+            if ($version !== $pass->longer->record->phpVersion) {
+                throw PerformanceRunFailureException::inconsistentRuntime();
+            }
+        }
 
-        return false === $first ? \PHP_VERSION : $first->longer->record->phpVersion;
+        return $version ?? \PHP_VERSION;
     }
 }

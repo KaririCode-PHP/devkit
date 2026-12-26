@@ -74,11 +74,13 @@ final class MeasurementTest extends TestCase
 
         yield 'plain' => [RunMode::Plain, $record(false, false), null];
         yield 'plain with OPcache' => [RunMode::Plain, $record(true, false), 'OPcache was on'];
+        yield 'plain with impossible JIT' => [RunMode::Plain, $record(false, true), 'reported on without OPcache'];
         yield 'opcache' => [RunMode::Opcache, $record(true, false), null];
         yield 'opcache missing' => [RunMode::Opcache, $record(false, false), 'is the opcache extension loaded?'];
         yield 'opcache with the JIT' => [RunMode::Opcache, $record(true, true), 'is the opcache extension loaded?'];
         yield 'jit' => [RunMode::Jit, $record(true, true), null];
         yield 'jit off, as PCOV leaves it' => [RunMode::Jit, $record(true, false), 'The JIT was off'];
+        yield 'JIT without OPcache' => [RunMode::Jit, $record(false, true), 'reported on without OPcache'];
         yield 'instrumented' => [RunMode::Jit, $record(true, true, true), 'Xdebug or PCOV instrumented the run'];
     }
 
@@ -130,12 +132,26 @@ final class MeasurementTest extends TestCase
     }
 
     #[Test]
-    public function aRecordThatDoesNotSayIsTakenAsInstrumented(): void
+    #[DataProvider('invalidRuntimeRecords')]
+    public function incompleteOrMistypedRuntimeRecordsAreRefused(string $json): void
     {
-        $record = RuntimeRecord::fromJson('{"php_version": "8.5.0"}');
+        $this->expectException(MissingMeasuredRuntimeRecordException::class);
+        RuntimeRecord::fromJson($json);
+    }
 
-        $this->assertTrue($record->instrumented);
-        $this->assertSame(0, $record->gcRuns);
+    /** @return iterable<string, array{string}> */
+    public static function invalidRuntimeRecords(): iterable
+    {
+        yield 'no observations' => ['{"php_version":"8.5.0"}'];
+        yield 'empty version' => ['{"php_version":" ","opcache":false,"jit":false,"gc_runs":0,"instrumented":false}'];
+        yield 'wrong version type' => ['{"php_version":8,"opcache":false,"jit":false,"gc_runs":0,"instrumented":false}'];
+        yield 'missing OPcache' => ['{"php_version":"8.5.0","jit":false,"gc_runs":0,"instrumented":false}'];
+        yield 'wrong OPcache type' => ['{"php_version":"8.5.0","opcache":0,"jit":false,"gc_runs":0,"instrumented":false}'];
+        yield 'missing JIT' => ['{"php_version":"8.5.0","opcache":false,"gc_runs":0,"instrumented":false}'];
+        yield 'wrong JIT type' => ['{"php_version":"8.5.0","opcache":false,"jit":"false","gc_runs":0,"instrumented":false}'];
+        yield 'negative GC' => ['{"php_version":"8.5.0","opcache":false,"jit":false,"gc_runs":-1,"instrumented":false}'];
+        yield 'fractional GC' => ['{"php_version":"8.5.0","opcache":false,"jit":false,"gc_runs":0.5,"instrumented":false}'];
+        yield 'unknown instrumentation' => ['{"php_version":"8.5.0","opcache":false,"jit":false,"gc_runs":0,"instrumented":null}'];
     }
 
     #[Test]
@@ -174,6 +190,25 @@ final class MeasurementTest extends TestCase
         $this->expectExceptionCode(9728);
         $this->expectExceptionMessage('A pass cost nothing: 1000 then 1000 instructions.');
         new SteadyPass(RunMode::Plain, $run, $run);
+    }
+
+    #[Test]
+    #[DataProvider('incompatiblePasses')]
+    public function aPassWithAnIncompatibleRuntimeIsRefused(RuntimeRecord $shorter, RuntimeRecord $longer): void
+    {
+        $this->expectException(PerformanceMeasurementException::class);
+        $this->expectExceptionCode(9728);
+        new SteadyPass(RunMode::Plain, new InstructionRun(100, $shorter), new InstructionRun(200, $longer));
+    }
+
+    /** @return iterable<string, array{RuntimeRecord, RuntimeRecord}> */
+    public static function incompatiblePasses(): iterable
+    {
+        $valid = new RuntimeRecord('8.4.29', false, false, 0, false);
+        $wrongMode = new RuntimeRecord('8.4.29', true, false, 0, false);
+        yield 'version' => [$valid, new RuntimeRecord('8.5.14', false, false, 0, false)];
+        yield 'shorter mode' => [$wrongMode, $valid];
+        yield 'longer mode' => [$valid, $wrongMode];
     }
 
     #[Test]

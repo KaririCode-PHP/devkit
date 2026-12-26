@@ -44,18 +44,32 @@ final readonly class RuntimeRecord
         public bool $instrumented,
     ) {}
 
-    /** The record the probe wrote. A field it lacks counts against the run: no OPcache, no JIT, instrumented. */
+    /** The record the probe wrote. Missing or mistyped observations cannot prove an execution mode. */
     public static function fromJson(string $json): self
     {
         $fields = self::fields($json);
 
         return new self(
-            Decoded::string($fields['php_version'] ?? null) ?? throw MissingMeasuredRuntimeRecordException::notProduced(),
-            true === ($fields['opcache'] ?? null),
-            true === ($fields['jit'] ?? null),
-            Decoded::int($fields['gc_runs'] ?? null) ?? 0,
-            false !== ($fields['instrumented'] ?? null),
+            self::version($fields['php_version'] ?? null),
+            Decoded::bool($fields['opcache'] ?? null) ?? throw MissingMeasuredRuntimeRecordException::notProduced(),
+            Decoded::bool($fields['jit'] ?? null) ?? throw MissingMeasuredRuntimeRecordException::notProduced(),
+            self::gcRuns($fields['gc_runs'] ?? null),
+            Decoded::bool($fields['instrumented'] ?? null) ?? throw MissingMeasuredRuntimeRecordException::notProduced(),
         );
+    }
+
+    private static function version(mixed $value): string
+    {
+        $version = Decoded::string($value);
+
+        return null !== $version && '' !== trim($version) ? $version : throw MissingMeasuredRuntimeRecordException::notProduced();
+    }
+
+    private static function gcRuns(mixed $value): int
+    {
+        $runs = Decoded::int($value);
+
+        return null !== $runs && $runs >= 0 ? $runs : throw MissingMeasuredRuntimeRecordException::notProduced();
     }
 
     /** @return array<string, mixed> */

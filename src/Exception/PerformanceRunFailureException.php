@@ -43,6 +43,16 @@ final class PerformanceRunFailureException extends PerformanceMeasurementExcepti
         return new self(message: \sprintf('A pass cost nothing: %d then %d instructions.', $shorter, $longer));
     }
 
+    public static function inconsistentRuntime(): self
+    {
+        return new self('The measurements reported different PHP versions.');
+    }
+
+    public static function invalidInstructionCount(): self
+    {
+        return new self('Cachegrind did not report a single valid instruction count.');
+    }
+
     private static function safeScriptName(string $path): string
     {
         $name = basename($path);

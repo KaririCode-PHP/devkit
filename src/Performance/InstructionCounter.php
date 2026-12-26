@@ -73,9 +73,10 @@ final readonly class InstructionCounter
         $record = (string) @file_get_contents($recordFile);
         @unlink($recordFile);
 
-        if (! $result->success || 1 !== preg_match('/I\s+refs:\s+([\d,]+)/', $result->stderr, $match)) {
+        if (! $result->success) {
             throw PerformanceRunFailureException::executionFailed(workload: $workload, passes: $passes, mode: $mode, exitCode: $result->exitCode);
         }
+        $instructions = CachegrindSummary::instructions($result->stderr) ?? throw PerformanceRunFailureException::invalidInstructionCount();
 
         try {
             $runtime = RuntimeRecord::fromJson($record);
@@ -87,6 +88,6 @@ final readonly class InstructionCounter
             throw PerformanceRunFailureException::unexpectedMode($mode, $runtime);
         }
 
-        return new InstructionRun((int) str_replace(',', '', $match[1]), $runtime);
+        return new InstructionRun($instructions, $runtime);
     }
 }

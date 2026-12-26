@@ -78,7 +78,7 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
     {
         $tool = $this->fakes . '/valgrind';
         $header = "#!/bin/sh\n[ \"\$1\" = \"--version\" ] && exit 0\n";
-        foreach (['echo broken >&2; exit 17' => 'exit 17', 'echo no-count >&2' => 'failed (exit 0)'] as $body => $reason) {
+        foreach (['echo broken >&2; exit 17' => 'exit 17', 'echo no-count >&2' => 'did not report a single valid instruction count'] as $body => $reason) {
             file_put_contents($tool, $header . $body);
             $result = $this->gate(['--update-baseline']);
             self::assertSame(2, $result['exitCode']);
@@ -87,10 +87,10 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
         file_put_contents($tool, $header . <<<'SH'
             for opt in "$@"; do
               case "$opt" in
-                auto_prepend_file=*) echo '{"php_version":"8.4","instrumented":true}' > "${opt#*=}.json" ;;
+                auto_prepend_file=*) echo '{"php_version":"8.4","opcache":false,"jit":false,"gc_runs":0,"instrumented":true}' > "${opt#*=}.json" ;;
               esac
             done
-            echo 'I refs: 12' >&2
+            printf '==1== Cachegrind, a high-precision tracing profiler\n==1== I refs: 12\n' >&2
             SH);
         $instrumented = $this->gate(['--update-baseline']);
         self::assertSame(2, $instrumented['exitCode']);
@@ -120,6 +120,60 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
         $this->assertSame(['passed', 'passed'], array_column($evidence['metrics']['lanes'], 'verdict'));
         $this->assertSame([0, 0], $evidence['metrics']['lanes'][0]['gc_runs']);
         $this->assertStringContainsString('perf:cachegrind: work/plain', $checked['stderr']);
+    }
+
+    #[Test]
+    #[DataProvider('unreliableMeasurements')]
+    public function refusesInconsistentMeasurementsWithoutWritingABaseline(string $fault, string $reason): void
+    {
+        file_put_contents($this->fakes . '/valgrind', <<<'SH'
+            #!/bin/sh
+            [ "$1" = "--version" ] && exit 0
+            for opt; do
+                case "$opt" in auto_prepend_file=*) probe="${opt#*=}";; esac
+                last="$opt"
+            done
+            shift 3
+            count=$("$@") || exit $?
+            version=8.4.29
+            case "$KCODE_TEST_MEASUREMENT_FAULT" in
+                pair) [ "$count" = "1,000,750" ] && version=8.5.14;;
+                campaign) [ "$last" = "500" ] && version=8.5.14;;
+            esac
+            case "$KCODE_TEST_MEASUREMENT_FAULT" in
+                missing-opcache) printf '{"php_version":"%s","jit":false,"gc_runs":0,"instrumented":false}' "$version" > "$probe.json";;
+                malformed-gc) printf '{"php_version":"%s","opcache":false,"jit":false,"gc_runs":"0","instrumented":false}' "$version" > "$probe.json";;
+                impossible-mode) printf '{"php_version":"%s","opcache":false,"jit":true,"gc_runs":0,"instrumented":false}' "$version" > "$probe.json";;
+                *) printf '{"php_version":"%s","opcache":false,"jit":false,"gc_runs":0,"instrumented":false}' "$version" > "$probe.json";;
+            esac
+            printf '==1== Cachegrind, a high-precision tracing profiler\n==1== I refs: %s\n' "$count" >&2
+            [ "$KCODE_TEST_MEASUREMENT_FAULT" = "duplicate-count" ] && printf '==1== I refs: %s\n' "$count" >&2
+            exit 0
+            SH);
+
+        $result = $this->gate(['--update-baseline'], environment: ['KCODE_TEST_MEASUREMENT_FAULT' => $fault]);
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringContainsString($reason, $result['stderr']);
+        $this->assertFileDoesNotExist($this->projectRoot . '/instructions.json');
+
+        $this->writeBaseline('8.4.29', ['work/plain' => ['instructions' => 250, 'ratio' => null], 'double/plain' => ['instructions' => 500, 'ratio' => 2.0]]);
+        $before = file_get_contents($this->projectRoot . '/instructions.json');
+        $result = $this->gate(['--json'], environment: ['KCODE_TEST_MEASUREMENT_FAULT' => $fault]);
+        $this->assertSame(2, $result['exitCode'], $result['stderr']);
+        $this->assertStringContainsString($reason, $result['stderr']);
+        $this->assertSame($before, file_get_contents($this->projectRoot . '/instructions.json'));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function unreliableMeasurements(): iterable
+    {
+        yield 'pair' => ['pair', 'different PHP versions'];
+        yield 'campaign' => ['campaign', 'different PHP versions'];
+        yield 'missing-opcache' => ['missing-opcache', 'left no runtime record'];
+        yield 'malformed-gc' => ['malformed-gc', 'left no runtime record'];
+        yield 'impossible-mode' => ['impossible-mode', 'reported on without OPcache'];
+        yield 'duplicate-count' => ['duplicate-count', 'did not report a single valid instruction count'];
     }
 
     #[Test]
@@ -227,7 +281,7 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
             echo "XDEBUG_MODE=\$XDEBUG_MODE \$(stat -c %a "\$(dirname "\$probe")") \$probe" >> {$log}
             shift 3
             count=\$("\$@") || exit \$?
-            printf '==1== I   refs:      %s\n' "\$count" >&2
+            printf '==1== Cachegrind, a high-precision tracing profiler\n==1== I   refs:      %s\n' "\$count" >&2
             SH);
 
         $result = $this->gate(['--update-baseline'], environment: ['XDEBUG_MODE' => 'coverage']);
@@ -245,7 +299,7 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
     #[Test]
     public function refusesARunThatLeftNoRuntimeRecord(): void
     {
-        file_put_contents($this->fakes . '/valgrind', "#!/bin/sh\n[ \"\$1\" = \"--version\" ] && exit 0\necho '==1== I refs: 5' >&2\n");
+        file_put_contents($this->fakes . '/valgrind', "#!/bin/sh\n[ \"\$1\" = \"--version\" ] && exit 0\necho '==1== Cachegrind, a high-precision tracing profiler' >&2\necho '==1== I refs: 5' >&2\n");
 
         $result = $this->gate([]);
 

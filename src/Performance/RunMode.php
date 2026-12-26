@@ -38,6 +38,7 @@ enum RunMode: string
     {
         return match (true) {
             $record->instrumented => 'Xdebug or PCOV instrumented the run; their instructions are not the program\'s.',
+            ! $record->opcache && $record->jit => 'The JIT was reported on without OPcache.',
             self::Plain === $this && $record->opcache => 'OPcache was on in a run without it.',
             self::Opcache === $this && (! $record->opcache || $record->jit) => 'The run did not have OPcache on and the JIT off; is the opcache extension loaded?',
             self::Jit === $this && ! $record->jit => 'The JIT was off: load the opcache extension, and unload any extension that replaces the executor.',

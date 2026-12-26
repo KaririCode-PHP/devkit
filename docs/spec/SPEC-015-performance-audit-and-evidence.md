@@ -83,6 +83,17 @@ drops the array union of `KC-PERF-008`, and the count would then measure a loop 
    variant and at most `linearAtMost` (1.2) for every clean one.
 4. `PerformanceRule`, the proofs and `algorithmicCost.rules` name the same rules, in the same order.
 
+The parent proof process (unreleased) validates the scanner's complete single-file report and matches
+every flagged finding to its independently reviewed source position and occurrence. Duplicate, missing
+or relocated findings cannot stand in for a different variant. It checks scope, file count, parse errors,
+and provider identity against the executed scanner. These internal checks do not authenticate the producer.
+
+The parent proof process (unreleased) also checks each worker's exact ordered inventory of variants and
+forms, the three prescribed sizes and three positive integer counts. Missing, extra or malformed
+measurements make the proof incomplete (exit 2). It derives both growth exponents from those counts
+without rounding before comparing the normative thresholds. The report retains the derived values.
+The inventory and calculation checks do not authenticate the measurement producer.
+
 The proof exits 0 when every rule is proved, 1 when a rule fails its proof and 2 when it cannot run, for
 example without Linux, Valgrind or the toolchain, or when a run is refused (§5.3). `--report=<file>` writes
 every count and exponent as JSON.
@@ -104,7 +115,8 @@ Valgrind runs as `valgrind --tool=cachegrind --cache-sim=no --cachegrind-out-fil
 `I refs` line gives the count. The first two options are `instructionGate.counter`, which a test compares
 with the command. A run fails with exit 2 in either of these cases:
 
-- the run fails or prints no `I refs` line;
+- the run fails or does not produce exactly one positive integer `I refs` count under a single
+  preceding Cachegrind header with the same process identifier (unreleased);
 - the longer run does not cost more than the shorter one.
 
 ### 5.3 Modes and runtime record
@@ -137,11 +149,19 @@ following:
 
 A run is refused with exit 2 when any of these holds:
 
-- it left no record;
+- it left no record, or an observed field is missing, mistyped or invalid (unreleased);
 - it was instrumented;
+- it reports the JIT on but OPcache off (unreleased);
 - `plain` ran with OPcache;
 - `opcache` ran without OPcache or with the JIT;
 - `jit` ran without the JIT.
+
+The two runs of a steady pass and all the lanes of a `perf:cachegrind` invocation must report the
+same PHP version (unreleased). A conflicting measurement cannot update a baseline or pass a check.
+These checks establish internal consistency, not producer authentication: a workload that runs with
+the same user can still write its probe record or imitate tool diagnostics. A matching transcript and
+PHP version do not establish a trusted execution receipt, identical PHP builds, or authorization to
+reuse the result in another invocation.
 
 ## 6. Configuration
 

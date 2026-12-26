@@ -8,6 +8,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- `kcode perf:cachegrind` refuses ambiguous instruction-count transcripts, missing or
+  mistyped runtime observations, impossible OPcache/JIT states, and PHP version drift
+  between the two runs of a pass or between lanes. It does not write a baseline for
+  such measurements. These consistency checks do not authenticate the measurement
+  producer or authorize reuse of cached evidence.
+- The performance rule proof refuses missing, repeated or malformed worker measurements and
+  derives the growth exponents from the complete count inventory without rounding before
+  comparing the normative thresholds. It also verifies each static finding against its own
+  expected source position and occurrence, rather than accepting an aggregate count.
+
 ### Changed
 
 - Bundle the official Specification 4.9.0 manifest and its exact release pin. Existing

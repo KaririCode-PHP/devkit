@@ -38,6 +38,8 @@ use KaririCode\Devkit\Performance\RunMode;
 use KaririCode\Devkit\Performance\RuntimeRecord;
 use KaririCode\Devkit\Performance\Workload;
 use KaririCode\Devkit\Security\Workspace;
+use KaririCode\Devkit\Tests\Performance\ProofLaneReport;
+use KaririCode\Devkit\Tests\Performance\ProofScanReport;
 
 require __DIR__ . '/../vendor/autoload.php';
 
@@ -52,6 +54,21 @@ const PROOFS = [
     'KC-PERF-007' => ['append', 'prepend', 'property'],
     'KC-PERF-008' => ['new-key', 'kept-value', 'property'],
 ];
+/**
+ * Reviewed source positions of each flagged variant, including the method delegated to by property.
+ * Changing a proof fixture requires reviewing these expectations, independently of scanner output.
+ */
+const PROOF_HIT_LINES = [
+    'KC-PERF-001' => ['in_array' => 30, 'array_search' => 38, 'property' => 19],
+    'KC-PERF-002' => ['append' => 28, 'prepend' => 34, 'property' => 19],
+    'KC-PERF-003' => ['empty-test' => 32, 'shift-in-condition' => 38, 'count-test' => 46, 'property' => 20],
+    'KC-PERF-004' => ['one-value' => 28, 'two-values' => 34, 'property' => 19],
+    'KC-PERF-005' => ['strict' => 40, 'loose' => 49, 'property' => 23],
+    'KC-PERF-006' => ['empty-test' => 34, 'returned-item' => 41, 'property' => 21],
+    'KC-PERF-007' => ['append' => 29, 'prepend' => 37, 'property' => 20],
+    'KC-PERF-008' => ['new-key' => 29, 'kept-value' => 37, 'property' => 20],
+];
+
 /**
  * The n of the sizes n, 2n and 4n of each form. The flagged form needs no more to show its square; the
  * clean form runs on more items, where the fixed costs of a pass and the steps of the allocator no longer
@@ -91,7 +108,7 @@ function proof(string $rule): array
  * One lane, run as a child process: every variant of both forms of one rule, at three sizes, in one mode.
  * Its probe and runtime records lie in the private directory of the proof.
  *
- * @return list<array{variant: string, form: string, sizes: list<int>, instructions: list<int>, exponents: list<float>}>
+ * @return list<array{variant: string, form: string, sizes: list<int>, instructions: list<int>}>
  */
 function lane(string $rule, RunMode $mode, string $workspace): array
 {
@@ -120,7 +137,6 @@ function lane(string $rule, RunMode $mode, string $workspace): array
                     'form' => $form,
                     'sizes' => $sizes,
                     'instructions' => $counts,
-                    'exponents' => [round(log($counts[1] / $counts[0], 2), 3), round(log($counts[2] / $counts[1], 2), 3)],
                 ];
             }
         }
@@ -131,30 +147,33 @@ function lane(string $rule, RunMode $mode, string $workspace): array
     return $results;
 }
 
-/** The rules perf-audit.php reports in one workload, by line. */
-function scanned(string $file): array
+/** The report for precisely one workload. */
+function scanned(string $file): mixed
 {
     $scan = new ProcessExecutor(ROOT)->execute('perf-audit', [PHP_BINARY, ROOT . '/resources/quality/perf-audit.php', '--root=' . ROOT, $file], false, 120);
-    $decoded = json_decode($scan->stdout, true);
-    if (! $scan->success || ! is_array($decoded) || ! is_array($decoded['findings'] ?? null)) {
+    if (! $scan->success) {
         fail('perf-audit.php did not scan ' . $file . ': ' . trim($scan->stderr));
     }
 
-    return array_map(static fn(array $finding): string => (string) $finding['rule'], $decoded['findings']);
+    return json_decode($scan->stdout);
 }
 
-/** The problems of one rule's scan: each variant of flagged.php reported once under the rule, nothing in clean.php. */
+/** Each flagged variant must be reported at its own reviewed position, and no clean variant may be reported. */
 function scanProblems(string $rule): array
 {
     [$directory, $variants] = proof($rule);
-    $flagged = scanned($directory . '/flagged.php');
-    $clean = scanned($directory . '/clean.php');
-    $problems = [];
-    if (array_fill(0, count($variants), $rule) !== $flagged) {
-        $problems[] = sprintf('%s: flagged.php reported %s, expected %d x %s', $rule, json_encode($flagged), count($variants), $rule);
+    $lines = PROOF_HIT_LINES[$rule] ?? [];
+    if ($variants !== array_keys($lines) || count($lines) !== count(array_unique($lines))) {
+        fail('the scanner expectations do not cover the proof variants of ' . $rule);
     }
-    if ([] !== $clean) {
-        $problems[] = sprintf('%s: clean.php reported %s, expected nothing', $rule, json_encode($clean));
+    $digest = hash_file('sha256', ROOT . '/resources/quality/perf-audit.php') ?: fail('cannot hash the scanner');
+    $subject = 'tests/Fixtures/performance/' . $rule;
+    $problems = [];
+    if (! ProofScanReport::matches(scanned($directory . '/flagged.php'), $subject . '/flagged.php', $rule, $digest, array_values($lines))) {
+        $problems[] = $rule . ': flagged.php does not report exactly the expected variant positions';
+    }
+    if (! ProofScanReport::matches(scanned($directory . '/clean.php'), $subject . '/clean.php', $rule, $digest, [])) {
+        $problems[] = $rule . ': clean.php does not provide an empty, complete scan report';
     }
 
     return $problems;
@@ -165,7 +184,7 @@ function measurementProblems(string $rule, string $mode, array $results): array
 {
     $problems = [];
     foreach ($results as $result) {
-        $proved = 'flagged' === $result['form'] ? min($result['exponents']) >= standard()->quadraticAtLeast : max($result['exponents']) <= standard()->linearAtMost;
+        $proved = ProofLaneReport::meetsThreshold($result['form'], $result['exponents'], standard()->quadraticAtLeast, standard()->linearAtMost);
         if (! $proved) {
             $problems[] = sprintf('%s %s %s in mode %s grew with exponents %s', $rule, $result['form'], $result['variant'], $mode, implode(', ', $result['exponents']));
         }
@@ -218,11 +237,14 @@ function runLanes(array $lanes, int $jobs, string $workspace): array
             $exit = proc_close($process);
             unset($running[$key]);
             $decoded = json_decode((string) $json, true);
-            if (0 !== $exit || ! is_array($decoded)) {
+            [$rule] = explode(':', $key, 2);
+            [, $variants] = proof($rule);
+            $verified = ProofLaneReport::fromRows($decoded, $variants, SIZES);
+            if (0 !== $exit || null === $verified) {
                 stopLanes($running);
                 fail('lane ' . $key . ' could not measure');
             }
-            $results[$key] = $decoded;
+            $results[$key] = $verified;
             fwrite(STDERR, 'measured ' . $key . "\n");
         }
         usleep(100_000);

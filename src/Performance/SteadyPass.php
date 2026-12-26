@@ -20,6 +20,15 @@ final readonly class SteadyPass
         public InstructionRun $shorter,
         public InstructionRun $longer,
     ) {
+        if ($shorter->record->phpVersion !== $longer->record->phpVersion) {
+            throw PerformanceRunFailureException::inconsistentRuntime();
+        }
+        if (null !== $mode->refusal($shorter->record)) {
+            throw PerformanceRunFailureException::unexpectedMode($mode, $shorter->record);
+        }
+        if (null !== $mode->refusal($longer->record)) {
+            throw PerformanceRunFailureException::unexpectedMode($mode, $longer->record);
+        }
         if ($longer->instructions <= $shorter->instructions) {
             throw PerformanceRunFailureException::noMeasuredDelta($shorter->instructions, $longer->instructions);
         }
