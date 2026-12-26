@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Quality;
 
 use PhpParser\Node;
+use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\ArrowFunction;
 use PhpParser\Node\Expr\BinaryOp\BooleanAnd;
 use PhpParser\Node\Expr\BinaryOp\BooleanOr;
@@ -74,11 +75,11 @@ final class CognitiveComplexity
     private function flatContribution(Node $node, ?Node $parent): int
     {
         if (\in_array($node::class, self::BOOLEAN_OPERATORS, true)) {
-            return $parent !== null && $node::class === $parent::class ? 0 : 1;
+            return $parent instanceof Node && $node::class === $parent::class ? 0 : 1;
         }
 
         if ($node instanceof Break_ || $node instanceof Continue_) {
-            return $node->num === null ? 0 : 1;
+            return $node->num instanceof Expr ? 1 : 0;
         }
 
         return $node instanceof Else_ || $node instanceof ElseIf_ || $node instanceof Goto_ ? 1 : 0;
