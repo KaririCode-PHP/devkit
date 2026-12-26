@@ -8,6 +8,91 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- Run the governed Psalm taint analysis serially, without worker-pool IPC or
+  host CPU discovery. The full source scope, sinks and strict finding policy
+  remain unchanged.
+
+- Count Cachegrind instructions from separate Valgrind commentary, not arbitrary
+  workload output. Refuse missing, duplicated, truncated or malformed summaries.
+  This does not establish independent execution or authorize evidence reuse.
+
+### Added
+
+- Produce a protected `evidence portal-publication-report` by recomputing the
+  pinned readiness decision and matching acquired bytes before record authentication.
+
+- Produce a protected `evidence portal-dependency-report` in a separate
+  pristine checkout, retaining independently pinned dependency receipts.
+
+- Produce a protected `evidence portal-build-report` using a distinct pristine
+  repeat checkout and independently pinned context; compare complete output bytes.
+
+- Execute independently pinned `evidence portal-review-report` plans and retain
+  their context-bound raw receipts without authenticating a control outcome.
+
+- Produce a context-bound `evidence portal-scope-report` before admission records
+  exist, without granting any control outcome or publication authority.
+
+- Add a protected-host `evidence portal-prepare` invocation that verifies
+  the owner-pinned request, two candidate checkouts and the complete control
+  set without loading any candidate PHP configuration. Readiness is not
+  publication verification. The separate `evidence portal-complete` invocation
+  recomputes readiness and verifies independently acquired publication bytes.
+
+- Compose independently authenticated portal controls and owner applicability
+  decisions into separate pre-promotion readiness and post-promotion
+  verification results, bound to the exact candidate and retrieved artifact.
+
+- Extend bounded independent portal review receipts to security, browser and
+  pre-promotion publication. Verify post-promotion inventory against the exact
+  authenticated pre-promotion record set and acquisition receipt. No hosted
+  retrieval or final admission is implied.
+
+- Bind bounded content and example review receipts to the exact portal run,
+  owner-enrolled control, tools and unchanged source and artifact bytes.
+  Refuse substituted review plans and incomplete executions; a successful
+  receipt is not itself a semantic content approval.
+
+- Package the optional pinned npm portal dependency verifier and its separate
+  locked producer inputs as inert PHAR resources. Reject unsupported candidate
+  registry specifiers, source URLs and link/workspace entries before either npm
+  install. The owner still enrolls the exact executable closure and environment;
+  no Node runtime dependency or automatic portal admission is introduced.
+
+- Execute a separately enrolled documentation-portal dependency verification
+  plan. Bind both project and toolchain inputs, audit and scoped SBOM bytes to
+  the current context; refuse stale, ambiguous or incomplete reports. No
+  generic package-manager admission or independent host attestation is implied.
+
+- Execute a separately authorized portal repeat-build plan with pinned tools,
+  explicit arguments and environment, bounded execution, rechecked tracked
+  inputs and exact artifact comparison. A zero exit code is not enough.
+
+- Recompute portal scope evidence from an independently materialized pristine source,
+  complete output and every owner-pinned executable. Refuse incomplete tool sets
+  and changed bytes; this does not prove build execution or publication.
+
+- Initial explicit documentation-portal policy and declared-path resolution (Specification
+  candidate §17.7, E-097). This is a foundation for the portal admission profile, not an
+  admission command or verification of the eight mandatory controls.
+- Bind the pre-build documentation portal input inventory to the independently
+  supplied commit/tree and owner-pinned Git executable. Recompute tree and file
+  identities and reject untracked, modified or aliased inputs (unreleased).
+- Inventory the exact output of a controlled documentation portal build and compare
+  independently materialized repeat-build or published bytes, refusing missing,
+  added, renamed, modified or aliased files. This is a byte comparison, not portal
+  admission (unreleased).
+- Recompute the exact portal control record set and retain non-passing outcomes
+  without inferring admission from record integrity.
+- Bind every required portal control to an independently authorized verifier
+  and its pinned digest. Refuse missing, duplicate or unauthorized bindings
+  without treating tool authorization as evidence of execution (unreleased).
+- Bind individual independently authenticated control records to candidate,
+  source, artifact, policy, registry, tool, run and actual report bytes. Record
+  integrity is not a semantic review or admission verdict (unreleased).
+
 ### Changed
 
 - Bundle the official Specification 4.9.0 manifest and its exact release pin. Existing

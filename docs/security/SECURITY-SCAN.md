@@ -186,7 +186,8 @@ never merge. A missing lock is an `error`, never a pass.
 ### Psalm taint analysis (`psalm-taint`)
 
 Psalm runs as `psalm --taint-analysis --config=<generated> --output-format=json --no-progress
---no-cache` in the project root. The generated configuration lists the source directories and enables
+--no-cache --threads=1` in the project root. Both scanning and analysis remain complete;
+serial execution avoids a dependency on host worker-pool IPC and CPU discovery. The generated configuration lists the source directories and enables
 the `dom`, `mysqli`, `pdo` and `simplexml` stubs, which declare the SQL and XML sinks. The project's
 own `psalm.xml`, its baseline, its issue handlers and its plugins are not used.
 

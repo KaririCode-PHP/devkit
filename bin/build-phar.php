@@ -65,6 +65,23 @@ foreach (['semgrep-php.yaml', 'semgrep-config.yaml'] as $ruleset) {
 }
 echo "  + resources/security/: 2 rulesets\n";
 
+// Inert optional npm verifier resources. The protected owner host extracts
+// and pins them independently; PHP startup never executes or installs Node.
+$portalResources = [
+    'dependency-driver.mjs', 'audit-evidence.mjs', 'inventory.mjs', 'scope.mjs', 'verify.mjs',
+    'producer/package.json', 'producer/package-lock.json',
+];
+foreach ($portalResources as $resource) {
+    $relative = 'resources/security/portal-npm/' . $resource;
+    $contents = file_get_contents($root . '/' . $relative);
+    if ($contents === false) {
+        throw new RuntimeException('Missing portal verifier resource: ' . $relative);
+    }
+    $phar[$relative] = $contents;
+}
+echo "  + resources/security/portal-npm/: " . count($portalResources) . " optional verifier resources\n";
+
+
 // The KaririCode Specification manifest that kcode checks against, and its pin.
 foreach (['manifest.json', 'pin.json'] as $document) {
     $relative = 'resources/specification/' . $document;

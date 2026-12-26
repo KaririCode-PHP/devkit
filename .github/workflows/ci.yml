@@ -41,6 +41,17 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins
 
+      - name: Validate optional npm portal verifier
+        run: |
+          node_dir="$RUNNER_TEMP/portal-node"
+          mkdir -p "$node_dir"
+          curl --fail --silent --show-error --max-time 120 \
+            https://registry.npmjs.org/node-linux-x64/-/node-linux-x64-22.24.0.tgz -o "$node_dir/node.tgz"
+          echo "07ebc87361493759de7fe96cffa882d47ac62570085e912c6e6bda3ac66a7411  $node_dir/node.tgz" | sha256sum --check
+          tar -xzf "$node_dir/node.tgz" -C "$node_dir" package/bin/node
+          echo "72e21d4997cdf1d1b4046a02d2d8556a5efae6d1d734d077674bc6b1e83a117e  $node_dir/package/bin/node" | sha256sum --check
+          "$node_dir/package/bin/node" --test tests/Integration/PortalNpm/*.test.mjs
+
       - name: Test release promotion without publishing
         run: bash tests/release-promotion-test.sh
 
@@ -135,6 +146,10 @@ jobs:
       - name: Initialize devkit
         run: php bin/kcode init
 
+      - name: Prove isolation of real Valgrind commentary
+        shell: bash
+        run: php tests/performance-commentary-proof.php | tee "$RUNNER_TEMP/performance-commentary-proof.json"
+
       - name: Prove the rules
         run: php tests/performance-proof.php --jobs=4 "--report=$RUNNER_TEMP/performance-proof.json"
 
@@ -142,7 +157,9 @@ jobs:
         if: always()
         with:
           name: performance-proof
-          path: ${{ runner.temp }}/performance-proof.json
+          path: |
+            ${{ runner.temp }}/performance-proof.json
+            ${{ runner.temp }}/performance-commentary-proof.json
           if-no-files-found: ignore
           retention-days: 7
 
@@ -172,7 +189,10 @@ jobs:
         run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins
 
       - name: Compile PHAR
-        run: php -d phar.readonly=0 bin/build-phar.php
+        run: |
+          php -d phar.readonly=0 bin/build-phar.php
+          php tests/portal-npm-phar.php build/kcode.phar
+          KCODE_PORTAL_TEST_PHAR="$(realpath build/kcode.phar)" vendor/bin/phpunit --no-coverage --filter='(producesProtectedScopeReportBeforeControlRecordsExist|producesProtectedBuildReportInSeparateCheckout|producesProtectedDependencyReportInSeparateCheckout|producesProtectedReviewReportWithPinnedPlan|evaluatesProtectedHostRequestWithoutCandidateProjectDiscovery)'
 
       - name: Verify PHAR
         run: |

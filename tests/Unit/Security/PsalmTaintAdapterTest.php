@@ -75,7 +75,7 @@ final class PsalmTaintAdapterTest extends TestCase
         $this->assertSame('psalm-taint', $adapter->id());
         $this->assertNull($adapter->refusal());
         $this->assertSame(
-            ['--taint-analysis', '--config=' . $this->workspace . '/psalm-taint.xml', '--output-format=json', '--no-progress', '--no-cache'],
+            ['--taint-analysis', '--config=' . $this->workspace . '/psalm-taint.xml', '--output-format=json', '--no-progress', '--no-cache', '--threads=1'],
             $adapter->arguments(),
         );
         $configuration = (string) file_get_contents($this->workspace . '/psalm-taint.xml');

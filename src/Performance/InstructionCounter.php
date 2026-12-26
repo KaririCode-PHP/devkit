@@ -44,6 +44,7 @@ final readonly class InstructionCounter
     {
         return [
             ...self::VALGRIND,
+            '--log-file=' . $this->probe . '.valgrind.log',
             $this->php,
             '-d', 'pcov.enabled=0',
             '-d', 'xdebug.mode=off',
@@ -68,12 +69,21 @@ final readonly class InstructionCounter
     private function run(Workload $workload, RunMode $mode, int $passes): InstructionRun
     {
         $recordFile = $this->probe . '.json';
+        $logFile = $this->probe . '.valgrind.log';
         @unlink($recordFile);
+        @unlink($logFile);
+        clearstatcache(true, $logFile);
+        if (file_exists($logFile) || is_link($logFile)) {
+            throw PerformanceRunFailureException::executionFailed(workload: $workload, passes: $passes, mode: $mode, exitCode: 2);
+        }
         $result = $this->executor->execute('valgrind', $this->command($workload, $mode, $passes), true, 3600);
         $record = (string) @file_get_contents($recordFile);
+        $log = $this->readLog($logFile);
         @unlink($recordFile);
+        @unlink($logFile);
+        $instructions = CachegrindLog::instructions($log);
 
-        if (! $result->success || 1 !== preg_match('/I\s+refs:\s+([\d,]+)/', $result->stderr, $match)) {
+        if (! $result->success || null === $instructions) {
             throw PerformanceRunFailureException::executionFailed(workload: $workload, passes: $passes, mode: $mode, exitCode: $result->exitCode);
         }
 
@@ -87,6 +97,18 @@ final readonly class InstructionCounter
             throw PerformanceRunFailureException::unexpectedMode($mode, $runtime);
         }
 
-        return new InstructionRun((int) str_replace(',', '', $match[1]), $runtime);
+        return new InstructionRun($instructions, $runtime);
+    }
+
+    private function readLog(string $path): string
+    {
+        clearstatcache(true, $path);
+        $status = @lstat($path);
+        if (false === $status || 0o100000 !== ($status['mode'] & 0o170000) || 1 !== $status['nlink']
+            || $status['size'] > CachegrindLog::MAX_BYTES) {
+            return '';
+        }
+
+        return (string) @file_get_contents($path, false, null, 0, CachegrindLog::MAX_BYTES + 1);
     }
 }

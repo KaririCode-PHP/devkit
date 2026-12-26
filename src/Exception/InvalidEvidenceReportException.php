@@ -19,6 +19,16 @@ final class InvalidEvidenceReportException extends InvalidArgumentException impl
         return new self('Invalid evidence report.');
     }
 
+    public static function duplicateControl(): self
+    {
+        return new self('Duplicate control evidence.');
+    }
+
+    public static function missingControl(): self
+    {
+        return new self('Missing required control evidence.');
+    }
+
     public static function identityIsMalformed(): self
     {
         return new self('Invalid evidence report identity.');

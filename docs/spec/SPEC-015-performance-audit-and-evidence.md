@@ -102,9 +102,14 @@ is 0 to 100.
 
 Valgrind runs as `valgrind --tool=cachegrind --cache-sim=no --cachegrind-out-file=/dev/null`, and its
 `I refs` line gives the count. The first two options are `instructionGate.counter`, which a test compares
-with the command. A run fails with exit 2 in either of these cases:
+with the command. Valgrind commentary is directed to a separate per-run file via `--log-file`, rather
+than the workload's stdout or stderr. Only one complete, positive, representable instruction summary
+is accepted. Missing, duplicated, malformed or oversized commentary fails closed. This separates
+ordinary program output; it is not independent attestation against code with the same filesystem
+authority. Reusing measurements requires a separately protected producer and authenticated evidence.
+A run fails with exit 2 in either of these cases:
 
-- the run fails or prints no `I refs` line;
+- the run fails or produces no valid, unambiguous Valgrind instruction summary;
 - the longer run does not cost more than the shorter one.
 
 ### 5.3 Modes and runtime record

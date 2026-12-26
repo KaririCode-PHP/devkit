@@ -26,6 +26,58 @@ final readonly class TrustedPolicyLoader
         return ActiveScanAuthorization::fromJson($bytes);
     }
 
+    public static function portal(string $bytes, string $expectedDigest): PortalPolicy
+    {
+        self::checkDigest($bytes, $expectedDigest);
+
+        return PortalPolicy::fromJson($bytes);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function portalVerifierBindings(PortalScope $scope, string $bytes, string $expectedDigest): array
+    {
+        self::checkDigest($bytes, $expectedDigest);
+
+        try {
+            $data = Decoded::map(json_decode($bytes, true, 16, JSON_THROW_ON_ERROR));
+        } catch (JsonException $failure) {
+            throw InvalidTrustedPolicyException::invalidJson($failure);
+        }
+        $bindings = Decoded::stringMap($data['bindings'] ?? null);
+        if (null === $bindings || $scope->ownerDigest !== ($data['owner_digest'] ?? null)
+            || '1.0' !== ($data['schema_version'] ?? null)) {
+            throw InvalidTrustedPolicyException::invalidDocument();
+        }
+        self::checkPortalBindings($scope->policy, $bindings);
+        ksort($bindings, SORT_STRING);
+        $canonical = json_encode([
+            'schema_version' => '1.0',
+            'owner_digest' => $scope->ownerDigest,
+            'bindings' => $bindings,
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        if (! hash_equals($canonical, $bytes)) {
+            throw InvalidTrustedPolicyException::nonCanonicalDocument();
+        }
+
+        return $bindings;
+    }
+
+    /** @param array<string, string> $bindings */
+    private static function checkPortalBindings(PortalPolicy $policy, array $bindings): void
+    {
+        if ([] !== array_diff($policy->required, array_keys($bindings))
+            || [] !== array_diff(array_keys($bindings), $policy->required)) {
+            throw InvalidTrustedPolicyException::invalidProperty();
+        }
+        foreach ($bindings as $verifier) {
+            if (! isset($policy->toolchain[$verifier])) {
+                throw InvalidTrustedPolicyException::invalidProperty();
+            }
+        }
+    }
+
     public static function policy(string $bytes, string $expectedDigest): SecurityPolicy
     {
         self::checkDigest($bytes, $expectedDigest);

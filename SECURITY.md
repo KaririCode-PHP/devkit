@@ -146,6 +146,54 @@ records and of its cryptographic material (V11.1, V16.1), and tests for requirem
 cover. Requirements of levels 2 and 3 that the controls above already meet, such as the no-shell process
 start and the pinned executables, are not claimed until the level is.
 
+## Documentation portal policy (unreleased)
+
+The initial portal policy reader implements only the owner-document digest and declared path
+checks of Specification candidate §17.7 (E-097). It does not confer portal admission.
+`PortalPolicyTest::rejectsTheWrongOwnerDigestBeforeReadingTheDocument` and
+`PortalPolicyTest::refusesMalformedOrIncompletePolicies` cover integrity, required controls
+and malformed declarations. `PortalScopeTest` covers repository mismatch, missing files,
+symlink escapes, hardlinked manifest/lock aliases, wrong owner digests at the
+scope boundary and conflicting output paths. Denials belong to the `fail-closed` group.
+`PortalInventoryTest` covers candidate revision/tree mismatch, owner-pinned Git,
+recomputed tree identity against a coherently forged listing, replacement refs,
+missing, altered, staged and ignored inputs, mode changes and linked files.
+The inventory assumes a host-owned isolated checkout with no concurrent writers;
+it does not claim a race-free snapshot or authenticate repository ownership.
+The output inventory reuses the bounded regular-file reader. `PortalInventoryTest`
+checks deterministic output inventories, distinct source identities, different
+owner policies, missing and additional files, renamed and modified bytes,
+filesystem aliases, nonregular files, invalid paths and resource bounds.
+Byte equality does not authenticate an independently materialized output;
+trusted build and publication acquisition and control evidence remain outside
+this slice.
+
+`PortalVerifierRegistryTest` checks exact owner-pinned verifier bindings for all
+mandatory and explicitly added controls, rejects a tool authorized only for a
+different control, and refuses invalid digests, duplicate bindings, missing
+controls and unpinned tools. A valid registry is not execution evidence.
+`PortalInventoryTest` also verifies control record integrity, rejects records
+from other runs or with untrusted digest, altered evidence bytes, unauthorized
+control/verifier, malformed status or duplicate fields. Independent semantic
+verification and whole-profile admission remain separate. The PHP gates are
+unchanged.
+
+The bounded review tests in `PortalInventoryTest` exercise the separate
+content, example, security, browser and pre-promotion publication bindings,
+including adversarial plan, context, receipt and artifact substitutions. The
+post-promotion tests reject non-passing pre-promotion outcomes, stale context,
+wrong record-set digest, missing or altered acquisition receipt, candidate-local
+or aliased output and incomplete or changed published files. These tests use
+isolated fixture data, not a real publication. The owner must independently
+authenticate the retrieval and assess the control-specific evidence.
+
+The admission composition tests verify authenticated set and applicability
+pins, reason requirements, report context, phase, subject and exit status,
+duplicate or missing controls and conflicting record bytes. They also reject
+pre-promotion records presented as post-promotion reports, changed artifact
+bytes and an incorrect prior decision digest. The result is conditional on
+independent verifier and owner authentication and actual semantic review.
+
 ## Security gate
 
 The release candidate of every CI run is scanned with `kcode security:scan` through the PHAR it builds

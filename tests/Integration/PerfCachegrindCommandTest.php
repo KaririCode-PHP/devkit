@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Integration;
 use KaririCode\Devkit\Command\AbstractPerformanceCommand;
 use KaririCode\Devkit\Command\PerfCachegrindCommand;
 use KaririCode\Devkit\Performance\BenchmarkPlan;
+use KaririCode\Devkit\Performance\CachegrindLog;
 use KaririCode\Devkit\Performance\InstructionBaseline;
 use KaririCode\Devkit\Performance\InstructionCounter;
 use KaririCode\Devkit\Performance\InstructionGate;
@@ -28,6 +29,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(BenchmarkPlan::class)]
 #[CoversClass(InstructionBaseline::class)]
 #[CoversClass(InstructionCounter::class)]
+#[CoversClass(CachegrindLog::class)]
 #[CoversClass(InstructionGate::class)]
 #[CoversClass(RunMode::class)]
 #[CoversClass(RuntimeRecord::class)]
@@ -45,8 +47,10 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
             #!/bin/sh
             [ "$1" = "--version" ] && { echo valgrind-3.22.0; exit 0; }
             shift 3
+            log=${1#--log-file=}
+            shift
             count=$("$@") || exit $?
-            printf '==1== Cachegrind, a high-precision tracing profiler\n==1== I   refs:      %s\n' "$count" >&2
+            printf '==1== Cachegrind, a high-precision tracing profiler\n==1== I   refs:      %s\n' "$count" > "$log"
             SH);
         chmod($this->fakes . '/valgrind', 0o755);
         symlink(PHP_BINARY, $this->fakes . '/php');
@@ -90,7 +94,8 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
                 auto_prepend_file=*) echo '{"php_version":"8.4","instrumented":true}' > "${opt#*=}.json" ;;
               esac
             done
-            echo 'I refs: 12' >&2
+            log=${4#--log-file=}
+            echo '==1== I refs: 12' > "$log"
             SH);
         $instrumented = $this->gate(['--update-baseline']);
         self::assertSame(2, $instrumented['exitCode']);
@@ -120,6 +125,37 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
         $this->assertSame(['passed', 'passed'], array_column($evidence['metrics']['lanes'], 'verdict'));
         $this->assertSame([0, 0], $evidence['metrics']['lanes'][0]['gc_runs']);
         $this->assertStringContainsString('perf:cachegrind: work/plain', $checked['stderr']);
+    }
+
+    #[Test]
+    public function neverUsesCountsPrintedByTheWorkload(): void
+    {
+        file_put_contents($this->projectRoot . '/bench/work.php', <<<'PHP_SCRIPT'
+            <?php
+            fwrite(STDERR, "==1== I refs: " . (1000 + 100 * (int) $argv[1]) . "\n");
+            echo number_format(1_000_000 + (int) $argv[2] * (int) $argv[1]);
+            PHP_SCRIPT);
+
+        $recorded = $this->gate(['--update-baseline']);
+        self::assertSame(0, $recorded['exitCode'], $recorded['stderr']);
+        self::assertSame(250, $this->baseline()['lanes']['work/plain']['instructions']);
+        self::assertSame(500, $this->baseline()['lanes']['double/plain']['instructions']);
+    }
+
+    #[Test]
+    public function refusesStderrOnlyCountEvenWhenTheWorkloadFinishes(): void
+    {
+        file_put_contents($this->fakes . '/valgrind', <<<'SH'
+            #!/bin/sh
+            [ "$1" = "--version" ] && exit 0
+            shift 4
+            count=$("$@") || exit $?
+            printf '==1== I refs: %s\n' "$count" >&2
+            SH);
+        $result = $this->gate(['--update-baseline']);
+        self::assertSame(2, $result['exitCode']);
+        self::assertStringContainsString('failed (exit 0)', $result['stderr']);
+        self::assertFileDoesNotExist($this->projectRoot . '/instructions.json');
     }
 
     #[Test]
@@ -226,8 +262,10 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
             done
             echo "XDEBUG_MODE=\$XDEBUG_MODE \$(stat -c %a "\$(dirname "\$probe")") \$probe" >> {$log}
             shift 3
+            report="\${1#--log-file=}"
+            shift
             count=\$("\$@") || exit \$?
-            printf '==1== I   refs:      %s\n' "\$count" >&2
+            printf '==1== I   refs:      %s\n' "\$count" > "\$report"
             SH);
 
         $result = $this->gate(['--update-baseline'], environment: ['XDEBUG_MODE' => 'coverage']);
@@ -245,7 +283,7 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
     #[Test]
     public function refusesARunThatLeftNoRuntimeRecord(): void
     {
-        file_put_contents($this->fakes . '/valgrind', "#!/bin/sh\n[ \"\$1\" = \"--version\" ] && exit 0\necho '==1== I refs: 5' >&2\n");
+        file_put_contents($this->fakes . '/valgrind', "#!/bin/sh\n[ \"\$1\" = \"--version\" ] && exit 0\necho '==1== I refs: 5' > \"\${4#--log-file=}\"\n");
 
         $result = $this->gate([]);
 

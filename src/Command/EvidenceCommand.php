@@ -10,7 +10,10 @@ use KaririCode\Devkit\Core\DirectoryTree;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Exception\EvidenceWorkspaceException;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\PortalAdmissionResult;
+use KaririCode\Devkit\Security\PortalHostAdmission;
 use Override;
+use Throwable;
 
 /**
  * Reusable evidence analysis for Infection and PHPUnit artifacts.
@@ -68,7 +71,7 @@ final class EvidenceCommand extends AbstractCommand
     public function help(): void
     {
         $this->line('Usage: kcode evidence <operation> [arguments...]');
-        $this->line('Operations: ' . implode(', ', [...array_keys(self::TOOLS), 'self-test', 'architecture-policy-check']));
+        $this->line('Operations: ' . implode(', ', [...array_keys(self::TOOLS), 'self-test', 'architecture-policy-check', 'portal-scope-report', 'portal-build-report', 'portal-dependency-report', 'portal-review-report', 'portal-publication-report', 'portal-prepare', 'portal-complete']));
     }
 
     /** The arguments after the operation go to its Python script, `--help` included. */
@@ -88,10 +91,20 @@ final class EvidenceCommand extends AbstractCommand
             return 0;
         }
 
+        if (\in_array($operation, ['portal-scope-report', 'portal-build-report', 'portal-dependency-report', 'portal-review-report', 'portal-publication-report', 'portal-prepare', 'portal-complete'], true)) {
+            return $this->evaluatePortal($operation, $arguments);
+        }
+
         if ('architecture-policy-check' === $operation) {
             return $this->checkArchitecturePolicy($arguments);
         }
 
+        return $this->executePython($devkit, $operation, $arguments);
+    }
+
+    /** @param list<string> $arguments */
+    private function executePython(Devkit $devkit, string $operation, array $arguments): int
+    {
         if ('self-test' !== $operation && ! isset(self::TOOLS[$operation])) {
             $this->error('Unknown evidence operation.');
 
@@ -157,6 +170,51 @@ final class EvidenceCommand extends AbstractCommand
     private function removeWorkspace(string $directory): void
     {
         DirectoryTree::remove($directory);
+    }
+
+    /** @param list<string> $arguments */
+    private function evaluatePortal(string $operation, array $arguments): int
+    {
+        if (2 !== \count($arguments)) {
+            $this->error('Usage: kcode evidence ' . $operation . ' <host-request-file> <trusted-sha256>');
+
+            return 2;
+        }
+
+        try {
+            $host = new PortalHostAdmission();
+            $report = match ($operation) {
+                'portal-scope-report' => $host->scopeReport($arguments[0], $arguments[1]),
+                'portal-build-report' => $host->buildReport($arguments[0], $arguments[1]),
+                'portal-dependency-report' => $host->dependencyReport($arguments[0], $arguments[1]),
+                'portal-review-report' => $host->reviewReport($arguments[0], $arguments[1]),
+                'portal-publication-report' => $host->publicationReport($arguments[0], $arguments[1]),
+                default => null,
+            };
+            if (null !== $report) {
+                $this->line($report);
+
+                return 0;
+            }
+            $decision = 'portal-complete' === $operation
+                ? $host->complete($arguments[0], $arguments[1]) : $host->prepare($arguments[0], $arguments[1]);
+        } catch (Throwable) {
+            $this->error('Portal preparation rejected: invalid or unverified host evidence.');
+
+            return 2;
+        }
+        $this->line(json_encode([
+            'schema_version' => '1.0',
+            'result' => $decision->result->value,
+            'context_digest' => $decision->contextDigest,
+            'artifact_digest' => $decision->artifactDigest,
+            'evidence_digest' => $decision->evidenceDigest,
+            'decision_digest' => $decision->digest,
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+
+        $expected = 'portal-complete' === $operation ? PortalAdmissionResult::PublicationVerified : PortalAdmissionResult::ReadyForPromotion;
+
+        return $expected === $decision->result ? 0 : 1;
     }
 
     /**

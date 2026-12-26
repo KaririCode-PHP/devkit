@@ -87,7 +87,8 @@ final readonly class PsalmTaintAdapter implements ScanProvider
             throw PsalmUnauditableSourceException::targetRefused();
         }
 
-        return ['--taint-analysis', '--config=' . $configuration, '--output-format=json', '--no-progress', '--no-cache'];
+        // Keep complete scanning and analysis independent of host worker-pool IPC and CPU discovery.
+        return ['--taint-analysis', '--config=' . $configuration, '--output-format=json', '--no-progress', '--no-cache', '--threads=1'];
     }
 
     #[\Override]

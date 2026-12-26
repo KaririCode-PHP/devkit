@@ -186,7 +186,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
         $this->assertSame("audit\n--locked\n--format=json\n--abandoned=fail\n--no-plugins\n--no-scripts\n--no-interaction\n--no-ansi\n", $this->logged('composer-audit', 'arguments'));
         $this->assertStringEndsWith("--no-ansi\n--working-dir=.kcode\n", $this->logged('composer-audit-toolchain', 'arguments'));
         $this->assertMatchesRegularExpression('~\Adir\n.*--redact=100\n.*--ignore-gitleaks-allow\n--config=/[^\n]+/kcode-scan-[0-9a-f]{16}/gitleaks\.toml\n\.\n\z~s', $this->logged('gitleaks', 'arguments'));
-        $this->assertMatchesRegularExpression('~\A--taint-analysis\n--config=/[^\n]+/kcode-scan-[0-9a-f]{16}/psalm-taint\.xml\n--output-format=json\n--no-progress\n--no-cache\n\z~', $this->logged('psalm-taint', 'arguments'));
+        $this->assertMatchesRegularExpression('~\A--taint-analysis\n--config=/[^\n]+/kcode-scan-[0-9a-f]{16}/psalm-taint\.xml\n--output-format=json\n--no-progress\n--no-cache\n--threads=1\n\z~', $this->logged('psalm-taint', 'arguments'));
         $this->assertMatchesRegularExpression('~\Ascan\n--json\n.*--disable-nosem\n.*--config=/[^\n]+/kcode-scan-[0-9a-f]{16}/semgrep-php\.yaml\nsrc/Page\.php\n\z~s', $this->logged('semgrep', 'arguments'));
     }
 

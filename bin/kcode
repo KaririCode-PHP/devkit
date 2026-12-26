@@ -51,6 +51,18 @@ declare(strict_types=1);
     $detector = new \KaririCode\Devkit\Core\ProjectDetector();
     $devkit = new \KaririCode\Devkit\Core\Devkit($detector);
 
+    // The protected portal host never loads candidate Composer or devkit.php configuration.
+    if ('evidence' === ($options->arguments[1] ?? null)
+        && in_array($options->arguments[2] ?? null, ['portal-scope-report', 'portal-build-report', 'portal-dependency-report', 'portal-review-report', 'portal-publication-report', 'portal-prepare', 'portal-complete'], true)) {
+        if ($options->useDocker(false)) {
+            fwrite(\STDERR, "Portal preparation requires the protected Linux host.\n");
+            exit(2);
+        }
+        $app = new \KaririCode\Devkit\Command\Application($devkit);
+        $app->register(new \KaririCode\Devkit\Command\EvidenceCommand());
+        exit($app->run(array_values($options->arguments)));
+    }
+
     // Register config generators
     $devkit->addGenerator(new \KaririCode\Devkit\Configuration\KcodeComposerGenerator());
     $devkit->addGenerator(new \KaririCode\Devkit\Configuration\PhpUnitConfigGenerator());
@@ -174,5 +186,5 @@ declare(strict_types=1);
 
     // ── Dispatch ──────────────────────────────────────────────────
 
-    exit($app->run($options->arguments));
+    exit($app->run(array_values($options->arguments)));
 })($argv ?? []);
