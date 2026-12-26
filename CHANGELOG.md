@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- Consume generated Specification §22 ASVS minima when present, and optionally
+  bind declaration checks to an independently supplied repository identity.
+  A repository-bound check cannot pass with a historical manifest lacking
+  those minima; this does not certify ASVS controls.
+
 ---
 
 ## [1.13.0] — 2026-12-26

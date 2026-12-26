@@ -8,13 +8,52 @@ use const JSON_THROW_ON_ERROR;
 
 use KaririCode\Devkit\Command\SpecificationCheckCommand;
 use KaririCode\Devkit\Core\Specification;
+use KaririCode\Devkit\Core\SpecificationAsvsMinimums;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(SpecificationCheckCommand::class)]
 final class SpecificationCheckCommandTest extends KcodeTestCase
 {
+    #[Test]
+    #[Group('fail-closed')]
+    public function refusesRepositoryIdentityMismatch(): void
+    {
+        $this->writeConformingProject(Specification::bundled()->version);
+        $result = $this->kcode(['spec:check', '--repository=KaririCode-PHP/database', '--json']);
+        $document = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(1, $result['exitCode']);
+        $this->assertSame('KaririCode-PHP/database', $document['expected_repository']);
+        $checks = array_column($document['checks'], null, 'check');
+        $this->assertSame('failed', $checks['extra.kariricode.asvs.level']['status']);
+    }
+
+    #[Test]
+    public function repositoryBoundCheckRequiresTheBundledMinimum(): void
+    {
+        $this->writeConformingProject(Specification::bundled()->version);
+        $result = $this->kcode(['spec:check', '--json', '--repository=KaririCode-PHP/demo']);
+        $document = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+
+        $status = Specification::bundled()->asvsMinimums instanceof SpecificationAsvsMinimums ? 'passed' : 'incomplete';
+        $this->assertSame(Specification::bundled()->exitStatus[$status], $result['exitCode']);
+        $this->assertSame('KaririCode-PHP/demo', $document['expected_repository']);
+        $checks = array_column($document['checks'], null, 'check');
+        $this->assertSame($status, $checks['extra.kariricode.asvs.level']['status']);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function refusesDuplicateExpectedRepository(): void
+    {
+        $result = $this->kcode(['spec:check', '--repository=KaririCode-PHP/demo', '--repository=KaririCode-PHP/database']);
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertStringContainsString('Usage:', $result['stderr']);
+    }
+
     #[Test]
     public function passesAComponentThatMeetsTheBundledSpecification(): void
     {
@@ -99,7 +138,7 @@ final class SpecificationCheckCommandTest extends KcodeTestCase
 
         $this->assertSame(2, $result['exitCode']);
         $this->assertSame('', $result['stdout']);
-        $this->assertStringContainsString('Usage: kcode spec:check [--json]', $result['stderr']);
+        $this->assertStringContainsString('Usage: kcode spec:check [--json] [--repository=<owner>/<name>]', $result['stderr']);
     }
 
     #[Test]
@@ -108,7 +147,7 @@ final class SpecificationCheckCommandTest extends KcodeTestCase
         $result = $this->kcode(['spec:check', '--help']);
 
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
-        $this->assertSame("Usage: kcode spec:check [--json]\n\nCheck the declarations and the committed quality gate against the KaririCode Specification\n", $result['stdout']);
+        $this->assertSame("Usage: kcode spec:check [--json] [--repository=<owner>/<name>]\n\nCheck the declarations and the committed quality gate against the KaririCode Specification\n", $result['stdout']);
     }
 
     private function writeConformingProject(string $spec): void
