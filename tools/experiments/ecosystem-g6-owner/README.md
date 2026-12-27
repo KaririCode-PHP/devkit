@@ -4,14 +4,17 @@ This single temporary DevKit owner-control branch is not a consumer
 candidate and must not be merged. It reuses reviewed Serializer #20 at
 `a24b42f63950b8e52859a09f50951380fadd6297`, preserving the tool pins,
 provenance verifier, evidence recomputation and fail-closed execution.
-The independently approved 11-project scope is enforced by repository and
+The independently approved 11-project shared scope plus Serializer’s separate approved pilot is enforced by repository and
 PR number; the immutable candidate list `candidates.json` pins each exact
 revision, tree and Git archive digest. Manifest SHA-256:
 
-`e13d0d2b32a58301e9bacba29d847decdd0d9931183d84b44c5fc91e3a071bc3`
+`3b5c9e91b0d5ef0c40b803949a73168b44d3c1e60be56438fe5249f59c214ba7`
 
-Every project uses the exact same six-provider pins, explicit direct
-Composer transport (schema 1.1), and medium policy. The owner-approved
+The 11 shared projects use the same six-provider pins, explicit direct
+Composer transport (schema 1.1), and medium policy. Serializer retains its
+separately approved, byte-identical schema 1.0 direct configuration,
+SHA-256 `6e011efb01895c46333cad840124ddb5e1cf04379b54b3f3c28ce5f37d9dea03`, selected only for Serializer. All provider pins and
+severity policy remain identical; no approval is transferred. The owner-approved
 local configurations vary only in executable paths. The common hosted
 configuration relocates them to the independently provisioned canonical
 owner paths. It changes no provider version, executable digest, required
@@ -25,7 +28,7 @@ Policy SHA-256 (unchanged):
 
 `7ea49710bc6e7d638b83fec1c08efb065a69e2e5865c3d37f87d8bfd4528dbf2`
 
-Read-only permissions, one fresh GitHub-hosted runner per exact candidate,
+Read-only permissions, one fresh GitHub-hosted runner per exact candidate (12 projects),
 max 4 concurrent, no fail-fast, no publication, signing or write privilege.
 Each candidate uses no user credential, no ambient proxy inheritance, no
 automatic fallback, no new exclusions or suppressions. The workflow scans
@@ -46,5 +49,5 @@ full G1–G6, publication or admission authorization.
 
 No hosted execution or publication occurred when preparing these files.
 The authenticated client lacks the GitHub workflow scope; no workflow
-push or workaround was attempted. The owner has approved the exact relocated digest and shared 11-project policy.
+push or workaround was attempted. The owner has approved the exact relocated digest and shared 11-project policy and separately approved Serializer policy.
 Workflow-authorized access is required to execute this source.

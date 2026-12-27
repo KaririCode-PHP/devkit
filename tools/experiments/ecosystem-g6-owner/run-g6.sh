@@ -4,15 +4,16 @@ set -euo pipefail
 umask 077
 base=/tmp/kariricode-g6-owner
 control="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
-[[ $# == 6 ]]
+[[ $# == 7 ]]
 project=$(realpath -- "$1")
 revision=$2
 expected_tree=$3
 expected_source=$4
 config_sha=$5
 policy_sha=$6
+repository=$7
 [[ "$revision" =~ ^[0-9a-f]{40}$ && "$expected_tree" =~ ^[0-9a-f]{40}$ && "$expected_source" =~ ^[0-9a-f]{64}$ ]]
-[[ "$config_sha" == b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d ]]
+bash "$control/config-for-repository.sh" "$repository" "$config_sha" >/dev/null
 [[ "$policy_sha" == 7ea49710bc6e7d638b83fec1c08efb065a69e2e5865c3d37f87d8bfd4528dbf2 ]]
 [[ "$(realpath "$base")" == "$base" && "$(stat -c %u "$base")" == "$(id -u)" && "$(stat -c %a "$base")" == 700 ]]
 [[ "$project/" != "$base/"* && "$base/" != "$project/"* ]]
@@ -27,6 +28,8 @@ verification_phar="$base/tools/kcode.phar"
 install -m 0700 -- "$kcode" "$verification_phar"
 check 02abb14ae870e1a0c11c337f031057e48ac8541bba5bc97f5600d2f0f260e86b "$verification_phar"
 cd "$project"
+remote=$(git remote get-url origin)
+[[ "$remote" == "https://github.com/$repository" || "$remote" == "https://github.com/$repository.git" ]]
 [[ "$(git rev-parse HEAD)" == "$revision" && "$(git rev-parse HEAD^{tree})" == "$expected_tree" ]]
 [[ -z "$(git status --porcelain --untracked-files=all)" ]]
 # The project must start clean, with no ignored artifacts from earlier scans.

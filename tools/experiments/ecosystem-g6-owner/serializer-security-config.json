@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0",
+  "required": [
+    "composer-audit",
+    "composer-audit-toolchain",
+    "psalm-taint",
+    "opengrep",
+    "opengrep-config",
+    "gitleaks"
+  ],
+  "providers": [
+    {
+      "id": "composer-audit",
+      "version": "2.11.4",
+      "path": "/tmp/kariricode-g6-owner/tools/composer.phar",
+      "sha256": "564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de",
+      "timeout_ms": 300000,
+      "output_bytes": 16777216
+    },
+    {
+      "id": "composer-audit-toolchain",
+      "version": "2.11.4",
+      "path": "/tmp/kariricode-g6-owner/tools/composer.phar",
+      "sha256": "564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de",
+      "timeout_ms": 300000,
+      "output_bytes": 16777216
+    },
+    {
+      "id": "psalm-taint",
+      "version": "6.19.1",
+      "path": "/tmp/kariricode-g6-owner/tools/psalm-6.19.1/vendor/vimeo/psalm/psalm",
+      "sha256": "d99a0fef79c20f70bd5f724f7118623e009865356a99e0fa8988b9ad1f2fdd91",
+      "timeout_ms": 300000,
+      "output_bytes": 16777216
+    },
+    {
+      "id": "opengrep",
+      "version": "2.2.0",
+      "path": "/tmp/kariricode-g6-owner/tools/opengrep",
+      "sha256": "c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74",
+      "timeout_ms": 300000,
+      "output_bytes": 16777216
+    },
+    {
+      "id": "opengrep-config",
+      "version": "2.2.0",
+      "path": "/tmp/kariricode-g6-owner/tools/opengrep",
+      "sha256": "c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74",
+      "timeout_ms": 300000,
+      "output_bytes": 16777216
+    },
+    {
+      "id": "gitleaks",
+      "version": "8.30.1",
+      "path": "/tmp/kariricode-g6-owner/tools/gitleaks",
+      "sha256": "88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509",
+      "timeout_ms": 300000,
+      "output_bytes": 16777216
+    }
+  ]
+}

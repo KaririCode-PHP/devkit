@@ -5,10 +5,11 @@ umask 077
 base=/tmp/kariricode-g6-owner
 control="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 [[ $(uname -s) == Linux && $(uname -m) == x86_64 ]]
-[[ "${1:-}" == b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d ]]
+[[ $# == 3 ]]
+config_file=$(bash "$control/config-for-repository.sh" "$3" "$1")
 [[ "${2:-}" == 7ea49710bc6e7d638b83fec1c08efb065a69e2e5865c3d37f87d8bfd4528dbf2 ]]
 check() { printf '%s  %s\n' "$1" "$2" | sha256sum --check --strict; }
-check "$1" "$control/security-config.json"
+check "$1" "$control/$config_file"
 check "$2" "$control/security-policy.json"
 check 0f6a39d3ae2bc1d5011b662bf9800592ac0fa94ef38f81ff4dec229c4062b538 "$control/psalm/composer.json"
 check 5a44e752f8b44a3f86e2fefe452bf31daa496ce29900e99b856e9c0b768f4434 "$control/psalm/composer.lock"
@@ -16,7 +17,8 @@ check 5a44e752f8b44a3f86e2fefe452bf31daa496ce29900e99b856e9c0b768f4434 "$control
 mkdir -m 0700 -- "$base"
 [[ "$(realpath "$base")" == "$base" ]]
 mkdir "$base/tools" "$base/receipts"
-cp "$control/security-config.json" "$control/security-policy.json" "$base/"
+cp "$control/$config_file" "$base/security-config.json"
+cp "$control/security-policy.json" "$base/"
 fetch() { curl --disable --proto '=https' --tlsv1.2 --fail --silent --show-error --location --retry 3 --connect-timeout 10 --max-time 180 --output "$2" "$1"; }
 cd "$base/tools"
 fetch https://getcomposer.org/download/2.11.4/composer.phar composer.phar
