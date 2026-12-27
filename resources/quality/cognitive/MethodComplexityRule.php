@@ -11,6 +11,7 @@ use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Function_;
 use PHPStan\Analyser\Scope;
+use PHPStan\Reflection\ClassReflection;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 
@@ -52,7 +53,7 @@ final readonly class MethodComplexityRule implements Rule
         }
 
         $class = $scope->getClassReflection();
-        if ($node instanceof ClassMethod && null !== $class) {
+        if ($node instanceof ClassMethod && $class instanceof ClassReflection) {
             $identity = $class->getName() . '::' . $node->name->toString();
             if ($this->transport->accepts($scope->getFile(), $identity, $score)) {
                 fwrite(STDERR, \sprintf("E-100: %s cognitive %d (transported historical exception)\n", $identity, $score));
