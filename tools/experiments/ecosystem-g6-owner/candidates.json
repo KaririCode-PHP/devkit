@@ -1,0 +1,93 @@
+{
+  "schema_version": "1.0",
+  "include": [
+    {
+      "repository": "KaririCode-PHP/cache",
+      "slug": "cache",
+      "pr": 17,
+      "revision": "d9c304af38e7f29c3a106603e368571a38cc34fe",
+      "tree": "8a66e70640b6bd1b3155280efc9424450fe9a634",
+      "source_sha256": "b4d3197121c6f7c3551c22c659e9f7b5d28ed39c6726ebae10df3092d2de7ca6"
+    },
+    {
+      "repository": "KaririCode-PHP/class-discovery",
+      "slug": "class-discovery",
+      "pr": 28,
+      "revision": "674c02e470c857a89580a0b44d0759631c148835",
+      "tree": "f499f9f47efee9bc51b27d5ddb1f0537a587e4e7",
+      "source_sha256": "3e0e7b2a4c2776df101fa085b806cdf846127dc5f8456e9650152ae64828ca24"
+    },
+    {
+      "repository": "KaririCode-PHP/configurator",
+      "slug": "configurator",
+      "pr": 24,
+      "revision": "a5320086c30f1c2614315348ade4f5e70fec1ee7",
+      "tree": "7e87d8bbacc47f08e52030744c0f94629bd1fa3a",
+      "source_sha256": "fcbbf5df160ee07246295b422a4f61a6e1f453bf669427fd1c1f44700e2baf1d"
+    },
+    {
+      "repository": "KaririCode-PHP/contract",
+      "slug": "contract",
+      "pr": 60,
+      "revision": "eda0220a19e617d21cc4651c9ea8284100483842",
+      "tree": "9a4ccd3eb6e2c7017c74e9d8024f39001b47427c",
+      "source_sha256": "a393f43aa24fbf74ced5e1c5dc498e9a58ab9b80d547ffc6fa9e137831b209f2"
+    },
+    {
+      "repository": "KaririCode-PHP/data-structure",
+      "slug": "data-structure",
+      "pr": 28,
+      "revision": "3ab0dc8098c254e3cfae6f0c477656dc24f24071",
+      "tree": "ad49b98e27245bd737f209947fe614187004ede1",
+      "source_sha256": "7585dd636617d0b39bb289ab69865337fe9a47d852712265451dbfb6f7fba761"
+    },
+    {
+      "repository": "KaririCode-PHP/exception",
+      "slug": "exception",
+      "pr": 36,
+      "revision": "eb952940da1218afe8d97bda07aa197699160834",
+      "tree": "d51d6fbacd63844074d0d691e0efc41e9323ba3f",
+      "source_sha256": "cefde6c995973de5e9aa66e92db27705ebecfa4933e92ce7cb1f39d6daca9cf4"
+    },
+    {
+      "repository": "KaririCode-PHP/nosql",
+      "slug": "nosql",
+      "pr": 13,
+      "revision": "aa5f67ba7d9a1ca48a49a0b0bd64d973967f1d72",
+      "tree": "cd766d448a8f656459babc2d52f5dd972c377d41",
+      "source_sha256": "73a75c2b1b832883bd2a822938836d5389d98c7d1153efb961366ba6164370ae"
+    },
+    {
+      "repository": "KaririCode-PHP/processor-pipeline",
+      "slug": "processor-pipeline",
+      "pr": 29,
+      "revision": "697f85367c6980e7e82fd149ff5affd16e21d5ce",
+      "tree": "680f32282ccb52f26fcf02755f7da56db1190433",
+      "source_sha256": "2f86ade50d8fbb972edc322405cc2fa78ca4f2854067e5eaddb7ec8bab629ffe"
+    },
+    {
+      "repository": "KaririCode-PHP/redis",
+      "slug": "redis",
+      "pr": 9,
+      "revision": "cb374b4d12c95ac69bf3dd1e87e5a1a2538f13c8",
+      "tree": "2f75ea16ab9cb641c87ef5a62656a85a7dd813cb",
+      "source_sha256": "91226959fc652baa2cc10b2a8204dd7b52e11079145d7fc491ed16caa6721639"
+    },
+    {
+      "repository": "KaririCode-PHP/service-client",
+      "slug": "service-client",
+      "pr": 16,
+      "revision": "1c570f667c208e0c7da7f634c4bf735c4bbd7627",
+      "tree": "04e6bd94d2637269497e221c8df6755cbf03c3b3",
+      "source_sha256": "b694705e525d1bda8dd1949119fa06b7049d9ba5c5c7276246a87b411089ceed"
+    },
+    {
+      "repository": "KaririCode-PHP/validator",
+      "slug": "validator",
+      "pr": 19,
+      "revision": "a28047bf0a2f11fc53ae18f2bcd6bc424b1477e5",
+      "tree": "9898af48261e794f43fa24d14cc467082008a315",
+      "source_sha256": "362d695dceb4cb2f4ed953153da2253da880d084272b02d63ff23305ea3fc6a3"
+    }
+  ]
+}
