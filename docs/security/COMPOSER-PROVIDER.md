@@ -116,6 +116,8 @@ as clean.
   its `composer.json`, or that `.kcode/vendor` holds what the toolchain lock states.
 - Advisory coverage is what the project's repositories publish. A package from a repository without
   advisory data has no findings, and the command cannot tell.
+- The abandonment state of an audited locked package is the metadata stored in its lock. A report
+  with no abandoned packages is not a current maintenance assessment; see the separate review below.
 - A match on a Composer 2.10+ filter list (for example the malware list) or cooldown list is reported as
   an incomplete audit (exit 2), not as a finding.
 - Private repositories that need credentials are not supported: no credential is passed to Composer.
@@ -130,6 +132,101 @@ as clean.
   same project as complete, and a project without any requirement is complete with every supported
   release. Observed with 2.9.0, 2.10.0 and 2.11.3 on 2026-12-09; the reference lock `empty` does not
   cover this case.
+
+## Maintenance and abandonment review
+
+The dependency audit measures known advisories and abandonment as Composer
+reports them. The [dependency inventory](SUPPLY-CHAIN.md#dependency-inventory-kcode-sbom)
+and [dependency review](SUPPLY-CHAIN.md#dependency-and-license-review-kcode-securitydependencies)
+bind that evidence to both resolved locks, but neither verifies whether a
+repository is still maintained. An absence of advisories, an empty
+`abandoned` report, a recent release or a suggested replacement is not
+evidence that a component remains supported.
+
+Review maintenance separately for both the runtime/development resolution
+and the toolchain resolution, including transitive dependencies. For a
+release candidate, retain the exact locked package name, version and
+source reference, the inventory digest, date of the observation, and
+findings from the repositories' current published maintenance metadata.
+Composer's read-only maintenance inventory complements the governed
+audit, for example from the project root after `kcode init`:
+
+```bash
+composer --no-plugins --no-scripts --no-interaction outdated --locked --format=json
+composer --no-plugins --no-scripts --no-interaction outdated --locked --format=json --working-dir=.kcode
+```
+
+Use the current registered package record, official release/support
+information and upstream repository to corroborate maintenance state,
+provenance, abandonment or deprecation. A missing, stale or unreachable
+maintenance source is an unresolved observation, not a supported verdict.
+Record whether a newer version addresses a security defect, ends support,
+changes maintenance ownership or simply adds functionality; being outdated
+does not establish a vulnerability or abandonment.
+
+The owner disposes of each confirmed maintenance concern within the
+component's documented risk-based update/remediation time frames. If a
+replacement changes behaviour, preserve the existing contracts, score
+semantics and applicable gates with differential evidence before
+adoption; do not assume that an upstream recommendation implements the
+same rule. Where a replacement is not yet admissible, record the risk,
+mitigation, responsible owner and an explicit review/expiry instead of
+quietly treating an abandoned dependency as maintained. Do not suppress
+an audit finding, disable a provider, change a lock to obtain a green
+report, or transfer an approval to a different dependency. This review
+supports ASVS 5.0 V15.1.2 and V15.2.1; it does not independently certify
+application conformance or substitute for `kcode security:scan`,
+`kcode security:dependencies` or the release gate.
+
+### Reproduced locked versus live metadata (issue #115)
+
+On 2026-12-27, PHP 8.4.29 and the official Composer 2.11.4 PHAR
+(SHA-256 `564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de`)
+reproduced the reported discrepancy in a disposable copy of the historical
+Serializer 4.0.0 engineering lock (SHA-256
+`6864839e58dc4100bc8e7e9364cc06bbc9ec8084cb4f122c29950b420352fb0e`).
+The locked package `tomasvotruba/cognitive-complexity` 1.2.0 pinned
+`b95cac90113161b6063919bcb5aa3a51ce2aedcf` and its record lacked the
+`abandoned` field. The official Packagist package record observed on
+that date marked both 1.2.0 and 1.3.0 abandoned, recommending
+`symplify/phpstan-rules`.
+
+The comparison used the same Composer executable, lock, origin access
+and `COMPOSER_ROOT_VERSION=1.0.0`. The audit command used the exact
+arguments of the adapter above; the ordinary network-capable diagnostic
+is not an isolated G6 result.
+
+| Observation | Exit | Result |
+| --- | ---: | --- |
+| `composer audit --locked --format=json --abandoned=fail`, original lock | 0 | 0 advisories; `abandoned: []` |
+| `composer outdated --locked --format=json`, original lock | 0 | Latest 1.3.0; abandonment and recommended replacement reported |
+| `composer audit --locked --format=json --abandoned=fail`, positive control | 1 | 0 advisories; the one abandoned package reported |
+
+For the positive control only, a separate disposable lock copy gained
+`"abandoned": "symplify/phpstan-rules"` on the exact package record. Removing
+that single field made the decoded copy identical to the original.
+No package version, source reference or dependency relation changed. The
+original lock SHA-256 was unchanged before and after the observation.
+All three commands completed with empty standard error.
+
+The difference is in Composer's data source: its 2.11.4
+[AuditCommand](https://github.com/composer/composer/blob/2.11.4/src/Composer/Command/AuditCommand.php)
+passes locked package objects to
+[Auditor](https://github.com/composer/composer/blob/2.11.4/src/Composer/Advisory/Auditor.php),
+which checks abandonment on those objects.
+[ShowCommand](https://github.com/composer/composer/blob/2.11.4/src/Composer/Command/ShowCommand.php),
+used by `outdated`, checks abandonment on the latest package metadata.
+The advisory lookup is still performed by the audit. The discrepancy is
+therefore not a vulnerability finding and does not justify changing an
+admission result, relaxing the provider or editing an admitted lock.
+The maintained independent cognitive reference is governed by
+[ADR-040](../adr/ADR-040-first-party-cognitive-complexity.md); consumers
+must follow the documented migration and admission controls.
+
+References: [official Packagist metadata](https://packagist.org/packages/tomasvotruba/cognitive-complexity.json),
+[Composer `outdated`](https://getcomposer.org/doc/03-cli.md#outdated),
+[OWASP ASVS 5.0 V15](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x24-V15-Secure-Coding-and-Architecture.md),
+[issue #115](https://github.com/KaririCode-PHP/devkit/issues/115).
 
 ## Validation
 
