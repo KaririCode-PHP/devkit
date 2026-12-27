@@ -16,26 +16,30 @@ use stdClass;
 final readonly class PublicValkeyProvenance
 {
     /** Immutable DevKit resource digest, never a project-controlled value. */
-    private const string PROVENANCE_SHA256 = 'f6fa3957e4452f017fe83f8c7355e975f0eb012172c1f0ba356da7c587bc1d49';
+    private const string PROVENANCE_SHA256 = '20635f8f908ca4255c84c16c116abfd74b9eb84dde377adb763d28a2e53ad4aa';
 
     public static function contains(string $root, SecurityFinding $finding): bool
     {
         $data = $finding->toArray();
-        if ('generic-api-key' !== $data['rule'] || ! self::isRedis($root)) {
+        if ('generic-api-key' !== $data['rule']) {
             return false;
         }
         $bytes = @file_get_contents(__DIR__ . '/../../resources/security/public-valkey-provenance.json', length: 65_537);
         if (false === $bytes || ! self::verifiedRecord($bytes)) {
             return false;
         }
-        if (! ($record = json_decode($bytes, false, 16)) instanceof stdClass) {
+        if (! \is_array($record = json_decode($bytes, true, 16))) {
             return false;
         }
-        if (! \is_array($record->occurrences ?? null) || ! \is_string($record->revision ?? null) || ! \is_string($record->catalog_digest ?? null)) {
+        if (! \is_array($occurrences = $record['occurrences'] ?? null) || ! \is_string($revision = $record['revision'] ?? null) || ! \is_string($digest = $record['catalog_digest'] ?? null) || ! \is_string($manifest = $record['project_manifest_sha256'] ?? null)) {
             return false;
         }
 
-        return self::matchesRecord(root: $root, data: $data, occurrences: $record->occurrences, values: ['{revision}' => $record->revision, '{catalog_digest}' => $record->catalog_digest]);
+        if (! self::isRedis($root, $manifest)) {
+            return false;
+        }
+
+        return self::matchesRecord(root: $root, data: $data, occurrences: $occurrences, values: ['{revision}' => $revision, '{catalog_digest}' => $digest]);
     }
 
     private static function verifiedRecord(string|false $bytes): bool
@@ -51,7 +55,7 @@ final readonly class PublicValkeyProvenance
     private static function matchesRecord(string $root, array $data, array $occurrences, array $values): bool
     {
         foreach ($occurrences as $occurrence) {
-            if (! $occurrence instanceof stdClass || $data['subject'] !== ($occurrence->path ?? null)) {
+            if (! \is_array($occurrence) || $data['subject'] !== ($occurrence['path'] ?? null) || $data['line'] !== ($occurrence['line'] ?? null)) {
                 continue;
             }
             if (self::matchesOccurrence(root: $root, data: $data, expected: $occurrence, values: $values)) {
@@ -64,25 +68,36 @@ final readonly class PublicValkeyProvenance
 
     /**
      * @param array<string, string|int|null> $data
+     * @param array<mixed> $expected
      * @param array<string, string> $values
      */
-    private static function matchesOccurrence(string $root, array $data, stdClass $expected, array $values): bool
+    private static function matchesOccurrence(string $root, array $data, array $expected, array $values): bool
     {
-        if (! \is_string($expected->path ?? null) || ! \is_string($expected->assignment ?? null) || ! \is_int($data['line']) || $data['line'] < 1) {
+        if (! \is_string($path = $expected['path'] ?? null) || ! \is_string($assignment = $expected['assignment'] ?? null) || ! \is_string($digest = $expected['source_sha256'] ?? null) || ! \is_int($data['line']) || $data['line'] < 1) {
             return false;
         }
-        $source = self::read($root . '/' . $expected->path, 8_388_608);
-        if (null === $source || self::lineAt($source, $data['line']) !== strtr($expected->assignment, $values)) {
+        $source = self::read($root . '/' . $path, 8_388_608);
+        if (! self::hasDigest($source, $digest) || null === $source || self::lineAt($source, $data['line']) !== strtr($assignment, $values)) {
             return false;
         }
 
-        return self::matchesColumns(line: $data['line'], observed: $data['occurrence'], columns: $expected->columns ?? null);
+        return self::matchesColumns(line: $data['line'], observed: $data['occurrence'], columns: $expected['columns'] ?? null);
     }
 
     private static function matchesColumns(int $line, string|int|null $observed, mixed $columns): bool
     {
-        return \is_array($columns) && \is_int($columns[0] ?? null) && \is_int($columns[1] ?? null)
-            && $observed === \sprintf('%d:%d-%d:%d', $line, $columns[0], $line, $columns[1]);
+        if (! \is_array($columns)) {
+            return false;
+        }
+        $start = self::integer($columns[0] ?? null);
+        $end = self::integer($columns[1] ?? null);
+
+        return null !== $start && null !== $end && $observed === \sprintf('%d:%d-%d:%d', $line, $start, $line, $end);
+    }
+
+    private static function integer(mixed $value): ?int
+    {
+        return \is_int($value) ? $value : null;
     }
 
     private static function lineAt(string $source, int $number): ?string
@@ -101,14 +116,19 @@ final readonly class PublicValkeyProvenance
         return false === $end ? substr($source, $start) : substr($source, $start, $end - $start);
     }
 
-    private static function isRedis(string $root): bool
+    private static function isRedis(string $root, string $digest): bool
     {
         $bytes = self::read($root . '/composer.json', 65_536);
-        if (null === $bytes || ! ($package = json_decode($bytes, false, 16)) instanceof stdClass) {
+        if (! self::hasDigest($bytes, $digest) || null === $bytes || ! ($package = json_decode($bytes, false, 16)) instanceof stdClass) {
             return false;
         }
 
         return 'kariricode/redis' === ($package->name ?? null);
+    }
+
+    private static function hasDigest(?string $bytes, string $digest): bool
+    {
+        return null !== $bytes && hash_equals($digest, hash('sha256', $bytes));
     }
 
     /** @param int<1, 8388608> $maximum */

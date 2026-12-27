@@ -27,7 +27,11 @@ the entire line is the exact assignment in one of the two known source
 paths. This is not a permissive key-name, entropy, path, or digest-pattern
 rule. The raw report, log and exit status are validated first, and every
 finding is normalized before classification. Classification requires the
-exact reported occurrence in a bounded, canonical, non-symlink file.
+exact reported line number and columns in a bounded, canonical, non-symlink
+file whose full SHA-256 matches the audited Redis revision. The complete
+project composer.json is likewise fixed by SHA-256; a copied project name
+is not enough. A moved, duplicate or changed line, or any neighboring
+change in either file, invalidates the corresponding proof.
 The rest of both files and all other rules are scanned normally; the scanner
 configuration itself is unchanged. The finding stays in the normalized
 report with its original rule, occurrence and provider identity; only

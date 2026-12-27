@@ -133,7 +133,7 @@ final class GitleaksAdapterTest extends TestCase
 
     #[Test]
     #[Group('fail-closed')]
-    public function classifiesOnlyTheProvenPublicSourceAndRetainsUncertainFindings(): void
+    public function refusesSyntheticIdentityEvenWhenThePublicAssignmentMatches(): void
     {
         $relative = '.github/workflows/ci.yml';
         $source = $this->root . '/' . $relative;
@@ -141,16 +141,16 @@ final class GitleaksAdapterTest extends TestCase
         $manifest = $this->root . '/composer.json';
         $record = json_decode((string) file_get_contents(__DIR__ . '/../../../resources/security/public-valkey-provenance.json'), true, flags: JSON_THROW_ON_ERROR);
         $line = strtr($record['occurrences'][0]['assignment'], ['{revision}' => $record['revision']]);
-        $finding = ['StartColumn' => 4, 'EndColumn' => 58] + self::leak('generic-api-key', $relative, 2);
+        $finding = ['StartColumn' => 4, 'EndColumn' => 58] + self::leak('generic-api-key', $relative, 38);
         $result = new BoundedResult(ExecutionOutcome::Completed, 3, json_encode([$finding], JSON_THROW_ON_ERROR), "9:40AM WRN leaks found: 1\n");
         $adapter = $this->adapter();
 
         file_put_contents($manifest, '{"name":"kariricode/redis"}');
-        file_put_contents($source, "env:\n{$line}\n");
+        file_put_contents($source, str_repeat("# fixture\n", 37) . $line . "\n");
         $classified = $adapter->normalize($result);
         $this->assertCount(1, $classified);
-        $this->assertSame('info', $classified[0]->toArray()['severity']);
-        $this->assertSame('other', $classified[0]->toArray()['category']);
+        $this->assertSame('unknown', $classified[0]->toArray()['severity']);
+        $this->assertSame('secret', $classified[0]->toArray()['category']);
         $this->assertSame('generic-api-key', $classified[0]->toArray()['rule']);
 
         foreach ([
@@ -165,7 +165,7 @@ final class GitleaksAdapterTest extends TestCase
             $this->assertSame('unknown', $adapter->normalize($result)[0]->toArray()['severity']);
         }
 
-        file_put_contents($source, "env:\n{$line}\n");
+        file_put_contents($source, str_repeat("# fixture\n", 37) . $line . "\n");
         foreach ([['StartColumn' => 5], ['RuleID' => 'github-pat'], ['EndLine' => 3]] as $change) {
             $modified = new BoundedResult(ExecutionOutcome::Completed, 3, json_encode([$change + $finding], JSON_THROW_ON_ERROR), "9:40AM WRN leaks found: 1\n");
             $this->assertSame('unknown', $adapter->normalize($modified)[0]->toArray()['severity']);
@@ -187,6 +187,19 @@ final class GitleaksAdapterTest extends TestCase
         $this->assertTrue($test->invoke(null, $bytes));
         foreach ([false, '', '{', $bytes . "\n", str_replace('451', '452', $bytes)] as $changed) {
             $this->assertFalse($test->invoke(null, $changed));
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function refusesMissingAndModifiedSourceDigest(): void
+    {
+        $test = new \ReflectionMethod(PublicValkeyProvenance::class, 'hasDigest');
+        $content = "public provenance fixture\n";
+        $digest = hash('sha256', $content);
+        $this->assertTrue($test->invoke(null, $content, $digest));
+        foreach ([null, '', $content . "\n", str_replace('public', 'private', $content)] as $changed) {
+            $this->assertFalse($test->invoke(null, $changed, $digest));
         }
     }
 
