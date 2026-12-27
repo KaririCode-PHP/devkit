@@ -64,6 +64,8 @@ use PhpParser\Node\Stmt\Switch_;
 use PhpParser\Node\Stmt\TryCatch;
 use PhpParser\Node\Stmt\While_;
 use PhpParser\NodeFinder;
+use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\ParserFactory;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -193,6 +195,9 @@ function baseline(string $file, array $budgets): array
     $baseline = [];
 
     foreach ($data as $metric => $entries) {
+        if ('cognitive' === $metric && realpath($file) === realpath(LegacyCognitiveTransport::BASELINE)) {
+            continue; // Already verified by the closed E-100 transport.
+        }
         if (! \is_string($metric) || ! isset($budgets[$metric]) || ! \is_array($entries)) {
             throw new RuntimeException('Invalid complexity baseline metric.');
         }
@@ -252,6 +257,7 @@ $arguments = \array_slice($argv, 1);
 $manifest = array_shift($arguments);
 $lanesFile = array_shift($arguments);
 $scorerFile = array_shift($arguments);
+$transportFile = array_shift($arguments);
 if ($manifest === null || ! is_file($manifest) || $lanesFile === null || ! is_file($lanesFile)) {
     fwrite(STDERR, "complexity: run it as kcode complexity, which hands it the specification manifest and the lanes of devkit.php.\n");
     exit(2);
@@ -261,6 +267,11 @@ if ($scorerFile === null || ! is_file($scorerFile)) {
     exit(2);
 }
 require $scorerFile;
+if ($transportFile === null || ! is_file($transportFile)) {
+    fwrite(STDERR, "complexity: the bundled E-100 verifier is unavailable.\n");
+    exit(2);
+}
+require $transportFile;
 if (\count($arguments) > 2 || array_any($arguments, static fn(string $argument): bool => str_starts_with($argument, '-'))) {
     fwrite(STDERR, "Usage: kcode complexity [<source-dir> [<baseline.json>]]\n");
     exit(2);
@@ -274,7 +285,9 @@ if (! is_dir($directory)) {
     exit(2);
 }
 $parser = new ParserFactory()->createForHostVersion();
+$transport = LegacyCognitiveTransport::load($workingDirectory, $manifest, $lanesFile);
 $accepted = isset($arguments[1]) ? baseline($arguments[1], $budgets) : [];
+$transported = [];
 $breaches = [];
 $violations = [];
 $warnings = [];
@@ -289,6 +302,7 @@ foreach ($files as $file) {
     }
 
     $ast = $parser->parse((string) file_get_contents($file->getPathname())) ?? [];
+    $ast = new NodeTraverser(new NameResolver())->traverse($ast);
 
     foreach (new NodeFinder()->findInstanceOf($ast, Function_::class) as $function) {
         ++$functions;
@@ -308,7 +322,13 @@ foreach ($files as $file) {
             $public += $method->isPublic() ? 1 : 0;
             $score = $cognitive->score($method);
             if ($score > $maxCognitive) {
-                $violations[] = \sprintf('%s cognitive %d > %d', $where, $score, $maxCognitive);
+                $identity = isset($type->namespacedName) ? $type->namespacedName->toString() . '::' . $method->name->toString() : '';
+                if ($transport->accepts($file->getPathname(), $identity, $score) && ! isset($transported[$identity])) {
+                    $transported[$identity] = true;
+                    echo \sprintf("E-100: %s cognitive %d (transported historical exception)\n", $identity, $score);
+                } else {
+                    $violations[] = \sprintf('%s cognitive %d > %d', $where, $score, $maxCognitive);
+                }
             }
 
             $measured = [
@@ -333,6 +353,12 @@ foreach ($files as $file) {
         if ($public > $maxPublic) {
             $warnings[] = \sprintf('%s has %d public methods (soft budget %d)', $name, $public, $maxPublic);
         }
+    }
+}
+
+foreach ($transport->methods() as $identity) {
+    if (! isset($transported[$identity])) {
+        $violations[] = 'E-100: activated method not measured: ' . $identity;
     }
 }
 
@@ -373,7 +399,7 @@ foreach ($violations as $violation) {
 if ($functions > 0) {
     echo \sprintf("complexity: %d named functions checked for cognitive complexity\n", $functions);
 }
-$acceptedCount = array_sum(array_map(count(...), $accepted));
+$acceptedCount = array_sum(array_map(count(...), $accepted)) + \count($transported);
 echo $violations === []
     ? \sprintf(
         "complexity: %d methods within the §13 budgets of the Specification %s; %d accepted breaches%s\n",

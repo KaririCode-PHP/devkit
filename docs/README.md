@@ -16,7 +16,7 @@
 The [technical index](INDEX.md) lists every document, including the security
 engineering records and the research behind them.
 
-The release target is 1.14.0 (publication requires the admitted signed tag). A command or setting marked "(unreleased)" exists
+The release target is 1.14.1 (publication requires the admitted signed tag). A command or setting marked "(unreleased)" exists
 only on the `main` branch; the [changelog](../CHANGELOG.md#unreleased) lists
 those changes.
 

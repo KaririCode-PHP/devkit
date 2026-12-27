@@ -7,7 +7,9 @@ namespace KaririCode\Devkit\Configuration;
 use KaririCode\Devkit\Contract\ConfigGenerator;
 use KaririCode\Devkit\Core\BundledFiles;
 use KaririCode\Devkit\Core\ProjectContext;
+use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Exception\QualityScriptWorkspaceException;
+use KaririCode\Devkit\Performance\ComplexityLaneContext;
 use Override;
 
 /**
@@ -18,6 +20,9 @@ final readonly class CognitiveExtensionFileGenerator implements ConfigGenerator
 {
     public const array FILES = [
         'CognitiveComplexity.php',
+        'LegacyCognitiveTransport.php',
+        'legacy-manifest.json',
+        'legacy-lanes.json',
         'LegacyClassComplexity.php',
         'MethodComplexityRule.php',
         'LegacyClassComplexityRule.php',
@@ -47,7 +52,11 @@ final readonly class CognitiveExtensionFileGenerator implements ConfigGenerator
     #[Override]
     public function generate(ProjectContext $context): string
     {
-        $content = BundledFiles::script($this->outputPath());
+        $content = match ($this->file) {
+            'legacy-manifest.json' => Specification::bundled()->manifest,
+            'legacy-lanes.json' => ComplexityLaneContext::document($context),
+            default => BundledFiles::script($this->outputPath()),
+        };
         if ('' === $content) {
             throw QualityScriptWorkspaceException::materializationFailed();
         }
