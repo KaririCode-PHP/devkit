@@ -380,6 +380,14 @@ jobs:
           mkdir "$RUNNER_TEMP/scan-report"
           php tests/security-scan-real.php "${tools[@]}" "--report=$RUNNER_TEMP/scan-report"
           php tests/security-scan-real.php "${tools[@]}" --kcode=build/kcode.phar
+          provenance="$RUNNER_TEMP/redis-provenance-source"
+          mkdir -p "$provenance/.github/workflows" "$provenance/src/Core/Catalog/Generated"
+          base=https://raw.githubusercontent.com/KaririCode-PHP/redis/cb374b4d12c95ac69bf3dd1e87e5a1a2538f13c8
+          for file in composer.json .github/workflows/ci.yml src/Core/Catalog/Generated/CommandTable.php; do
+            curl --fail --silent --show-error --proto '=https' --max-time 45 --max-filesize 1000000 --output "$provenance/$file" "$base/$file"
+          done
+          (cd "$provenance" && printf '%s\n' 'bdd24c13a683be07be840ce2a4f8ee671f8cd14a3e8ae1127466fa4c1cd93660  composer.json' 'a7f8c4db98fcf99f1c9983ddbbd8a8cdfeb664a4bdd31a1b0ca5b0b336ec5a96  .github/workflows/ci.yml' 'd15f8abf5e260204671b345f97d63984f1b2d86812590e3e4a907546ee343742  src/Core/Catalog/Generated/CommandTable.php' | sha256sum --check --strict)
+          php tests/gitleaks-public-provenance-real.php "$RUNNER_TEMP/gitleaks/gitleaks" "$provenance"
 
       - name: Container image scan real-tool regression
         run: |

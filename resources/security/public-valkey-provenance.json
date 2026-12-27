@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0",
+  "project": "kariricode/redis",
+  "upstream": "https://github.com/valkey-io/valkey",
+  "tag": "9.2.2",
+  "revision": "c949477343c6fcdd984530d905f8b73f35951da8",
+  "catalog_files": 451,
+  "catalog_digest_algorithm": "sha256 of newline-joined sorted filename space sha256(file)",
+  "catalog_digest": "4d2aa485a5fa11c40f6486298e6de5c159f773fdee21aea40727cc40c1c3f518",
+  "rule": "generic-api-key",
+  "occurrences": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "assignment": "  VALKEY_COMMIT: {revision}",
+      "columns": [
+        4,
+        58
+      ],
+      "line": 38,
+      "source_sha256": "a7f8c4db98fcf99f1c9983ddbbd8a8cdfeb664a4bdd31a1b0ca5b0b336ec5a96"
+    },
+    {
+      "path": "src/Core/Catalog/Generated/CommandTable.php",
+      "assignment": "    public const string VALKEY_COMMIT = '{revision}';",
+      "columns": [
+        26,
+        83
+      ],
+      "line": 34,
+      "source_sha256": "d15f8abf5e260204671b345f97d63984f1b2d86812590e3e4a907546ee343742"
+    },
+    {
+      "path": "src/Core/Catalog/Generated/CommandTable.php",
+      "assignment": "    public const string VALKEY_SOURCES_SHA256 = '{catalog_digest}';",
+      "columns": [
+        26,
+        115
+      ],
+      "line": 35,
+      "source_sha256": "d15f8abf5e260204671b345f97d63984f1b2d86812590e3e4a907546ee343742"
+    }
+  ],
+  "audited_revision": "cb374b4d12c95ac69bf3dd1e87e5a1a2538f13c8",
+  "project_manifest_sha256": "bdd24c13a683be07be840ce2a4f8ee671f8cd14a3e8ae1127466fa4c1cd93660"
+}
