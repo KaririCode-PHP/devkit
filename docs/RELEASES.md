@@ -2,7 +2,9 @@
 
 [Handbook](README.md) · [Building](BUILDING.md) · [Changelog](../CHANGELOG.md)
 
-Release target 1.14.0 bundles the signed Specification 4.10.1 reference (E-099) and introduces the opt-in first-party PHPStan cognitive extension ([ADR-040](adr/ADR-040-first-party-cognitive-complexity.md)). The method ceiling remains 15; the independent legacy class constraint is preserved conservatively. Migration is explicit, retains existing analysis paths and budgets, and rejects nonempty dependency-tree selectors. Publication requires successful candidate CI and the signed tag described below.
+Release target 1.14.1 bundles the signed Specification 4.10.3 reference (E-100), carrying only the four exact authorized Parser cognitive exceptions into both complexity checks and PHPStan. Provenance, the method fingerprint and the performance lane must all match. The method ceiling and all other findings remain unchanged. Publication requires successful candidate CI and the signed tag described below.
+
+Release 1.14.0 bundles the signed Specification 4.10.1 reference (E-099) and introduces the opt-in first-party PHPStan cognitive extension ([ADR-040](adr/ADR-040-first-party-cognitive-complexity.md)). The method ceiling remains 15; the independent legacy class constraint is preserved conservatively. Migration is explicit, retains existing analysis paths and budgets, and rejects nonempty dependency-tree selectors. Publication requires successful candidate CI and the signed tag described below.
 
 Release 1.13.0 adds explicit opt-in OpenGrep 2.2.0 providers for both existing rule scopes, keeps Semgrep as the default, and verifies the official component security floor during artifact admission. It bundles the signed Specification 4.10.0 reference manifest, adds owner-bound ASVS component minimum checks and owner-governed Composer audit transport, and rejects explicitly null assurance profiles. It distinguishes development quality from release admission without changing declarations of verified conformance. Publication requires successful candidate CI and the signed tag described below.
 

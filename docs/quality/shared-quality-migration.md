@@ -21,7 +21,7 @@ The shared commands do not change acceptance thresholds or mask failures.
 | `tools/sbom.php` | `kcode sbom sbom.cdx.json` | Keep the artifact retention, the lock provenance and the output path. |
 | `tools/quality/coverage-evidence.php` | `kcode coverage:evidence` | Keep the source layout, the revision and the run identity. |
 
-## Cognitive-complexity extension (1.14.0 release target)
+## Cognitive-complexity extension (since 1.14.0)
 
 Only migrate after verifying the admitted, signed DevKit release and its
 Specification pin. For a root PHPStan configuration using the abandoned
@@ -39,6 +39,11 @@ before `kcode quality` and the existing `kcode complexity` gate.
 A project that only installed the old package but did not include its rule
 must retain its existing complexity gate. A successful lock migration is
 not component admission; execute all applicable gates on the exact candidate.
+
+Release 1.14.1 additionally supports the four exact Parser exceptions authorized by
+Specification 4.10.3 E-100. Their signed source, recorded method fingerprint and
+performance lane must match; any other finding remains subject to the ordinary
+ceiling. Do not carry file-wide ignores forward.
 
 ## Evidence operations
 

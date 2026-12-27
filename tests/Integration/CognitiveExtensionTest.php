@@ -21,6 +21,11 @@ final class CognitiveExtensionTest extends KcodeTestCase
         foreach (CognitiveExtensionFileGenerator::FILES as $file) {
             $generated = $this->projectRoot . '/.kcode/cognitive/' . $file;
             self::assertFileExists($generated);
+            if (str_starts_with($file, 'legacy-')) {
+                self::assertJson((string) file_get_contents($generated));
+
+                continue;
+            }
             self::assertSame(
                 hash_file('sha256', \dirname(__DIR__, 2) . '/resources/quality/cognitive/' . $file),
                 hash_file('sha256', $generated),

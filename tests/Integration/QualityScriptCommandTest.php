@@ -639,7 +639,7 @@ final class QualityScriptCommandTest extends KcodeTestCase
         $manifest['rules']['complexity']['matchCountsOnce'] = false;
         file_put_contents($this->projectRoot . '/manifest.json', json_encode($manifest, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT));
         file_put_contents($this->projectRoot . '/lanes.json', '{"lanes": [], "problem": null}');
-        $other = $this->script([$this->projectRoot . '/manifest.json', $this->projectRoot . '/lanes.json', \dirname(__DIR__, 2) . '/resources/quality/cognitive/CognitiveComplexity.php', 'src']);
+        $other = $this->script([$this->projectRoot . '/manifest.json', $this->projectRoot . '/lanes.json', \dirname(__DIR__, 2) . '/resources/quality/cognitive/CognitiveComplexity.php', \dirname(__DIR__, 2) . '/resources/quality/cognitive/LegacyCognitiveTransport.php', 'src']);
         $this->assertNotSame(0, $other['exitCode']);
         $this->assertStringContainsString('counts complexity in a way this script does not: matchCountsOnce.', $other['stdout'] . $other['stderr']);
 
@@ -650,7 +650,7 @@ final class QualityScriptCommandTest extends KcodeTestCase
         $manifest['rules']['complexity']['matchCountsOnce'] = true;
         unset($manifest['rules']['complexity']['cognitive']);
         file_put_contents($this->projectRoot . '/manifest.json', json_encode($manifest, JSON_THROW_ON_ERROR));
-        $invalid = $this->script([$this->projectRoot . '/manifest.json', $this->projectRoot . '/lanes.json', \dirname(__DIR__, 2) . '/resources/quality/cognitive/CognitiveComplexity.php', 'src']);
+        $invalid = $this->script([$this->projectRoot . '/manifest.json', $this->projectRoot . '/lanes.json', \dirname(__DIR__, 2) . '/resources/quality/cognitive/CognitiveComplexity.php', \dirname(__DIR__, 2) . '/resources/quality/cognitive/LegacyCognitiveTransport.php', 'src']);
         $this->assertNotSame(0, $invalid['exitCode']);
         $this->assertStringContainsString('no complexity budget for cognitive', $invalid['stdout'] . $invalid['stderr']);
     }
@@ -672,7 +672,7 @@ final class QualityScriptCommandTest extends KcodeTestCase
         file_put_contents($this->projectRoot . '/manifest.json', json_encode($manifest, JSON_THROW_ON_ERROR));
         file_put_contents($this->projectRoot . '/lanes.json', '{"lanes": [], "problem": null}');
 
-        $result = $this->script([$this->projectRoot . '/manifest.json', $this->projectRoot . '/lanes.json', \dirname(__DIR__, 2) . '/resources/quality/cognitive/CognitiveComplexity.php', 'src']);
+        $result = $this->script([$this->projectRoot . '/manifest.json', $this->projectRoot . '/lanes.json', \dirname(__DIR__, 2) . '/resources/quality/cognitive/CognitiveComplexity.php', \dirname(__DIR__, 2) . '/resources/quality/cognitive/LegacyCognitiveTransport.php', 'src']);
         $this->assertNotSame(0, $result['exitCode']);
         $this->assertStringContainsString('counts complexity in a way this script does not: cognitiveReference.', $result['stdout'] . $result['stderr']);
     }
