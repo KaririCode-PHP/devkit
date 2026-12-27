@@ -55,7 +55,7 @@ foreach (['complexity.php', 'cognitive/CognitiveComplexity.php', 'cognitive/Lega
 echo "  + resources/quality/: 14 scripts and extension resources\n";
 
 // Rules the Semgrep providers hand to the external tool.
-foreach (['semgrep-php.yaml', 'semgrep-config.yaml'] as $ruleset) {
+foreach (['semgrep-php.yaml', 'semgrep-config.yaml', 'public-valkey-provenance.json'] as $ruleset) {
     $relative = 'resources/security/' . $ruleset;
     $rules = file_get_contents($root . '/' . $relative);
     if ($rules === false) {
@@ -63,7 +63,7 @@ foreach (['semgrep-php.yaml', 'semgrep-config.yaml'] as $ruleset) {
     }
     $phar[$relative] = $rules;
 }
-echo "  + resources/security/: 2 rulesets\n";
+echo "  + resources/security/: 2 rulesets and verified provenance record\n";
 
 // The KaririCode Specification manifest that kcode checks against, and its pin.
 foreach (['manifest.json', 'pin.json'] as $document) {

@@ -16,6 +16,7 @@ use KaririCode\Devkit\Exception\InvalidSecurityFindingException;
 use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\GitleaksAdapter;
+use KaririCode\Devkit\Security\PublicValkeyProvenance;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -29,6 +30,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(GitleaksUnauditableProjectException::class)]
 #[CoversClass(GitleaksUnsupportedVersionException::class)]
 #[CoversClass(GitleaksAdapter::class)]
+#[CoversClass(PublicValkeyProvenance::class)]
 final class GitleaksAdapterTest extends TestCase
 {
     private string $root = '';
@@ -127,6 +129,65 @@ final class GitleaksAdapterTest extends TestCase
         ], $findings[0]->toArray());
         $this->assertSame('src/Settings.php', $findings[1]->toArray()['subject']);
         $this->assertStringNotContainsString('canary', $findings[0]->canonicalJson() . $findings[1]->canonicalJson());
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function classifiesOnlyTheProvenPublicSourceAndRetainsUncertainFindings(): void
+    {
+        $relative = '.github/workflows/ci.yml';
+        $source = $this->root . '/' . $relative;
+        mkdir(\dirname($source), 0o700, true);
+        $manifest = $this->root . '/composer.json';
+        $record = json_decode((string) file_get_contents(__DIR__ . '/../../../resources/security/public-valkey-provenance.json'), true, flags: JSON_THROW_ON_ERROR);
+        $line = strtr($record['occurrences'][0]['assignment'], ['{revision}' => $record['revision']]);
+        $finding = ['StartColumn' => 4, 'EndColumn' => 58] + self::leak('generic-api-key', $relative, 2);
+        $result = new BoundedResult(ExecutionOutcome::Completed, 3, json_encode([$finding], JSON_THROW_ON_ERROR), "9:40AM WRN leaks found: 1\n");
+        $adapter = $this->adapter();
+
+        file_put_contents($manifest, '{"name":"kariricode/redis"}');
+        file_put_contents($source, "env:\n{$line}\n");
+        $classified = $adapter->normalize($result);
+        $this->assertCount(1, $classified);
+        $this->assertSame('info', $classified[0]->toArray()['severity']);
+        $this->assertSame('other', $classified[0]->toArray()['category']);
+        $this->assertSame('generic-api-key', $classified[0]->toArray()['rule']);
+
+        foreach ([
+            ['{"name":"kariricode/other"}', "env:\n{$line}\n"],
+            ['{', "env:\n{$line}\n"],
+            ['{"name":"kariricode/redis"}', "env:\n{$line} # extra text\n"],
+            ['{"name":"kariricode/redis"}', "env:\n" . str_replace('c9494', 'a9494', $line) . "\n"],
+            ['{"name":"kariricode/redis"}', "{$line}\n"],
+        ] as [$manifestBytes, $sourceBytes]) {
+            file_put_contents($manifest, $manifestBytes);
+            file_put_contents($source, $sourceBytes);
+            $this->assertSame('unknown', $adapter->normalize($result)[0]->toArray()['severity']);
+        }
+
+        file_put_contents($source, "env:\n{$line}\n");
+        foreach ([['StartColumn' => 5], ['RuleID' => 'github-pat'], ['EndLine' => 3]] as $change) {
+            $modified = new BoundedResult(ExecutionOutcome::Completed, 3, json_encode([$change + $finding], JSON_THROW_ON_ERROR), "9:40AM WRN leaks found: 1\n");
+            $this->assertSame('unknown', $adapter->normalize($modified)[0]->toArray()['severity']);
+        }
+
+        unlink($source);
+        $this->assertSame('unknown', $adapter->normalize($result)[0]->toArray()['severity']);
+        file_put_contents($this->root . '/copy', "env:\n{$line}\n");
+        symlink($this->root . '/copy', $source);
+        $this->assertSame('unknown', $adapter->normalize($result)[0]->toArray()['severity']);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function refusesAnAbsentOrChangedBundledProvenanceRecord(): void
+    {
+        $test = new \ReflectionMethod(PublicValkeyProvenance::class, 'verifiedRecord');
+        $bytes = (string) file_get_contents(__DIR__ . '/../../../resources/security/public-valkey-provenance.json');
+        $this->assertTrue($test->invoke(null, $bytes));
+        foreach ([false, '', '{', $bytes . "\n", str_replace('451', '452', $bytes)] as $changed) {
+            $this->assertFalse($test->invoke(null, $changed));
+        }
     }
 
     #[Test]

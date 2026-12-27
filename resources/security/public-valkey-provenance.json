@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "project": "kariricode/redis",
+  "upstream": "https://github.com/valkey-io/valkey",
+  "tag": "9.2.2",
+  "revision": "c949477343c6fcdd984530d905f8b73f35951da8",
+  "catalog_files": 451,
+  "catalog_digest_algorithm": "sha256 of newline-joined sorted filename space sha256(file)",
+  "catalog_digest": "4d2aa485a5fa11c40f6486298e6de5c159f773fdee21aea40727cc40c1c3f518",
+  "rule": "generic-api-key",
+  "occurrences": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "assignment": "  VALKEY_COMMIT: {revision}",
+      "columns": [
+        4,
+        58
+      ]
+    },
+    {
+      "path": "src/Core/Catalog/Generated/CommandTable.php",
+      "assignment": "    public const string VALKEY_COMMIT = '{revision}';",
+      "columns": [
+        26,
+        83
+      ]
+    },
+    {
+      "path": "src/Core/Catalog/Generated/CommandTable.php",
+      "assignment": "    public const string VALKEY_SOURCES_SHA256 = '{catalog_digest}';",
+      "columns": [
+        26,
+        115
+      ]
+    }
+  ]
+}

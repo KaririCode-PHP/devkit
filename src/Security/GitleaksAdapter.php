@@ -90,7 +90,19 @@ final readonly class GitleaksAdapter implements ScanProvider
     #[\Override]
     public function normalize(BoundedResult $result): array
     {
-        return FindingSet::normalize(array_map($this->finding(...), $this->leaks($result)));
+        $findings = array_map($this->finding(...), $this->leaks($result));
+
+        return FindingSet::normalize(array_map($this->classify(...), $findings));
+    }
+
+    /** Keep the finding's original provider, rule, pin, location and count. */
+    private function classify(SecurityFinding $finding): SecurityFinding
+    {
+        if (! PublicValkeyProvenance::contains($this->root, $finding)) {
+            return $finding;
+        }
+
+        return SecurityFinding::fromArray(['category' => 'other', 'severity' => 'info', 'confidence' => 'high'] + $finding->toArray());
     }
 
     /**
