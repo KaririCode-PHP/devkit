@@ -135,6 +135,11 @@ Exit codes:
 | 2 | The arguments, the SBOM or the evidence were not admitted, the report file could not be written, or the evidence holds findings for packages the SBOM does not list in that scope |
 
 Whether findings block is decided by `kcode security:scan` under the owner policy, not by this command.
+The inventory and dependency-audit reports do not independently establish
+whether a repository is still maintained. Review the live maintenance and
+abandonment metadata separately; see [the maintenance review and controlled
+locked-metadata reproduction](COMPOSER-PROVIDER.md#maintenance-and-abandonment-review).
+
 
 ### Limits of the review
 
