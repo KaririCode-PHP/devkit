@@ -10,6 +10,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [1.14.2] — 2026-12-27
+
+### Fixed
+
+- Classify exactly three independently verified public Valkey catalog
+  provenance findings in the audited Redis candidate as informational,
+  retaining their original provider, rule, occurrence and finding count.
+  The immutable provenance record, full audited source and manifest hashes,
+  and each reported location must agree; any uncertainty remains blocking
+  (ADR-041). The default Gitleaks rules and owner security policy are unchanged.
+
+---
+
 ## [1.14.1] — 2026-12-27
 
 ### Fixed
