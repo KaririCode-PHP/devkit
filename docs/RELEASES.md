@@ -2,7 +2,7 @@
 
 [Handbook](README.md) · [Building](BUILDING.md) · [Changelog](../CHANGELOG.md)
 
-Release target 1.14.1 bundles the signed Specification 4.10.3 reference (E-100), carrying only the four exact authorized Parser cognitive exceptions into both complexity checks and PHPStan. Provenance, the method fingerprint and the performance lane must all match. The method ceiling and all other findings remain unchanged. Publication requires successful candidate CI and the signed tag described below.
+Release target 1.14.2 retains the signed Specification 4.10.3 reference and the four exact Parser cognitive exceptions (E-100) from 1.14.1. It classifies three verified public Valkey provenance findings in the exact audited Redis candidate as informational (ADR-041), retaining every finding and refusing any changed source, occurrence, rule, project identity or bundled provenance record. Scanner configuration and owner policy thresholds are unchanged. Publication requires successful candidate CI and the signed tag described below.
 
 Release 1.14.0 bundles the signed Specification 4.10.1 reference (E-099) and introduces the opt-in first-party PHPStan cognitive extension ([ADR-040](adr/ADR-040-first-party-cognitive-complexity.md)). The method ceiling remains 15; the independent legacy class constraint is preserved conservatively. Migration is explicit, retains existing analysis paths and budgets, and rejects nonempty dependency-tree selectors. Publication requires successful candidate CI and the signed tag described below.
 
