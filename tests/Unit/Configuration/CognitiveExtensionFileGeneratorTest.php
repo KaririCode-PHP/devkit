@@ -23,7 +23,7 @@ final class CognitiveExtensionFileGeneratorTest extends TestCase
             $names[] = $generator->toolName();
         }
 
-        self::assertCount(6, array_unique($names));
+        self::assertCount(9, array_unique($names));
     }
 
     #[Test]

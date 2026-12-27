@@ -4,18 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
-use InvalidArgumentException;
-
-use const JSON_THROW_ON_ERROR;
-use const JSON_UNESCAPED_SLASHES;
-
 use KaririCode\Devkit\Core\BundledFiles;
 use KaririCode\Devkit\Core\Devkit;
-use KaririCode\Devkit\Core\ProjectContext;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Exception\UnknownQualityScriptException;
-use KaririCode\Devkit\Performance\BenchmarkPlan;
-use KaririCode\Devkit\Performance\InstructionGate;
+use KaririCode\Devkit\Performance\ComplexityLaneContext;
 use Override;
 
 /**
@@ -90,36 +83,14 @@ final class QualityScriptCommand extends AbstractCommand
             $contents[] = Specification::bundled()->manifest;
         }
         if ($this->definition[5]) {
-            $contents[] = $this->lanes($context);
+            $contents[] = ComplexityLaneContext::document($context);
         }
 
         if ('complexity' === $this->commandName) {
             $contents[] = BundledFiles::script('cognitive/CognitiveComplexity.php');
+            $contents[] = BundledFiles::script('cognitive/LegacyCognitiveTransport.php');
         }
 
         return new BundledFiles($executor, $context)->with($contents, static fn(array $files): int => $executor->passthru(['php', ...$files, ...$arguments]));
-    }
-
-    /**
-     * The lanes of the instruction gate that devkit.php declares, each named as `kcode perf:cachegrind` names it
-     * (`<benchmark>/<mode>`), as JSON: `{"lanes": [...], "problem": null}`. When the `performance` entry cannot
-     * be read, the lanes are empty and `problem` says why; the script reports it only for an entry that needs a lane.
-     */
-    private function lanes(ProjectContext $context): string
-    {
-        try {
-            $plan = BenchmarkPlan::fromArray($context->performance, $context->projectRoot, Specification::bundled()->performance);
-            $lanes = [];
-            foreach ($plan->benchmarks as $benchmark) {
-                foreach ($plan->modes as $mode) {
-                    $lanes[] = InstructionGate::lane($benchmark, $mode);
-                }
-            }
-            $document = ['lanes' => $lanes, 'problem' => null];
-        } catch (InvalidArgumentException $exception) {
-            $document = ['lanes' => [], 'problem' => $exception->getMessage()];
-        }
-
-        return json_encode($document, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
     }
 }
