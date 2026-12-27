@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# The owner chooses only these six exact successor PRs; no arbitrary repository or ref.
+# The owner chooses only these eight exact successor PRs; no arbitrary repository or ref.
 set -euo pipefail
 [[ $# == 1 && -f "$1" && ! -L "$1" ]]
 (( $(wc -c <"$1") <= 65536 ))
-jq -e --argjson approved '{"KaririCode-PHP/cache":18,"KaririCode-PHP/configurator":24,"KaririCode-PHP/contract":60,"KaririCode-PHP/redis":9,"KaririCode-PHP/service-client":17,"KaririCode-PHP/validator":20}' '
+jq -e --argjson approved '{"KaririCode-PHP/cache":18,"KaririCode-PHP/class-discovery":28,"KaririCode-PHP/configurator":24,"KaririCode-PHP/contract":60,"KaririCode-PHP/exception":37,"KaririCode-PHP/serializer":24,"KaririCode-PHP/service-client":17,"KaririCode-PHP/validator":20}' '
   type == "object" and (keys == ["include","schema_version"])
   and .schema_version == "1.0"
-  and (.include | type == "array" and length == 6)
-  and (.include | map(.repository) | unique | length == 6)
+  and (.include | type == "array" and length == 8)
+  and (.include | map(.repository) | unique | length == 8)
   and all(.include[];
     (keys == ["config_sha256","pr","repository","revision","slug","source_sha256","tree"])
     and (.repository | type == "string")
