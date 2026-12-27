@@ -24,22 +24,36 @@ final readonly class PublicValkeyProvenance
         if ('generic-api-key' !== $data['rule']) {
             return false;
         }
+        $record = self::record();
+        if (null === $record || ! self::isRedis($root, $record['manifest'])) {
+            return false;
+        }
+
+        return self::matchesRecord(root: $root, data: $data, occurrences: $record['occurrences'], values: ['{revision}' => $record['revision'], '{catalog_digest}' => $record['catalog_digest']]);
+    }
+
+    /** @return array{occurrences: array<mixed>, revision: string, catalog_digest: string, manifest: string}|null */
+    private static function record(): ?array
+    {
         $bytes = @file_get_contents(__DIR__ . '/../../resources/security/public-valkey-provenance.json', length: 65_537);
-        if (false === $bytes || ! self::verifiedRecord($bytes)) {
-            return false;
+        if (false === $bytes || ! self::verifiedRecord($bytes) || ! \is_array($record = json_decode($bytes, true, 16))) {
+            return null;
         }
-        if (! \is_array($record = json_decode($bytes, true, 16))) {
-            return false;
-        }
+
+        return self::metadata($record);
+    }
+
+    /**
+     * @param array<mixed> $record
+     * @return array{occurrences: array<mixed>, revision: string, catalog_digest: string, manifest: string}|null
+     */
+    private static function metadata(array $record): ?array
+    {
         if (! \is_array($occurrences = $record['occurrences'] ?? null) || ! \is_string($revision = $record['revision'] ?? null) || ! \is_string($digest = $record['catalog_digest'] ?? null) || ! \is_string($manifest = $record['project_manifest_sha256'] ?? null)) {
-            return false;
+            return null;
         }
 
-        if (! self::isRedis($root, $manifest)) {
-            return false;
-        }
-
-        return self::matchesRecord(root: $root, data: $data, occurrences: $occurrences, values: ['{revision}' => $revision, '{catalog_digest}' => $digest]);
+        return ['occurrences' => $occurrences, 'revision' => $revision, 'catalog_digest' => $digest, 'manifest' => $manifest];
     }
 
     private static function verifiedRecord(string|false $bytes): bool
@@ -73,15 +87,29 @@ final readonly class PublicValkeyProvenance
      */
     private static function matchesOccurrence(string $root, array $data, array $expected, array $values): bool
     {
-        if (! \is_string($path = $expected['path'] ?? null) || ! \is_string($assignment = $expected['assignment'] ?? null) || ! \is_string($digest = $expected['source_sha256'] ?? null) || ! \is_int($data['line']) || $data['line'] < 1) {
+        $expectation = self::sourceExpectation($expected);
+        if (null === $expectation || ! \is_int($data['line']) || $data['line'] < 1) {
             return false;
         }
-        $source = self::read($root . '/' . $path, 8_388_608);
-        if (! self::hasDigest($source, $digest) || null === $source || self::lineAt($source, $data['line']) !== strtr($assignment, $values)) {
+        $source = self::read($root . '/' . $expectation['path'], 8_388_608);
+        if (null === $source || ! self::hasDigest($source, $expectation['digest']) || self::lineAt($source, $data['line']) !== strtr($expectation['assignment'], $values)) {
             return false;
         }
 
         return self::matchesColumns(line: $data['line'], observed: $data['occurrence'], columns: $expected['columns'] ?? null);
+    }
+
+    /**
+     * @param array<mixed> $expected
+     * @return array{path: string, assignment: string, digest: string}|null
+     */
+    private static function sourceExpectation(array $expected): ?array
+    {
+        if (! \is_string($path = $expected['path'] ?? null) || ! \is_string($assignment = $expected['assignment'] ?? null) || ! \is_string($digest = $expected['source_sha256'] ?? null)) {
+            return null;
+        }
+
+        return ['path' => $path, 'assignment' => $assignment, 'digest' => $digest];
     }
 
     private static function matchesColumns(int $line, string|int|null $observed, mixed $columns): bool
