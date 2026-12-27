@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+---
+
+## [1.14.1] — 2026-12-27
+
 ### Fixed
 
 - Transport the four exact signed Parser cognitive exceptions under Specification 4.10.3 E-100 in both complexity and PHPStan, with fail-closed provenance, method fingerprint and performance-lane checks.
