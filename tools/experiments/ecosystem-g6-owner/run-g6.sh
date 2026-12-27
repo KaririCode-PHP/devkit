@@ -21,12 +21,12 @@ check() { printf '%s  %s\n' "$1" "$2" | sha256sum --check --strict; }
 check "$config_sha" "$base/security-config.json"
 check "$policy_sha" "$base/security-policy.json"
 kcode=$(realpath "$(command -v kcode)")
-check 02abb14ae870e1a0c11c337f031057e48ac8541bba5bc97f5600d2f0f260e86b "$kcode"
+check 1a2d56325b0b4e39a29f942567ea176c87094dc2cbdd945f2d447c1bf269d62b "$kcode"
 # PHP's phar:// wrapper rejects the installer's extensionless executable
 # when opening an internal file. Verify an identical protected PHAR copy.
 verification_phar="$base/tools/kcode.phar"
 install -m 0700 -- "$kcode" "$verification_phar"
-check 02abb14ae870e1a0c11c337f031057e48ac8541bba5bc97f5600d2f0f260e86b "$verification_phar"
+check 1a2d56325b0b4e39a29f942567ea176c87094dc2cbdd945f2d447c1bf269d62b "$verification_phar"
 cd "$project"
 remote=$(git remote get-url origin)
 [[ "$remote" == "https://github.com/$repository" || "$remote" == "https://github.com/$repository.git" ]]

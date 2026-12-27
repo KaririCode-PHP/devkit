@@ -15,7 +15,7 @@ if ($argc !== 10) {
 [, $phar, $file, $digest, $configFile, $configDigest, $policyFile, $policyDigest, $revision, $sourceDigest] = $argv;
 
 try {
-    if (!hash_equals('02abb14ae870e1a0c11c337f031057e48ac8541bba5bc97f5600d2f0f260e86b', hash_file('sha256', $phar))) {
+    if (!hash_equals('1a2d56325b0b4e39a29f942567ea176c87094dc2cbdd945f2d447c1bf269d62b', hash_file('sha256', $phar))) {
         throw new RuntimeException('DevKit digest mismatch.');
     }
     require 'phar://' . $phar . '/vendor/autoload.php';
