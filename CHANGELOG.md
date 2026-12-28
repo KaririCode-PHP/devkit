@@ -10,6 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- A wrong setting that `kcode` used to ignore is refused, as §31.1 of the Specification asks (E-095). A
+  `tools` entry of `devkit.php` that is not a package name with a constraint string stops the command,
+  as every other setting of another type does since 1.7.0; before, the entry was left out and the
+  default toolchain ran. A value of `KCODE_DOCKER` or `KCODE_NO_PROVISION` outside `1`, `true`, `yes`,
+  `on`, `0`, `false`, `no` and `off` stops it too; before, it counted as unset. An absent key and an
+  empty variable keep their defaults. To upgrade, correct or remove the setting that the message names.
 - Define a capability-first README layout and a human G2 review rubric:
   practical use cases, actual supported functional families, adoption
   context, runnable examples, specific limits and source-bound evidence.

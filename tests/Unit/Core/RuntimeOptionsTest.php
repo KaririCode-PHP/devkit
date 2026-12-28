@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\RuntimeOptions;
+use KaririCode\Devkit\Exception\InvalidDevkitConfigurationException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -68,7 +69,7 @@ final class RuntimeOptionsTest extends TestCase
         yield 'on uppercase' => [' ON ', true];
         yield 'zero' => ['0', false];
         yield 'no' => ['no', false];
-        yield 'unrecognized' => ['maybe', null];
+        yield 'empty' => ['', null];
     }
 
     #[Test]
@@ -78,6 +79,15 @@ final class RuntimeOptionsTest extends TestCase
         $options = RuntimeOptions::parse(['kcode', 'test'], ['KCODE_DOCKER' => $value]);
 
         $this->assertSame($expected, $options->docker);
+    }
+
+    #[Test]
+    public function environmentVariableOutsideItsClosedSetIsRefused(): void
+    {
+        $this->expectException(InvalidDevkitConfigurationException::class);
+        $this->expectExceptionMessage('Invalid KCODE_DOCKER: Expected 1, true, yes, on, 0, false, no or off.');
+
+        RuntimeOptions::parse(['kcode', 'test', '--no-docker'], ['KCODE_DOCKER' => 'maybe']);
     }
 
     #[Test]

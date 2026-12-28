@@ -9,7 +9,7 @@ use KaririCode\Devkit\ValueObject\ConfigurationValueShape;
 use Override;
 
 /**
- * Raised when devkit.php overrides or generated configs are invalid.
+ * Raised when an override of devkit.php, an on/off environment variable or a generated config is invalid.
  *
  * @since 1.0.0
  */
@@ -34,6 +34,12 @@ final class InvalidDevkitConfigurationException extends ConfigurationException i
     public static function expectedQualityProfile(): self
     {
         return new self('Invalid devkit.php key "quality_profile": Expected generic or kariricode.');
+    }
+
+    /** An on/off environment variable that holds neither. The message never repeats the value. */
+    public static function expectedSwitch(string $variable): self
+    {
+        return new self(\sprintf('Invalid %s: Expected 1, true, yes, on, 0, false, no or off.', $variable));
     }
 
     public static function requiresShape(string $key, ConfigurationValueShape $expected): self

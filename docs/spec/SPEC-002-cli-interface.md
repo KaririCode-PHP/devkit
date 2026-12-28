@@ -23,7 +23,7 @@ kcode --untrusted security:doctor        (since 1.4.0)
 
 `kcode --help --json` prints the command list as one JSON document: for each command its name, its description, whether it prepares the toolchain or the container (§4.4) and whether it accepts `--json` (§3.2). It reads no project.
 
-`--docker` / `--no-docker` are global: they are removed from the arguments before dispatch, wherever they appear before a literal `--`. Precedence: flag › `KCODE_DOCKER` (`1|true|yes|on`, `0|false|no|off`) › `devkit.php` → `docker.enabled`.
+`--docker` / `--no-docker` are global: they are removed from the arguments before dispatch, wherever they appear before a literal `--`. Precedence: flag › `KCODE_DOCKER` (`1|true|yes|on`, `0|false|no|off`) › `devkit.php` → `docker.enabled`. An empty `KCODE_DOCKER` counts as unset. Any other value ends the process with exit code `1` and `Invalid KCODE_DOCKER: Expected 1, true, yes, on, 0, false, no or off.`, also beside a flag (unreleased; earlier releases ignored it).
 
 `--untrusted`, before a literal `--`, or `KCODE_UNTRUSTED=1` selects the untrusted startup mode (since 1.4.0). `bin/kcode` evaluates it before it loads the autoloader, `composer.json` or `devkit.php`: every invocation except exactly `kcode security:doctor` is refused with exit code `2`, including `--help` and `--version`. `security:doctor` prints the trust mode and runs no check; it is answered at startup and is not a registered command. A `KCODE_UNTRUSTED` value other than `0`, `1` or empty is refused with exit code `2`. See the [CLI reference](../CLI.md) for the mode and [ADR-012](../adr/ADR-012-startup-trust-boundary.md) for its limits.
 
@@ -192,7 +192,7 @@ kcode cs:fix --check --using-cache=no
 
 Before a command whose `requiresToolchain()` is `true`, `Application` calls `Devkit::prepareToolchain()`; for `requiresContainer()` only (`security`, `secret:scan`, `sbom`, `config:providers`, `docs:examples:run`, `perf:cachegrind`), it calls `Devkit::prepareContainer()`. A non-zero result aborts the command with that exit code.
 
-`prepareToolchain()` provisions KaririCode components and projects that already have `.kcode/` ([ADR-008](../adr/ADR-008-on-demand-provisioning.md)): regenerate stale configs, start the container in Docker mode, install a missing or stale toolchain, run `composer install` when `vendor/autoload.php` is missing. Regenerating the configs and each installation print one `⚙` line. `KCODE_NO_PROVISION` set to `1`, `true`, `yes` or `on` disables provisioning. When a project is not provisioned and has no `.kcode/`, a hint to run `kcode init` is printed, except in container mode.
+`prepareToolchain()` provisions KaririCode components and projects that already have `.kcode/` ([ADR-008](../adr/ADR-008-on-demand-provisioning.md)): regenerate stale configs, start the container in Docker mode, install a missing or stale toolchain, run `composer install` when `vendor/autoload.php` is missing. Regenerating the configs and each installation print one `⚙` line. `KCODE_NO_PROVISION` set to `1`, `true`, `yes` or `on` disables provisioning; `0`, `false`, `no`, `off` and an empty value leave it on, and any other value is an exception (§6.1) instead of an ignored setting (unreleased). When a project is not provisioned and has no `.kcode/`, a hint to run `kcode init` is printed, except in container mode.
 
 Since 1.4.0 the decision is `ProjectContext::$autoProvision` ([SPEC-001](SPEC-001-project-detection.md) §4.3.11) instead: `auto_provision` in `devkit.php` wins, then the presence of `devkit.php`, `devkit.lock` or `.kcode/`, then the `kariricode/` name prefix. `'auto_provision' => false` therefore disables provisioning even when `.kcode/` exists.
 
@@ -200,8 +200,8 @@ Since 1.4.0 the decision is `ProjectContext::$autoProvision` ([SPEC-001](SPEC-00
 
 | Variable | Effect |
 |---|---|
-| `KCODE_DOCKER` | Default for `--docker` / `--no-docker` |
-| `KCODE_NO_PROVISION` | `1`, `true`, `yes` or `on` disables on-demand provisioning |
+| `KCODE_DOCKER` | Default for `--docker` / `--no-docker` (§2) |
+| `KCODE_NO_PROVISION` | `1`, `true`, `yes` or `on` disables on-demand provisioning (§4.4) |
 | `KCODE_DOCKER_BINARY` | Container CLI (default `docker`; for example `podman`) |
 | `COMPOSER_BINARY` | Composer executable used on the host |
 | `XDEBUG_MODE`, `XDEBUG_CONFIG`, `XDEBUG_SESSION` | Forwarded into the container for each exec |

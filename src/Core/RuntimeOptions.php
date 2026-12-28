@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Exception\InvalidDevkitConfigurationException;
+
 /**
  * Global options that apply to every command, parsed before dispatch.
  *
@@ -32,10 +34,12 @@ final readonly class RuntimeOptions
     /**
      * @param list<string>                $argv        Raw $argv, script name first
      * @param array<array-key, mixed>     $environment Typically getenv()
+     *
+     * @throws InvalidDevkitConfigurationException When KCODE_DOCKER holds neither on nor off, even beside a flag.
      */
     public static function parse(array $argv, array $environment = []): self
     {
-        $docker = self::fromEnvironment($environment[self::ENVIRONMENT_VARIABLE] ?? null);
+        $docker = EnvironmentSwitch::read(self::ENVIRONMENT_VARIABLE, $environment[self::ENVIRONMENT_VARIABLE] ?? null);
         $arguments = [];
         $parsing = true;
 
@@ -64,18 +68,5 @@ final readonly class RuntimeOptions
     public function useDocker(bool $projectDefault): bool
     {
         return $this->docker ?? $projectDefault;
-    }
-
-    private static function fromEnvironment(mixed $value): ?bool
-    {
-        if (! \is_string($value)) {
-            return null;
-        }
-
-        return match (strtolower(trim($value))) {
-            '1', 'true', 'yes', 'on' => true,
-            '0', 'false', 'no', 'off' => false,
-            default => null,
-        };
     }
 }

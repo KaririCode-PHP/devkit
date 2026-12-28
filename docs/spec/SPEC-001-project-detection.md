@@ -220,6 +220,8 @@ $config->stringList('source_dirs', null);   // no 'source_dirs' gives null: dete
 $config->stringList('source_dirs', null);   // 'source_dirs' => ['src', 7] throws: Expected a list of strings, got array.
 ```
 
+`toolVersions()` reads `tools` through `stringMap()` (unreleased). Up to 1.14.2 it returned the default toolchain for a `tools` that was not an array and left out an entry whose constraint was not a string, so the project ran tools it had not chosen (KaririCode Specification §31.1, E-095).
+
 `array()` checks only that the value is an array: the entries of `assurance` and `performance` are checked by the command that reads them (§4.3.14, §5.5). Up to 1.6.0, `get()` compared the type of an override with that of its default, and a `null` default skipped the check, so a `source_dirs` of another type reached the generated configurations.
 
 ### 5.4 Opt-in marker (since 1.2.0)

@@ -44,7 +44,12 @@ declare(strict_types=1);
 
     // ── Global options (--docker / --no-docker / KCODE_DOCKER) ───────
 
-    $options = \KaririCode\Devkit\Core\RuntimeOptions::parse($argv, getenv());
+    try {
+        $options = \KaririCode\Devkit\Core\RuntimeOptions::parse($argv, getenv());
+    } catch (\KaririCode\Devkit\Exception\InvalidDevkitConfigurationException $failure) {
+        fwrite(\STDERR, "\033[31m✗\033[0m " . $failure->getMessage() . \PHP_EOL);
+        exit(1);
+    }
 
     // ── Wire object graph ─────────────────────────────────────────
 

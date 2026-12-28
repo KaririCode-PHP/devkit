@@ -140,12 +140,25 @@ final class DevkitConfigTest extends TestCase
         $this->assertSame([], $config->toolVersions());
     }
 
-    #[Test]
-    public function toolVersionsReturnsEmptyArrayWhenToolsIsNotAnArray(): void
+    /** @return iterable<string, array{string, string}> */
+    public static function toolsOfAnotherShape(): iterable
     {
-        file_put_contents($this->tmpDir . '/devkit.php', "<?php return ['tools' => 'phpunit'];");
+        yield 'a string' => ["'phpunit'", 'string'];
+        yield 'a list of names' => ["['phpunit', 'phpstan']", 'array'];
+        yield 'a constraint that is no string' => ["['phpunit' => '^12.5', 'infection/infection' => 0.35]", 'array'];
+        yield 'null' => ['null', 'NULL'];
+    }
 
-        $this->assertSame([], new DevkitConfig($this->tmpDir)->toolVersions());
+    #[Test]
+    #[DataProvider('toolsOfAnotherShape')]
+    public function toolVersionsRefusesToolsOfAnotherShape(string $tools, string $actual): void
+    {
+        file_put_contents($this->tmpDir . '/devkit.php', "<?php return ['tools' => {$tools}];");
+
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionMessage(\sprintf('Invalid devkit.php key "tools": Expected an array of strings by name, got %s.', $actual));
+
+        new DevkitConfig($this->tmpDir)->toolVersions();
     }
 
     #[Test]
