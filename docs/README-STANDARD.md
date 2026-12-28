@@ -1,13 +1,19 @@
 # README Standard
 
-Every repository of the KaririCode Framework opens with a README in the same
-layout, so a reader finds the same things in the same place in each of them.
+Every repository of the KaririCode ecosystem opens with a README in the same
+layout, so readers discover its purpose, practical possibilities and
+adoption path without needing to inspect the implementation first.
+The README is the component's technical introduction, not a replacement
+for its tutorials, guides, API reference or evidence records.
 The layout follows the [Standard Readme specification][standard-readme],
 [GitHub's guidance on READMEs][github-readme] and KaririCode Specification
-V4.3.3 (§17: English prose; §26: consistent headings, an example near the
+(§17: documentation; §26: consistent headings, an example near the
 top, tables for reference material), with the adaptations listed at the end.
-The *Limits* and *Compatibility* sections come from Specification 4.5.0 (§17.2,
-§17.4, §32.3), a release candidate.
+The *Limits* and *Compatibility* sections follow §17.4 and §32.3.
+The capability-first additions below implement the proposed E-101 of
+[Specification #55](https://github.com/KaririCode-PHP/specification/issues/55);
+they are unreleased until the corresponding normative and DevKit revisions
+are admitted.
 
 ## Layout
 
@@ -15,13 +21,13 @@ The *Limits* and *Compatibility* sections come from Specification 4.5.0 (§17.2,
 # KaririCode <Name>                 title
 <badges>                            one per line
 <tagline>                           one sentence, at most 120 characters
-<long description>                  optional: a paragraph or two
+<long description>                  concise adoption-oriented introduction for implemented libraries
 [Português](README.pt-br.md)        only when a translation exists
 
 ## Contents                         when the README passes 100 lines
 ## Status                           unreleased code and placeholders
-## Overview                         optional: the problem and the approach
-## Features                         optional
+## Overview                         implemented libraries: problem, approach, use cases
+## Features                         implemented libraries: material capabilities and distinctions
 ## Requirements
 ## Installation
 ## Usage
@@ -48,13 +54,16 @@ The *Limits* and *Compatibility* sections come from Specification 4.5.0 (§17.2,
 | Title | `KaririCode` and the component's name: the words of a hyphenated package name (`circuit-breaker` → Circuit Breaker), the established spelling of a one-word name (DataFlow, EventLoop, GraphQL). The package name `kariricode/<name>` appears in Installation. Only the title is an H1. |
 | Badges | CI (the GitHub Actions badge of `ci.yml`), the Packagist version (published packages only), PHP (the `composer.json` constraint), the license, and the ARFA and ASVS levels declared in `extra.kariricode`. No badge carries a number that goes stale, such as tests, coverage or MSI: those live in the quality document. |
 | Tagline | One sentence, at most 120 characters, saying what the package does. The `composer.json` description may say more: Packagist searches it. |
+| Introduction | For an implemented library, explain the problem, scope and practical possibilities before Contents. Use concrete applications or tasks, not promotional adjectives. |
+| Overview | Required for implemented libraries: explain the approach, principal capabilities and representative workloads. Show meaningful boundaries and alternatives. |
+| Features | Required for implemented libraries: cover every material functional family, supported integrations and distinctions in compact groups or a capability matrix. Link to detailed guides and reference. |
 | Headings | Sentence case, no numbers, the standard names above as written. Component sections keep their own names. |
 | Contents | A list linking every H2, in READMEs longer than 100 lines. GitHub also shows an outline. |
 | Requirements | PHP, extensions and runtime packages, from `composer.json`. |
 | Installation | The `composer require` line; for a package that is not on Packagist, the `repositories` entry it needs first. |
-| Usage | The first example a reader can paste and run; `kcode docs:examples:run` (since 1.6.0) runs it. |
+| Usage | The first complete example a reader can paste and run, using the actual public API, exact prerequisites and an asserted result; `kcode docs:examples:run` runs it. Add representative scenarios and link to how-to guides when helpful. Label service-dependent illustrations and do not count them as executed evidence. |
 | Limits | What the package does not do, what it does not support and its known weaknesses, each with the issue or decision record that tracks it (Spec 4.5.0 §17.4). |
-| Status | Code with no release yet says so, and may leave Usage out until its API settles. |
+| Status | Code with no release yet says so, separates implemented, experimental and planned capabilities, and may leave Usage out until its API settles. Do not claim admission or production readiness from a tutorial or ordinary green CI. |
 | Errors | The exception classes and their codes. |
 | Conformance | The Spec version, the ARFA and ASVS levels, the ASVS requirement map in `SECURITY.md` and the quality document in `docs/quality/`. |
 | Compatibility | What a version number promises: the `@api` types it covers, the `@experimental` and `@internal` ones it does not, what it never covers (message texts, performance, cache formats), and the decision record that set it (Spec 4.5.0 §32.3). |
@@ -68,6 +77,42 @@ The *Limits* and *Compatibility* sections come from Specification 4.5.0 (§17.2,
 A placeholder repository, one that holds no code yet, has the title, the
 tagline, a **Status** section saying what the name was reserved for and which
 packages cover that ground today, and the license.
+
+## Editorial review
+
+A reader should be able to answer these questions after scanning the
+introduction, Overview and Features, before reading Installation:
+
+| Review question | Accept when |
+| --- | --- |
+| What is this component for? | The first paragraph names its problem, scope and concrete applications. |
+| What can I build with it? | Representative scenarios explain the useful outcomes, not just class names. |
+| What does it actually support? | Each material functional family, integration and meaningful distinction is covered and traceable to the current public API or source evidence. |
+| How does it fit my project? | The relevant framework independence, dependencies, adapter choices and integration boundaries are explicit; the reader knows the prerequisites. |
+| Can I trust the claims and get started? | Usage runs, limits and maturity are clear, quantitative or competitive claims link to evidence, and the rest of the API has a navigable reference. |
+
+Record each applicable finding against the exact candidate in manual G2
+review. A heading, a passing syntax check or a word count does not decide
+whether the content is adequate. Use the existing documentation commands
+for mechanical evidence and the `docs:examples:run` gate for execution;
+do not mark unavailable external services as executed.
+
+For a focused package, a short list of a few capabilities and a single
+scenario can be sufficient. For a broad package, group by functional
+family, use a comparison table where it helps a choice, and show a
+representative example for each material adoption path when practical.
+Place detailed API tables, tuning, protocols, migration instructions and
+long tutorials in their appropriate documents. Preserve useful information
+by linking or moving it instead of simply deleting it. Keep the contents,
+canonical order, compatibility, security and evidence links.
+
+For example, a polyglot persistence library should distinguish key-value,
+document and search workloads; explain the supported engines and drivers
+within each family; map them to sessions, write models, search or event
+processing; and disclose cross-store consistency boundaries. It should
+not present them as one interchangeable database API. The
+[NoSQL candidate](https://github.com/KaririCode-PHP/nosql/blob/21a8687894f35f58d336bd058a99ce09a8e15948/README.md)
+illustrates this presentation, not proof of release admission.
 
 ## GitHub About
 
@@ -104,6 +149,18 @@ organization page, GitHub search and Packagist describe a package the same way.
 
 One sentence that says what the package does.
 
+A short paragraph describing the problem and the practical kinds of
+applications or tasks it enables.
+
+## Overview
+
+Explain the approach and representative use cases.
+
+## Features
+
+- Group the actual public capabilities and link to their guides.
+- State supported integrations and important distinctions.
+
 ## Requirements
 
 - PHP ^8.4
@@ -119,6 +176,18 @@ composer require kariricode/example
 ```php
 // the first example a reader can run
 ```
+
+## Limits
+
+State the unsupported cases and link to their decision records.
+
+## Conformance
+
+Name the declared specification and levels; link the quality record.
+
+## Compatibility
+
+State the public API promise, exclusions and decision record.
 
 ## Development
 
@@ -147,7 +216,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 - [Standard Readme specification][standard-readme]
 - [GitHub Docs: About READMEs][github-readme]
-- KaririCode Specification V4.3.3, §17 (Documentation Philosophy) and §26
+- KaririCode Specification, §17 (Documentation Standard) and §26
   (Output Aesthetics)
 
 [standard-readme]: https://github.com/RichardLitt/standard-readme/blob/main/spec.md

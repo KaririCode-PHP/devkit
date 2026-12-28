@@ -8,6 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- Define a capability-first README layout and a human G2 review rubric:
+  practical use cases, actual supported functional families, adoption
+  context, runnable examples, specific limits and source-bound evidence.
+  Aligns the editorial guide with the E-101 proposal; no runtime or gate
+  threshold changes.
+
 ---
 
 ## [1.14.2] — 2026-12-27
