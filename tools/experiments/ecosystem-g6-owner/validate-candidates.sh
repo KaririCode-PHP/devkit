@@ -3,7 +3,7 @@
 set -euo pipefail
 [[ $# == 1 && -f "$1" && ! -L "$1" ]]
 (( $(wc -c <"$1") <= 65536 ))
-jq -e --argjson approved '{"KaririCode-PHP/sanitizer":29,"KaririCode-PHP/webhook":6,"KaririCode-PHP/email":6,"KaririCode-PHP/serializer":25}' '
+jq -e --argjson approved '{"KaririCode-PHP/validator":22,"KaririCode-PHP/router":15,"KaririCode-PHP/event-dispatcher":15,"KaririCode-PHP/dotenv":21}' '
   type == "object" and (keys == ["include","schema_version"])
   and .schema_version == "1.0"
   and (.include | type == "array" and length == 4)
