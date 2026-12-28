@@ -32,7 +32,7 @@ Within a major version, a release keeps what the guides document for these surfa
 | Settings of `devkit.php` and environment variables | The name, the accepted values and the meaning |
 | JSON documents | Each field, under the same schema version; a new field may appear, and a removed or changed one needs a new schema version |
 | Tools of `kcode mcp` | The name, the arguments and the command each one runs |
-| `devkit.php` and `devkit.lock` committed by a project | A file that an earlier release of the major version accepted stays accepted |
+| `devkit.php` and `devkit.lock` committed by a project | A file that holds only documented settings and values, and that an earlier release of the major version accepted, stays accepted |
 
 A minor release may add a command, an option, a setting, a field or a check. It may also refuse an input
 that no guide documents and that an earlier release ignored, such as a setting of the wrong type (§31.1,

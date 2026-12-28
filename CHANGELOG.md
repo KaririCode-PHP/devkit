@@ -14,8 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
-- The README says what a version number of `kcode` promises, as §32.3 of the Specification asks: within 1.x
-  a release keeps the documented commands, options, exit statuses, settings and JSON fields. Message texts,
+- The README says what a version number of `kcode` promises, as §32.3 of the Specification asks: from this
+  release on, 1.x keeps the documented commands, options, exit statuses, settings and JSON fields. Message texts,
   `.kcode/`, performance, what a check finds, the experimental commands and the PHP classes are not
   covered (ADR-042).
 - The repository keeps its quality record (§29.4 of the Specification) in
@@ -28,11 +28,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   it in `composer.json` (4.8.1 before). 4.11.0 adds the README rules of E-101; no check of
   `kcode` changes its budget, rule or threshold.
 - A wrong setting that `kcode` used to ignore is refused, as §31.1 of the Specification asks (E-095). A
-  `tools` entry of `devkit.php` that is not a package name with a constraint string stops the command,
+  `tools` entry of `devkit.php` whose name or constraint is not a string stops the command,
   as every other setting of another type does since 1.7.0; before, the entry was left out and the
   default toolchain ran. A value of `KCODE_DOCKER` or `KCODE_NO_PROVISION` outside `1`, `true`, `yes`,
-  `on`, `0`, `false`, `no` and `off` stops it too; before, it counted as unset. An absent key and an
-  empty variable keep their defaults. To upgrade, correct or remove the setting that the message names.
+  `on`, `0`, `false`, `no` and `off` is refused with exit status 2 before the command runs; earlier
+  releases took it for unset. An absent key and an empty variable keep their defaults. To upgrade, correct
+  or remove the setting that the message names.
 - The README tells a developer who never saw the tool what it is for before the installation: the problem,
   a capability matrix, a first result that runs from an empty directory, and the *Limits*, *Errors*,
   *Conformance* and *Compatibility* sections. The table of commands by goal moved to the CLI reference, and

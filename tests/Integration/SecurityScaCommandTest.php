@@ -211,6 +211,18 @@ final class SecurityScaCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function namesTheWrongSettingOfTheProject(): void
+    {
+        file_put_contents($this->projectRoot . '/devkit.php', "<?php\n\nreturn ['tools' => ['infection/infection']];\n");
+        $result = $this->sca();
+
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertStringContainsString('Invalid devkit.php key "tools": Expected an array of strings by name', $result['stderr']);
+        $this->assertStringNotContainsString('No Composer project found', $result['stderr']);
+        $this->assertFileDoesNotExist($this->home . '/environment');
+    }
+
+    #[Test]
     public function requiresAProjectWithAManifestAndALock(): void
     {
         unlink($this->projectRoot . '/composer.lock');

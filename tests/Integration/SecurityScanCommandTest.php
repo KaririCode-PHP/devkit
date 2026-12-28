@@ -865,6 +865,18 @@ final class SecurityScanCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function namesTheWrongSettingOfTheProject(): void
+    {
+        file_put_contents($this->projectRoot . '/devkit.php', "<?php\n\nreturn ['tools' => ['infection/infection']];\n");
+        $result = $this->scan();
+
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertStringContainsString('Invalid devkit.php key "tools": Expected an array of strings by name', $result['stderr']);
+        $this->assertStringNotContainsString('No Composer project found', $result['stderr']);
+        $this->assertSame([], $this->started());
+    }
+
+    #[Test]
     #[DataProvider('unusableManifests')]
     public function refusesAProjectWhoseManifestIsNotValidJson(string $manifest): void
     {

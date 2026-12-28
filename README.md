@@ -86,8 +86,9 @@ What it is for, and what serves each use:
 - **Keep evidence for another job.** Reports come as JSON and SARIF, and
   `kcode assure` joins the controls you select in one decision whose summary a
   later job can verify.
-- **Let an agent check its own change.** `kcode mcp` serves the commands that
-  change no source file, and `--json` gives any tool one document to read.
+- **Let an agent check its own change.** `kcode mcp` serves the checks and
+  reports that suit an agent and change no source file, and `--json` gives any
+  tool one document to read.
 
 `kcode` works with Composer, with Docker Compose when you want a container, with
 any CI that reads an exit status, and with MCP clients. The project keeps the
@@ -100,11 +101,11 @@ into `.kcode/vendor`, apart from the project's dependencies.
 
 | You need to | `kcode` | Commands |
 |---|---|---|
-| Set up the toolchain | Installs PHPUnit 12, PHPStan 2, Psalm 6, PHP-CS-Fixer 3 and Rector 2, writes their [configuration](docs/CONFIGURATION.md), and adds the packages you list, such as Infection | `init`, `init --config`, `init --lock` |
+| Set up the toolchain | Installs PHPUnit 12, PHPStan 2, Psalm 6, PHP-CS-Fixer 3 and Rector 2, writes their [configuration](docs/CONFIGURATION.md), and adds the packages you list, such as Infection | `init`, `init --config`, `init --lock`, `clean` |
 | Replace an existing setup | Lists the QA packages, tool configurations, Composer scripts and Docker files it takes over, then [removes or rewrites them](docs/ADOPTION.md#migration-workflow) | `migrate --dry-run`, `migrate` |
 | Gate every change | Runs the style check, PHPStan, Psalm and PHPUnit as [one result](docs/CLI.md#toolchain-and-quality), or each on its own | `quality`, `cs:fix --check`, `analyse`, `test --coverage` |
 | Apply corrections | Rewrites the style, and [previews refactorings](docs/CLI.md#toolchain-and-quality) until you ask for them | `cs:fix`, `rector`, `rector --fix`, `format` |
-| Use the same PHP everywhere | Generates a [container](docs/DOCKER.md) with your PHP version, extensions, settings and services such as Redis | `up`, `exec`, `shell`, `down`, `--docker` |
+| Use the same PHP everywhere | Generates a [container](docs/DOCKER.md) with your PHP version, extensions, settings and services such as Redis | `up`, `ps`, `logs`, `exec`, `shell`, `down`, `--docker` |
 | Keep the code simple and fast | Holds methods to [complexity budgets](docs/EVIDENCE.md), reports loops whose cost grows with the square of their array, counts the instructions of your benchmarks [against a baseline](docs/CLI.md#performance), and samples the stack of a script | `complexity`, `perf:audit`, `perf:cachegrind`, `perf:profile` |
 | Know the dependencies and secrets | Reads the advisories, looks for credential patterns, writes a CycloneDX [SBOM](docs/security/SUPPLY-CHAIN.md) and lists licenses by scope | `security`, `secret:scan`, `sbom`, `security:dependencies` |
 | Gate security under your own policy | Runs Composer audit, Psalm taint analysis, Gitleaks, Semgrep or OpenGrep in [one scan](docs/security/SECURITY-SCAN.md), and Trivy and OWASP ZAP [on request](docs/security/ADVANCED-CHECKS.md), each pinned by its SHA-256 | `security:scan`, `security:sca`, `security:image`, `security:dast` |
@@ -115,7 +116,7 @@ into `.kcode/vendor`, apart from the project's dependencies.
 | Serve tools and AI agents | Prints results as JSON, and offers the safe commands as an [Agent Skill and an MCP server](docs/AI-AGENTS.md) | `--json`, `agent:skill`, `mcp` |
 | Verify a KaririCode component | Checks its declarations and its committed gate against the [bundled Specification](docs/CLI.md#specification-conformance), and that each `ConfigProvider` agrees with itself, which `quality` checks too | `spec:check`, `config:providers` |
 
-`kcode --help` lists every command, and [Commands by goal](docs/CLI.md#commands-by-goal)
+`kcode --help` lists the commands, and [Commands by goal](docs/CLI.md#commands-by-goal)
 finds one from the task at hand. Four distinctions matter when you plan a
 pipeline:
 
@@ -130,11 +131,14 @@ pipeline:
 - **Two rule sets.** The `generic` profile, the default, applies PSR-12 and
   Rector's code-quality set. The `kariricode` profile, the default of
   `kariricode/*` packages, adds stricter formatting, the PHP 8.4 migration rules
-  and a wider Rector set.
-- **Stable, or experimental.** `adoption:review`,
-  `evidence mutation-orchestrator` and `evidence architecture-policy-check` work
-  today and may change in any release: the
-  [compatibility promise](#compatibility) leaves them out.
+  and a wider Rector set, and leaves `src/Contract` out of PHPStan.
+- **Stable, or experimental.** Three commands work today and may change in any
+  release, so the [compatibility promise](#compatibility) leaves them out:
+  [`adoption:review`](docs/ADOPTION-REVIEW.md) prints an adoption exercise for a
+  README and checks its record, [`evidence mutation-orchestrator`](docs/mutation-orchestration.md)
+  compares a sharded mutation run with a full one, and
+  [`evidence architecture-policy-check`](docs/spec/EXPERIMENT-ARCHITECTURE-PREFLIGHT.md)
+  checks an architecture policy against its catalog.
 
 ## Requirements
 
@@ -339,11 +343,12 @@ KaririCode.
   miss a case ([ADR-027](docs/adr/ADR-027-performance-engineering-architecture.md),
   [what `secret:scan` reports](docs/EVIDENCE.md)).
 - **`spec:check` reads declarations and committed configurations.** It does not
-  prove that a component conforms, and it does not know the
-  documentation-portal profile of the Specification
-  ([ADR-024](docs/adr/ADR-024-specification-manifest.md)).
+  prove that a component conforms
+  ([ADR-024](docs/adr/ADR-024-specification-manifest.md)), and it does not know
+  the documentation-portal profile of the Specification (§17.7).
 - **The MCP server offers tools only,** and claims no full conformance with the
-  revision 2026-07-28 ([ADR-020](docs/adr/ADR-020-agent-integration.md)).
+  revision 2026-07-28 ([ADR-020](docs/adr/ADR-020-agent-integration.md),
+  [its limits](docs/AI-AGENTS.md#mcp-server)).
 - **The PHAR build is not reproducible.** A local build of a tag can have
   another digest, so compare a download with the checksum of its release
   ([ADR-034](docs/adr/ADR-034-promote-the-admitted-phar.md),
@@ -359,8 +364,8 @@ standard error:
 | Exit status | Meaning |
 |---|---|
 | 0 | The command completed, and nothing it checks failed |
-| 1 | A check failed, or `kcode` refused an unknown command or a wrong setting |
-| 2 | A command that decides on evidence, such as `assure`, `complexity`, `perf:audit`, `spec:check` or a `security:*` scan, was called wrongly or could not complete: it proves nothing |
+| 1 | A check failed, or `kcode` refused an unknown command or, in most commands, a wrong setting of `devkit.php` |
+| 2 | A command that decides on evidence, such as `assure`, `complexity`, `perf:audit`, `spec:check` or a `security:*` scan, was called wrongly or could not complete: it proves nothing. Also a wrong value of `KCODE_DOCKER`, `KCODE_NO_PROVISION` or `KCODE_UNTRUSTED` |
 | 127 | The tool the command runs is not installed |
 
 `test`, `cs:fix`, `rector`, `run` and `exec` return the status of the tool they
@@ -390,10 +395,10 @@ and digest are in
 ## Compatibility
 
 `kcode` follows Semantic Versioning for what a project and its pipeline rely
-on. Within 1.x, a release does not remove or rename a documented command,
-option, exit status, `devkit.php` setting or environment variable, does not give
-it another meaning, and does not remove or change a field of a JSON document
-without a new schema version. A minor release may add any of them, and may
+on. From 1.15.0 on, a release of 1.x does not remove or rename a documented
+command, option, exit status, `devkit.php` setting or environment variable, does
+not give it another meaning, and does not remove or change a field of a JSON
+document without a new schema version. A minor release may add any of them, and may
 refuse a wrong value that an earlier release ignored; the changelog then says how
 to upgrade.
 

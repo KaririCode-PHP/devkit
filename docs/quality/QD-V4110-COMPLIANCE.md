@@ -19,14 +19,15 @@ one: `kcode complexity` and `kcode perf:audit` gave the counts below, and the ro
 (`composer.json`, `extra.kariricode`).
 
 **Status: FAIL.** Every check that runs on Devkit meets its threshold, but two
-checks of §29.1 do not run here and one criterion of its static analysis is not
-met. The [divergences](#divergences) are older than this release.
+checks of §29.1 do not run here, one criterion of its static analysis is not
+met, and `src/` holds antipatterns of §18. The [divergences](#divergences) are
+older than this release.
 
 | Gate (§29.3) | Result | Decided by |
 |---|---|---|
 | G1: all §29.1 checks pass | FAIL | Mutation testing and the conformance suite do not run; 14 inline type overrides remain |
 | G4: ARFA and ASVS levels declared | PASS | `kcode spec:check` |
-| G5: no known antipattern (§18) | Not decided | The conformance suite of §29.2 would decide it |
+| G5: no known antipattern (§18) | FAIL | Ten classes of `src/` have `toArray()` or `fromArray()`: see the [divergences](#divergences). The conformance suite of §29.2, which would look for the rest, does not exist |
 | G6: the security gate (§24) ends `passed` | PASS | The security rows below |
 
 ## Gates (§29.1)
@@ -40,7 +41,7 @@ met. The [divergences](#divergences) are older than this release.
 | Algorithmic cost | `kcode perf:audit` | No finding | 356 files, 0 findings, 0 accepted | Pass |
 | Instruction counts | None | A baseline, when §13.4 requires one | Devkit is not on a request path, and its README states no performance number | Not applicable |
 | Unit tests | `kcode test --fail-on-risky --fail-on-warning` | Every suite passes; `failOn*` set | 3043 tests, 14,999 assertions, 1 skipped (native sampling, which needs the Excimer extension that CI installs) | Pass |
-| Coverage | `kcode test --coverage`, then `tests/coverage-floor.php` with a floor of 95% | 80% overall, 90% on domain (§19.5) | 95.70% of the lines of `src/`, 9332 of 9751; PCOV measures no branch | Pass |
+| Coverage | `kcode test --coverage`, then `tests/coverage-floor.php` with a floor of 95% | 80% overall, 90% on domain (§19.5) | 95.70% of the lines of `src/`, 9332 of 9751, and at least 94% in each of its directories but `Exception`, at 45.58% (206 of 452); PCOV measures no branch | Pass |
 | Mutation | None | MSI of 80% on domain | Not run | Not met |
 | Conformance | None | Every rule of §29.2 | Not run | Not met |
 | Security | `tests/security-self-scan.php` | Every required provider complete, no blocking finding | Six providers complete, 0 findings, with a policy that blocks from severity `low` | Pass |
@@ -62,17 +63,20 @@ The ones known on 2026-12-28:
 |---|---|---|
 | Mutation testing (§19.4, §29.1) | Not a gate. Infection loads a mutant only in the process of PHPUnit, and the integration tests start `bin/kcode` as another process | [ADR-021](../adr/ADR-021-devkit-gates-itself.md), [ADR-022](../adr/ADR-022-coverage-of-launcher-processes.md); a target for the classes the unit tests cover is open |
 | Conformance suite (§29.2) | `tests/` holds `Unit` and `Integration`, and no `Conformance` | Open |
+| No `toArray()` or `fromArray()` (§18, §29.2) | 12 of them in 10 classes of `src/`: `BenchmarkPlan`, `PerformanceEvidence`, `PerformanceFinding`, `PerformancePolicy`, `SteadyPass`, `DependencyReview`, `ReleaseAdmission`, `SecurityFinding`, `SecurityPolicy` and `DockerSettings`. They read a decoded setting or build a JSON document | Open |
+| Exceptions built only by named constructors (§8.4, §29.2) | `DevkitException`, `ConfigurationException` and `PerformanceMeasurementException`, kept for existing consumers, are not final; these three and `ToolException` have a public constructor, and `ConfigurationException::invalidOverride()` takes its reason as text | Open |
 | No inline type override (§29.1) | 14 `@var` annotations on an expression, in 11 files of `src/`; most type decoded JSON or a file iterator | Open |
 | Psalm at `errorLevel` 1 (§29.1) | The bundled scripts, the PHAR builder and the launcher are checked at level 3 | [ADR-026](../adr/ADR-026-devkit-meets-the-specification-gate.md) |
 | Cognitive complexity in PHPStan (§29.1) | `kcode complexity` applies the budget with the same scorer; `phpstan.neon.dist` does not load the PHPStan extension | [ADR-040](../adr/ADR-040-first-party-cognitive-complexity.md) |
 | Committed locks (§19.6, §32) | Neither `composer.lock` nor `devkit.lock` is committed, so CI resolves the tools on each run | [ADR-019](../adr/ADR-019-ci-security-hardening.md), [ADR-021](../adr/ADR-021-devkit-gates-itself.md) |
 | Compatibility tiers (§32.3) | The PHP types carry no tier; the promise covers the command line | [ADR-042](../adr/ADR-042-compatibility-promise.md), proposed |
-| JSON and exit status of a check (§26) | `complexity`, `secret:scan`, `config:providers` and `security` offer no `--json`. A wrong setting in `devkit.php` ends `quality`, `complexity` and `perf:audit` with 1, as the README says; §26 keeps 2 for a check that could not complete | Open |
+| JSON and exit status of a check (§26) | `complexity`, `secret:scan`, `config:providers`, `security` and `assure` offer no `--json`, and the `security:*` commands write theirs to a file. A wrong setting in `devkit.php` ends every check but `assure`, `spec:check` and the `security:*` scans with 1, as the README says; §26 keeps 2 for a check that could not complete | Open |
 | Composer script names (§29.1) | CI and `AGENTS.md` call `kcode` directly; `composer.json` names its scripts `kcode:*` | Open |
 
 ## Reproduction
 
-The commands are the gates of [AGENTS.md](../../AGENTS.md#gates), run from a
+The commands are the gates of [AGENTS.md](../../AGENTS.md#gates) and
+`kcode docs:references`, which neither that list nor CI runs, from a
 clean checkout after `composer install` and `php bin/kcode init`, with the
 Gitleaks 8.30.1 and Semgrep 1.188.0 that CI pins. A second run, on
 `154b8923931c5bb9e250c063add0434cf1ff3c57`, the commit that bundles

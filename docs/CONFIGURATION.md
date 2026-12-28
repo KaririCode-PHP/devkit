@@ -116,8 +116,8 @@ left the wrong entries out in silence).
 
 An unset or empty variable keeps the default. `KCODE_DOCKER` and
 `KCODE_NO_PROVISION` take the values above in any letter case, and any other
-value stops the command with a message that names the variable (since 1.15.0;
-earlier releases ignored it).
+value is refused before the command runs, with exit 2 and a message that names
+the variable (since 1.15.0; earlier releases ignored it).
 
 ## File ownership
 
