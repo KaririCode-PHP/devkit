@@ -64,9 +64,9 @@ are admitted.
 | Usage | The first complete example a reader can paste and run, using the actual public API, exact prerequisites and an asserted result; `kcode docs:examples:run` runs it. Add representative scenarios and link to how-to guides when helpful. Label service-dependent illustrations and do not count them as executed evidence. |
 | Limits | What the package does not do, what it does not support and its known weaknesses, each with the issue or decision record that tracks it (Spec 4.5.0 §17.4). |
 | Status | Code with no release yet says so, separates implemented, experimental and planned capabilities, and may leave Usage out until its API settles. Do not claim admission or production readiness from a tutorial or ordinary green CI. |
-| Errors | The exception classes and their codes. |
+| Errors | The exception classes and their codes; for a command-line tool, its exit statuses. |
 | Conformance | The Spec version, the ARFA and ASVS levels, the ASVS requirement map in `SECURITY.md` and the quality document in `docs/quality/`. |
-| Compatibility | What a version number promises: the `@api` types it covers, the `@experimental` and `@internal` ones it does not, what it never covers (message texts, performance, cache formats), and the decision record that set it (Spec 4.5.0 §32.3). |
+| Compatibility | What a version number promises: the `@api` types it covers, the `@experimental` and `@internal` ones it does not, what it never covers (message texts, performance, cache formats), and the decision record that set it (Spec 4.5.0 §32.3). A command-line tool promises its commands, options, exit statuses, settings and documents instead of types. |
 | Development | The repository's Composer scripts; the tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`). |
 | Security | How to report a vulnerability (`SECURITY.md`). A component's own security behaviour also goes here. |
 | Contributing | `CONTRIBUTING.md`, where to ask (issues), and that pull requests must pass the gates. |

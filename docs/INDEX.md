@@ -50,6 +50,7 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-039](adr/ADR-039-asvs-component-minima.md) | ASVS component minima and expected repository | Accepted |
 | [ADR-040](adr/ADR-040-first-party-cognitive-complexity.md) | First-party cognitive-complexity measurement | Accepted |
 | [ADR-041](adr/ADR-041-public-valkey-catalog-provenance.md) | Classify exact verified public Valkey catalog provenance | Approved by the maintainer, in 1.14.2 |
+| [ADR-042](adr/ADR-042-compatibility-promise.md) | What a version number of kcode promises | Proposed |
 
 ## Specifications
 
