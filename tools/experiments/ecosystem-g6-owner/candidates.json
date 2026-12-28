@@ -2,67 +2,40 @@
   "schema_version": "1.0",
   "include": [
     {
-      "repository": "KaririCode-PHP/mapper",
-      "slug": "mapper",
-      "pr": 12,
-      "revision": "30429a74ae9de1c087f5fbe5fd4e1964c1c46042",
-      "tree": "b3f7f8bca992eb0ef9cf991767eb38dead61aa35",
-      "source_sha256": "6365c637b070e5277d859992ce6e9659dccbe223b4e3576d0927ecdc8d6fa8d9",
+      "repository": "KaririCode-PHP/websocket",
+      "slug": "websocket",
+      "pr": 11,
+      "revision": "7b5e742b6db01f000e9fd336f47861eefc57cedd",
+      "tree": "f3ba03464090711478bb15af1ee41db4e2a1f5d3",
+      "source_sha256": "4f55d37ed7066968786f917bd37aef1c9bff8805990ed8ea054107765a8d8566",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     },
     {
-      "repository": "KaririCode-PHP/normalizer",
-      "slug": "normalizer",
-      "pr": 13,
-      "revision": "faefb01b49d0ee284a2ed38bf05e3bd26c4c6f10",
-      "tree": "da7b2df0c113900fccf5b998ec2c48a32d19cc30",
-      "source_sha256": "0583da29c3ab5f2048a947ca25a9e9da52d4527ebb06a879ecb1364b4d2ed54f",
+      "repository": "KaririCode-PHP/logging",
+      "slug": "logging",
+      "pr": 20,
+      "revision": "07b7c765e8f040efddb409e43a12f496ec3f5208",
+      "tree": "f02671ca26b8c94eeb5703bdd065389b629d37e4",
+      "source_sha256": "eeac0d7b17e99fc9d06404ed355399d420c7183fb8798ddebe8fa231534fd74b",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     },
     {
-      "repository": "KaririCode-PHP/property-inspector",
-      "slug": "property-inspector",
-      "pr": 34,
-      "revision": "590f0cc89d5c9687bc39fab447a342fa0078df89",
-      "tree": "e6ac60007d82867739bc459604db47837c1844bd",
-      "source_sha256": "8f5bf84f4b89d9e7f9b5e479a59c5fa2fa412de4ab2953ee6e8137d6aed221e0",
+      "repository": "KaririCode-PHP/idempotency",
+      "slug": "idempotency",
+      "pr": 10,
+      "revision": "ce671ced86c221544b8b829a8c8a2fd6f4c594a7",
+      "tree": "2672ff44436046b2a95db78e83daf7e232d4c9a1",
+      "source_sha256": "588f4f8a0e4e14bc16a8bc18fd6d0b203e22d18ff7666405c19f1f906bed88a2",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     },
     {
-      "repository": "KaririCode-PHP/circuit-breaker",
-      "slug": "circuit-breaker",
+      "repository": "KaririCode-PHP/async-primitives",
+      "slug": "async-primitives",
       "pr": 16,
-      "revision": "c5dbb3b4f29bd9eec1d1f392fc9fe77b888d0396",
-      "tree": "cf403a8cb73df61b1da8a6b1a9cd1ebe1a74bdb4",
-      "source_sha256": "c3e40442fceb1c6ee90e364329d41304edb3a5f3fecb09efdfe72dc27c56278d",
+      "revision": "d693472249703af4c8a0a017c7fb5065cd8b2f80",
+      "tree": "34a1234f1749f378d18472a582e1f2b62a6d17b4",
+      "source_sha256": "020cf0d99a08b92049a013f5df498ccea81cc7eec4e1b325f7f258b6d145a644",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
-    },
-    {
-      "repository": "KaririCode-PHP/observability",
-      "slug": "observability",
-      "pr": 24,
-      "revision": "39d42407717b97011e205c1fa77741d0a40299cb",
-      "tree": "a0aa3b8e3b36afb3c818b9d8b17a414af2a637ac",
-      "source_sha256": "3ba32f9d88dff63b89e0448f1d0342f9d2f99f3f4b22e63cb540af32b87bdc77",
-      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
-    },
-    {
-      "repository": "KaririCode-PHP/graphql",
-      "slug": "graphql",
-      "pr": 15,
-      "revision": "c97f928c014d63a772f8907cd8a3f51cef25fdd0",
-      "tree": "32db97964960b9e298833ec71415b3b37e0f5b04",
-      "source_sha256": "4fda7035e29446f5dadce9a5da18a1466a9c7c33ddd67068efd2d1227c88b1fb",
-      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
-    },
-    {
-      "repository": "KaririCode-PHP/serializer",
-      "slug": "serializer",
-      "pr": 25,
-      "revision": "9232eaf25c762aab33c3e69607dcf2c0105cb01f",
-      "tree": "f9cd331e7feb0e73bf33d86b54eef4d7da1b6794",
-      "source_sha256": "c523497186b2f731063b54d2aa83a8c6c572386a50f62377aa23261b93dc5388",
-      "config_sha256": "6e011efb01895c46333cad840124ddb5e1cf04379b54b3f3c28ce5f37d9dea03"
     }
   ]
 }
