@@ -49,7 +49,7 @@ value given to a name such as `password` or `api_key`. An IP address or
 `http://127.0.0.1:8080@example.com`, are a host and not a credential, and are
 not reported (since 1.5.0). No marker in a file silences a finding.
 
-Unreleased: in a SQL file explicitly beginning with the psql error-stop
+Since 1.13.0, in a SQL file explicitly beginning with the psql error-stop
 setting, the first simple CREATE ROLE statement may bind its password
 through a single-quoted psql variable. This token represents an external
 value, not the literal password. Only the exact matching token is classified

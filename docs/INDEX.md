@@ -44,10 +44,12 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-033](adr/ADR-033-official-exception-contract.md) | Official exception contract in the standalone PHAR | Accepted |
 | [ADR-034](adr/ADR-034-promote-the-admitted-phar.md) | A release publishes the PHAR admitted by main CI | Accepted |
 | [ADR-035](adr/ADR-035-declared-configuration-in-quality.md) | `kcode quality` checks declared configuration | Accepted |
+| [ADR-036](adr/ADR-036-owner-governed-composer-transport.md) | Owner-governed Composer audit transport | Accepted |
 | [ADR-037](adr/ADR-037-explicit-opengrep-rule-provider.md) | Explicit opt-in OpenGrep report contract | Proposed |
 | [ADR-038](adr/ADR-038-official-release-security-floor.md) | Enforce the official release security floor | Proposed |
 | [ADR-039](adr/ADR-039-asvs-component-minima.md) | ASVS component minima and expected repository | Accepted |
 | [ADR-040](adr/ADR-040-first-party-cognitive-complexity.md) | First-party cognitive-complexity measurement | Accepted |
+| [ADR-041](adr/ADR-041-public-valkey-catalog-provenance.md) | Classify exact verified public Valkey catalog provenance | Approved by the maintainer, in 1.14.2 |
 
 ## Specifications
 

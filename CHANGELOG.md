@@ -554,7 +554,14 @@ First tagged release of the CLI toolchain. It combines the initial feature set (
 
 ---
 
-[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.14.2...HEAD
+[1.14.2]: https://github.com/KaririCode-PHP/devkit/compare/v1.14.1...v1.14.2
+[1.14.1]: https://github.com/KaririCode-PHP/devkit/compare/v1.14.0...v1.14.1
+[1.14.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.13.0...v1.14.0
+[1.13.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.12.1...v1.13.0
+[1.12.1]: https://github.com/KaririCode-PHP/devkit/compare/v1.12.0...v1.12.1
+[1.12.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.11.0...v1.12.0
+[1.11.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.2...v1.10.0
 [1.9.2]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.0...v1.9.1

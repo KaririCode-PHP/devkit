@@ -33,15 +33,17 @@ flowchart TD
 | `src/Performance` | The rules, policy, findings and evidence of `perf:audit`, and the benchmarks, run modes, instruction counts and baseline of `perf:cachegrind` |
 | `src/ValueObject` | Immutable settings and results |
 | `src/Exception` | The exceptions `kcode` raises |
-| `resources/quality` | The PHP scripts of `complexity`, `secret:scan`, `sbom`, `config:providers`, `coverage:evidence` and `perf:audit` |
+| `resources/quality` | The PHP scripts of `complexity`, `secret:scan`, `sbom`, `config:providers`, `coverage:evidence`, `perf:audit` and `perf:profile`, and the first-party PHPStan extension for cognitive complexity |
 | `resources/evidence` | The Python scripts of `kcode evidence` |
-| `resources/security` | The Semgrep rules of the security scan |
+| `resources/security` | The Semgrep rules of the security scan, and the record behind [ADR-041](adr/ADR-041-public-valkey-catalog-provenance.md) |
 | `resources/specification` | The KaririCode Specification manifest that `kcode` checks against, and its pin |
 | `resources/agents` | The Agent Skill that `kcode agent:skill` prints |
 
 `src/Core` orchestrates through the contracts, and the entry point wires the
-concrete implementations. The PHAR holds the source and an inline autoloader,
-not the dependency graph of the QA tools.
+concrete implementations. The PHAR holds the source, the exception interfaces
+of `kariricode/contract` that it implements, the only runtime dependency
+([ADR-033](adr/ADR-033-official-exception-contract.md)), and an inline
+autoloader, not the dependency graph of the QA tools.
 
 ## Provisioning lifecycle
 

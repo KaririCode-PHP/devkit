@@ -87,9 +87,7 @@ full admission. A returned finding marked ignored by OpenGrep is still evaluated
 
 ### Owner-governed Composer transport
 
-Release target: 1.13.0.
-
-[Configuration 1.1](../schema/security-configuration-1.1.schema.json) extends the same
+Since 1.13.0, [configuration 1.1](../schema/security-configuration-1.1.schema.json) extends the same
 owner document by the required `composer_transport` field and changes `schema_version` to `1.1`.
 Use `{"mode":"direct"}` for explicit direct transport, or
 `{"mode":"proxy","endpoint":"https://proxy.example.invalid:443"}` for an explicit,

@@ -88,7 +88,7 @@ For the standalone `security:sca` command the environment is exactly `PATH` (the
 `COMPOSER_ROOT_VERSION=1.0.0`. Nothing is inherited, so no credential,
 proxy or `COMPOSER_*` override reaches it. `COMPOSER_ROOT_VERSION` stops Composer from calling git to
 guess the root version; without it a library with no `version` field gets a warning on standard error.
-The unified scan can additionally use an authenticated 1.1 owner configuration (unreleased; see
+The unified scan can additionally use an authenticated 1.1 owner configuration (since 1.13.0; see
 [the unified scan guide](SECURITY-SCAN.md#owner-governed-composer-transport)). Configuration 1.1 refuses audited manifests that disable secure transport or TLS verification or override CA or proxy settings. The original 1.0 configuration and standalone SCA retain their original behavior; the independent configuration scan still detects insecure settings. Standalone SCA remains direct-only.
 
 The report is accepted only when all of this holds:
