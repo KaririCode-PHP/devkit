@@ -49,9 +49,10 @@ are admitted.
 
 ## Rules
 
-A library is *implemented* when its repository holds code that another project
-installs through Composer, released or not. An application, a website, an image
-or a study is not one (Spec §17.2).
+A library is *implemented* when its repository holds the code of a Composer
+package of any `type` but `project`, released or not. A command-line tool such
+as Devkit is one; an application that is deployed, a website, an image or a
+study is not (Spec §17.2).
 
 | Part | Rule |
 |---|---|
@@ -60,16 +61,16 @@ or a study is not one (Spec §17.2).
 | Tagline | One sentence, at most 120 characters, saying what the package does. The `composer.json` description may say more: Packagist searches it. |
 | Introduction | One or two short paragraphs before the first section: the problem, the scope, what a developer can build with the library, and whether it needs a framework or a running service. One more line may say that the library is unreleased, experimental or discontinued. Concrete tasks, not promotional adjectives. No release notes, gate results, evidence digests, review status or lists of types: those go to Conformance, the CHANGELOG and the quality record. |
 | Overview | Required for implemented libraries, optional elsewhere: the approach, what the library does in terms of developer needs, representative use cases with the capability that serves each, and the boundaries: what it integrates with, what stays the application's work and, when there is one, the KaririCode package that covers the neighbouring need. |
-| Features | Required for implemented libraries, optional elsewhere: every functional family that the package offers through its public types (those that are not `@internal`) or its commands, and every supported integration, with the distinctions that change a choice, in grouped bullets or a capability matrix. Each family has a link, there or in Documentation, to its guide, example or reference, and an experimental one is marked. |
+| Features | Required for implemented libraries, optional elsewhere: every functional family, which is the set of public types (those that are not `@internal`) or commands that serve one need, and every supported integration, with the distinctions that change a choice, in grouped bullets or a capability matrix. A public type or command that fits no family shows that one is missing. Each family has a link, there or in Documentation, to its guide, example or reference, and an experimental one is marked. |
 | Headings | Sentence case, no numbers, the standard names above as written. Component sections keep their own names. |
 | Contents | A list linking every H2, in READMEs longer than 100 lines. GitHub also shows an outline. |
 | Requirements | PHP, extensions and runtime packages, from `composer.json`. |
 | Installation | The `composer require` line; for a package that is not on Packagist, the `repositories` entry it needs first. |
 | Usage | The first complete example a reader can paste and run, using the actual public API, exact prerequisites and an asserted result; `kcode docs:examples:run` runs it. Add representative scenarios and link to how-to guides when helpful. An example that needs a running service opens with `// illustrative` and names the service (Spec §17.3); it is not executed evidence. |
 | Limits | What the package does not do, what it does not support and its known weaknesses, each with the issue or decision record that tracks it (Spec 4.5.0 §17.4). |
-| Status | Code with no release yet says so in one short paragraph: what works today, what is experimental and what is planned, with a link to what tracks it. It may leave Usage out until its API settles (Spec §17.2). No gate results, and no claim of admission or production readiness from a tutorial that runs or a green CI. |
+| Status | A library with no release tag says so in one short paragraph: what works today, what is experimental and what is planned, with a link to what tracks it. It may leave Usage out until its API settles (Spec §17.2). No gate results, and no claim of admission or production readiness from a tutorial that runs or a green CI. |
 | Errors | The exception classes and their codes; for a command-line tool, its exit statuses. |
-| Conformance | The Spec version, the ARFA and ASVS levels, the ASVS requirement map in `SECURITY.md` and the quality document in `docs/quality/`. |
+| Conformance | The Spec version, the ARFA and ASVS levels, the ASVS requirement map in `SECURITY.md` and the quality record in `docs/quality/`, which an unreleased library adds with its first release. |
 | Compatibility | What a version number promises: the `@api` types it covers, the `@experimental` and `@internal` ones it does not, what it never covers (message texts, performance, cache formats), and the decision record that set it (Spec 4.5.0 §32.3). A command-line tool promises its commands, options, exit statuses, settings and documents instead of types. |
 | Development | The repository's Composer scripts; the tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`). |
 | Security | How to report a vulnerability (`SECURITY.md`). A component's own security behaviour also goes here. |
@@ -98,13 +99,14 @@ fifth by the end of Limits:
 | How does it fit my project? | The relevant framework independence, dependencies, adapter choices and integration boundaries are explicit; the reader knows the prerequisites. |
 | Can I trust the claims and get started? | Usage runs, limits and maturity are clear, quantitative or competitive claims link to evidence, and the rest of the API has a navigable reference. |
 
-Record each applicable finding against the exact candidate in the manual G2
+Record each applicable finding against one named revision in the manual G2
 review (Spec §29.3). The quality record keeps the decision, with the reviewer,
-the date and the revision reviewed (Spec §29.4). A heading, a passing syntax
-check or a word count does not decide whether the content is adequate. Use
-the existing documentation commands for mechanical evidence and the
-`docs:examples:run` gate for execution; do not mark unavailable external
-services as executed.
+the date and that revision, which is earlier than the commit that records it. A
+later change to what the reviewer judged needs a new decision (Spec §29.4). A
+heading, a passing syntax check or a word count does not decide whether the
+content is adequate. Use the existing documentation commands for mechanical
+evidence and the `docs:examples:run` gate for execution; do not mark
+unavailable external services as executed.
 
 For a focused package, a short list of a few capabilities and a single
 scenario can be sufficient. For a broad package, group by functional

@@ -81,6 +81,6 @@ rules. A release publishes only the PHAR that the CI run of its commit admitted
 Open, and not scored (E-006). The decision is added here with the reviewer, the
 date and the revision reviewed:
 
-- **G2, the content:** C1–C5 of §17.1 for the docblocks and the guides, and the
-  README rules of §17.2.
+- **G2, the content:** C1–C5 of §17.1 for the docblocks and the guides, the
+  README rules of §17.2, and whether each document serves its kind (§17.6).
 - **G3:** a manual review for P0 issues.
