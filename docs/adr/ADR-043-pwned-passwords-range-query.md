@@ -10,8 +10,9 @@ name of their argument says that it is a password. A password stored that way is
 
 ASVS 5.0 V6.2.12 asks an application to check a new password against a set of breached passwords. The range
 API of [Pwned Passwords](https://haveibeenpwned.com/API/v3#PwnedPasswords) does that without the password:
-the caller sends the first five hexadecimal digits of its SHA-1 and compares the rest with the answer. The
-protocol fixes SHA-1, and the digest is not stored. The rule reports this call too, at severity `high`, so
+the caller sends the first five hexadecimal digits of its SHA-1 and compares the rest with the answer. The API
+takes the first digits of a SHA-1 or an NTLM digest, so a stronger one is not a choice, and the digest is not
+stored. The rule reports this call too, at severity `high`, so
 `kariricode/authenticator`, which implements the check, cannot pass the security gate. The policy of
 [ADR-017](ADR-017-fail-closed-security-policy.md) has no exception by design, and renaming the variable would
 hide the call instead of deciding on it. The defect is in the rule.
@@ -20,20 +21,23 @@ hide the call instead of deciding on it. The defect is in the rule.
 
 The rule leaves out `sha1()` when all of these hold:
 
-- the class declares a constant whose value is exactly `https://api.pwnedpasswords.com/range/`;
-- the method assigns `strtoupper(sha1($password))` to a variable;
-- the same method cuts the first five digits of that variable with `substr($variable, 0, 5)`.
+- the class declares a constant, typed or not, whose value is exactly `https://api.pwnedpasswords.com/range/`;
+- the method assigns `strtoupper(sha1($password))` to a variable, in a statement that does nothing else, and
+  does not assign that variable again;
+- the same method then cuts the first five digits of that variable with `substr($variable, 0, 5)`.
 
-The exception is that assignment, not the class or the method around it: a `sha1()` of the same password in
-any other form is reported there, and so is a digest assigned to a property or an array element. Everything
-else about the rule stays: `md5()` and `hash()` are reported in that class as well, and so is a `sha1()`
-whose digest is not cut.
+The exception is that statement, not the class or the method around it: a `sha1()` of the same password in
+any other form is reported there, and so is a digest that the statement also gives to a property, an array
+element or a call. Everything else about the rule stays: `md5()` and `hash()` are reported in that class as
+well, and so is a `sha1()` whose digest is not cut.
 
 ## Consequences
 
 - `kariricode/authenticator` keeps the check of ASVS V6.2.12, and no finding is waived.
-- The labeled corpus pins both sides, with Semgrep and with OpenGrep: three range queries that are silent, and
-  eight other uses that are still reported, six of them in a class that declares the address.
+- The labeled corpus pins both sides, with Semgrep and with OpenGrep: five range queries that are silent, and
+  eleven other uses that are still reported, nine of them in a class that declares the address.
+- A real query in another form stays reported: a method that assigns the variable again, for example to keep only
+  the rest of the digest, or that fills it in two branches.
 - The remaining risk is a method that cuts the five digits of a variable and also stores the whole digest from
   it, whether or not the digits reach the API. The rule does not follow where the value goes; the corpus
   records that case as a known miss.

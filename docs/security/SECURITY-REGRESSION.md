@@ -96,7 +96,7 @@ and not an estimate of accuracy on other code.
 | `composer-audit-toolchain` | 2 | 0 | 0 | 1 | 1.00 | 1.00 |
 | `gitleaks` | 5 | 0 | 2 | 7 | 1.00 | 0.71 |
 | `psalm-taint` | 21 | 4 | 7 | 10 | 0.84 | 0.75 |
-| `semgrep` | 45 | 2 | 6 | 31 | 0.96 | 0.88 |
+| `semgrep` | 48 | 2 | 6 | 33 | 0.96 | 0.89 |
 | `semgrep-config` | 26 | 1 | 3 | 26 | 0.96 | 0.90 |
 
 Known blind spots and false alarms, each a labeled case that the regression pins:
@@ -125,12 +125,15 @@ files and seven to nine configuration files.
 | `semgrep` alone | 2.5 |
 | `semgrep-config` alone | 2.6 |
 
-That run of the whole regression took 63.2 seconds; the six runs of the first five rows of the next
+The run of 2026-12-08 took 63.2 seconds for the whole regression; the six runs of the first five rows of the next
 table, on the same machine, took between 55.9 and 64.9 seconds. The providers run one after another,
 and the Composer times include the request to packagist.org. These figures say nothing about a large
 project.
 
 ### Environments
+
+These rows are older than the table above: they were run on the corpus of 2026-12-08, with Composer 2.8.12 and
+Psalm 6.21.4 as the base, and "same table" means the table of that day.
 
 | Environment | Result |
 |---|---|

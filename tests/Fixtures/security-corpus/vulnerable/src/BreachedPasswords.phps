@@ -25,6 +25,27 @@ final class BreachedPasswords
         return self::RANGE_URL . substr($label, 0, 5) . $hash;
     }
 
+    /** The statement that gives the digest to the variable stores it too. */
+    public function storesTheArgument(string $password, PDO $pdo): string
+    {
+        $statement = $pdo->prepare('INSERT INTO accounts (hash) VALUES (?)');
+        $statement->execute([$hash = strtoupper(sha1($password))]); // corpus: vulnerable semgrep=kcode.php.weak-password-hash
+
+        return self::RANGE_URL . substr($hash, 0, 5);
+    }
+
+    /** The five digits are cut from the second digest; the first one is compared with a stored hash. */
+    public function comparesTheOldPassword(string $oldPassword, string $password, string $stored): string
+    {
+        $hash = strtoupper(sha1($oldPassword)); // corpus: vulnerable semgrep=kcode.php.weak-password-hash
+        if ($stored !== $hash) {
+            return '';
+        }
+        $hash = strtoupper(sha1($password)); // corpus: safe semgrep=none
+
+        return self::RANGE_URL . substr($hash, 0, 5);
+    }
+
     /** The API does not know MD5. */
     public function md5Prefix(string $password): string
     {
@@ -82,6 +103,14 @@ final class RegisteredPassword
         $this->kept = strtoupper(sha1($this->password)); // corpus: vulnerable semgrep=kcode.php.weak-password-hash
 
         return self::RANGE_URL . substr($this->kept, 0, 5);
+    }
+
+    /** The digest is kept on the object by the statement that gives it to the variable. */
+    public function keepsTheDigestInOneStatement(): string
+    {
+        $this->kept = $hash = strtoupper(sha1($this->password)); // corpus: vulnerable semgrep=kcode.php.weak-password-hash
+
+        return self::RANGE_URL . substr($hash, 0, 5);
     }
 }
 

@@ -404,8 +404,8 @@ to upgrade.
 
 Not covered: the text of messages and human output, the generated files and
 caches of `.kcode/`, performance, what a check finds (new tool versions, rules
-and budgets can report more; `devkit.lock` pins the tools), the experimental
-commands, and the PHP classes of the package, which are not an API.
+and budgets can report more or less; `devkit.lock` pins the tools), the
+experimental commands, and the PHP classes of the package, which are not an API.
 [ADR-042](docs/adr/ADR-042-compatibility-promise.md) records the promise.
 
 ## Development

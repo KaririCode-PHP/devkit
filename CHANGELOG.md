@@ -25,19 +25,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Bundle the signed KaririCode Specification 4.11.0 release manifest (commit
   `21e853c`, tag `v4.11.0`) and its exact SHA-256 pin, and declare the component against
-  it in `composer.json` (4.8.1 before). 4.11.0 adds the README rules of E-101; no check of
-  `kcode` changes its budget, rule or threshold.
+  it in `composer.json` (4.8.1 before). 4.11.0 adds the README rules of E-101; its manifest
+  changes no budget, rule or threshold of a check.
 - A wrong setting that `kcode` used to ignore is refused, as §31.1 of the Specification asks (E-095). A
-  `tools` entry of `devkit.php` whose name or constraint is not a string stops the command,
-  as every other setting of another type does since 1.7.0; before, the entry was left out and the
-  default toolchain ran. A value of `KCODE_DOCKER` or `KCODE_NO_PROVISION` outside `1`, `true`, `yes`,
+  `tools` of `devkit.php` that is not an array, `null` included, or that has an entry whose name or
+  constraint is not a string, stops the command, as every other setting of another type does since 1.7.0;
+  before, the wrong value or entry was left out and the default toolchain ran. A value of `KCODE_DOCKER` or `KCODE_NO_PROVISION` outside `1`, `true`, `yes`,
   `on`, `0`, `false`, `no` and `off` is refused with exit status 2 before the command runs; earlier
   releases took it for unset. An absent key and an empty variable keep their defaults. To upgrade, correct
   or remove the setting that the message names.
-- `security:scan` no longer reports a Pwned Passwords range query as a stored password hash. The API is
-  defined on SHA-1 and reads five digits of the digest. Only that `sha1()` call is left out, in a class that
-  declares the address of the API; `md5()`, `hash()` and every other `sha1()` of a password are still
-  reported (ADR-043).
+- `security:scan` no longer reports the `sha1()` of a Pwned Passwords range query, which sends five digits of
+  the digest and stores nothing. It leaves out one form: `$hash = strtoupper(sha1($password));` as a statement
+  of its own, in a class with a constant that holds `https://api.pwnedpasswords.com/range/` and a method that
+  then reads `substr($hash, 0, 5)`. `md5()`, `hash()` and a `sha1()` of a password in any other form are still
+  reported; a method that makes the query and also stores `$hash` is a known miss (ADR-043).
 - The README tells a developer who never saw the tool what it is for before the installation: the problem,
   a capability matrix, a first result that runs from an empty directory, and the *Limits*, *Errors*,
   *Conformance* and *Compatibility* sections. The table of commands by goal moved to the CLI reference, and
@@ -51,6 +52,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- `security:scan`, `security:sca`, `security:image` and `security:dast` name a wrong setting of `devkit.php`.
+  They said that no Composer project was found; the exit status stays 2.
 - The documentation says what releases 1.11.0 to 1.14.2 changed: SECURITY.md names the runtime dependency and
   the promotion of the PHAR that main CI admitted, SPEC-002 and SPEC-003 the `config-providers` step of
   `kcode quality`, and the CLI reference the cognitive budget of `kcode complexity`.

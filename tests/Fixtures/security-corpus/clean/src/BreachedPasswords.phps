@@ -17,3 +17,16 @@ final readonly class BreachedPasswords
         return str_contains($range, substr($hash, 5) . ':');
     }
 }
+
+/** The same query with a constant that declares no type. */
+final readonly class UntypedAddress
+{
+    private const RANGE_URL = 'https://api.pwnedpasswords.com/range/';
+
+    public function address(string $password): string
+    {
+        $hash = strtoupper(sha1($password)); // corpus: safe semgrep=none
+
+        return self::RANGE_URL . substr($hash, 0, 5);
+    }
+}
