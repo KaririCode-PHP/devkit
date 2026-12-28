@@ -8,7 +8,7 @@ The owner-approved shared scope (61 projects) plus Serializer’s separately app
 PR number; the immutable candidate list `candidates.json` pins each exact
 revision, tree and Git archive digest. Manifest SHA-256:
 
-`3cb63f2c34a52421ad0305080810087efbd2a68414a5bfc24838b3b2357d3463`
+`6eb43ce5058d3b987bb764f42456d375394c881bfab181a8dc65ff0c43ecbfba`
 
 The 61 shared projects use the same six-provider pins, explicit direct
 Composer transport (schema 1.1), and medium policy. Serializer retains its
@@ -28,7 +28,7 @@ Policy SHA-256 (unchanged):
 
 `7ea49710bc6e7d638b83fec1c08efb065a69e2e5865c3d37f87d8bfd4528dbf2`
 
-Read-only permissions, one fresh GitHub-hosted runner per exact candidate (4 exact candidates),
+Read-only permissions, one fresh GitHub-hosted runner per exact candidate (3 exact candidates),
 max 4 concurrent, no fail-fast, no publication, signing or write privilege.
 Each candidate uses no user credential, no ambient proxy inheritance, no
 automatic fallback, no new exclusions or suppressions. The workflow scans
