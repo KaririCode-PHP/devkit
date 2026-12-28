@@ -56,6 +56,8 @@ public equivalent of ([ADR-021](../adr/ADR-021-devkit-gates-itself.md)).
 
 ## Divergences
 
+The ones known on 2026-12-28:
+
 | Rule | State of Devkit | Decision |
 |---|---|---|
 | Mutation testing (§19.4, §29.1) | Not a gate. Infection loads a mutant only in the process of PHPUnit, and the integration tests start `bin/kcode` as another process | [ADR-021](../adr/ADR-021-devkit-gates-itself.md), [ADR-022](../adr/ADR-022-coverage-of-launcher-processes.md); a target for the classes the unit tests cover is open |
@@ -65,6 +67,7 @@ public equivalent of ([ADR-021](../adr/ADR-021-devkit-gates-itself.md)).
 | Cognitive complexity in PHPStan (§29.1) | `kcode complexity` applies the budget with the same scorer; `phpstan.neon.dist` does not load the PHPStan extension | [ADR-040](../adr/ADR-040-first-party-cognitive-complexity.md) |
 | Committed locks (§19.6, §32) | Neither `composer.lock` nor `devkit.lock` is committed, so CI resolves the tools on each run | [ADR-019](../adr/ADR-019-ci-security-hardening.md), [ADR-021](../adr/ADR-021-devkit-gates-itself.md) |
 | Compatibility tiers (§32.3) | The PHP types carry no tier; the promise covers the command line | [ADR-042](../adr/ADR-042-compatibility-promise.md), proposed |
+| JSON and exit status of a check (§26) | `complexity`, `secret:scan`, `config:providers` and `security` offer no `--json`. A wrong setting in `devkit.php` ends `quality`, `complexity` and `perf:audit` with 1, as the README says; §26 keeps 2 for a check that could not complete | Open |
 | Composer script names (§29.1) | CI and `AGENTS.md` call `kcode` directly; `composer.json` names its scripts `kcode:*` | Open |
 
 ## Reproduction

@@ -19,8 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   `.kcode/`, performance, what a check finds, the experimental commands and the PHP classes are not
   covered (ADR-042).
 - The repository keeps its quality record (§29.4 of the Specification) in
-  `docs/quality/QD-V4110-COMPLIANCE.md`: the measured result of each gate, and the rules that Devkit does
-  not meet yet.
+  `docs/quality/QD-V4110-COMPLIANCE.md`: the measured result of each gate and the known divergences.
 
 ### Changed
 
