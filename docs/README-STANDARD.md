@@ -21,13 +21,13 @@ are admitted.
 # KaririCode <Name>                 title
 <badges>                            one per line
 <tagline>                           one sentence, at most 120 characters
-<long description>                  concise adoption-oriented introduction for implemented libraries
+<introduction>                      one or two short paragraphs: problem, scope, what a developer can build
 [Português](README.pt-br.md)        only when a translation exists
 
 ## Contents                         when the README passes 100 lines
 ## Status                           unreleased code and placeholders
-## Overview                         implemented libraries: problem, approach, use cases
-## Features                         implemented libraries: material capabilities and distinctions
+## Overview                         implemented libraries, optional elsewhere: approach, use cases, boundaries
+## Features                         implemented libraries, optional elsewhere: functional families, integrations
 ## Requirements
 ## Installation
 ## Usage
@@ -49,21 +49,25 @@ are admitted.
 
 ## Rules
 
+A library is *implemented* when its repository holds code that another project
+installs through Composer, released or not. An application, a website, an image
+or a study is not one (Spec §17.2).
+
 | Part | Rule |
 |---|---|
 | Title | `KaririCode` and the component's name: the words of a hyphenated package name (`circuit-breaker` → Circuit Breaker), the established spelling of a one-word name (DataFlow, EventLoop, GraphQL). The package name `kariricode/<name>` appears in Installation. Only the title is an H1. |
 | Badges | CI (the GitHub Actions badge of `ci.yml`), the Packagist version (published packages only), PHP (the `composer.json` constraint), the license, and the ARFA and ASVS levels declared in `extra.kariricode`. No badge carries a number that goes stale, such as tests, coverage or MSI: those live in the quality document. |
 | Tagline | One sentence, at most 120 characters, saying what the package does. The `composer.json` description may say more: Packagist searches it. |
-| Introduction | For an implemented library, explain the problem, scope and practical possibilities before Contents. Use concrete applications or tasks, not promotional adjectives. |
-| Overview | Required for implemented libraries: explain the approach, principal capabilities and representative workloads. Show meaningful boundaries and alternatives. |
-| Features | Required for implemented libraries: cover every material functional family, supported integrations and distinctions in compact groups or a capability matrix. Link to detailed guides and reference. |
+| Introduction | One or two short paragraphs before the first section: the problem, the scope, what a developer can build with the library, and whether it needs a framework or a running service. One more line may say that the library is unreleased, experimental or discontinued. Concrete tasks, not promotional adjectives. No release notes, gate results, evidence digests, review status or lists of types: those go to Conformance, the CHANGELOG and the quality record. |
+| Overview | Required for implemented libraries, optional elsewhere: the approach, what the library does in terms of developer needs, representative use cases with the capability that serves each, and the boundaries: what it integrates with, what stays the application's work and, when there is one, the KaririCode package that covers the neighbouring need. |
+| Features | Required for implemented libraries, optional elsewhere: every functional family that the package offers through its public types (those that are not `@internal`) or its commands, and every supported integration, with the distinctions that change a choice, in grouped bullets or a capability matrix. Each family has a link, there or in Documentation, to its guide, example or reference, and an experimental one is marked. |
 | Headings | Sentence case, no numbers, the standard names above as written. Component sections keep their own names. |
 | Contents | A list linking every H2, in READMEs longer than 100 lines. GitHub also shows an outline. |
 | Requirements | PHP, extensions and runtime packages, from `composer.json`. |
 | Installation | The `composer require` line; for a package that is not on Packagist, the `repositories` entry it needs first. |
-| Usage | The first complete example a reader can paste and run, using the actual public API, exact prerequisites and an asserted result; `kcode docs:examples:run` runs it. Add representative scenarios and link to how-to guides when helpful. Label service-dependent illustrations and do not count them as executed evidence. |
+| Usage | The first complete example a reader can paste and run, using the actual public API, exact prerequisites and an asserted result; `kcode docs:examples:run` runs it. Add representative scenarios and link to how-to guides when helpful. An example that needs a running service opens with `// illustrative` and names the service (Spec §17.3); it is not executed evidence. |
 | Limits | What the package does not do, what it does not support and its known weaknesses, each with the issue or decision record that tracks it (Spec 4.5.0 §17.4). |
-| Status | Code with no release yet says so, separates implemented, experimental and planned capabilities, and may leave Usage out until its API settles. Do not claim admission or production readiness from a tutorial or ordinary green CI. |
+| Status | Code with no release yet says so in one short paragraph: what works today, what is experimental and what is planned, with a link to what tracks it. It may leave Usage out until its API settles (Spec §17.2). No gate results, and no claim of admission or production readiness from a tutorial that runs or a green CI. |
 | Errors | The exception classes and their codes; for a command-line tool, its exit statuses. |
 | Conformance | The Spec version, the ARFA and ASVS levels, the ASVS requirement map in `SECURITY.md` and the quality document in `docs/quality/`. |
 | Compatibility | What a version number promises: the `@api` types it covers, the `@experimental` and `@internal` ones it does not, what it never covers (message texts, performance, cache formats), and the decision record that set it (Spec 4.5.0 §32.3). A command-line tool promises its commands, options, exit statuses, settings and documents instead of types. |
@@ -75,27 +79,32 @@ are admitted.
 | Language | English (Spec §17). A translation is `README.pt-br.md`, same layout, headings translated: Sumário, Situação, Visão geral, Recursos, Requisitos, Instalação, Uso, Limites, Arquitetura, Ecossistema, Erros, Conformidade, Compatibilidade, Atualização, Desenvolvimento, Documentação, Segurança, Contribuição, Histórico de mudanças, Licença. Each file links the other below the description. |
 
 A placeholder repository, one that holds no code yet, has the title, the
-tagline, a **Status** section saying what the name was reserved for and which
-packages cover that ground today, and the license.
+tagline, a **Status** section and the license. Status says what the name was
+reserved for, which packages cover that ground today and, when a design exists,
+what is planned, as planned. The other sections and documents start with its
+first code.
 
 ## Editorial review
 
-A reader should be able to answer these questions after scanning the
-introduction, Overview and Features, before reading Installation:
+A reader should be able to answer the first four questions after scanning the
+introduction, Overview and Features, before reading Installation, and the
+fifth by the end of Limits:
 
 | Review question | Accept when |
 | --- | --- |
-| What is this component for? | The first paragraph names its problem, scope and concrete applications. |
+| What is this component for? | The introduction names its problem, scope and concrete applications. |
 | What can I build with it? | Representative scenarios explain the useful outcomes, not just class names. |
-| What does it actually support? | Each material functional family, integration and meaningful distinction is covered and traceable to the current public API or source evidence. |
+| What does it actually support? | Each functional family, integration and distinction that changes a choice is covered and traceable to the current public API or source evidence. |
 | How does it fit my project? | The relevant framework independence, dependencies, adapter choices and integration boundaries are explicit; the reader knows the prerequisites. |
 | Can I trust the claims and get started? | Usage runs, limits and maturity are clear, quantitative or competitive claims link to evidence, and the rest of the API has a navigable reference. |
 
-Record each applicable finding against the exact candidate in manual G2
-review. A heading, a passing syntax check or a word count does not decide
-whether the content is adequate. Use the existing documentation commands
-for mechanical evidence and the `docs:examples:run` gate for execution;
-do not mark unavailable external services as executed.
+Record each applicable finding against the exact candidate in the manual G2
+review (Spec §29.3). The quality record keeps the decision, with the reviewer,
+the date and the revision reviewed (Spec §29.4). A heading, a passing syntax
+check or a word count does not decide whether the content is adequate. Use
+the existing documentation commands for mechanical evidence and the
+`docs:examples:run` gate for execution; do not mark unavailable external
+services as executed.
 
 For a focused package, a short list of a few capabilities and a single
 scenario can be sufficient. For a broad package, group by functional
@@ -149,12 +158,12 @@ organization page, GitHub search and Packagist describe a package the same way.
 
 One sentence that says what the package does.
 
-A short paragraph describing the problem and the practical kinds of
-applications or tasks it enables.
+One or two short paragraphs: the problem, the scope, what a developer can
+build with it, and whether it needs a framework or a running service.
 
 ## Overview
 
-Explain the approach and representative use cases.
+Explain the approach, the use cases with what serves each, and the boundaries.
 
 ## Features
 
