@@ -8,7 +8,7 @@ The independently approved 11-project shared scope plus Serializer’s separate 
 PR number; the immutable candidate list `candidates.json` pins each exact
 revision, tree and Git archive digest. Manifest SHA-256:
 
-`3b5c9e91b0d5ef0c40b803949a73168b44d3c1e60be56438fe5249f59c214ba7`
+`0d71d5c2398b66b4a68874bb40224d4e961f68efd9bfe8340511cde65200a3dc`
 
 The 11 shared projects use the same six-provider pins, explicit direct
 Composer transport (schema 1.1), and medium policy. Serializer retains its
@@ -28,7 +28,7 @@ Policy SHA-256 (unchanged):
 
 `7ea49710bc6e7d638b83fec1c08efb065a69e2e5865c3d37f87d8bfd4528dbf2`
 
-Read-only permissions, one fresh GitHub-hosted runner per exact candidate (12 projects),
+Read-only permissions, one fresh GitHub-hosted runner per exact candidate (7 exact candidates),
 max 4 concurrent, no fail-fast, no publication, signing or write privilege.
 Each candidate uses no user credential, no ambient proxy inheritance, no
 automatic fallback, no new exclusions or suppressions. The workflow scans
@@ -47,7 +47,4 @@ owner control source is separate from scanned project source, and is not
 installed in each component. It provides exact isolated G6 execution, not
 full G1–G6, publication or admission authorization.
 
-No hosted execution or publication occurred when preparing these files.
-The authenticated client lacks the GitHub workflow scope; no workflow
-push or workaround was attempted. The owner has approved the exact relocated digest and shared 11-project policy and separately approved Serializer policy.
-Workflow-authorized access is required to execute this source.
+The owner has approved the exact relocated digest and shared 11-project policy and separately approved Serializer policy. This execution covers seven exact successor candidates. Workflow-authorized access is required to execute this source.
