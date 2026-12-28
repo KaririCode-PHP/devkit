@@ -71,10 +71,14 @@ public equivalent of ([ADR-021](../adr/ADR-021-devkit-gates-itself.md)).
 
 The commands are the gates of [AGENTS.md](../../AGENTS.md#gates), run from a
 clean checkout after `composer install` and `php bin/kcode init`, with the
-Gitleaks 8.30.1 and Semgrep 1.188.0 that CI pins. CI repeats them on every pull
-request and on `main`, and adds what this run left out: the tests with real
-external tools (`tests/*-real.php`) and the Valgrind proof of the performance
-rules. A release publishes only the PHAR that the CI run of its commit admitted
+Gitleaks 8.30.1 and Semgrep 1.188.0 that CI pins. A second run, on
+`154b8923931c5bb9e250c063add0434cf1ff3c57`, the commit that bundles
+Specification 4.11.0, gave the same results with one more document: this record.
+
+CI repeats the gates on every pull request and on `main`, and adds what these
+runs left out: the tests with real external tools (`tests/*-real.php`) and the
+Valgrind proof of the performance rules. A release publishes only the PHAR that
+the CI run of its commit admitted
 ([ADR-034](../adr/ADR-034-promote-the-admitted-phar.md)).
 
 ## Not automated
