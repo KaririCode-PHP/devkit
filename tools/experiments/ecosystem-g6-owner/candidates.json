@@ -54,6 +54,15 @@
       "tree": "32db97964960b9e298833ec71415b3b37e0f5b04",
       "source_sha256": "4fda7035e29446f5dadce9a5da18a1466a9c7c33ddd67068efd2d1227c88b1fb",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
+    },
+    {
+      "repository": "KaririCode-PHP/serializer",
+      "slug": "serializer",
+      "pr": 25,
+      "revision": "9232eaf25c762aab33c3e69607dcf2c0105cb01f",
+      "tree": "f9cd331e7feb0e73bf33d86b54eef4d7da1b6794",
+      "source_sha256": "c523497186b2f731063b54d2aa83a8c6c572386a50f62377aa23261b93dc5388",
+      "config_sha256": "6e011efb01895c46333cad840124ddb5e1cf04379b54b3f3c28ce5f37d9dea03"
     }
   ]
 }
