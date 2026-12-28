@@ -286,10 +286,12 @@ Rule ids are stable: a finding keeps its identity across releases unless the cod
 
 `kcode.php.weak-password-hash` leaves out one use of `sha1()` (since 1.15.0), the query of the Pwned Passwords
 range API in this form: `$hash = strtoupper(sha1($password));` as a statement of its own, in a class with a
-constant that holds exactly `https://api.pwnedpasswords.com/range/`, and in a method that does not assign
-`$hash` again and then reads `substr($hash, 0, 5)`. A `sha1()` of a password in any other form is reported;
-what the method does with the whole `$hash` is not followed
-([ADR-043](../adr/ADR-043-pwned-passwords-range-query.md)).
+constant that holds exactly `https://api.pwnedpasswords.com/range/`, and in a method that has no later statement
+`$hash = …;` and reads `substr($hash, 0, 5)`. Every other form is treated as before; what else the method does
+with `$hash` is not followed ([ADR-043](../adr/ADR-043-pwned-passwords-range-query.md)).
+
+Semgrep 1.188.0 does not match a native function that is called with a leading backslash: with `semgrep`, the
+rules report `md5($password)` but not `\md5($password)`. `opengrep` 2.2.0 reports both.
 
 The provider refuses the same source directories as Psalm, and also a file list whose names add up to
 more than 1,000,000 bytes. The scan is an `error` when Semgrep reports a version other than the pinned

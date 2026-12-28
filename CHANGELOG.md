@@ -37,8 +37,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `security:scan` no longer reports the `sha1()` of a Pwned Passwords range query, which sends five digits of
   the digest and stores nothing. It leaves out one form: `$hash = strtoupper(sha1($password));` as a statement
   of its own, in a class with a constant that holds `https://api.pwnedpasswords.com/range/` and a method that
-  then reads `substr($hash, 0, 5)`. `md5()`, `hash()` and a `sha1()` of a password in any other form are still
-  reported; a method that makes the query and also stores `$hash` is a known miss (ADR-043).
+  then reads `substr($hash, 0, 5)`. Nothing changes for `md5()`, `hash()` and any other form of `sha1()`; a
+  method that makes the query and also stores `$hash` is a known miss (ADR-043).
 - The README tells a developer who never saw the tool what it is for before the installation: the problem,
   a capability matrix, a first result that runs from an empty directory, and the *Limits*, *Errors*,
   *Conformance* and *Compatibility* sections. The table of commands by goal moved to the CLI reference, and

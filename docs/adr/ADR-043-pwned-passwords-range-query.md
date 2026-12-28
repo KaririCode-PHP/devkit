@@ -23,13 +23,13 @@ The rule leaves out `sha1()` when all of these hold:
 
 - the class declares a constant, typed or not, whose value is exactly `https://api.pwnedpasswords.com/range/`;
 - the method assigns `strtoupper(sha1($password))` to a variable, in a statement that does nothing else, and
-  does not assign that variable again;
+  no later statement `$variable = …;` replaces the digest;
 - the same method then cuts the first five digits of that variable with `substr($variable, 0, 5)`.
 
 The exception is that statement, not the class or the method around it: a `sha1()` of the same password in
-any other form is reported there, and so is a digest that the statement also gives to a property, an array
-element or a call. Everything else about the rule stays: `md5()` and `hash()` are reported in that class as
-well, and so is a `sha1()` whose digest is not cut.
+any other form is treated there as in any other class, and so is a digest that the statement also gives to a
+property, an array element or a call. Everything else about the rule stays: `md5()` and `hash()` are reported
+in that class as well, and so is a `sha1()` whose digest is not cut.
 
 ## Consequences
 
@@ -40,6 +40,8 @@ well, and so is a `sha1()` whose digest is not cut.
   the rest of the digest, or that fills it in two branches.
 - The remaining risk is a method that cuts the five digits of a variable and also stores the whole digest from
   it, whether or not the digits reach the API. The rule does not follow where the value goes; the corpus
-  records that case as a known miss.
+  records that case as a known miss. For the same reason the rule does not see that the variable gets another
+  value by destructuring, by `.=`, by reference, or inside a condition or another assignment. Reading
+  destructuring would report the usual `[$hash, $count] = explode(':', $line)` of the answer.
 - The maintainer approved this change of the scanner on 2026-12-28. Another protocol that fixes a fast digest
   needs its own decision.
