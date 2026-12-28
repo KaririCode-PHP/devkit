@@ -10,7 +10,7 @@
 | AI agent user | [AI agents](AI-AGENTS.md), [CLI JSON output](CLI.md#json-output) |
 | Documentation maintainer | [Documentation sources and verification](DOCUMENTATION.md), [README standard](README-STANDARD.md) |
 | Security engineer | [Unified security scan](security/SECURITY-SCAN.md), [Composer security provider](security/COMPOSER-PROVIDER.md), [Opt-in advanced checks](security/ADVANCED-CHECKS.md), [Threat model](security/THREAT-MODEL.md) |
-| Release maintainer | [Releases](RELEASES.md), [Supply chain](security/SUPPLY-CHAIN.md), [Consumer migration](quality/shared-quality-migration.md) |
+| Release maintainer | [Releases](RELEASES.md), [Supply chain](security/SUPPLY-CHAIN.md), [Quality record](quality/QD-V4110-COMPLIANCE.md), [Consumer migration](quality/shared-quality-migration.md) |
 | Contributor | [Architecture](ARCHITECTURE.md), [Building](BUILDING.md), [Specifications and ADRs](INDEX.md) |
 
 The [technical index](INDEX.md) lists every document, including the security

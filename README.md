@@ -380,9 +380,11 @@ Declared in `composer.json` under `extra.kariricode`, and checked by
 | OWASP ASVS | 5.0, level 1 |
 
 [SECURITY.md](SECURITY.md#asvs-50-map) maps each level 1 requirement of the
-ASVS to the test that verifies it, or says why it does not apply. `kcode` checks
-other projects against the version of the Specification it bundles, whose tag,
-commit and digest are in
+ASVS to the test that verifies it, or says why it does not apply. The
+[quality record](docs/quality/QD-V4110-COMPLIANCE.md) has the measured result of
+each gate, and the rules of the Specification that Devkit does not meet yet.
+`kcode` checks other projects against the version of the Specification it
+bundles, whose tag, commit and digest are in
 [`resources/specification/pin.json`](resources/specification/pin.json).
 
 ## Compatibility
