@@ -2,39 +2,57 @@
   "schema_version": "1.0",
   "include": [
     {
-      "repository": "KaririCode-PHP/validator",
-      "slug": "validator",
-      "pr": 22,
-      "revision": "65ea07066142669956b19d7ab10f37c641e92d3c",
-      "tree": "687c9e7b9ee5514f5d27a242e0381c7a59abbf17",
-      "source_sha256": "c7569952e23634349936738dc149615d584dec24976edff0528235b2d8fa7c76",
+      "repository": "KaririCode-PHP/mapper",
+      "slug": "mapper",
+      "pr": 12,
+      "revision": "30429a74ae9de1c087f5fbe5fd4e1964c1c46042",
+      "tree": "b3f7f8bca992eb0ef9cf991767eb38dead61aa35",
+      "source_sha256": "6365c637b070e5277d859992ce6e9659dccbe223b4e3576d0927ecdc8d6fa8d9",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     },
     {
-      "repository": "KaririCode-PHP/router",
-      "slug": "router",
+      "repository": "KaririCode-PHP/normalizer",
+      "slug": "normalizer",
+      "pr": 13,
+      "revision": "faefb01b49d0ee284a2ed38bf05e3bd26c4c6f10",
+      "tree": "da7b2df0c113900fccf5b998ec2c48a32d19cc30",
+      "source_sha256": "0583da29c3ab5f2048a947ca25a9e9da52d4527ebb06a879ecb1364b4d2ed54f",
+      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
+    },
+    {
+      "repository": "KaririCode-PHP/property-inspector",
+      "slug": "property-inspector",
+      "pr": 34,
+      "revision": "590f0cc89d5c9687bc39fab447a342fa0078df89",
+      "tree": "e6ac60007d82867739bc459604db47837c1844bd",
+      "source_sha256": "8f5bf84f4b89d9e7f9b5e479a59c5fa2fa412de4ab2953ee6e8137d6aed221e0",
+      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
+    },
+    {
+      "repository": "KaririCode-PHP/circuit-breaker",
+      "slug": "circuit-breaker",
+      "pr": 16,
+      "revision": "c5dbb3b4f29bd9eec1d1f392fc9fe77b888d0396",
+      "tree": "cf403a8cb73df61b1da8a6b1a9cd1ebe1a74bdb4",
+      "source_sha256": "c3e40442fceb1c6ee90e364329d41304edb3a5f3fecb09efdfe72dc27c56278d",
+      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
+    },
+    {
+      "repository": "KaririCode-PHP/observability",
+      "slug": "observability",
+      "pr": 24,
+      "revision": "39d42407717b97011e205c1fa77741d0a40299cb",
+      "tree": "a0aa3b8e3b36afb3c818b9d8b17a414af2a637ac",
+      "source_sha256": "3ba32f9d88dff63b89e0448f1d0342f9d2f99f3f4b22e63cb540af32b87bdc77",
+      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
+    },
+    {
+      "repository": "KaririCode-PHP/graphql",
+      "slug": "graphql",
       "pr": 15,
-      "revision": "61bfee84855e993000e5ce4bf8f96845dfde1320",
-      "tree": "6acf8e1cb3d00e2edc0f228053f238eadab41cb6",
-      "source_sha256": "a55939a1318079f2b065643465748619d98474a9ed766ace31c93c12ebb644cf",
-      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
-    },
-    {
-      "repository": "KaririCode-PHP/event-dispatcher",
-      "slug": "event-dispatcher",
-      "pr": 15,
-      "revision": "a6828df001e2f7e662b1c1376aa1d29659cf1f29",
-      "tree": "d4a15e9df0e6f054fe200cc7dd7e6b0c197a8d1a",
-      "source_sha256": "2f026bbfb9b5fdedb78eb6765f99b99e6dff0cb63895d2326ac89f621c4c5d27",
-      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
-    },
-    {
-      "repository": "KaririCode-PHP/dotenv",
-      "slug": "dotenv",
-      "pr": 21,
-      "revision": "80e1aeb9ad93469145abe371a31ce69a790e270f",
-      "tree": "c6cd5edc1008879f2f169e8e6fa887711893a163",
-      "source_sha256": "4c55588808a4d3386582577452cf1a9b37ba6ea2ebe90316b8cf5bc01156cf3e",
+      "revision": "c97f928c014d63a772f8907cd8a3f51cef25fdd0",
+      "tree": "32db97964960b9e298833ec71415b3b37e0f5b04",
+      "source_sha256": "4fda7035e29446f5dadce9a5da18a1466a9c7c33ddd67068efd2d1227c88b1fb",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     }
   ]
