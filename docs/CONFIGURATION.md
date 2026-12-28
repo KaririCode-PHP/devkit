@@ -61,7 +61,7 @@ The toolchain defaults to PHPUnit `^12.5`, PHPStan `^2.0`, PHP-CS-Fixer
 `^3.64`, Rector `^2.0` and Psalm `^6.0`. `tools` adds packages by their
 Composer name and changes a default by its short name (`phpunit`, `phpstan`,
 `php-cs-fixer`, `rector`, `psalm`) or package name. Each constraint is a
-string; a `tools` of any other shape is refused (unreleased; earlier releases
+string; a `tools` of any other shape is refused (since 1.15.0; earlier releases
 left the wrong entries out in silence).
 
 ## Settings
@@ -116,7 +116,7 @@ left the wrong entries out in silence).
 
 An unset or empty variable keeps the default. `KCODE_DOCKER` and
 `KCODE_NO_PROVISION` take the values above in any letter case, and any other
-value stops the command with a message that names the variable (unreleased;
+value stops the command with a message that names the variable (since 1.15.0;
 earlier releases ignored it).
 
 ## File ownership

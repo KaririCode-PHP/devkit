@@ -2,6 +2,8 @@
 
 [Handbook](README.md) · [Building](BUILDING.md) · [Changelog](../CHANGELOG.md)
 
+Release 1.15.0 refuses a wrong setting that earlier releases ignored: a `tools` entry of `devkit.php` that is not a package name with a constraint string, and a value of `KCODE_DOCKER` or `KCODE_NO_PROVISION` outside the documented ones. The message names the setting; correct it or remove it before upgrading a pipeline ([Configuration](CONFIGURATION.md#settings)). The README shows what the tool does before how to install it, and [ADR-042](adr/ADR-042-compatibility-promise.md) says what a version number promises. Publication requires successful candidate CI and the signed tag described below.
+
 Release 1.14.2 (2026-12-27) classifies three verified public Valkey provenance findings in the exact audited Redis candidate as informational ([ADR-041](adr/ADR-041-public-valkey-catalog-provenance.md)), retaining every finding and refusing any changed source, occurrence, rule, project identity or bundled provenance record. Scanner configuration and owner policy thresholds are unchanged. Release 1.14.1 (2026-12-27) bundled the signed Specification 4.10.3 reference and transports the four exact Parser cognitive exceptions (E-100).
 
 Release 1.14.0 (2026-12-26) bundled the signed Specification 4.10.1 reference (E-099) and introduced the opt-in first-party PHPStan cognitive extension ([ADR-040](adr/ADR-040-first-party-cognitive-complexity.md)). The method ceiling remains 15; the independent legacy class constraint is preserved conservatively. Migration is explicit, retains existing analysis paths and budgets, and rejects nonempty dependency-tree selectors.

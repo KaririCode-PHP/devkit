@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+---
+
+## [1.15.0] — 2026-12-28
+
 ### Added
 
 - The README says what a version number of `kcode` promises, as §32.3 of the Specification asks: within 1.x
@@ -17,22 +21,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
-- The README tells a developer who never saw the tool what it is for before the installation: the problem,
-  a capability matrix, a first result that runs from an empty directory, and the *Limits*, *Errors*,
-  *Conformance* and *Compatibility* sections. The table of commands by goal moved to the CLI reference, and
-  the diagrams of the consumers, the knowledge pipeline, the evidence and the assurance pillars to the
-  adoption, documentation, evidence and architecture guides.
 - A wrong setting that `kcode` used to ignore is refused, as §31.1 of the Specification asks (E-095). A
   `tools` entry of `devkit.php` that is not a package name with a constraint string stops the command,
   as every other setting of another type does since 1.7.0; before, the entry was left out and the
   default toolchain ran. A value of `KCODE_DOCKER` or `KCODE_NO_PROVISION` outside `1`, `true`, `yes`,
   `on`, `0`, `false`, `no` and `off` stops it too; before, it counted as unset. An absent key and an
   empty variable keep their defaults. To upgrade, correct or remove the setting that the message names.
+- The README tells a developer who never saw the tool what it is for before the installation: the problem,
+  a capability matrix, a first result that runs from an empty directory, and the *Limits*, *Errors*,
+  *Conformance* and *Compatibility* sections. The table of commands by goal moved to the CLI reference, and
+  the diagrams of the consumers, the knowledge pipeline, the evidence and the assurance pillars to the
+  adoption, documentation, evidence and architecture guides.
 - Define a capability-first README layout and a human G2 review rubric:
   practical use cases, actual supported functional families, adoption
   context, runnable examples, specific limits and source-bound evidence.
   Aligns the editorial guide with the E-101 proposal; no runtime or gate
   threshold changes.
+
+### Fixed
+
+- The documentation says what releases 1.11.0 to 1.14.2 changed: SECURITY.md names the runtime dependency and
+  the promotion of the PHAR that main CI admitted, SPEC-002 and SPEC-003 the `config-providers` step of
+  `kcode quality`, and the CLI reference the cognitive budget of `kcode complexity`.
 
 ---
 
@@ -566,7 +576,8 @@ First tagged release of the CLI toolchain. It combines the initial feature set (
 
 ---
 
-[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.14.2...HEAD
+[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.15.0...HEAD
+[1.15.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.14.2...v1.15.0
 [1.14.2]: https://github.com/KaririCode-PHP/devkit/compare/v1.14.1...v1.14.2
 [1.14.1]: https://github.com/KaririCode-PHP/devkit/compare/v1.14.0...v1.14.1
 [1.14.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.13.0...v1.14.0
