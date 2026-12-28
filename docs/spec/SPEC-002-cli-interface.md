@@ -42,7 +42,7 @@ Exit codes: `0` is success. A command that runs one tool returns the exit status
 | `cs:fix` | Fix code style | php-cs-fixer | yes |
 | `rector` | Run Rector refactoring | rector | yes |
 | `security` | Vulnerability scanning | composer audit | container only |
-| `quality` | Full pipeline | cs-fixer, phpstan, psalm, phpunit | yes |
+| `quality` | Full pipeline (§7) | cs-fixer, phpstan, psalm, config-providers (since 1.12.0), phpunit | yes |
 | `format` | Apply formatting | cs-fixer, rector | yes |
 | `run` | Run any toolchain binary (since 1.2.0) | `.kcode/vendor/bin/<binary>`, `vendor/bin/<binary>` | yes |
 | `up` | Start the PHP container (since 1.2.0) | docker compose | — |
@@ -53,14 +53,14 @@ Exit codes: `0` is success. A command that runs one tool returns the exit status
 | `logs` | Container logs (since 1.2.0) | docker compose | — |
 | `clean` | Remove build artifacts | None (filesystem only) | — |
 
-Version 1.3.0 adds the shared commands:
+Version 1.3.0 adds the shared commands, and 1.12.0 `config:providers`:
 
 | Command | Toolchain prepared |
 |---|---|
 | `complexity` | yes |
 | `secret:scan` | container only |
 | `sbom` | container only |
-| `config:providers` | container only |
+| `config:providers` (since 1.12.0) | container only |
 | `coverage:evidence` | yes |
 | `evidence` | no; host Python only |
 
@@ -75,6 +75,8 @@ Since 1.5.0, `bin/kcode` also registers `agent:skill` and `mcp`. `Application` p
 Since 1.6.0, `bin/kcode` also registers `spec:check` and `docs:examples:run`. `Application` prepares neither the toolchain nor the container for `spec:check`, and with `--json` it does not reroute the output of attached processes, since the command starts none: the command reads the project when it executes, so a project it cannot read gives an incomplete result instead of an error before the command. For `docs:examples:run`, which runs the examples where the project's code runs, it prepares only the container. The [CLI reference](../CLI.md#specification-conformance) owns the options and exit codes of `spec:check`, and [Documentation sources and verification](../DOCUMENTATION.md#running-the-examples) those of `docs:examples:run`.
 
 Since 1.7.0, `bin/kcode` also registers `perf:audit` and `perf:cachegrind`, which run where the project's PHP runs. `Application` prepares the toolchain and the container for `perf:audit`, whose scanner reads nikic/php-parser from `.kcode/vendor`, and only the container for `perf:cachegrind`. The [CLI reference](../CLI.md#performance) owns their options and exit codes, and [SPEC-015](SPEC-015-performance-audit-and-evidence.md) their contract.
+
+Since 1.9.0, `bin/kcode` also registers `adoption:review`, and since 1.10.0 `perf:profile`. `Application` prepares neither the toolchain nor the container for them: `adoption:review` reads the scenario and the evidence it is given, and `perf:profile` samples a script with the PHP of the host and refuses container mode. [Adoption review](../ADOPTION-REVIEW.md) and the [CLI reference](../CLI.md#performance) describe them.
 
 ### 3.2 Command-specific options
 
@@ -136,7 +138,7 @@ Without an option, `clean` removes `.kcode/build/` and creates it again. `--all`
 
 #### `quality`
 
-No command-specific option other than `--json`. Runs the pipeline: `cs-fixer --dry-run → phpstan → psalm → phpunit`. Unavailable tools are skipped automatically.
+No command-specific option other than `--json`. Runs the pipeline of §7: `cs-fixer --dry-run → phpstan → psalm → config-providers → phpunit`. Unavailable tools are skipped automatically.
 
 #### `--json` (since 1.5.0)
 
@@ -268,8 +270,11 @@ The `quality` command delegates to `Devkit::quality()`, which executes tools in 
 1. cs-fixer   (--dry-run --diff)
 2. phpstan     (default args)
 3. psalm       (default args)
-4. phpunit     (default args)
+4. config-providers  (since 1.12.0, when the source declares a provider)
+5. phpunit     (default args)
 ```
+
+`config-providers` is the check of `kcode config:providers`. It applies when a source file implements `ConfigProvider`; otherwise the report says that it does not apply ([ADR-035](../adr/ADR-035-declared-configuration-in-quality.md)).
 
 **Rationale for order:** Style issues are cheapest to detect. Static analysis catches type errors before tests run. Tests are the most expensive operation and run last.
 

@@ -29,6 +29,12 @@ that a benchmark lane measures (§13.5 of the specification), gives the reason
 `hot-path:<benchmark>/<mode>`, optionally followed by a note, and lives as long
 as its lane: it fails when `devkit.php` does not declare that lane of
 `kcode perf:cachegrind` ([ADR-030](adr/ADR-030-hot-path-complexity-entries.md)).
+Since 1.14.0 the check also scores the cognitive complexity of each method and
+named function with a scorer of its own and compares it with the ceiling of the
+manifest. A baseline cannot accept a cognitive breach
+([ADR-040](adr/ADR-040-first-party-cognitive-complexity.md)); the only
+exceptions are the four methods of `kariricode/parser` that §13.2 of the
+specification names (E-100).
 The check parses the code with nikic/php-parser, which the default toolchain
 installs.
 

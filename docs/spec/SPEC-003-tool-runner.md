@@ -105,8 +105,11 @@ A resolved path is cached for the lifetime of the runner instance. A `null` resu
 | `RectorApplyRunner` | `rector-apply` | `vendor/bin/rector` | `process --config ... --ansi` |
 | `PsalmRunner` | `psalm` | `vendor/bin/psalm` | `--config ... --no-progress --show-info=false` |
 | `ComposerAuditRunner` | `composer-audit` | `vendor/bin/composer` | `audit --format=plain --ansi` |
+| `ConfigProvidersRunner` (since 1.12.0) | `config-providers` | None: `php` runs the script `kcode` bundles | One source directory that declares a provider for each run |
 
 `...` stands for the absolute path of the configuration file selected in §4.5.
+
+`ConfigProvidersRunner` implements `ToolRunner` directly. It is available when a source file implements `ConfigProvider`, and it reports the highest exit code of its runs ([ADR-035](../adr/ADR-035-declared-configuration-in-quality.md)).
 
 ### 4.4 `ComposerAuditRunner` override
 
