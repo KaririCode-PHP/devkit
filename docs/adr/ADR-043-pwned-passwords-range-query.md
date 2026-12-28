@@ -24,15 +24,18 @@ The rule leaves out `sha1()` when all of these hold:
 - the method assigns `strtoupper(sha1($password))` to a variable;
 - the same method cuts the first five digits of that variable with `substr($variable, 0, 5)`.
 
-Everything else about the rule stays: `md5()` and `hash()` are reported in that class as well, and so is a
-`sha1()` whose digest is not cut.
+The exception is that assignment, not the class or the method around it: a `sha1()` of the same password in
+any other form is reported there, and so is a digest assigned to a property or an array element. Everything
+else about the rule stays: `md5()` and `hash()` are reported in that class as well, and so is a `sha1()`
+whose digest is not cut.
 
 ## Consequences
 
 - `kariricode/authenticator` keeps the check of ASVS V6.2.12, and no finding is waived.
-- The labeled corpus pins both sides, with Semgrep and with OpenGrep: one range query that is silent, and
-  five other uses that are still reported, two of them in a class that declares the address.
-- The remaining risk is a method that makes the range query and also stores the whole digest. The rule does
-  not follow where else the value goes; the corpus records that case as a known miss.
+- The labeled corpus pins both sides, with Semgrep and with OpenGrep: three range queries that are silent, and
+  eight other uses that are still reported, six of them in a class that declares the address.
+- The remaining risk is a method that cuts the five digits of a variable and also stores the whole digest from
+  it, whether or not the digits reach the API. The rule does not follow where the value goes; the corpus
+  records that case as a known miss.
 - The maintainer approved this change of the scanner on 2026-12-28. Another protocol that fixes a fast digest
   needs its own decision.

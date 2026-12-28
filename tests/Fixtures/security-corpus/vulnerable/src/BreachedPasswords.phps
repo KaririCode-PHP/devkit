@@ -43,6 +43,48 @@ final class BreachedPasswords
     }
 }
 
+/** Range queries on a property: the same expression in another call is not one. */
+final class RegisteredPassword
+{
+    private const string RANGE_URL = 'https://api.pwnedpasswords.com/range/';
+
+    private string $kept = '';
+
+    public function __construct(private readonly string $password) {}
+
+    public function address(): string
+    {
+        $hash = strtoupper(sha1($this->password)); // corpus: safe semgrep=none
+
+        return self::RANGE_URL . substr($hash, 0, 5);
+    }
+
+    /** Another method of the class that makes the query. */
+    public function digest(): string
+    {
+        return sha1($this->password); // corpus: vulnerable semgrep=kcode.php.weak-password-hash
+    }
+
+    /** A second digest beside the query. */
+    public function storesASecondDigest(PDO $pdo): string
+    {
+        $hash = strtoupper(sha1($this->password)); // corpus: safe semgrep=none
+        $pdo->prepare('INSERT INTO accounts (hash) VALUES (?)')->execute([
+            sha1($this->password), // corpus: vulnerable semgrep=kcode.php.weak-password-hash
+        ]);
+
+        return self::RANGE_URL . substr($hash, 0, 5);
+    }
+
+    /** The digest is kept on the object. */
+    public function keepsTheDigest(): string
+    {
+        $this->kept = strtoupper(sha1($this->password)); // corpus: vulnerable semgrep=kcode.php.weak-password-hash
+
+        return self::RANGE_URL . substr($this->kept, 0, 5);
+    }
+}
+
 /** The same code for another address. */
 final class OtherService
 {

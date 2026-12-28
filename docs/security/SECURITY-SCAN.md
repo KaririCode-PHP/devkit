@@ -286,7 +286,8 @@ Rule ids are stable: a finding keeps its identity across releases unless the cod
 
 `kcode.php.weak-password-hash` leaves out one use of `sha1()` (since 1.15.0): the query of the Pwned
 Passwords range API, in a class that declares its address and a method that cuts the five digits the API
-reads. No other use in that class is left out ([ADR-043](../adr/ADR-043-pwned-passwords-range-query.md)).
+reads. Every other `sha1()` of a password in that class is reported; what the method does with the whole digest
+is not followed ([ADR-043](../adr/ADR-043-pwned-passwords-range-query.md)).
 
 The provider refuses the same source directories as Psalm, and also a file list whose names add up to
 more than 1,000,000 bytes. The scan is an `error` when Semgrep reports a version other than the pinned

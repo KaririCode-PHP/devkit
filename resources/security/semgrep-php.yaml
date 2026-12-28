@@ -62,23 +62,36 @@ rules:
     patterns:
       - pattern-either:
           - pattern: md5($PASSWORD, ...)
+          # sha1() has one use that is not a stored hash, the query of the Pwned Passwords range API, which is
+          # defined on it (ADR-043): `$x = strtoupper(sha1($password));` in a class that declares the address of
+          # the API and a method that cuts five digits of `$x`. The four entries report every other form.
           - patterns:
               - pattern: sha1($PASSWORD, ...)
-              # The Pwned Passwords range API is defined on SHA-1: the caller sends five digits of the digest
-              # and compares the rest with the answer (ADR-043). Only that method, and only in a class that
-              # declares the address of the API.
+              - pattern-not-inside: $DIGEST = strtoupper(sha1($PASSWORD));
+          - patterns:
+              - pattern: sha1($PASSWORD, ...)
+              - pattern-inside: $DIGEST = strtoupper(sha1($PASSWORD));
+              - metavariable-regex:
+                  metavariable: $DIGEST
+                  regex: (?!\$\w+$)
+          - patterns:
+              - pattern: sha1($PASSWORD, ...)
+              - pattern-inside: $DIGEST = strtoupper(sha1($PASSWORD));
               - pattern-not-inside: |
                   class $CHECKER {
                     ...
                     const string $URL = "https://api.pwnedpasswords.com/range/";
                     ...
-                    function $CHECK(...) {
-                      ...
-                      $DIGEST = strtoupper(sha1($PASSWORD));
-                      ...
-                      <... substr($DIGEST, 0, 5) ...>;
-                      ...
-                    }
+                  }
+          - patterns:
+              - pattern: sha1($PASSWORD, ...)
+              - pattern-inside: $DIGEST = strtoupper(sha1($PASSWORD));
+              - pattern-not-inside: |
+                  function $CHECK(...) {
+                    ...
+                    $DIGEST = strtoupper(sha1($PASSWORD));
+                    ...
+                    <... substr($DIGEST, 0, 5) ...>;
                     ...
                   }
           - pattern: hash("md5", $PASSWORD, ...)

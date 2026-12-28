@@ -96,7 +96,7 @@ and not an estimate of accuracy on other code.
 | `composer-audit-toolchain` | 2 | 0 | 0 | 1 | 1.00 | 1.00 |
 | `gitleaks` | 5 | 0 | 2 | 7 | 1.00 | 0.71 |
 | `psalm-taint` | 21 | 4 | 7 | 10 | 0.84 | 0.75 |
-| `semgrep` | 42 | 2 | 6 | 29 | 0.95 | 0.88 |
+| `semgrep` | 45 | 2 | 6 | 31 | 0.96 | 0.88 |
 | `semgrep-config` | 26 | 1 | 3 | 26 | 0.96 | 0.90 |
 
 Known blind spots and false alarms, each a labeled case that the regression pins:
@@ -111,7 +111,7 @@ Known blind spots and false alarms, each a labeled case that the regression pins
 ### Execution time
 
 Wall-clock seconds of one `kcode security:scan` in one run of the regression through the source
-launcher on 2026-12-08, with the versions above. The corpus projects hold three to six PHP source
+launcher on 2026-12-08, with Composer 2.8.12, Psalm 6.21.4 and the other versions above. The corpus projects hold three to six PHP source
 files and seven to nine configuration files.
 
 | Run | Seconds |
