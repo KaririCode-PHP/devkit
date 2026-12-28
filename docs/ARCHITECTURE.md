@@ -116,3 +116,54 @@ The separate Composer graphs of the project and the toolchain avoid dependency
 conflicts, but they are not a sandbox: PHPUnit may load both graphs in one
 process, and the container mounts the project read-write. Keep security and
 acceptance rules explicit in the consuming project's CI.
+
+## Engineering assurance vision
+
+Devkit brings independent engineering controls into one local-first,
+evidence-driven toolchain. The diagram is the target architecture, not a claim
+that every pillar is implemented: the table below it lists what each pillar
+holds.
+
+```mermaid
+flowchart TB
+    subgraph Pillars["Engineering Assurance · Target architecture"]
+        direction TB
+        Q["Quality<br/>Engineering"]
+        S["Security<br/>Engineering"]
+        C["Supply Chain<br/>Assurance"]
+        A["Architecture<br/>Assurance"]
+        K["Knowledge<br/>Engineering"]
+        P["Performance<br/>Engineering"]
+        G["Compliance<br/>Engineering"]
+    end
+    Q --- D["KaririCode Devkit<br/>Evidence-Driven Software Engineering"]
+    S --- D
+    C --- D
+    A --- D
+    K --- D
+    P --- D
+    G --- D
+    D --> E["Unified policy, evidence and traceability"]
+    E --> R["Local · Docker (optional) · CI/CD"]
+    classDef core fill:#274b40,stroke:#379577,color:#fff,stroke-width:2px
+    class D core
+```
+
+| Pillar | Commands |
+|---|---|
+| Quality | `quality`, `cs:fix`, `analyse`, `test`, `rector`, `complexity`; mutation testing with `run infection` and `evidence` |
+| Security | `security`, `secret:scan`, `security:sca`, `security:scan`, `security:image`, `security:dast` |
+| Supply chain | `sbom`, `security:dependencies`, `security:release`; the checksum and attestation of each release |
+| Architecture | `docs:architecture` |
+| Knowledge | The other `docs:*` commands |
+| Performance | `perf:audit`, `perf:cachegrind`, `perf:profile` (optional Excimer) |
+| Compliance | `spec:check`: the KaririCode Specification |
+
+`kcode assure` is the unified decision of the diagram: it runs
+the controls a profile selects, each of them one of the commands above, and can
+export a versioned summary with their reports.
+
+[Security architecture](security/SECURITY-ARCHITECTURE.md) ·
+[Threat model](security/THREAT-MODEL.md) ·
+[Roadmap](security/SECURITY-ROADMAP.md) ·
+[Research and standards](research/SECURITY-LITERATURE-REVIEW.md)

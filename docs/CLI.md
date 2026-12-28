@@ -34,6 +34,41 @@ A `--help` after a literal `--` is passed on like any other argument.
 
 ## Commands
 
+### Commands by goal
+
+| Goal | Command |
+|---|---|
+| Provision the toolchain | `kcode init` |
+| Style check, static analysis and tests | `kcode quality` |
+| Tests, with coverage | `kcode test`, `kcode test --coverage` |
+| PHPStan and Psalm | `kcode analyse` |
+| Check or fix style | `kcode cs:fix --check`, `kcode cs:fix` |
+| Preview or apply refactoring | `kcode rector`, `kcode rector --fix` |
+| Style fixes and refactoring together | `kcode format` |
+| One tool of the toolchain | `kcode run phpstan analyse` |
+| Dependency audit | `kcode security` |
+| Secret scan | `kcode secret:scan` |
+| Complexity budgets | `kcode complexity` |
+| Conformance with the KaririCode Specification | `kcode spec:check` |
+| Loops whose cost grows with the square of their array | `kcode perf:audit` |
+| Instruction counts of the benchmarks against a baseline | `kcode perf:cachegrind` |
+| CycloneDX SBOM | `kcode sbom` |
+| Selected controls as one decision | `kcode assure --plan`, `kcode assure` |
+| Pinned lock audit with evidence | `kcode security:sca --help` |
+| Unified security scan | `kcode security:scan --help` |
+| Container image scan, opt-in | `kcode security:image --help` |
+| Authorized application scan, opt-in | `kcode security:dast --help` |
+| Dependency review by scope | `kcode security:dependencies --help` |
+| Release admission | `kcode security:release --help` |
+| Preview a migration | `kcode migrate --dry-run` |
+| Remove generated reports | `kcode clean` |
+| Commands and results as JSON, for tools and agents | `kcode --help --json`, `kcode quality --json` |
+| Agent Skill for AI agents | `kcode agent:skill` |
+| Adoption exercise packet and evidence comparison (since 1.9.0) | `kcode adoption:review --help` |
+| MCP server for AI agents | `kcode mcp` |
+
+The sections below describe each command.
+
 ### Toolchain and quality
 
 | Command | Behavior and options |

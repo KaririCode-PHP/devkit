@@ -75,6 +75,29 @@ states and what it leaves out.
 
 ## Evidence analysis
 
+The reports a project produced feed two kinds of analysis: the operations of
+`kcode evidence`, and the mutation orchestration.
+
+```mermaid
+flowchart LR
+    P["PHPUnit JUnit and coverage"] --> E["Evidence validation"]
+    I["Infection reports"] --> E
+    E --> Q["Inventory and review queue"]
+    E --> H["Test hotspots and audit"]
+    T["Mutation event trace"] --> W["Measured runtime plan"]
+    W --> S["Independent shards"]
+    S --> A["Diagnostic aggregate"]
+    I --> A
+```
+
+`complexity`, `secret:scan`, `sbom` and `coverage:evidence` are checks every
+project can run as gates of its own, and `evidence` analyzes the mutation and
+coverage reports a project produced. The mutation orchestration is
+experimental: it compares independent partitions with the full-run reference,
+and a passing diagnostic is not full acceptance.
+
+The operations of `kcode evidence` feed each other in this order:
+
 ```mermaid
 flowchart TD
     A["Infection report ZIP"] --> I["Inventory CSV"]

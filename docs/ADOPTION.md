@@ -63,6 +63,38 @@ For the shared quality tools introduced in 1.3.0, follow the [release sequencing
 
 ## Independent adoption
 
+Devkit is not a KaririCode Framework runtime dependency and does not require
+its packages, repository layout, documentation site or namespace. Symfony and
+Laravel applications, independent Composer libraries and private PHP
+applications adopt it with their own configuration. Framework-specific
+extensions and tool compatibility remain the consuming project's to validate.
+
+```mermaid
+flowchart TD
+    subgraph Consumers["Independent PHP projects"]
+        A["Symfony application"]
+        B["Laravel application"]
+        C["Independent Composer library"]
+        D["KaririCode component"]
+    end
+    A --> E["kcode CLI"]
+    B --> E
+    C --> E
+    D --> E
+    E --> F["Project detection"]
+    F --> P{"Adopted project?"}
+    P -->|"No"| H["Explicit kcode init"]
+    H --> G["Project-owned configuration"]
+    P -->|"Yes"| G
+    G --> I["Generic or KaririCode quality profile"]
+    I --> J["Generated .kcode + pinned toolchain"]
+    J --> K["Host execution"]
+    J --> L["Optional Docker execution"]
+    K --> M["Reports and exit codes"]
+    L --> M
+    M --> N["Consumer-owned quality and release gates"]
+```
+
 Symfony, Laravel and other Composer projects use the same adoption mechanism. Review framework-specific test bootstraps, extensions, dependencies and root configs before replacing existing tools. Choose `'quality_profile' => 'generic'` for neutral defaults or `'quality_profile' => 'kariricode'` for the historical policy, and explicitly set `auto_provision` where needed: [quality profiles](CONFIGURATION.md#quality-profiles) describes what each setting changes. A committed `devkit.lock` enables provisioning on a fresh checkout. Do not assume that an application can drop its QA dependencies without compatibility tests.
 
 ## Unified assurance workflow

@@ -8,8 +8,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- The README says what a version number of `kcode` promises, as §32.3 of the Specification asks: within 1.x
+  a release keeps the documented commands, options, exit statuses, settings and JSON fields. Message texts,
+  `.kcode/`, performance, what a check finds, the experimental commands and the PHP classes are not
+  covered (ADR-042).
+
 ### Changed
 
+- The README tells a developer who never saw the tool what it is for before the installation: the problem,
+  a capability matrix, a first result that runs from an empty directory, and the *Limits*, *Errors*,
+  *Conformance* and *Compatibility* sections. The table of commands by goal moved to the CLI reference, and
+  the diagrams of the consumers, the knowledge pipeline, the evidence and the assurance pillars to the
+  adoption, documentation, evidence and architecture guides.
 - A wrong setting that `kcode` used to ignore is refused, as §31.1 of the Specification asks (E-095). A
   `tools` entry of `devkit.php` that is not a package name with a constraint string stops the command,
   as every other setting of another type does since 1.7.0; before, the entry was left out and the
