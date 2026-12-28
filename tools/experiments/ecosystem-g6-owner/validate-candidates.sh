@@ -3,11 +3,11 @@
 set -euo pipefail
 [[ $# == 1 && -f "$1" && ! -L "$1" ]]
 (( $(wc -c <"$1") <= 65536 ))
-jq -e --argjson approved '{"KaririCode-PHP/configurator":24,"KaririCode-PHP/class-discovery":28}' '
+jq -e --argjson approved '{"KaririCode-PHP/contract":61,"KaririCode-PHP/exception":38,"KaririCode-PHP/rate-limiter":14,"KaririCode-PHP/validator":20,"KaririCode-PHP/processor-pipeline":29,"KaririCode-PHP/router":13,"KaririCode-PHP/event-dispatcher":13,"KaririCode-PHP/circuit-breaker":14,"KaririCode-PHP/async-primitives":14,"KaririCode-PHP/dotenv":19,"KaririCode-PHP/idempotency":8}' '
   type == "object" and (keys == ["include","schema_version"])
   and .schema_version == "1.0"
-  and (.include | type == "array" and length == 2)
-  and (.include | map(.repository) | unique | length == 2)
+  and (.include | type == "array" and length == 11)
+  and (.include | map(.repository) | unique | length == 11)
   and all(.include[];
     (keys == ["config_sha256","pr","repository","revision","slug","source_sha256","tree"])
     and (.repository | type == "string")
