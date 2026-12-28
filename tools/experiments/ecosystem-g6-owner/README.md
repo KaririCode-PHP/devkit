@@ -4,13 +4,13 @@ This single temporary DevKit owner-control branch is not a consumer
 candidate and must not be merged. It reuses reviewed Serializer #20 at
 `a24b42f63950b8e52859a09f50951380fadd6297`, preserving the tool pins,
 provenance verifier, evidence recomputation and fail-closed execution.
-The independently approved 11-project shared scope plus Serializer’s separate approved pilot is enforced by repository and
+The owner-approved shared scope (61 projects) plus Serializer’s separately approved pilot is enforced by repository and
 PR number; the immutable candidate list `candidates.json` pins each exact
 revision, tree and Git archive digest. Manifest SHA-256:
 
 `662b48d68ec006297d0ecbdef70e9fc27a707f3d2ba05631e22bde51efaf3a1a`
 
-The 11 shared projects use the same six-provider pins, explicit direct
+The 61 shared projects use the same six-provider pins, explicit direct
 Composer transport (schema 1.1), and medium policy. Serializer retains its
 separately approved, byte-identical schema 1.0 direct configuration,
 SHA-256 `6e011efb01895c46333cad840124ddb5e1cf04379b54b3f3c28ce5f37d9dea03`, selected only for Serializer. All provider pins and
@@ -47,4 +47,6 @@ owner control source is separate from scanned project source, and is not
 installed in each component. It provides exact isolated G6 execution, not
 full G1–G6, publication or admission authorization.
 
-The owner has approved the exact relocated digest and shared 11-project policy and separately approved Serializer policy. This execution covers three exact successor candidates. Workflow-authorized access is required to execute this source.
+The owner has approved the exact relocated digest, the shared policy and, separately, the Serializer policy. On 2026-12-28 the
+owner extended the unchanged shared configuration and policy from 12 projects to the 61 libraries of the ecosystem.
+Each execution covers only the exact candidates of `candidates.json`. Workflow-authorized access is required to execute this source.
