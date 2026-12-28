@@ -34,6 +34,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   `on`, `0`, `false`, `no` and `off` is refused with exit status 2 before the command runs; earlier
   releases took it for unset. An absent key and an empty variable keep their defaults. To upgrade, correct
   or remove the setting that the message names.
+- `security:scan` no longer reports a Pwned Passwords range query as a stored password hash. The API is
+  defined on SHA-1 and reads five digits of the digest. Only that `sha1()` call is left out, in a class that
+  declares the address of the API; `md5()`, `hash()` and every other `sha1()` of a password are still
+  reported (ADR-043).
 - The README tells a developer who never saw the tool what it is for before the installation: the problem,
   a capability matrix, a first result that runs from an empty directory, and the *Limits*, *Errors*,
   *Conformance* and *Compatibility* sections. The table of commands by goal moved to the CLI reference, and
