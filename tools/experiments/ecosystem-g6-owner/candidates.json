@@ -2,75 +2,12 @@
   "schema_version": "1.0",
   "include": [
     {
-      "repository": "KaririCode-PHP/cache",
-      "slug": "cache",
-      "pr": 18,
-      "revision": "412fa54d8a09c16a173b1f60580682a0ede0b21a",
-      "tree": "70c0eec09a7aec8cb1f098b3badddca06f9d9a07",
-      "source_sha256": "5cfcd34654b27e0bcace6479c370064cbbcb255e6fa6f29fc945236c1f758035",
-      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
-    },
-    {
-      "repository": "KaririCode-PHP/class-discovery",
-      "slug": "class-discovery",
-      "pr": 28,
-      "revision": "065f5e8f79d8981e690fde6a9920ed528125542e",
-      "tree": "c0e68f436dd7b4dc0e0a79f2703ad107f431b0ef",
-      "source_sha256": "6e87fa6fe793226d9a8ed096e8c28128a572015a83f2681c3035400251ea0216",
-      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
-    },
-    {
-      "repository": "KaririCode-PHP/configurator",
-      "slug": "configurator",
-      "pr": 24,
-      "revision": "3c8ecadd48ea61a32dd4ba433d5cb41a7ee6a4a0",
-      "tree": "6c9fbcb07364d5b83460e6a10275e1252b2fdc2b",
-      "source_sha256": "df4e33a50e3687f94230e21c1806bdd409bdff48580ce3ff4fb7867e44739d21",
-      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
-    },
-    {
-      "repository": "KaririCode-PHP/contract",
-      "slug": "contract",
-      "pr": 60,
-      "revision": "835d9cdd230e9ae962598545a61c49b7770d63ae",
-      "tree": "7ced0e4bab0912bd3e2350e0f2a73bc43287cd85",
-      "source_sha256": "1faba82aee6671f35a79b6c2e2bc46064077966706d269c3a73a5f254c770b15",
-      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
-    },
-    {
-      "repository": "KaririCode-PHP/exception",
-      "slug": "exception",
-      "pr": 37,
-      "revision": "760f49d2c32cc98c361bb714e4f6c98a852f37d1",
-      "tree": "504976de0782f9fe884138b223524253fca72d13",
-      "source_sha256": "998ae5d9c42428aeec743038db2b5024b443f480a8c4b031cdd5e5fc08df0b63",
-      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
-    },
-    {
-      "repository": "KaririCode-PHP/serializer",
-      "slug": "serializer",
-      "pr": 24,
-      "revision": "c3759b78de603e489dc0b840e64aa754a25538dd",
-      "tree": "23bd56977e3817a14a96630fde9ff8840b85ef15",
-      "source_sha256": "a8e43ca5d93d3c9e1c6efece18c4aa46b9bec157f5f09fdccffafd30e6a6f65c",
-      "config_sha256": "6e011efb01895c46333cad840124ddb5e1cf04379b54b3f3c28ce5f37d9dea03"
-    },
-    {
-      "repository": "KaririCode-PHP/service-client",
-      "slug": "service-client",
-      "pr": 17,
-      "revision": "2ce6ed85162b1d9807b9fa8d1e1aece295e1eb46",
-      "tree": "54b086d724cf9bea691c47c4d425fc481a87cb6f",
-      "source_sha256": "0a7ea84727fa70f467604c78c9b30e6a302ed11f9315222ac0be12b873b060be",
-      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
-    },
-    {
-      "repository": "KaririCode-PHP/validator",
-      "slug": "validator",
-      "pr": 20,
-      "revision": "4e6d63fefdffc4c837869a48b023c9f1333968d0",
-      "tree": "1f6d87f95bb29ab9f6cb927f5a321acbf1e77656",
-      "source_sha256": "aa860ddc194acf9d0355d5a6d7836b6b47348c9253c9e8619b49e6a5689f5d66",
+      "repository": "KaririCode-PHP/parser",
+      "slug": "parser",
+      "pr": 274,
+      "revision": "6555063f94fb19979f968112770d52e53abc08a9",
+      "tree": "fd5231ab3957a276a0061d617ac18aa627975a8a",
+      "source_sha256": "fabe0752e5f69be3d75bfaeaaedd4cc7154dcaaa36d6764bde1f808c14d43baa",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     }
   ]
