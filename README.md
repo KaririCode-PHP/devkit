@@ -375,7 +375,7 @@ Declared in `composer.json` under `extra.kariricode`, and checked by
 
 | Standard | Declared |
 |---|---|
-| KaririCode Specification | 4.8.1 |
+| KaririCode Specification | 4.11.0 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 1 |
 

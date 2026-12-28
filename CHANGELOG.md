@@ -24,6 +24,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- Bundle the signed KaririCode Specification 4.11.0 release manifest (commit
+  `21e853c`, tag `v4.11.0`) and its exact SHA-256 pin, and declare the component against
+  it in `composer.json` (4.8.1 before). 4.11.0 adds the README rules of E-101; no check of
+  `kcode` changes its budget, rule or threshold.
 - A wrong setting that `kcode` used to ignore is refused, as §31.1 of the Specification asks (E-095). A
   `tools` entry of `devkit.php` that is not a package name with a constraint string stops the command,
   as every other setting of another type does since 1.7.0; before, the entry was left out and the
@@ -38,7 +42,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Define a capability-first README layout and a human G2 review rubric:
   practical use cases, actual supported functional families, adoption
   context, runnable examples, specific limits and source-bound evidence.
-  Aligns the editorial guide with the E-101 proposal; no runtime or gate
+  Follows §17.2 of Specification 4.11.0 (E-101); no runtime or gate
   threshold changes.
 
 ### Fixed

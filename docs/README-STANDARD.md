@@ -9,11 +9,9 @@ The layout follows the [Standard Readme specification][standard-readme],
 [GitHub's guidance on READMEs][github-readme] and KaririCode Specification
 (§17: documentation; §26: consistent headings, an example near the
 top, tables for reference material), with the adaptations listed at the end.
-The *Limits* and *Compatibility* sections follow §17.4 and §32.3.
-The capability-first additions below implement the proposed E-101 of
-[Specification #55](https://github.com/KaririCode-PHP/specification/issues/55);
-they are unreleased until the corresponding normative and DevKit revisions
-are admitted.
+The *Limits* and *Compatibility* sections follow §17.4 and §32.3. The
+introduction, *Overview* and *Features* follow §17.2, as Specification
+4.11.0 (E-101) states it.
 
 ## Layout
 

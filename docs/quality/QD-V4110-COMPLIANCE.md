@@ -9,13 +9,14 @@ Linux x86-64, and the tools `kcode init` resolved that day (PHPUnit 12.5.51,
 PHPStan 2.4.1, Psalm 6.24.0, PHP-CS-Fixer 3.95.33, Rector 2.9.7). It is the
 first quality record of this repository.
 
-Specification 4.11.0 had no signed tag when these runs were made. Its text was
-read at the candidate commit `acface7`; the measured revision bundles the
-manifest of 4.10.3 and declares 4.8.1. The commit that pins the signed tag
-completes this paragraph.
+The measured revision bundled the manifest of 4.10.3. The signed Specification
+4.11.0 (tag `v4.11.0`, commit `21e853c`) was bundled and declared after it, with no
+change to the code. The three checks that read the manifest ran again with the new
+one: `kcode complexity` and `kcode perf:audit` gave the counts below, and the row of
+`kcode spec:check` is from that run.
 
-**Standards:** ARFA 1.3 level 1; ASVS 5.0 level 1 (`composer.json`,
-`extra.kariricode`).
+**Standards:** Specification 4.11.0; ARFA 1.3 level 1; ASVS 5.0 level 1
+(`composer.json`, `extra.kariricode`).
 
 **Status: FAIL.** Every check that runs on Devkit meets its threshold, but two
 checks of §29.1 do not run here and one criterion of its static analysis is not
@@ -45,7 +46,7 @@ met. The [divergences](#divergences) are older than this release.
 | Security | `tests/security-self-scan.php` | Every required provider complete, no blocking finding | Six providers complete, 0 findings, with a policy that blocks from severity `low` | Pass |
 | Secrets | `kcode secret:scan`, and with `--self-test` | No finding | 0 findings; self-test ok | Pass |
 | Fail-closed suite (§24.2) | `kcode test --group=fail-closed` | Every test passes | 603 tests, 1933 assertions | Pass |
-| Specification | `kcode spec:check` | No failed check | 7 passed, 1 warning (declared 4.8.1, bundled 4.10.3), 0 failed, 0 incomplete | Pass |
+| Specification | `kcode spec:check` | No failed check | 8 passed, 0 warnings, 0 failed, 0 incomplete | Pass |
 | Examples (§17.3) | `kcode docs:examples:run` | No failed example | 27 examples: 10 passed, 0 failed, 17 illustrative not run | Pass |
 | Links and references | `kcode docs:lint`, `kcode docs:references` | No issue | 97 documents and 40 references, 0 issues | Pass |
 

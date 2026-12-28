@@ -13,7 +13,7 @@ service level, or any additional warranty. It does not change the applicable
 license, separate written agreements, or rights and obligations under
 applicable law. This policy is not permission to test any system.
 
-This policy follows §24.5 of the KaririCode Specification 4.8.1. `composer.json` declares ASVS level 1
+This policy follows §24.5 of the KaririCode Specification 4.11.0. `composer.json` declares ASVS level 1
 under `extra.kariricode` (since 1.7.0): every level 1 requirement of OWASP ASVS 5.0.0 is mapped below to
 the test that verifies it, or shown not to apply. A requirement without a test is not claimed.
 
