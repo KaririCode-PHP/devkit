@@ -5,9 +5,9 @@
       "repository": "KaririCode-PHP/parser",
       "slug": "parser",
       "pr": 274,
-      "revision": "6555063f94fb19979f968112770d52e53abc08a9",
-      "tree": "fd5231ab3957a276a0061d617ac18aa627975a8a",
-      "source_sha256": "fabe0752e5f69be3d75bfaeaaedd4cc7154dcaaa36d6764bde1f808c14d43baa",
+      "revision": "3f254ea187fb3a5dddb31276b69076af8028a768",
+      "tree": "c945358441c13d9ebd44b2b17c53ad373029ec5e",
+      "source_sha256": "38790051772ef833f43d18cbe36c678233b6af6ef773424d34810579b004ae9c",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     }
   ]
