@@ -2,31 +2,22 @@
   "schema_version": "1.0",
   "include": [
     {
-      "repository": "KaririCode-PHP/contract",
-      "slug": "contract",
-      "pr": 60,
-      "revision": "df06afb6a53a7562861f475d4b325d464a422f67",
-      "tree": "12cc99b17f77be71dce21b2fc7a3149b3aa67586",
-      "source_sha256": "147d670741f414d9784b4d3430378a6dd5c057ad93236da80010e11ec91a0d94",
-      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
-    },
-    {
-      "repository": "KaririCode-PHP/exception",
-      "slug": "exception",
-      "pr": 37,
-      "revision": "962c14d1694d0b6fba0f5ebe023485259ab35ca0",
-      "tree": "11335d7e6e3589b4e831576d9bff2f532cf9bc9e",
-      "source_sha256": "d63259a35b07cae9fe6603f90f39f6e4c4f75e1fa98be7a369e1f864d38a1582",
-      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
-    },
-    {
-      "repository": "KaririCode-PHP/serializer",
-      "slug": "serializer",
+      "repository": "KaririCode-PHP/configurator",
+      "slug": "configurator",
       "pr": 24,
-      "revision": "e35ad419e516e70dfa980aeef8ec54e87f379f02",
-      "tree": "72b148d145ad42eb7a25321f92edb146ba2aa7c0",
-      "source_sha256": "38617e00bdaafa4ecd1286a2fc3ac5d1a0029e76d11291a88eb2f419804e422f",
-      "config_sha256": "6e011efb01895c46333cad840124ddb5e1cf04379b54b3f3c28ce5f37d9dea03"
+      "revision": "e5a99a44250db79139b63a8d7c9f644d265b26c0",
+      "tree": "53ce5a745876b48a28e7986e54a272085497996e",
+      "source_sha256": "ca851df188cf3f7babd4b90bd38e0e7dd04c32a6272e1bf275f1488654d5c311",
+      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
+    },
+    {
+      "repository": "KaririCode-PHP/class-discovery",
+      "slug": "class-discovery",
+      "pr": 28,
+      "revision": "c7edecf071bef1e50bfbd7e5d9b13d0a863a4d22",
+      "tree": "81a1b0161785c9d7a2fdbaf7ee0d17093b4eb3fc",
+      "source_sha256": "86ade637a543d2bc8678bbab696d938433267d1f661536c7a55c8e6e1801cd9a",
+      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     }
   ]
 }
