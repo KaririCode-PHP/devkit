@@ -26,6 +26,9 @@ The rule leaves out `sha1()` when all of these hold:
   no later statement `$variable = …;` replaces the digest;
 - the same method then cuts the first five digits of that variable with `substr($variable, 0, 5)`.
 
+Here `$password` stands for any expression that the rule reads as a password. A salted one, such as
+`sha1($salt . $password)`, is left out too when the rest holds, although it is no range query.
+
 The exception is that statement, not the class or the method around it: a `sha1()` of the same password in
 any other form is treated there as in any other class, and so is a digest that the statement also gives to a
 property, an array element or a call. Everything else about the rule stays: `md5()` and `hash()` are reported

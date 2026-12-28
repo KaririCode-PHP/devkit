@@ -287,7 +287,8 @@ Rule ids are stable: a finding keeps its identity across releases unless the cod
 `kcode.php.weak-password-hash` leaves out one use of `sha1()` (since 1.15.0), the query of the Pwned Passwords
 range API in this form: `$hash = strtoupper(sha1($password));` as a statement of its own, in a class with a
 constant that holds exactly `https://api.pwnedpasswords.com/range/`, and in a method that has no later statement
-`$hash = …;` and reads `substr($hash, 0, 5)`. Every other form is treated as before; what else the method does
+`$hash = …;` and reads `substr($hash, 0, 5)`. `$password` may be any expression that the rule reads as a
+password, a salted one included. Every other form is treated as before; what else the method does
 with `$hash` is not followed ([ADR-043](../adr/ADR-043-pwned-passwords-range-query.md)).
 
 Semgrep 1.188.0 does not match a native function that is called with a leading backslash: with `semgrep`, the
