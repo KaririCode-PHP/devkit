@@ -69,7 +69,7 @@ The ones known on 2026-12-28:
 | Psalm at `errorLevel` 1 (§29.1) | The bundled scripts, the PHAR builder and the launcher are checked at level 3 | [ADR-026](../adr/ADR-026-devkit-meets-the-specification-gate.md) |
 | Cognitive complexity in PHPStan (§29.1) | `kcode complexity` applies the budget with the same scorer; `phpstan.neon.dist` does not load the PHPStan extension | [ADR-040](../adr/ADR-040-first-party-cognitive-complexity.md) |
 | Committed locks (§19.6, §32) | Neither `composer.lock` nor `devkit.lock` is committed, so CI resolves the tools on each run | [ADR-019](../adr/ADR-019-ci-security-hardening.md), [ADR-021](../adr/ADR-021-devkit-gates-itself.md) |
-| Compatibility tiers (§32.3) | The PHP types carry no tier; the promise covers the command line | [ADR-042](../adr/ADR-042-compatibility-promise.md), proposed |
+| Compatibility tiers (§32.3) | The PHP types carry no tier; the promise covers the command line | [ADR-042](../adr/ADR-042-compatibility-promise.md) |
 | JSON and exit status of a check (§26) | `complexity`, `secret:scan`, `config:providers`, `security` and `assure` offer no `--json`, and the `security:*` commands write theirs to a file. A wrong setting in `devkit.php` ends every check but `assure`, `spec:check` and the `security:*` scans with 1, as the README says; §26 keeps 2 for a check that could not complete | Open |
 | Composer script names (§29.1) | CI and `AGENTS.md` call `kcode` directly; `composer.json` names its scripts `kcode:*` | Open |
 

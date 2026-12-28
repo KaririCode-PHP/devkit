@@ -1,6 +1,6 @@
 # ADR-042: What a version number of kcode promises
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-28
 
 ## Context
