@@ -34,7 +34,7 @@ final class Devkit
     /** The tools of `kcode quality`, in the order they run. */
     public const array QUALITY_TOOLS = ['cs-fixer', 'phpstan', 'psalm', 'config-providers', 'phpunit'];
 
-    private const string VERSION = '1.14.2';
+    private const string VERSION = '1.15.0';
 
     private const string NO_PROVISION_VARIABLE = 'KCODE_NO_PROVISION';
 
@@ -466,9 +466,7 @@ final class Devkit
     /** Adopted projects are provisioned automatically, regardless of vendor. */
     private function shouldProvision(ProjectContext $context): bool
     {
-        $optOut = strtolower((string) getenv(self::NO_PROVISION_VARIABLE));
-
-        if (\in_array($optOut, ['1', 'true', 'yes', 'on'], true)) {
+        if (true === EnvironmentSwitch::read(self::NO_PROVISION_VARIABLE, getenv(self::NO_PROVISION_VARIABLE))) {
             return false;
         }
 

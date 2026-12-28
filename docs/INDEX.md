@@ -44,18 +44,22 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-033](adr/ADR-033-official-exception-contract.md) | Official exception contract in the standalone PHAR | Accepted |
 | [ADR-034](adr/ADR-034-promote-the-admitted-phar.md) | A release publishes the PHAR admitted by main CI | Accepted |
 | [ADR-035](adr/ADR-035-declared-configuration-in-quality.md) | `kcode quality` checks declared configuration | Accepted |
+| [ADR-036](adr/ADR-036-owner-governed-composer-transport.md) | Owner-governed Composer audit transport | Accepted |
 | [ADR-037](adr/ADR-037-explicit-opengrep-rule-provider.md) | Explicit opt-in OpenGrep report contract | Proposed |
 | [ADR-038](adr/ADR-038-official-release-security-floor.md) | Enforce the official release security floor | Proposed |
 | [ADR-039](adr/ADR-039-asvs-component-minima.md) | ASVS component minima and expected repository | Accepted |
 | [ADR-040](adr/ADR-040-first-party-cognitive-complexity.md) | First-party cognitive-complexity measurement | Accepted |
+| [ADR-041](adr/ADR-041-public-valkey-catalog-provenance.md) | Classify exact verified public Valkey catalog provenance | Approved by the maintainer, in 1.14.2 |
+| [ADR-042](adr/ADR-042-compatibility-promise.md) | What a version number of kcode promises | Accepted |
+| [ADR-043](adr/ADR-043-pwned-passwords-range-query.md) | A Pwned Passwords range query is not a stored password hash | Accepted |
 
 ## Specifications
 
 | Spec | Title | Status |
 |---|---|---|
-| [SPEC-001](spec/SPEC-001-project-detection.md) | Project Detection and Configuration Merging | Normative, version 1.13.0 |
-| [SPEC-002](spec/SPEC-002-cli-interface.md) | CLI Command Interface and Execution Pipeline | Normative, version 1.13.0 |
-| [SPEC-003](spec/SPEC-003-tool-runner.md) | Tool Runner Abstraction and Process Execution | Normative, version 1.13.0 |
+| [SPEC-001](spec/SPEC-001-project-detection.md) | Project Detection and Configuration Merging | Normative, version 1.15.0 |
+| [SPEC-002](spec/SPEC-002-cli-interface.md) | CLI Command Interface and Execution Pipeline | Normative, version 1.15.0 |
+| [SPEC-003](spec/SPEC-003-tool-runner.md) | Tool Runner Abstraction and Process Execution | Normative, version 1.15.0 |
 | [SPEC-004](spec/SPEC-004-documentation-inventory.md) | Documentation source inventory | Normative |
 | [SPEC-005](spec/SPEC-005-security-foundation.md) | Security foundation | Normative |
 | [SPEC-006](spec/SPEC-006-bounded-provider-execution.md) | Bounded provider execution | Normative |
@@ -90,6 +94,13 @@ The JSON Schemas of the exported documents are in [schema](schema/).
 | [Literature and standards](research/SECURITY-LITERATURE-REVIEW.md) | The sources behind the security design |
 | [Provider evaluation](research/SECURITY-TOOL-BENCHMARK.md) | Candidate scanners and the decision on each |
 | [PHP security research](research/PHP-SECURITY-RESEARCH.md) | The benchmark protocol and the record of the Parser-based check |
+
+## Quality records
+
+| Document | Purpose |
+|---|---|
+| [QD-V4110](quality/QD-V4110-COMPLIANCE.md) | The measured gates of release 1.15.0 against Specification 4.11.0, and the known divergences |
+| [Consumer migration](quality/shared-quality-migration.md) | How a repository replaces its own copies of the shared quality tools with `kcode` |
 
 ## Standards
 

@@ -34,6 +34,41 @@ A `--help` after a literal `--` is passed on like any other argument.
 
 ## Commands
 
+### Commands by goal
+
+| Goal | Command |
+|---|---|
+| Provision the toolchain | `kcode init` |
+| Style check, static analysis and tests | `kcode quality` |
+| Tests, with coverage | `kcode test`, `kcode test --coverage` |
+| PHPStan and Psalm | `kcode analyse` |
+| Check or fix style | `kcode cs:fix --check`, `kcode cs:fix` |
+| Preview or apply refactoring | `kcode rector`, `kcode rector --fix` |
+| Style fixes and refactoring together | `kcode format` |
+| One tool of the toolchain | `kcode run phpstan analyse` |
+| Dependency audit | `kcode security` |
+| Secret scan | `kcode secret:scan` |
+| Complexity budgets | `kcode complexity` |
+| Conformance with the KaririCode Specification | `kcode spec:check` |
+| Loops whose cost grows with the square of their array | `kcode perf:audit` |
+| Instruction counts of the benchmarks against a baseline | `kcode perf:cachegrind` |
+| CycloneDX SBOM | `kcode sbom` |
+| Selected controls as one decision | `kcode assure --plan`, `kcode assure` |
+| Pinned lock audit with evidence | `kcode security:sca --help` |
+| Unified security scan | `kcode security:scan --help` |
+| Container image scan, opt-in | `kcode security:image --help` |
+| Authorized application scan, opt-in | `kcode security:dast --help` |
+| Dependency review by scope | `kcode security:dependencies --help` |
+| Release admission | `kcode security:release --help` |
+| Preview a migration | `kcode migrate --dry-run` |
+| Remove generated reports | `kcode clean` |
+| Commands and results as JSON, for tools and agents | `kcode --help --json`, `kcode quality --json` |
+| Agent Skill for AI agents | `kcode agent:skill` |
+| Adoption exercise packet and evidence comparison (since 1.9.0) | `kcode adoption:review --help` |
+| MCP server for AI agents | `kcode mcp` |
+
+The sections below describe each command.
+
 ### Toolchain and quality
 
 | Command | Behavior and options |
@@ -70,7 +105,7 @@ in `.kcode/build/`, so archive the ones you need first. Review what `migrate`,
 
 ```mermaid
 flowchart LR
-    A["Prepare"] --> B["Style check"] --> C["PHPStan"] --> D["Psalm"] --> E["PHPUnit"] --> F["Report and exit code"]
+    A["Prepare"] --> B["Style check"] --> C["PHPStan"] --> D["Psalm"] --> P["Declared configuration"] --> E["PHPUnit"] --> F["Report and exit code"]
 ```
 
 A passing `kcode quality` says nothing about mutation testing or release
@@ -93,7 +128,7 @@ readiness: see [Evidence](EVIDENCE.md) and [Mutation testing](MUTATION.md).
 
 | Command | Behavior and options |
 |---|---|
-| `complexity [source-dir [baseline.json]]` | Check the complexity budgets of methods and classes; exit 1 on a hard violation. Since 1.5.0 an option, a third argument or a missing source directory exits 2. Since 1.6.0 the budgets come from the [bundled specification](#specification-conformance), and the summary names its version. Since 1.9.0 a baseline entry whose reason is `hot-path:<benchmark>/<mode>` keeps a breach for a hot path (§13.5 of the specification) and passes only while `devkit.php` declares that lane of `perf:cachegrind`; when the `performance` entry cannot be read, such an entry exits 2 ([ADR-030](adr/ADR-030-hot-path-complexity-entries.md)). |
+| `complexity [source-dir [baseline.json]]` | Check the complexity budgets of methods and classes; exit 1 on a hard violation. Since 1.5.0 an option, a third argument or a missing source directory exits 2. Since 1.6.0 the budgets come from the [bundled specification](#specification-conformance), and the summary names its version. Since 1.14.0 it also checks the cognitive complexity of each method and named function, which no baseline entry accepts ([ADR-040](adr/ADR-040-first-party-cognitive-complexity.md)). Since 1.9.0 a baseline entry whose reason is `hot-path:<benchmark>/<mode>` keeps a breach for a hot path (§13.5 of the specification) and passes only while `devkit.php` declares that lane of `perf:cachegrind`; when the `performance` entry cannot be read, such an entry exits 2 ([ADR-030](adr/ADR-030-hot-path-complexity-entries.md)). |
 | `secret:scan` | Scan the project files for credential patterns; `--self-test` checks that a planted key is found. Since 1.5.0 any other argument exits 2. |
 | `sbom [output]` | Write a CycloneDX 1.5 document from the Composer locks. Since 1.4.0 it also records scopes, the dependency graph and unresolved requirements. Since 1.5.0 an option or a second argument exits 2 and writes nothing, where 1.4.0 and earlier wrote the document to a file of that name. |
 | `config:providers [source-dir]` | (since 1.12.0) Build each class of `src/` that implements `KaririCode\Contract\Configuration\ConfigProvider` and check its namespace, defaults and schema against each other: one owner per namespace, no key written twice, a type for each default, a type that exists for each key and a default of that type or null, which `kariricode/configurator` accepts under any type. It runs the code of the project on the project's own `vendor/`. Exit 1 when a provider disagrees with itself, 2 when one could not be asked. It does not boot the component, so a pass is not evidence that the component works with the configuration. |
@@ -156,7 +191,7 @@ file it includes could set the value. The result is `passed` (exit 0),
 `composer.json`), the exit statuses the specification gives its security gate;
 incomplete wins over failed.
 
-The ASVS component minimum check (1.13.0 release target) consumes the generated §22
+The ASVS component minimum check (since 1.13.0) consumes the generated §22
 minimums, when available in the bundled manifest. Local feedback reads the
 canonical package name from `composer.json`; this alone is not an identity
 proof. An independent owner-controlled caller can use

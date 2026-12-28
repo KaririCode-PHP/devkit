@@ -13,7 +13,7 @@ service level, or any additional warranty. It does not change the applicable
 license, separate written agreements, or rights and obligations under
 applicable law. This policy is not permission to test any system.
 
-This policy follows §24.5 of the KaririCode Specification 4.8.1. `composer.json` declares ASVS level 1
+This policy follows §24.5 of the KaririCode Specification 4.11.0. `composer.json` declares ASVS level 1
 under `extra.kariricode` (since 1.7.0): every level 1 requirement of OWASP ASVS 5.0.0 is mapped below to
 the test that verifies it, or shown not to apply. A requirement without a test is not claimed.
 
@@ -148,7 +148,7 @@ start and the pinned executables, are not claimed until the level is.
 
 ## Security gate
 
-The owner-governed Composer transport extension (unreleased) implements ADR-036. The
+The owner-governed Composer transport extension (since 1.13.0) implements ADR-036. The
 `ComposerTransportTest` class exercises CF-08, CF-09 and EV-08, the
 `SecurityScanCommandTest::ownerTransportIsScopedToTheTwoComposerProviders` and
 `transportFailureDoesNotReuseEarlierSuccessfulEvidence` tests exercise the CLI boundary
@@ -171,10 +171,12 @@ control also enforces the official minimum provider and policy requirements (sin
 
 ## Supply chain
 
-- **Runtime dependencies.** None: the `require` of `composer.json` holds PHP only
-  ([ADR-002](docs/adr/ADR-002-zero-dependencies.md)). The PHAR bundles `src/`, `bin/kcode`, `LICENSE`, the
-  scripts, rules, specification manifest and Agent Skill of `resources/` and an inline autoloader; the tools it runs are provisioned
-  into the project's `.kcode/` at run time.
+- **Runtime dependencies.** One since 1.11.0: `kariricode/contract`, for the official exception interfaces,
+  limited to the compatible patches of its 2.17 line
+  ([ADR-033](docs/adr/ADR-033-official-exception-contract.md)). The PHAR bundles `src/`, `bin/kcode`,
+  `LICENSE`, the interfaces of that package that it uses with their license, the scripts, rules,
+  specification manifest and Agent Skill of `resources/` and an inline autoloader; the tools it runs are
+  provisioned into the project's `.kcode/` at run time.
 - **Locks.** The development lock and the toolchain lock are resolved anew on every CI run and are not
   committed ([ADR-021](docs/adr/ADR-021-devkit-gates-itself.md)), so a CI run is not reproducible from a
   committed lock. Code Quality audits the development lock; CI audits the toolchain lock with
@@ -185,9 +187,10 @@ control also enforces the official minimum provider and policy requirements (sin
 - **SBOM.** `kcode sbom` writes the CycloneDX 1.5 inventory of the candidate, which CI validates against the
   official schema. See [Supply-chain assurance](docs/security/SUPPLY-CHAIN.md).
 - **Releases.** A release is the signed tag `vX.Y.Z` on a commit of `main` whose gates passed: the
-  release workflow publishes only from a tag whose signature GitHub verifies, and never creates one. It
-  builds the PHAR from that commit, attests its build provenance through Sigstore, and publishes the PHAR,
-  its `kcode.phar.sha256`, the bundle `kcode.phar.sigstore.json` and, from 1.8.0 on, the SBOM
+  release workflow publishes only from a tag whose signature GitHub verifies, and never creates one. Since
+  1.12.0 it builds nothing: it promotes the PHAR that the CI run of that commit on `main` built, attested
+  through Sigstore and admitted ([ADR-034](docs/adr/ADR-034-promote-the-admitted-phar.md)). It publishes
+  the PHAR, its `kcode.phar.sha256`, the bundle `kcode.phar.sigstore.json` and, from 1.8.0 on, the SBOM
   `kcode.cdx.json`. A tag never moves to another commit. v1.6.0 and v1.7.0, created as lightweight tags,
   were replaced by signed tags on the same commits. [Releases](docs/RELEASES.md) shows how to verify a
   download.

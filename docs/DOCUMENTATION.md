@@ -30,6 +30,37 @@ Verification returns exit 1 for a missing `README.md`, `LICENSE` or
 errors and invalid arguments also fail. This is a minimum structure gate,
 not a general Markdown linter or correctness proof.
 
+## Knowledge pipeline
+
+The `docs:*` commands export verified, versioned knowledge
+artifacts for any valid Composer package. The project owner selects the
+sources, the disclosures, the release tags and the publication criteria; a
+downstream consumer owns acquisition, rendering, branding, hosting and
+deployment.
+
+```mermaid
+flowchart LR
+    S["Project source and Markdown"] --> I["Inventory and provenance"]
+    I --> E["Declarations and architecture"]
+    E --> T["Traceability and evidence identities"]
+    T --> X["docs:export"]
+    X --> V["docs:export:verify"]
+    V --> F["docs:federate"]
+    V --> P["docs:portal / content"]
+    F --> P
+    P --> A["Admitted page bundles"]
+    A --> K["KaririCode Engineering Portal"]
+    A --> U["Independent portals and CI consumers"]
+    K --> Q["Consumer publication policy"]
+    U --> R["Consumer publication policy"]
+```
+
+The KaririCode Engineering Portal is one downstream consumer, not an input to
+Devkit: the discovery of KaririCode repositories, the public inventory and the
+brand assets belong to the portal's own repository. A documentation export
+does not execute examples, certify runtime behavior or authorize public
+disclosure.
+
 ## Provenance and boundaries
 
 Hashes identify the bytes read from the working tree, not a Git commit. A

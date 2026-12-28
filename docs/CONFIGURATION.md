@@ -6,7 +6,9 @@
 `devkit.php` at the project root overrides them. `kcode init --config`
 scaffolds that file. It is executable PHP that returns an array, and `kcode`
 runs it, so review it like any other code. Unknown keys are ignored: a
-misspelled key has no effect. Do not edit the configuration generated in
+misspelled key has no effect. A known key whose value has another type stops
+the command with a message that names the key and the type it expects; an
+absent key takes its default. Do not edit the configuration generated in
 `.kcode/`, because `kcode init` writes it again.
 
 ```php
@@ -58,7 +60,9 @@ flowchart TD
 The toolchain defaults to PHPUnit `^12.5`, PHPStan `^2.0`, PHP-CS-Fixer
 `^3.64`, Rector `^2.0` and Psalm `^6.0`. `tools` adds packages by their
 Composer name and changes a default by its short name (`phpunit`, `phpstan`,
-`php-cs-fixer`, `rector`, `psalm`) or package name.
+`php-cs-fixer`, `rector`, `psalm`) or package name. Each constraint is a
+string; a `tools` of any other shape is refused (since 1.15.0; earlier releases
+left the wrong entries out in silence).
 
 ## Settings
 
@@ -104,11 +108,16 @@ Composer name and changes a default by its short name (`phpunit`, `phpstan`,
 | Variable | Effect |
 |---|---|
 | `KCODE_DOCKER` | `1`, `true`, `yes` or `on` makes `--docker` the default; `0`, `false`, `no` or `off` makes it `--no-docker` |
-| `KCODE_NO_PROVISION` | `1`, `true`, `yes` or `on` turns off on-demand provisioning of the toolchain; in container mode `kcode` still generates the missing container files and starts the container |
+| `KCODE_NO_PROVISION` | `1`, `true`, `yes` or `on` turns off on-demand provisioning of the toolchain, and `0`, `false`, `no` or `off` leaves it on; in container mode `kcode` still generates the missing container files and starts the container |
 | `KCODE_UNTRUSTED` | `1` starts the [untrusted mode](CLI.md#startup-trust-mode) |
 | `KCODE_DOCKER_BINARY` | Container CLI, `docker` by default |
 | `COMPOSER_BINARY` | Composer executable on the host, for the toolchain and, since 1.5.0, for the audit of `kcode security`; otherwise `composer` on `PATH`, then the usual install paths for the toolchain and the vendor binary for the audit |
 | `XDEBUG_MODE`, `XDEBUG_CONFIG`, `XDEBUG_SESSION` | Forwarded into the container for each command |
+
+An unset or empty variable keeps the default. `KCODE_DOCKER` and
+`KCODE_NO_PROVISION` take the values above in any letter case, and any other
+value is refused before the command runs, with exit 2 and a message that names
+the variable (since 1.15.0; earlier releases ignored it).
 
 ## File ownership
 

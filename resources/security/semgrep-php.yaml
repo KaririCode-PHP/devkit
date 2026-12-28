@@ -59,10 +59,56 @@ rules:
     metadata:
       cwe: "CWE-916: Use of Password Hash With Insufficient Computational Effort"
       confidence: MEDIUM
+    # Without it `$x = ...;` also matches inside a larger statement, such as `$this->kept = $x = ...;`. Semgrep
+    # says nothing about an option it does not know; two cases of the corpus show when this one has no effect.
+    options:
+      implicit_deep_exprstmt: false
     patterns:
       - pattern-either:
           - pattern: md5($PASSWORD, ...)
-          - pattern: sha1($PASSWORD, ...)
+          # sha1() has one use that is not a stored hash, the query of the Pwned Passwords range API, which takes
+          # the first digits of a SHA-1 (ADR-043): `$x = strtoupper(sha1($password));`, a statement of its own, in
+          # a class that declares the address of the API and a method that does not assign `$x` again and cuts five
+          # digits of it. The five entries report every other form.
+          - patterns:
+              - pattern: sha1($PASSWORD, ...)
+              - pattern-not-inside: $DIGEST = strtoupper(sha1($PASSWORD));
+          - patterns:
+              - pattern: sha1($PASSWORD, ...)
+              - pattern-inside: $DIGEST = strtoupper(sha1($PASSWORD));
+              - metavariable-regex:
+                  metavariable: $DIGEST
+                  regex: (?!\$\w+$)
+          - patterns:
+              - pattern: sha1($PASSWORD, ...)
+              - pattern-inside: $DIGEST = strtoupper(sha1($PASSWORD));
+              - pattern-not-inside: |
+                  class $CHECKER {
+                    ...
+                    const $URL = "https://api.pwnedpasswords.com/range/";
+                    ...
+                  }
+          - patterns:
+              - pattern: sha1($PASSWORD, ...)
+              - pattern-inside: $DIGEST = strtoupper(sha1($PASSWORD));
+              - pattern-not-inside: |
+                  function $CHECK(...) {
+                    ...
+                    $DIGEST = strtoupper(sha1($PASSWORD));
+                    ...
+                    <... substr($DIGEST, 0, 5) ...>;
+                    ...
+                  }
+          - patterns:
+              - pattern: sha1($PASSWORD, ...)
+              - pattern-inside: |
+                  function $CHECK(...) {
+                    ...
+                    $DIGEST = strtoupper(sha1($PASSWORD));
+                    ...
+                    $DIGEST = $ANOTHER;
+                    ...
+                  }
           - pattern: hash("md5", $PASSWORD, ...)
           - pattern: hash("sha1", $PASSWORD, ...)
           - pattern: hash("sha256", $PASSWORD, ...)

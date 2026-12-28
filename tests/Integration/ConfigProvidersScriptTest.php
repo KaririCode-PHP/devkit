@@ -15,7 +15,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 
-/** `kcode config:providers` on a project whose vendor/ holds the ConfigProvider contract. */
+/** `kcode config:providers` on a project whose vendor/ holds the published ConfigProvider contract. */
 #[CoversClass(QualityScriptCommand::class)]
 #[CoversClass(ConfigProvidersRunner::class)]
 #[CoversClass(BundledFiles::class)]
@@ -28,16 +28,8 @@ final class ConfigProvidersScriptTest extends KcodeTestCase
     {
         parent::setUp();
         mkdir($this->projectRoot . '/vendor', 0o700);
-        file_put_contents($this->projectRoot . '/vendor/contract.php', <<<'PHP'
-            <?php
-            namespace KaririCode\Contract\Configuration;
-            interface ConfigProvider
-            {
-                public function namespace(): string;
-                public function defaults(): array;
-                public function schema(): array;
-            }
-            PHP);
+        // The interface that kariricode/contract publishes: a copy written here would keep passing after the original changed (Specification §19.2).
+        copy(\dirname(__DIR__, 2) . '/vendor/kariricode/contract/src/Configuration/ConfigProvider.php', $this->projectRoot . '/vendor/contract.php');
         file_put_contents($this->projectRoot . '/vendor/autoload.php', <<<'PHP'
             <?php
             require __DIR__ . '/contract.php';

@@ -29,6 +29,12 @@ that a benchmark lane measures (§13.5 of the specification), gives the reason
 `hot-path:<benchmark>/<mode>`, optionally followed by a note, and lives as long
 as its lane: it fails when `devkit.php` does not declare that lane of
 `kcode perf:cachegrind` ([ADR-030](adr/ADR-030-hot-path-complexity-entries.md)).
+Since 1.14.0 the check also scores the cognitive complexity of each method and
+named function with a scorer of its own and compares it with the ceiling of the
+manifest. A baseline cannot accept a cognitive breach
+([ADR-040](adr/ADR-040-first-party-cognitive-complexity.md)); the only
+exceptions are the four methods of `kariricode/parser` that §13.2 of the
+specification names (E-100).
 The check parses the code with nikic/php-parser, which the default toolchain
 installs.
 
@@ -49,7 +55,7 @@ value given to a name such as `password` or `api_key`. An IP address or
 `http://127.0.0.1:8080@example.com`, are a host and not a credential, and are
 not reported (since 1.5.0). No marker in a file silences a finding.
 
-Unreleased: in a SQL file explicitly beginning with the psql error-stop
+Since 1.13.0, in a SQL file explicitly beginning with the psql error-stop
 setting, the first simple CREATE ROLE statement may bind its password
 through a single-quoted psql variable. This token represents an external
 value, not the literal password. Only the exact matching token is classified
@@ -68,6 +74,29 @@ An SBOM does not prove that no vulnerability is present.
 states and what it leaves out.
 
 ## Evidence analysis
+
+The reports a project produced feed two kinds of analysis: the operations of
+`kcode evidence`, and the mutation orchestration.
+
+```mermaid
+flowchart LR
+    P["PHPUnit JUnit and coverage"] --> E["Evidence validation"]
+    I["Infection reports"] --> E
+    E --> Q["Inventory and review queue"]
+    E --> H["Test hotspots and audit"]
+    T["Mutation event trace"] --> W["Measured runtime plan"]
+    W --> S["Independent shards"]
+    S --> A["Diagnostic aggregate"]
+    I --> A
+```
+
+`complexity`, `secret:scan`, `sbom` and `coverage:evidence` are checks every
+project can run as gates of its own, and `evidence` analyzes the mutation and
+coverage reports a project produced. The mutation orchestration is
+experimental: it compares independent partitions with the full-run reference,
+and a passing diagnostic is not full acceptance.
+
+The operations of `kcode evidence` feed each other in this order:
 
 ```mermaid
 flowchart TD

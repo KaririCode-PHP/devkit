@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\ScanResult;
@@ -45,8 +46,8 @@ abstract class AbstractSecurityScanCommand extends AbstractCommand
     }
 
     /**
-     * Why the command cannot run: outside a Composer project, in the container, or with a report file it
-     * cannot write; null when it can.
+     * Why the command cannot run: outside a Composer project, with a wrong setting in devkit.php, in the
+     * container, or with a report file it cannot write; null when it can.
      *
      * @param array<string, string> $options
      */
@@ -56,6 +57,8 @@ abstract class AbstractSecurityScanCommand extends AbstractCommand
             $devkit->context();
 
             return $devkit->executor()->isContainerized() ? $this->name() . ' runs on the trusted host only; pass --no-docker.' : $this->unwritable($options);
+        } catch (ConfigurationException $refusal) {
+            return $refusal->getMessage();
         } catch (DevkitException) {
             return 'No Composer project found: run inside a directory tree that has a valid composer.json.';
         }

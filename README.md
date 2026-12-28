@@ -4,25 +4,38 @@
 [![Packagist](https://img.shields.io/packagist/v/kariricode/devkit)](https://packagist.org/packages/kariricode/devkit)
 [![PHP](https://img.shields.io/badge/PHP-%3E%3D8.4-777BB4)](composer.json)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
+[![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%201-blue)](SECURITY.md)
 
 Provisions PHPUnit, PHPStan, Psalm, PHP-CS-Fixer and Rector into each project's .kcode/ and runs them through one CLI.
 
-`kcode` installs the tools with Composer, generates their configuration and
-runs them on the host or in a generated PHP container, so a project needs no QA
-packages in `require-dev`, no tool configuration files and no Docker
-scaffolding of its own. Devkit is a standalone product: it works with any
-Composer project and requires no KaririCode Framework package.
+A PHP project that checks its style, types and tests carries QA packages in
+`require-dev`, a configuration file for each tool and often Docker files, and
+each repository maintains its own copy of that setup. `kcode` takes the setup
+over: it installs the tools with Composer in a directory of their own, writes
+their configuration from `composer.json`, and runs them on the host or in a
+generated PHP container, with the same commands and exit statuses on a
+workstation and in CI.
+
+Use it to give a new library its first quality gate, to replace the QA setup
+of an existing application, to hold many repositories to the same checks, to
+add complexity, performance, secret and dependency checks to a pipeline, or to
+let an AI agent run the safe ones. It works on a Composer project of any
+vendor, and needs no framework, KaririCode's included, and no running service:
+Docker is optional.
 
 ## Contents
 
 - [Overview](#overview)
+- [Features](#features)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)
-- [Commands](#commands)
-- [Independent consumers and policies](#independent-consumers-and-policies)
-- [Knowledge and documentation pipeline](#knowledge-and-documentation-pipeline)
-- [Shared quality and evidence](#shared-quality-and-evidence)
+- [Configuration](#configuration)
+- [Limits](#limits)
+- [Errors](#errors)
+- [Conformance](#conformance)
+- [Compatibility](#compatibility)
 - [Development](#development)
 - [Documentation](#documentation)
 - [Security](#security)
@@ -31,6 +44,10 @@ Composer project and requires no KaririCode Framework package.
 - [License](#license)
 
 ## Overview
+
+You describe a project once, in its `composer.json` and, where the defaults do
+not fit, in `devkit.php`. `kcode` derives the rest from those files and writes
+it to `.kcode/`, a directory you never commit.
 
 ```mermaid
 flowchart LR
@@ -49,74 +66,96 @@ flowchart LR
     I --> R
 ```
 
-The PHAR is a launcher, not a bundle of PHPUnit or other QA binaries: Composer
-installs the tools into `.kcode/vendor`, next to the configuration `kcode`
-generates for them. Devkit owns the reusable mechanisms; each project owns its
-tests, thresholds, baselines and release criteria.
+What it is for, and what serves each use:
 
-### Engineering assurance vision
+- **Start a library with a gate.** `kcode init` prepares the project and
+  `kcode quality` checks it. Every tool runs even when an earlier one fails, so
+  one run reports all there is to correct.
+- **Take over the setup of an application.** `kcode migrate` lists the QA
+  packages, tool configurations and Docker files it would replace, and changes
+  nothing before you accept. A configuration you want to keep stays in charge
+  with `root_configs`.
+- **Hold many repositories to the same checks.** The commands are the same
+  everywhere, `devkit.lock` fixes the tool versions for every workstation and
+  for CI, and container mode runs them on the PHP version, extensions and
+  settings that `devkit.php` names.
+- **Deepen a pipeline step by step.** Complexity, quadratic loops, instruction
+  counts, mutation testing, secrets, dependencies, container images and a
+  running application have commands of their own, which the daily gate leaves
+  out.
+- **Keep evidence for another job.** Reports come as JSON and SARIF, and
+  `kcode assure` joins the controls you select in one decision whose summary a
+  later job can verify.
+- **Let an agent check its own change.** `kcode mcp` serves the checks and
+  reports that suit an agent and change no source file, and `--json` gives any
+  tool one document to read.
 
-Devkit brings independent engineering controls into one local-first,
-evidence-driven toolchain. The diagram is the target architecture, not a claim
-that every pillar is implemented: the table below it lists what each pillar
-holds.
+`kcode` works with Composer, with Docker Compose when you want a container, with
+any CI that reads an exit status, and with MCP clients. The project keeps the
+rest: its tests, thresholds, baselines and release criteria, and the
+installation of the optional tools that the performance and security commands
+run. The PHAR is a launcher and holds no QA tool: Composer installs the tools
+into `.kcode/vendor`, apart from the project's dependencies.
 
-```mermaid
-flowchart TB
-    subgraph Pillars["Engineering Assurance · Target architecture"]
-        direction TB
-        Q["Quality<br/>Engineering"]
-        S["Security<br/>Engineering"]
-        C["Supply Chain<br/>Assurance"]
-        A["Architecture<br/>Assurance"]
-        K["Knowledge<br/>Engineering"]
-        P["Performance<br/>Engineering"]
-        G["Compliance<br/>Engineering"]
-    end
-    Q --- D["KaririCode Devkit<br/>Evidence-Driven Software Engineering"]
-    S --- D
-    C --- D
-    A --- D
-    K --- D
-    P --- D
-    G --- D
-    D --> E["Unified policy, evidence and traceability"]
-    E --> R["Local · Docker (optional) · CI/CD"]
-    classDef core fill:#274b40,stroke:#379577,color:#fff,stroke-width:2px
-    class D core
-```
+## Features
 
-| Pillar | Commands |
-|---|---|
-| Quality | `quality`, `cs:fix`, `analyse`, `test`, `rector`, `complexity`; mutation testing with `run infection` and `evidence` |
-| Security | `security`, `secret:scan`, `security:sca`, `security:scan`, `security:image`, `security:dast` |
-| Supply chain | `sbom`, `security:dependencies`, `security:release`; the checksum and attestation of each release |
-| Architecture | `docs:architecture` |
-| Knowledge | The other `docs:*` commands |
-| Performance | `perf:audit`, `perf:cachegrind`, `perf:profile` (optional Excimer) |
-| Compliance | `spec:check`: the KaririCode Specification |
+| You need to | `kcode` | Commands |
+|---|---|---|
+| Set up the toolchain | Installs PHPUnit 12, PHPStan 2, Psalm 6, PHP-CS-Fixer 3 and Rector 2, writes their [configuration](docs/CONFIGURATION.md), and adds the packages you list, such as Infection | `init`, `init --config`, `init --lock`, `clean` |
+| Replace an existing setup | Lists the QA packages, tool configurations, Composer scripts and Docker files it takes over, then [removes or rewrites them](docs/ADOPTION.md#migration-workflow) | `migrate --dry-run`, `migrate` |
+| Gate every change | Runs the style check, PHPStan, Psalm and PHPUnit as [one result](docs/CLI.md#toolchain-and-quality), or each on its own | `quality`, `cs:fix --check`, `analyse`, `test --coverage` |
+| Apply corrections | Rewrites the style, and [previews refactorings](docs/CLI.md#toolchain-and-quality) until you ask for them | `cs:fix`, `rector`, `rector --fix`, `format` |
+| Use the same PHP everywhere | Generates a [container](docs/DOCKER.md) with your PHP version, extensions, settings and services such as Redis | `up`, `ps`, `logs`, `exec`, `shell`, `down`, `--docker` |
+| Keep the code simple and fast | Holds methods to [complexity budgets](docs/EVIDENCE.md), reports loops whose cost grows with the square of their array, counts the instructions of your benchmarks [against a baseline](docs/CLI.md#performance), and samples the stack of a script | `complexity`, `perf:audit`, `perf:cachegrind`, `perf:profile` |
+| Know the dependencies and secrets | Reads the advisories, looks for credential patterns, writes a CycloneDX [SBOM](docs/security/SUPPLY-CHAIN.md) and lists licenses by scope | `security`, `secret:scan`, `sbom`, `security:dependencies` |
+| Gate security under your own policy | Runs Composer audit, Psalm taint analysis, Gitleaks, Semgrep or OpenGrep in [one scan](docs/security/SECURITY-SCAN.md), and Trivy and OWASP ZAP [on request](docs/security/ADVANCED-CHECKS.md), each pinned by its SHA-256 | `security:scan`, `security:sca`, `security:image`, `security:dast` |
+| Admit a release | Decides on an artifact from its checksum, build provenance, scan evidence and SBOM: see [release admission](docs/CLI.md#release-admission) | `security:release` |
+| Take one decision over several controls | Runs the controls of a [profile](docs/CLI.md#unified-assurance-run), records a summary and verifies it later | `assure --plan`, `assure`, `assure --verify` |
+| Judge the tests themselves | Runs Infection and relates its [mutation report](docs/MUTATION.md) to the coverage and the duration of each test | `run infection`, `coverage:evidence`, `evidence` |
+| Keep the documentation true | Checks links, runs the PHP examples, maps the declarations and [exports](docs/DOCUMENTATION.md) versioned knowledge for a portal | `docs:lint`, `docs:examples:run`, `docs:architecture`, `docs:export` |
+| Serve tools and AI agents | Prints results as JSON, and offers the safe commands as an [Agent Skill and an MCP server](docs/AI-AGENTS.md) | `--json`, `agent:skill`, `mcp` |
+| Verify a KaririCode component | Checks its declarations and its committed gate against the [bundled Specification](docs/CLI.md#specification-conformance), and that each `ConfigProvider` agrees with itself, which `quality` checks too | `spec:check`, `config:providers` |
 
-`kcode assure` is the unified decision of the diagram: it runs
-the controls a profile selects, each of them one of the commands above, and can
-export a versioned summary with their reports.
+`kcode --help` lists the commands, and [Commands by goal](docs/CLI.md#commands-by-goal)
+finds one from the task at hand. Four distinctions matter when you plan a
+pipeline:
 
-[Security architecture](docs/security/SECURITY-ARCHITECTURE.md) ·
-[Threat model](docs/security/THREAT-MODEL.md) ·
-[Roadmap](docs/security/SECURITY-ROADMAP.md) ·
-[Research and standards](docs/research/SECURITY-LITERATURE-REVIEW.md)
+- **Installed, or only run.** `kcode init` installs the five tools of the first
+  row, and Infection when you list it. Everything else is yours to install:
+  Docker, Valgrind, Excimer, Python, and the pinned executables of the security
+  commands.
+- **Three gates, three questions.** `quality` asks whether a change passes the
+  style check, the analysis and the tests. `assure` asks whether the controls
+  you selected passed. `security:scan` asks whether a finding blocks under the
+  policy of the project's owner.
+- **Two rule sets.** The `generic` profile, the default, applies PSR-12 and
+  Rector's code-quality set. The `kariricode` profile, the default of
+  `kariricode/*` packages, adds stricter formatting, the PHP 8.4 migration rules
+  and a wider Rector set, and leaves `src/Contract` out of PHPStan.
+- **Stable, or experimental.** Three commands work today and may change in any
+  release, so the [compatibility promise](#compatibility) leaves them out:
+  [`adoption:review`](docs/ADOPTION-REVIEW.md) prints an adoption exercise for a
+  README and checks its record, [`evidence mutation-orchestrator`](docs/mutation-orchestration.md)
+  compares a sharded mutation run with a full one, and
+  [`evidence architecture-policy-check`](docs/spec/EXPERIMENT-ARCHITECTURE-PREFLIGHT.md)
+  checks an architecture policy against its catalog.
 
 ## Requirements
 
-- PHP 8.4 or later
+- PHP 8.4 or later on the host, in container mode too
 - Composer 2
 - Network access when `kcode init` installs the toolchain
 - Docker with Compose v2, only for the container mode
 - Python 3.10 or later on the host, only for `kcode evidence`
 - Valgrind where PHP runs, only for `kcode perf:cachegrind`
+- The Excimer extension on the host, only for `kcode perf:profile`
 
 The security scans (`security:sca`, `security:scan`, `security:image`,
 `security:dast`) and the release admission also need a trusted Linux host and
 the pinned executables their guides name; Devkit does not install them.
+
+The Composer package requires `kariricode/contract`, a package of interfaces.
+The PHAR carries the few it uses.
 
 ## Installation
 
@@ -124,8 +163,8 @@ Download the release PHAR and its checksum, and install the PHAR only when the
 checksum matches (Linux and WSL2):
 
 ```bash
-curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.14.2/kcode.phar
-curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.14.2/kcode.phar.sha256
+curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.15.0/kcode.phar
+curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.15.0/kcode.phar.sha256
 sha256sum -c kcode.phar.sha256 && sudo install -m 0755 kcode.phar /usr/local/bin/kcode
 kcode --version
 ```
@@ -133,13 +172,77 @@ kcode --version
 Or install it with Composer, and add Composer's global bin directory to `PATH`:
 
 ```bash
-composer global require kariricode/devkit:1.14.2
+composer global require kariricode/devkit:1.15.0
 ```
 
 [Releases](docs/RELEASES.md) describes the verification in detail and how to
 upgrade.
 
 ## Usage
+
+### A first result
+
+With PHP 8.4, Composer, `kcode` and network access, paste this into a shell in
+an empty directory. It writes a library of one class with its test, and checks
+it:
+
+```bash
+mkdir -p src tests
+cat > composer.json <<'JSON'
+{
+    "name": "acme/hello",
+    "require": {"php": ">=8.4"},
+    "autoload": {"psr-4": {"Acme\\Hello\\": "src/"}},
+    "autoload-dev": {"psr-4": {"Acme\\Hello\\Tests\\": "tests/"}}
+}
+JSON
+cat > src/Greeting.php <<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace Acme\Hello;
+
+final class Greeting
+{
+    public function to(string $name): string
+    {
+        return "Hello, {$name}!";
+    }
+}
+PHP
+cat > tests/GreetingTest.php <<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace Acme\Hello\Tests;
+
+use Acme\Hello\Greeting;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+final class GreetingTest extends TestCase
+{
+    #[Test]
+    public function greetsByName(): void
+    {
+        self::assertSame('Hello, Ada!', (new Greeting())->to('Ada'));
+    }
+}
+PHP
+kcode init
+kcode quality
+```
+
+The last command exits 0, and its report ends with
+`✓ All 4 tool(s) passed`. Now make the method `return 42;` and run
+`kcode quality` again: PHPStan, Psalm and PHPUnit each report the mistake, and
+the exit status is 1. The project has no QA package in `composer.json` and no
+tool configuration of its own; `.kcode/` holds both, and `kcode init` put it in
+`.gitignore`.
+
+### In a project you have
 
 ```bash
 cd /path/to/your-php-project
@@ -150,11 +253,14 @@ kcode init --lock     # write devkit.lock
 kcode quality         # style check, PHPStan, Psalm and PHPUnit
 ```
 
-A new project needs its source and test directories and their PSR-4 mappings in
-`composer.json` before `kcode init`. A project that already carries QA tools in
-`require-dev`, root tool configs or Docker scaffolding can preview their
-removal with `kcode migrate --dry-run`; `--keep-configs` leaves the root
-configs in place. [Adoption](docs/ADOPTION.md) covers both cases.
+`kcode` finds the source and test directories through the PSR-4 mappings of
+`composer.json`, so a new project needs them before `kcode init`. A project
+that already carries QA tools in `require-dev`, root tool configurations or
+Docker scaffolding can preview their removal with `kcode migrate --dry-run`;
+`--keep-configs` leaves the root configurations in place.
+[Adoption](docs/ADOPTION.md) covers both cases.
+
+### In a container
 
 The same commands run in the generated PHP container:
 
@@ -165,174 +271,142 @@ kcode exec php -v
 kcode down
 ```
 
-Commit `devkit.php` and `devkit.lock`. `.kcode/` is generated: `kcode init`
-adds it to `.gitignore` and can recreate it at any time. The tools read the
-generated configuration unless `root_configs` is `true` in `devkit.php`, which
-gives a tool config committed at the project root precedence. See
-[Configuration](docs/CONFIGURATION.md).
+### In CI and from an agent
 
-## Commands
+`kcode quality --json` prints the result of each tool as one document, and
+`kcode mcp` serves the safe commands to an MCP client. [CI](docs/CI.md) shows a
+workflow that pins the PHAR by its digest, and
+[AI agents](docs/AI-AGENTS.md) the client configuration.
 
-| Goal | Command |
-|---|---|
-| Provision the toolchain | `kcode init` |
-| Style check, static analysis and tests | `kcode quality` |
-| Tests, with coverage | `kcode test`, `kcode test --coverage` |
-| PHPStan and Psalm | `kcode analyse` |
-| Check or fix style | `kcode cs:fix --check`, `kcode cs:fix` |
-| Preview or apply refactoring | `kcode rector`, `kcode rector --fix` |
-| Style fixes and refactoring together | `kcode format` |
-| One tool of the toolchain | `kcode run phpstan analyse` |
-| Dependency audit | `kcode security` |
-| Secret scan | `kcode secret:scan` |
-| Complexity budgets | `kcode complexity` |
-| Conformance with the KaririCode Specification | `kcode spec:check` |
-| Loops whose cost grows with the square of their array | `kcode perf:audit` |
-| Instruction counts of the benchmarks against a baseline | `kcode perf:cachegrind` |
-| CycloneDX SBOM | `kcode sbom` |
-| Selected controls as one decision | `kcode assure --plan`, `kcode assure` |
-| Pinned lock audit with evidence | `kcode security:sca --help` |
-| Unified security scan | `kcode security:scan --help` |
-| Container image scan, opt-in | `kcode security:image --help` |
-| Authorized application scan, opt-in | `kcode security:dast --help` |
-| Dependency review by scope | `kcode security:dependencies --help` |
-| Release admission | `kcode security:release --help` |
-| Preview a migration | `kcode migrate --dry-run` |
-| Remove generated reports | `kcode clean` |
-| Commands and results as JSON, for tools and agents | `kcode --help --json`, `kcode quality --json` |
-| Agent Skill for AI agents | `kcode agent:skill` |
-| Adoption exercise packet and evidence comparison (since 1.9.0) | `kcode adoption:review --help` |
-| MCP server for AI agents | `kcode mcp` |
+## Configuration
 
-`kcode quality` runs the style check, PHPStan, Psalm and PHPUnit, and nothing
-else; from the next release on it also checks the configuration that the
-project's `ConfigProvider` classes declare, when it has any. Mutation testing, complexity budgets, the performance audit, secret
-scanning and the SBOM are separate commands, to run as gates of their own;
-`kcode assure` can select the first four as controls. `kcode --help` lists
-every command, and the [CLI reference](docs/CLI.md) describes them.
+A project adopts Devkit by running `kcode init`, or by committing `devkit.php`
+or `devkit.lock`. In an adopted project a command installs the toolchain when it
+is missing; `KCODE_NO_PROVISION=1` turns that off. Commit both files; `.kcode/`
+is generated, and `kcode init` can recreate it at any time.
 
-## Independent consumers and policies
-
-Devkit is not a KaririCode Framework runtime dependency and does not require
-its packages, repository layout, documentation site or namespace. Symfony and
-Laravel applications, independent Composer libraries and private PHP
-applications adopt it with their own configuration. Framework-specific
-extensions and tool compatibility remain the consuming project's to validate.
-
-```mermaid
-flowchart TD
-    subgraph Consumers["Independent PHP projects"]
-        A["Symfony application"]
-        B["Laravel application"]
-        C["Independent Composer library"]
-        D["KaririCode component"]
-    end
-    A --> E["kcode CLI"]
-    B --> E
-    C --> E
-    D --> E
-    E --> F["Project detection"]
-    F --> P{"Adopted project?"}
-    P -->|"No"| H["Explicit kcode init"]
-    H --> G["Project-owned configuration"]
-    P -->|"Yes"| G
-    G --> I["Generic or KaririCode quality profile"]
-    I --> J["Generated .kcode + pinned toolchain"]
-    J --> K["Host execution"]
-    J --> L["Optional Docker execution"]
-    K --> M["Reports and exit codes"]
-    L --> M
-    M --> N["Consumer-owned quality and release gates"]
-```
-
-A project adopts Devkit by running `kcode init` or by committing `devkit.php`.
-In an adopted project, a command installs the toolchain when it is missing;
-`KCODE_NO_PROVISION=1` turns that off.
-
-Two settings, added in 1.4.0, make the policy explicit:
-
-- `quality_profile` selects the rule set. `generic` applies PSR-12 and Rector's
-  code-quality set to every detected source directory, and forces no PHP 8.4
-  migration. `kariricode` adds the PHP 8.4 migration rules, a wider Rector set
-  and the `src/Contract` exclusion. A `kariricode/*` package defaults to
-  `kariricode`, and every other project to `generic`.
-- `auto_provision` decides the automatic installation explicitly. Without it, a
-  committed `devkit.lock` also marks a project as adopted.
-
-Up to 1.3.1, every project received the `kariricode` rules.
+`devkit.php` returns the settings that differ from the defaults, for example:
 
 ```php
 <?php
 
 return [
-    'quality_profile' => 'generic',
-    'auto_provision' => true,
+    'quality_profile' => 'kariricode',
     'root_configs' => true,
-    'exclude_dirs' => [],
+    'tools' => ['infection/infection' => '0.35.10'],
+    'docker' => ['services' => ['redis' => 'redis:7-alpine']],
 ];
 ```
 
-A profile is a starting point, not a certification or a framework integration.
-Review the test suites, the PHP requirement, the root configs and the tool
-versions before replacing gates that already work. See
-[Configuration](docs/CONFIGURATION.md) and
-[ADR-010](docs/adr/ADR-010-consumer-independence.md).
+- `quality_profile` selects the `generic` or the `kariricode` rule set, for a
+  package of any vendor.
+- `root_configs` gives a tool configuration committed at the project root
+  precedence over the generated one, for a project with its own rules, analyser
+  extensions or test bootstrap.
+- `tools` adds a package to the toolchain or changes the constraint of one.
+- `docker` describes the container: the PHP version, extensions, settings and
+  services.
+- `auto_provision`, absent here, says explicitly whether a command may install
+  the toolchain.
 
-## Knowledge and documentation pipeline
+A profile is a starting point, not a certification or a framework integration:
+review the test suites, the PHP requirement, the root configurations and the
+tool versions before you replace a gate that already works. See
+[Configuration](docs/CONFIGURATION.md) for every setting and
+[ADR-010](docs/adr/ADR-010-consumer-independence.md) for the independence from
+KaririCode.
 
-The `docs:*` commands export verified, versioned knowledge
-artifacts for any valid Composer package. The project owner selects the
-sources, the disclosures, the release tags and the publication criteria; a
-downstream consumer owns acquisition, rendering, branding, hosting and
-deployment.
+## Limits
 
-```mermaid
-flowchart LR
-    S["Project source and Markdown"] --> I["Inventory and provenance"]
-    I --> E["Declarations and architecture"]
-    E --> T["Traceability and evidence identities"]
-    T --> X["docs:export"]
-    X --> V["docs:export:verify"]
-    V --> F["docs:federate"]
-    V --> P["docs:portal / content"]
-    F --> P
-    P --> A["Admitted page bundles"]
-    A --> K["KaririCode Engineering Portal"]
-    A --> U["Independent portals and CI consumers"]
-    K --> Q["Consumer publication policy"]
-    U --> R["Consumer publication policy"]
-```
+- **It is not a sandbox.** `kcode` loads the project's autoloader and
+  `devkit.php`, and its tools run the project's code: use it only on a project
+  and a host you trust. The untrusted mode refuses every project command; it
+  does not make one safe ([ADR-012](docs/adr/ADR-012-startup-trust-boundary.md)).
+- **A passing `kcode quality` does not approve a release.** It runs no
+  mutation, complexity, performance, secret or dependency check, and it skips a
+  tool that is not installed. The project's own gates and review remain
+  necessary ([ADR-010](docs/adr/ADR-010-consumer-independence.md)).
+- **Validated on Linux x86-64 only,** with a Composer library and a Symfony
+  application. macOS and other frameworks are not validated, and native Windows
+  is not supported: use WSL2
+  ([ADR-007](docs/adr/ADR-007-container-runtime.md),
+  [adoption limits](docs/ADOPTION.md#limits-and-unsupported-environments)).
+- **The generated PHPStan and Psalm configurations load no extension or
+  plugin.** A project that needs one keeps its own configuration with
+  `root_configs` ([ADR-009](docs/adr/ADR-009-root-config-precedence.md)).
+- **The security commands install and authenticate no scanner.** They compare
+  the executables you provide with the digests you pin, on a trusted Linux
+  host, and the active scan reaches loopback targets only. A clean scan is not
+  proof of security ([ADR-014](docs/adr/ADR-014-pinned-provider-admission.md)).
+- **`secret:scan` and `perf:audit` look for known forms.** The first has a fixed
+  set of credential patterns, the second eight kinds of loop, and either can
+  miss a case ([ADR-027](docs/adr/ADR-027-performance-engineering-architecture.md),
+  [what `secret:scan` reports](docs/EVIDENCE.md)).
+- **`spec:check` reads declarations and committed configurations.** It does not
+  prove that a component conforms
+  ([ADR-024](docs/adr/ADR-024-specification-manifest.md)), and it does not know
+  the documentation-portal profile of the Specification (§17.7).
+- **The MCP server offers tools only,** and claims no full conformance with the
+  revision 2026-07-28 ([ADR-020](docs/adr/ADR-020-agent-integration.md),
+  [its limits](docs/AI-AGENTS.md#mcp-server)).
+- **The PHAR build is not reproducible.** A local build of a tag can have
+  another digest, so compare a download with the checksum of its release
+  ([ADR-034](docs/adr/ADR-034-promote-the-admitted-phar.md),
+  [Building](docs/BUILDING.md)).
+- **An unknown key of `devkit.php` is ignored,** so a misspelled key has no
+  effect ([SPEC-001 §5.5](docs/spec/SPEC-001-project-detection.md#55-unknown-keys)).
 
-The KaririCode Engineering Portal is one downstream consumer, not an input to
-Devkit: the discovery of KaririCode repositories, the public inventory and the
-brand assets belong to the portal's own repository. A documentation export
-does not execute examples, certify runtime behavior or authorize public
-disclosure. See
-[Documentation sources and verification](docs/DOCUMENTATION.md).
+## Errors
 
-## Shared quality and evidence
+`kcode` answers with its exit status, and writes the message of an error to
+standard error:
 
-```mermaid
-flowchart LR
-    P["PHPUnit JUnit and coverage"] --> E["Evidence validation"]
-    I["Infection reports"] --> E
-    E --> Q["Inventory and review queue"]
-    E --> H["Test hotspots and audit"]
-    T["Mutation event trace"] --> W["Measured runtime plan"]
-    W --> S["Independent shards"]
-    S --> A["Diagnostic aggregate"]
-    I --> A
-```
+| Exit status | Meaning |
+|---|---|
+| 0 | The command completed, and nothing it checks failed |
+| 1 | A check failed, or `kcode` refused an unknown command or, in most commands, a wrong setting of `devkit.php` |
+| 2 | A command that decides on evidence, such as `assure`, `complexity`, `perf:audit`, `spec:check` or a `security:*` scan, was called wrongly or could not complete: it proves nothing. Also a wrong value of `KCODE_DOCKER`, `KCODE_NO_PROVISION` or `KCODE_UNTRUSTED` |
+| 127 | The tool the command runs is not installed |
 
-`complexity`, `secret:scan`, `sbom` and `coverage:evidence` are checks every
-project can run as gates of its own, and `evidence` analyzes the mutation and
-coverage reports a project produced. The mutation orchestration is
-experimental: it compares independent partitions with the full-run reference,
-and a passing diagnostic is not full acceptance.
+`test`, `cs:fix`, `rector`, `run` and `exec` return the status of the tool they
+run, and `analyse` and `format` the highest of their two.
+[Troubleshooting](docs/TROUBLESHOOTING.md) starts from the message or the
+symptom.
 
-- [Shared quality and evidence](docs/EVIDENCE.md)
-- [Mutation testing](docs/MUTATION.md)
-- [Consumer migration](docs/quality/shared-quality-migration.md)
+## Conformance
+
+Declared in `composer.json` under `extra.kariricode`, and checked by
+`kcode spec:check` in CI:
+
+| Standard | Declared |
+|---|---|
+| KaririCode Specification | 4.11.0 |
+| ARFA | 1.3, level 1 |
+| OWASP ASVS | 5.0, level 1 |
+
+[SECURITY.md](SECURITY.md#asvs-50-map) maps each level 1 requirement of the
+ASVS to the test that verifies it, or says why it does not apply. The
+[quality record](docs/quality/QD-V4110-COMPLIANCE.md) has the measured result of
+each gate and the known divergences from the Specification. `kcode` checks other
+projects against the version of the Specification it bundles, whose tag, commit
+and digest are in
+[`resources/specification/pin.json`](resources/specification/pin.json).
+
+## Compatibility
+
+`kcode` follows Semantic Versioning for what a project and its pipeline rely
+on. From 1.15.0 on, a release of 1.x does not remove or rename a documented
+command, option, exit status, `devkit.php` setting or environment variable, does
+not give it another meaning, and does not remove or change a field of a JSON
+document without a new schema version. A minor release may add any of them, and may
+refuse a wrong value that an earlier release ignored; the changelog then says how
+to upgrade.
+
+Not covered: the text of messages and human output, the generated files and
+caches of `.kcode/`, performance, what a check finds (new tool versions, rules
+and budgets can report more or less; `devkit.lock` pins the tools), the
+experimental commands, and the PHP classes of the package, which are not an API.
+[ADR-042](docs/adr/ADR-042-compatibility-promise.md) records the promise.
 
 ## Development
 
@@ -365,7 +439,7 @@ the gates a pull request passes.
 | [Documentation commands](docs/DOCUMENTATION.md) | Documentation sources, verification and export |
 | [AI agents](docs/AI-AGENTS.md) | JSON output, the Agent Skill and the MCP server |
 | [Security scan](docs/security/SECURITY-SCAN.md), [Supply chain](docs/security/SUPPLY-CHAIN.md) | The security commands and the release admission |
-| [Architecture](docs/ARCHITECTURE.md) | Components and lifecycle |
+| [Architecture](docs/ARCHITECTURE.md) | Components, lifecycle and the engineering assurance vision |
 | [Building](docs/BUILDING.md), [Releases](docs/RELEASES.md) | Building and verifying the artifact |
 | [Technical index](docs/INDEX.md) | Specifications, ADRs and the security engineering documents |
 | [README standard](docs/README-STANDARD.md) | The README layout and GitHub About of every KaririCode repository |
@@ -374,15 +448,12 @@ the gates a pull request passes.
 
 Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes, and
 keep sensitive details out of public issues. SECURITY.md also holds the threat
-model, the map of every OWASP ASVS 5.0 level 1 requirement to the test that
-verifies it, and the supply chain (since 1.7.0).
+model, the ASVS map and the supply chain (since 1.7.0).
 
-`kcode` loads the project's Composer autoloader and `devkit.php`, and its tools
-execute the project's code: run it only on a project and a host you trust. The
-security commands keep that boundary. They run on a trusted Linux
-host, with pinned executables that Devkit does not install, and they are not a
-sandbox or an independent trust service. A passing scan is not proof of
-security.
+`kcode` executes the project it runs in, and its security commands keep that
+boundary: they run on a trusted Linux host, with executables you pin, and are
+neither a sandbox nor an independent trust service. [Limits](#limits) says what
+follows from that.
 
 - [Threat model](docs/security/THREAT-MODEL.md) and
   [security architecture](docs/security/SECURITY-ARCHITECTURE.md)

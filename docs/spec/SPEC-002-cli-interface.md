@@ -1,8 +1,8 @@
 # SPEC-002: CLI Command Interface and Execution Pipeline
 
-**Version:** 1.13.0
+**Version:** 1.15.0
 **Status:** Normative
-**Date:** 2025-02-28 (revised 2026-12-11)
+**Date:** 2025-02-28 (revised 2026-12-28)
 **Author:** Walmir Silva
 
 ## 1. Purpose
@@ -23,7 +23,7 @@ kcode --untrusted security:doctor        (since 1.4.0)
 
 `kcode --help --json` prints the command list as one JSON document: for each command its name, its description, whether it prepares the toolchain or the container (§4.4) and whether it accepts `--json` (§3.2). It reads no project.
 
-`--docker` / `--no-docker` are global: they are removed from the arguments before dispatch, wherever they appear before a literal `--`. Precedence: flag › `KCODE_DOCKER` (`1|true|yes|on`, `0|false|no|off`) › `devkit.php` → `docker.enabled`.
+`--docker` / `--no-docker` are global: they are removed from the arguments before dispatch, wherever they appear before a literal `--`. Precedence: flag › `KCODE_DOCKER` (`1|true|yes|on`, `0|false|no|off`) › `devkit.php` → `docker.enabled`. An empty `KCODE_DOCKER` counts as unset. Any other value ends the process with exit code `2` and `Invalid KCODE_DOCKER: Expected 1, true, yes, on, 0, false, no or off.`, also beside a flag (since 1.15.0; earlier releases ignored it).
 
 `--untrusted`, before a literal `--`, or `KCODE_UNTRUSTED=1` selects the untrusted startup mode (since 1.4.0). `bin/kcode` evaluates it before it loads the autoloader, `composer.json` or `devkit.php`: every invocation except exactly `kcode security:doctor` is refused with exit code `2`, including `--help` and `--version`. `security:doctor` prints the trust mode and runs no check; it is answered at startup and is not a registered command. A `KCODE_UNTRUSTED` value other than `0`, `1` or empty is refused with exit code `2`. See the [CLI reference](../CLI.md) for the mode and [ADR-012](../adr/ADR-012-startup-trust-boundary.md) for its limits.
 
@@ -42,7 +42,7 @@ Exit codes: `0` is success. A command that runs one tool returns the exit status
 | `cs:fix` | Fix code style | php-cs-fixer | yes |
 | `rector` | Run Rector refactoring | rector | yes |
 | `security` | Vulnerability scanning | composer audit | container only |
-| `quality` | Full pipeline | cs-fixer, phpstan, psalm, phpunit | yes |
+| `quality` | Full pipeline (§7) | cs-fixer, phpstan, psalm, config-providers (since 1.12.0), phpunit | yes |
 | `format` | Apply formatting | cs-fixer, rector | yes |
 | `run` | Run any toolchain binary (since 1.2.0) | `.kcode/vendor/bin/<binary>`, `vendor/bin/<binary>` | yes |
 | `up` | Start the PHP container (since 1.2.0) | docker compose | — |
@@ -53,14 +53,14 @@ Exit codes: `0` is success. A command that runs one tool returns the exit status
 | `logs` | Container logs (since 1.2.0) | docker compose | — |
 | `clean` | Remove build artifacts | None (filesystem only) | — |
 
-Version 1.3.0 adds the shared commands:
+Version 1.3.0 adds the shared commands, and 1.12.0 `config:providers`:
 
 | Command | Toolchain prepared |
 |---|---|
 | `complexity` | yes |
 | `secret:scan` | container only |
 | `sbom` | container only |
-| `config:providers` | container only |
+| `config:providers` (since 1.12.0) | container only |
 | `coverage:evidence` | yes |
 | `evidence` | no; host Python only |
 
@@ -75,6 +75,8 @@ Since 1.5.0, `bin/kcode` also registers `agent:skill` and `mcp`. `Application` p
 Since 1.6.0, `bin/kcode` also registers `spec:check` and `docs:examples:run`. `Application` prepares neither the toolchain nor the container for `spec:check`, and with `--json` it does not reroute the output of attached processes, since the command starts none: the command reads the project when it executes, so a project it cannot read gives an incomplete result instead of an error before the command. For `docs:examples:run`, which runs the examples where the project's code runs, it prepares only the container. The [CLI reference](../CLI.md#specification-conformance) owns the options and exit codes of `spec:check`, and [Documentation sources and verification](../DOCUMENTATION.md#running-the-examples) those of `docs:examples:run`.
 
 Since 1.7.0, `bin/kcode` also registers `perf:audit` and `perf:cachegrind`, which run where the project's PHP runs. `Application` prepares the toolchain and the container for `perf:audit`, whose scanner reads nikic/php-parser from `.kcode/vendor`, and only the container for `perf:cachegrind`. The [CLI reference](../CLI.md#performance) owns their options and exit codes, and [SPEC-015](SPEC-015-performance-audit-and-evidence.md) their contract.
+
+Since 1.9.0, `bin/kcode` also registers `adoption:review`, and since 1.10.0 `perf:profile`. `Application` prepares neither the toolchain nor the container for them: `adoption:review` reads the scenario and the evidence it is given, and `perf:profile` samples a script with the PHP of the host and refuses container mode. [Adoption review](../ADOPTION-REVIEW.md) and the [CLI reference](../CLI.md#performance) describe them.
 
 ### 3.2 Command-specific options
 
@@ -136,7 +138,7 @@ Without an option, `clean` removes `.kcode/build/` and creates it again. `--all`
 
 #### `quality`
 
-No command-specific option other than `--json`. Runs the pipeline: `cs-fixer --dry-run → phpstan → psalm → phpunit`. Unavailable tools are skipped automatically.
+No command-specific option other than `--json`. Runs the pipeline of §7: `cs-fixer --dry-run → phpstan → psalm → config-providers → phpunit`. Unavailable tools are skipped automatically.
 
 #### `--json` (since 1.5.0)
 
@@ -192,7 +194,7 @@ kcode cs:fix --check --using-cache=no
 
 Before a command whose `requiresToolchain()` is `true`, `Application` calls `Devkit::prepareToolchain()`; for `requiresContainer()` only (`security`, `secret:scan`, `sbom`, `config:providers`, `docs:examples:run`, `perf:cachegrind`), it calls `Devkit::prepareContainer()`. A non-zero result aborts the command with that exit code.
 
-`prepareToolchain()` provisions KaririCode components and projects that already have `.kcode/` ([ADR-008](../adr/ADR-008-on-demand-provisioning.md)): regenerate stale configs, start the container in Docker mode, install a missing or stale toolchain, run `composer install` when `vendor/autoload.php` is missing. Regenerating the configs and each installation print one `⚙` line. `KCODE_NO_PROVISION` set to `1`, `true`, `yes` or `on` disables provisioning. When a project is not provisioned and has no `.kcode/`, a hint to run `kcode init` is printed, except in container mode.
+`prepareToolchain()` provisions KaririCode components and projects that already have `.kcode/` ([ADR-008](../adr/ADR-008-on-demand-provisioning.md)): regenerate stale configs, start the container in Docker mode, install a missing or stale toolchain, run `composer install` when `vendor/autoload.php` is missing. Regenerating the configs and each installation print one `⚙` line. `KCODE_NO_PROVISION` set to `1`, `true`, `yes` or `on` disables provisioning; `0`, `false`, `no`, `off` and an empty value leave it on, and any other value ends the process as a wrong `KCODE_DOCKER` does (§2), before any command runs (since 1.15.0; earlier releases ignored it). When a project is not provisioned and has no `.kcode/`, a hint to run `kcode init` is printed, except in container mode.
 
 Since 1.4.0 the decision is `ProjectContext::$autoProvision` ([SPEC-001](SPEC-001-project-detection.md) §4.3.11) instead: `auto_provision` in `devkit.php` wins, then the presence of `devkit.php`, `devkit.lock` or `.kcode/`, then the `kariricode/` name prefix. `'auto_provision' => false` therefore disables provisioning even when `.kcode/` exists.
 
@@ -200,8 +202,8 @@ Since 1.4.0 the decision is `ProjectContext::$autoProvision` ([SPEC-001](SPEC-00
 
 | Variable | Effect |
 |---|---|
-| `KCODE_DOCKER` | Default for `--docker` / `--no-docker` |
-| `KCODE_NO_PROVISION` | `1`, `true`, `yes` or `on` disables on-demand provisioning |
+| `KCODE_DOCKER` | Default for `--docker` / `--no-docker` (§2) |
+| `KCODE_NO_PROVISION` | `1`, `true`, `yes` or `on` disables on-demand provisioning (§4.4) |
 | `KCODE_DOCKER_BINARY` | Container CLI (default `docker`; for example `podman`) |
 | `COMPOSER_BINARY` | Composer executable used on the host |
 | `XDEBUG_MODE`, `XDEBUG_CONFIG`, `XDEBUG_SESSION` | Forwarded into the container for each exec |
@@ -268,8 +270,11 @@ The `quality` command delegates to `Devkit::quality()`, which executes tools in 
 1. cs-fixer   (--dry-run --diff)
 2. phpstan     (default args)
 3. psalm       (default args)
-4. phpunit     (default args)
+4. config-providers  (since 1.12.0, when the source declares a provider)
+5. phpunit     (default args)
 ```
+
+`config-providers` is the check of `kcode config:providers`. It applies when a source file implements `ConfigProvider`; otherwise the report says that it does not apply ([ADR-035](../adr/ADR-035-declared-configuration-in-quality.md)).
 
 **Rationale for order:** Style issues are cheapest to detect. Static analysis catches type errors before tests run. Tests are the most expensive operation and run last.
 

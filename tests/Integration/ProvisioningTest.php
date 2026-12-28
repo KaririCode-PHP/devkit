@@ -10,6 +10,7 @@ use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\ToolchainState;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -185,6 +186,29 @@ final class ProvisioningTest extends KcodeTestCase
 
         $this->assertSame('', $this->composerCalls());
         $this->assertNotSame(0, $result['exitCode']);
+    }
+
+    /** @param list<string> $command */
+    #[Test]
+    #[DataProvider('mistypedSwitches')]
+    public function aMistypedSwitchStopsTheRunInsteadOfChoosingAMode(string $variable, array $command): void
+    {
+        $result = $this->kcode($command, environment: [$variable => 'ture']);
+
+        $this->assertSame("\033[31m✗\033[0m Invalid {$variable}: Expected 1, true, yes, on, 0, false, no or off.\n", $result['stderr']);
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertSame('', $this->composerCalls());
+        $this->assertSame('', $this->dockerCalls());
+    }
+
+    /** @return iterable<string, array{string, list<string>}> */
+    public static function mistypedSwitches(): iterable
+    {
+        foreach (['KCODE_DOCKER', 'KCODE_NO_PROVISION'] as $variable) {
+            yield $variable . ', a command that provisions' => [$variable, ['test']];
+            yield $variable . ', a command that does not' => [$variable, ['secret:scan']];
+            yield $variable . ', a decision' => [$variable, ['assure', '--profile=fast']];
+        }
     }
 
     #[Test]

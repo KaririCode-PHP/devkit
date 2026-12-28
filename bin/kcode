@@ -44,7 +44,16 @@ declare(strict_types=1);
 
     // ── Global options (--docker / --no-docker / KCODE_DOCKER) ───────
 
-    $options = \KaririCode\Devkit\Core\RuntimeOptions::parse($argv, getenv());
+    try {
+        $options = \KaririCode\Devkit\Core\RuntimeOptions::parse($argv, getenv());
+        // Devkit reads this one when it provisions. Read here first, a wrong value stops every command,
+        // `assure` included, with the message that names it.
+        \KaririCode\Devkit\Core\EnvironmentSwitch::read('KCODE_NO_PROVISION', getenv('KCODE_NO_PROVISION'));
+    } catch (\KaririCode\Devkit\Exception\InvalidDevkitConfigurationException $failure) {
+        fwrite(\STDERR, "\033[31m✗\033[0m " . $failure->getMessage() . \PHP_EOL);
+        // 2, as for KCODE_UNTRUSTED: 1 would say that a check ran and found something (Specification §24.1, §26).
+        exit(2);
+    }
 
     // ── Wire object graph ─────────────────────────────────────────
 

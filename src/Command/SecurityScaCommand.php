@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
 use KaririCode\Devkit\Security\ExecutionPlan;
@@ -15,7 +16,10 @@ use KaririCode\Devkit\Security\SecurityPolicy;
 use Override;
 use Throwable;
 
-/** Messages are fixed text: nothing read from the project, the tool or an exception is printed. */
+/**
+ * Messages are fixed text: nothing read from the tool is printed. The one exception is a refused devkit.php,
+ * whose message names the setting and the type it expects, never the value.
+ */
 final class SecurityScaCommand extends AbstractCommand
 {
     private const array OPTIONS = [
@@ -64,6 +68,8 @@ final class SecurityScaCommand extends AbstractCommand
             $refusal = $devkit->executor()->isContainerized()
                 ? 'security:sca runs on the trusted host only; pass --no-docker.'
                 : $this->refusal($options);
+        } catch (ConfigurationException $failure) {
+            $refusal = $failure->getMessage();
         } catch (DevkitException) {
             $refusal = 'No Composer project found: run inside a directory tree that has a valid composer.json.';
         }

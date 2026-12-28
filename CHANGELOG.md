@@ -10,6 +10,56 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [1.15.0] — 2026-12-28
+
+### Added
+
+- The README says what a version number of `kcode` promises, as §32.3 of the Specification asks: from this
+  release on, 1.x keeps the documented commands, options, exit statuses, settings and JSON fields. Message texts,
+  `.kcode/`, performance, what a check finds, the experimental commands and the PHP classes are not
+  covered (ADR-042).
+- The repository keeps its quality record (§29.4 of the Specification) in
+  `docs/quality/QD-V4110-COMPLIANCE.md`: the measured result of each gate and the known divergences.
+
+### Changed
+
+- Bundle the signed KaririCode Specification 4.11.0 release manifest (commit
+  `21e853c`, tag `v4.11.0`) and its exact SHA-256 pin, and declare the component against
+  it in `composer.json` (4.8.1 before). 4.11.0 adds the README rules of E-101; its manifest
+  changes no budget, rule or threshold of a check.
+- A wrong setting that `kcode` used to ignore is refused, as §31.1 of the Specification asks (E-095). A
+  `tools` of `devkit.php` that is not an array, `null` included, or that has an entry whose name or
+  constraint is not a string, stops the command, as every other setting of another type does since 1.7.0;
+  before, the wrong value or entry was left out and the default toolchain ran. A value of `KCODE_DOCKER` or `KCODE_NO_PROVISION` outside `1`, `true`, `yes`,
+  `on`, `0`, `false`, `no` and `off` is refused with exit status 2 before the command runs; earlier
+  releases took it for unset. An absent key and an empty variable keep their defaults. To upgrade, correct
+  or remove the setting that the message names.
+- `security:scan` no longer reports the `sha1()` of a Pwned Passwords range query, which sends five digits of
+  the digest and stores nothing. It leaves out one form: `$hash = strtoupper(sha1($password));` as a statement
+  of its own, in a class with a constant that holds `https://api.pwnedpasswords.com/range/` and a method that
+  then reads `substr($hash, 0, 5)`. Nothing changes for `md5()`, `hash()` and any other form of `sha1()`; a
+  method that makes the query and also stores `$hash` is a known miss (ADR-043).
+- The README tells a developer who never saw the tool what it is for before the installation: the problem,
+  a capability matrix, a first result that runs from an empty directory, and the *Limits*, *Errors*,
+  *Conformance* and *Compatibility* sections. The table of commands by goal moved to the CLI reference, and
+  the diagrams of the consumers, the knowledge pipeline, the evidence and the assurance pillars to the
+  adoption, documentation, evidence and architecture guides.
+- Define a capability-first README layout and a human G2 review rubric:
+  practical use cases, actual supported functional families, adoption
+  context, runnable examples, specific limits and source-bound evidence.
+  Follows §17.2 of Specification 4.11.0 (E-101); no runtime or gate
+  threshold changes.
+
+### Fixed
+
+- `security:scan`, `security:sca`, `security:image` and `security:dast` name a wrong setting of `devkit.php`.
+  They said that no Composer project was found; the exit status stays 2.
+- The documentation says what releases 1.11.0 to 1.14.2 changed: SECURITY.md names the runtime dependency and
+  the promotion of the PHAR that main CI admitted, SPEC-002 and SPEC-003 the `config-providers` step of
+  `kcode quality`, and the CLI reference the cognitive budget of `kcode complexity`.
+
+---
+
 ## [1.14.2] — 2026-12-27
 
 ### Fixed
@@ -540,7 +590,15 @@ First tagged release of the CLI toolchain. It combines the initial feature set (
 
 ---
 
-[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.15.0...HEAD
+[1.15.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.14.2...v1.15.0
+[1.14.2]: https://github.com/KaririCode-PHP/devkit/compare/v1.14.1...v1.14.2
+[1.14.1]: https://github.com/KaririCode-PHP/devkit/compare/v1.14.0...v1.14.1
+[1.14.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.13.0...v1.14.0
+[1.13.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.12.1...v1.13.0
+[1.12.1]: https://github.com/KaririCode-PHP/devkit/compare/v1.12.0...v1.12.1
+[1.12.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.11.0...v1.12.0
+[1.11.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.2...v1.10.0
 [1.9.2]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/KaririCode-PHP/devkit/compare/v1.9.0...v1.9.1

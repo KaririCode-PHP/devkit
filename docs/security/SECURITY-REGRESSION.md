@@ -85,7 +85,7 @@ official SARIF 2.1.0 schema; it needs the Python `jsonschema` package and reads 
 
 ### Observed detection
 
-Measured on 2026-12-08 on Linux x86-64 with PHP 8.4.21, Composer 2.8.12, Psalm 6.21.4, Gitleaks 8.30.1
+Measured on 2026-12-28 on Linux x86-64 with PHP 8.4.21, Composer 2.11.4, Psalm 6.24.0, Gitleaks 8.30.1
 and Semgrep 1.188.0. A case is one labeled line, one planted value or one package. The numbers describe
 this corpus only: it is small and was written alongside the rules, so they are a regression baseline
 and not an estimate of accuracy on other code.
@@ -96,7 +96,7 @@ and not an estimate of accuracy on other code.
 | `composer-audit-toolchain` | 2 | 0 | 0 | 1 | 1.00 | 1.00 |
 | `gitleaks` | 5 | 0 | 2 | 7 | 1.00 | 0.71 |
 | `psalm-taint` | 21 | 4 | 7 | 10 | 0.84 | 0.75 |
-| `semgrep` | 37 | 2 | 5 | 28 | 0.95 | 0.88 |
+| `semgrep` | 48 | 2 | 6 | 33 | 0.96 | 0.89 |
 | `semgrep-config` | 26 | 1 | 3 | 26 | 0.96 | 0.90 |
 
 Known blind spots and false alarms, each a labeled case that the regression pins:
@@ -105,13 +105,13 @@ Known blind spots and false alarms, each a labeled case that the regression pins
 |---|---|---|
 | `gitleaks` | Low-entropy password; token split across two string literals | none in the corpus |
 | `psalm-taint` | `$_SERVER` header; `php://input`; value read back from the database; request object without taint annotations; argument passed to a closure; `mail()` headers; flow masked by a shorter flow into the same sink | Value validated by a regular expression before `exec()`; `urlencode()` in a header; `unserialize()` with `allowed_classes` set to false; `json_encode()` with the HEX flags |
-| `semgrep` | TLS verification switched off through a property; MD5 of a PIN (the rule keys on names such as `password`); one-time code taken straight from `rand()`; XML parser options held in a variable; SQL built with `sprintf()` | Column name taken from an allow-list; SHA-256 of a file whose variable name holds `password` |
+| `semgrep` | TLS verification switched off through a property; MD5 of a PIN (the rule keys on names such as `password`); one-time code taken straight from `rand()`; XML parser options held in a variable; SQL built with `sprintf()`; SHA-1 of a password stored by a method that also makes a Pwned Passwords range query | Column name taken from an allow-list; SHA-256 of a file whose variable name holds `password` |
 | `semgrep-config` | Untrusted context in the `script` input of an action; download piped into a shell from an address that holds `&`; ini value taken from the environment | Comparison expression over an untrusted context in a `run` step |
 
 ### Execution time
 
 Wall-clock seconds of one `kcode security:scan` in one run of the regression through the source
-launcher on 2026-12-08, with the versions above. The corpus projects hold three to six PHP source
+launcher on 2026-12-08, with Composer 2.8.12, Psalm 6.21.4 and the other versions above. The corpus projects hold three to six PHP source
 files and seven to nine configuration files.
 
 | Run | Seconds |
@@ -125,12 +125,15 @@ files and seven to nine configuration files.
 | `semgrep` alone | 2.5 |
 | `semgrep-config` alone | 2.6 |
 
-That run of the whole regression took 63.2 seconds; the six runs of the first five rows of the next
+The run of 2026-12-08 took 63.2 seconds for the whole regression; the six runs of the first five rows of the next
 table, on the same machine, took between 55.9 and 64.9 seconds. The providers run one after another,
 and the Composer times include the request to packagist.org. These figures say nothing about a large
 project.
 
 ### Environments
+
+These rows are older than the table above: they were run on the corpus of 2026-12-08, with Composer 2.8.12 and
+Psalm 6.21.4 as the base, and "same table" means the table of that day.
 
 | Environment | Result |
 |---|---|

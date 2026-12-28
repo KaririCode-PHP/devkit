@@ -38,8 +38,10 @@ rule therefore shows up as a failed check, not as a silently different measureme
 | `vulnerable/src/Unsupported.phps` | 7 | Vulnerable flows Psalm does not report: `$_SERVER`, `php://input`, stored data, an un-annotated request object, a closure argument, `mail()` headers and a flow masked by a shorter flow into the same sink. |
 | `vulnerable/src/FalseAlarms.phps` | 6 | Safe code that Psalm or Semgrep reports: validated or encoded values, a column allow-list and a digest that is not a password hash. |
 | `vulnerable/src/Patterns.phps` | 33 | The eight Semgrep rules: 28 reported cases and 5 variants the rules miss. |
+| `vulnerable/src/BreachedPasswords.phps` | 15 | Uses of a fast digest that are not a Pwned Passwords range query, also in a class that declares its address: 11 reported and 1 missed, beside 3 range queries ([ADR-043](../../../docs/adr/ADR-043-pwned-passwords-range-query.md)). |
 | `clean/src/Escaped.phps` | 9 | Safe counterparts of the taint cases: prepared statements, casts, escaping, allow-lists. |
 | `clean/src/Sound.phps` | 25 | Safe counterparts of the Semgrep cases. |
+| `clean/src/BreachedPasswords.phps` | 2 | The range query itself, with a typed and an untyped constant. |
 
 ## Configuration files
 

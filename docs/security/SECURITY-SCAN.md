@@ -87,9 +87,7 @@ full admission. A returned finding marked ignored by OpenGrep is still evaluated
 
 ### Owner-governed Composer transport
 
-Release target: 1.13.0.
-
-[Configuration 1.1](../schema/security-configuration-1.1.schema.json) extends the same
+Since 1.13.0, [configuration 1.1](../schema/security-configuration-1.1.schema.json) extends the same
 owner document by the required `composer_transport` field and changes `schema_version` to `1.1`.
 Use `{"mode":"direct"}` for explicit direct transport, or
 `{"mode":"proxy","endpoint":"https://proxy.example.invalid:443"}` for an explicit,
@@ -285,6 +283,16 @@ apply. A `nosemgrep` comment does not hide a finding.
 | `kcode.php.sql-built-by-concatenation` | medium | CWE-89 |
 
 Rule ids are stable: a finding keeps its identity across releases unless the code it points to moves.
+
+`kcode.php.weak-password-hash` leaves out one use of `sha1()` (since 1.15.0), the query of the Pwned Passwords
+range API in this form: `$hash = strtoupper(sha1($password));` as a statement of its own, in a class with a
+constant that holds exactly `https://api.pwnedpasswords.com/range/`, and in a method that has no later statement
+`$hash = …;` and reads `substr($hash, 0, 5)`. `$password` may be any expression that the rule reads as a
+password, a salted one included. Every other form is treated as before; what else the method does
+with `$hash` is not followed ([ADR-043](../adr/ADR-043-pwned-passwords-range-query.md)).
+
+Semgrep 1.188.0 does not match a native function that is called with a leading backslash: with `semgrep`, the
+rules report `md5($password)` but not `\md5($password)`. `opengrep` 2.2.0 reports both.
 
 The provider refuses the same source directories as Psalm, and also a file list whose names add up to
 more than 1,000,000 bytes. The scan is an `error` when Semgrep reports a version other than the pinned

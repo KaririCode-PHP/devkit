@@ -178,18 +178,14 @@ final readonly class DevkitConfig
         return \array_key_exists($key, $this->overrides);
     }
 
-    /** @return array<string, string> */
+    /**
+     * The version constraint of each entry of `tools`, by the name the project gave it.
+     *
+     * @return array<string, string>
+     */
     public function toolVersions(): array
     {
-        $tools = Decoded::map($this->overrides['tools'] ?? null) ?? [];
-        $versions = [];
-        foreach (array_keys($tools) as $tool) {
-            if (\is_string($tools[$tool])) {
-                $versions[$tool] = $tools[$tool];
-            }
-        }
-
-        return $versions;
+        return $this->stringMap('tools', []);
     }
 
     public function hasOverrides(): bool

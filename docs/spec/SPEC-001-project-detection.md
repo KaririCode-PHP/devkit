@@ -1,8 +1,8 @@
 # SPEC-001: Project Detection and Configuration Merging
 
-**Version:** 1.13.0
+**Version:** 1.15.0
 **Status:** Normative
-**Date:** 2025-02-28 (revised 2026-12-11)
+**Date:** 2025-02-28 (revised 2026-12-28)
 **Author:** Walmir Silva
 
 ## 1. Purpose
@@ -219,6 +219,8 @@ $config->int('phpstan_level', 9);           // 'phpstan_level' => '8' throws: Ex
 $config->stringList('source_dirs', null);   // no 'source_dirs' gives null: detect from composer.json (§4.3.4)
 $config->stringList('source_dirs', null);   // 'source_dirs' => ['src', 7] throws: Expected a list of strings, got array.
 ```
+
+`toolVersions()` reads `tools` through `stringMap()` (since 1.15.0). Up to 1.14.2 it returned the default toolchain for a `tools` that was not an array and left out an entry whose constraint was not a string, so the project ran tools it had not chosen (KaririCode Specification §31.1, E-095).
 
 `array()` checks only that the value is an array: the entries of `assurance` and `performance` are checked by the command that reads them (§4.3.14, §5.5). Up to 1.6.0, `get()` compared the type of an override with that of its default, and a `null` default skipped the check, so a `source_dirs` of another type reached the generated configurations.
 
