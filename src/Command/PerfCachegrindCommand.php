@@ -11,6 +11,7 @@ use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Exception\NoConfiguredBenchmarkException;
 use KaririCode\Devkit\Exception\ValgrindUnavailableException;
 use KaririCode\Devkit\Performance\BenchmarkPlan;
+use KaririCode\Devkit\Performance\BenchmarkPlanReader;
 use KaririCode\Devkit\Performance\InstructionBaseline;
 use KaririCode\Devkit\Performance\InstructionCounter;
 use KaririCode\Devkit\Performance\InstructionGate;
@@ -73,8 +74,8 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
 
         try {
             $context = $devkit->context();
-            $plan = BenchmarkPlan::fromArray($context->performance, $context->projectRoot, Specification::bundled()->performance);
-            $plan = null === $mode ? $plan : $plan->withModes($mode);
+            $plan = BenchmarkPlanReader::read($context->performance, $context->projectRoot, Specification::bundled()->performance);
+            $plan = null === $mode ? $plan : $plan->withModes(BenchmarkPlanReader::modes(explode(',', $mode)));
             $measured = $this->measure($devkit, $plan);
         } catch (DevkitException|InvalidArgumentException|RuntimeException $exception) {
             $this->error($exception->getMessage());

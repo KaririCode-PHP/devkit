@@ -28,12 +28,12 @@ final readonly class ChildCoverage
     ) {}
 
     /** Null when the run collects no coverage, or PCOV, which the process would need, is not loaded. */
-    public static function start(): ?self
+    public static function start(string $directory): ?self
     {
         if (! CodeCoverage::instance()->isActive() || ! \extension_loaded('pcov')) {
             return null;
         }
-        $file = tempnam(sys_get_temp_dir(), 'kcode_coverage_');
+        $file = tempnam($directory, 'kcode_coverage_');
         if (false === $file) {
             throw new RuntimeException('No file can hold the coverage of the launcher.');
         }

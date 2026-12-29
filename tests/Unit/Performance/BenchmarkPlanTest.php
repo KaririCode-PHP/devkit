@@ -13,6 +13,7 @@ use KaririCode\Devkit\Exception\InvalidBenchmarkDefinitionException;
 use KaririCode\Devkit\Exception\InvalidBenchmarkPlanException;
 use KaririCode\Devkit\Performance\Benchmark;
 use KaririCode\Devkit\Performance\BenchmarkPlan;
+use KaririCode\Devkit\Performance\BenchmarkPlanReader;
 use KaririCode\Devkit\Performance\PerformancePolicy;
 use KaririCode\Devkit\Performance\PerformanceSettings;
 use KaririCode\Devkit\Performance\RunMode;
@@ -24,6 +25,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(BenchmarkPlan::class)]
+#[CoversClass(BenchmarkPlanReader::class)]
 #[CoversClass(Benchmark::class)]
 #[CoversClass(PerformancePolicy::class)]
 #[CoversClass(PerformanceSettings::class)]
@@ -54,7 +56,7 @@ final class BenchmarkPlanTest extends TestCase
     #[Test]
     public function whatAComponentLeavesOutComesFromTheSpecification(): void
     {
-        $plan = BenchmarkPlan::fromArray(['benchmarks' => [
+        $plan = BenchmarkPlanReader::read(['benchmarks' => [
             'work' => ['script' => 'bench/work.php'],
             'other' => ['script' => 'bench/work.php', 'arguments' => ['x'], 'warmup' => 3, 'reference' => 'work'],
         ]], $this->root, $this->standard());
@@ -72,7 +74,7 @@ final class BenchmarkPlanTest extends TestCase
     #[Test]
     public function theBundledSpecificationMeasuresWithOpcacheAndJitWithinOnePercent(): void
     {
-        $plan = BenchmarkPlan::fromArray(['benchmarks' => ['work' => ['script' => 'bench/work.php']]], $this->root, Specification::bundled()->performance);
+        $plan = BenchmarkPlanReader::read(['benchmarks' => ['work' => ['script' => 'bench/work.php']]], $this->root, Specification::bundled()->performance);
 
         $this->assertSame([RunMode::Opcache, RunMode::Jit], $plan->modes);
         $this->assertSame(0.01, $plan->tolerance);
@@ -82,27 +84,43 @@ final class BenchmarkPlanTest extends TestCase
     #[Test]
     public function readsTheModesToleranceAndBaseline(): void
     {
-        $plan = BenchmarkPlan::fromArray(['modes' => ['plain', 'jit', 'plain'], 'tolerance' => 0.3, 'instruction_baseline' => 'perf/instructions.json'], $this->root, $this->standard());
+        $plan = BenchmarkPlanReader::read(['modes' => ['plain', 'jit', 'plain'], 'tolerance' => 0.3, 'instruction_baseline' => 'perf/instructions.json'], $this->root, $this->standard());
 
         $this->assertSame([], $plan->benchmarks);
         $this->assertSame([RunMode::Plain, RunMode::Jit], $plan->modes);
         $this->assertSame(0.3, $plan->tolerance);
         $this->assertSame('perf/instructions.json', $plan->baseline);
-        $this->assertSame([RunMode::Jit], $plan->withModes('jit')->modes);
+        $this->assertSame([RunMode::Jit], $plan->withModes([RunMode::Jit])->modes);
+    }
+
+    #[Test]
+    public function modeSelectionIsImmutableAndDeduplicated(): void
+    {
+        $plan = BenchmarkPlanReader::read(['modes' => ['plain', 'jit']], $this->root, $this->standard());
+        $selected = $plan->withModes([RunMode::Jit, RunMode::Jit]);
+        $this->assertSame([RunMode::Jit], $selected->modes);
+        $this->assertSame([RunMode::Plain, RunMode::Jit], $plan->modes);
+    }
+
+    #[Test]
+    public function anEmptyTypedSelectionIsRefused(): void
+    {
+        $this->expectExceptionMessage('expected a non-empty list');
+        BenchmarkPlanReader::read([], $this->root, $this->standard())->withModes([]);
     }
 
     #[Test]
     public function aModeOutsideThePlanIsRefused(): void
     {
         $this->expectExceptionMessage('--mode: jit is not one of performance.modes.');
-        BenchmarkPlan::fromArray([], $this->root, $this->standard())->withModes('plain,jit');
+        BenchmarkPlanReader::read([], $this->root, $this->standard())->withModes([RunMode::Plain, RunMode::Jit]);
     }
 
     #[Test]
     public function aToleranceAboveTheCeilingOfTheSpecificationIsRefused(): void
     {
         $this->expectExceptionMessage('performance.tolerance: expected a fraction above 0 and at most 0.3.');
-        BenchmarkPlan::fromArray(['tolerance' => 0.31], $this->root, $this->standard());
+        BenchmarkPlanReader::read(['tolerance' => 0.31], $this->root, $this->standard());
     }
 
     #[Test]
@@ -111,7 +129,7 @@ final class BenchmarkPlanTest extends TestCase
         $name = "invalid\nname";
 
         try {
-            BenchmarkPlan::fromArray(settings: ['benchmarks' => [$name => []]], root: $this->root, standard: $this->standard());
+            BenchmarkPlanReader::read(settings: ['benchmarks' => [$name => []]], root: $this->root, standard: $this->standard());
             $this->fail('The malformed benchmark was admitted.');
         } catch (InvalidBenchmarkPlanException $exception) {
             $this->assertInstanceOf(Configuration::class, $exception);
@@ -129,7 +147,7 @@ final class BenchmarkPlanTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage($message);
-        BenchmarkPlan::fromArray($settings, $this->root, $this->standard());
+        BenchmarkPlanReader::read($settings, $this->root, $this->standard());
     }
 
     /** @return iterable<string, array{array<string, mixed>, string}> */

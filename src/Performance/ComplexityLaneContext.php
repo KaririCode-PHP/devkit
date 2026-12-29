@@ -14,7 +14,7 @@ final class ComplexityLaneContext
     public static function document(ProjectContext $context): string
     {
         try {
-            $plan = BenchmarkPlan::fromArray($context->performance, $context->projectRoot, Specification::bundled()->performance);
+            $plan = BenchmarkPlanReader::read($context->performance, $context->projectRoot, Specification::bundled()->performance);
             $lanes = [];
             foreach ($plan->benchmarks as $benchmark) {
                 foreach ($plan->modes as $mode) {
