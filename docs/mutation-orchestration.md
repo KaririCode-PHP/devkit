@@ -74,7 +74,7 @@ The measured runtime profile is a scheduling input for the next plan, not proof 
 
 Since Devkit 1.3.1, the adapter accepts the unknown initial count of a streamed generation. Infection 0.35.10 uses `IterableCounter::UNKNOWN_COUNT = 0` when a generator is not buffered before execution. This initial event does not assert that zero mutants exist. Accept only an integer zero sentinel or an exact positive final count. Final generation, evaluation and completion identities and all detailed report counters must still reconcile; missing records are never accepted. A real traced smoke test is required before consumers enable the diagnostic.
 
-## Native DevKit coverage reuse (unreleased, diagnostic)
+## Native DevKit coverage reuse (since 1.16.0, diagnostic)
 
 The native DevKit profile preserves its original source population, mutators, timeout,
 uncovered outcomes and strict timeout scoring. It accepts the native JSON and text

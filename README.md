@@ -163,8 +163,8 @@ Download the release PHAR and its checksum, and install the PHAR only when the
 checksum matches (Linux and WSL2):
 
 ```bash
-curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.15.0/kcode.phar
-curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.15.0/kcode.phar.sha256
+curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.16.0/kcode.phar
+curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.16.0/kcode.phar.sha256
 sha256sum -c kcode.phar.sha256 && sudo install -m 0755 kcode.phar /usr/local/bin/kcode
 kcode --version
 ```
@@ -172,7 +172,7 @@ kcode --version
 Or install it with Composer, and add Composer's global bin directory to `PATH`:
 
 ```bash
-composer global require kariricode/devkit:1.15.0
+composer global require kariricode/devkit:1.16.0
 ```
 
 [Releases](docs/RELEASES.md) describes the verification in detail and how to
@@ -304,7 +304,7 @@ return [
   precedence over the generated one, for a project with its own rules, analyser
   extensions or test bootstrap.
 - `tools` adds a package to the toolchain or changes the constraint of one. Invalid entries identify their
-  key in the diagnostic (unreleased).
+  key in the diagnostic (since 1.16.0).
 - `docker` describes the container: the PHP version, extensions, settings and
   services.
 - `auto_provision`, absent here, says explicitly whether a command may install
@@ -423,10 +423,10 @@ php build/kcode.phar --no-docker evidence self-test
 The Composer scripts and the `Makefile` wrap the same steps:
 `composer kcode:quality`, `composer build` and `make help` are examples.
 The DevKit also provides its [full mutation campaign](docs/MUTATION.md#devkit-self-testing).
-The Specification §29.1 aliases (unreleased) are `composer phpstan`, `composer cs-check`,
+The Specification §29.1 aliases (since 1.16.0) are `composer phpstan`, `composer cs-check`,
 `composer complexity`, `composer perf-audit`, `composer test` and `composer psalm`.
 They delegate to the DevKit commands using the committed configuration.
-`composer test-conformance` (unreleased) runs the initial source and test naming
+`composer test-conformance` (since 1.16.0) runs the initial source and test naming
 checks from §29.2; this is partial coverage of the conformance rules.
 [Building](docs/BUILDING.md) describes the PHAR build, and [CI](docs/CI.md)
 the gates a pull request passes.

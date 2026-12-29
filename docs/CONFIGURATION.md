@@ -63,7 +63,7 @@ Composer name and changes a default by its short name (`phpunit`, `phpstan`,
 `php-cs-fixer`, `rector`, `psalm`) or package name. Each constraint is a
 string; a `tools` of any other shape is refused (since 1.15.0; earlier releases
 left the wrong entries out in silence). Invalid entries identify their exact
-`tools` key without echoing the constraint value (unreleased).
+`tools` key without echoing the constraint value (since 1.16.0).
 
 ## Settings
 
