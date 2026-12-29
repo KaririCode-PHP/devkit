@@ -2,12 +2,12 @@
   "schema_version": "1.0",
   "include": [
     {
-      "repository": "KaririCode-PHP/queue",
-      "slug": "queue",
-      "pr": 28,
-      "revision": "27f72136bfffcc2e6b60a3049913c323ce5bfec2",
-      "tree": "4ac2970c3e4145a884dd6dc3da6edf0fbb6b99ca",
-      "source_sha256": "0d34a12e6c76c6d64dbe361ef8b3bf0ac3a448223345042a631fa0a8b1bec346",
+      "repository": "KaririCode-PHP/authenticator",
+      "slug": "authenticator",
+      "pr": 20,
+      "revision": "006fa06ba1c7a9b3a6c2ca220887736b77dc8fcd",
+      "tree": "8b38241de29a74e07c464ec33eebcc0a19ab9416",
+      "source_sha256": "92f4f96cd82957e8e6feca54f31f637aadb2d97793d9178b22f9adf3daba9ee3",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     }
   ]
