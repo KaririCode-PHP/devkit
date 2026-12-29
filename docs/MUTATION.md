@@ -32,7 +32,7 @@ flowchart TD
     D --> H
 ```
 
-The experimental adapter targets Infection 0.35.10. Use clean checkouts, matching locks, the same revision and run identity, and a fresh `build/infection` directory for each run. The protocol uses two workers per shard and a diagnostic threshold of 90% for both the MSI and the covered MSI; the project keeps its own policy. The adapter does not skip the initial test run.
+The experimental adapter targets Infection 0.35.10. Use clean checkouts, matching locks, the same revision and run identity, and a fresh `build/infection` directory for each run. The protocol uses two workers per shard and a diagnostic threshold of 90% for both the MSI and the covered MSI; the project keeps its own policy. The standard profile does not skip the initial test run. The native DevKit diagnostic can reuse a fresh full-suite coverage receipt within the same exact plan (unreleased); see the [protocol](mutation-orchestration.md#native-devkit-coverage-reuse-unreleased-diagnostic).
 
 ```bash
 kcode --no-docker evidence mutation-orchestrator plan plan.json --shards 4

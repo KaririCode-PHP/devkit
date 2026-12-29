@@ -13,7 +13,7 @@ The host-only `kcode evidence mutation-orchestrator` command reads the detailed 
 - `aggregate plan.json results comparison.json` checks provenance, detailed report counts, normalized mutation fingerprints and global weighted scores. It reports strict-timeout metrics separately. Skipped mutants lack detailed JSON identities, so any skipped outcome prevents a claim of full identity parity. A matching fingerprint multiset is evidence, not proof of unique Infection IDs.
 - `changed --base origin/main` provides a diagnostic changed-file run after the base is fetched.
 
-All experiments preserve the project's original mutators, timeouts, test selection and configured thresholds. Shard-local exit codes are recorded, not interpreted as global acceptance. The aggregate reports whether both the MSI and the covered MSI reach 90%, the threshold of the first experiment, on KaririCode Parser; a project keeps its own mandatory gate. A failed baseline, missing report, mismatched population, or changed execution outcomes must be investigated before replacing any gate. No dry-run, skipped initial tests or cross-run coverage reuse is used. File size is only a proxy; compare observed shard runtimes before tuning weights. Timing excludes runner queue/provisioning and aggregate overhead. The full CI gate remains mandatory.
+All experiments preserve the project's original mutators, timeouts, test selection and configured thresholds. Shard-local exit codes are recorded, not interpreted as global acceptance. The aggregate reports whether both the MSI and the covered MSI reach 90%, the threshold of the first experiment, on KaririCode Parser; a project keeps its own mandatory gate. A failed baseline, missing report, mismatched population, or changed execution outcomes must be investigated before replacing any gate. The standard profile does not use a dry run, skip initial tests or reuse coverage across runs. The native DevKit diagnostic below can share a fresh passing coverage run within one exact plan. File size is only a proxy; compare observed shard runtimes before tuning weights. Timing excludes runner queue/provisioning and aggregate overhead. The full CI gate remains mandatory.
 
 ## Nonblocking aggregation
 
@@ -73,3 +73,38 @@ The measured runtime profile is a scheduling input for the next plan, not proof 
 ## Streaming population counts
 
 Since Devkit 1.3.1, the adapter accepts the unknown initial count of a streamed generation. Infection 0.35.10 uses `IterableCounter::UNKNOWN_COUNT = 0` when a generator is not buffered before execution. This initial event does not assert that zero mutants exist. Accept only an integer zero sentinel or an exact positive final count. Final generation, evaluation and completion identities and all detailed report counters must still reconcile; missing records are never accepted. A real traced smoke test is required before consumers enable the diagnostic.
+
+## Native DevKit coverage reuse (unreleased, diagnostic)
+
+The native DevKit profile preserves its original source population, mutators, timeout,
+uncovered outcomes and strict timeout scoring. It accepts the native JSON and text
+summary only when every count reconciles. The existing aggregate diagnostic threshold
+of 90% does not replace the DevKit's configured gate.
+
+A successful full PHPUnit run can produce the XML and JUnit reports once for all
+shards. The receipt binds the reports to the exact clean checkout, plan, run, locks,
+installed package manifests, PHP runtime and absolute checkout path. Shards must
+verify the same receipt before reusing it. A failing, missing, changed or mismatched
+report is rejected, as are mixed receipts. This does not reuse mutant outcomes from
+another revision and does not change the mandatory full CI campaign.
+
+Use separate isolated workers with the same absolute checkout path and toolchain.
+Store the coverage and result directories outside the checkout or in an ignored
+build directory. Capture the full test exit and the raw reports; do not supply a
+filtered or external coverage report.
+
+```bash
+php bin/kcode --no-docker evidence mutation-orchestrator plan build/plan.json --native-devkit --shards 4
+php bin/kcode --no-docker evidence mutation-orchestrator prepare-coverage build/plan.json build/shared-coverage
+php bin/kcode --no-docker evidence mutation-orchestrator run build/plan.json build/results/shard-0 --mode shard --index 0 --threads 2 --coverage build/shared-coverage
+```
+
+Collect all shard results before aggregating. Measure preparation, transfer and
+worker duration separately. On DevKit revision `4a616d2`, PHP 8.4.29, PHPUnit
+12.5.52 and the same Infection 0.35.10 toolchain lock as the hosted campaign,
+a scoped diagnostic of `AgentSkillCommand` and `Decoded` produced identical
+59 mutant identities and outcomes (57 killed, two escaped) with and without the
+fresh coverage. Mutation invocation time was 5.322 s versus 3.025 s; standalone
+coverage preparation took 3.655 s. This is not a full-population performance
+or admission result. Full-population parity, exact candidate admission and
+independent review are still required before enabling the diagnostic in CI.
