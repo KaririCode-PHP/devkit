@@ -303,7 +303,8 @@ return [
 - `root_configs` gives a tool configuration committed at the project root
   precedence over the generated one, for a project with its own rules, analyser
   extensions or test bootstrap.
-- `tools` adds a package to the toolchain or changes the constraint of one.
+- `tools` adds a package to the toolchain or changes the constraint of one. Invalid entries identify their
+  key in the diagnostic (unreleased).
 - `docker` describes the container: the PHP version, extensions, settings and
   services.
 - `auto_provision`, absent here, says explicitly whether a command may install

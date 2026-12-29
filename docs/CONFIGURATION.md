@@ -62,7 +62,8 @@ The toolchain defaults to PHPUnit `^12.5`, PHPStan `^2.0`, PHP-CS-Fixer
 Composer name and changes a default by its short name (`phpunit`, `phpstan`,
 `php-cs-fixer`, `rector`, `psalm`) or package name. Each constraint is a
 string; a `tools` of any other shape is refused (since 1.15.0; earlier releases
-left the wrong entries out in silence).
+left the wrong entries out in silence). Invalid entries identify their exact
+`tools` key without echoing the constraint value (unreleased).
 
 ## Settings
 
