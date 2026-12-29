@@ -8,10 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+
 ### Added
 
 - Add an initial dedicated §29.2 conformance test suite covering inline type overrides and forbidden naming conventions (issue #123).
 - Provide the Specification §29.1 Composer aliases for static analysis, style, complexity, algorithmic cost, unit tests and Psalm (issue #123).
+
+### Changed
+
+- Performance reports project JSON and SARIF in a dedicated output boundary without changing either schema or evidence digest (issue #123).
 
 ### Fixed
 

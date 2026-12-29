@@ -20,6 +20,7 @@ use KaririCode\Devkit\Performance\AuditScope;
 use KaririCode\Devkit\Performance\PerformanceEvidence;
 use KaririCode\Devkit\Performance\PerformanceFinding;
 use KaririCode\Devkit\Performance\PerformancePolicyEngine;
+use KaririCode\Devkit\Performance\PerformanceReport;
 use KaririCode\Devkit\Performance\PerformanceSettings;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\Workspace;
@@ -106,7 +107,7 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
             ],
         );
 
-        if (null !== $options['sarif'] && ! DocumentFile::write($options['sarif'], json_encode($evidence->toSarif(Devkit::version()), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n")) {
+        if (null !== $options['sarif'] && ! DocumentFile::write($options['sarif'], json_encode(PerformanceReport::sarifDocument($evidence, Devkit::version()), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n")) {
             $this->error('Cannot write the SARIF report ' . $options['sarif'] . '.');
 
             return 2;

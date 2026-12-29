@@ -41,21 +41,6 @@ final readonly class PerformanceFinding
         );
     }
 
-    /** @return array{schema_version: string, provider: string, provider_version: string, provider_sha256: string, rule: string, subject: string, line: int, occurrence: int} */
-    public function toArray(): array
-    {
-        return [
-            'schema_version' => '1.0',
-            'provider' => 'devkit-perf-audit',
-            'provider_version' => $this->providerVersion,
-            'provider_sha256' => $this->providerSha256,
-            'rule' => $this->rule->value,
-            'subject' => $this->subject,
-            'line' => $this->line,
-            'occurrence' => $this->occurrence,
-        ];
-    }
-
     /** The key of the finding in a baseline: rule, file, line and occurrence. */
     public function baselineKey(): string
     {

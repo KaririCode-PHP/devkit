@@ -11,6 +11,7 @@ use KaririCode\Devkit\Performance\PerformanceFinding;
 use KaririCode\Devkit\Performance\PerformanceFindingSet;
 use KaririCode\Devkit\Performance\PerformancePolicy;
 use KaririCode\Devkit\Performance\PerformancePolicyEngine;
+use KaririCode\Devkit\Performance\PerformanceReport;
 use KaririCode\Devkit\Performance\PerformanceRule;
 use KaririCode\Devkit\Performance\PerformanceSettings;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -24,6 +25,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(PerformanceSettings::class)]
 #[CoversClass(PerformancePolicyEngine::class)]
 #[CoversClass(PerformanceEvidence::class)]
+#[CoversClass(PerformanceReport::class)]
 #[CoversClass(PerformanceRule::class)]
 #[CoversClass(AuditScope::class)]
 final class PerformanceAuditTest extends TestCase
@@ -33,7 +35,7 @@ final class PerformanceAuditTest extends TestCase
     {
         $finding = PerformanceFinding::fromArray($this->record());
 
-        $this->assertSame($this->record(), $finding->toArray());
+        $this->assertSame($this->record(), PerformanceReport::findingRecord($finding));
         $this->assertSame(PerformanceRule::ShiftDrainedQueue, $finding->rule);
         $this->assertSame('KC-PERF-003:src/Queue.php:9:1', $finding->baselineKey());
         $this->assertSame(hash('sha256', 'KC-PERF-003:src/Queue.php:9:1'), $finding->fingerprint());
@@ -216,7 +218,7 @@ final class PerformanceAuditTest extends TestCase
         $finding = PerformanceFinding::fromArray($this->record());
         $evidence = new PerformanceEvidence('perf:audit', str_repeat('a', 40), 'failed', [$finding, $finding], ['files_scanned' => 1]);
 
-        $document = $evidence->toArray();
+        $document = PerformanceReport::jsonDocument($evidence);
         $sealed = $document;
         unset($sealed['evidence_sha256']);
 
@@ -224,7 +226,7 @@ final class PerformanceAuditTest extends TestCase
         $this->assertSame(1, $document['findings_count']);
         $this->assertSame(hash('sha256', json_encode($sealed, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)), $document['evidence_sha256']);
 
-        $sarif = $evidence->toSarif('1.7.0');
+        $sarif = PerformanceReport::sarifDocument($evidence, '1.7.0');
         $this->assertIsArray($sarif['runs']);
         $this->assertSame('KC-PERF-003', $sarif['runs'][0]['results'][0]['ruleId']);
         $this->assertSame($finding->fingerprint(), $sarif['runs'][0]['results'][0]['partialFingerprints']['kcodePerformanceFinding/v1']);
