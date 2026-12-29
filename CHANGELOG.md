@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+---
+
+## [1.16.0] — 2026-12-29
 
 ### Added
 
@@ -626,7 +629,8 @@ First tagged release of the CLI toolchain. It combines the initial feature set (
 
 ---
 
-[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.15.0...HEAD
+[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.16.0...HEAD
+[1.16.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.14.2...v1.15.0
 [1.14.2]: https://github.com/KaririCode-PHP/devkit/compare/v1.14.1...v1.14.2
 [1.14.1]: https://github.com/KaririCode-PHP/devkit/compare/v1.14.0...v1.14.1

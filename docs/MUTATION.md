@@ -32,7 +32,7 @@ flowchart TD
     D --> H
 ```
 
-The experimental adapter targets Infection 0.35.10. Use clean checkouts, matching locks, the same revision and run identity, and a fresh `build/infection` directory for each run. The protocol uses two workers per shard and a diagnostic threshold of 90% for both the MSI and the covered MSI; the project keeps its own policy. The standard profile does not skip the initial test run. The native DevKit diagnostic can reuse a fresh full-suite coverage receipt within the same exact plan (unreleased); see the [protocol](mutation-orchestration.md#native-devkit-coverage-reuse-unreleased-diagnostic).
+The experimental adapter targets Infection 0.35.10. Use clean checkouts, matching locks, the same revision and run identity, and a fresh `build/infection` directory for each run. The protocol uses two workers per shard and a diagnostic threshold of 90% for both the MSI and the covered MSI; the project keeps its own policy. The standard profile does not skip the initial test run. The native DevKit diagnostic can reuse a fresh full-suite coverage receipt within the same exact plan (since 1.16.0); see the [protocol](mutation-orchestration.md#native-devkit-coverage-reuse-since-1160-diagnostic).
 
 ```bash
 kcode --no-docker evidence mutation-orchestrator plan plan.json --shards 4
@@ -71,7 +71,7 @@ source. Launcher tests participate through the test-only bootstrap described in
 composer mutation
 ```
 
-The Composer alias (unreleased) runs the same full campaign as CI:
+The Composer alias (since 1.16.0) runs the same full campaign as CI:
 `php bin/kcode run infection --threads=4 --with-uncovered --with-timeouts --only-covering-test-cases --no-progress --show-mutations=0`.
 Composer disables its own process timeout for this command; Infection's per-mutant timeout,
 both quality thresholds and the population of source files are unchanged.
