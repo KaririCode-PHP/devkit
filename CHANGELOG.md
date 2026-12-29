@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- Project dependency review and release admission JSON at a dedicated output boundary, preserving the existing document fields and verdicts (issue #123).
 - Decode benchmark plans and command mode lists at the input boundary, preserving the typed plan and existing CLI contract (issue #123).
 - Decode performance finding records at the interchange boundary while retaining typed, validated evidence and the existing report schema (issue #123).
 - Give each integration test a private temporary directory so failure-path coverage is independent of the checkout location (issue #123).

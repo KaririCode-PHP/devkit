@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 use KaririCode\Devkit\Security\EvidenceContext;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\ReleaseAdmission;
+use KaririCode\Devkit\Security\ReleaseAdmissionReport;
 use KaririCode\Devkit\Security\ReleaseRecords;
 use KaririCode\Devkit\Security\ReportOrigin;
 use KaririCode\Devkit\Security\ScannedSource;
@@ -22,6 +23,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(ReleaseAdmission::class)]
+#[CoversClass(ReleaseAdmissionReport::class)]
 #[CoversClass(ReleaseRecords::class)]
 final class ReleaseAdmissionTest extends TestCase
 {
@@ -78,7 +80,7 @@ final class ReleaseAdmissionTest extends TestCase
                     'unmatched_findings' => 0,
                 ],
             ],
-            $admission->toArray(),
+            ReleaseAdmissionReport::record($admission),
         );
     }
 
@@ -281,7 +283,7 @@ final class ReleaseAdmissionTest extends TestCase
 
         $this->assertSame('incomplete', $admission->result);
         $this->assertSame(array_replace(self::PASSED, ['provenance' => 'incomplete bundle-missing']), $this->controls($admission));
-        $this->assertSame(['tool_sha256' => self::TOOL, 'bundle_sha256' => null, 'attested' => null], $admission->toArray()['provenance']);
+        $this->assertSame(['tool_sha256' => self::TOOL, 'bundle_sha256' => null, 'attested' => null], ReleaseAdmissionReport::record($admission)['provenance']);
         $this->assertStringContainsString('  provenance: No attestation was read. Pass the Sigstore bundle the build workflow wrote for this artifact', $admission->summary());
     }
 
@@ -453,7 +455,7 @@ final class ReleaseAdmissionTest extends TestCase
         $this->assertSame('incomplete', $admission->result);
         $this->assertSame(array_replace(self::PASSED, ['dependency-inventory' => $inventory, 'license-review' => $licenses]), $this->controls($admission));
         $this->assertSame(1, substr_count($admission->summary(), $advice));
-        $this->assertSame('incomplete sbom-not-admitted' === $inventory, null === $admission->toArray()['inventory']);
+        $this->assertSame('incomplete sbom-not-admitted' === $inventory, null === ReleaseAdmissionReport::record($admission)['inventory']);
         $this->assertSame('incomplete sbom-not-admitted' === $inventory, str_contains($admission->summary(), "\nInventory: not admitted.\n"));
     }
 

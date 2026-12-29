@@ -10,6 +10,7 @@ use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
 use KaririCode\Devkit\Security\ArtifactAttestation;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\ReleaseAdmission;
+use KaririCode\Devkit\Security\ReleaseAdmissionReport;
 use KaririCode\Devkit\Security\ReleaseProvenance;
 use KaririCode\Devkit\Security\ReleaseRecords;
 use KaririCode\Devkit\Security\SecurityConfiguration;
@@ -88,7 +89,7 @@ final class SecurityReleaseCommand extends AbstractCommand
             return 2;
         }
         $this->line(rtrim($admission->summary()));
-        if (isset($options['json']) && ! DocumentFile::write($options['json'], json_encode($admission->toArray(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n")) {
+        if (isset($options['json']) && ! DocumentFile::write($options['json'], json_encode(ReleaseAdmissionReport::record($admission), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n")) {
             $this->error('The report file could not be written; the result above is not recorded.');
 
             return 2;

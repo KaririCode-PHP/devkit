@@ -123,28 +123,6 @@ final readonly class ReleaseAdmission
         };
     }
 
-    /** @return array<string, mixed> */
-    public function toArray(): array
-    {
-        return [
-            'schema_version' => '1.0',
-            'result' => $this->result,
-            'artifact' => $this->artifact,
-            'expected' => $this->expected,
-            'controls' => $this->controls,
-            'provenance' => $this->provenance,
-            'evidence' => $this->evidence,
-            'inventory' => $this->review instanceof DependencyReview ? [
-                'sbom_sha256' => $this->review->sbomDigest,
-                'subject' => $this->review->subject,
-                'toolchain' => $this->review->toolchain,
-                'scopes' => $this->review->scopes,
-                'unresolved_requirements' => \count($this->review->unresolved),
-                'unmatched_findings' => $this->review->unmatched,
-            ] : null,
-        ];
-    }
-
     public function summary(): string
     {
         $lines = [...$this->header(), '', ...$this->table()];
