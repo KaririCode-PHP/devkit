@@ -9,6 +9,7 @@ use KaririCode\Devkit\Configuration\DockerfileGenerator;
 use KaririCode\Devkit\Configuration\PhpIniGenerator;
 use KaririCode\Devkit\Configuration\YamlWriter;
 use KaririCode\Devkit\Core\ContainerRuntime;
+use KaririCode\Devkit\Core\DockerConfiguration;
 use KaririCode\Devkit\Core\ProjectContext;
 use KaririCode\Devkit\ValueObject\DockerSettings;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -23,6 +24,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(ContainerRuntime::class)]
 #[UsesClass(ProjectContext::class)]
 #[UsesClass(DockerSettings::class)]
+#[UsesClass(DockerConfiguration::class)]
 final class DockerGeneratorsTest extends TestCase
 {
     /** @param array<string, mixed> $docker */
@@ -44,7 +46,7 @@ final class DockerGeneratorsTest extends TestCase
             rectorSets: [],
             toolVersions: [],
             kaririCodeComponent: true,
-            docker: DockerSettings::fromArray($docker, '8.4'),
+            docker: DockerConfiguration::settings($docker, '8.4'),
         );
     }
 

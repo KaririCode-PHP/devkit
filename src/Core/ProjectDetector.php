@@ -11,7 +11,6 @@ use JsonException;
 use KaririCode\Devkit\Exception\InvalidDevkitConfigurationException;
 use KaririCode\Devkit\Exception\InvalidProjectManifestException;
 use KaririCode\Devkit\Exception\ProjectManifestNotFoundException;
-use KaririCode\Devkit\ValueObject\DockerSettings;
 
 /**
  * Builds a ProjectContext by scanning filesystem and merging overrides.
@@ -64,7 +63,7 @@ final class ProjectDetector
             rectorSets: $config->stringList('rector_sets', $legacyProfile ? self::DEFAULT_RECTOR_SETS : ['SetList::CODE_QUALITY']) ?? [],
             toolVersions: $config->toolVersions(),
             kaririCodeComponent: $config->exists || $legacyComponent,
-            docker: DockerSettings::fromArray($config->array('docker', []), $phpVersion),
+            docker: DockerConfiguration::settings($config->array('docker', []), $phpVersion),
             rootConfigs: $config->bool('root_configs', false),
             autoProvision: $autoProvision,
             qualityProfile: $profile,
