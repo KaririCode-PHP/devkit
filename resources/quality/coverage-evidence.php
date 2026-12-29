@@ -36,6 +36,12 @@ function testsPerLine(CodeCoverage $coverage): array
     return $coverage->getData()->lineCoverage();
 }
 
+// Report failures independently of the host PHP display_errors and log_errors settings.
+set_exception_handler(static function (Throwable $failure): never {
+    fwrite(STDERR, $failure->getMessage() . PHP_EOL);
+    exit(2);
+});
+
 $arguments = array_slice($argv, 1);
 if (count($arguments) !== 5) {
     fwrite(STDERR, "Usage: kcode coverage:evidence <coverage.php> <repository> <revision> <run_id> <output.json>\n");
