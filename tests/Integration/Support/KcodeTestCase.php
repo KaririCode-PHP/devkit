@@ -13,6 +13,7 @@ use const JSON_UNESCAPED_SLASHES;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use RuntimeException;
 use SplFileInfo;
 
 /**
@@ -84,8 +85,12 @@ abstract class KcodeTestCase extends TestCase
         ], $environment);
 
         $coverage = ChildCoverage::start($this->temporaryDirectory());
+        $mutation = MutationChild::current();
+        if ($coverage instanceof ChildCoverage && $mutation instanceof MutationChild) {
+            throw new RuntimeException('The test cannot prepend both coverage and mutation bootstraps.');
+        }
         $process = proc_open(
-            ['php', ...$coverage?->options() ?? [], $binary, ...$arguments],
+            ['php', ...($mutation?->options() ?? $coverage?->options() ?? []), $binary, ...$arguments],
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
             $workingDirectory ?? $this->projectRoot,
@@ -130,6 +135,17 @@ abstract class KcodeTestCase extends TestCase
                 }
             }
         }
+        // The mutation worker can read only its own instrumentation in addition
+        // to the existing test paths. No path requested as unreadable is admitted.
+        $instrumentation = MutationChild::current()?->readablePaths() ?? [];
+        foreach ($paths as $path) {
+            foreach ($instrumentation as $directory) {
+                if (str_starts_with($path . '/', $directory . '/')) {
+                    throw new RuntimeException('The denied test path overlaps mutation instrumentation.');
+                }
+            }
+        }
+        $readable = [...$readable, ...$instrumentation];
         if (! is_dir($this->sandbox . '/ini')) {
             mkdir($this->sandbox . '/ini', 0o700);
         }

@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Add full-source mutation configuration for the DevKit, including launcher integration tests, with raw outcome evidence (issue #123).
 - Extend the dedicated conformance suite with checks for magic methods, static storage and global bindings, and readonly property hooks (issue #123).
 - Provide a machine-readable console report for assurance planning, execution and verification without changing assurance evidence or decision semantics (issue #123).
 - Provide a machine-readable quality-tool report for `complexity --json` with the normative check exit status (issue #123).
@@ -20,6 +21,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- Retain the legacy internal exception catch families as abstract types; remove arbitrary constructors and obsolete factories in favor of coded named constructors. The CLI contract is unchanged (ADR-042, issue #123).
+- Project dependency review and release admission JSON at a dedicated output boundary, preserving the existing document fields and verdicts (issue #123).
 - Decode benchmark plans and command mode lists at the input boundary, preserving the typed plan and existing CLI contract (issue #123).
 - Decode performance finding records at the interchange boundary while retaining typed, validated evidence and the existing report schema (issue #123).
 - Give each integration test a private temporary directory so failure-path coverage is independent of the checkout location (issue #123).

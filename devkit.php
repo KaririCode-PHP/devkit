@@ -7,4 +7,5 @@ declare(strict_types=1);
 // fails on any risky test, warning, notice or deprecation (ADR-026).
 return [
     'root_configs' => true,
+    'tools' => ['infection/infection' => '0.35.10'],
 ];

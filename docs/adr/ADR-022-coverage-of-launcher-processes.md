@@ -58,6 +58,22 @@ counts that of the processes it isolates a test in.
   gates, no longer hold. Mutation testing would still not reach the commands: a mutant is loaded only in
   the process of PHPUnit.
 
+## Follow-up: mutation of launcher processes
+
+The earlier mutation limitation is addressed in test support by forwarding the
+generated Infection bootstrap already loaded by the test worker to the launcher
+process it starts. An ordinary coverage run continues to use the PCOV prepend
+instead. The production launcher and its configuration are unchanged.
+
+The initial diagnostic campaign on `AgentSkillCommand` generated 13 mutants:
+12 killed, one escaped, no errors or timeouts (92.31% MSI). A no-op campaign
+against the same diagnostic scope left all 13 alive and correctly failed its
+threshold. These observations do not certify the full-source campaign.
+
+The full campaign is configured across `src/` with no source filter,
+including uncovered outcomes and timeouts. CI integration remains pending. See [Mutation](../MUTATION.md)
+for the command and evidence.
+
 ## References
 
 - [ADR-021](ADR-021-devkit-gates-itself.md): the gates the devkit runs on itself.

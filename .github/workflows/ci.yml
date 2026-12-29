@@ -105,6 +105,48 @@ jobs:
       - name: Coverage floor
         run: php tests/coverage-floor.php .kcode/build/clover.xml 95
 
+  mutation:
+    name: Full Mutation Campaign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          extensions: excimer-1.2.3
+          coverage: pcov
+        env:
+          fail-fast: 'true'
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins
+
+      - name: Initialize devkit
+        run: php bin/kcode init
+
+      - name: Audit resolved toolchain dependencies
+        run: composer audit --locked --working-dir=.kcode --no-plugins --no-scripts --format=plain
+
+      - name: Mutate all production source
+        run: php bin/kcode run infection --threads=4 --with-uncovered --with-timeouts --only-covering-test-cases --no-progress --show-mutations=0
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: mutation-evidence
+          path: |
+            build/infection/summary.log
+            build/infection/infection.log
+            build/infection/infection.json
+            .kcode/composer.lock
+          if-no-files-found: warn
+          retention-days: 7
+
   composer-transport-proof:
     name: Composer Owner Transport Proof
     runs-on: ubuntu-24.04
@@ -202,7 +244,7 @@ jobs:
     name: PHAR Build Smoke Test
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    needs: [quality, composer-transport-proof]
+    needs: [quality, mutation, composer-transport-proof]
     outputs:
       phar_sha256: ${{ steps.candidate.outputs.phar_sha256 }}
       evidence_sha256: ${{ steps.candidate.outputs.evidence_sha256 }}

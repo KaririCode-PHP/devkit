@@ -59,3 +59,18 @@ To reuse an existing full run, record it as the reference in its original checko
 Compare one axis at a time, on the same revision and toolchain and on comparable runners. Keep every outcome, and never reduce the scope or change a threshold only to raise the MSI. The `changed` operation, run against a fetched comparison base, gives fast local feedback only. Keep the full gate until an independent review establishes parity and the performance is repeatable.
 
 For streamed generation, use Devkit 1.3.1 or later: Infection may declare an unknown initial count, reported as zero. The final population and outcome checks still apply when the initial count is unknown.
+
+
+## DevKit self-testing
+
+The DevKit's own mutation configuration runs the pinned Infection tool across the full production
+source. Launcher tests participate through the test-only bootstrap described in
+[ADR-022](adr/ADR-022-coverage-of-launcher-processes.md).
+
+```bash
+php bin/kcode run infection --threads=4 --with-uncovered --with-timeouts --only-covering-test-cases --no-progress --show-mutations=0
+```
+
+The configuration uses an 80% minimum for both MSI and covered MSI. The configuration retains the raw text, summary and JSON outcomes. The
+proposed CI integration must retain those reports with the resolved toolchain
+lock. A filtered diagnostic is not a substitute for this campaign.

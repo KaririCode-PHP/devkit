@@ -66,22 +66,6 @@ final readonly class DependencyReview
         );
     }
 
-    /** @return array<string, mixed> */
-    public function toArray(): array
-    {
-        return [
-            'schema_version' => '1.0',
-            'subject' => $this->subject,
-            'sbom_sha256' => $this->sbomDigest,
-            'toolchain' => $this->toolchain,
-            'evidence' => $this->evidence,
-            'scopes' => $this->scopes,
-            'packages' => $this->packages,
-            'unresolved' => $this->unresolved,
-            'unmatched_findings' => $this->unmatched,
-        ];
-    }
-
     public function summary(): string
     {
         $unlicensed = $this->unlicensed();

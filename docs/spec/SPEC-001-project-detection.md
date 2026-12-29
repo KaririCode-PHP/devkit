@@ -33,7 +33,7 @@ Covers `ProjectLocator`, `ProjectDetector`, `DevkitConfig`, `ProjectContext` and
 ProjectLocator::locate(string $startDirectory): string
 ```
 
-Walks up from `$startDirectory` to the nearest directory that contains `composer.json`, so a global `kcode` works from any subdirectory. A start directory inside `.kcode/` is first moved to the directory that owns `.kcode/`, because `.kcode/composer.json` is the generated toolchain manifest. Throws `DevkitException::projectNotDetected()` when the filesystem root is reached. `Devkit::context()` always detects from the located root.
+Walks up from `$startDirectory` to the nearest directory that contains `composer.json`, so a global `kcode` works from any subdirectory. A start directory inside `.kcode/` is first moved to the directory that owns `.kcode/`, because `.kcode/composer.json` is the generated toolchain manifest. Throws `ProjectManifestNotFoundException::atPath()` when the filesystem root is reached. `Devkit::context()` always detects from the located root.
 
 ### 4.1 Entry point
 
@@ -44,7 +44,7 @@ ProjectDetector::detect(string $workingDirectory): ProjectContext
 
 **Precondition:** `$workingDirectory` must be an absolute path.
 
-**Throws:** `DevkitException::projectNotDetected()` when `composer.json` is absent or cannot be read. A `composer.json` that is not valid JSON, or that does not decode to an array, throws `DevkitException::invalidManifest()` (since 1.4.0); up to 1.3.1 the `JsonException` of the decoder propagated.
+**Throws:** `ProjectManifestNotFoundException::atPath()` when `composer.json` is absent or cannot be read. A `composer.json` that is not valid JSON, or that does not decode to an array, throws `InvalidProjectManifestException::atPath()` (since 1.4.0); up to 1.3.1 the `JsonException` of the decoder propagated.
 
 ### 4.2 Detection sequence
 
@@ -178,7 +178,7 @@ Adoption policy (since 1.4.0): the detector also resolves `ProjectContext::$auto
 
 #### 4.3.14 Quality profile, assurance and performance settings
 
-`devkit.php` → `quality_profile` selects the defaults of §7.4. Its values are `generic` and `kariricode`; any other value throws `ConfigurationException::invalidOverride()`. Without the key, a project whose Composer name starts with `kariricode/` gets `kariricode` and every other project gets `generic`. It is stored as `ProjectContext::$qualityProfile`.
+`devkit.php` → `quality_profile` selects the defaults of §7.4. Its values are `generic` and `kariricode`; any other value throws `InvalidDevkitConfigurationException::expectedQualityProfile()`. Without the key, a project whose Composer name starts with `kariricode/` gets `kariricode` and every other project gets `generic`. It is stored as `ProjectContext::$qualityProfile`.
 
 `devkit.php` → `assurance` (array, default `[]`) is stored as written in `ProjectContext::$assurance`. `AssurancePlan` validates it when `kcode assure` runs.
 
@@ -206,11 +206,11 @@ Scaffold with `kcode init --config`.
 ];
 ```
 
-The file must return an associative array. Non-array returns throw `ConfigurationException::invalidOverride()`.
+The file must return an associative array. Non-array returns throw `InvalidDevkitConfigurationException::configurationMustReturnArray()`.
 
 ### 5.3 Type safety
 
-Since 1.7.0, `DevkitConfig` reads each setting through a typed reader: `bool()`, `int()`, `string()`, `stringList()`, `stringMap()`, `map()` and `array()`. A reader returns the default when `devkit.php` does not set the key. When the key holds another type, or a list or map holds an entry of another type, it throws `ConfigurationException::invalidOverride()`, which names the key and the expected type:
+Since 1.7.0, `DevkitConfig` reads each setting through a typed reader: `bool()`, `int()`, `string()`, `stringList()`, `stringMap()`, `map()` and `array()`. A reader returns the default when `devkit.php` does not set the key. When the key holds another type, or a list or map holds an entry of another type, it throws `InvalidDevkitConfigurationException::typeMismatch()`, which names the key and the expected type:
 
 ```php
 // illustrative: an excerpt, not a program

@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 use InvalidArgumentException;
 use KaririCode\Devkit\Security\DependencyInventory;
 use KaririCode\Devkit\Security\DependencyReview;
+use KaririCode\Devkit\Security\DependencyReviewReport;
 use KaririCode\Devkit\Security\EvidenceContext;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\ReportOrigin;
@@ -22,6 +23,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(DependencyReview::class)]
+#[CoversClass(DependencyReviewReport::class)]
 final class DependencyReviewTest extends TestCase
 {
     private const string REVISION = 'f722a55d810db9c352963d6011c3e67eafb75021';
@@ -162,7 +164,7 @@ final class DependencyReviewTest extends TestCase
         ]));
 
         $this->assertSame(3, $review->unmatched);
-        $this->assertSame(3, $review->toArray()['unmatched_findings']);
+        $this->assertSame(3, DependencyReviewReport::record($review)['unmatched_findings']);
         $this->assertStringContainsString(
             "\nThe evidence holds findings for 3 package(s) the SBOM does not list in that scope: the two do not describe the same locks.\n",
             $review->summary(),
@@ -191,7 +193,7 @@ final class DependencyReviewTest extends TestCase
     {
         $evidence = self::evidence(['composer-audit' => [$this->finding('composer-audit', 'vendor/uri', 'PKSA-aaaa-bbbb-cccc', 'high', 'CVE-2024-0001')]]);
 
-        $document = DependencyReview::create($this->inventory(), self::SBOM, $evidence)->toArray();
+        $document = DependencyReviewReport::record(DependencyReview::create($this->inventory(), self::SBOM, $evidence));
 
         $this->assertSame(['schema_version', 'subject', 'sbom_sha256', 'toolchain', 'evidence', 'scopes', 'packages', 'unresolved', 'unmatched_findings'], array_keys($document));
         $this->assertSame('1.0', $document['schema_version']);
