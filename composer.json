@@ -68,6 +68,10 @@
         "perf-audit": "bin/kcode perf:audit",
         "test": "bin/kcode test",
         "test-conformance": "bin/kcode test --testsuite=Conformance",
+        "mutation": [
+            "Composer\\Config::disableProcessTimeout",
+            "bin/kcode run infection --threads=4 --with-uncovered --with-timeouts --only-covering-test-cases --no-progress --show-mutations=0"
+        ],
         "psalm": "bin/kcode run psalm",
         "kcode:init": "bin/kcode init",
         "kcode:test": "bin/kcode test",
