@@ -2,12 +2,12 @@
   "schema_version": "1.0",
   "include": [
     {
-      "repository": "KaririCode-PHP/database",
-      "slug": "database",
-      "pr": 11,
-      "revision": "57ad156e14ee284e90c069c25827f582ba2f93d9",
-      "tree": "ac392be042e69a0d196f56fe8a43390e2a9da4c0",
-      "source_sha256": "7fcb3f3bab7f9cb4a7b41e4ae61a7e0b34136faeac81029680e7e50e33811c5e",
+      "repository": "KaririCode-PHP/framework",
+      "slug": "framework",
+      "pr": 46,
+      "revision": "41f67bd13c1576c2dad3afb64e868909c52774bf",
+      "tree": "a8f2314f6feb2b4fbef45718668a8a3fa133a417",
+      "source_sha256": "b22dcb6dbf7a52e1da4fd5300c3351fe563c5700a13faf050d1e41010e413a81",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     }
   ]
