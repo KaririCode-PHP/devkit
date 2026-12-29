@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Conformance;
 
+use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
+use PhpParser\Node\Stmt\Global_;
+use PhpParser\Node\Stmt\Property;
+use PhpParser\Node\Stmt\Static_;
 use PhpParser\NodeFinder;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\Test;
@@ -36,6 +40,50 @@ final class SourceConformanceTest extends TestCase
             foreach ($finder->findInstanceOf($nodes, ClassLike::class) as $type) {
                 if (null !== $type->name) {
                     self::assertDoesNotMatchRegularExpression('/(?:Manager|Helper|Util|Interface)$/', $type->name->toString(), $file . ':' . $type->getStartLine());
+                }
+            }
+        }
+    }
+
+    #[Test]
+    public function sourceDoesNotDeclareMagicMethodsExceptConstructors(): void
+    {
+        $parser = new ParserFactory()->createForNewestSupportedVersion();
+        $finder = new NodeFinder();
+        foreach (self::phpFiles('src') as $file) {
+            $nodes = $parser->parse(self::read($file)) ?? [];
+            foreach ($finder->findInstanceOf($nodes, ClassMethod::class) as $method) {
+                $name = strtolower($method->name->toString());
+                self::assertTrue('__construct' === $name || ! str_starts_with($name, '__'), $file . ':' . $method->getStartLine());
+            }
+        }
+    }
+
+    #[Test]
+    public function sourceDoesNotDeclareStaticStorageOrGlobalBindings(): void
+    {
+        $parser = new ParserFactory()->createForNewestSupportedVersion();
+        $finder = new NodeFinder();
+        foreach (self::phpFiles('src') as $file) {
+            $nodes = $parser->parse(self::read($file)) ?? [];
+            self::assertSame([], $finder->findInstanceOf($nodes, Static_::class), $file);
+            self::assertSame([], $finder->findInstanceOf($nodes, Global_::class), $file);
+            foreach ($finder->findInstanceOf($nodes, Property::class) as $property) {
+                self::assertFalse($property->isStatic(), $file . ':' . $property->getStartLine());
+            }
+        }
+    }
+
+    #[Test]
+    public function sourceDoesNotDeclareHooksOnReadonlyPropertiesOrClasses(): void
+    {
+        $parser = new ParserFactory()->createForNewestSupportedVersion();
+        $finder = new NodeFinder();
+        foreach (self::phpFiles('src') as $file) {
+            $nodes = $parser->parse(self::read($file)) ?? [];
+            foreach ($finder->findInstanceOf($nodes, Class_::class) as $class) {
+                foreach ($class->getProperties() as $property) {
+                    self::assertTrue([] === $property->hooks || (! $class->isReadonly() && ! $property->isReadonly()), $file . ':' . $property->getStartLine());
                 }
             }
         }
