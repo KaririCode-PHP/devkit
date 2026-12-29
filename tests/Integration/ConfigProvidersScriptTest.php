@@ -205,6 +205,17 @@ final class ConfigProvidersScriptTest extends KcodeTestCase
     }
 
     #[Test]
+    public function anAutoloaderThatStopsBeforeTheCheckIsIncomplete(): void
+    {
+        file_put_contents($this->projectRoot . '/vendor/autoload.php', '<?php exit(0);');
+        $result = $this->kcode(['config:providers']);
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertSame('', $result['stdout']);
+        $this->assertStringContainsString('the code of the project ended the process', $result['stderr']);
+        $this->assertJsonResult(['config:providers', '--json'], 2, 'the code of the project ended the process');
+    }
+
+    #[Test]
     public function aProjectWithoutTheContractThatOnlyMentionsItPasses(): void
     {
         file_put_contents($this->projectRoot . '/vendor/autoload.php', '<?php');
@@ -237,6 +248,30 @@ final class ConfigProvidersScriptTest extends KcodeTestCase
 
         $this->assertSame("config-providers: 'src' and vendor/autoload.php must exist; run composer install first\n", $result['stderr']);
         $this->assertSame(2, $result['exitCode']);
+    }
+
+    #[Test]
+    public function reportsTheSameCheckAsJsonWithoutChangingItsStatus(): void
+    {
+        $this->writeProvider('CacheConfigProvider', "['ttl' => 60]", "['ttl' => 'int']");
+        $this->assertJsonResult(['config:providers', '--json'], 0, trim(self::PASSED));
+        $this->writeProvider('CacheConfigProvider', "['ttl' => 'private-value']", "['ttl' => 'int']");
+        $this->assertJsonResult(['config:providers', 'src', '--json'], 1, "default 'ttl' is string where the schema says int");
+        $this->assertJsonResult(['config:providers', '--json', 'absent'], 2, 'must exist');
+        $this->assertJsonResult(['config:providers', '--json', '--json'], 2, 'Usage:');
+    }
+
+    /** @param list<string> $arguments */
+    private function assertJsonResult(array $arguments, int $status, string $output): void
+    {
+        $result = $this->kcode($arguments);
+        $this->assertSame($status, $result['exitCode'], $result['stderr']);
+        $report = json_decode($result['stdout'], true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('config:providers', $report['command']);
+        $this->assertSame($status, $report['exit_code']);
+        $this->assertSame(0 === $status, $report['passed']);
+        $this->assertStringContainsString($output, $report['tools'][0]['output']);
+        $this->assertStringNotContainsString('private-value', $result['stdout']);
     }
 
     private function writeProvider(string $class, string $defaults, string $schema, string $namespace = 'cache', string $constructor = ''): void

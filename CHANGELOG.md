@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Provide a machine-readable quality-tool report for `config:providers --json` with the check exit status (issue #123).
 - Add an initial dedicated §29.2 conformance test suite covering inline type overrides and forbidden naming conventions (issue #123).
 - Provide the Specification §29.1 Composer aliases for static analysis, style, complexity, algorithmic cost, unit tests and Psalm (issue #123).
 
@@ -24,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- Treat a project autoloader that stops `config:providers` before the check completes as incomplete, not passed (issue #123).
 - Decode performance configuration at its input boundary, keeping the policy model typed and preserving the documented settings and diagnostics (issue #123).
 - Keep steady-pass measurements as typed values and assemble their collection counts at the instruction gate boundary, preserving the existing lane evidence schema (issue #123).
 - Identify the individual invalid `tools` entry in configuration diagnostics without printing its constraint value (issue #123).
