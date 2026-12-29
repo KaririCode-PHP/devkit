@@ -2,30 +2,12 @@
   "schema_version": "1.0",
   "include": [
     {
-      "repository": "KaririCode-PHP/calendar",
-      "slug": "calendar",
-      "pr": 5,
-      "revision": "0ece078459f18fa9a5d561e96849ca0cb8602d38",
-      "tree": "bb5ddb7341e08ee90b25b3a6ae92be8f61c0c6e8",
-      "source_sha256": "d84246c3d9fee84530965c6b36e83661310b1f9f08d4c73e849e95130caa287b",
-      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
-    },
-    {
-      "repository": "KaririCode-PHP/parser",
-      "slug": "parser",
-      "pr": 275,
-      "revision": "62df9c5d916fab6fc6742a48f4573c3fca35c877",
-      "tree": "28f60ed6611316bff4df1523e264748a99a20ec6",
-      "source_sha256": "0b063b509d49dcf8a28c7f642b38eb8c401539eb5a348b535e52994141bb905e",
-      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
-    },
-    {
-      "repository": "KaririCode-PHP/saml",
-      "slug": "saml",
-      "pr": 4,
-      "revision": "ff6d589b689bbf437e4a992da35cb1b858983daf",
-      "tree": "9187c18161552c121eb80aa9ce4db2438d927a2f",
-      "source_sha256": "f37d56f2911c7ad5507e44d4b4aaf89a02ec587b83ca948df5c0d1d6ea3d2e21",
+      "repository": "KaririCode-PHP/service-client",
+      "slug": "service-client",
+      "pr": 17,
+      "revision": "d251ca7e681bddd0e0c43021354f6b90d646aa40",
+      "tree": "0f3dd7895c9e6ce15e6f91ee16a33134425a5284",
+      "source_sha256": "cc9fef1ea3eaa8002cd726b184505459700d73ef59d415dd1eab402ba56d69c4",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     }
   ]
