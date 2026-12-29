@@ -6,7 +6,6 @@ namespace KaririCode\Devkit\Exception;
 
 use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Devkit\ValueObject\ConfigurationValueShape;
-use Override;
 
 /**
  * Raised when an override of devkit.php, an on/off environment variable or a generated config is invalid.
@@ -20,7 +19,6 @@ final class InvalidDevkitConfigurationException extends ConfigurationException i
         parent::__construct($message, 9913);
     }
 
-    #[Override]
     public static function fileNotReadable(string $path): self
     {
         return new self(\sprintf('Configuration file not readable: %s', $path));

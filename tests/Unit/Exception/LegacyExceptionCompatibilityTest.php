@@ -7,33 +7,35 @@ namespace KaririCode\Devkit\Tests\Unit\Exception;
 use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Devkit\Exception\ConfigurationException;
+use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Exception\InvalidDevkitConfigurationException;
 use KaririCode\Devkit\Exception\PerformanceMeasurementException;
 use KaririCode\Devkit\Exception\PerformanceRunFailureException;
+use KaririCode\Devkit\Exception\ToolException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 use ReflectionMethod;
-use RuntimeException;
 
-/** Compatibility of direct construction and polymorphic catches across the minor release. */
+/** The abstract catch families remain available without arbitrary exception construction. */
 #[CoversClass(ConfigurationException::class)]
+#[CoversClass(DevkitException::class)]
+#[CoversClass(ToolException::class)]
 #[CoversClass(InvalidDevkitConfigurationException::class)]
 #[CoversClass(PerformanceMeasurementException::class)]
 #[CoversClass(PerformanceRunFailureException::class)]
 final class LegacyExceptionCompatibilityTest extends TestCase
 {
     #[Test]
-    public function legacyConstructorsRetainNamedParametersCodeAndCause(): void
+    public function catchFamiliesCannotBeConstructedDirectly(): void
     {
-        $cause = new RuntimeException('legacy cause');
-        $configuration = new ConfigurationException(message: 'legacy configuration', code: 17, previous: $cause);
-        $measurement = new PerformanceMeasurementException(message: 'legacy measurement', code: 23, previous: $cause);
-
-        $this->assertSame(['legacy configuration', 17, $cause], [$configuration->getMessage(), $configuration->getCode(), $configuration->getPrevious()]);
-        $this->assertSame(['legacy measurement', 23, $cause], [$measurement->getMessage(), $measurement->getCode(), $measurement->getPrevious()]);
-        $this->assertSame(0, ConfigurationException::invalidOverride('profile', 'legacy reason')->getCode());
-        $this->assertSame(0, ConfigurationException::fileNotReadable('/path')->getCode());
+        foreach ([DevkitException::class, ConfigurationException::class, PerformanceMeasurementException::class, ToolException::class] as $class) {
+            $type = new ReflectionClass($class);
+            $this->assertTrue($type->isAbstract());
+            $this->assertFalse($type->isInstantiable());
+            $this->assertTrue($type->getConstructor()?->isProtected());
+        }
     }
 
     #[Test]
