@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Extend the dedicated conformance suite with checks for magic methods, static storage and global bindings, and readonly property hooks (issue #123).
 - Provide a machine-readable console report for assurance planning, execution and verification without changing assurance evidence or decision semantics (issue #123).
 - Provide a machine-readable quality-tool report for `complexity --json` with the normative check exit status (issue #123).
 - Provide a machine-readable quality-tool report for `config:providers --json` with the check exit status (issue #123).
