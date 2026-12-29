@@ -6,7 +6,7 @@ namespace KaririCode\Devkit\Exception;
 
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
-use KaririCode\Devkit\Performance\PerformancePolicy;
+use KaririCode\Devkit\Performance\PerformanceSettings;
 
 final class InvalidPerformancePolicyException extends InvalidArgumentException implements Configuration
 {
@@ -32,7 +32,7 @@ final class InvalidPerformancePolicyException extends InvalidArgumentException i
 
     public static function unknownSetting(string|int $key): self
     {
-        return new self('performance: unknown setting ' . self::identifier((string) $key) . '; expected ' . implode(', ', PerformancePolicy::SETTINGS) . '.', $key);
+        return new self('performance: unknown setting ' . self::identifier((string) $key) . '; expected ' . implode(', ', PerformanceSettings::SETTINGS) . '.', $key);
     }
 
     public static function invalidPath(string $key): self

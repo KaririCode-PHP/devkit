@@ -11,6 +11,7 @@ use KaririCode\Devkit\Performance\PerformanceFinding;
 use KaririCode\Devkit\Performance\PerformancePolicy;
 use KaririCode\Devkit\Performance\PerformancePolicyEngine;
 use KaririCode\Devkit\Performance\PerformanceRule;
+use KaririCode\Devkit\Performance\PerformanceSettings;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -21,6 +22,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(PerformanceEvidence::class)]
 #[CoversClass(PerformanceFinding::class)]
 #[CoversClass(PerformancePolicy::class)]
+#[CoversClass(PerformanceSettings::class)]
 #[CoversClass(PerformancePolicyEngine::class)]
 #[CoversClass(PerformanceRule::class)]
 final class PerfAuditCommandTest extends KcodeTestCase

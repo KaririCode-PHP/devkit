@@ -12,8 +12,8 @@ use KaririCode\Devkit\Core\DocumentationJsonFields;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\SpecificationPerformance;
 use KaririCode\Devkit\Exception\BundledSpecificationException;
-use KaririCode\Devkit\Performance\PerformancePolicy;
 use KaririCode\Devkit\Performance\PerformanceRule;
+use KaririCode\Devkit\Performance\PerformanceSettings;
 use KaririCode\Devkit\Performance\RunMode;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -100,7 +100,7 @@ final class SpecificationTest extends TestCase
         foreach ([$performance->auditBaselineSetting, $performance->benchmarksSetting] as $setting) {
             [$entry, $key] = explode('.', $setting, 2) + ['', ''];
             $this->assertSame('performance', $entry);
-            $this->assertContains($key, PerformancePolicy::SETTINGS);
+            $this->assertContains($key, PerformanceSettings::SETTINGS);
         }
     }
 

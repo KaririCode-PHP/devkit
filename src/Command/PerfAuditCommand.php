@@ -19,8 +19,8 @@ use KaririCode\Devkit\Exception\InvalidPerformanceScanTargetException;
 use KaririCode\Devkit\Performance\AuditScope;
 use KaririCode\Devkit\Performance\PerformanceEvidence;
 use KaririCode\Devkit\Performance\PerformanceFinding;
-use KaririCode\Devkit\Performance\PerformancePolicy;
 use KaririCode\Devkit\Performance\PerformancePolicyEngine;
+use KaririCode\Devkit\Performance\PerformanceSettings;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\Workspace;
 use KaririCode\Devkit\ValueObject\ToolResult;
@@ -76,7 +76,7 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
 
         try {
             $context = $devkit->context();
-            $policy = PerformancePolicy::fromArray($context->performance);
+            $policy = PerformanceSettings::policy($context->performance);
             $baseline = $this->baseline($devkit, $options['baseline'] ?? $policy->baseline);
             $scan = $this->scan($devkit, [] !== $options['paths'] ? $options['paths'] : $context->relativeSourceDirs());
         } catch (DevkitException|InvalidArgumentException|RuntimeException $exception) {
