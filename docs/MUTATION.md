@@ -68,9 +68,12 @@ source. Launcher tests participate through the test-only bootstrap described in
 [ADR-022](adr/ADR-022-coverage-of-launcher-processes.md).
 
 ```bash
-php bin/kcode run infection --threads=4 --with-uncovered --with-timeouts --only-covering-test-cases --no-progress --show-mutations=0
+composer mutation
 ```
 
-The configuration uses an 80% minimum for both MSI and covered MSI. The configuration retains the raw text, summary and JSON outcomes. The
-proposed CI integration must retain those reports with the resolved toolchain
-lock. A filtered diagnostic is not a substitute for this campaign.
+The Composer alias (unreleased) runs the same full campaign as CI:
+`php bin/kcode run infection --threads=4 --with-uncovered --with-timeouts --only-covering-test-cases --no-progress --show-mutations=0`.
+Composer disables its own process timeout for this command; Infection's per-mutant timeout,
+both quality thresholds and the population of source files are unchanged.
+
+The configuration uses an 80% minimum for both MSI and covered MSI. The configuration retains the raw text, summary and JSON outcomes. CI retains those reports with the resolved toolchain lock. A filtered diagnostic is not a substitute for this campaign.
