@@ -124,6 +124,20 @@ final class MigrationDetectorTest extends TestCase
     }
 
     #[Test]
+    public function detectHandlesMalformedComposerSectionsWithoutInventingRewrites(): void
+    {
+        file_put_contents($this->tmpDir . '/composer.json', json_encode([
+            'name' => 'test/project',
+            'require-dev' => 'phpunit/phpunit',
+            'scripts' => false,
+        ]));
+
+        $report = $this->detector->detect($this->tmpDir);
+        self::assertSame([], $report->redundantPackages);
+        self::assertSame([], $report->scriptRewrites);
+    }
+
+    #[Test]
     public function detectFindsNothingInAComposerJsonItCannotRead(): void
     {
         if (0 === posix_getuid()) {

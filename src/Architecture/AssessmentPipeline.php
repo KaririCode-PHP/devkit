@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Architecture;
 
 use JsonException;
+use KaririCode\Devkit\Core\Decoded;
 
 /**
  * Experimental assessment over bytes delivered by a trusted evidence transport.
@@ -65,8 +66,7 @@ final readonly class AssessmentPipeline
         }
 
         try {
-            /** @var mixed $decoded Untrusted JSON until the shape validator accepts it. */
-            $decoded = json_decode($bytes, true, 32, JSON_THROW_ON_ERROR);
+            $decoded = Decoded::array(json_decode($bytes, true, 32, JSON_THROW_ON_ERROR));
         } catch (JsonException) {
             return null;
         }

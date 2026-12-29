@@ -79,16 +79,20 @@ final readonly class ConfigProvidersRunner implements ToolRunner
             return false;
         }
 
-        /** @var iterable<SplFileInfo> $files */
         $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS));
 
-        foreach ($files as $file) {
-            if ($file->isFile() && 'php' === $file->getExtension()
-                && 1 === preg_match(self::DECLARATION, (string) file_get_contents($file->getPathname()))) {
+        for ($files->rewind(); $files->valid(); $files->next()) {
+            if ($this->declaresFile($files->current())) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    private function declaresFile(mixed $file): bool
+    {
+        return $file instanceof SplFileInfo && $file->isFile() && 'php' === $file->getExtension()
+            && 1 === preg_match(self::DECLARATION, (string) file_get_contents($file->getPathname()));
     }
 }

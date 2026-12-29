@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Architecture;
 
 use JsonException;
+use KaririCode\Devkit\Core\Decoded;
 
 /**
  * Checks the trusted plan against the pinned catalog and authorized verifiers.
@@ -23,8 +24,7 @@ final readonly class TrustedPolicyEnforcement
         }
 
         try {
-            /** @var mixed $catalog Untrusted until checked. */
-            $catalog = json_decode($catalogBytes, true, 32, JSON_THROW_ON_ERROR);
+            $catalog = Decoded::array(json_decode($catalogBytes, true, 32, JSON_THROW_ON_ERROR));
         } catch (JsonException) {
             return false;
         }
@@ -55,9 +55,9 @@ final readonly class TrustedPolicyEnforcement
     private function requirementIds(array $requirements): ?array
     {
         $ids = [];
-        /** @var mixed $requirement */
-        foreach ($requirements as $requirement) {
-            $id = \is_array($requirement) ? ($requirement['id'] ?? null) : null;
+        foreach (array_keys($requirements) as $key) {
+            $requirement = Decoded::array($requirements[$key]);
+            $id = Decoded::string($requirement['id'] ?? null);
             if (! \is_string($id) || '' === $id || isset($ids[$id])) {
                 return null;
             }

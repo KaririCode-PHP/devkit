@@ -121,8 +121,7 @@ final class TrivyImageAdapter implements ScanProvider
         if ([] === $inventories || (self::FOUND === $result->exitCode) !== ([] !== $findings)) {
             throw TrivyInvalidReportException::invalidInventoryOrExitCode();
         }
-        /** @var stdClass $metadata report() admitted it as an object */
-        $metadata = $report->Metadata;
+        $metadata = Decoded::object($report->Metadata ?? null) ?? throw TrivyInvalidReportException::unsupportedSchemaOrVersion();
         [$release, $ended] = $this->release($metadata);
         if (null !== $release && $ended) {
             // Trivy grades no severity here; unknown always blocks.

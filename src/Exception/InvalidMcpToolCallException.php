@@ -44,6 +44,11 @@ final class InvalidMcpToolCallException extends InvalidArgumentException impleme
         return new self('The arguments of a tool call must be an object.');
     }
 
+    public static function commandNotStringList(): self
+    {
+        return new self('The tool command must be a list of strings.');
+    }
+
     public static function identifier(string $name): string
     {
         return 1 === preg_match('/\A[A-Za-z0-9_.-]{1,64}\z/', $name) ? $name : '(invalid name)';

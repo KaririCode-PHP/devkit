@@ -8,10 +8,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Provide the Specification §29.1 Composer aliases for static analysis, style, complexity, algorithmic cost, unit tests and Psalm (issue #123).
+
 ### Fixed
 
 - Identify the individual invalid `tools` entry in configuration diagnostics without printing its constraint value (issue #123).
 - Respect `NO_COLOR` and redirected output in the CLI presentation and default tool colour flags (issue #123).
+- Report coverage-export failures on stderr independently of PHP error-display settings.
+- Validate decoded values and file iteration at their boundaries without inline type overrides on expressions (issue #123).
 
 ---
 

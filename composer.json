@@ -62,6 +62,12 @@
         "bin/kcode"
     ],
     "scripts": {
+        "phpstan": "bin/kcode run phpstan analyse",
+        "cs-check": "bin/kcode cs:fix --check",
+        "complexity": "bin/kcode complexity",
+        "perf-audit": "bin/kcode perf:audit",
+        "test": "bin/kcode test",
+        "psalm": "bin/kcode run psalm",
         "kcode:init": "bin/kcode init",
         "kcode:test": "bin/kcode test",
         "kcode:analyse": "bin/kcode analyse",

@@ -123,10 +123,8 @@ final readonly class MigrationDetector
     {
         $composer = $this->readComposer($projectRoot);
 
-        /** @var array<array-key, mixed> $requireDev */
-        $requireDev = \is_array($composer['require-dev'] ?? null) ? $composer['require-dev'] : [];
-        /** @var array<array-key, mixed> $scripts */
-        $scripts = \is_array($composer['scripts'] ?? null) ? $composer['scripts'] : [];
+        $requireDev = Decoded::array($composer['require-dev'] ?? null) ?? [];
+        $scripts = Decoded::array($composer['scripts'] ?? null) ?? [];
 
         $configFiles = $keepConfigs
             ? self::SUPERSEDED_CONFIG_FILES

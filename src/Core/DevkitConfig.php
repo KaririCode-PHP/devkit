@@ -80,7 +80,7 @@ final readonly class DevkitConfig
 {
     private const string CONFIG_FILE = 'devkit.php';
 
-    /** @var array<string, mixed> */
+    /** @var array<array-key, mixed> */
     public array $overrides;
 
     /** Whether `devkit.php` exists in the project root (an explicit opt-in). */
@@ -101,13 +101,12 @@ final readonly class DevkitConfig
             throw InvalidDevkitConfigurationException::fileNotReadable($configPath);
         }
 
-        $loaded = require $configPath;
+        $loaded = Decoded::array(require $configPath);
 
-        if (! \is_array($loaded)) {
+        if (null === $loaded) {
             throw InvalidDevkitConfigurationException::configurationMustReturnArray();
         }
 
-        /** @var array<string, mixed> $loaded */
         $this->overrides = $loaded;
     }
 
