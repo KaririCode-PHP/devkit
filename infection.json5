@@ -1,0 +1,19 @@
+{
+    "$schema": ".kcode/vendor/infection/infection/resources/schema.json",
+    "source": { "directories": ["src"] },
+    "timeout": 30,
+    "logs": {
+        "text": "build/infection/infection.log",
+        "summary": "build/infection/summary.log",
+        "json": "build/infection/infection.json"
+    },
+    "tmpDir": "build/infection/tmp",
+    "phpUnit": {
+        "configDir": ".",
+        "customPath": ".kcode/vendor/bin/phpunit"
+    },
+    "mutators": { "@default": true },
+    "testFramework": "phpunit",
+    "minMsi": 80,
+    "minCoveredMsi": 80
+}
