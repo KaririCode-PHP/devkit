@@ -112,7 +112,7 @@ final class DocumentationExamplesRunTest extends KcodeTestCase
         $this->assertStringContainsString('docs/guide.md:3', $failed[0]['output']);
         $this->assertSame('', $this->dockerCalls());
         $this->assertSame('', $this->composerCalls());
-        $this->assertSame([], glob(sys_get_temp_dir() . '/kcode-examples-*/example-*.php') ?: []);
+        $this->assertSame([], glob($this->temporaryDirectory() . '/kcode-examples-*/example-*.php') ?: []);
     }
 
     #[Test]

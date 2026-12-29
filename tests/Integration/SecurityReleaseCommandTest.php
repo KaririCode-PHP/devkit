@@ -173,7 +173,7 @@ final class SecurityReleaseCommandTest extends KcodeTestCase
     {
         symlink($this->candidate, $this->out . '/link');
         rename($this->candidate . '/attestation.json', $this->candidate . '/attestation.sigstore');
-        $workspaces = glob(sys_get_temp_dir() . '/kcode-release-*');
+        $workspaces = glob($this->temporaryDirectory() . '/kcode-release-*');
 
         $result = $this->release(['artifact' => $this->out . '/link/kcode.phar', 'provenance' => $this->candidate . '/attestation.sigstore']);
 
@@ -184,7 +184,7 @@ final class SecurityReleaseCommandTest extends KcodeTestCase
             (string) file_get_contents($this->tool . '/calls'),
         );
         $this->assertFileEquals($this->candidate . '/attestation.sigstore', $this->tool . '/bundle.json');
-        $this->assertSame($workspaces, glob(sys_get_temp_dir() . '/kcode-release-*'));
+        $this->assertSame($workspaces, glob($this->temporaryDirectory() . '/kcode-release-*'));
     }
 
     #[Test]

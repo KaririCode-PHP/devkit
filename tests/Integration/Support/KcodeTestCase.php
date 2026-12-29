@@ -36,6 +36,8 @@ abstract class KcodeTestCase extends TestCase
         mkdir($this->projectRoot . '/src', 0o777, true);
         mkdir($this->projectRoot . '/tests/Unit', 0o777, true);
         mkdir($this->sandbox . '/bin', 0o777, true);
+        mkdir($this->sandbox . '/tmp', 0o700);
+        $this->sandbox = (string) realpath($this->sandbox);
 
         $this->projectRoot = (string) realpath($this->projectRoot);
         $this->dockerLog = $this->sandbox . '/docker.log';
@@ -78,9 +80,10 @@ abstract class KcodeTestCase extends TestCase
             'KCODE_DOCKER' => '',
             'XDEBUG_MODE' => '',
             'NO_COLOR' => '1',
+            'TMPDIR' => $this->temporaryDirectory(),
         ], $environment);
 
-        $coverage = ChildCoverage::start();
+        $coverage = ChildCoverage::start($this->temporaryDirectory());
         $process = proc_open(
             ['php', ...$coverage?->options() ?? [], $binary, ...$arguments],
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
@@ -103,18 +106,23 @@ abstract class KcodeTestCase extends TestCase
         return ['exitCode' => $exitCode, 'stdout' => $stdout, 'stderr' => $stderr];
     }
 
+    /** The private temporary directory of the child processes started by this test. */
+    protected function temporaryDirectory(): string
+    {
+        return $this->sandbox . '/tmp';
+    }
+
     /**
      * The environment of a run whose PHP cannot read the given paths: `open_basedir` lets it read the code of
-     * the launcher (bin/, src/, vendor/ and tests/ of this repository) and the temporary directory only. Skips
-     * the test when one of the paths lies in those directories, as every file of a checkout in the temporary
-     * directory does, because the run could read it.
+     * the launcher (bin/, src/, vendor/ and tests/ of this repository) and this test's private sandbox only. Skips
+     * only when a requested inaccessible path is itself inside an allowed directory.
      *
      * @return array<string, string>
      */
     protected function withUnreadable(string ...$paths): array
     {
         $root = \dirname(__DIR__, 3);
-        $readable = [$root . '/bin', $root . '/src', $root . '/vendor', $root . '/tests', (string) realpath(sys_get_temp_dir())];
+        $readable = [$root . '/bin', $root . '/src', $root . '/vendor', $root . '/tests', $this->sandbox];
         foreach ($paths as $path) {
             foreach ($readable as $directory) {
                 if (str_starts_with($path . '/', $directory . '/')) {
