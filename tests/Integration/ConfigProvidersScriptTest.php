@@ -205,6 +205,17 @@ final class ConfigProvidersScriptTest extends KcodeTestCase
     }
 
     #[Test]
+    public function anAutoloaderThatStopsBeforeTheCheckIsIncomplete(): void
+    {
+        file_put_contents($this->projectRoot . '/vendor/autoload.php', '<?php exit(0);');
+        $result = $this->kcode(['config:providers']);
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertSame('', $result['stdout']);
+        $this->assertStringContainsString('the code of the project ended the process', $result['stderr']);
+        $this->assertJsonResult(['config:providers', '--json'], 2, 'the code of the project ended the process');
+    }
+
+    #[Test]
     public function aProjectWithoutTheContractThatOnlyMentionsItPasses(): void
     {
         file_put_contents($this->projectRoot . '/vendor/autoload.php', '<?php');

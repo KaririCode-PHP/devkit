@@ -276,8 +276,6 @@ if (! is_dir($source) || ! is_file($autoload)) {
     fwrite(STDERR, "config-providers: '{$source}' and vendor/autoload.php must exist; run composer install first\n");
     exit(2);
 }
-require $autoload;
-
 // Code of the project that ends the process would end this check with its own status.
 register_shutdown_function(static function (): void {
     if (! defined('CONFIG_PROVIDERS_FINISHED')) {
@@ -285,6 +283,8 @@ register_shutdown_function(static function (): void {
         exit(2);
     }
 });
+
+require $autoload;
 
 $status = 0;
 $owners = [];
