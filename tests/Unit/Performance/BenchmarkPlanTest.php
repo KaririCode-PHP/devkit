@@ -14,6 +14,7 @@ use KaririCode\Devkit\Exception\InvalidBenchmarkPlanException;
 use KaririCode\Devkit\Performance\Benchmark;
 use KaririCode\Devkit\Performance\BenchmarkPlan;
 use KaririCode\Devkit\Performance\PerformancePolicy;
+use KaririCode\Devkit\Performance\PerformanceSettings;
 use KaririCode\Devkit\Performance\RunMode;
 use KaririCode\Devkit\Performance\Workload;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -25,6 +26,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(BenchmarkPlan::class)]
 #[CoversClass(Benchmark::class)]
 #[CoversClass(PerformancePolicy::class)]
+#[CoversClass(PerformanceSettings::class)]
 #[CoversClass(Workload::class)]
 #[CoversClass(InvalidBenchmarkDefinitionException::class)]
 #[CoversClass(InvalidBenchmarkPlanException::class)]

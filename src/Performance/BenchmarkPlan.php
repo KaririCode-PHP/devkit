@@ -50,7 +50,7 @@ final readonly class BenchmarkPlan
      */
     public static function fromArray(array $settings, string $root, SpecificationPerformance $standard): self
     {
-        PerformancePolicy::checkKeys($settings);
+        PerformanceSettings::checkKeys($settings);
 
         $entries = Decoded::map($settings['benchmarks'] ?? []) ?? throw InvalidBenchmarkPlanException::expectedNamedBenchmarks();
         $benchmarks = [];
@@ -65,7 +65,7 @@ final readonly class BenchmarkPlan
             $benchmarks,
             self::modes($settings['modes'] ?? $standard->defaultModes),
             self::tolerance($settings['tolerance'] ?? $standard->tolerance, $standard->toleranceCeiling),
-            PerformancePolicy::path($settings, 'instruction_baseline') ?? 'performance-baseline.json',
+            PerformanceSettings::path($settings, 'instruction_baseline') ?? 'performance-baseline.json',
         );
     }
 

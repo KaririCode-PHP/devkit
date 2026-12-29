@@ -12,6 +12,7 @@ use KaririCode\Devkit\Performance\PerformanceFindingSet;
 use KaririCode\Devkit\Performance\PerformancePolicy;
 use KaririCode\Devkit\Performance\PerformancePolicyEngine;
 use KaririCode\Devkit\Performance\PerformanceRule;
+use KaririCode\Devkit\Performance\PerformanceSettings;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -20,6 +21,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(PerformanceFinding::class)]
 #[CoversClass(PerformanceFindingSet::class)]
 #[CoversClass(PerformancePolicy::class)]
+#[CoversClass(PerformanceSettings::class)]
 #[CoversClass(PerformancePolicyEngine::class)]
 #[CoversClass(PerformanceEvidence::class)]
 #[CoversClass(PerformanceRule::class)]
@@ -108,7 +110,7 @@ final class PerformanceAuditTest extends TestCase
         $this->assertSame(1, $stale['exit_code']);
         $this->assertSame(['KC-PERF-003:src/Queue.php:9:1'], $stale['stale_baseline']);
 
-        $disabled = $engine->evaluate(PerformancePolicy::fromArray(['disabled_rules' => ['KC-PERF-003', 'KC-PERF-001']]), [$finding]);
+        $disabled = $engine->evaluate(PerformanceSettings::policy(['disabled_rules' => ['KC-PERF-003', 'KC-PERF-001']]), [$finding]);
         $this->assertTrue($disabled['passed']);
     }
 
@@ -116,7 +118,7 @@ final class PerformanceAuditTest extends TestCase
     public function anEntryOfADisabledRuleStaysWhileItsFindingDoes(): void
     {
         $finding = PerformanceFinding::fromArray($this->record());
-        $policy = PerformancePolicy::fromArray(['disabled_rules' => ['KC-PERF-003']]);
+        $policy = PerformanceSettings::policy(['disabled_rules' => ['KC-PERF-003']]);
         $baseline = ['KC-PERF-003:src/Queue.php:9:1' => 'Three entries at most.'];
         $engine = new PerformancePolicyEngine();
 
@@ -157,7 +159,7 @@ final class PerformanceAuditTest extends TestCase
     #[Test]
     public function thePolicyReadsItsSettings(): void
     {
-        $policy = PerformancePolicy::fromArray(['disabled_rules' => ['KC-PERF-003', 'KC-PERF-001', 'KC-PERF-003'], 'audit_baseline' => 'accepted.json', 'modes' => ['jit']]);
+        $policy = PerformanceSettings::policy(['disabled_rules' => ['KC-PERF-003', 'KC-PERF-001', 'KC-PERF-003'], 'audit_baseline' => 'accepted.json', 'modes' => ['jit']]);
 
         $this->assertSame([PerformanceRule::LinearSearchOfGrowingArray, PerformanceRule::ShiftDrainedQueue], $policy->disabledRules);
         $this->assertSame('accepted.json', $policy->baseline);
@@ -169,7 +171,7 @@ final class PerformanceAuditTest extends TestCase
     public function thePolicyRefusesDisabledRulesThatAreNotAList(): void
     {
         $this->expectExceptionMessage('performance.disabled_rules: expected a list of rule IDs.');
-        PerformancePolicy::fromArray(['disabled_rules' => 'KC-PERF-001']);
+        PerformanceSettings::policy(['disabled_rules' => 'KC-PERF-001']);
     }
 
     #[Test]
