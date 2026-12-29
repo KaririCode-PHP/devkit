@@ -34,7 +34,7 @@ final class CsFixCommandTest extends KcodeTestCase
         $this->assertSame(0, $fixing['exitCode'], $fixing['stdout'] . $fixing['stderr']);
         $output = $this->plain($fixing['stdout']);
         $this->assertStringContainsString("  KaririCode Devkit — CS fixing\n", $output);
-        $this->assertStringContainsString("php-cs-fixer fix --config {$this->projectRoot}/.kcode/php-cs-fixer.php --diff --ansi src\n", $output);
+        $this->assertStringContainsString("php-cs-fixer fix --config {$this->projectRoot}/.kcode/php-cs-fixer.php --diff --no-ansi src\n", $output);
         $this->assertMatchesRegularExpression('/^✓ Code style fixed \(\d+\.\d{2}s\)$/m', $output);
 
         foreach (['--check', '--dry-run'] as $flag) {
@@ -43,7 +43,7 @@ final class CsFixCommandTest extends KcodeTestCase
             $this->assertSame(0, $checking['exitCode'], $checking['stdout'] . $checking['stderr']);
             $output = $this->plain($checking['stdout']);
             $this->assertStringContainsString("  KaririCode Devkit — CS checking\n", $output, $flag);
-            $this->assertStringContainsString("php-cs-fixer fix --config {$this->projectRoot}/.kcode/php-cs-fixer.php --diff --ansi --dry-run\n", $output, $flag);
+            $this->assertStringContainsString("php-cs-fixer fix --config {$this->projectRoot}/.kcode/php-cs-fixer.php --diff --no-ansi --dry-run\n", $output, $flag);
             $this->assertMatchesRegularExpression('/^✓ Code style OK \(\d+\.\d{2}s\)$/m', $output, $flag);
         }
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Runner;
 
 use KaririCode\Devkit\Core\RootConfigs;
+use KaririCode\Devkit\Core\TerminalOutput;
 use Override;
 
 /**
@@ -36,7 +37,7 @@ final class CsFixerRunner extends AbstractToolRunner
             '--config',
             $this->configFile('php-cs-fixer.php', ...RootConfigs::PHP_CS_FIXER),
             '--diff',
-            '--ansi',
+            TerminalOutput::colorEnabled(\STDOUT) ? '--ansi' : '--no-ansi',
         ];
     }
 }

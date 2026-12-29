@@ -10,6 +10,7 @@ use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\TerminalOutput;
 use KaririCode\Devkit\ValueObject\ToolResult;
 
 use const PHP_EOL;
@@ -94,22 +95,22 @@ abstract class AbstractCommand
 
     protected function info(string $message): void
     {
-        fwrite(STDOUT, "\033[32m✓\033[0m {$message}" . PHP_EOL);
+        TerminalOutput::write(STDOUT, "\033[32m✓\033[0m {$message}" . PHP_EOL);
     }
 
     protected function warning(string $message): void
     {
-        fwrite(STDOUT, "\033[33m⚠\033[0m {$message}" . PHP_EOL);
+        TerminalOutput::write(STDOUT, "\033[33m⚠\033[0m {$message}" . PHP_EOL);
     }
 
     protected function error(string $message): void
     {
-        fwrite(STDERR, "\033[31m✗\033[0m {$message}" . PHP_EOL);
+        TerminalOutput::write(STDERR, "\033[31m✗\033[0m {$message}" . PHP_EOL);
     }
 
     protected function line(string $message = ''): void
     {
-        fwrite(STDOUT, $message . PHP_EOL);
+        TerminalOutput::write(STDOUT, $message . PHP_EOL);
     }
 
     /**
@@ -148,7 +149,7 @@ abstract class AbstractCommand
     protected function confirm(string $question, bool $default = false): bool
     {
         $hint = $default ? '[Y/n]' : '[y/N]';
-        fwrite(STDOUT, "\033[33m?\033[0m {$question} {$hint} ");
+        TerminalOutput::write(STDOUT, "\033[33m?\033[0m {$question} {$hint} ");
 
         $input = trim((string) fgets(STDIN));
 

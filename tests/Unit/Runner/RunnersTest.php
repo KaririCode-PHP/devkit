@@ -176,7 +176,7 @@ final class RunnersTest extends TestCase
 
         $this->assertTrue($result->success);
         $this->assertStringEndsWith(
-            "exec -T --workdir {$this->projectRoot} php composer audit --format=plain --ansi --locked\n",
+            "exec -T --workdir {$this->projectRoot} php composer audit --format=plain --no-ansi --locked\n",
             $result->stdout,
         );
     }
@@ -210,7 +210,7 @@ final class RunnersTest extends TestCase
         }
 
         $this->assertSame(0, $result->exitCode);
-        $this->assertSame("project composer audit --format=plain --ansi\n", $result->stdout);
+        $this->assertSame("project composer audit --format=plain --no-ansi\n", $result->stdout);
     }
 
     #[Test]
@@ -233,7 +233,7 @@ final class RunnersTest extends TestCase
         }
 
         $this->assertSame(0, $result->exitCode);
-        $this->assertSame("configured composer audit --format=plain --ansi --locked\n", $result->stdout);
+        $this->assertSame("configured composer audit --format=plain --no-ansi --locked\n", $result->stdout);
     }
 
     // ── AbstractToolRunner — binary not found path ─────────────────

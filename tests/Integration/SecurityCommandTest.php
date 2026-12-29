@@ -33,7 +33,7 @@ final class SecurityCommandTest extends KcodeTestCase
 
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $this->assertSame('', $result['stderr']);
-        $this->assertSame("composer audit --format=plain --ansi --locked\n", $this->composerCalls());
+        $this->assertSame("composer audit --format=plain --no-ansi --locked\n", $this->composerCalls());
         $output = $this->plain($result['stdout']);
         $this->assertStringContainsString("  KaririCode Devkit — Security Audit\n", $output);
         $this->assertMatchesRegularExpression('/^✓ Composer audit passed under its configured policy \(\d+\.\d{2}s\)$/m', $output);
@@ -85,7 +85,7 @@ final class SecurityCommandTest extends KcodeTestCase
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $this->assertSame('', $this->composerCalls(), 'Host composer must not run in Docker mode.');
         $this->assertStringContainsString('up --detach --wait', $this->dockerCalls());
-        $this->assertStringContainsString($this->execOptions() . ' composer audit --format=plain --ansi', $this->dockerCalls());
+        $this->assertStringContainsString($this->execOptions() . ' composer audit --format=plain --no-ansi', $this->dockerCalls());
     }
 
     /**

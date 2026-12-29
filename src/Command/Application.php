@@ -10,6 +10,7 @@ use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\TerminalOutput;
 use KaririCode\Devkit\Exception\UnexpectedDocumentationPolicyArgumentException;
 use KaririCode\Devkit\Exception\UnreadableKnowledgeArtifactException;
 
@@ -72,8 +73,8 @@ final class Application
         $command = $this->commands[$commandName] ?? null;
 
         if (null === $command) {
-            fwrite(STDERR, "\033[31m✗\033[0m Unknown command: {$commandName}" . PHP_EOL);
-            fwrite(STDERR, "  Run \033[1mkcode --help\033[0m for available commands." . PHP_EOL);
+            TerminalOutput::write(STDERR, "\033[31m✗\033[0m Unknown command: {$commandName}" . PHP_EOL);
+            TerminalOutput::write(STDERR, "  Run \033[1mkcode --help\033[0m for available commands." . PHP_EOL);
 
             return 1;
         }
@@ -88,14 +89,14 @@ final class Application
             $preparationExitCode = $this->prepare($command, $argv);
 
             if (0 !== $preparationExitCode) {
-                fwrite(STDERR, "\033[31m✗\033[0m Toolchain preparation failed (exit {$preparationExitCode})." . PHP_EOL);
+                TerminalOutput::write(STDERR, "\033[31m✗\033[0m Toolchain preparation failed (exit {$preparationExitCode})." . PHP_EOL);
 
                 return $preparationExitCode;
             }
 
             return $command->execute($this->devkit, $argv);
         } catch (Throwable $exception) {
-            fwrite(STDERR, "\033[31m✗\033[0m " . self::failureText($exception) . PHP_EOL);
+            TerminalOutput::write(STDERR, "\033[31m✗\033[0m " . self::failureText($exception) . PHP_EOL);
 
             return 1;
         }
@@ -141,13 +142,13 @@ final class Application
     /** Report a provisioning step (e.g. "Installing the toolchain ..."). */
     private function progress(string $message): void
     {
-        fwrite(STDOUT, "\033[36m⚙\033[0m {$message}" . PHP_EOL);
+        TerminalOutput::write(STDOUT, "\033[36m⚙\033[0m {$message}" . PHP_EOL);
     }
 
     /** Report a provisioning step when standard output is reserved for a JSON document. */
     private function progressOnStderr(string $message): void
     {
-        fwrite(STDERR, "⚙ {$message}" . PHP_EOL);
+        TerminalOutput::write(STDERR, "⚙ {$message}" . PHP_EOL);
     }
 
     /**
@@ -179,7 +180,7 @@ final class Application
 
     private function printVersion(): void
     {
-        fwrite(STDOUT, \sprintf(
+        TerminalOutput::write(STDOUT, \sprintf(
             "\033[1mKaririCode Devkit\033[0m %s" . PHP_EOL,
             Devkit::version(),
         ));
@@ -226,10 +227,10 @@ final class Application
     private function printUsage(): void
     {
         $this->printVersion();
-        fwrite(STDOUT, PHP_EOL);
-        fwrite(STDOUT, "\033[33mUsage:\033[0m" . PHP_EOL);
-        fwrite(STDOUT, '  kcode <command> [options] [arguments]' . PHP_EOL . PHP_EOL);
-        fwrite(STDOUT, "\033[33mAvailable commands:\033[0m" . PHP_EOL);
+        TerminalOutput::write(STDOUT, PHP_EOL);
+        TerminalOutput::write(STDOUT, "\033[33mUsage:\033[0m" . PHP_EOL);
+        TerminalOutput::write(STDOUT, '  kcode <command> [options] [arguments]' . PHP_EOL . PHP_EOL);
+        TerminalOutput::write(STDOUT, "\033[33mAvailable commands:\033[0m" . PHP_EOL);
 
         $maxLen = 0;
 
@@ -238,18 +239,18 @@ final class Application
         }
 
         foreach ($this->commands as $name => $command) {
-            fwrite(STDOUT, \sprintf(
+            TerminalOutput::write(STDOUT, \sprintf(
                 "  \033[32m%-{$maxLen}s\033[0m  %s" . PHP_EOL,
                 $name,
                 $command->description(),
             ));
         }
 
-        fwrite(STDOUT, PHP_EOL);
-        fwrite(STDOUT, "\033[33mOptions:\033[0m" . PHP_EOL);
-        fwrite(STDOUT, "  \033[32m-h, --help\033[0m     Show this help" . PHP_EOL);
-        fwrite(STDOUT, "  \033[32m-V, --version\033[0m  Show version" . PHP_EOL);
-        fwrite(STDOUT, "  \033[32m--docker\033[0m       Run tools inside the PHP container (KCODE_DOCKER=1)" . PHP_EOL);
-        fwrite(STDOUT, "  \033[32m--no-docker\033[0m    Run tools on the host even when devkit.php enables Docker" . PHP_EOL);
+        TerminalOutput::write(STDOUT, PHP_EOL);
+        TerminalOutput::write(STDOUT, "\033[33mOptions:\033[0m" . PHP_EOL);
+        TerminalOutput::write(STDOUT, "  \033[32m-h, --help\033[0m     Show this help" . PHP_EOL);
+        TerminalOutput::write(STDOUT, "  \033[32m-V, --version\033[0m  Show version" . PHP_EOL);
+        TerminalOutput::write(STDOUT, "  \033[32m--docker\033[0m       Run tools inside the PHP container (KCODE_DOCKER=1)" . PHP_EOL);
+        TerminalOutput::write(STDOUT, "  \033[32m--no-docker\033[0m    Run tools on the host even when devkit.php enables Docker" . PHP_EOL);
     }
 }

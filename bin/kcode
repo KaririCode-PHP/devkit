@@ -50,7 +50,7 @@ declare(strict_types=1);
         // `assure` included, with the message that names it.
         \KaririCode\Devkit\Core\EnvironmentSwitch::read('KCODE_NO_PROVISION', getenv('KCODE_NO_PROVISION'));
     } catch (\KaririCode\Devkit\Exception\InvalidDevkitConfigurationException $failure) {
-        fwrite(\STDERR, "\033[31m✗\033[0m " . $failure->getMessage() . \PHP_EOL);
+        \KaririCode\Devkit\Core\TerminalOutput::write(\STDERR, "\033[31m✗\033[0m " . $failure->getMessage() . \PHP_EOL);
         // 2, as for KCODE_UNTRUSTED: 1 would say that a check ran and found something (Specification §24.1, §26).
         exit(2);
     }

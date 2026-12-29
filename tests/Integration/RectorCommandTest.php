@@ -34,7 +34,7 @@ final class RectorCommandTest extends KcodeTestCase
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $output = $this->plain($result['stdout']);
         $this->assertStringContainsString("  KaririCode Devkit — Rector (previewing)\n", $output);
-        $this->assertStringContainsString("rector process --config {$this->projectRoot}/.kcode/rector.php --dry-run --ansi\n", $output);
+        $this->assertStringContainsString("rector process --config {$this->projectRoot}/.kcode/rector.php --dry-run --no-ansi\n", $output);
         $this->assertMatchesRegularExpression('/^✓ Rector clean \(\d+\.\d{2}s\)$/m', $output);
     }
 
@@ -47,7 +47,7 @@ final class RectorCommandTest extends KcodeTestCase
             $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
             $output = $this->plain($result['stdout']);
             $this->assertStringContainsString("  KaririCode Devkit — Rector (applying)\n", $output, $flag);
-            $this->assertStringContainsString("rector process --config {$this->projectRoot}/.kcode/rector.php --ansi src\n", $output, $flag);
+            $this->assertStringContainsString("rector process --config {$this->projectRoot}/.kcode/rector.php --no-ansi src\n", $output, $flag);
             $this->assertMatchesRegularExpression('/^✓ Rector applied \(\d+\.\d{2}s\)$/m', $output, $flag);
         }
     }

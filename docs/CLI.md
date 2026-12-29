@@ -32,6 +32,10 @@ to another program, so for them only a `--help` right after the command name
 asks for their help: `kcode run infection --help` shows the help of Infection.
 A `--help` after a literal `--` is passed on like any other argument.
 
+The CLI uses colours only on a terminal with no non-empty `NO_COLOR` setting.
+Its built-in tool runners choose colour flags accordingly; `run` and `exec`
+forward arguments to the requested program (unreleased).
+
 ## Commands
 
 ### Commands by goal

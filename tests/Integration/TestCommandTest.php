@@ -36,7 +36,7 @@ final class TestCommandTest extends KcodeTestCase
         $output = $this->plain($result['stdout']);
         $this->assertStringContainsString("  KaririCode Devkit — Test\n", $output);
         $this->assertStringContainsString(
-            "phpunit --configuration {$this->projectRoot}/.kcode/phpunit.xml.dist --testdox --colors=always"
+            "phpunit --configuration {$this->projectRoot}/.kcode/phpunit.xml.dist --testdox --colors=never"
             . " --coverage-html {$this->projectRoot}/.kcode/build/coverage --testsuite Unit --filter=Example\n",
             $output,
         );
