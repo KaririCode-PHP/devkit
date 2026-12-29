@@ -54,47 +54,47 @@
     },
     "kariricode": {
       "title": "KaririCode Specification",
-      "version": "4.11.0",
+      "version": "4.11.1",
       "status": "release-candidate",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "arfa": "1.3",
       "license": "MIT",
       "documents": [
         {
           "path": "spec/00-README.md",
-          "sha256": "be30976d2a20b3718825b5f0ba1f239089b51d0828929099486de0fff6dccb4b"
+          "sha256": "7b8701af9fdce88132f4e8cc812c736a9ef25b95953fb3e47d34db62d5e895cd"
         },
         {
           "path": "spec/01-Foundations.md",
-          "sha256": "1d89ec6af5d64e3636ffbce0377602493fbcaa0679e2a3c5e63a3954ea35c143"
+          "sha256": "cbbaf96f6eb35c354c772a2c173055cd7281b6fb87e413f0df4f695167f89603"
         },
         {
           "path": "spec/02-Type-System-and-Domain-Modeling.md",
-          "sha256": "b6345240eb5f6ffaeaaa5be4862c03e278b7388d4e9662c2ebaac0fcd883c400"
+          "sha256": "1e827f4e7bd2b705abf46e8206792d4c6b5e2fa22b56632aa9eb41d17cd4c211"
         },
         {
           "path": "spec/03-Code-Standardization.md",
-          "sha256": "a1c5e674e88bce299455d0cb44c63145454b406d220f3b84b09679280c191396"
+          "sha256": "0e64c53bfcc3499b50cd2e942a3f0712ee377985a0c9251afd0a606f0d8ddbe8"
         },
         {
           "path": "spec/04-Security.md",
-          "sha256": "b05cb302e2ce1dc9ba332b157098118b925d2a41f3a9e217758709e34206dfb3"
+          "sha256": "c45309d0f43141c41926ca6089bb5de8adf05b7f83c9b7f6e1c7c7fcccfe7ea4"
         },
         {
           "path": "spec/05-Aesthetics.md",
-          "sha256": "db613e7957a40d9f1fa4484743a0088dc165b1ce73b820cab4bd96fc762b9127"
+          "sha256": "51d8f1de76c8bfed768bf471cd00e1599928da78c44ae5a6fc73ef9ad4e8a6c4"
         },
         {
           "path": "spec/06-Process-and-Governance.md",
-          "sha256": "93f9aa1953a004d41b41cbb01b337aea0457756702ad7090cb52bc4335efab34"
+          "sha256": "51bdd08820be27656fdd52828a91fed9f42bfd7ee23ed23612d99b41fd01573e"
         },
         {
           "path": "spec/07-Changelog-and-Errata.md",
-          "sha256": "d40755ced7a1b3e7246cc9485573428a91aa8b9ac371bf8a9b9ff5351d2734da"
+          "sha256": "e5e87d4a78a7183031dc2023e330b1963f592096f9a3d32a21d2b5287c986281"
         },
         {
           "path": "spec/08-Proof-Checklist.md",
-          "sha256": "b9b838fcc823795c1de1945112e839edd4036a8bfcaf3ed9ddd26b38ceffa9c2"
+          "sha256": "d335511bc6e7c91423c634dd916422a7ecfd00e2ace7f8147ae53fd408247b95"
         }
       ]
     }
@@ -472,6 +472,98 @@
       ],
       "untagged": "candidate",
       "deprecation": "@deprecated <version> <replacement>"
+    },
+    "contract30Retirement": {
+      "package": "kariricode/contract",
+      "release": "3.0.0",
+      "erratum": "E-102",
+      "retiredTypes": [
+        {
+          "type": "KaririCode\\Contract\\Logging\\Behavioral\\Configurable",
+          "decision": "ADR-015"
+        },
+        {
+          "type": "KaririCode\\Contract\\Logging\\Behavioral\\Loggable",
+          "decision": "ADR-015"
+        },
+        {
+          "type": "KaririCode\\Contract\\Logging\\Behavioral\\LoggerConfigurable",
+          "decision": "ADR-015"
+        },
+        {
+          "type": "KaririCode\\Contract\\Logging\\LogFormatter",
+          "decision": "ADR-015"
+        },
+        {
+          "type": "KaririCode\\Contract\\Logging\\LogHandler",
+          "decision": "ADR-015"
+        },
+        {
+          "type": "KaririCode\\Contract\\Logging\\LogLevel",
+          "decision": "ADR-015"
+        },
+        {
+          "type": "KaririCode\\Contract\\Logging\\LogProcessor",
+          "decision": "ADR-015"
+        },
+        {
+          "type": "KaririCode\\Contract\\Logging\\LogRotator",
+          "decision": "ADR-015"
+        },
+        {
+          "type": "KaririCode\\Contract\\Logging\\Logger",
+          "decision": "ADR-015"
+        },
+        {
+          "type": "KaririCode\\Contract\\Logging\\LoggerExtendedInterface",
+          "decision": "ADR-015"
+        },
+        {
+          "type": "KaririCode\\Contract\\Logging\\LoggingManager",
+          "decision": "ADR-015"
+        },
+        {
+          "type": "KaririCode\\Contract\\Logging\\Structural\\ContextAware",
+          "decision": "ADR-015"
+        },
+        {
+          "type": "KaririCode\\Contract\\Logging\\Structural\\FormatterAware",
+          "decision": "ADR-015"
+        },
+        {
+          "type": "KaririCode\\Contract\\Logging\\Structural\\HandlerAware",
+          "decision": "ADR-015"
+        },
+        {
+          "type": "KaririCode\\Contract\\Logging\\Structural\\LoggerAware",
+          "decision": "ADR-015"
+        },
+        {
+          "type": "KaririCode\\Contract\\Logging\\Structural\\ProcessorAware",
+          "decision": "ADR-015"
+        },
+        {
+          "type": "KaririCode\\Contract\\Processor\\Attribute\\BaseProcessorAttribute",
+          "decision": "ADR-016"
+        },
+        {
+          "type": "KaririCode\\Contract\\Processor\\Attribute\\CustomizableMessageAttribute",
+          "decision": "ADR-016"
+        },
+        {
+          "type": "KaririCode\\Contract\\Processor\\Attribute\\ProcessableAttribute",
+          "decision": "ADR-016"
+        },
+        {
+          "type": "KaririCode\\Contract\\Processor\\ProcessingResult",
+          "decision": "ADR-016"
+        },
+        {
+          "type": "KaririCode\\Contract\\Processor\\ValidatableProcessor",
+          "decision": "ADR-016"
+        }
+      ],
+      "mutationApplicability": "requires-independently-verified-declaration-only-proof"
     },
     "declarations": {
       "composerKey": "extra.kariricode",
