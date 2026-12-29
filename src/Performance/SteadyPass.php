@@ -25,16 +25,4 @@ final readonly class SteadyPass
         }
         $this->instructions = $longer->instructions - $shorter->instructions;
     }
-
-    /** @return array{mode: string, instructions: int, runs: list<int>, gc_runs: list<int>, php_version: string} */
-    public function toArray(): array
-    {
-        return [
-            'mode' => $this->mode->value,
-            'instructions' => $this->instructions,
-            'runs' => [$this->shorter->instructions, $this->longer->instructions],
-            'gc_runs' => [$this->shorter->record->gcRuns, $this->longer->record->gcRuns],
-            'php_version' => $this->longer->record->phpVersion,
-        ];
-    }
 }

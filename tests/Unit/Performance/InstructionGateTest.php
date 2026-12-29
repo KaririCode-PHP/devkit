@@ -46,6 +46,21 @@ final class InstructionGateTest extends TestCase
     }
 
     #[Test]
+    public function retainsBothCollectionCountsInItsLaneVerdict(): void
+    {
+        $shorter = new InstructionRun(1_000, new RuntimeRecord('8.4.21', true, true, 1, false));
+        $longer = new InstructionRun(1_600, new RuntimeRecord('8.4.21', true, true, 3, false));
+        $pass = new SteadyPass(RunMode::Jit, $shorter, $longer);
+        $baseline = new InstructionBaseline('8.4.21', ['work/jit' => ['instructions' => 600, 'ratio' => null]]);
+
+        $outcome = $this->gate()->evaluate(['work/jit' => $pass], $baseline, '8.4.21');
+
+        $this->assertSame([1, 3], $outcome['lanes'][0]['gc_runs']);
+        $this->assertSame(600, $outcome['lanes'][0]['instructions']);
+        $this->assertSame('passed', $outcome['status']);
+    }
+
+    #[Test]
     public function aReferenceTurnsTheValueIntoARatioThatSurvivesANewPhp(): void
     {
         $gate = $this->gate();

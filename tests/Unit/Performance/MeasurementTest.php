@@ -162,7 +162,9 @@ final class MeasurementTest extends TestCase
         $pass = new SteadyPass(RunMode::Jit, $shorter, $longer);
 
         $this->assertSame(600, $pass->instructions);
-        $this->assertSame(['mode' => 'jit', 'instructions' => 600, 'runs' => [1_000, 1_600], 'gc_runs' => [1, 3], 'php_version' => '8.4.21'], $pass->toArray());
+        $this->assertSame(RunMode::Jit, $pass->mode);
+        $this->assertSame($shorter, $pass->shorter);
+        $this->assertSame($longer, $pass->longer);
     }
 
     #[Test]

@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- Keep steady-pass measurements as typed values and assemble their collection counts at the instruction gate boundary, preserving the existing lane evidence schema (issue #123).
 - Identify the individual invalid `tools` entry in configuration diagnostics without printing its constraint value (issue #123).
 - Respect `NO_COLOR` and redirected output in the CLI presentation and default tool colour flags (issue #123).
 - Report coverage-export failures on stderr independently of PHP error-display settings.

@@ -79,7 +79,7 @@ final readonly class InstructionGate
             'benchmark' => explode('/', $lane, 2)[0],
             'mode' => $pass->mode->value,
             'instructions' => $pass->instructions,
-            'gc_runs' => $pass->toArray()['gc_runs'],
+            'gc_runs' => [$pass->shorter->record->gcRuns, $pass->longer->record->gcRuns],
             'ratio' => $ratio,
             'baseline' => $expected,
             'change' => $change,
