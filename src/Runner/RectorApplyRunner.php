@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Runner;
 
+use KaririCode\Devkit\Core\TerminalOutput;
 use Override;
 
 /**
@@ -35,7 +36,7 @@ final class RectorApplyRunner extends AbstractToolRunner
             'process',
             '--config',
             $this->configFile('rector.php', 'rector.php'),
-            '--ansi',
+            TerminalOutput::colorEnabled(\STDOUT) ? '--ansi' : '--no-ansi',
         ];
     }
 }

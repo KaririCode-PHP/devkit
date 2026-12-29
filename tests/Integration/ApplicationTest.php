@@ -77,6 +77,22 @@ final class ApplicationTest extends KcodeTestCase
         $this->assertDirectoryDoesNotExist($this->projectRoot . '/.kcode');
     }
 
+    #[Test]
+    public function humanReadableOutputHasNoColorWhenPiped(): void
+    {
+        foreach (['', '1', '0'] as $noColor) {
+            $environment = ['NO_COLOR' => $noColor];
+            foreach ([['--version'], ['--help'], ['not-a-command'], ['test']] as $arguments) {
+                $result = $this->kcode($arguments, null, $environment);
+                $this->assertStringNotContainsString("\x1b[", $result['stdout']);
+                $this->assertStringNotContainsString("\x1b[", $result['stderr']);
+            }
+            $invalid = $this->kcode(['--version'], null, ['KCODE_DOCKER' => 'invalid', ...$environment]);
+            $this->assertSame(2, $invalid['exitCode']);
+            $this->assertStringNotContainsString("\x1b[", $invalid['stderr']);
+        }
+    }
+
     /** The text of an output without its terminal colors. */
     private function plain(string $output): string
     {

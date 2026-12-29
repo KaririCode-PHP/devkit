@@ -195,7 +195,7 @@ final class ProvisioningTest extends KcodeTestCase
     {
         $result = $this->kcode($command, environment: [$variable => 'ture']);
 
-        $this->assertSame("\033[31m✗\033[0m Invalid {$variable}: Expected 1, true, yes, on, 0, false, no or off.\n", $result['stderr']);
+        $this->assertSame("✗ Invalid {$variable}: Expected 1, true, yes, on, 0, false, no or off.\n", $result['stderr']);
         $this->assertSame(2, $result['exitCode']);
         $this->assertSame('', $this->composerCalls());
         $this->assertSame('', $this->dockerCalls());

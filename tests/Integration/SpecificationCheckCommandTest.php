@@ -68,7 +68,7 @@ final class SpecificationCheckCommandTest extends KcodeTestCase
             \sprintf("KaririCode Specification %s (%s), ARFA %s, from %s\n\n", $specification->version, $specification->status, $specification->arfaVersion, $specification->source()),
             $result['stdout'],
         );
-        $this->assertStringContainsString("✓\033[0m extra.kariricode.arfa.level: ARFA {$specification->arfaVersion}, level 1 (", $result['stdout']);
+        $this->assertStringContainsString("✓ extra.kariricode.arfa.level: ARFA {$specification->arfaVersion}, level 1 (", $result['stdout']);
         $this->assertStringEndsWith("\nspec:check: passed (8 passed, 0 warning(s), 0 failed, 0 incomplete)\n", $result['stdout']);
         $this->assertSame('', $result['stderr']);
         // It reads the project and writes nothing, not even the toolchain directory.
@@ -110,8 +110,8 @@ final class SpecificationCheckCommandTest extends KcodeTestCase
         $result = $this->kcode(['spec:check']);
 
         $this->assertSame(Specification::bundled()->exitStatus['failed'], $result['exitCode'], $result['stdout'] . $result['stderr']);
-        $this->assertStringContainsString("✗\033[0m extra.kariricode.arfa.level: not declared; the specification requires it\n", $result['stdout']);
-        $this->assertStringContainsString("✗\033[0m root_configs: kcode runs its generated configuration; set 'root_configs' => true in devkit.php\n", $result['stdout']);
+        $this->assertStringContainsString("✗ extra.kariricode.arfa.level: not declared; the specification requires it\n", $result['stdout']);
+        $this->assertStringContainsString("✗ root_configs: kcode runs its generated configuration; set 'root_configs' => true in devkit.php\n", $result['stdout']);
         $this->assertStringEndsWith("\nspec:check: failed (0 passed, 1 warning(s), 7 failed, 0 incomplete)\n", $result['stdout']);
     }
 

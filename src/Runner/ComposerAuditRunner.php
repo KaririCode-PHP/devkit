@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Runner;
 
 use KaririCode\Devkit\Core\ComposerResolver;
 use KaririCode\Devkit\Core\ExecutableSearch;
+use KaririCode\Devkit\Core\TerminalOutput;
 use Override;
 
 /**
@@ -35,7 +36,7 @@ final class ComposerAuditRunner extends AbstractToolRunner
     #[Override]
     protected function defaultArguments(): array
     {
-        return ['audit', '--format=plain', '--ansi'];
+        return ['audit', '--format=plain', TerminalOutput::colorEnabled(\STDOUT) ? '--ansi' : '--no-ansi'];
     }
 
     /**

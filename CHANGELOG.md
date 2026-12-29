@@ -8,6 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- Identify the individual invalid `tools` entry in configuration diagnostics without printing its constraint value (issue #123).
+- Respect `NO_COLOR` and redirected output in the CLI presentation and default tool colour flags (issue #123).
+
 ---
 
 ## [1.15.0] — 2026-12-28

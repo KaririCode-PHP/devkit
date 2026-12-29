@@ -39,10 +39,10 @@ final class FormatCommandTest extends KcodeTestCase
         $this->assertMatchesRegularExpression(
             '/  KaririCode Devkit — Format\n─+\n'
             . '▸ Running php-cs-fixer fix…\n'
-            . preg_quote("php-cs-fixer fix --config {$this->projectRoot}/.kcode/php-cs-fixer.php --diff --ansi src", '/') . '\n'
+            . preg_quote("php-cs-fixer fix --config {$this->projectRoot}/.kcode/php-cs-fixer.php --diff --no-ansi src", '/') . '\n'
             . '✓ CS-Fixer done \(\d+\.\d{2}s\)\n\n'
             . '▸ Running rector process…\n'
-            . preg_quote("rector process --config {$this->projectRoot}/.kcode/rector.php --ansi src", '/') . '\n'
+            . preg_quote("rector process --config {$this->projectRoot}/.kcode/rector.php --no-ansi src", '/') . '\n'
             . '✓ Rector done \(\d+\.\d{2}s\)\n$/u',
             $output,
         );

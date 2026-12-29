@@ -11,6 +11,7 @@ use const FILTER_VALIDATE_BOOL;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Core\ProjectContext;
 use KaririCode\Devkit\Core\RootConfigs;
+use KaririCode\Devkit\Core\TerminalOutput;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use Override;
 
@@ -92,7 +93,7 @@ final class PhpUnitRunner extends AbstractToolRunner
             '--configuration',
             $this->configFile('phpunit.xml.dist', ...RootConfigs::PHPUNIT),
             '--testdox',
-            '--colors=always',
+            TerminalOutput::colorEnabled(\STDOUT) ? '--colors=always' : '--colors=never',
         ];
     }
 

@@ -185,7 +185,28 @@ final readonly class DevkitConfig
      */
     public function toolVersions(): array
     {
-        return $this->stringMap('tools', []);
+        if (! $this->sets('tools')) {
+            return [];
+        }
+        $entries = Decoded::array($this->overrides['tools']) ?? throw InvalidDevkitConfigurationException::typeMismatch(
+            key: 'tools',
+            expected: ConfigurationValueShape::StringsByName,
+            actual: $this->overrides['tools'],
+        );
+        $versions = [];
+        foreach (array_keys($entries) as $name) {
+            $key = \sprintf('tools[%s]', $name);
+            if (! \is_string($name)) {
+                throw InvalidDevkitConfigurationException::typeMismatch(key: $key, expected: ConfigurationValueShape::String, actual: $name);
+            }
+            $versions[$name] = Decoded::string($entries[$name]) ?? throw InvalidDevkitConfigurationException::typeMismatch(
+                key: $key,
+                expected: ConfigurationValueShape::String,
+                actual: $entries[$name],
+            );
+        }
+
+        return $versions;
     }
 
     public function hasOverrides(): bool
