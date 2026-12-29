@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Tests\Conformance;
+
+use PhpParser\Node\Stmt\ClassLike;
+use PhpParser\Node\Stmt\ClassMethod;
+use PhpParser\NodeFinder;
+use PhpParser\ParserFactory;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+final class SourceConformanceTest extends TestCase
+{
+    #[Test]
+    public function sourceDoesNotOverrideInferredTypesInline(): void
+    {
+        foreach (self::phpFiles('src') as $file) {
+            $source = self::read($file);
+            foreach (\PhpToken::tokenize($source) as $token) {
+                if (T_DOC_COMMENT === $token->id) {
+                    self::assertDoesNotMatchRegularExpression('/@var\s+[^\r\n*]+\s+\$[a-zA-Z_][a-zA-Z0-9_]*/', $token->text, $file . ':' . $token->line);
+                }
+            }
+        }
+    }
+
+    #[Test]
+    public function sourceTypeNamesDoNotUseForbiddenSuffixes(): void
+    {
+        $parser = new ParserFactory()->createForNewestSupportedVersion();
+        $finder = new NodeFinder();
+        foreach (self::phpFiles('src') as $file) {
+            $nodes = $parser->parse(self::read($file)) ?? [];
+            foreach ($finder->findInstanceOf($nodes, ClassLike::class) as $type) {
+                if (null !== $type->name) {
+                    self::assertDoesNotMatchRegularExpression('/(?:Manager|Helper|Util|Interface)$/', $type->name->toString(), $file . ':' . $type->getStartLine());
+                }
+            }
+        }
+    }
+
+    #[Test]
+    public function suiteMethodsUseAttributesInsteadOfNamingConventions(): void
+    {
+        $parser = new ParserFactory()->createForNewestSupportedVersion();
+        $finder = new NodeFinder();
+        foreach (['tests/Unit', 'tests/Integration', 'tests/Conformance'] as $directory) {
+            foreach (self::phpFiles($directory) as $file) {
+                $nodes = $parser->parse(self::read($file)) ?? [];
+                foreach ($finder->findInstanceOf($nodes, ClassMethod::class) as $method) {
+                    self::assertFalse(self::usesLegacyTestConvention($method), $file . ':' . $method->getStartLine());
+                }
+            }
+        }
+    }
+
+    private static function usesLegacyTestConvention(ClassMethod $method): bool
+    {
+        // PHPUnit discovers public methods by a legacy test prefix or a
+        // #[Test] attribute. Reject the former, including docblock @test.
+        return $method->isPublic() && (str_starts_with($method->name->toString(), 'test')
+            || preg_match('/(?:^|\s)@test(?:\s|$)/', $method->getDocComment()?->getText() ?? '') === 1);
+    }
+
+    /** @return iterable<string> */
+    private static function phpFiles(string $directory): iterable
+    {
+        $root = \dirname(__DIR__, 2) . '/' . $directory;
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
+        foreach ($files as $file) {
+            if ($file instanceof \SplFileInfo && $file->isFile() && 'php' === $file->getExtension()) {
+                yield $file->getPathname();
+            }
+        }
+    }
+
+    private static function read(string $file): string
+    {
+        $source = file_get_contents($file);
+        self::assertIsString($source);
+
+        return $source;
+    }
+}

@@ -67,6 +67,7 @@
         "complexity": "bin/kcode complexity",
         "perf-audit": "bin/kcode perf:audit",
         "test": "bin/kcode test",
+        "test-conformance": "bin/kcode test --testsuite=Conformance",
         "psalm": "bin/kcode run psalm",
         "kcode:init": "bin/kcode init",
         "kcode:test": "bin/kcode test",

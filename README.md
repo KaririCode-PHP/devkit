@@ -425,6 +425,8 @@ The Composer scripts and the `Makefile` wrap the same steps:
 The Specification §29.1 aliases (unreleased) are `composer phpstan`, `composer cs-check`,
 `composer complexity`, `composer perf-audit`, `composer test` and `composer psalm`.
 They delegate to the DevKit commands using the committed configuration.
+`composer test-conformance` (unreleased) runs the initial source and test naming
+checks from §29.2; this is partial coverage of the conformance rules.
 [Building](docs/BUILDING.md) describes the PHAR build, and [CI](docs/CI.md)
 the gates a pull request passes.
 
