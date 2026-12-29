@@ -11,6 +11,7 @@ use const JSON_UNESCAPED_SLASHES;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\PerformanceWorkspaceException;
 use KaririCode\Devkit\Performance\PerformanceEvidence;
+use KaririCode\Devkit\Performance\PerformanceReport;
 use KaririCode\Devkit\Security\Workspace;
 use Override;
 
@@ -44,7 +45,7 @@ abstract class AbstractPerformanceCommand extends AbstractCommand
 
     protected function printEvidence(PerformanceEvidence $evidence): int
     {
-        $this->line(json_encode($evidence->toArray(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
+        $this->line(json_encode(PerformanceReport::jsonDocument($evidence), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
 
         return $evidence->exitCode();
     }
