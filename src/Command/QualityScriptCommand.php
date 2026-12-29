@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\BundledFiles;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Exception\UnknownQualityScriptException;
 use KaririCode\Devkit\Performance\ComplexityLaneContext;
@@ -30,7 +31,7 @@ final class QualityScriptCommand extends AbstractCommand
         'complexity' => ['complexity.php', 'Check architectural complexity budgets [source-dir [baseline.json]]', true, '[<source-dir> [<baseline.json>]]', true, true],
         'secret:scan' => ['secret-scan.php', 'Scan project files for credential patterns [--self-test]', false, '[--self-test]', false, false],
         'sbom' => ['sbom.php', 'Generate CycloneDX 1.5 from Composer locks [output]', false, '[<output>]', false, false],
-        'config:providers' => ['config-providers.php', 'Check that the configuration each ConfigProvider declares agrees with itself [source-dir]', false, '[<source-dir>]', false, false],
+        'config:providers' => ['config-providers.php', 'Check that the configuration each ConfigProvider declares agrees with itself [source-dir]', false, '[<source-dir>] [--json]', false, false],
         'coverage:evidence' => ['coverage-evidence.php', 'Export trusted PHPUnit line-coverage evidence', true, '<coverage.php> <repository> <revision> <run_id> <output.json>', false, false],
     ];
 
@@ -73,6 +74,12 @@ final class QualityScriptCommand extends AbstractCommand
     }
 
     #[Override]
+    public function supportsJson(): bool
+    {
+        return 'config:providers' === $this->commandName;
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
         $executor = $devkit->executor();
@@ -91,6 +98,27 @@ final class QualityScriptCommand extends AbstractCommand
             $contents[] = BundledFiles::script('cognitive/LegacyCognitiveTransport.php');
         }
 
-        return new BundledFiles($executor, $context)->with($contents, static fn(array $files): int => $executor->passthru(['php', ...$files, ...$arguments]));
+        return new BundledFiles($executor, $context)->with($contents, fn(array $files): int => $this->runScript($executor, [...$files, ...$arguments]));
+    }
+
+    /** @param list<string> $arguments */
+    private function runScript(ProcessExecutor $executor, array $arguments): int
+    {
+        $json = $this->supportsJson() ? array_search('--json', $arguments, true) : false;
+        if (false === $json) {
+            $status = $executor->passthru(['php', ...$arguments]);
+
+            return $this->supportsJson() ? self::checkStatus($status) : $status;
+        }
+
+        unset($arguments[$json]);
+        $result = $executor->execute($this->commandName, ['php', ...array_values($arguments)]);
+
+        return $this->printToolReport($this->commandName, self::checkStatus($result->exitCode), [$result]);
+    }
+
+    private static function checkStatus(int $status): int
+    {
+        return \in_array($status, [0, 1], true) ? $status : 2;
     }
 }

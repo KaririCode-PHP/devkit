@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Provide a machine-readable quality-tool report for `config:providers --json` with the check exit status (issue #123).
 - Add an initial dedicated §29.2 conformance test suite covering inline type overrides and forbidden naming conventions (issue #123).
 - Provide the Specification §29.1 Composer aliases for static analysis, style, complexity, algorithmic cost, unit tests and Psalm (issue #123).
 
