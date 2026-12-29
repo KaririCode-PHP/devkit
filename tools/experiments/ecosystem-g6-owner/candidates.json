@@ -2,21 +2,39 @@
   "schema_version": "1.0",
   "include": [
     {
-      "repository": "KaririCode-PHP/rest-api",
-      "slug": "rest-api",
-      "pr": 10,
-      "revision": "ceaeeb6464dc6213fbf3989cb94dace96b73dc5b",
-      "tree": "d827637bc91fd0591df0e4fe617a71adf24d6f5e",
-      "source_sha256": "51f211d5cdbcbe1cd84152cf4ca96f157674f83b1a33ff25bb165bc0154e0dcd",
-      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
-    },
-    {
       "repository": "KaririCode-PHP/error-handling",
       "slug": "error-handling",
       "pr": 9,
-      "revision": "8195749941cc5c6c2d6429a754cb707a47256133",
-      "tree": "5f0351d904f799f8e81f382a055be265b62a6708",
-      "source_sha256": "5d0a1934c683ad6fdf8082b3c10987a0515d8216e27fda4a780872d392545909",
+      "revision": "a95d95f11598737ac710fc91b5d2a1a0b6ae6055",
+      "tree": "fc04ba226d13a0f7ac5bfce0f4d3d1ea1b5012a3",
+      "source_sha256": "13bd93d756434014faf86598494c992eec88995e41bd4b4f36374a5b0d441949",
+      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
+    },
+    {
+      "repository": "KaririCode-PHP/grpc",
+      "slug": "grpc",
+      "pr": 12,
+      "revision": "9881863586fc94f3b96ba27c2982a04ea4d2b82d",
+      "tree": "801db5a125fa3323e2b171b6a3e82a06877b476f",
+      "source_sha256": "de9583016b5ed5c2e7818a74f20ed46c4364a7b2cfede9e4565bfe07c7e2b8d8",
+      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
+    },
+    {
+      "repository": "KaririCode-PHP/sse",
+      "slug": "sse",
+      "pr": 13,
+      "revision": "ee1f75f430852957318d4bb336c58d359892c399",
+      "tree": "305f828f473a137692296beeaa0c288c9323a5f7",
+      "source_sha256": "7cc329b22e52b9abb1e276f10a3db0ba2eb17a20010e5a2e24b5ba39a712f35c",
+      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
+    },
+    {
+      "repository": "KaririCode-PHP/notification",
+      "slug": "notification",
+      "pr": 6,
+      "revision": "eab8c4532eacd7efc31a2bdadf440ca4d8b184d9",
+      "tree": "0f286dd341c2f803a0f9e37f8d8c149ba7289fe0",
+      "source_sha256": "32bc40c827a37b13a9b79f1798f7dc9cc5f366634504872532c566398a5d83c5",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     }
   ]
