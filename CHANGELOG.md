@@ -21,6 +21,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- Pin the signed KaririCode Specification v4.11.1 (E-102). This updates the bundled manifest, not mutation applicability or other admission controls.
+
 - Retain the legacy internal exception catch families as abstract types; remove arbitrary constructors and obsolete factories in favor of coded named constructors. The CLI contract is unchanged (ADR-042, issue #123).
 - Project dependency review and release admission JSON at a dedicated output boundary, preserving the existing document fields and verdicts (issue #123).
 - Decode benchmark plans and command mode lists at the input boundary, preserving the typed plan and existing CLI contract (issue #123).
