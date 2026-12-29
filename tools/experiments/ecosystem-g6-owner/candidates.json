@@ -2,12 +2,12 @@
   "schema_version": "1.0",
   "include": [
     {
-      "repository": "KaririCode-PHP/service-client",
-      "slug": "service-client",
-      "pr": 17,
-      "revision": "d251ca7e681bddd0e0c43021354f6b90d646aa40",
-      "tree": "0f3dd7895c9e6ce15e6f91ee16a33134425a5284",
-      "source_sha256": "cc9fef1ea3eaa8002cd726b184505459700d73ef59d415dd1eab402ba56d69c4",
+      "repository": "KaririCode-PHP/queue",
+      "slug": "queue",
+      "pr": 28,
+      "revision": "27f72136bfffcc2e6b60a3049913c323ce5bfec2",
+      "tree": "4ac2970c3e4145a884dd6dc3da6edf0fbb6b99ca",
+      "source_sha256": "0d34a12e6c76c6d64dbe361ef8b3bf0ac3a448223345042a631fa0a8b1bec346",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     }
   ]
