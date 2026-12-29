@@ -2,12 +2,21 @@
   "schema_version": "1.0",
   "include": [
     {
-      "repository": "KaririCode-PHP/framework",
-      "slug": "framework",
-      "pr": 45,
-      "revision": "558821de60676db882d9800fec6dd5c82db0da4b",
-      "tree": "2b283117c1c5023fd96f05d1f7e8bf30c0ac66ab",
-      "source_sha256": "bb261698c6883327e734f9c9237a21500ce08a65de943fb2bd1b4fab9245c506",
+      "repository": "KaririCode-PHP/serializer",
+      "slug": "serializer",
+      "pr": 26,
+      "revision": "33755946513ea5aedf90293427673f25760dcfd2",
+      "tree": "645db491bd4c92745a97e20e51ebc3df213b833c",
+      "source_sha256": "1f31aa3f2645a9db7ba58ed1296b5f68262f6bfbb2cce35ea0b1090eb923e35e",
+      "config_sha256": "6e011efb01895c46333cad840124ddb5e1cf04379b54b3f3c28ce5f37d9dea03"
+    },
+    {
+      "repository": "KaririCode-PHP/tenancy",
+      "slug": "tenancy",
+      "pr": 17,
+      "revision": "cb40a83757753ae5b4cbdc4b519c1867b0ba600a",
+      "tree": "143219a7966663e2947ed9ee19445996ec872d0e",
+      "source_sha256": "8bd82ba054a77a5d6f31859575ded470f310fd6b3db642aa0523a17919eebc4f",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     }
   ]
