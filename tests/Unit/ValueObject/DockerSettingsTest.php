@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\ValueObject;
 
+use KaririCode\Devkit\Core\DockerConfiguration;
 use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\ValueObject\DockerSettings;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -13,13 +14,14 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(DockerSettings::class)]
+#[CoversClass(DockerConfiguration::class)]
 #[UsesClass(ConfigurationException::class)]
 final class DockerSettingsTest extends TestCase
 {
     #[Test]
     public function fromEmptyArrayAppliesKaririCodeDefaults(): void
     {
-        $settings = DockerSettings::fromArray([], '8.4');
+        $settings = DockerConfiguration::settings([], '8.4');
 
         $this->assertFalse($settings->enabled);
         $this->assertSame('8.4', $settings->phpVersion);
@@ -37,7 +39,7 @@ final class DockerSettingsTest extends TestCase
     #[Test]
     public function fromArrayReadsEveryKey(): void
     {
-        $settings = DockerSettings::fromArray([
+        $settings = DockerConfiguration::settings([
             'enabled' => true,
             'php_version' => '8.5',
             'image' => 'kariricode/php-api-stack:dev',
@@ -84,11 +86,11 @@ final class DockerSettingsTest extends TestCase
     /** @param array<string, mixed> $settings */
     #[Test]
     #[DataProvider('invalidSettings')]
-    public function fromArrayRejectsInvalidValues(array $settings, string $key): void
+    public function decoderRejectsInvalidValues(array $settings, string $key): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionMessage(\sprintf('Invalid devkit.php key "%s"', $key));
 
-        DockerSettings::fromArray($settings, '8.4');
+        DockerConfiguration::settings($settings, '8.4');
     }
 }
