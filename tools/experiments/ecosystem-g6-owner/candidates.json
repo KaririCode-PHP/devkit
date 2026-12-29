@@ -2,12 +2,21 @@
   "schema_version": "1.0",
   "include": [
     {
-      "repository": "KaririCode-PHP/authenticator",
-      "slug": "authenticator",
-      "pr": 20,
-      "revision": "006fa06ba1c7a9b3a6c2ca220887736b77dc8fcd",
-      "tree": "8b38241de29a74e07c464ec33eebcc0a19ab9416",
-      "source_sha256": "92f4f96cd82957e8e6feca54f31f637aadb2d97793d9178b22f9adf3daba9ee3",
+      "repository": "KaririCode-PHP/queue",
+      "slug": "queue",
+      "pr": 29,
+      "revision": "0cdbd4b399cc77764099cfa777235e09ddf4ab36",
+      "tree": "6614862adb26e52608fbd33688fc7edf37e82fe5",
+      "source_sha256": "cfb1a04c1df9aa747d85ff987d6f87dcc319b4783524ff54f92968ca7254192a",
+      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
+    },
+    {
+      "repository": "KaririCode-PHP/framework",
+      "slug": "framework",
+      "pr": 44,
+      "revision": "abdd3b443402f7d5a86c8bf13f711bab22ae1cd7",
+      "tree": "b572d49fa17eca7898b25c33d5ec974652fdb045",
+      "source_sha256": "3172b3fbe955c859395d50943f57ba1eca318c7b9fc3d9226bbbdf4ba7c3fdfb",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     }
   ]
