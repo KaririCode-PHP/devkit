@@ -2,12 +2,12 @@
   "schema_version": "1.0",
   "include": [
     {
-      "repository": "KaririCode-PHP/framework",
-      "slug": "framework",
-      "pr": 45,
-      "revision": "30a1afcc207eb29fb0f09b9e60acc6074661927d",
-      "tree": "8660126811981ce37d28c9e60926cc0a81b0829b",
-      "source_sha256": "363bac2b20f36ff24b3fe61a01a25818b23d61d0c1c1db914ec249a86aa7dbc8",
+      "repository": "KaririCode-PHP/dependency-injection",
+      "slug": "dependency-injection",
+      "pr": 31,
+      "revision": "b6e01546a733a39b4d7edbfeb347c9fd64f7b9de",
+      "tree": "021f4aceb92a045d717b39f2105ba418ddbb0664",
+      "source_sha256": "80d75986fbadd5b13ba765f2a0abd4bd6253c347af453cb1c52c2d371131463c",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     }
   ]

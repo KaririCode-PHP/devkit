@@ -8,7 +8,7 @@ The owner-approved shared scope (61 projects) plus Serializer’s separately app
 PR number; the immutable candidate list `candidates.json` pins each exact
 revision, tree and Git archive digest. Manifest SHA-256:
 
-`2a72817aa561e6c6bf191c15d21dff0a90c1efb5538d7280f2e4c4d4a36ae932`
+`bae15cd9570f015db64b7dd9e5be06f23951ccc4a29f4fa8343f449d60ba2e8b`
 
 The 61 shared projects use the same six-provider pins, explicit direct
 Composer transport (schema 1.1), and medium policy. Serializer retains its
