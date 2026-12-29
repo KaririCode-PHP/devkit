@@ -15,6 +15,7 @@ import re
 import subprocess
 import threading
 import time
+import xml.etree.ElementTree as ET
 
 import mutation_runtime_profile as runtime_profile
 
@@ -28,6 +29,12 @@ COUNTS = tuple(CATEGORIES.values()) + ('skippedCount',)
 TOOL = ['php', '.kcode/vendor/bin/infection']
 OPTIONS = ['--only-covering-test-cases', '--no-progress', '--show-mutations=0']
 CONFIG = 'infection.json5'
+NATIVE_SUMMARY = {
+    'Total': 'totalMutantsCount', 'Killed by Test Framework': 'killedCount',
+    'Killed by Static Analysis': 'killedByStaticAnalysisCount', 'Errored': 'errorCount',
+    'Syntax Errors': 'syntaxErrorCount', 'Escaped': 'escapedCount', 'Timed Out': 'timeOutCount',
+    'Skipped': 'skippedCount', 'Ignored': 'ignoredCount', 'Not Covered': 'notCoveredCount',
+}
 
 
 def require(condition, message):
@@ -114,7 +121,7 @@ def historical_weights(paths, report):
             for p in paths}
 
 
-def plan(count, historical=None, history_report=None, runtime_history=None):
+def plan(count, historical=None, history_report=None, runtime_history=None, native_devkit=False):
     paths = source_paths()
     weights = {name: max(1, pathlib.Path(name).stat().st_size) for name in paths}
     model = 'file_bytes'
@@ -131,12 +138,14 @@ def plan(count, historical=None, history_report=None, runtime_history=None):
         weights = runtime_profile.weights(paths, runtime_history)
         model = 'measured_process_runtime'
     return {'schema': 1, 'identity': identity(), 'sources': paths,
+            **({'profile': 'native-devkit'} if native_devkit else {}),
             'groups': make_plan(paths, weights, count),
             'weight_model': model, 'weights_digest': digest(weights)}
 
 
 def validate_plan(value):
     require(value['schema'] == 1, 'unsupported plan schema')
+    require(value.get('profile', 'standard') in ('standard', 'native-devkit'), 'unknown profile')
     groups = value['groups']
     require([g['index'] for g in groups] == list(range(len(groups))), 'invalid shard indexes')
     paths = [p for g in groups for p in g['paths']]
@@ -240,7 +249,106 @@ def trace_profile(directory, paths, stats):
     return hashlib.sha256((directory / 'runtime-profile.json').read_bytes()).hexdigest()
 
 
-def execute(value, mode, output, threads, index=None, trace=False):
+
+def read_reports(directory, native_devkit=False):
+    directory = pathlib.Path(directory)
+    if not native_devkit:
+        report = read(directory / 'mutations.json')
+        summary = read(directory / 'summary.json')['stats']
+    else:
+        report = read(directory / 'infection.json')
+        summary = {}
+        for line in (directory / 'summary.log').read_text(encoding='utf-8').splitlines():
+            if not line.strip():
+                continue
+            match = re.fullmatch(r'([^:]+): ([0-9]+)', line)
+            require(match is not None and match[1] in NATIVE_SUMMARY, 'unknown native summary row')
+            key = NATIVE_SUMMARY[match[1]]
+            require(key not in summary, 'duplicate native summary row')
+            summary[key] = int(match[2])
+        require(set(summary) == {'totalMutantsCount', *COUNTS}, 'incomplete native summary')
+    require(all(report['stats'].get(k) == v for k, v in summary.items()), 'summary mismatch')
+    return report, summary
+
+
+def coverage_inputs():
+    root = pathlib.Path.cwd().resolve()
+    require(not capture(['git', 'status', '--porcelain', '--untracked-files=normal']),
+            'coverage requires a clean checkout')
+    names = subprocess.check_output(['git', 'ls-files', '-z']).decode().split('\0')
+    names = set(filter(None, names)) | {'composer.lock', '.kcode/composer.lock',
+            'vendor/composer/installed.json', '.kcode/vendor/composer/installed.json'}
+    files = {}
+    for name in sorted(names):
+        path = root / name
+        require(path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(root),
+                f'invalid coverage input: {name}')
+        files[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    runtime = capture(['php', '-r',
+        'echo json_encode([PHP_VERSION, PHP_SAPI, PHP_OS_FAMILY, phpversion("pcov"), get_loaded_extensions()]);'])
+    return {'root': str(root), 'files': files, 'runtime': json.loads(runtime)}
+
+
+def coverage_reports(directory):
+    root = pathlib.Path.cwd().resolve()
+    cases = ET.parse(directory / 'junit.xml').getroot().findall('.//testcase')
+    require(cases and not any(c.findall('failure') or c.findall('error') or c.findall('skipped') for c in cases),
+            'initial tests not complete and passing')
+    index = ET.parse(directory / 'coverage-xml/index.xml').getroot()
+    projects = index.findall('.//{*}project')
+    require(projects and all(pathlib.Path(p.attrib['source']).is_absolute() and
+            pathlib.Path(p.attrib['source']).resolve().is_relative_to(root) for p in projects),
+            'coverage source root mismatch')
+    reports = {}
+    for path in sorted(directory.rglob('*')):
+        require(not path.is_symlink(), 'coverage artifact symlink')
+        if path.is_file() and path.name != 'receipt.json':
+            reports[str(path.relative_to(directory))] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return {'tests': len(cases), 'files': reports}
+
+
+def prepare_coverage(value, directory):
+    validate_plan(value)
+    require(value.get('profile') == 'native-devkit', 'coverage reuse requires native DevKit profile')
+    require(value['identity'] == identity() and value['sources'] == source_paths(), 'plan provenance mismatch')
+    before = coverage_inputs()
+    directory = pathlib.Path(directory).resolve()
+    directory.mkdir(parents=True, exist_ok=False)
+    command = ['php', 'bin/kcode', 'run', 'phpunit',
+               '--coverage-xml', str(directory / 'coverage-xml'),
+               '--log-junit', str(directory / 'junit.xml')]
+    started = time.monotonic()
+    with (directory / 'coverage.log').open('w', encoding='utf-8') as log:
+        exit_code = stream_process(command, log, started)
+    require(exit_code == 0, 'initial coverage tests failed')
+    require(before == coverage_inputs(), 'coverage inputs changed during test run')
+    receipt = {'schema': 1, 'plan_digest': digest(value), 'identity': value['identity'],
+               'inputs': before, 'reports': coverage_reports(directory), 'exit_code': exit_code,
+               'seconds': time.monotonic() - started}
+    write(directory / 'receipt.json', receipt)
+
+
+def verify_coverage(value, directory):
+    require(value.get('profile') == 'native-devkit', 'coverage reuse requires native DevKit profile')
+    directory = pathlib.Path(directory).resolve()
+    path = directory / 'receipt.json'
+    require(path.is_file() and not path.is_symlink(), 'coverage receipt absent')
+    receipt = read(path)
+    require(receipt.get('schema') == 1 and receipt.get('plan_digest') == digest(value)
+            and receipt.get('identity') == value['identity'] and receipt.get('exit_code') == 0,
+            'coverage provenance mismatch')
+    require(receipt.get('inputs') == coverage_inputs(), 'coverage inputs mismatch')
+    require(receipt.get('reports') == coverage_reports(directory), 'coverage report mismatch')
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def coverage_group(trials):
+    hashes = {trial.get('coverage_receipt_sha256') for trial in trials}
+    require(len(hashes) == 1, 'mixed coverage receipts in shards')
+    return next(iter(hashes))
+
+
+def execute(value, mode, output, threads, index=None, trace=False, coverage=None):
     validate_plan(value)
     require(value['identity'] == identity(), 'plan provenance mismatch')
     require(value['sources'] == source_paths(), 'full source set changed')
@@ -259,7 +367,13 @@ def execute(value, mode, output, threads, index=None, trace=False):
     require(not report_dir.exists(), 'remove/archive existing build/infection before diagnostic run')
     require(not subprocess.check_output(['git', 'status', '--porcelain', '--untracked-files=no']).strip(),
             'tracked checkout is dirty')
-    command = [*TOOL, *OPTIONS, '--threads=' + str(threads), *selection]
+    native = value.get('profile') == 'native-devkit'
+    options = [*OPTIONS, '--with-uncovered', '--with-timeouts'] if native else OPTIONS
+    command = [*TOOL, *options, '--threads=' + str(threads), *selection]
+    coverage_sha = None
+    if coverage is not None:
+        coverage_sha = verify_coverage(value, coverage)
+        command[len(TOOL):len(TOOL)] = ['--coverage=' + str(pathlib.Path(coverage).resolve()), '--skip-initial-tests']
     if trace:
         trace_config()
         command.insert(len(TOOL), '--configuration=' + TRACE_CONFIG)
@@ -271,12 +385,12 @@ def execute(value, mode, output, threads, index=None, trace=False):
         if trace:
             pathlib.Path(TRACE_CONFIG).unlink()
     elapsed = time.monotonic() - started
-    require((report_dir / 'mutations.json').is_file() and (report_dir / 'summary.json').is_file(),
-            'Infection did not produce both reports')
-    report = read(report_dir / 'mutations.json')
-    summary = read(report_dir / 'summary.json')
-    require(all(report['stats'].get(k) == v for k, v in summary['stats'].items()), 'summary mismatch')
+    report, summary = read_reports(report_dir, native)
     normalize_report(report, expected)
+    if native:
+        (output / 'mutations.json').write_bytes((report_dir / 'infection.json').read_bytes())
+        write(output / 'summary.json', {'stats': summary})
+        (output / 'summary.log').write_bytes((report_dir / 'summary.log').read_bytes())
     for name in ('mutations.json', 'summary.json', 'infection.log', 'debug.log', 'per-mutator.md'):
         path = report_dir / name
         if path.is_file():
@@ -286,6 +400,7 @@ def execute(value, mode, output, threads, index=None, trace=False):
           'plan_digest': digest(value), 'mode': mode, 'index': index, 'threads': threads,
           'paths': expected, 'exit_code': exit_code, 'seconds': elapsed,
           'runtime_profile_sha256': profile_sha,
+          'coverage_receipt_sha256': coverage_sha,
           'report_sha256': hashlib.sha256((output / 'mutations.json').read_bytes()).hexdigest()})
 
 
@@ -336,6 +451,7 @@ def aggregate(value, root, baseline_threads=2, candidate_threads=4):
                 'seconds': seconds, 'speedup': baseline['seconds'] / seconds,
                 'worker_seconds': sum(t['seconds'] for t in trials)}
 
+    coverage_group(manifests)
     worker = comparison(parallel, parallel_ids, parallel_outcomes, [candidate], candidate['seconds'])
     sharded = comparison(stats, records, outcomes, manifests, max(m['seconds'] for m in manifests))
     return {'diagnostic_only': True, 'baseline': {'counts': reference, 'metrics': metrics(reference),
@@ -386,6 +502,7 @@ def aggregate_shards(value, root, reference_directory=None, trace=False, history
         stats.update(counts)
         records.update(ids)
         outcomes.update(statuses)
+    coverage_sha = coverage_group(trials)
     elapsed = max(m['seconds'] for m in trials)
     score = metrics(stats)
     result = {'diagnostic_only': True, 'counts': dict(stats), 'metrics': score,
@@ -395,7 +512,7 @@ def aggregate_shards(value, root, reference_directory=None, trace=False, history
               'seconds': elapsed, 'worker_seconds': sum(t['seconds'] for t in trials),
               'shards': [{'index': t['index'], 'seconds': t['seconds'], 'exit_code': t['exit_code']}
                          for t in trials],
-              'reference_status': 'not_compared'}
+              'reference_status': 'not_compared', 'coverage_receipt_sha256': coverage_sha}
     if trace:
         combined = runtime_profile.combine(profiles, set(value['sources']))
         runtime_profile.validate_profile(combined, set(value['sources']), stats)
@@ -434,6 +551,10 @@ def main():
     p.add_argument('--weights')
     p.add_argument('--history-report')
     p.add_argument('--runtime-history')
+    p.add_argument('--native-devkit', action='store_true')
+    cov = sub.add_parser('prepare-coverage')
+    cov.add_argument('plan')
+    cov.add_argument('directory')
     r = sub.add_parser('run')
     r.add_argument('plan')
     r.add_argument('output')
@@ -441,6 +562,7 @@ def main():
     r.add_argument('--threads', type=int, required=True)
     r.add_argument('--index', type=int)
     r.add_argument('--trace', action='store_true')
+    r.add_argument('--coverage')
     a = sub.add_parser('aggregate')
     a.add_argument('plan')
     a.add_argument('root')
@@ -465,9 +587,11 @@ def main():
     if args.operation == 'plan':
         write(args.output, plan(args.shards, read(args.weights) if args.weights else None,
                                 read(args.history_report) if args.history_report else None,
-                                read(args.runtime_history) if args.runtime_history else None))
+                                read(args.runtime_history) if args.runtime_history else None, args.native_devkit))
+    elif args.operation == 'prepare-coverage':
+        prepare_coverage(read(args.plan), args.directory)
     elif args.operation == 'run':
-        execute(read(args.plan), args.mode, args.output, args.threads, args.index, args.trace)
+        execute(read(args.plan), args.mode, args.output, args.threads, args.index, args.trace, args.coverage)
     elif args.operation == 'aggregate':
         result = aggregate(read(args.plan), args.root)
         write(args.output, result)

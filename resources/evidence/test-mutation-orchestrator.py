@@ -82,5 +82,66 @@ class Contracts(unittest.TestCase):
         self.assertEqual(91, module.metrics(counts)['msi'])
 
 
+    def test_native_summary_requires_every_exact_counter(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            value = report()
+            module.write(root / 'infection.json', value)
+            rows = [f'{label}: {value["stats"][key]}' for label, key in module.NATIVE_SUMMARY.items()]
+            (root / 'summary.log').write_text('\n'.join(rows))
+            actual, summary = module.read_reports(root, True)
+            self.assertEqual(value, actual)
+            self.assertEqual(value['stats'], summary)
+            for invalid in (rows[:-1], rows + [rows[0]], ['Total: 9', *rows[1:]]):
+                (root / 'summary.log').write_text('\n'.join(invalid))
+                with self.assertRaises(ValueError):
+                    module.read_reports(root, True)
+
+    def test_coverage_is_bound_to_plan_inputs_and_reports(self):
+        value = {'profile': 'native-devkit', 'identity': {'revision': 'example'}}
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            receipt = {'schema': 1, 'plan_digest': module.digest(value), 'identity': value['identity'],
+                       'exit_code': 0, 'inputs': {'root': '/same'}, 'reports': {'tests': 2}}
+            module.write(root / 'receipt.json', receipt)
+            with patch.object(module, 'coverage_inputs', return_value=receipt['inputs']), \
+                    patch.object(module, 'coverage_reports', return_value=receipt['reports']):
+                self.assertEqual(64, len(module.verify_coverage(value, root)))
+                with self.assertRaises(ValueError):
+                    module.verify_coverage(dict(value, identity={'revision': 'other'}), root)
+            with patch.object(module, 'coverage_inputs', return_value={'root': '/different'}):
+                with self.assertRaises(ValueError):
+                    module.verify_coverage(value, root)
+            with patch.object(module, 'coverage_inputs', return_value=receipt['inputs']), \
+                    patch.object(module, 'coverage_reports', return_value={'tests': 1}):
+                with self.assertRaises(ValueError):
+                    module.verify_coverage(value, root)
+
+    def test_coverage_receipts_cannot_be_mixed(self):
+        self.assertEqual('a', module.coverage_group([{'coverage_receipt_sha256': 'a'}] * 2))
+        self.assertIsNone(module.coverage_group([{}, {}]))
+        with self.assertRaises(ValueError):
+            module.coverage_group([{'coverage_receipt_sha256': 'a'}, {}])
+        with self.assertRaises(ValueError):
+            module.coverage_group([{'coverage_receipt_sha256': 'a'}, {'coverage_receipt_sha256': 'b'}])
+
+    def test_coverage_report_requires_passing_tests_and_same_root(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            (root / 'coverage-xml').mkdir()
+            index = root / 'coverage-xml/index.xml'
+            junit = root / 'junit.xml'
+            index.write_text(f'<phpunit xmlns="urn:test"><project source="{pathlib.Path.cwd()}/src"/></phpunit>')
+            junit.write_text('<testsuites><testsuite><testcase name="a"/></testsuite></testsuites>')
+            self.assertEqual(1, module.coverage_reports(root)['tests'])
+            junit.write_text('<testsuites><testcase name="a"><failure/></testcase></testsuites>')
+            with self.assertRaises(ValueError):
+                module.coverage_reports(root)
+            junit.write_text('<testsuites><testcase name="a"/></testsuites>')
+            index.write_text('<phpunit><project source="/unrelated"/></phpunit>')
+            with self.assertRaises(ValueError):
+                module.coverage_reports(root)
+
+
 if __name__ == '__main__':
     unittest.main()

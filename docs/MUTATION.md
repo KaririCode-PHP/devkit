@@ -32,7 +32,7 @@ flowchart TD
     D --> H
 ```
 
-The experimental adapter targets Infection 0.35.10. Use clean checkouts, matching locks, the same revision and run identity, and a fresh `build/infection` directory for each run. The protocol uses two workers per shard and a diagnostic threshold of 90% for both the MSI and the covered MSI; the project keeps its own policy. The adapter does not skip the initial test run.
+The experimental adapter targets Infection 0.35.10. Use clean checkouts, matching locks, the same revision and run identity, and a fresh `build/infection` directory for each run. The protocol uses two workers per shard and a diagnostic threshold of 90% for both the MSI and the covered MSI; the project keeps its own policy. The standard profile does not skip the initial test run. The native DevKit diagnostic can reuse a fresh full-suite coverage receipt within the same exact plan (unreleased); see the [protocol](mutation-orchestration.md#native-devkit-coverage-reuse-unreleased-diagnostic).
 
 ```bash
 kcode --no-docker evidence mutation-orchestrator plan plan.json --shards 4
@@ -68,9 +68,12 @@ source. Launcher tests participate through the test-only bootstrap described in
 [ADR-022](adr/ADR-022-coverage-of-launcher-processes.md).
 
 ```bash
-php bin/kcode run infection --threads=4 --with-uncovered --with-timeouts --only-covering-test-cases --no-progress --show-mutations=0
+composer mutation
 ```
 
-The configuration uses an 80% minimum for both MSI and covered MSI. The configuration retains the raw text, summary and JSON outcomes. The
-proposed CI integration must retain those reports with the resolved toolchain
-lock. A filtered diagnostic is not a substitute for this campaign.
+The Composer alias (unreleased) runs the same full campaign as CI:
+`php bin/kcode run infection --threads=4 --with-uncovered --with-timeouts --only-covering-test-cases --no-progress --show-mutations=0`.
+Composer disables its own process timeout for this command; Infection's per-mutant timeout,
+both quality thresholds and the population of source files are unchanged.
+
+The configuration uses an 80% minimum for both MSI and covered MSI. The configuration retains the raw text, summary and JSON outcomes. CI retains those reports with the resolved toolchain lock. A filtered diagnostic is not a substitute for this campaign.

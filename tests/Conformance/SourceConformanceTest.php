@@ -18,6 +18,18 @@ use PHPUnit\Framework\TestCase;
 final class SourceConformanceTest extends TestCase
 {
     #[Test]
+    public function composerMutationRunsTheFullProductionCampaign(): void
+    {
+        $composer = json_decode(self::read(\dirname(__DIR__, 2) . '/composer.json'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($composer);
+        self::assertIsArray($composer['scripts']);
+        self::assertSame([
+            'Composer\\Config::disableProcessTimeout',
+            'bin/kcode run infection --threads=4 --with-uncovered --with-timeouts --only-covering-test-cases --no-progress --show-mutations=0',
+        ], $composer['scripts']['mutation']);
+    }
+
+    #[Test]
     public function sourceDoesNotOverrideInferredTypesInline(): void
     {
         foreach (self::phpFiles('src') as $file) {

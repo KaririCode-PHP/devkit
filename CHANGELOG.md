@@ -11,6 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Add experimental native DevKit mutation diagnostics with exact-plan coverage receipts and shared initial test coverage; retain the full mandatory gate (issue #123).
+- Expose the full-source DevKit mutation campaign as `composer mutation` (Specification §29.1, issue #123).
 - Add full-source mutation configuration for the DevKit, including launcher integration tests, with raw outcome evidence (issue #123).
 - Extend the dedicated conformance suite with checks for magic methods, static storage and global bindings, and readonly property hooks (issue #123).
 - Provide a machine-readable console report for assurance planning, execution and verification without changing assurance evidence or decision semantics (issue #123).
@@ -20,6 +22,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Provide the Specification §29.1 Composer aliases for static analysis, style, complexity, algorithmic cost, unit tests and Psalm (issue #123).
 
 ### Changed
+
+- Pin the signed KaririCode Specification v4.11.1 (E-102). This updates the bundled manifest, not mutation applicability or other admission controls.
 
 - Retain the legacy internal exception catch families as abstract types; remove arbitrary constructors and obsolete factories in favor of coded named constructors. The CLI contract is unchanged (ADR-042, issue #123).
 - Project dependency review and release admission JSON at a dedicated output boundary, preserving the existing document fields and verdicts (issue #123).

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repository": "KaririCode-PHP/specification",
-  "revision": "21e853c481838ea8af80ad32eec144f4d2c2951b",
-  "tag": "v4.11.0",
-  "manifestSha256": "44f7a90b163dbc3840afb81dda8f1be71a6e921434d3a4a7a846509747f2d34e"
+  "revision": "697b4869dd658a87a4cf6f9dc2724d992ac95ed2",
+  "tag": "v4.11.1",
+  "manifestSha256": "e25a1056493b0f0d3ace75dd3e7a36a8d2b7385da3e931c79d19eb1af50e9b86"
 }
