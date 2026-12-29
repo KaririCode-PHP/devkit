@@ -5,9 +5,9 @@
       "repository": "KaririCode-PHP/dependency-injection",
       "slug": "dependency-injection",
       "pr": 31,
-      "revision": "b6e01546a733a39b4d7edbfeb347c9fd64f7b9de",
-      "tree": "021f4aceb92a045d717b39f2105ba418ddbb0664",
-      "source_sha256": "80d75986fbadd5b13ba765f2a0abd4bd6253c347af453cb1c52c2d371131463c",
+      "revision": "8450ea73b5e286d727cb961488ec7603c63b9372",
+      "tree": "92f5948f3c51000c5ce80c1780ee4e01153b9aef",
+      "source_sha256": "e956189a8da0f6b9b65b1ff808666a27ede3073c86915c760ab1c298623387a9",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     }
   ]
