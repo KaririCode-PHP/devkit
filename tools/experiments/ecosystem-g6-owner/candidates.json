@@ -5,18 +5,9 @@
       "repository": "KaririCode-PHP/queue",
       "slug": "queue",
       "pr": 29,
-      "revision": "0cdbd4b399cc77764099cfa777235e09ddf4ab36",
+      "revision": "39d1548e6e5bf49dc8209fed78efb00519c14584",
       "tree": "6614862adb26e52608fbd33688fc7edf37e82fe5",
-      "source_sha256": "cfb1a04c1df9aa747d85ff987d6f87dcc319b4783524ff54f92968ca7254192a",
-      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
-    },
-    {
-      "repository": "KaririCode-PHP/framework",
-      "slug": "framework",
-      "pr": 44,
-      "revision": "abdd3b443402f7d5a86c8bf13f711bab22ae1cd7",
-      "tree": "b572d49fa17eca7898b25c33d5ec974652fdb045",
-      "source_sha256": "3172b3fbe955c859395d50943f57ba1eca318c7b9fc3d9226bbbdf4ba7c3fdfb",
+      "source_sha256": "39982d9be527872919814fd9fa969b59743f3082a7791961bcd654a7c5373034",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     }
   ]
