@@ -86,7 +86,7 @@ abstract class KcodeTestCase extends TestCase
 
         $coverage = ChildCoverage::start($this->temporaryDirectory());
         $mutation = MutationChild::current();
-        if (null !== $coverage && null !== $mutation) {
+        if ($coverage instanceof ChildCoverage && $mutation instanceof MutationChild) {
             throw new RuntimeException('The test cannot prepend both coverage and mutation bootstraps.');
         }
         $process = proc_open(
