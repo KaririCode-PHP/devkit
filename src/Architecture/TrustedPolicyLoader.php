@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Architecture;
 
 use JsonException;
+use KaririCode\Devkit\Core\Decoded;
 
 /**
  * Loads a bounded experimental policy from bytes authenticated by an
@@ -31,8 +32,7 @@ final readonly class TrustedPolicyLoader
         }
 
         try {
-            /** @var mixed $policy Untrusted until validated. */
-            $policy = json_decode($bytes, true, 16, JSON_THROW_ON_ERROR);
+            $policy = Decoded::array(json_decode($bytes, true, 16, JSON_THROW_ON_ERROR));
         } catch (JsonException) {
             return null;
         }

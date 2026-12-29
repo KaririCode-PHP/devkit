@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
+use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Exception\DevkitException;
+use KaririCode\Devkit\Exception\InvalidMcpToolCallException;
 use KaririCode\Devkit\Mcp\McpProtocol;
 use KaririCode\Devkit\Mcp\McpServer;
 use KaririCode\Devkit\Mcp\ToolCatalog;
@@ -87,8 +89,9 @@ final class McpCommand extends AbstractCommand
         $launcher = $this->launcher;
 
         return static function (array $command) use ($executor, $launcher, $mode): ToolResult {
-            /** @var list<string> $command */
-            return $executor->execute('kcode', [PHP_BINARY, $launcher, ...$mode, ...$command], false);
+            $arguments = Decoded::stringList($command) ?? throw InvalidMcpToolCallException::commandNotStringList();
+
+            return $executor->execute('kcode', [PHP_BINARY, $launcher, ...$mode, ...$arguments], false);
         };
     }
 }

@@ -72,9 +72,11 @@ final readonly class SourceScope
         }
 
         try {
-            /** @var iterable<SplFileInfo> $entries */
             $entries = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS));
             foreach ($entries as $entry) {
+                if (! $entry instanceof SplFileInfo) {
+                    return 'A declared source directory cannot be read.';
+                }
                 if ($entry->isLink() || ! $entry->isFile() || 'php' !== $entry->getExtension()) {
                     continue;
                 }

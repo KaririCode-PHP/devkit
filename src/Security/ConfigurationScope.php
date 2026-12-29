@@ -92,10 +92,12 @@ final readonly class ConfigurationScope
             new RecursiveDirectoryIterator($root, FilesystemIterator::CURRENT_AS_FILEINFO | FilesystemIterator::SKIP_DOTS),
             $this->traversed(...),
         );
-        /** @var iterable<SplFileInfo> $entries */
         $entries = new RecursiveIteratorIterator($tree);
         $files = [];
         foreach ($entries as $entry) {
+            if (! $entry instanceof SplFileInfo) {
+                return 'A project directory cannot be read.';
+            }
             $path = substr($entry->getPathname(), \strlen($root) + 1);
             if (! $entry->isFile() || ! $this->selects($path)) {
                 continue;

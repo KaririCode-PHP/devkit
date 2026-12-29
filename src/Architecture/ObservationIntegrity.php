@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Architecture;
 
+use KaririCode\Devkit\Core\Decoded;
+
 /**
  * Experimental integrity check for schema-validated observations.
  * Expected context and artifact bytes must come from a trusted caller.
@@ -41,9 +43,8 @@ final readonly class ObservationIntegrity
 
         $errors = [];
         $seen = [];
-        /** @var mixed $entry The observation may come from an unvalidated caller. */
-        foreach ($entries as $entry) {
-            $identity = $this->artifactIdentity($entry);
+        foreach (array_keys($entries) as $key) {
+            $identity = $this->artifactIdentity($entries[$key]);
             if (null === $identity) {
                 $errors[] = 'invalid-artifact';
 
@@ -72,12 +73,14 @@ final readonly class ObservationIntegrity
     /** @return array{name: string, sha256: string}|null */
     private function artifactIdentity(mixed $entry): ?array
     {
-        if (! \is_array($entry) || ! \is_string($entry['name'] ?? null) || ! \is_string($entry['sha256'] ?? null)) {
+        if (! \is_array($entry)) {
             return null;
         }
 
-        /** @var array{name: string, sha256: string} $entry The two fields were checked above. */
-        return ['name' => $entry['name'], 'sha256' => $entry['sha256']];
+        $name = Decoded::string($entry['name'] ?? null);
+        $digest = Decoded::string($entry['sha256'] ?? null);
+
+        return null === $name || null === $digest ? null : ['name' => $name, 'sha256' => $digest];
     }
 
     private function matchingBytes(?string $bytes, string $digest): bool

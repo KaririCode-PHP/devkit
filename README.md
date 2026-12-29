@@ -422,6 +422,9 @@ php build/kcode.phar --no-docker evidence self-test
 
 The Composer scripts and the `Makefile` wrap the same steps:
 `composer kcode:quality`, `composer build` and `make help` are examples.
+The Specification §29.1 aliases (unreleased) are `composer phpstan`, `composer cs-check`,
+`composer complexity`, `composer perf-audit`, `composer test` and `composer psalm`.
+They delegate to the DevKit commands using the committed configuration.
 [Building](docs/BUILDING.md) describes the PHAR build, and [CI](docs/CI.md)
 the gates a pull request passes.
 
