@@ -2,39 +2,30 @@
   "schema_version": "1.0",
   "include": [
     {
-      "repository": "KaririCode-PHP/openapi",
-      "slug": "openapi",
-      "pr": 11,
-      "revision": "623dfce867f4b63d7ae7aba49c9e08c2907c0030",
-      "tree": "327a71e5de2db89db88a28e08307706ac34f0f79",
-      "source_sha256": "5c1cffd2cafa4ba24bc614d01d3079527958437c10fce7e08ca0830ae1af8bd9",
+      "repository": "KaririCode-PHP/cache",
+      "slug": "cache",
+      "pr": 18,
+      "revision": "8b1ce4d45a9ffae5b28e3216646cdaf30a7efd66",
+      "tree": "70536a122e02579dd5720928b5136c8577888440",
+      "source_sha256": "0ea4cfd7d071e45b65efc8cb40d290fa40d6c49e1e32b35cbe9bc489f0cc0c1a",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     },
     {
-      "repository": "KaririCode-PHP/runtime",
-      "slug": "runtime",
-      "pr": 19,
-      "revision": "795057c86bf61126edf1e787da52800c4a57a811",
-      "tree": "27095f7c2a60ab167d3820899e5e039202d42060",
-      "source_sha256": "67a89f01944d3c0fe4a06871b1b39a0f946a71f296d0a7e2ed58d1b860f8b402",
+      "repository": "KaririCode-PHP/dependency-injection",
+      "slug": "dependency-injection",
+      "pr": 29,
+      "revision": "0934788ee5bcb153d5928ff2760d33e11a9885ff",
+      "tree": "1a500d0b7cb4cf3bf8bd27e226d7a386284502ed",
+      "source_sha256": "6ae445ad75f32d7807f1a08e31dc0a5d4e942cd903639e4d27882a620a8966c9",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     },
     {
-      "repository": "KaririCode-PHP/calendar",
-      "slug": "calendar",
-      "pr": 5,
-      "revision": "de7d30801301d58835a94ee6635e78cc90de69f5",
-      "tree": "dce1a3ac97c3f9b8778635ee32781c438a160745",
-      "source_sha256": "13c619f92e94dd3a389586072b96aeab581bfb31813fad29682b03f3d749bd41",
-      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
-    },
-    {
-      "repository": "KaririCode-PHP/i18n",
-      "slug": "i18n",
-      "pr": 16,
-      "revision": "5ce43527883b586b464ed43a75eecb269bc2be0a",
-      "tree": "f851113f92b8b6c4cf70c0aae4c2bd5ad2f04f92",
-      "source_sha256": "7396f682ef9a3ea288cc526cadb1393d7acf39fb2929b909c79ce2618e6cefdf",
+      "repository": "KaririCode-PHP/orm",
+      "slug": "orm",
+      "pr": 38,
+      "revision": "58c77d32fc6aa2274211d62002875df304268504",
+      "tree": "b24a593784406ac5df9b45cfca4ba3d01ddb3c47",
+      "source_sha256": "b5202046593aa26effc5feece84496169bfd6ff1f2acc719698cd55dc67fddfd",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     }
   ]
