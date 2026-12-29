@@ -45,7 +45,7 @@ final class JsonOutputTest extends KcodeTestCase
 
         $commands = array_column($catalog['commands'], null, 'name');
         $this->assertSame(['name' => 'quality', 'description' => 'Full pipeline: cs:check → analyse → config:providers → test', 'toolchain' => true, 'container' => true, 'json' => true], $commands['quality']);
-        foreach (['test', 'analyse', 'cs:fix', 'rector', 'config:providers'] as $name) {
+        foreach (['test', 'analyse', 'cs:fix', 'rector', 'config:providers', 'complexity'] as $name) {
             $this->assertTrue($commands[$name]['json'], $name);
         }
         $this->assertFalse($commands['init']['json']);

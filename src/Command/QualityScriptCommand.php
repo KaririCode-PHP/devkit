@@ -28,7 +28,7 @@ final class QualityScriptCommand extends AbstractCommand
      * whether it reads the specification manifest and whether it reads the lanes of the instruction gate.
      */
     private const array SCRIPTS = [
-        'complexity' => ['complexity.php', 'Check architectural complexity budgets [source-dir [baseline.json]]', true, '[<source-dir> [<baseline.json>]]', true, true],
+        'complexity' => ['complexity.php', 'Check architectural complexity budgets [source-dir [baseline.json]]', true, '[<source-dir> [<baseline.json>]] [--json]', true, true],
         'secret:scan' => ['secret-scan.php', 'Scan project files for credential patterns [--self-test]', false, '[--self-test]', false, false],
         'sbom' => ['sbom.php', 'Generate CycloneDX 1.5 from Composer locks [output]', false, '[<output>]', false, false],
         'config:providers' => ['config-providers.php', 'Check that the configuration each ConfigProvider declares agrees with itself [source-dir]', false, '[<source-dir>] [--json]', false, false],
@@ -76,7 +76,15 @@ final class QualityScriptCommand extends AbstractCommand
     #[Override]
     public function supportsJson(): bool
     {
-        return 'config:providers' === $this->commandName;
+        return \in_array($this->commandName, ['complexity', 'config:providers'], true);
+    }
+
+    /** @param list<string> $arguments */
+    public function incomplete(array $arguments): int
+    {
+        return \in_array('--json', $arguments, true)
+            ? $this->printToolReport($this->commandName, 2, [], [$this->commandName => 'Check could not complete. See standard error.'])
+            : 2;
     }
 
     #[Override]

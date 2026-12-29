@@ -526,6 +526,81 @@ final class QualityScriptCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function complexityReportsTheCheckOutcomeAsJson(): void
+    {
+        $environment = $this->useTheDevelopmentAutoloader();
+        $budget = $this->manifest()['rules']['complexity']['cyclomatic'];
+        $this->assertIsInt($budget);
+        $this->writeBranchyClass($budget - 1);
+        $this->assertComplexityReport(['complexity', '--json'], $environment, 0, 'methods within');
+        $this->writeBranchyClass($budget);
+        $this->assertComplexityReport(['complexity', 'src', '--json'], $environment, 1, 'violation: Branchy::pick cyclomatic');
+        $this->assertComplexityReport(['complexity', '--json', 'absent'], $environment, 2, 'does not exist');
+        $this->assertComplexityReport(['complexity', 'src', 'missing.json', '--json'], $environment, 2, 'Cannot read complexity baseline');
+        $this->assertComplexityReport(['complexity', '--json', '--json'], $environment, 2, 'Usage:');
+    }
+
+    #[Test]
+    public function complexityDoesNotReportSuccessForIncompleteSource(): void
+    {
+        $environment = $this->useTheDevelopmentAutoloader();
+        $this->writeBranchyClass(1);
+        symlink($this->projectRoot . '/absent.php', $this->projectRoot . '/src/Unreadable.php');
+        $this->assertComplexityReport(['complexity', '--json'], $environment, 2, 'cannot read source file');
+        unlink($this->projectRoot . '/src/Unreadable.php');
+        file_put_contents($this->projectRoot . '/src/Invalid.php', '<?php class {');
+        $this->assertComplexityReport(['complexity', '--json'], $environment, 2, 'Syntax error');
+        $this->assertSame(2, $this->kcode(['complexity'], environment: $environment)['exitCode']);
+    }
+
+    /** @param list<string> $arguments @param array<string, string> $environment */
+    private function assertComplexityReport(array $arguments, array $environment, int $status, string $output): void
+    {
+        $result = $this->kcode($arguments, environment: $environment);
+        $this->assertSame($status, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $report = json_decode($result['stdout'], true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('complexity', $report['command']);
+        $this->assertSame($status, $report['exit_code']);
+        $this->assertSame(0 === $status, $report['passed']);
+        $this->assertStringContainsString($output, $report['tools'][0]['output']);
+    }
+
+    #[Test]
+    public function complexityReportsFailedToolchainPreparationAsIncomplete(): void
+    {
+        $composer = \dirname($this->projectRoot) . '/bin/composer-that-fails';
+        file_put_contents($composer, "#!/bin/sh\nexit 3\n");
+        chmod($composer, 0o755);
+        $result = $this->kcode(['complexity', '--json'], environment: ['COMPOSER_BINARY' => $composer]);
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $report = json_decode($result['stdout'], true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('complexity', $report['command']);
+        $this->assertSame(2, $report['exit_code']);
+        $this->assertFalse($report['passed']);
+        $this->assertSame('skipped', $report['tools'][0]['status']);
+        $this->assertStringContainsString('Toolchain preparation failed (exit 3).', $result['stderr']);
+    }
+
+    #[Test]
+    public function checkScriptsReportAnUnavailableWorkspaceAsIncomplete(): void
+    {
+        $file = \dirname($this->projectRoot) . '/file';
+        file_put_contents($file, '');
+        $environment = ['TMPDIR' => $file . '/temporary'];
+        foreach (['complexity', 'config:providers'] as $command) {
+            $result = $this->kcode([$command, '--json'], environment: $environment);
+            $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+            $this->assertJson($result['stdout'], $command . ': ' . $result['stdout'] . $result['stderr']);
+            $report = json_decode($result['stdout'], true, flags: JSON_THROW_ON_ERROR);
+            $this->assertSame($command, $report['command']);
+            $this->assertSame(2, $report['exit_code']);
+            $this->assertFalse($report['passed']);
+            $this->assertSame('skipped', $report['tools'][0]['status']);
+            $this->assertStringContainsString('Cannot create quality-script directory.', $result['stderr']);
+        }
+    }
+
+    #[Test]
     public function cognitiveBudgetRejectsOnlyScoresAboveFifteen(): void
     {
         $environment = $this->useTheDevelopmentAutoloader();
@@ -701,7 +776,7 @@ final class QualityScriptCommandTest extends KcodeTestCase
     /** @return iterable<string, array{string, string, string}> */
     public static function scripts(): iterable
     {
-        yield 'complexity' => ['complexity', '[<source-dir> [<baseline.json>]]', 'Check architectural complexity budgets [source-dir [baseline.json]]'];
+        yield 'complexity' => ['complexity', '[<source-dir> [<baseline.json>]] [--json]', 'Check architectural complexity budgets [source-dir [baseline.json]]'];
         yield 'secret:scan' => ['secret:scan', '[--self-test]', 'Scan project files for credential patterns [--self-test]'];
         yield 'sbom' => ['sbom', '[<output>]', 'Generate CycloneDX 1.5 from Composer locks [output]'];
         yield 'config:providers' => ['config:providers', '[<source-dir>] [--json]', 'Check that the configuration each ConfigProvider declares agrees with itself [source-dir]'];
