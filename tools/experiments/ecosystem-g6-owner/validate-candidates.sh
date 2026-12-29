@@ -3,7 +3,7 @@
 set -euo pipefail
 [[ $# == 1 && -f "$1" && ! -L "$1" ]]
 (( $(wc -c <"$1") <= 65536 ))
-jq -e --argjson approved '{"KaririCode-PHP/dependency-injection":31}' '
+jq -e --argjson approved '{"KaririCode-PHP/framework":45}' '
   type == "object" and (keys == ["include","schema_version"])
   and .schema_version == "1.0"
   and (.include | type == "array" and length == 1)
