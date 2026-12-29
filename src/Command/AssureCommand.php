@@ -9,6 +9,7 @@ use KaririCode\Devkit\Core\AssurancePlan;
 use KaririCode\Devkit\Core\AssuranceSummary;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\TerminalOutput;
 use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Exception\InvalidAssurancePlanException;
@@ -79,6 +80,19 @@ final class AssureCommand extends AbstractCommand
         'evidence-inconsistent' => 'A report says something else than the result the summary records for its control.',
     ];
 
+    private bool $json = false;
+    private string $mode = 'invalid';
+    private ?AssurancePlan $selectedPlan = null;
+
+    /** @var list<Result> */
+    private array $results = [];
+
+    /** @var Decision|null */
+    private ?array $decision = null;
+
+    private ?string $summaryDigest = null;
+    private ?bool $verified = null;
+
     /** @param string $launcher The launcher this process was started from: the PHAR, or bin/kcode */
     public function __construct(private readonly string $launcher) {}
 
@@ -97,6 +111,57 @@ final class AssureCommand extends AbstractCommand
     #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
+        $this->resetConsoleReport($arguments);
+        if (! $this->json) {
+            return $this->executeMode($devkit, $arguments);
+        }
+
+        ini_set('display_errors', 'stderr');
+        $position = array_search('--json', $arguments, true);
+        unset($arguments[$position]);
+
+        try {
+            $status = $this->executeMode($devkit, array_values($arguments));
+        } catch (Throwable) {
+            $this->error('The assurance command could not complete.');
+            $status = 2;
+        }
+
+        return $this->printAssuranceReport($status);
+    }
+
+    /** @param list<string> $arguments */
+    private function resetConsoleReport(array $arguments): void
+    {
+        $this->json = \in_array('--json', $arguments, true);
+        $this->mode = 'invalid';
+        $this->selectedPlan = null;
+        $this->results = [];
+        $this->decision = null;
+        $this->summaryDigest = null;
+        $this->verified = null;
+    }
+
+    #[Override]
+    public function supportsJson(): bool
+    {
+        return true;
+    }
+
+    #[Override]
+    protected function line(string $message = ''): void
+    {
+        if ($this->json) {
+            TerminalOutput::write(STDERR, $message . PHP_EOL);
+
+            return;
+        }
+        parent::line($message);
+    }
+
+    /** @param list<string> $arguments */
+    private function executeMode(Devkit $devkit, array $arguments): int
+    {
         $options = $this->options($arguments);
         if (null === $options) {
             $this->error('Invalid arguments; see kcode assure --help.');
@@ -104,13 +169,17 @@ final class AssureCommand extends AbstractCommand
             return 2;
         }
         if (isset($options['verify'])) {
+            $this->mode = 'verify';
+
             return $this->verify($options);
         }
 
+        $this->mode = isset($options['plan']) ? 'plan' : 'run';
         $plan = $this->resolvePlan($devkit, $options);
         if (! $plan instanceof AssurancePlan) {
             return 2;
         }
+        $this->selectedPlan = $plan;
         if (isset($options['plan'])) {
             $this->plan($plan);
 
@@ -161,7 +230,7 @@ final class AssureCommand extends AbstractCommand
      */
     private function assure(Devkit $devkit, AssurancePlan $plan, array $options, ?string $directory): int
     {
-        if (0 !== $devkit->prepareToolchain(fn(string $message) => $this->line($message))) {
+        if (0 !== $this->prepareRun($devkit)) {
             $this->error('The toolchain could not be prepared; no control was run.');
 
             return 2;
@@ -187,7 +256,45 @@ final class AssureCommand extends AbstractCommand
             }
         }
 
+        $this->results = $results;
+        $this->decision = $decision;
+
         return $this->exitStatus($decision['outcome']);
+    }
+
+    private function prepareRun(Devkit $devkit): int
+    {
+        if ($this->json) {
+            $devkit->useExecutor($devkit->executor()->withAttachedOutputOnStderr());
+        }
+
+        return $devkit->prepareToolchain(fn(string $message) => $this->line($message));
+    }
+
+    /** A console report is not the independently verifiable assurance.json evidence. */
+    private function printAssuranceReport(int $status): int
+    {
+        $outcome = match ($status) {
+            0 => 'plan' === $this->mode ? 'planned' : 'passed',
+            1 => 'failed',
+            default => 'incomplete',
+        };
+        fwrite(STDOUT, json_encode([
+            'schema_version' => '1.0',
+            'command' => 'assure',
+            'mode' => $this->mode,
+            'outcome' => $outcome,
+            'exit_code' => $status,
+            'profile' => $this->selectedPlan?->profile,
+            'controls' => $this->selectedPlan->controls ?? [],
+            'disabled' => $this->selectedPlan->disabled ?? [],
+            'results' => $this->results,
+            'decision' => $this->decision,
+            'summary_sha256' => $this->summaryDigest,
+            'verified' => $this->verified,
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) . PHP_EOL);
+
+        return $status;
     }
 
     /** @param array<string, string> $options */
@@ -239,7 +346,8 @@ final class AssureCommand extends AbstractCommand
 
             return false;
         }
-        $this->line('Summary SHA-256: ' . hash('sha256', $bytes));
+        $this->summaryDigest = hash('sha256', $bytes);
+        $this->line('Summary SHA-256: ' . $this->summaryDigest);
 
         return true;
     }
@@ -432,6 +540,7 @@ final class AssureCommand extends AbstractCommand
     /** @param array<string, string> $options */
     private function verify(array $options): int
     {
+        $this->verified = false;
         $documents = $this->documents($options);
         if (null === $documents) {
             $this->error('The configuration or the policy was not admitted: each file must exist, hold at most 64 KiB, match its SHA-256 and follow its schema.');
@@ -455,6 +564,8 @@ final class AssureCommand extends AbstractCommand
 
             return 2;
         }
+        $this->verified = true;
+        $this->decision = $decision;
         $this->line('Verification: verified. The summary and every report it names match their digests and the given source.');
         foreach ($decision['reasons'] as $reason) {
             $this->line('  ' . $reason);
@@ -645,19 +756,20 @@ final class AssureCommand extends AbstractCommand
     public function help(): void
     {
         $this->line(<<<'TEXT'
-            Usage: kcode [--docker|--no-docker] assure [--profile=<fast|standard>] [--plan]
+            Usage: kcode [--docker|--no-docker] assure [--profile=<fast|standard>] [--plan] [--json]
                      [--revision=<commit> --source-sha256=<sha256> --state=<clean|dirty>]
                      [--security-config=<file> --security-config-sha256=<sha256>
                       --security-policy=<file> --security-policy-sha256=<sha256>]
                      [--evidence=<directory>]
                    kcode assure --verify=<directory> --sha256=<sha256>
                      --revision=<commit> --source-sha256=<sha256> --state=<clean|dirty>
-                     [the four --security options]
+                     [the four --security options] [--json]
 
             Runs the controls a profile selects, each of them an existing kcode command, and gives one result.
             Options are given once, as --name=value.
 
               --profile         fast or standard. Without it, the profile devkit.php names, or standard.
+              --json            Print one console report; diagnostics go to standard error.
               --plan            Print the controls that would run, with their commands, and run nothing.
               --revision, --source-sha256, --state
                                 The source the run is declared for, given together. The caller measures them.

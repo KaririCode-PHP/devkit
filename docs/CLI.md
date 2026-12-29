@@ -461,6 +461,7 @@ reasons and the limits.
 
 ```bash
 kcode assure --plan
+kcode assure --plan --json
 kcode assure --profile=fast
 kcode assure
 kcode assure --evidence=build/assurance \
@@ -476,6 +477,12 @@ Runs the controls a profile selects and gives one result. A control is an existi
 started by the same launcher and judged by its exit status: `assure` adds no check of its own, and
 each of those commands stays available and unchanged on its own. `--plan` prints the controls that
 would run, with their commands, and runs nothing. Options are given once, as `--name=value`.
+
+Add `--json` to any mode for one versioned console report on stdout, with diagnostics on stderr.
+The report gives the mode, exit status, selected controls and their actual results, the decision
+when established, and the summary digest when recorded. A plan uses outcome `planned`, not
+`passed`; `verified` is null except in verification mode. This console report is not the
+independently verifiable `assurance.json` evidence and contains no raw tool output.
 
 | Control | Command | Category | Findings status | `fast` | `standard` |
 |---|---|---|---|---|---|

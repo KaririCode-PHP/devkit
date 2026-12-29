@@ -108,6 +108,87 @@ final class AssureCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function reportsThePlanWithoutClaimingAdmission(): void
+    {
+        $result = $this->launch(['assure', '--profile=fast', '--plan', '--json']);
+        $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(0, $result['exitCode']);
+        $this->assertSame('planned', $report['outcome']);
+        $this->assertSame('plan', $report['mode']);
+        $this->assertSame('fast', $report['profile']);
+        $this->assertSame(['style', 'static-analysis'], array_column($report['controls'], 'id'));
+        $this->assertSame([], $report['results']);
+        $this->assertNull($report['decision']);
+        $this->assertNull($report['verified']);
+        $this->assertSame([], $this->started());
+    }
+
+    #[Test]
+    public function reportsTheActualRunDecisionWithoutToolOutput(): void
+    {
+        $this->install();
+        $this->tool('phpstan', 1);
+        $result = $this->launch(['assure', '--profile=fast', '--json']);
+        $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(1, $result['exitCode']);
+        $this->assertSame(1, $report['exit_code']);
+        $this->assertSame('failed', $report['outcome']);
+        $this->assertSame('failed', $report['decision']['outcome']);
+        $this->assertSame(['passed', 'failed'], array_column($report['results'], 'status'));
+        $this->assertStringNotContainsString('output-canary', $result['stdout']);
+        $this->assertStringContainsString('output-canary-phpstan', $result['stderr']);
+    }
+
+    #[Test]
+    public function reportsAndVerifiesTheExactRecordedDecision(): void
+    {
+        $this->install();
+        $result = $this->launch(['assure', '--profile=fast', '--evidence=' . $this->evidence, ...$this->source(), '--json']);
+        $report = $this->decode($result['stdout']);
+        $this->assertSame(0, $result['exitCode'], $result['stderr']);
+        $this->assertSame('passed', $report['outcome']);
+        $this->assertSame(hash_file('sha256', $this->evidence . '/assurance.json'), $report['summary_sha256']);
+
+        $summary = $this->decode((string) file_get_contents($this->evidence . '/assurance.json'));
+        $this->assertSame($summary['decision'], $report['decision']);
+        $this->assertSame($summary['results'], $report['results']);
+
+        $verification = $this->launch(['assure', '--verify=' . $this->evidence, '--sha256=' . $report['summary_sha256'], ...$this->source(), '--json']);
+        $verified = $this->decode($verification['stdout']);
+        $this->assertSame(0, $verification['exitCode'], $verification['stderr']);
+        $this->assertTrue($verified['verified']);
+        $this->assertSame($summary['decision'], $verified['decision']);
+    }
+
+    #[Test]
+    public function reportsInvalidArgumentsAsIncomplete(): void
+    {
+        $result = $this->launch(['assure', '--plan', '--json', '--json']);
+        $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertSame('incomplete', $report['outcome']);
+        $this->assertNull($report['decision']);
+        $this->assertStringContainsString('Invalid arguments', $result['stderr']);
+        $this->assertSame([], $this->started());
+    }
+
+    #[Test]
+    public function reportsMissingVerificationEvidenceAsIncomplete(): void
+    {
+        $result = $this->launch(['assure', '--verify=' . $this->projectRoot, '--sha256=' . self::SOURCE, ...$this->source(), '--json']);
+        $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(2, $result['exitCode']);
+        $this->assertSame('verify', $report['mode']);
+        $this->assertSame('incomplete', $report['outcome']);
+        $this->assertFalse($report['verified']);
+        $this->assertNull($report['decision']);
+    }
+
+    #[Test]
     public function preparesTheToolchainBeforeTheFirstControl(): void
     {
         $result = $this->launch(['assure', '--profile=fast']);
