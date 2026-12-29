@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use KaririCode\Devkit\Performance\AuditScope;
 use KaririCode\Devkit\Performance\PerformanceEvidence;
 use KaririCode\Devkit\Performance\PerformanceFinding;
+use KaririCode\Devkit\Performance\PerformanceFindingReader;
 use KaririCode\Devkit\Performance\PerformanceFindingSet;
 use KaririCode\Devkit\Performance\PerformancePolicy;
 use KaririCode\Devkit\Performance\PerformancePolicyEngine;
@@ -20,6 +21,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(PerformanceFinding::class)]
+#[CoversClass(PerformanceFindingReader::class)]
 #[CoversClass(PerformanceFindingSet::class)]
 #[CoversClass(PerformancePolicy::class)]
 #[CoversClass(PerformanceSettings::class)]
@@ -33,7 +35,7 @@ final class PerformanceAuditTest extends TestCase
     #[Test]
     public function aFindingRoundTripsAndKeysOnItsIdentity(): void
     {
-        $finding = PerformanceFinding::fromArray($this->record());
+        $finding = PerformanceFindingReader::read($this->record());
 
         $this->assertSame($this->record(), PerformanceReport::findingRecord($finding));
         $this->assertSame(PerformanceRule::ShiftDrainedQueue, $finding->rule);
@@ -47,7 +49,7 @@ final class PerformanceAuditTest extends TestCase
     public function refusesAnInvalidFinding(array $changes): void
     {
         $this->expectException(InvalidArgumentException::class);
-        PerformanceFinding::fromArray([...$this->record(), ...$changes]);
+        PerformanceFindingReader::read([...$this->record(), ...$changes]);
     }
 
     /** @return iterable<string, array{array<string, mixed>}> */
@@ -71,14 +73,22 @@ final class PerformanceAuditTest extends TestCase
         yield 'file too long' => [['subject' => str_repeat('a/', 512) . 'Queue.php']];
         yield 'line zero' => [['line' => 0]];
         yield 'occurrence as text' => [['occurrence' => '1']];
+        yield 'digest not a string' => [['provider_sha256' => 1]];
         yield 'short digest' => [['provider_sha256' => 'abc']];
         yield 'version with a space' => [['provider_version' => '1 0']];
     }
 
     #[Test]
+    public function typedConstructionAlsoRejectsAnInvalidPosition(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        new PerformanceFinding(PerformanceRule::ShiftDrainedQueue, 'src/Queue.php', 0, 1, '1.0', str_repeat('a', 64));
+    }
+
+    #[Test]
     public function aFileNameMayHoldSpacesLettersAndColonsAndIsEncodedAsAUri(): void
     {
-        $finding = PerformanceFinding::fromArray([...$this->record(), 'subject' => 'src/Fila de espera: ação.php']);
+        $finding = PerformanceFindingReader::read([...$this->record(), 'subject' => 'src/Fila de espera: ação.php']);
 
         $this->assertSame('KC-PERF-003:src/Fila de espera: ação.php:9:1', $finding->baselineKey());
         $this->assertSame('src/Fila%20de%20espera%3A%20a%C3%A7%C3%A3o.php', $finding->uri());
@@ -87,9 +97,9 @@ final class PerformanceAuditTest extends TestCase
     #[Test]
     public function theSetRemovesRepeatsAndOrdersByFileAndLine(): void
     {
-        $b = PerformanceFinding::fromArray([...$this->record(), 'subject' => 'src/B.php', 'line' => 2]);
-        $a10 = PerformanceFinding::fromArray([...$this->record(), 'subject' => 'src/A.php', 'line' => 10]);
-        $a9 = PerformanceFinding::fromArray([...$this->record(), 'subject' => 'src/A.php', 'line' => 9]);
+        $b = PerformanceFindingReader::read([...$this->record(), 'subject' => 'src/B.php', 'line' => 2]);
+        $a10 = PerformanceFindingReader::read([...$this->record(), 'subject' => 'src/A.php', 'line' => 10]);
+        $a9 = PerformanceFindingReader::read([...$this->record(), 'subject' => 'src/A.php', 'line' => 9]);
 
         $this->assertSame([$a9, $a10, $b], PerformanceFindingSet::normalize([$b, $a10, $a9, $a10]));
     }
@@ -97,7 +107,7 @@ final class PerformanceAuditTest extends TestCase
     #[Test]
     public function thePolicyBlocksWhatNoBaselineAcceptsAndFailsOnAStaleEntry(): void
     {
-        $finding = PerformanceFinding::fromArray($this->record());
+        $finding = PerformanceFindingReader::read($this->record());
         $engine = new PerformancePolicyEngine();
 
         $blocked = $engine->evaluate(new PerformancePolicy(), [$finding]);
@@ -119,7 +129,7 @@ final class PerformanceAuditTest extends TestCase
     #[Test]
     public function anEntryOfADisabledRuleStaysWhileItsFindingDoes(): void
     {
-        $finding = PerformanceFinding::fromArray($this->record());
+        $finding = PerformanceFindingReader::read($this->record());
         $policy = PerformanceSettings::policy(['disabled_rules' => ['KC-PERF-003']]);
         $baseline = ['KC-PERF-003:src/Queue.php:9:1' => 'Three entries at most.'];
         $engine = new PerformancePolicyEngine();
@@ -215,7 +225,7 @@ final class PerformanceAuditTest extends TestCase
     #[Test]
     public function theEvidenceIsSealedAndExportsSarif(): void
     {
-        $finding = PerformanceFinding::fromArray($this->record());
+        $finding = PerformanceFindingReader::read($this->record());
         $evidence = new PerformanceEvidence('perf:audit', str_repeat('a', 40), 'failed', [$finding, $finding], ['files_scanned' => 1]);
 
         $document = PerformanceReport::jsonDocument($evidence);

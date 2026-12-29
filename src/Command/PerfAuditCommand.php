@@ -19,6 +19,7 @@ use KaririCode\Devkit\Exception\InvalidPerformanceScanTargetException;
 use KaririCode\Devkit\Performance\AuditScope;
 use KaririCode\Devkit\Performance\PerformanceEvidence;
 use KaririCode\Devkit\Performance\PerformanceFinding;
+use KaririCode\Devkit\Performance\PerformanceFindingReader;
 use KaririCode\Devkit\Performance\PerformancePolicyEngine;
 use KaririCode\Devkit\Performance\PerformanceReport;
 use KaririCode\Devkit\Performance\PerformanceSettings;
@@ -200,7 +201,7 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
             'files_scanned' => Decoded::int($scan['files_scanned'] ?? null) ?? throw IncompletePerformanceScanException::invalidReport($exitCode),
             'parse_errors' => Decoded::stringList($scan['parse_errors'] ?? null) ?? throw IncompletePerformanceScanException::invalidReport($exitCode),
             'duration_ms' => Decoded::int($scan['duration_ms'] ?? null) ?? throw IncompletePerformanceScanException::invalidReport($exitCode),
-            'findings' => array_map(PerformanceFinding::fromArray(...), Decoded::arrays($scan['findings'] ?? null)),
+            'findings' => array_map(PerformanceFindingReader::read(...), Decoded::arrays($scan['findings'] ?? null)),
         ];
     }
 

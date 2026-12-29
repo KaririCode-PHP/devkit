@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Changed
 
 - Decode benchmark plans and command mode lists at the input boundary, preserving the typed plan and existing CLI contract (issue #123).
+- Decode performance finding records at the interchange boundary while retaining typed, validated evidence and the existing report schema (issue #123).
 - Performance reports project JSON and SARIF in a dedicated output boundary without changing either schema or evidence digest (issue #123).
 - Resolve raw Docker configuration at the configuration boundary; keep DockerSettings immutable and typed (issue #123).
 
