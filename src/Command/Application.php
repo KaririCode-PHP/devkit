@@ -91,18 +91,26 @@ final class Application
             if (0 !== $preparationExitCode) {
                 TerminalOutput::write(STDERR, "\033[31m✗\033[0m Toolchain preparation failed (exit {$preparationExitCode})." . PHP_EOL);
 
-                return $preparationExitCode;
+                return self::failureStatus($command, $argv, $preparationExitCode);
             }
 
             return $command->execute($this->devkit, $argv);
         } catch (Throwable $exception) {
             TerminalOutput::write(STDERR, "\033[31m✗\033[0m " . self::failureText($exception) . PHP_EOL);
 
-            return 1;
+            return self::failureStatus($command, $argv, 1);
         }
     }
 
     // ── Internals ─────────────────────────────────────────────────
+
+    /** @param list<string> $arguments */
+    private static function failureStatus(AbstractCommand $command, array $arguments, int $status): int
+    {
+        return $command instanceof QualityScriptCommand && $command->supportsJson()
+            ? $command->incomplete($arguments)
+            : $status;
+    }
 
     /** Render only public CLI argument context, never the content of an artifact. */
     private static function failureText(Throwable $exception): string
@@ -127,7 +135,8 @@ final class Application
         $prepares = $command->requiresToolchain() || $command->requiresContainer();
 
         if ($json && $prepares) {
-            // Standard output carries the JSON document only: provisioning and the tools write to standard error.
+            // Standard output carries the JSON document only: provisioning, runtime diagnostics and tools write to standard error.
+            ini_set('display_errors', 'stderr');
             // A command that prepares nothing runs no tool, and reads the project only when it executes.
             $this->devkit->useExecutor($this->devkit->executor()->withAttachedOutputOnStderr());
         }

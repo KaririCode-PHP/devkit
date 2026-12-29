@@ -301,7 +301,12 @@ foreach ($files as $file) {
         continue;
     }
 
-    $ast = $parser->parse((string) file_get_contents($file->getPathname())) ?? [];
+    $source = file_get_contents($file->getPathname());
+    if ($source === false) {
+        fwrite(STDERR, \sprintf("complexity: cannot read source file %s.\n", $file->getPathname()));
+        exit(2);
+    }
+    $ast = $parser->parse($source) ?? [];
     $ast = new NodeTraverser(new NameResolver())->traverse($ast);
 
     foreach (new NodeFinder()->findInstanceOf($ast, Function_::class) as $function) {
