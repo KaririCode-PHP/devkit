@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Integration;
 use const JSON_THROW_ON_ERROR;
 
 use KaririCode\Devkit\Command\EvidenceCommand;
+use KaririCode\Devkit\Command\EvidenceOperation;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -17,6 +18,7 @@ use PHPUnit\Framework\Attributes\Test;
  * runs none of them.
  */
 #[CoversClass(EvidenceCommand::class)]
+#[CoversClass(EvidenceOperation::class)]
 final class EvidenceCommandTest extends KcodeTestCase
 {
     private const array SELF_TESTS = [

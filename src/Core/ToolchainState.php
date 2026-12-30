@@ -9,6 +9,7 @@ use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
 use JsonException;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 use const PHP_EOL;
 
@@ -45,19 +46,19 @@ final readonly class ToolchainState
     ) {}
 
     /** Fingerprint of the inputs the generated configs depend on. */
-    public function configsFingerprint(ProjectContext $context): string
+    public function configsFingerprint(ProjectContext $context): Sha256
     {
-        return hash('sha256', implode("\0", [
+        return Sha256::of(implode("\0", [
             $this->devkitVersion,
             $this->read($context->rootPath('composer.json')),
-            $this->read($context->rootPath('devkit.php')),
+            $this->read($context->rootPath(DevkitConfig::FILE)),
         ]));
     }
 
     /** Fingerprint of the inputs the installed toolchain depends on. */
-    public function toolsFingerprint(ProjectContext $context): string
+    public function toolsFingerprint(ProjectContext $context): Sha256
     {
-        return hash('sha256', implode("\0", [
+        return Sha256::of(implode("\0", [
             $this->read($context->configPath('composer.json')),
             $this->read($context->rootPath(self::LOCK_FILE)),
         ]));
@@ -65,13 +66,13 @@ final readonly class ToolchainState
 
     public function configsCurrent(ProjectContext $context): bool
     {
-        return $this->stored($context, self::KEY_CONFIGS) === $this->configsFingerprint($context);
+        return $this->stored($context, self::KEY_CONFIGS)?->equals($this->configsFingerprint($context)) ?? false;
     }
 
     /** Whether the last install used the current `.kcode/composer.json` and `devkit.lock`. */
     public function toolsInputsUnchanged(ProjectContext $context): bool
     {
-        return $this->stored($context, self::KEY_TOOLS) === $this->toolsFingerprint($context);
+        return $this->stored($context, self::KEY_TOOLS)?->equals($this->toolsFingerprint($context)) ?? false;
     }
 
     /** Whether `.kcode/vendor/` exists and was installed from the current manifest and lock. */
@@ -90,19 +91,19 @@ final readonly class ToolchainState
         $this->record($context, self::KEY_TOOLS, $this->toolsFingerprint($context));
     }
 
-    private function stored(ProjectContext $context, string $key): ?string
+    private function stored(ProjectContext $context, string $key): ?Sha256
     {
-        return Decoded::string($this->load($context)[$key] ?? null);
+        return Sha256::tryFrom(Decoded::string($this->load($context)[$key] ?? null) ?? '');
     }
 
-    private function record(ProjectContext $context, string $key, string $fingerprint): void
+    private function record(ProjectContext $context, string $key, Sha256 $fingerprint): void
     {
         if (! is_dir($context->devkitDir)) {
             return;
         }
 
         $state = $this->load($context);
-        $state[$key] = $fingerprint;
+        $state[$key] = $fingerprint->digits;
         $state['devkit'] = $this->devkitVersion;
         ksort($state);
 

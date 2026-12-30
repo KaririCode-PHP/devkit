@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Command;
 use const DIRECTORY_SEPARATOR;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\DevkitConfig;
 use KaririCode\Devkit\Core\GitIgnoreChange;
 use KaririCode\Devkit\Core\MigrationDetector;
 use Override;
@@ -142,7 +143,7 @@ final class InitCommand extends AbstractCommand
 
     private function scaffoldDevkitConfig(string $projectRoot): void
     {
-        $configPath = $projectRoot . DIRECTORY_SEPARATOR . 'devkit.php';
+        $configPath = $projectRoot . DIRECTORY_SEPARATOR . DevkitConfig::FILE;
 
         if (is_file($configPath)) {
             $this->warning('devkit.php already exists — skipping scaffold.');

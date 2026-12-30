@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Runner;
 use KaririCode\Devkit\Core\ComposerResolver;
 use KaririCode\Devkit\Core\ExecutableSearch;
 use KaririCode\Devkit\Core\TerminalOutput;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use Override;
 
 /**
@@ -24,9 +25,9 @@ use Override;
 final class ComposerAuditRunner extends AbstractToolRunner
 {
     #[Override]
-    public function toolName(): string
+    public function tool(): QualityTool
     {
-        return 'composer-audit';
+        return QualityTool::ComposerAudit;
     }
 
     #[Override]

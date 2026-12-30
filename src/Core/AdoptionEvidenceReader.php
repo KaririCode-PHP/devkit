@@ -16,7 +16,7 @@ final readonly class AdoptionEvidenceReader
     /** @param array<string, mixed> $input The decoded evidence document */
     public static function read(array $input, AdoptionScenario $scenario): AdoptionRun
     {
-        foreach (['version' => 1, 'scenario' => $scenario->id, 'revision' => $scenario->revision, 'profile' => $scenario->profile->value] as $field => $expected) {
+        foreach (['version' => AdoptionScenario::VERSION, 'scenario' => $scenario->id, 'revision' => $scenario->revision->digits, 'profile' => $scenario->profile->value] as $field => $expected) {
             if ($expected !== ($input[$field] ?? null)) {
                 throw InvalidAdoptionEvidenceException::unexpectedIdentity($field);
             }

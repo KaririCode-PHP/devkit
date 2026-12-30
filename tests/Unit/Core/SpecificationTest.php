@@ -62,7 +62,7 @@ final class SpecificationTest extends TestCase
         $specification = SpecificationFixture::load($this->directory);
 
         $this->assertSame('KaririCode-PHP/specification', $specification->repository);
-        $this->assertSame(str_repeat('ab', 20), $specification->revision);
+        $this->assertSame(str_repeat('ab', 20), $specification->revision->digits);
         $this->assertSame('KaririCode-PHP/specification@abababa', $specification->source());
         $this->assertSame(['4.4.0', 'release-candidate', '1.3'], [$specification->version, $specification->status, $specification->arfaVersion]);
         $this->assertSame([1 => 'Core', 2 => 'Reactive', 3 => 'Full'], $specification->arfaLevels);
@@ -125,6 +125,31 @@ final class SpecificationTest extends TestCase
         $this->expectExceptionCode(19440);
         $this->expectExceptionMessage('The bundled specification manifest does not match the SHA-256 of its pin.');
         Specification::load($this->directory);
+    }
+
+    /** @param array<string, mixed> $pin */
+    #[Test]
+    #[DataProvider('malformedPins')]
+    public function refusesAPinWithoutAWholeDigestOrRevision(array $pin, string $message): void
+    {
+        SpecificationFixture::write($this->directory, SpecificationFixture::manifest());
+        $path = $this->directory . '/pin.json';
+        $whole = json_decode((string) file_get_contents($path), true, 8, JSON_THROW_ON_ERROR);
+        $this->assertIsArray($whole);
+        file_put_contents($path, json_encode([...$whole, ...$pin], JSON_THROW_ON_ERROR));
+
+        $this->expectException(BundledSpecificationException::class);
+        $this->expectExceptionMessage($message);
+        Specification::load($this->directory);
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, string}> */
+    public static function malformedPins(): iterable
+    {
+        yield 'no digest' => [['manifestSha256' => null], 'no valid pin.json manifestSha256.'];
+        yield 'a digest cut short' => [['manifestSha256' => 'abc'], 'does not match the SHA-256 of its pin.'];
+        yield 'no revision' => [['revision' => null], 'no valid pin.json revision.'];
+        yield 'a revision cut short' => [['revision' => 'abababa'], 'no valid pin.json revision.'];
     }
 
     #[Test]

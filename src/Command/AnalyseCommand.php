@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use Override;
 
@@ -18,7 +19,7 @@ use Override;
 final class AnalyseCommand extends AbstractCommand
 {
     /** The analysers, in the order they run. */
-    private const array TOOLS = ['phpstan', 'psalm'];
+    private const array TOOLS = [QualityTool::PhpStan, QualityTool::Psalm];
 
     #[Override]
     public function name(): string
@@ -63,19 +64,19 @@ final class AnalyseCommand extends AbstractCommand
 
         foreach (self::TOOLS as $tool) {
             if (! $devkit->isToolAvailable($tool)) {
-                $this->warning("{$tool} not available — skipping");
+                $this->warning("{$tool->value} not available — skipping");
 
                 continue;
             }
 
-            $this->line("\033[1m▸ Running {$tool}…\033[0m");
+            $this->line("\033[1m▸ Running {$tool->value}…\033[0m");
             $result = $devkit->run($tool, $arguments);
             $this->line($result->output());
 
             if ($result->success) {
-                $this->info(\sprintf('%s passed (%.2fs)', $tool, $result->elapsedSeconds));
+                $this->info(\sprintf('%s passed (%.2fs)', $tool->value, $result->elapsedSeconds));
             } else {
-                $this->error(\sprintf('%s failed — exit code %d (%.2fs)', $tool, $result->exitCode, $result->elapsedSeconds));
+                $this->error(\sprintf('%s failed — exit code %d (%.2fs)', $tool->value, $result->exitCode, $result->elapsedSeconds));
                 $exitCode = max($exitCode, $result->exitCode);
             }
 
@@ -99,7 +100,7 @@ final class AnalyseCommand extends AbstractCommand
             if ($devkit->isToolAvailable($tool)) {
                 $results[] = $devkit->run($tool, $arguments);
             } else {
-                $skipped[$tool] = '';
+                $skipped[$tool->value] = '';
             }
         }
 

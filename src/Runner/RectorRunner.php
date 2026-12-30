@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Runner;
 
 use KaririCode\Devkit\Core\TerminalOutput;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use Override;
 
 /**
@@ -19,9 +20,9 @@ use Override;
 final class RectorRunner extends AbstractToolRunner
 {
     #[Override]
-    public function toolName(): string
+    public function tool(): QualityTool
     {
-        return 'rector';
+        return QualityTool::Rector;
     }
 
     #[Override]

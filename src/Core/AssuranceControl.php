@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\ValueObject\QualityTool;
+
 /**
  * A control `kcode assure` can run: one existing kcode command, whose exit status is its result. The cases are in the
  * order of a run. Nothing here runs a command.
@@ -70,14 +72,14 @@ enum AssuranceControl: string
         return self::COMMANDS[$this->value];
     }
 
-    /** @return list<string> The tools without which the command cannot run; empty when the command finds that out itself */
+    /** @return list<QualityTool> The tools without which the command cannot run; empty when the command finds that out itself */
     public function runners(): array
     {
         return match ($this) {
-            self::Style => ['cs-fixer'],
-            self::StaticAnalysis => ['phpstan', 'psalm'],
-            self::Tests => ['phpunit'],
-            self::Dependencies => ['composer-audit'],
+            self::Style => [QualityTool::CsFixer],
+            self::StaticAnalysis => [QualityTool::PhpStan, QualityTool::Psalm],
+            self::Tests => [QualityTool::PhpUnit],
+            self::Dependencies => [QualityTool::ComposerAudit],
             default => [],
         };
     }

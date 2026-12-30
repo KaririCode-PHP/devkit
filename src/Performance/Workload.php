@@ -28,8 +28,14 @@ final readonly class Workload
         public array $arguments,
         public int $warmup,
     ) {
-        if (! str_starts_with($script, '/') || $warmup < 0 || $warmup > self::MAX_WARMUP) {
+        if (! str_starts_with($script, '/') || ! self::allowsWarmup($warmup)) {
             throw InvalidPerformanceWorkloadException::invalidScriptOrWarmup();
         }
+    }
+
+    /** Whether a workload may run that many passes before the measured one. */
+    public static function allowsWarmup(int $passes): bool
+    {
+        return $passes >= 0 && $passes <= self::MAX_WARMUP;
     }
 }

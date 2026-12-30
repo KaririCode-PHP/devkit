@@ -30,8 +30,6 @@ use Throwable;
  */
 final readonly class DevkitConfigWriter
 {
-    private const string CONFIG_FILE = 'devkit.php';
-
     /**
      * @param array<string, string> $packages Package name → version constraint
      * @return bool True when devkit.php lists every package afterwards
@@ -42,7 +40,7 @@ final readonly class DevkitConfigWriter
             return true;
         }
 
-        $path = $projectRoot . DIRECTORY_SEPARATOR . self::CONFIG_FILE;
+        $path = $projectRoot . DIRECTORY_SEPARATOR . DevkitConfig::FILE;
 
         if (! is_file($path)) {
             return false !== file_put_contents($path, $this->newFile($this->toolsEntry($packages)));
@@ -76,7 +74,7 @@ final readonly class DevkitConfigWriter
      */
     public function enableRootConfigs(string $projectRoot): bool
     {
-        $path = $projectRoot . DIRECTORY_SEPARATOR . self::CONFIG_FILE;
+        $path = $projectRoot . DIRECTORY_SEPARATOR . DevkitConfig::FILE;
         $entry = '    // ── Root tool configs win over .kcode/ (KaririCode Specification §31) ──' . PHP_EOL
             . "    'root_configs' => true," . PHP_EOL;
 

@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\SpecificationPerformance;
-use KaririCode\Devkit\Exception\InvalidBenchmarkDefinitionException;
 use KaririCode\Devkit\Exception\InvalidBenchmarkModeException;
 use KaririCode\Devkit\Exception\InvalidBenchmarkPlanException;
 use KaririCode\Devkit\Exception\InvalidBenchmarkToleranceException;
@@ -63,31 +61,31 @@ final readonly class BenchmarkPlanReader
     private static function benchmark(string $name, mixed $entry, string $root, int $warmup): Benchmark
     {
         $fields = Decoded::map($entry) ?? [];
-
-        try {
-            return new Benchmark(
-                1 === preg_match(self::NAME, $name) ? $name : throw InvalidBenchmarkDefinitionException::invalidName(),
-                self::workload($fields, $root, $warmup),
-                self::reference($fields['reference'] ?? null),
-            );
-        } catch (InvalidArgumentException $failure) {
-            throw InvalidBenchmarkPlanException::invalidDefinition($name, $failure);
+        $workload = self::workload($fields, $root, $warmup);
+        $reference = $fields['reference'] ?? null;
+        if (! $workload instanceof Workload || 1 !== preg_match(self::NAME, $name) || (null !== $reference && ! \is_string($reference))) {
+            throw InvalidBenchmarkPlanException::invalidDefinition($name);
         }
+
+        return new Benchmark($name, $workload, $reference);
     }
 
-    /** @param array<string, mixed> $fields */
-    private static function workload(array $fields, string $root, int $warmup): Workload
+    /**
+     * The workload of an entry; null when its script is not a file inside the project, or when its arguments or its
+     * warm-up are not in the form a workload takes.
+     *
+     * @param array<string, mixed> $fields
+     */
+    private static function workload(array $fields, string $root, int $default): ?Workload
     {
-        return new Workload(
-            self::script($fields['script'] ?? null, $root) ?? throw InvalidBenchmarkDefinitionException::invalidScript(),
-            Decoded::stringList($fields['arguments'] ?? []) ?? throw InvalidBenchmarkDefinitionException::invalidArguments(),
-            Decoded::int($fields['warmup'] ?? $warmup) ?? throw InvalidBenchmarkDefinitionException::invalidWarmup(),
-        );
-    }
+        $arguments = Decoded::stringList($fields['arguments'] ?? []);
+        $warmup = Decoded::int($fields['warmup'] ?? $default);
+        if (null === $arguments || null === $warmup || ! Workload::allowsWarmup($warmup)) {
+            return null;
+        }
+        $script = self::script($fields['script'] ?? null, $root);
 
-    private static function reference(mixed $reference): ?string
-    {
-        return null === $reference || \is_string($reference) ? $reference : throw InvalidBenchmarkDefinitionException::invalidReference();
+        return null === $script ? null : new Workload($script, $arguments, $warmup);
     }
 
     /** The real path of a script inside the project root; null for anything else. */

@@ -15,10 +15,10 @@ use KaririCode\Devkit\Core\AdoptionComparisonRecord;
 use KaririCode\Devkit\Core\AdoptionEvidenceReader;
 use KaririCode\Devkit\Core\AdoptionPlanRecord;
 use KaririCode\Devkit\Core\AdoptionScenarioReader;
+use KaririCode\Devkit\Core\AdoptionVerdict;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\AdoptionReviewDocumentException;
-use KaririCode\Devkit\Exception\AdoptionReviewModeException;
 use Override;
 
 use const STDOUT;
@@ -62,15 +62,21 @@ final class AdoptionReviewCommand extends AbstractCommand
     #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
+        $request = self::request($arguments);
+        if (! $request instanceof AdoptionReviewRequest) {
+            $this->error('Use adoption:review --help for usage.');
+
+            return 2;
+        }
+
         try {
-            [$path, $profile, $evidence] = self::parseArguments($arguments);
-            $scenario = AdoptionScenarioReader::read(self::read($path), $profile);
-            if (null === $evidence) {
+            $scenario = AdoptionScenarioReader::read(self::read($request->scenario), $request->profile);
+            if (null === $request->evidence) {
                 return self::print(AdoptionPlanRecord::fields($scenario), 0);
             }
-            $comparison = $scenario->compare(AdoptionEvidenceReader::read(self::read($evidence), $scenario));
+            $comparison = $scenario->compare(AdoptionEvidenceReader::read(self::read($request->evidence), $scenario));
 
-            return self::print(AdoptionComparisonRecord::fields($comparison), $comparison->matches() ? 0 : 1);
+            return self::print(AdoptionComparisonRecord::fields($comparison), AdoptionVerdict::Match === $comparison->verdict() ? 0 : 1);
         } catch (InvalidArgumentException|JsonException $error) {
             $this->error($error->getMessage());
 
@@ -86,21 +92,16 @@ final class AdoptionReviewCommand extends AbstractCommand
         return $exitCode;
     }
 
-    /**
-     * @param list<string> $arguments
-     *
-     * @return array{string, string, ?string} The scenario file, the profile, and the evidence file when there is one
-     */
-    private static function parseArguments(array $arguments): array
+    /** @param list<string> $arguments */
+    private static function request(array $arguments): ?AdoptionReviewRequest
     {
-        $mode = $arguments[0] ?? '';
         $scenario = $arguments[1] ?? null;
         $profile = $arguments[2] ?? null;
-        if (null === $scenario || null === $profile || \count($arguments) !== (self::ARGUMENT_COUNTS[$mode] ?? null)) {
-            throw AdoptionReviewModeException::invalidArguments();
-        }
+        $complete = \count($arguments) === (self::ARGUMENT_COUNTS[$arguments[0] ?? ''] ?? null);
 
-        return [$scenario, $profile, $arguments[3] ?? null];
+        return $complete && null !== $scenario && null !== $profile
+            ? new AdoptionReviewRequest($scenario, $profile, $arguments[3] ?? null)
+            : null;
     }
 
     /** @return array<string, mixed> */

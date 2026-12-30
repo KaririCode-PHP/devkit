@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use Override;
 
 /**
@@ -46,7 +47,7 @@ final class SecurityCommand extends AbstractCommand
     {
         $this->banner('KaririCode Devkit — Security Audit');
 
-        $result = $devkit->run('composer-audit', $arguments);
+        $result = $devkit->run(QualityTool::ComposerAudit, $arguments);
 
         $this->line($result->output());
         $this->line();

@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Runner;
 
 use KaririCode\Devkit\Core\RootConfigs;
 use KaririCode\Devkit\Core\TerminalOutput;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use Override;
 
 /**
@@ -20,9 +21,9 @@ use Override;
 final class CsFixerRunner extends AbstractToolRunner
 {
     #[Override]
-    public function toolName(): string
+    public function tool(): QualityTool
     {
-        return 'cs-fixer';
+        return QualityTool::CsFixer;
     }
 
     #[Override]

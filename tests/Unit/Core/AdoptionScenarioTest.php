@@ -10,8 +10,10 @@ use KaririCode\Devkit\Core\AdoptionEvidenceReader;
 use KaririCode\Devkit\Core\AdoptionPlanRecord;
 use KaririCode\Devkit\Core\AdoptionProfile;
 use KaririCode\Devkit\Core\AdoptionRun;
+use KaririCode\Devkit\Core\AdoptionRunField;
 use KaririCode\Devkit\Core\AdoptionScenario;
 use KaririCode\Devkit\Core\AdoptionScenarioReader;
+use KaririCode\Devkit\Core\AdoptionVerdict;
 use KaririCode\Devkit\Exception\InvalidAdoptionEvidenceException;
 use KaririCode\Devkit\Exception\InvalidAdoptionScenarioException;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -28,6 +30,8 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(AdoptionScenarioReader::class)]
 #[CoversClass(InvalidAdoptionEvidenceException::class)]
 #[CoversClass(InvalidAdoptionScenarioException::class)]
+#[CoversClass(AdoptionRunField::class)]
+#[CoversClass(AdoptionVerdict::class)]
 final class AdoptionScenarioTest extends TestCase
 {
     private const array SCENARIO = [
@@ -75,7 +79,7 @@ final class AdoptionScenarioTest extends TestCase
         $scenario = AdoptionScenarioReader::read(self::SCENARIO, 'mid');
         $result = $scenario->compare(AdoptionEvidenceReader::read(['run' => [...self::EVIDENCE['run'], ...$run]] + self::EVIDENCE, $scenario));
 
-        $this->assertSame('match' === $comparison, $result->matches());
+        $this->assertSame($comparison, $result->verdict()->value);
         $this->assertSame([
             'version' => 1,
             'scenario' => 'checkout',

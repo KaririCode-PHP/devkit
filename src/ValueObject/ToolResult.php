@@ -13,6 +13,9 @@ namespace KaririCode\Devkit\ValueObject;
  */
 final readonly class ToolResult
 {
+    /** The decimals of a time in seconds: a report gives it to the millisecond. */
+    public const int DECIMALS = 3;
+
     public bool $success;
 
     /**

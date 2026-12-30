@@ -14,6 +14,7 @@ use KaririCode\Devkit\Contract\ToolRunner;
 use KaririCode\Devkit\Exception\DevkitDirectoryNotWritableException;
 use KaririCode\Devkit\Exception\UnknownDevkitToolException;
 use KaririCode\Devkit\ValueObject\QualityReport;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use KaririCode\Devkit\ValueObject\ToolResult;
 
 use const LOCK_EX;
@@ -34,7 +35,7 @@ use const PHP_EOL;
 final class Devkit
 {
     /** The tools of `kcode quality`, in the order they run. */
-    public const array QUALITY_TOOLS = ['cs-fixer', 'phpstan', 'psalm', 'config-providers', 'phpunit'];
+    public const array QUALITY_TOOLS = [QualityTool::CsFixer, QualityTool::PhpStan, QualityTool::Psalm, QualityTool::ConfigProviders, QualityTool::PhpUnit];
 
     private const string VERSION = '1.16.1';
 
@@ -73,7 +74,7 @@ final class Devkit
 
     public function addRunner(ToolRunner $runner): void
     {
-        $this->runners[$runner->toolName()] = $runner;
+        $this->runners[$runner->tool()->value] = $runner;
     }
 
     // ── Context ───────────────────────────────────────────────────
@@ -347,31 +348,27 @@ final class Devkit
     // ── Run ───────────────────────────────────────────────────────
 
     /** @param list<string> $arguments */
-    public function run(string $toolName, array $arguments = []): ToolResult
+    public function run(QualityTool $tool, array $arguments = []): ToolResult
     {
-        $runner = $this->runners[$toolName] ?? null;
-
-        if (null === $runner) {
-            throw UnknownDevkitToolException::notRegistered($toolName);
-        }
+        $runner = $this->runners[$tool->value] ?? throw UnknownDevkitToolException::notRegistered($tool);
 
         return $runner->run($arguments);
     }
 
     /** Check if a tool runner is registered and its binary is available. */
-    public function isToolAvailable(string $toolName): bool
+    public function isToolAvailable(QualityTool $tool): bool
     {
-        return isset($this->runners[$toolName]) && $this->runners[$toolName]->isAvailable();
+        return isset($this->runners[$tool->value]) && $this->runners[$tool->value]->isAvailable();
     }
 
     // ── Quality Pipeline ──────────────────────────────────────────
 
     /**
-     * Full quality pipeline: cs-check → analyse → test.
+     * Run the tools of `kcode quality`, in their order and without changing a file.
      *
      * Skips unavailable tools instead of failing.
      *
-     * @param list<string> $onlyTools Restrict to these tools (empty = all).
+     * @param list<QualityTool> $onlyTools Restrict to these tools (empty = all).
      */
     public function quality(array $onlyTools = []): QualityReport
     {
@@ -385,8 +382,8 @@ final class Devkit
             }
 
             $extraArgs = match ($tool) {
-                'cs-fixer' => ['--dry-run', '--diff'],
-                'rector' => ['--dry-run'],
+                QualityTool::CsFixer => ['--dry-run', '--diff'],
+                QualityTool::Rector => ['--dry-run'],
                 default => [],
             };
 
@@ -425,10 +422,10 @@ final class Devkit
         }
     }
 
-    /** @return list<string> */
+    /** @return list<QualityTool> */
     public function registeredTools(): array
     {
-        return array_keys($this->runners);
+        return array_values(array_map(static fn(ToolRunner $runner): QualityTool => $runner->tool(), $this->runners));
     }
 
     // ── Internals ─────────────────────────────────────────────────

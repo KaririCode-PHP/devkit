@@ -15,19 +15,17 @@ use KaririCode\Devkit\Exception\BundledSpecificationException;
  */
 final readonly class SpecificationAsvsMinimums
 {
-    private const string VENDOR = 'kariricode/';
-
-    /** @param array<string, int> $components */
+    /** @param array<string, int> $components The higher level of each component, by the name of its package */
     private function __construct(
         public int $default,
         public array $components,
     ) {}
 
     /**
-     * A historical manifest without this field does not express the floors.
+     * The levels a manifest states; null for a manifest older than the rule, which states none.
      *
-     * @param array<array-key, mixed> $security
-     * @param list<int> $levels
+     * @param array<array-key, mixed> $security The `rules.security` entry of the manifest
+     * @param list<int>               $levels   The ASVS levels a component may declare
      */
     public static function read(array $security, array $levels): ?self
     {
@@ -45,8 +43,10 @@ final readonly class SpecificationAsvsMinimums
         return new self($default, self::components($components, $default, $levels));
     }
 
-    /** @param array<array-key, mixed> $values
-     * @param list<int> $levels
+    /**
+     * @param array<array-key, mixed> $values
+     * @param list<int>               $levels
+     *
      * @return array<string, int>
      */
     private static function components(array $values, int $default, array $levels): array
@@ -63,28 +63,11 @@ final readonly class SpecificationAsvsMinimums
         return $components;
     }
 
-    public function minimumFor(string $package): ?int
+    /** The level of the component a package is, or the one of every other package. */
+    public function minimumFor(PackageName $package): int
     {
-        if (1 !== preg_match('/\\A[a-z0-9]+(?:[_.-][a-z0-9]+)*\\/[a-z0-9]+(?:(?:[_.]|-{1,2})[a-z0-9]+)*\\z/', $package)) {
-            return null;
-        }
+        $level = ComponentRepository::VENDOR === $package->vendor ? $this->components[$package->project] ?? null : null;
 
-        return str_starts_with($package, self::VENDOR)
-            ? ($this->components[substr($package, \strlen(self::VENDOR))] ?? $this->default)
-            : $this->default;
-    }
-
-    public static function repositoryComponent(string $repository): ?string
-    {
-        return 1 === preg_match('/\\AKaririCode-PHP\\/([a-z][a-z0-9-]*)\\z/i', $repository, $match)
-            ? strtolower($match[1])
-            : null;
-    }
-
-    public static function matchesRepository(string $package, string $repository): bool
-    {
-        $component = self::repositoryComponent($repository);
-
-        return null !== $component && 'kariricode/' . $component === $package;
+        return $level ?? $this->default;
     }
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
+use KaririCode\Devkit\Core\ComponentRepository;
+
 /**
  * What the command line of `kcode spec:check` asks for.
  *
@@ -11,9 +13,9 @@ namespace KaririCode\Devkit\Command;
  */
 final readonly class SpecificationCheckRequest
 {
-    /** @param string|null $repository The repository the project has to be, as `owner/name` */
+    /** @param ComponentRepository|null $repository The component the project has to be, when the caller names one */
     public function __construct(
         public bool $json,
-        public ?string $repository,
+        public ?ComponentRepository $repository,
     ) {}
 }

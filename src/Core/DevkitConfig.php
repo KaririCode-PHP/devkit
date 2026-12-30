@@ -80,7 +80,8 @@ use KaririCode\Devkit\ValueObject\ConfigurationValueShape;
  */
 final readonly class DevkitConfig
 {
-    private const string CONFIG_FILE = 'devkit.php';
+    /** The file at the root of a project that holds its settings. */
+    public const string FILE = 'devkit.php';
 
     /** @var array<array-key, mixed> */
     public array $overrides;
@@ -90,7 +91,7 @@ final readonly class DevkitConfig
 
     public function __construct(string $projectRoot)
     {
-        $configPath = $projectRoot . DIRECTORY_SEPARATOR . self::CONFIG_FILE;
+        $configPath = $projectRoot . DIRECTORY_SEPARATOR . self::FILE;
         $this->exists = is_file($configPath);
 
         if (! $this->exists) {

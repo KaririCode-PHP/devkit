@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use Override;
 
 /**
@@ -59,11 +60,7 @@ final class RectorCommand extends AbstractCommand
 
         $passthrough = $this->passthrough($arguments, ['--fix', '--apply', '--json']);
 
-        // RectorRunner defaults to --dry-run (preview only).
-        // RectorApplyRunner runs without --dry-run (applies changes).
-        $result = $apply
-            ? $devkit->run('rector-apply', $passthrough)
-            : $devkit->run('rector', $passthrough);
+        $result = $devkit->run($apply ? QualityTool::RectorApply : QualityTool::Rector, $passthrough);
 
         if ($json) {
             return $this->printToolReport($this->name(), $result->exitCode, [$result]);

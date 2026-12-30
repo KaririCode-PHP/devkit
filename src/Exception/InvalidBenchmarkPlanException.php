@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Exception;
 
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
+use KaririCode\Devkit\ValueObject\PrintableText;
 
 /**
  * The `performance.benchmarks` settings are not named benchmarks with valid references.
@@ -14,14 +15,9 @@ use KaririCode\Contract\Exception\Configuration;
  */
 final class InvalidBenchmarkPlanException extends InvalidArgumentException implements Configuration
 {
-    private static function identifier(string $value): string
+    private function __construct(string $message, public readonly ?string $context = null)
     {
-        return 1 === preg_match('/\A[A-Za-z0-9._-]{1,64}\z/', $value) ? $value : '(invalid identifier)';
-    }
-
-    private function __construct(string $message, public readonly ?string $context = null, ?\Throwable $previous = null)
-    {
-        parent::__construct(message: $message, code: 9700, previous: $previous);
+        parent::__construct(message: $message, code: 9700);
     }
 
     public static function expectedNamedBenchmarks(): self
@@ -29,13 +25,13 @@ final class InvalidBenchmarkPlanException extends InvalidArgumentException imple
         return new self('performance.benchmarks: expected benchmarks by name.');
     }
 
-    public static function invalidDefinition(string $name, InvalidArgumentException $previous): self
+    public static function invalidDefinition(string $name): self
     {
-        return new self('performance.benchmarks.' . self::identifier($name) . ': expected a lower-case name and a script inside the project, with optional arguments (strings), warmup (0 to 100) and reference (a benchmark name).', context: $name, previous: $previous);
+        return new self('performance.benchmarks.' . PrintableText::ofIdentifier($name)->text . ': expected a lower-case name and a script inside the project, with optional arguments (strings), warmup (0 to 100) and reference (a benchmark name).', $name);
     }
 
     public static function invalidReference(string $name): self
     {
-        return new self('performance.benchmarks.' . self::identifier($name) . ': the reference must be another benchmark that has no reference itself.', $name);
+        return new self('performance.benchmarks.' . PrintableText::ofIdentifier($name)->text . ': the reference must be another benchmark that has no reference itself.', $name);
     }
 }

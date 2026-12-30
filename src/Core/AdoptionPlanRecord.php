@@ -15,9 +15,9 @@ final readonly class AdoptionPlanRecord
     public static function fields(AdoptionScenario $scenario): array
     {
         return [
-            'version' => 1,
+            'version' => AdoptionScenario::VERSION,
             'scenario' => $scenario->id,
-            'revision' => $scenario->revision,
+            'revision' => $scenario->revision->digits,
             'profile' => $scenario->profile->value,
             'entry' => $scenario->entry,
             'tasks' => $scenario->tasks,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Contract;
 
+use KaririCode\Devkit\ValueObject\QualityTool;
 use KaririCode\Devkit\ValueObject\ToolResult;
 
 /**
@@ -19,7 +20,8 @@ use KaririCode\Devkit\ValueObject\ToolResult;
  */
 interface ToolRunner
 {
-    public function toolName(): string;
+    /** The tool it runs. */
+    public function tool(): QualityTool;
 
     /** Whether the tool binary is resolvable in the current environment. */
     public function isAvailable(): bool;

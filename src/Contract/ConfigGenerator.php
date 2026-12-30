@@ -20,7 +20,7 @@ use KaririCode\Devkit\Core\ProjectContext;
  */
 interface ConfigGenerator
 {
-    /** Filesystem-safe identifier (e.g. "phpunit", "phpstan"). */
+    /** The name Devkit registers the generator under, such as "phpunit"; no two generators share one. */
     public function toolName(): string;
 
     /** Relative path inside `.kcode/` for the generated file. */

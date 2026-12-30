@@ -12,6 +12,7 @@ use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Core\ProjectContext;
 use KaririCode\Devkit\Core\RootConfigs;
 use KaririCode\Devkit\Core\TerminalOutput;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use Override;
 
@@ -68,9 +69,9 @@ final class PhpUnitRunner extends AbstractToolRunner
     }
 
     #[Override]
-    public function toolName(): string
+    public function tool(): QualityTool
     {
-        return 'phpunit';
+        return QualityTool::PhpUnit;
     }
 
     /** @param list<string> $arguments */

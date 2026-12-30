@@ -41,6 +41,9 @@ final class Application
         ['name' => '--no-docker', 'alias' => null, 'description' => 'Run tools on the host even when devkit.php enables Docker'],
     ];
 
+    /** The options that ask for help. */
+    private const array HELP = ['--help', '-h'];
+
     /** @var array<string, AbstractCommand> */
     private array $commands = [];
 
@@ -174,13 +177,13 @@ final class Application
         $options = false === $end ? $argv : \array_slice($argv, 0, $end);
         $asking = $command->forwardsArguments() ? \array_slice($options, 0, 1) : $options;
 
-        return [] !== array_intersect($asking, ['--help', '-h']);
+        return [] !== array_intersect($asking, self::HELP);
     }
 
     /** @param list<string> $argv */
     private function isHelp(array $argv): bool
     {
-        return \in_array($argv[0] ?? '', ['--help', '-h', 'help'], true);
+        return \in_array($argv[0] ?? '', [...self::HELP, 'help'], true);
     }
 
     /** @param list<string> $argv */

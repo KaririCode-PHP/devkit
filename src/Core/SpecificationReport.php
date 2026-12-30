@@ -12,12 +12,12 @@ namespace KaririCode\Devkit\Core;
 final readonly class SpecificationReport
 {
     /**
-     * @param string|null               $expectedRepository The repository the caller says the project is, when it does
-     * @param list<SpecificationResult> $results            In the order of the checks
+     * @param ComponentRepository|null  $expected The component the caller says the project is, when it does
+     * @param list<SpecificationResult> $results  In the order of the checks
      */
     public function __construct(
         public Specification $specification,
-        public ?string $expectedRepository,
+        public ?ComponentRepository $expected,
         public array $results,
     ) {}
 

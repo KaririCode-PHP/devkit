@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use Override;
 
 /**
@@ -80,7 +81,7 @@ final class TestCommand extends AbstractCommand
 
         $allArgs = [...$extraArgs, ...$passthrough];
 
-        $result = $devkit->run('phpunit', $allArgs);
+        $result = $devkit->run(QualityTool::PhpUnit, $allArgs);
 
         if ($json) {
             return $this->printToolReport($this->name(), $result->exitCode, [$result]);

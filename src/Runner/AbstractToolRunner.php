@@ -52,17 +52,17 @@ abstract class AbstractToolRunner implements ToolRunner
 
         if (null === $binary) {
             return new ToolResult(
-                toolName: $this->toolName(),
-                exitCode: 127,
+                toolName: $this->tool()->value,
+                exitCode: ProcessExecutor::NOT_FOUND,
                 stdout: '',
-                stderr: \sprintf('Binary not found for "%s".', $this->toolName()),
+                stderr: \sprintf('Binary not found for "%s".', $this->tool()->value),
                 elapsedSeconds: 0.0,
             );
         }
 
         $command = [$binary, ...$this->defaultArguments(), ...$arguments];
 
-        return $this->executor->execute($this->toolName(), $command);
+        return $this->executor->execute($this->tool()->value, $command);
     }
 
     protected function binary(): ?string

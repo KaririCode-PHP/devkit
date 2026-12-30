@@ -18,7 +18,7 @@ final readonly class AdoptionScenarioReader
     public static function read(array $input, string $profile): AdoptionScenario
     {
         $known = AdoptionProfile::tryFrom($profile);
-        if (1 !== ($input['version'] ?? null) || ! $known instanceof AdoptionProfile) {
+        if (AdoptionScenario::VERSION !== ($input['version'] ?? null) || ! $known instanceof AdoptionProfile) {
             throw InvalidAdoptionScenarioException::unsupportedVersionOrProfile();
         }
 
@@ -62,14 +62,9 @@ final readonly class AdoptionScenarioReader
         return $strings;
     }
 
-    private static function revision(mixed $value): string
+    private static function revision(mixed $value): GitRevision
     {
-        $revision = self::text($value, 'scenario revision');
-        if (1 !== preg_match(GitRevision::SHA1_PATTERN, $revision)) {
-            throw InvalidAdoptionScenarioException::invalidRevision();
-        }
-
-        return $revision;
+        return GitRevision::trySha1(self::text($value, 'scenario revision')) ?? throw InvalidAdoptionScenarioException::invalidRevision();
     }
 
     private static function text(mixed $value, string $field): string

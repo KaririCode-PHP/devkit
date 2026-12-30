@@ -11,14 +11,14 @@ namespace KaririCode\Devkit\Core;
  */
 final readonly class AdoptionComparison
 {
-    /** @param list<string> $mismatches The fields of the run that differ */
+    /** @param list<AdoptionRunField> $mismatches The parts of the run that differ */
     public function __construct(
         public AdoptionScenario $scenario,
         public array $mismatches,
     ) {}
 
-    public function matches(): bool
+    public function verdict(): AdoptionVerdict
     {
-        return [] === $this->mismatches;
+        return [] === $this->mismatches ? AdoptionVerdict::Match : AdoptionVerdict::Mismatch;
     }
 }
