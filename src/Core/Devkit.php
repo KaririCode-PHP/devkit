@@ -105,12 +105,8 @@ final class Devkit
         foreach ($this->generators as $generator) {
             $path = $context->configPath($generator->outputPath());
 
-            $directoryPath = \dirname($path);
-            if (! is_dir($directoryPath)) {
-                mkdir($directoryPath, 0o755, true);
-            }
-
-            file_put_contents($path, $generator->generate($context));
+            ProjectFiles::makeDirectory(\dirname($path));
+            ProjectFiles::write($path, $generator->generate($context));
             ++$count;
         }
 
@@ -399,10 +395,10 @@ final class Devkit
         $buildDir = $this->context($workingDirectory)->buildDir;
 
         if (is_dir($buildDir)) {
-            $this->removeRecursive($buildDir);
+            ProjectFiles::removeDirectory($buildDir);
         }
 
-        mkdir($buildDir, 0o755, true);
+        ProjectFiles::makeDirectory($buildDir);
     }
 
     /**
@@ -417,7 +413,7 @@ final class Devkit
         $devkitDirectory = $this->context($workingDirectory)->devkitDir;
 
         if (is_dir($devkitDirectory)) {
-            $this->removeRecursive($devkitDirectory);
+            ProjectFiles::removeDirectory($devkitDirectory);
         }
     }
 
@@ -486,13 +482,13 @@ final class Devkit
         $pinnedLock = $context->rootPath(ToolchainState::LOCK_FILE);
 
         if (is_file($pinnedLock)) {
-            copy($pinnedLock, $installedLock);
+            ProjectFiles::copy($pinnedLock, $installedLock);
 
             return;
         }
 
         if (is_file($installedLock) && ! $this->state->toolsInputsUnchanged($context)) {
-            unlink($installedLock);
+            ProjectFiles::removeFile($installedLock);
         }
     }
 
@@ -504,11 +500,8 @@ final class Devkit
 
     private function ensureDirectories(ProjectContext $context): void
     {
-        foreach ([$context->devkitDir, $context->buildDir] as $directoryPath) {
-            if (! is_dir($directoryPath) && ! mkdir($directoryPath, 0o755, true)) {
-                throw DevkitDirectoryNotWritableException::atPath($directoryPath);
-            }
-        }
+        ProjectFiles::makeDirectory($context->devkitDir);
+        ProjectFiles::makeDirectory($context->buildDir);
     }
 
     private function updateGitIgnore(ProjectContext $context): GitIgnoreChange
@@ -517,14 +510,18 @@ final class Devkit
         $entry = '# KaririCode Devkit — generated configs and build artifacts' . PHP_EOL . '.kcode/' . PHP_EOL;
 
         if (! is_file($gitignore)) {
-            $this->writeGitIgnore($gitignore, $entry);
+            ProjectFiles::write($gitignore, $entry);
 
             return GitIgnoreChange::Created;
         }
 
-        $content = file_get_contents($gitignore);
+        $content = @file_get_contents($gitignore);
 
-        if (false === $content || 1 === preg_match('~^/?\.kcode/?[ \t\r]*$~m', $content)) {
+        if (false === $content) {
+            throw DevkitDirectoryNotWritableException::atPath($gitignore);
+        }
+
+        if (1 === preg_match('~^/?\.kcode/?[ \t\r]*$~m', $content)) {
             return GitIgnoreChange::Unchanged;
         }
 
@@ -532,25 +529,13 @@ final class Devkit
         $migrated = preg_replace('~^(/?)\.kcode/build/?([ \t\r]*)$~m', '$1.kcode/$2', $content, 1, $replaced);
 
         if (null !== $migrated && $replaced > 0) {
-            $this->writeGitIgnore($gitignore, $migrated);
+            ProjectFiles::write($gitignore, $migrated);
 
             return GitIgnoreChange::Migrated;
         }
 
-        $this->writeGitIgnore($gitignore, PHP_EOL . $entry, FILE_APPEND);
+        ProjectFiles::write($gitignore, PHP_EOL . $entry, FILE_APPEND);
 
         return GitIgnoreChange::Appended;
-    }
-
-    private function writeGitIgnore(string $path, string $content, int $flags = 0): void
-    {
-        if (false === file_put_contents($path, $content, $flags)) {
-            throw DevkitDirectoryNotWritableException::atPath($path);
-        }
-    }
-
-    private function removeRecursive(string $directoryPath): void
-    {
-        DirectoryTree::remove($directoryPath);
     }
 }

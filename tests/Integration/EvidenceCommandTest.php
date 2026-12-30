@@ -201,6 +201,17 @@ final class EvidenceCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function namesPythonWhenItIsNotInstalled(): void
+    {
+        symlink(PHP_BINARY, $this->directory . '/bin/php');
+        $result = $this->kcode(['evidence', 'inventory'], null, ['PATH' => $this->directory . '/bin', 'TMPDIR' => $this->directory . '/tmp']);
+
+        $this->assertSame([127, ''], [$result['exitCode'], $result['stdout']]);
+        $this->assertSame("✗ Cannot start \"python3\". Check that it is installed and that this user may run it.\n", $result['stderr']);
+        $this->assertSame([], $this->leftInTemporaryDirectory());
+    }
+
+    #[Test]
     public function startsNoScriptWhenABundledOneCannotBeRead(): void
     {
         $result = $this->kcode(['evidence', 'inventory'], null, [...$this->python(), ...$this->withUnreadable(\dirname(__DIR__, 2) . '/resources')]);

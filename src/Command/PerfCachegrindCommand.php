@@ -14,6 +14,7 @@ use const JSON_UNESCAPED_SLASHES;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\Specification;
+use KaririCode\Devkit\Core\TerminalOutput;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Exception\NoConfiguredBenchmarkException;
 use KaririCode\Devkit\Exception\ValgrindUnavailableException;
@@ -122,7 +123,7 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
             $counter = new InstructionCounter($devkit->executor(), $this->privateFile($workspace, 'probe.php', RuntimeRecord::PROBE));
             foreach ($plan->benchmarks as $benchmark) {
                 foreach ($plan->modes as $mode) {
-                    fwrite(STDERR, 'perf:cachegrind: ' . InstructionGate::lane($benchmark, $mode) . PHP_EOL);
+                    TerminalOutput::send(STDERR, 'perf:cachegrind: ' . InstructionGate::lane($benchmark, $mode) . PHP_EOL);
                     $measured[InstructionGate::lane($benchmark, $mode)] = $counter->steadyPass($benchmark->workload, $mode);
                 }
             }

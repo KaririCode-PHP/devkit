@@ -367,7 +367,14 @@ register_shutdown_function(static function (): void {
     }
 });
 
-require $autoload;
+try {
+    require $autoload;
+} catch (Throwable $failure) {
+    // Named and not quoted, as below: the message of project code may hold a value.
+    fwrite(STDERR, 'config-providers: vendor/autoload.php does not load: ' . $failure::class . "\n");
+    \define('CONFIG_PROVIDERS_FINISHED', true);
+    exit(2);
+}
 
 try {
     $names = candidates($source);

@@ -91,7 +91,7 @@ final readonly class ProcessExecutor
         $command = $this->prepare($command, $inContainer, false);
         $start = hrtime(true);
 
-        $process = proc_open(
+        $process = @proc_open(
             $command,
             [
                 0 => ['pipe', 'r'],
@@ -143,15 +143,17 @@ final readonly class ProcessExecutor
      * @param list<string> $command
      * @param bool         $inContainer Wrap with `docker compose exec` when containerized.
      * @param bool         $interactive Allocate a TTY in the container (only when STDIN is a terminal).
-     * @return int Exit code (127 when the process cannot be spawned)
+     * @return int Exit code (127, with a line on standard error, when the process cannot be spawned)
      */
     public function passthru(array $command, bool $inContainer = true, bool $interactive = false): int
     {
         $command = $this->prepare($command, $inContainer, $interactive && stream_isatty(STDIN));
 
-        $process = proc_open($command, [0 => STDIN, 1 => $this->attachedOutputToStderr ? STDERR : STDOUT, 2 => STDERR], $pipes, $this->workingDirectory);
+        $process = @proc_open($command, [0 => STDIN, 1 => $this->attachedOutputToStderr ? STDERR : STDOUT, 2 => STDERR], $pipes, $this->workingDirectory);
 
         if (! \is_resource($process)) {
+            TerminalOutput::write(STDERR, "\033[31m✗\033[0m Cannot start \"{$command[0]}\". Check that it is installed and that this user may run it." . PHP_EOL);
+
             return self::NOT_FOUND;
         }
 

@@ -79,13 +79,20 @@ $workingDirectory = getcwd();
 if ($workingDirectory === false) {
     throw new RuntimeException('Project directory unavailable.');
 }
-require $workingDirectory . '/.kcode/vendor/autoload.php';
+$autoloader = $workingDirectory . '/.kcode/vendor/autoload.php';
+if (! is_file($autoloader)) {
+    throw new RuntimeException('PHPUnit is not installed in .kcode/vendor; run kcode init first.');
+}
+require $autoloader;
 
 $root = realpath($repository);
 if ($root === false || ! is_dir($root . '/src') || $revision === '' || $run === '') {
     throw new RuntimeException('Invalid repository or evidence identity');
 }
 
+if (! is_file($input) || ! is_readable($input)) {
+    throw new RuntimeException('Cannot read coverage report ' . $input . '; write it with kcode test --coverage-php ' . $input . '.');
+}
 $coverage = require $input;
 if (! $coverage instanceof CodeCoverage) {
     throw new RuntimeException('Expected PHPUnit CodeCoverage report');
@@ -147,6 +154,6 @@ $result = [
     'unresolved_test_ids' => array_keys($unmapped),
     'interpretation' => 'Baseline line coverage; not actual Infection test selection.',
 ];
-if (file_put_contents($output, json_encode($result, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . PHP_EOL) === false) {
-    throw new RuntimeException('Could not write coverage evidence');
+if (@file_put_contents($output, json_encode($result, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . PHP_EOL) === false) {
+    throw new RuntimeException('Could not write coverage evidence: ' . $output);
 }

@@ -110,7 +110,7 @@ final class AssureCommand extends AbstractCommand
             $this->error('The assurance command could not complete.');
             $report = new AssureReport($mode, CheckOutcome::Incomplete);
         }
-        fwrite(STDOUT, json_encode(AssureReportRecord::fields($report), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) . PHP_EOL);
+        TerminalOutput::send(STDOUT, json_encode(AssureReportRecord::fields($report), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) . PHP_EOL);
 
         return $report->outcome->exitCode();
     }
@@ -401,7 +401,7 @@ final class AssureCommand extends AbstractCommand
     /** The report as the summary names it; null when it is over the size of one, or cannot be read. */
     private static function recorded(ReportFile $file, string $path): ?RecordedReport
     {
-        $bytes = filesize($path);
+        $bytes = @filesize($path);
         $sha256 = false !== $bytes && $bytes <= ReportFile::MAX_BYTES ? Sha256::ofFile($path) : null;
 
         return false !== $bytes && $sha256 instanceof Sha256 ? new RecordedReport($file, $sha256, $bytes) : null;

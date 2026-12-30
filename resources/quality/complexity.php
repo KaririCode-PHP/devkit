@@ -32,13 +32,16 @@ declare(strict_types=1);
  *
  * Usage: kcode complexity [source-directory [baseline.json]]. Exit 1 on a hard
  * violation, 2 on an option, an extra argument or a missing source directory,
- * 2 when the script runs without the manifest and the lanes, and 2 when a
- * hot-path entry needs the lanes of a performance entry kcode could not read.
+ * 2 when the script runs without the manifest and the lanes, 2 when a
+ * hot-path entry needs the lanes of a performance entry kcode could not read,
+ * and 2 when the parser is not installed, a source file does not parse or a
+ * file cannot be read.
  */
 
 namespace KaririCode\Devkit\Quality;
 
 use FilesystemIterator;
+use PhpParser\Error as ParserError;
 use PhpParser\Node;
 use PhpParser\Node\Expr\BinaryOp\BooleanAnd;
 use PhpParser\Node\Expr\BinaryOp\BooleanOr;
@@ -71,12 +74,23 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
 use SplFileInfo;
+use Throwable;
+
+// A failure is one line that says what to do, however PHP is set to show errors, and never a pass.
+set_exception_handler(static function (Throwable $failure): never {
+    fwrite(STDERR, 'complexity: ' . addcslashes($failure->getMessage(), "\x00..\x1f\x7f") . "\n");
+    exit(2);
+});
 
 $workingDirectory = getcwd();
 if ($workingDirectory === false) {
     throw new RuntimeException('Project directory unavailable.');
 }
-require $workingDirectory . '/.kcode/vendor/autoload.php';
+$autoloader = $workingDirectory . '/.kcode/vendor/autoload.php';
+if (! is_file($autoloader)) {
+    throw new RuntimeException('nikic/php-parser is not installed in .kcode/vendor; run kcode init first.');
+}
+require $autoloader;
 
 const DECISIONS = [
     If_::class, ElseIf_::class, For_::class, Foreach_::class,
@@ -217,6 +231,22 @@ function budgets(string $manifest): Budgets
     return new Budgets($version, ['cyclomatic' => $budgets['cyclomatic'], 'nesting' => $budgets['nesting'], 'parameters' => $budgets['parameters']], $budgets['publicMethods'], $budgets['cognitive']);
 }
 
+/** @return array<array-key, mixed> What a baseline file holds, by metric */
+function sections(string $file): array
+{
+    $raw = @file_get_contents($file);
+    if ($raw === false) {
+        throw new RuntimeException('Cannot read complexity baseline: ' . $file);
+    }
+    // A text that is no JSON decodes to null.
+    $data = json_decode($raw, true);
+    if (! \is_array($data)) {
+        throw new RuntimeException('Complexity baseline must be a JSON object: ' . $file);
+    }
+
+    return $data;
+}
+
 /**
  * @param array<string, int> $budgets
  *
@@ -224,27 +254,19 @@ function budgets(string $manifest): Budgets
  */
 function baseline(string $file, array $budgets): array
 {
-    $raw = file_get_contents($file);
-    if ($raw === false) {
-        throw new RuntimeException('Cannot read complexity baseline: ' . $file);
-    }
-    $data = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
-    if (! \is_array($data)) {
-        throw new RuntimeException('Complexity baseline must be a JSON object.');
-    }
     $baseline = [];
 
-    foreach ($data as $metric => $entries) {
+    foreach (sections($file) as $metric => $entries) {
         if ('cognitive' === $metric && realpath($file) === realpath(LegacyCognitiveTransport::BASELINE)) {
             continue; // Already verified by the closed E-100 transport.
         }
         if (! \is_string($metric) || ! isset($budgets[$metric]) || ! \is_array($entries)) {
-            throw new RuntimeException('Invalid complexity baseline metric.');
+            throw new RuntimeException("Invalid complexity baseline metric '{$metric}' in {$file}: a baseline accepts " . implode(', ', array_keys($budgets)) . ', each as an object.');
         }
         foreach (array_keys($entries) as $where) {
             $reason = text($entries[$where]);
             if (! \is_string($where) || $reason === null || trim($reason) === '') {
-                throw new RuntimeException('Invalid complexity baseline entry.');
+                throw new RuntimeException("Invalid complexity baseline entry '{$where}' of {$metric} in {$file}: give the breach its reason.");
             }
             $baseline[$metric][$where] = $reason;
         }
@@ -336,12 +358,16 @@ foreach ($files as $file) {
         continue;
     }
 
-    $source = file_get_contents($file->getPathname());
+    $source = @file_get_contents($file->getPathname());
     if ($source === false) {
-        fwrite(STDERR, \sprintf("complexity: cannot read source file %s.\n", $file->getPathname()));
-        exit(2);
+        throw new RuntimeException(\sprintf('cannot read source file %s.', $file->getPathname()));
     }
-    $ast = $parser->parse($source) ?? [];
+
+    try {
+        $ast = $parser->parse($source) ?? [];
+    } catch (ParserError $failure) {
+        throw new RuntimeException($file->getPathname() . ' does not parse: ' . $failure->getMessage(), $failure->getCode(), $failure);
+    }
     $ast = new NodeTraverser(new NameResolver())->traverse($ast);
 
     foreach (new NodeFinder()->findInstanceOf($ast, Function_::class) as $function) {

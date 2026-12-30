@@ -135,7 +135,7 @@ final readonly class SpecificationQualityGate
         if (null === $name) {
             return SpecificationResult::failed($tool, 'no configuration committed at the root: ' . implode(', ', $candidates));
         }
-        $contents = file_get_contents($root . DIRECTORY_SEPARATOR . $name);
+        $contents = @file_get_contents($root . DIRECTORY_SEPARATOR . $name);
 
         return false === $contents ? SpecificationResult::incomplete($tool, $name . ' cannot be read') : $check(new CommittedConfiguration($tool, $name, $contents));
     }

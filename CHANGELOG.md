@@ -12,9 +12,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [1.16.1] — 2026-12-30
 
-No command, option, setting, scanner rule or policy threshold changes. Three checks that passed or crashed on a file they
-could not read now end with 2 and name it, and one published schema accepts a document that it wrongly refused; both are
-under *Fixed*.
+No command, option, setting, scanner rule or policy threshold changes. A command that cannot read or write a file now names
+it, where some passed, some reported a change they had not made and some printed a PHP trace, and one published schema accepts
+a document that it wrongly refused; both are under *Fixed*.
 
 ### Added
 
@@ -58,6 +58,18 @@ under *Fixed*.
 
 - `kcode perf:audit` and `kcode config:providers` passed when they could not read a source file, and `kcode secret:scan`
   ended with an uncaught PHP error and 255. Each now names the file and ends with 2, incomplete.
+- `kcode init` counted the configuration files that it could not write, and `init --config`, `clean` and `migrate` reported
+  their changes in the same way. A `devkit.lock` that could not be copied let Composer install versions that the project
+  does not pin. Each command now stops at the path and ends with 1.
+- `kcode complexity` and `kcode sbom` printed a PHP trace, `sbom` with 255, for a source file with a syntax error, a
+  baseline or a lock that they could not use, a missing toolchain and an output that they could not write. They now say
+  in one line what is wrong and end with 2, as do `kcode config:providers` for an autoloader that throws and
+  `kcode coverage:evidence` without its toolchain or its report.
+- `kcode secret:scan`, `sbom` and `coverage:evidence` end with 2, not 1, when `kcode` cannot start their script: 1 says
+  that a check found something.
+- A warning of PHP no longer goes before the message of `kcode`, or takes its place: `evidence`, `exec`, `shell`, `down`,
+  `ps` and `logs` name the program that is not installed, and a pipe that its reader closed, as in `kcode --help | head`,
+  is no error.
 - A text of `cs_fixer_rules` in `devkit.php` keeps its parentheses in the generated PHP-CS-Fixer configuration: a header
   such as `Copyright (c) 2026` became `Copyright (c] 2026`.
 - `kcode docs:extract` failed, and `kcode docs:lint` named a wrong line, in a document with certain letters, such as the

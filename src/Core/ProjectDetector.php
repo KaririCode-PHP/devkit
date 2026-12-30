@@ -95,7 +95,7 @@ final class ProjectDetector
             throw ProjectManifestNotFoundException::atPath($workingDirectory);
         }
 
-        $raw = file_get_contents($composerPath);
+        $raw = @file_get_contents($composerPath);
 
         if (false === $raw) {
             throw ProjectManifestNotFoundException::atPath($workingDirectory);

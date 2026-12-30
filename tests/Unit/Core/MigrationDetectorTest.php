@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 use FilesystemIterator;
 use KaririCode\Devkit\Core\ComposerScriptRewriter;
 use KaririCode\Devkit\Core\MigrationDetector;
+use KaririCode\Devkit\Tests\Unit\Support\SeesWarnings;
 use KaririCode\Devkit\ValueObject\MigrationReport;
 use KaririCode\Devkit\ValueObject\ScriptRewrite;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -22,6 +23,8 @@ use SplFileInfo;
 #[UsesClass(ComposerScriptRewriter::class)]
 final class MigrationDetectorTest extends TestCase
 {
+    use SeesWarnings;
+
     private string $tmpDir;
     private MigrationDetector $detector;
 
@@ -149,23 +152,15 @@ final class MigrationDetectorTest extends TestCase
             'scripts' => ['test' => 'phpunit'],
         ]));
         chmod($this->tmpDir . '/composer.json', 0o000);
-        $warnings = [];
-        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
-            $warnings[] = $message;
-
-            return true;
+        $report = null;
+        $warnings = $this->warningsOf(function () use (&$report): void {
+            $report = $this->detector->detect($this->tmpDir);
         });
 
-        try {
-            $report = $this->detector->detect($this->tmpDir);
-        } finally {
-            restore_error_handler();
-        }
-
+        $this->assertInstanceOf(MigrationReport::class, $report);
         $this->assertSame([], $report->redundantPackages);
         $this->assertSame([], $report->scriptRewrites);
-        $this->assertCount(1, $warnings);
-        $this->assertStringContainsString('Failed to open stream: Permission denied', $warnings[0]);
+        $this->assertSame([], $warnings);
     }
 
     // ── Since 1.2.0 ───────────────────────────────────────────────

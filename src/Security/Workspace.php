@@ -50,6 +50,6 @@ final readonly class Workspace
         }
 
         // A directory a tool left unreadable stays behind; it holds working files of the tools, no report.
-        @DirectoryTree::remove($directory);
+        DirectoryTree::remove($directory);
     }
 }

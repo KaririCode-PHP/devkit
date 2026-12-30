@@ -43,7 +43,7 @@ final readonly class DevkitConfigWriter
         $path = $projectRoot . DIRECTORY_SEPARATOR . DevkitConfig::FILE;
 
         if (! is_file($path)) {
-            return false !== file_put_contents($path, $this->newFile($this->toolsEntry($packages)));
+            return false !== @file_put_contents($path, $this->newFile($this->toolsEntry($packages)));
         }
 
         $current = $this->load($projectRoot);
@@ -79,7 +79,7 @@ final readonly class DevkitConfigWriter
             . "    'root_configs' => true," . PHP_EOL;
 
         if (! is_file($path)) {
-            return false !== file_put_contents($path, $this->newFile($entry));
+            return false !== @file_put_contents($path, $this->newFile($entry));
         }
 
         $current = $this->load($projectRoot);
@@ -98,7 +98,7 @@ final readonly class DevkitConfigWriter
     /** Insert an entry before the closing `];` of the returned array. */
     private function insert(string $path, string $entry): bool
     {
-        $source = file_get_contents($path);
+        $source = @file_get_contents($path);
         if (false === $source) {
             return false;
         }
@@ -108,7 +108,7 @@ final readonly class DevkitConfigWriter
             return false;
         }
 
-        return false !== file_put_contents($path, $updated);
+        return false !== @file_put_contents($path, $updated);
     }
 
     private function newFile(string $entries): string

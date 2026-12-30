@@ -65,7 +65,7 @@ abstract class AbstractPerformanceCommand extends AbstractCommand
     protected function privateDirectory(Devkit $devkit): string
     {
         $parent = $devkit->executor()->isContainerized() ? $devkit->context()->devkitDir : sys_get_temp_dir();
-        if (! is_dir($parent) && ! mkdir($parent, 0o700, true) && ! is_dir($parent)) {
+        if (! is_dir($parent) && ! @mkdir($parent, 0o700, true) && ! is_dir($parent)) {
             throw PerformanceWorkspaceException::parentDirectoryFailed($parent);
         }
 

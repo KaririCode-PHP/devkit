@@ -51,6 +51,26 @@ final class InitCommandTest extends KcodeTestCase
         $this->assertSame("<?php return ['phpstan_level' => 8];\n", file_get_contents($devkitPhp));
     }
 
+    #[Test]
+    public function saysWhichFileItCouldNotWrite(): void
+    {
+        mkdir($this->projectRoot . '/.kcode/phpstan.neon', 0o777, true);
+        $result = $this->kcode(['init', '--skip-install', '--config']);
+
+        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringNotContainsString('Generated', $result['stdout']);
+        $this->assertSame("✗ Cannot write to \"{$this->projectRoot}/.kcode/phpstan.neon\". Check filesystem permissions.\n", $result['stderr']);
+        $this->assertFileDoesNotExist($this->projectRoot . '/devkit.php');
+
+        rmdir($this->projectRoot . '/.kcode/phpstan.neon');
+        symlink($this->projectRoot . '/absent/devkit.php', $this->projectRoot . '/devkit.php');
+        $scaffold = $this->kcode(['init', '--skip-install', '--config']);
+
+        $this->assertSame(1, $scaffold['exitCode'], $scaffold['stdout'] . $scaffold['stderr']);
+        $this->assertStringNotContainsString('Scaffolded', $scaffold['stdout']);
+        $this->assertSame("✗ Cannot write to \"{$this->projectRoot}/devkit.php\". Check filesystem permissions.\n", $scaffold['stderr']);
+    }
+
     /** The scaffold documents the settings, so each value it shows as a default has to be the one kcode uses. */
     #[Test]
     public function theScaffoldShowsTheDefaultLevelsAndTools(): void

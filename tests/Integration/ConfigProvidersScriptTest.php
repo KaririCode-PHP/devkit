@@ -236,6 +236,16 @@ final class ConfigProvidersScriptTest extends KcodeTestCase
     }
 
     #[Test]
+    public function anAutoloaderThatThrowsIsIncompleteAndItsMessageStaysPrivate(): void
+    {
+        file_put_contents($this->projectRoot . '/vendor/autoload.php', '<?php throw new DomainException("private-value");');
+        $result = $this->kcode(['config:providers']);
+
+        $this->assertSame([2, '', "config-providers: vendor/autoload.php does not load: DomainException\n"], [$result['exitCode'], $result['stdout'], $result['stderr']]);
+        $this->assertJsonResult(['config:providers', '--json'], 2, 'vendor/autoload.php does not load: DomainException');
+    }
+
+    #[Test]
     public function aProjectWithoutTheContractThatOnlyMentionsItPasses(): void
     {
         file_put_contents($this->projectRoot . '/vendor/autoload.php', '<?php');

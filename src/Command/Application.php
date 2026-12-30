@@ -113,9 +113,7 @@ final class Application
     /** @param list<string> $arguments */
     private static function failureStatus(AbstractCommand $command, array $arguments, int $status): int
     {
-        return $command instanceof QualityScriptCommand && $command->supportsJson()
-            ? $command->incomplete($arguments)
-            : $status;
+        return $command instanceof QualityScriptCommand ? $command->incomplete($arguments) : $status;
     }
 
     /** Render only public CLI argument context, never the content of an artifact. */
@@ -230,7 +228,7 @@ final class Application
             ];
         }
 
-        fwrite(STDOUT, json_encode([
+        TerminalOutput::send(STDOUT, json_encode([
             'schema_version' => '1.0',
             'name' => 'kcode',
             'version' => Devkit::version(),

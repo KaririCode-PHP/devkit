@@ -18,6 +18,7 @@ use KaririCode\Devkit\Core\AdoptionScenarioReader;
 use KaririCode\Devkit\Core\AdoptionVerdict;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\TerminalOutput;
 use KaririCode\Devkit\Exception\AdoptionReviewDocumentException;
 use Override;
 
@@ -87,7 +88,7 @@ final class AdoptionReviewCommand extends AbstractCommand
     /** @param array<string, mixed> $document */
     private static function print(array $document, int $exitCode): int
     {
-        fwrite(STDOUT, json_encode($document, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
+        TerminalOutput::send(STDOUT, json_encode($document, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
 
         return $exitCode;
     }

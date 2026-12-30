@@ -134,7 +134,7 @@ final readonly class Specification
 
     private static function read(string $path): string
     {
-        $bytes = is_file($path) ? file_get_contents($path) : false;
+        $bytes = is_file($path) ? @file_get_contents($path) : false;
         if (false === $bytes) {
             throw BundledSpecificationException::missingDocument(basename($path));
         }

@@ -148,7 +148,7 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
 
     private function profile(Devkit $devkit, string $script, int $period, string $directory): StackProfile
     {
-        $source = file_get_contents(__DIR__ . '/../../resources/quality/perf-profile.php');
+        $source = @file_get_contents(__DIR__ . '/../../resources/quality/perf-profile.php');
         if (false === $source) {
             throw PerfProfilerUnavailableException::probeMissing();
         }

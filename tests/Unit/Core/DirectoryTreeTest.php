@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DirectoryTree;
+use KaririCode\Devkit\Tests\Unit\Support\SeesWarnings;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -13,6 +14,8 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(DirectoryTree::class)]
 final class DirectoryTreeTest extends TestCase
 {
+    use SeesWarnings;
+
     private string $root;
 
     protected function setUp(): void
@@ -42,7 +45,7 @@ final class DirectoryTreeTest extends TestCase
         file_put_contents($this->root . '/tree/top.txt', 'top');
         file_put_contents($this->root . '/tree/nested/deeper/.hidden', 'hidden');
 
-        DirectoryTree::remove($this->root . '/tree');
+        $this->assertTrue(DirectoryTree::remove($this->root . '/tree'));
 
         $this->assertDirectoryDoesNotExist($this->root . '/tree');
     }
@@ -54,9 +57,31 @@ final class DirectoryTreeTest extends TestCase
         file_put_contents($this->root . '/outside/kept.txt', 'kept');
         symlink($this->root . '/outside', $this->root . '/tree/link');
 
-        DirectoryTree::remove($this->root . '/tree');
+        $this->assertTrue(DirectoryTree::remove($this->root . '/tree'));
 
         $this->assertDirectoryDoesNotExist($this->root . '/tree');
         $this->assertFileExists($this->root . '/outside/kept.txt');
+    }
+
+    #[Test]
+    public function saysWhenSomethingStays(): void
+    {
+        $this->assertSame([], $this->warningsOf(fn() => $this->assertFalse(DirectoryTree::remove($this->root . '/absent'))));
+
+        file_put_contents($this->root . '/tree/top.txt', 'top');
+        mkdir($this->root . '/tree/nested/deeper/kept');
+        chmod($this->root . '/tree/nested/deeper', 0o500);
+        clearstatcache();
+        if (is_writable($this->root . '/tree/nested/deeper')) {
+            chmod($this->root . '/tree/nested/deeper', 0o700);
+            $this->markTestSkipped('This run can write a directory whose mode makes it read-only.');
+        }
+
+        $this->assertSame([], $this->warningsOf(fn() => $this->assertFalse(DirectoryTree::remove($this->root . '/tree'))));
+
+        $this->assertFileDoesNotExist($this->root . '/tree/top.txt');
+        $this->assertDirectoryExists($this->root . '/tree/nested/deeper/kept');
+        chmod($this->root . '/tree/nested/deeper', 0o700);
+        rmdir($this->root . '/tree/nested/deeper/kept');
     }
 }

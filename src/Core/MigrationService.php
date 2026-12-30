@@ -108,7 +108,7 @@ final readonly class MigrationService
             return $none;
         }
 
-        $raw = file_get_contents($composerManifestPath);
+        $raw = @file_get_contents($composerManifestPath);
 
         if (false === $raw) {
             return $none;
@@ -133,7 +133,7 @@ final readonly class MigrationService
             return $none;
         }
 
-        file_put_contents($composerManifestPath, $this->reindent($encoded, $raw) . PHP_EOL);
+        ProjectFiles::write($composerManifestPath, $this->reindent($encoded, $raw) . PHP_EOL);
 
         return new ManifestChanges($removed, $rewritten, $relocated);
     }
@@ -221,19 +221,14 @@ final readonly class MigrationService
             $fullPath = $projectRoot . DIRECTORY_SEPARATOR . $relative;
 
             if (is_dir($fullPath) && ! is_link($fullPath)) {
-                $this->removeRecursive($fullPath);
+                ProjectFiles::removeDirectory($fullPath);
                 ++$removed;
             } elseif (is_file($fullPath) || is_link($fullPath)) {
-                unlink($fullPath);
+                ProjectFiles::removeFile($fullPath);
                 ++$removed;
             }
         }
 
         return $removed;
-    }
-
-    private function removeRecursive(string $directoryPath): void
-    {
-        DirectoryTree::remove($directoryPath);
     }
 }

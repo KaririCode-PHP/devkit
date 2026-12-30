@@ -164,7 +164,7 @@ final readonly class MigrationDetector
             return [];
         }
 
-        $raw = file_get_contents($composerPath);
+        $raw = @file_get_contents($composerPath);
 
         if (false === $raw) {
             return [];
@@ -228,7 +228,7 @@ final readonly class MigrationDetector
     /** True when every variable belongs to the legacy docker-compose template. */
     private function isLegacyEnvExample(string $path): bool
     {
-        $lines = is_file($path) ? file($path, \FILE_IGNORE_NEW_LINES | \FILE_SKIP_EMPTY_LINES) : false;
+        $lines = is_file($path) ? @file($path, \FILE_IGNORE_NEW_LINES | \FILE_SKIP_EMPTY_LINES) : false;
 
         if (false === $lines) {
             return false;
@@ -253,7 +253,7 @@ final readonly class MigrationDetector
     /** True for the Makefile template that wrapped docker-compose (make up, make test, …). */
     private function isLegacyDockerMakefile(string $path): bool
     {
-        $content = is_file($path) ? file_get_contents($path) : false;
+        $content = is_file($path) ? @file_get_contents($path) : false;
 
         if (false === $content) {
             return false;

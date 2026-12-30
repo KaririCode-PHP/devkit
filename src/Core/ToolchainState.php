@@ -107,7 +107,7 @@ final readonly class ToolchainState
         $state['devkit'] = $this->devkitVersion;
         ksort($state);
 
-        file_put_contents(
+        ProjectFiles::write(
             $context->configPath(self::STATE_FILE),
             json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . PHP_EOL,
         );
@@ -135,7 +135,7 @@ final readonly class ToolchainState
             return '';
         }
 
-        $content = file_get_contents($path);
+        $content = @file_get_contents($path);
 
         return false === $content ? '' : $content;
     }

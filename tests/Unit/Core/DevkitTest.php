@@ -17,6 +17,7 @@ use KaririCode\Devkit\Core\ProjectDetector;
 use KaririCode\Devkit\Core\ProjectLocator;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Exception\UnknownDevkitToolException;
+use KaririCode\Devkit\Tests\Unit\Support\SeesWarnings;
 use KaririCode\Devkit\ValueObject\QualityReport;
 use KaririCode\Devkit\ValueObject\QualityTool;
 use KaririCode\Devkit\ValueObject\ToolResult;
@@ -40,6 +41,8 @@ use SplFileInfo;
 #[UsesClass(ToolResult::class)]
 final class DevkitTest extends TestCase
 {
+    use SeesWarnings;
+
     private const string DEVKIT_ENTRY = "# KaririCode Devkit — generated configs and build artifacts\n.kcode/\n";
 
     private string $tmpDir;
@@ -476,7 +479,61 @@ final class DevkitTest extends TestCase
             }
         });
 
-        $this->assertSame(['mkdir(): File exists'], $warnings);
+        $this->assertSame([], $warnings);
+    }
+
+    #[Test]
+    public function initReportsNoConfigurationItDidNotWrite(): void
+    {
+        mkdir($this->tmpDir . '/.kcode/phpstan.neon', 0o777, true);
+        $this->devkit->addGenerator($this->generator('phpstan.neon'));
+
+        $this->assertSame([], $this->warningsOf(fn() => $this->assertRefusesToWrite('/.kcode/phpstan.neon', fn() => $this->devkit->init($this->tmpDir))));
+        $this->assertFileDoesNotExist($this->tmpDir . '/.kcode/.state.json');
+    }
+
+    /** Without the copy, Composer would resolve versions that the project did not pin. */
+    #[Test]
+    public function installToolsStopsWhenItCannotUseThePinnedVersions(): void
+    {
+        file_put_contents($this->tmpDir . '/devkit.lock', '{"packages": []}');
+        mkdir($this->tmpDir . '/.kcode/composer.lock', 0o777, true);
+        file_put_contents($this->tmpDir . '/.kcode/composer.json', '{}');
+        $this->devkit->context($this->tmpDir);
+        $composer = $this->fakeComposer(exitCode: 0);
+
+        $this->assertSame([], $this->warningsOf(fn() => $this->assertRefusesToWrite('/.kcode/composer.lock', $this->devkit->installTools(...))));
+        $this->assertFileDoesNotExist($composer['log']);
+    }
+
+    #[Test]
+    public function cleanAndPurgeSayWhatTheyCannotRemove(): void
+    {
+        mkdir($this->tmpDir . '/.kcode/build/reports', 0o777, true);
+        file_put_contents($this->tmpDir . '/.kcode/build/reports/kept.txt', 'kept');
+        $this->makeReadOnly($this->tmpDir . '/.kcode/build/reports');
+
+        try {
+            $this->assertSame([], $this->warningsOf(function (): void {
+                $this->assertRefusesToWrite('/.kcode/build', fn() => $this->devkit->clean($this->tmpDir));
+                $this->assertRefusesToWrite('/.kcode', fn() => $this->devkit->purge($this->tmpDir));
+            }));
+        } finally {
+            chmod($this->tmpDir . '/.kcode/build/reports', 0o700);
+        }
+        $this->assertFileExists($this->tmpDir . '/.kcode/build/reports/kept.txt');
+    }
+
+    #[Test]
+    public function ignoringTheToolchainDirectoryRefusesAGitIgnoreItCannotRead(): void
+    {
+        file_put_contents($this->tmpDir . '/.gitignore', "vendor/\n");
+        chmod($this->tmpDir . '/.gitignore', 0o000);
+        if (is_readable($this->tmpDir . '/.gitignore')) {
+            $this->markTestSkipped('This run reads a file whose mode lets nobody read it.');
+        }
+
+        $this->assertSame([], $this->warningsOf(fn() => $this->assertRefusesToWrite('/.gitignore', fn() => $this->devkit->ignoreToolchainDirectory($this->tmpDir))));
     }
 
     #[Test]
@@ -493,8 +550,7 @@ final class DevkitTest extends TestCase
             }
         });
 
-        $this->assertCount(1, $warnings);
-        $this->assertStringContainsString('Failed to open stream: Is a directory', $warnings[0]);
+        $this->assertSame([], $warnings);
     }
 
     /**
@@ -518,6 +574,39 @@ final class DevkitTest extends TestCase
         $this->devkit->useExecutor(new ProcessExecutor($context->projectRoot, new ContainerRuntime($context, $docker, '', [])));
 
         return $log;
+    }
+
+    private function generator(string $outputPath): ConfigGenerator
+    {
+        $generator = $this->createStub(ConfigGenerator::class);
+        $generator->method('outputPath')->willReturn($outputPath);
+        $generator->method('generate')->willReturn('generated');
+
+        return $generator;
+    }
+
+    /** Asserts that a call refuses, with the path under the project that it cannot write. */
+    private function assertRefusesToWrite(string $path, callable $call): void
+    {
+        try {
+            $call();
+        } catch (DevkitException $refusal) {
+            $this->assertSame('Cannot write to "' . realpath($this->tmpDir) . $path . '". Check filesystem permissions.', $refusal->getMessage());
+
+            return;
+        }
+        $this->fail('Nothing refused ' . $path . '.');
+    }
+
+    /** Takes the write permission of a directory from its owner; skips the test when this run can write it anyway, as root can. */
+    private function makeReadOnly(string $directory): void
+    {
+        chmod($directory, 0o500);
+        clearstatcache();
+        if (is_writable($directory)) {
+            chmod($directory, 0o700);
+            $this->markTestSkipped('This run can write a directory whose mode makes it read-only.');
+        }
     }
 
     /** @return list<string> */
@@ -557,29 +646,6 @@ final class DevkitTest extends TestCase
         chmod($path, 0o755);
 
         return $path;
-    }
-
-    /**
-     * The PHP warnings a call raises, which it then handles itself.
-     *
-     * @return list<string>
-     */
-    private function warningsOf(callable $call): array
-    {
-        $warnings = [];
-        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
-            $warnings[] = $message;
-
-            return true;
-        });
-
-        try {
-            $call();
-        } finally {
-            restore_error_handler();
-        }
-
-        return $warnings;
     }
 
     private function removeDir(string $dir): void

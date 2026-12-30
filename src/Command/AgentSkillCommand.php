@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\TerminalOutput;
 use KaririCode\Devkit\Exception\BundledAgentSkillException;
 use Override;
 
@@ -49,12 +50,12 @@ final class AgentSkillCommand extends AbstractCommand
             return 2;
         }
 
-        $skill = file_get_contents(self::SKILL);
+        $skill = @file_get_contents(self::SKILL);
         if (false === $skill) {
             throw BundledAgentSkillException::missingOrUnreadable();
         }
 
-        fwrite(STDOUT, $skill);
+        TerminalOutput::send(STDOUT, $skill);
 
         return 0;
     }

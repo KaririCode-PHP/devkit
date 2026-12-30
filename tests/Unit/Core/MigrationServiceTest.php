@@ -13,6 +13,8 @@ use const JSON_UNESCAPED_SLASHES;
 use KaririCode\Devkit\Core\DevkitConfig;
 use KaririCode\Devkit\Core\DevkitConfigWriter;
 use KaririCode\Devkit\Core\MigrationService;
+use KaririCode\Devkit\Exception\DevkitException;
+use KaririCode\Devkit\Tests\Unit\Support\SeesWarnings;
 use KaririCode\Devkit\ValueObject\ManifestChanges;
 use KaririCode\Devkit\ValueObject\MigrationReport;
 use KaririCode\Devkit\ValueObject\ScriptRewrite;
@@ -35,6 +37,8 @@ use SplFileInfo;
 #[UsesClass(DevkitConfig::class)]
 final class MigrationServiceTest extends TestCase
 {
+    use SeesWarnings;
+
     private MigrationService $service;
     private string $tmpDir;
 
@@ -316,24 +320,45 @@ final class MigrationServiceTest extends TestCase
         }
         file_put_contents($this->tmpDir . '/composer.json', "{\"require-dev\": {\"vimeo/psalm\": \"^6.0\"}}\n");
         chmod($this->tmpDir . '/composer.json', 0o000);
-        $warnings = [];
-        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
-            $warnings[] = $message;
-
-            return true;
-        });
-
-        try {
+        $removed = null;
+        $warnings = $this->warningsOf(function () use (&$removed): void {
             $removed = $this->service->removePackagesFromComposer($this->psalmReport());
-        } finally {
-            restore_error_handler();
-            chmod($this->tmpDir . '/composer.json', 0o600);
-        }
+        });
+        chmod($this->tmpDir . '/composer.json', 0o600);
 
         $this->assertSame([], $removed);
         $this->assertSame("{\"require-dev\": {\"vimeo/psalm\": \"^6.0\"}}\n", file_get_contents($this->tmpDir . '/composer.json'));
-        $this->assertCount(1, $warnings);
-        $this->assertStringContainsString('Failed to open stream: Permission denied', $warnings[0]);
+        $this->assertSame([], $warnings);
+    }
+
+    /** A summary that names a removed package or file would send the user on with a project that did not change. */
+    #[Test]
+    public function reportsNoChangeThatItDidNotMake(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser writes every file.');
+        }
+        file_put_contents($this->tmpDir . '/composer.json', "{\"require-dev\": {\"vimeo/psalm\": \"^6.0\"}}\n");
+        file_put_contents($this->tmpDir . '/psalm.xml', '<psalm/>');
+        mkdir($this->tmpDir . '/.docker');
+        chmod($this->tmpDir . '/composer.json', 0o400);
+        chmod($this->tmpDir, 0o500);
+        $report = new MigrationReport(projectRoot: $this->tmpDir, redundantPackages: ['vimeo/psalm' => '^6.0'], redundantConfigFiles: ['psalm.xml'], redundantCachePaths: [], legacyDockerPaths: ['.docker']);
+        $refusals = [];
+        $warnings = $this->warningsOf(function () use ($report, &$refusals): void {
+            foreach ([$this->service->updateComposerManifest(...), $this->service->removeFiles(...), $this->service->removeDockerScaffolding(...)] as $change) {
+                try {
+                    $change($report);
+                } catch (DevkitException $refusal) {
+                    $refusals[] = $refusal->getMessage();
+                }
+            }
+        });
+        chmod($this->tmpDir, 0o700);
+
+        $this->assertSame(array_map(fn(string $path): string => 'Cannot write to "' . $this->tmpDir . $path . '". Check filesystem permissions.', ['/composer.json', '/psalm.xml', '/.docker']), $refusals);
+        $this->assertSame([], $warnings);
+        $this->assertFileExists($this->tmpDir . '/psalm.xml');
     }
 
     private function psalmReport(): MigrationReport

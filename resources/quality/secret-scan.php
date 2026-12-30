@@ -107,6 +107,12 @@ $scan = static function (string $root) use ($patterns, $psqlPasswordBinding): ar
     return $findings;
 };
 
+// What was not read was not scanned, which is neither a pass nor a finding.
+set_exception_handler(static function (Throwable $failure): never {
+    fwrite(STDERR, 'secret-scan: the scan did not complete. ' . addcslashes($failure->getMessage(), "\x00..\x1f\x7f") . "\n");
+    exit(2);
+});
+
 $arguments = array_slice($argv, 1);
 if (! in_array($arguments, [[], ['--self-test']], true)) {
     fwrite(STDERR, "Usage: kcode secret:scan [--self-test]\n");
@@ -115,8 +121,9 @@ if (! in_array($arguments, [[], ['--self-test']], true)) {
 
 if ($arguments === ['--self-test']) {
     $sandbox = sys_get_temp_dir() . '/secret-scan-' . bin2hex(random_bytes(4));
-    mkdir($sandbox);
-    file_put_contents($sandbox . '/planted.env', 'AWS_KEY=AKIA' . strtoupper(bin2hex(random_bytes(8))) . "\n");
+    if (! @mkdir($sandbox) || @file_put_contents($sandbox . '/planted.env', 'AWS_KEY=AKIA' . strtoupper(bin2hex(random_bytes(8))) . "\n") === false) {
+        throw new RuntimeException('Cannot write to ' . sys_get_temp_dir());
+    }
     $found = $scan($sandbox);
     unlink($sandbox . '/planted.env');
     rmdir($sandbox);
@@ -129,13 +136,7 @@ if ($root === false) {
     throw new RuntimeException('Project directory unavailable.');
 }
 
-try {
-    $findings = $scan($root);
-} catch (RuntimeException $failure) {
-    // What was not read was not scanned, which is neither a pass nor a finding.
-    fwrite(STDERR, 'secret-scan: the scan did not complete. ' . addcslashes($failure->getMessage(), "\x00..\x1f\x7f") . "\n");
-    exit(2);
-}
+$findings = $scan($root);
 
 foreach ($findings as $finding) {
     fwrite(STDERR, $finding . "\n");

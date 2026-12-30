@@ -11,6 +11,7 @@ use KaririCode\Devkit\Core\ProjectDetector;
 use KaririCode\Devkit\Core\QualityProfile;
 use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
+use KaririCode\Devkit\Tests\Unit\Support\SeesWarnings;
 use KaririCode\Devkit\ValueObject\DockerSettings;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -27,6 +28,8 @@ use SplFileInfo;
 #[UsesClass(DockerSettings::class)]
 final class ProjectDetectorTest extends TestCase
 {
+    use SeesWarnings;
+
     private string $tmpDir;
     private ProjectDetector $detector;
 
@@ -72,23 +75,15 @@ final class ProjectDetectorTest extends TestCase
         }
         $this->writeComposer(['name' => 'test/pkg']);
         chmod($this->tmpDir . '/composer.json', 0o000);
-        $warnings = [];
-        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
-            $warnings[] = $message;
-
-            return true;
+        $warnings = $this->warningsOf(function (): void {
+            try {
+                $this->detector->detect($this->tmpDir);
+                $this->fail('A manifest that cannot be read was accepted.');
+            } catch (DevkitException $exception) {
+                $this->assertSame(\sprintf('No composer.json found in "%s". Run from a PHP project root.', $this->tmpDir), $exception->getMessage());
+            }
         });
-
-        try {
-            $this->detector->detect($this->tmpDir);
-            $this->fail('A manifest that cannot be read was accepted.');
-        } catch (DevkitException $exception) {
-            $this->assertSame(\sprintf('No composer.json found in "%s". Run from a PHP project root.', $this->tmpDir), $exception->getMessage());
-        } finally {
-            restore_error_handler();
-        }
-        $this->assertCount(1, $warnings);
-        $this->assertStringContainsString('Failed to open stream: Permission denied', $warnings[0]);
+        $this->assertSame([], $warnings);
     }
 
     #[Test]

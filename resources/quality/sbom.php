@@ -12,13 +12,15 @@ declare(strict_types=1);
  * and the component is declared incomplete, never silently dropped.
  *
  * Usage: kcode sbom [output]; an option or a second argument exits 2 and
- * writes nothing. The version comes from
+ * writes nothing, and so does a manifest or a lock that cannot be read or
+ * holds a package without a name or a version. The version comes from
  * COMPOSER_ROOT_VERSION (a leading "v" is dropped) and defaults to dev-main.
  */
 
 namespace KaririCode\Devkit\Quality\Sbom;
 
 use RuntimeException;
+use Throwable;
 
 /** A package name in the vendor/package form. */
 const PACKAGE_NAME = '~\A[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*\z~';
@@ -133,12 +135,13 @@ function arguments(array $argv): array
 /** @return array<array-key, mixed> */
 function document(string $file): array
 {
-    $json = file_get_contents($file);
+    $json = @file_get_contents($file);
     if ($json === false) {
-        throw new RuntimeException($file . ' cannot be read.');
+        throw new RuntimeException($file . ' cannot be read; run composer install first.');
     }
 
-    return entries(json_decode($json, true, 512, JSON_THROW_ON_ERROR)) ?? throw new RuntimeException($file . ' is not a JSON object.');
+    // A text that is no JSON decodes to null.
+    return entries(json_decode($json, true)) ?? throw new RuntimeException($file . ' is not a JSON object.');
 }
 
 /** @return array<array-key, mixed>|null The entries of an array; null for any other value */
@@ -253,6 +256,12 @@ function spdxId(string $license): ?string
     return preg_match('/(?<!\S)' . preg_quote($license, '/') . '(?!\S)/i', spdxLicenseIds(), $match) === 1 ? $match[0] : null;
 }
 
+// A failure is one line that says what to do, however PHP is set to show errors, and never a pass.
+set_exception_handler(static function (Throwable $failure): never {
+    fwrite(STDERR, 'sbom: ' . addcslashes($failure->getMessage(), "\x00..\x1f\x7f") . "\n");
+    exit(2);
+});
+
 // The only argument is the output file: an option or a second argument is a mistake, never a file name.
 $arguments = arguments($argv);
 if (\count($arguments) > 1 || str_starts_with($arguments[0] ?? '', '-')) {
@@ -363,7 +372,7 @@ if ($incomplete !== []) {
 }
 
 $output = $arguments[0] ?? 'sbom.cdx.json';
-if (file_put_contents($output, json_encode($bom, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n") === false) {
+if (@file_put_contents($output, json_encode($bom, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n") === false) {
     throw new RuntimeException('Cannot write SBOM: ' . $output);
 }
 fwrite(STDOUT, \sprintf(

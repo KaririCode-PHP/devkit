@@ -365,9 +365,9 @@ standard error:
 | Exit status | Meaning |
 |---|---|
 | 0 | The command completed, and nothing it checks failed |
-| 1 | A check failed, or `kcode` refused an unknown command or, in most commands, a wrong setting of `devkit.php` |
+| 1 | A check failed, or `kcode` could not write a file of the project, or it refused an unknown command or, in most commands, a wrong setting of `devkit.php` |
 | 2 | A command that decides on evidence, such as `assure`, `complexity`, `perf:audit`, `spec:check` or a `security:*` scan, was called wrongly or could not complete: it proves nothing. Also a wrong value of `KCODE_DOCKER`, `KCODE_NO_PROVISION` or `KCODE_UNTRUSTED` |
-| 127 | The tool the command runs is not installed |
+| 127 | The program that the command runs is not installed |
 
 `test`, `cs:fix`, `rector`, `run` and `exec` return the status of the tool they
 run, and `analyse` and `format` the highest of their two.

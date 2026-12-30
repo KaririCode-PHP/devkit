@@ -10,6 +10,7 @@ use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DevkitConfig;
 use KaririCode\Devkit\Core\GitIgnoreChange;
 use KaririCode\Devkit\Core\MigrationDetector;
+use KaririCode\Devkit\Core\ProjectFiles;
 use Override;
 
 use const PHP_EOL;
@@ -229,7 +230,7 @@ final class InitCommand extends AbstractCommand
             ];
             PHP_WRAP;
 
-        file_put_contents($configPath, $content . PHP_EOL);
+        ProjectFiles::write($configPath, $content . PHP_EOL);
 
         $this->line();
         $this->info('Scaffolded devkit.php in project root.');

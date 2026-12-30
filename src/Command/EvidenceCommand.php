@@ -89,7 +89,7 @@ final class EvidenceCommand extends AbstractCommand
         }
 
         $directory = sys_get_temp_dir() . '/kcode-evidence-' . bin2hex(random_bytes(16));
-        if (! mkdir($directory, 0o700)) {
+        if (! @mkdir($directory, 0o700)) {
             throw EvidenceWorkspaceException::allocationFailed();
         }
 
@@ -124,7 +124,7 @@ final class EvidenceCommand extends AbstractCommand
     {
         $resources = \dirname(__DIR__, 2) . '/resources/evidence/';
         foreach (self::bundled() as $script) {
-            if (! copy($resources . $script, $directory . '/' . $script)) {
+            if (! @copy($resources . $script, $directory . '/' . $script)) {
                 throw EvidenceWorkspaceException::resourceUnavailable($script);
             }
         }

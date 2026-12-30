@@ -8,6 +8,7 @@ use KaririCode\Devkit\Core\CapturedOutput;
 use KaririCode\Devkit\Core\ContainerRuntime;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Core\ProjectContext;
+use KaririCode\Devkit\Tests\Unit\Support\SeesWarnings;
 use KaririCode\Devkit\ValueObject\DockerSettings;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -23,6 +24,8 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(DockerSettings::class)]
 final class ProcessExecutorTest extends TestCase
 {
+    use SeesWarnings;
+
     private string $projectRoot;
     private ProcessExecutor $executor;
 
@@ -272,21 +275,18 @@ final class ProcessExecutorTest extends TestCase
         $this->assertSame('', $result->stdout);
         $this->assertSame('Failed to spawn process: /nonexistent/kcode-tool --version', $result->stderr);
         $this->assertSame(0.0, $result->elapsedSeconds);
-        $this->assertCount(1, $warnings);
-        $this->assertStringStartsWith('proc_open(): ', $warnings[0]);
+        $this->assertSame([], $warnings);
     }
 
+    /** The command is attached to the terminal, so a process of its own starts it here. */
     #[Test]
-    public function passthruReturns127ForACommandItCannotStart(): void
+    public function passthruSaysWhichCommandItCannotStart(): void
     {
-        $exitCode = null;
-        $warnings = $this->warningsOf(function () use (&$exitCode): void {
-            $exitCode = $this->executor->passthru(['/nonexistent/kcode-tool']);
-        });
+        $program = 'require $argv[1]; exit(new ' . ProcessExecutor::class . '(".")->passthru(["/nonexistent/kcode-tool", "--version"]));';
+        $result = $this->executor->execute('php', [PHP_BINARY, '-d', 'display_errors=stderr', '-r', $program, '--', \dirname(__DIR__, 3) . '/vendor/autoload.php']);
 
-        $this->assertSame(127, $exitCode);
-        $this->assertCount(1, $warnings);
-        $this->assertStringStartsWith('proc_open(): ', $warnings[0]);
+        $this->assertSame([127, ''], [$result->exitCode, $result->stdout]);
+        $this->assertSame("✗ Cannot start \"/nonexistent/kcode-tool\". Check that it is installed and that this user may run it.\n", $result->stderr);
     }
 
     #[Test]
@@ -316,29 +316,6 @@ final class ProcessExecutorTest extends TestCase
             rmdir($root . '/vendor');
             rmdir($root);
         }
-    }
-
-    /**
-     * The PHP warnings a call raises, which it then handles itself.
-     *
-     * @return list<string>
-     */
-    private function warningsOf(callable $call): array
-    {
-        $warnings = [];
-        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
-            $warnings[] = $message;
-
-            return true;
-        });
-
-        try {
-            $call();
-        } finally {
-            restore_error_handler();
-        }
-
-        return $warnings;
     }
 
     private function fakeRuntime(string $dockerBinary): ContainerRuntime

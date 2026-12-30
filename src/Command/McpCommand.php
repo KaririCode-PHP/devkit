@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Core\TerminalOutput;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Mcp\CommandLauncher;
 use KaririCode\Devkit\Mcp\McpProtocol;
@@ -62,7 +63,7 @@ final class McpCommand extends AbstractCommand
             return 2;
         }
 
-        fwrite(STDERR, 'kcode MCP server: serving the tools on stdio.' . \PHP_EOL);
+        TerminalOutput::send(STDERR, 'kcode MCP server: serving the tools on stdio.' . \PHP_EOL);
 
         return new McpServer(new McpProtocol(new ToolCatalog(), $this->commands($devkit)->run(...), Devkit::version(), self::INSTRUCTIONS), STDIN, STDOUT)->serve();
     }
