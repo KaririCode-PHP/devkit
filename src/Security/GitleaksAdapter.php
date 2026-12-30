@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
+use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Exception\GitleaksIncompleteScanException;
 use KaririCode\Devkit\Exception\GitleaksInvalidReportException;
 use KaririCode\Devkit\Exception\GitleaksUnauditableProjectException;
@@ -94,17 +95,17 @@ final readonly class GitleaksAdapter implements ScanProvider
     {
         $findings = array_map($this->finding(...), $this->leaks($result));
 
-        return FindingSet::normalize(array_map($this->classify(...), $findings));
+        $public = PublicValkeyProvenance::shipped();
+
+        return FindingSet::normalize(array_map(fn(SecurityFinding $finding): SecurityFinding => $this->classify($finding, $public), $findings));
     }
 
     /** Keep the finding's original provider, rule, pin, location and count. */
-    private function classify(SecurityFinding $finding): SecurityFinding
+    private function classify(SecurityFinding $finding, PublicValkeyProvenance $public): SecurityFinding
     {
-        if (! PublicValkeyProvenance::contains($this->root, $finding)) {
-            return $finding;
-        }
-
-        return SecurityFindingReader::read(['category' => 'other', 'severity' => 'info', 'confidence' => 'high'] + SecurityFindingRecord::fields($finding));
+        return $public->contains($this->root, $finding)
+            ? $finding->withClassification(FindingCategory::Other, new FindingClassification(Severity::Info, Confidence::High))
+            : $finding;
     }
 
     /**
@@ -132,36 +133,44 @@ final readonly class GitleaksAdapter implements ScanProvider
 
     private function finding(mixed $leak): SecurityFinding
     {
+        $leak = Decoded::object($leak);
+        $rule = Decoded::string($leak->RuleID ?? null);
+        $file = Decoded::string($leak->File ?? null);
         // Gitleaks writes SymlinkFile on every finding, empty unless it reached the file through a link.
-        if (! $leak instanceof stdClass || ! \is_string($leak->RuleID ?? null) || ! \is_string($leak->File ?? null)
+        if (! $leak instanceof stdClass || null === $rule || null === $file
             || 'REDACTED' !== ($leak->Secret ?? null) || '' !== ($leak->SymlinkFile ?? null)) {
             throw GitleaksInvalidReportException::unsupportedOrUnredactedFinding();
         }
-        $position = $this->position($leak);
+        $span = $this->span($leak);
 
-        return SecurityFindingReader::read([
-            'schema_version' => '1.0', 'provider' => self::ID, 'provider_version' => $this->version,
-            'provider_sha256' => $this->sha256, 'category' => 'secret', 'subject_kind' => 'source',
-            'subject' => $leak->File, 'line' => $position[0], 'rule' => $leak->RuleID,
-            'occurrence' => \sprintf('%d:%d-%d:%d', ...$position),
+        return new SecurityFinding(
+            provider: self::ID,
+            providerVersion: $this->version,
+            providerSha256: $this->sha256,
+            category: FindingCategory::Secret,
+            subjectKind: SubjectKind::Source,
+            subject: $file,
+            line: $span->startLine,
+            rule: $rule,
+            occurrence: $span->text(),
             // Gitleaks grades no severity; unknown always blocks.
-            'severity' => 'unknown', 'confidence' => 'unknown', 'cve' => null, 'cwe' => null,
-            'cvss_tenths' => null, 'cvss_vector' => null,
-        ]);
+            classification: new FindingClassification(Severity::Unknown),
+        );
     }
 
-    /** @return non-empty-list<int> Start line, start column, end line and end column of a leak */
-    private function position(stdClass $leak): array
+    private function span(stdClass $leak): SourceSpan
     {
-        $position = [];
-        foreach (['StartLine', 'StartColumn', 'EndLine', 'EndColumn'] as $field) {
-            $value = $leak->{$field} ?? null;
-            if (! \is_int($value) || $value < 0) {
-                throw GitleaksInvalidReportException::invalidFindingLocation();
-            }
-            $position[] = $value;
-        }
+        return new SourceSpan(
+            startLine: $this->coordinate($leak->StartLine ?? null),
+            startColumn: $this->coordinate($leak->StartColumn ?? null),
+            endLine: $this->coordinate($leak->EndLine ?? null),
+            endColumn: $this->coordinate($leak->EndColumn ?? null),
+        );
+    }
 
-        return $position;
+    /** A line or a column. Zero is read as well, and the finding then refuses it as a line. */
+    private function coordinate(mixed $value): int
+    {
+        return \is_int($value) && $value >= 0 ? $value : throw GitleaksInvalidReportException::invalidFindingLocation();
     }
 }

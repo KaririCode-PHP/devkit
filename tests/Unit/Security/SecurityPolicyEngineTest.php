@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
+use KaririCode\Devkit\Security\PolicyDecision;
+use KaririCode\Devkit\Security\PolicyReason;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\ReportOrigin;
 use KaririCode\Devkit\Security\ScanStatus;
@@ -15,6 +17,7 @@ use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\SecurityPolicyEngine;
 use KaririCode\Devkit\Security\SecurityPolicyReader;
+use KaririCode\Devkit\Security\Severity;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -26,6 +29,8 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(ProviderScanReport::class)]
 #[CoversClass(ReportOrigin::class)]
 #[CoversClass(ScanStatus::class)]
+#[CoversClass(PolicyReason::class)]
+#[CoversClass(Severity::class)]
 final class SecurityPolicyEngineTest extends TestCase
 {
     private function pin(): string
@@ -69,37 +74,50 @@ final class SecurityPolicyEngineTest extends TestCase
         ]);
     }
 
-    /** @param list<ProviderScanReport> $reports @return array{passed: bool, reasons: list<string>} */
-    private function evaluate(array $reports): array
+    /** @param list<ProviderScanReport> $reports */
+    private function evaluate(array $reports): PolicyDecision
     {
         return new SecurityPolicyEngine()->evaluate($this->configuration(), $this->policy(), $this->scope(), $reports);
+    }
+
+    /**
+     * @param list<ProviderScanReport> $reports
+     * @return list<string> The text of each reason
+     */
+    private function reasons(array $reports): array
+    {
+        return array_map(static fn(PolicyReason $reason): string => $reason->text(), $this->evaluate($reports)->reasons);
     }
 
     #[Group('fail-closed')]
     #[Test]
     public function requiresCompleteReportsAndNeverTreatsAbsenceAsSuccess(): void
     {
-        $this->assertSame(['passed' => false, 'reasons' => ['missing:audit']], $this->evaluate([]));
+        $this->assertFalse($this->evaluate([])->passed);
+        $this->assertSame(['missing:audit'], $this->reasons([]));
         foreach (ScanStatus::cases() as $status) {
-            $this->assertSame(ScanStatus::Complete === $status, $this->evaluate([$this->report(status: $status)])['passed']);
+            $this->assertSame(ScanStatus::Complete === $status, $this->evaluate([$this->report(status: $status)])->passed);
         }
-        $this->assertFalse($this->evaluate([$this->report(), $this->report(id: 'optional', status: ScanStatus::Timeout)])['passed']);
+        $this->assertFalse($this->evaluate([$this->report(), $this->report(id: 'optional', status: ScanStatus::Timeout)])->passed);
     }
 
     #[Group('fail-closed')]
     #[Test]
     public function severityThresholdIsInclusiveAndUnknownAlwaysBlocks(): void
     {
-        $severities = ['info', 'low', 'medium', 'high', 'critical'];
+        $severities = [Severity::Info, Severity::Low, Severity::Medium, Severity::High, Severity::Critical];
         foreach ($severities as $i => $threshold) {
-            $policy = $this->policy($threshold);
+            $policy = $this->policy($threshold->value);
             foreach ($severities as $j => $severity) {
                 $this->assertSame($j >= $i, $policy->blocks($severity));
             }
-            $this->assertTrue($policy->blocks('unknown'));
+            $this->assertTrue($policy->blocks(Severity::Unknown));
         }
-        foreach (['info', 'low', 'medium', 'high', 'critical', 'unknown'] as $severity) {
-            $this->assertSame(\in_array($severity, ['info', 'low', 'medium'], true), $this->evaluate([$this->report(findings: [$this->finding($severity)])])['passed']);
+        foreach (Severity::cases() as $severity) {
+            $this->assertSame(
+                \in_array($severity, [Severity::Info, Severity::Low, Severity::Medium], true),
+                $this->evaluate([$this->report(findings: [$this->finding($severity->value)])])->passed,
+            );
         }
     }
 
@@ -107,12 +125,12 @@ final class SecurityPolicyEngineTest extends TestCase
     #[Test]
     public function rejectsDuplicateUnregisteredWrongPinAndWrongScopeReports(): void
     {
-        $this->assertSame(['duplicate:audit'], $this->evaluate([$this->report(), $this->report()])['reasons']);
-        $this->assertSame(['pin_mismatch:audit'], $this->evaluate([$this->report(version: '2')])['reasons']);
-        $this->assertSame(['pin_mismatch:audit'], $this->evaluate([$this->report(digest: str_repeat('c', 64))])['reasons']);
-        $this->assertSame(['scope_mismatch:audit'], $this->evaluate([$this->report(scope: str_repeat('c', 64))])['reasons']);
-        $this->assertSame(['unregistered:unknown'], $this->evaluate([$this->report(), $this->report(id: 'unknown')])['reasons']);
-        $this->assertSame(['finding_origin_mismatch:audit'], $this->evaluate([$this->report(findings: [$this->finding('low', 'optional')])])['reasons']);
+        $this->assertSame(['duplicate:audit'], $this->reasons([$this->report(), $this->report()]));
+        $this->assertSame(['pin_mismatch:audit'], $this->reasons([$this->report(version: '2')]));
+        $this->assertSame(['pin_mismatch:audit'], $this->reasons([$this->report(digest: str_repeat('c', 64))]));
+        $this->assertSame(['scope_mismatch:audit'], $this->reasons([$this->report(scope: str_repeat('c', 64))]));
+        $this->assertSame(['unregistered:unknown'], $this->reasons([$this->report(), $this->report(id: 'unknown')]));
+        $this->assertSame(['finding_origin_mismatch:audit'], $this->reasons([$this->report(findings: [$this->finding('low', 'optional')])]));
     }
 
     #[Test]
@@ -120,13 +138,13 @@ final class SecurityPolicyEngineTest extends TestCase
     {
         $audit = $this->report(findings: [$this->finding('high'), $this->finding('high')]);
         $optional = $this->report(id: 'optional', status: ScanStatus::Error);
-        $this->assertSame($this->evaluate([$audit, $optional]), $this->evaluate([$optional, $audit]));
-        $this->assertCount(2, $this->evaluate([$audit, $optional])['reasons']);
+        $this->assertEquals($this->evaluate([$audit, $optional]), $this->evaluate([$optional, $audit]));
+        $this->assertCount(2, $this->evaluate([$audit, $optional])->reasons);
         $finding = $this->finding('low');
         $findings = [&$finding];
         $report = $this->report(findings: $findings);
         $this->finding('high');
-        $this->assertTrue($this->evaluate([$report])['passed']);
+        $this->assertTrue($this->evaluate([$report])->passed);
     }
 
     #[Test]
@@ -148,8 +166,8 @@ final class SecurityPolicyEngineTest extends TestCase
             'pin_mismatch:audit',
             'scope_mismatch:audit',
             'unregistered:unknown',
-        ], $this->evaluate($reports)['reasons']);
-        $this->assertSame(['duplicate:audit', 'finding_origin_mismatch:audit'], $this->evaluate([$this->report(), $this->report(findings: [$this->finding('low', 'optional')])])['reasons']);
+        ], $this->reasons($reports));
+        $this->assertSame(['duplicate:audit', 'finding_origin_mismatch:audit'], $this->reasons([$this->report(), $this->report(findings: [$this->finding('low', 'optional')])]));
     }
 
     #[Group('fail-closed')]
@@ -171,7 +189,7 @@ final class SecurityPolicyEngineTest extends TestCase
                 $this->assertSame('Invalid policy evaluation input.', $exception->getMessage());
             }
         }
-        $this->assertFalse($engine->evaluate($this->configuration(), $this->policy(), $this->scope(), array_fill(0, 64, $this->report()))['passed']);
+        $this->assertFalse($engine->evaluate($this->configuration(), $this->policy(), $this->scope(), array_fill(0, 64, $this->report()))->passed);
     }
 
     /** @param array<int, mixed> $findings */

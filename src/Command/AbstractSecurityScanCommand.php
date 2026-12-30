@@ -8,6 +8,7 @@ use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\PolicyOutcome;
 use KaririCode\Devkit\Security\ScanResult;
 use KaririCode\Devkit\Security\SecurityReport;
 
@@ -73,9 +74,9 @@ abstract class AbstractSecurityScanCommand extends AbstractCommand
      * @param array<string, string> $options
      * @param array<string, string> $artifacts Project-relative file that declares the packages a provider reports on, by provider id
      */
-    protected function record(array $options, string $evidence, ScanResult $scan, array $artifacts = []): int
+    protected function record(array $options, ScanResult $scan, array $artifacts = []): int
     {
-        $written = (! isset($options['json']) || DocumentFile::write($options['json'], $evidence))
+        $written = (! isset($options['json']) || DocumentFile::write($options['json'], $scan->evidence))
             && (! isset($options['sarif']) || DocumentFile::write($options['sarif'], SecurityReport::sarif($scan, $artifacts)));
         if (! $written) {
             $this->error('A report file could not be written; the result above is not recorded.');
@@ -83,10 +84,10 @@ abstract class AbstractSecurityScanCommand extends AbstractCommand
             return 2;
         }
 
-        return match (SecurityReport::outcome($scan->decision)) {
-            'passed' => 0,
-            'failed' => 1,
-            default => 2,
+        return match ($scan->decision->outcome()) {
+            PolicyOutcome::Passed => 0,
+            PolicyOutcome::Failed => 1,
+            PolicyOutcome::Incomplete => 2,
         };
     }
 

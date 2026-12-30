@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-use stdClass;
+use KaririCode\Devkit\Core\Decoded;
 
 /**
  * Classifies three exact, independently verified public Valkey provenance
@@ -15,114 +15,37 @@ use stdClass;
  */
 final readonly class PublicValkeyProvenance
 {
-    /** Immutable DevKit resource digest, never a project-controlled value. */
-    private const string PROVENANCE_SHA256 = '20635f8f908ca4255c84c16c116abfd74b9eb84dde377adb763d28a2e53ad4aa';
+    /** The rule of the scanner that takes these values for keys. */
+    private const string RULE = 'generic-api-key';
 
-    public static function contains(string $root, SecurityFinding $finding): bool
+    /** The one project that holds the values. */
+    private const string PROJECT = 'kariricode/redis';
+
+    /** @param PublicProvenanceRecord|null $record Null when there is no verified record: no value is public then */
+    public function __construct(private ?PublicProvenanceRecord $record) {}
+
+    /** The provenance this DevKit release ships. */
+    public static function shipped(): self
     {
-        if ('generic-api-key' !== $finding->rule) {
+        return new self(PublicProvenanceReader::read());
+    }
+
+    /** Whether the finding is one of the public values, in the project that `$root` holds. */
+    public function contains(string $root, SecurityFinding $finding): bool
+    {
+        return self::RULE === $finding->rule && $this->record instanceof PublicProvenanceRecord && self::isRedis($root, $this->record->manifestSha256)
+            && array_any($this->record->occurrences, static fn(PublicOccurrence $occurrence): bool => self::matches($root, $finding, $occurrence));
+    }
+
+    /** Whether the finding is this occurrence, in the exact file and on the exact line it was verified in. */
+    private static function matches(string $root, SecurityFinding $finding, PublicOccurrence $expected): bool
+    {
+        if ($finding->subject !== $expected->path || $finding->line !== $expected->line || $finding->occurrence !== $expected->position) {
             return false;
         }
-        $record = self::record();
-        if (null === $record || ! self::isRedis($root, $record['manifest'])) {
-            return false;
-        }
+        $source = self::read($root . '/' . $expected->path, 8_388_608);
 
-        return self::matchesRecord(root: $root, finding: $finding, occurrences: $record['occurrences'], values: ['{revision}' => $record['revision'], '{catalog_digest}' => $record['catalog_digest']]);
-    }
-
-    /** @return array{occurrences: array<mixed>, revision: string, catalog_digest: string, manifest: string}|null */
-    private static function record(): ?array
-    {
-        $bytes = @file_get_contents(__DIR__ . '/../../resources/security/public-valkey-provenance.json', length: 65_537);
-        if (false === $bytes || ! self::verifiedRecord($bytes) || ! \is_array($record = json_decode($bytes, true, 16))) {
-            return null;
-        }
-
-        return self::metadata($record);
-    }
-
-    /**
-     * @param array<mixed> $record
-     * @return array{occurrences: array<mixed>, revision: string, catalog_digest: string, manifest: string}|null
-     */
-    private static function metadata(array $record): ?array
-    {
-        if (! \is_array($occurrences = $record['occurrences'] ?? null) || ! \is_string($revision = $record['revision'] ?? null) || ! \is_string($digest = $record['catalog_digest'] ?? null) || ! \is_string($manifest = $record['project_manifest_sha256'] ?? null)) {
-            return null;
-        }
-
-        return ['occurrences' => $occurrences, 'revision' => $revision, 'catalog_digest' => $digest, 'manifest' => $manifest];
-    }
-
-    private static function verifiedRecord(string|false $bytes): bool
-    {
-        return false !== $bytes && hash_equals(self::PROVENANCE_SHA256, hash('sha256', $bytes));
-    }
-
-    /**
-     * @param array<mixed> $occurrences
-     * @param array<string, string> $values
-     */
-    private static function matchesRecord(string $root, SecurityFinding $finding, array $occurrences, array $values): bool
-    {
-        foreach ($occurrences as $occurrence) {
-            if (! \is_array($occurrence) || $finding->subject !== ($occurrence['path'] ?? null) || $finding->line !== ($occurrence['line'] ?? null)) {
-                continue;
-            }
-            if (self::matchesOccurrence(root: $root, finding: $finding, expected: $occurrence, values: $values)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * @param array<mixed> $expected
-     * @param array<string, string> $values
-     */
-    private static function matchesOccurrence(string $root, SecurityFinding $finding, array $expected, array $values): bool
-    {
-        $expectation = self::sourceExpectation($expected);
-        if (null === $expectation || null === $finding->line) {
-            return false;
-        }
-        $source = self::read($root . '/' . $expectation['path'], 8_388_608);
-        if (null === $source || ! self::hasDigest($source, $expectation['digest']) || self::lineAt($source, $finding->line) !== strtr($expectation['assignment'], $values)) {
-            return false;
-        }
-
-        return self::matchesColumns(line: $finding->line, observed: $finding->occurrence, columns: $expected['columns'] ?? null);
-    }
-
-    /**
-     * @param array<mixed> $expected
-     * @return array{path: string, assignment: string, digest: string}|null
-     */
-    private static function sourceExpectation(array $expected): ?array
-    {
-        if (! \is_string($path = $expected['path'] ?? null) || ! \is_string($assignment = $expected['assignment'] ?? null) || ! \is_string($digest = $expected['source_sha256'] ?? null)) {
-            return null;
-        }
-
-        return ['path' => $path, 'assignment' => $assignment, 'digest' => $digest];
-    }
-
-    private static function matchesColumns(int $line, string $observed, mixed $columns): bool
-    {
-        if (! \is_array($columns)) {
-            return false;
-        }
-        $start = self::integer($columns[0] ?? null);
-        $end = self::integer($columns[1] ?? null);
-
-        return null !== $start && null !== $end && $observed === \sprintf('%d:%d-%d:%d', $line, $start, $line, $end);
-    }
-
-    private static function integer(mixed $value): ?int
-    {
-        return \is_int($value) ? $value : null;
+        return null !== $source && self::hasDigest($source, $expected->sourceSha256) && $expected->text === self::lineAt($source, $expected->line);
     }
 
     private static function lineAt(string $source, int $number): ?string
@@ -144,16 +67,16 @@ final readonly class PublicValkeyProvenance
     private static function isRedis(string $root, string $digest): bool
     {
         $bytes = self::read($root . '/composer.json', 65_536);
-        if (! self::hasDigest($bytes, $digest) || null === $bytes || ! ($package = json_decode($bytes, false, 16)) instanceof stdClass) {
+        if (null === $bytes || ! self::hasDigest($bytes, $digest)) {
             return false;
         }
 
-        return 'kariricode/redis' === ($package->name ?? null);
+        return self::PROJECT === (Decoded::object(json_decode($bytes, false, 16))->name ?? null);
     }
 
-    private static function hasDigest(?string $bytes, string $digest): bool
+    private static function hasDigest(string $bytes, string $digest): bool
     {
-        return null !== $bytes && hash_equals($digest, hash('sha256', $bytes));
+        return hash_equals($digest, hash('sha256', $bytes));
     }
 
     /** @param int<1, 8388608> $maximum */

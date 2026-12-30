@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Architecture;
 
 use KaririCode\Devkit\Security\ArtifactAttestation;
+use KaririCode\Devkit\Security\ControlStatus;
+use KaririCode\Devkit\Security\ExpectedBuild;
 use KaririCode\Devkit\Security\ReleaseProvenance;
 
 /**
@@ -25,8 +27,8 @@ final readonly class ObservationProvenance
      */
     public function accepts(string $tool, string $toolDigest, ArtifactAttestation $artifact, array $expected): bool
     {
-        $result = $this->provenance->verify(tool: $tool, toolDigest: $toolDigest, attestation: $artifact, expected: $expected);
+        $verification = $this->provenance->verify(tool: $tool, toolDigest: $toolDigest, attestation: $artifact, expected: new ExpectedBuild(...$expected));
 
-        return 'passed' === $result['status'];
+        return ControlStatus::Passed === $verification->reason->status();
     }
 }

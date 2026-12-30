@@ -17,4 +17,10 @@ final readonly class BoundedResult
         public string $stdout,
         public string $stderr,
     ) {}
+
+    /** A run that did not complete. What it wrote is not valid provider evidence, so none of it is given. */
+    public static function incomplete(ExecutionOutcome $outcome): self
+    {
+        return new self($outcome, null, '', '');
+    }
 }

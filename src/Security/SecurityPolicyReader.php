@@ -22,6 +22,6 @@ final class SecurityPolicyReader
             throw InvalidSecurityPolicyException::schemaOrSeverityIsInvalid();
         }
 
-        return new SecurityPolicy(Decoded::string($input['minimum_blocking_severity']) ?? throw InvalidSecurityPolicyException::schemaOrSeverityIsInvalid());
+        return new SecurityPolicy(Severity::tryFrom(Decoded::string($input['minimum_blocking_severity']) ?? '') ?? throw InvalidSecurityPolicyException::schemaOrSeverityIsInvalid());
     }
 }

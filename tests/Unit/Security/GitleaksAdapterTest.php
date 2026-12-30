@@ -180,31 +180,6 @@ final class GitleaksAdapterTest extends TestCase
     }
 
     #[Test]
-    #[Group('fail-closed')]
-    public function refusesAnAbsentOrChangedBundledProvenanceRecord(): void
-    {
-        $test = new \ReflectionMethod(PublicValkeyProvenance::class, 'verifiedRecord');
-        $bytes = (string) file_get_contents(__DIR__ . '/../../../resources/security/public-valkey-provenance.json');
-        $this->assertTrue($test->invoke(null, $bytes));
-        foreach ([false, '', '{', $bytes . "\n", str_replace('451', '452', $bytes)] as $changed) {
-            $this->assertFalse($test->invoke(null, $changed));
-        }
-    }
-
-    #[Test]
-    #[Group('fail-closed')]
-    public function refusesMissingAndModifiedSourceDigest(): void
-    {
-        $test = new \ReflectionMethod(PublicValkeyProvenance::class, 'hasDigest');
-        $content = "public provenance fixture\n";
-        $digest = hash('sha256', $content);
-        $this->assertTrue($test->invoke(null, $content, $digest));
-        foreach ([null, '', $content . "\n", str_replace('public', 'private', $content)] as $changed) {
-            $this->assertFalse($test->invoke(null, $changed, $digest));
-        }
-    }
-
-    #[Test]
     public function acceptsTheLeakCountWithATwoDigitHour(): void
     {
         $leak = json_encode([self::leak('github-pat', 'a.env', 1)], JSON_THROW_ON_ERROR);

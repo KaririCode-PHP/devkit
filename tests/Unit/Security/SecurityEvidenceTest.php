@@ -18,7 +18,10 @@ use KaririCode\Devkit\Exception\InvalidEvidenceJsonException;
 use KaririCode\Devkit\Exception\InvalidEvidenceReportException;
 use KaririCode\Devkit\Exception\InvalidEvidenceReportListException;
 use KaririCode\Devkit\Exception\NoncanonicalEvidenceException;
+use KaririCode\Devkit\Security\DeclaredContext;
 use KaririCode\Devkit\Security\EvidenceContext;
+use KaririCode\Devkit\Security\PolicyDecision;
+use KaririCode\Devkit\Security\PolicyDecisionRecord;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\ReportOrigin;
 use KaririCode\Devkit\Security\ScannedSource;
@@ -48,6 +51,8 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(NoncanonicalEvidenceException::class)]
 #[CoversClass(EvidenceContext::class)]
 #[CoversClass(ScannedSource::class)]
+#[CoversClass(DeclaredContext::class)]
+#[CoversClass(PolicyDecisionRecord::class)]
 final class SecurityEvidenceTest extends TestCase
 {
     private function configuration(int $timeout = 1000): SecurityConfiguration
@@ -112,10 +117,17 @@ final class SecurityEvidenceTest extends TestCase
         return SecurityEvidence::create($this->context(), $reports);
     }
 
-    /** @return array{passed: bool, reasons: list<string>} */
-    private function verify(string $bytes, ?string $digest = null): array
+    private function verify(string $bytes, ?string $digest = null): PolicyDecision
     {
         return SecurityEvidence::verify($bytes, $digest ?? hash('sha256', $bytes), $this->context());
+    }
+
+    /** @return array{string, string, bool, string} The revision, the source digest, whether it was dirty, and the run */
+    private function declared(string $bytes): array
+    {
+        $context = SecurityEvidence::declaredContext($bytes);
+
+        return [$context->source->revision, $context->source->sha256, $context->source->dirty, $context->runId];
     }
 
     #[Test]
@@ -125,11 +137,11 @@ final class SecurityEvidenceTest extends TestCase
         $b = $this->report('optional');
         $bytes = $this->create([$a, $b]);
         $this->assertSame($bytes, $this->create([$b, $this->report(findings: array_reverse($a->findings))]));
-        $this->assertSame(['passed' => true, 'reasons' => []], $this->verify($bytes));
-        $this->assertSame(['passed' => false, 'reasons' => ['missing:audit']], $this->verify($this->create([])));
-        $this->assertFalse($this->verify($this->create([$this->report(status: ScanStatus::Timeout)]))['passed']);
-        $this->assertFalse($this->verify($this->create([$this->report(findings: [$this->finding('high')])]))['passed']);
-        $this->assertFalse($this->verify($this->create([$a, $a]))['passed']);
+        $this->assertSame(['passed' => true, 'reasons' => []], PolicyDecisionRecord::fields($this->verify($bytes)));
+        $this->assertSame(['passed' => false, 'reasons' => ['missing:audit']], PolicyDecisionRecord::fields($this->verify($this->create([]))));
+        $this->assertFalse($this->verify($this->create([$this->report(status: ScanStatus::Timeout)]))->passed);
+        $this->assertFalse($this->verify($this->create([$this->report(findings: [$this->finding('high')])]))->passed);
+        $this->assertFalse($this->verify($this->create([$a, $a]))->passed);
     }
 
     #[Group('fail-closed')]
@@ -137,14 +149,14 @@ final class SecurityEvidenceTest extends TestCase
     public function rejectsTamperingAndNoncanonicalBytesEvenWithNewDigest(): void
     {
         $bytes = $this->create([$this->report()]);
-        $this->assertRejected(fn(): array => $this->verify($bytes . ' ', hash('sha256', $bytes)));
+        $this->assertRejected(fn(): PolicyDecision => $this->verify($bytes . ' ', hash('sha256', $bytes)));
         foreach ([
             $bytes . ' ', '{', 'null', str_replace('"dirty":false', '"dirty":false,"dirty":false', $bytes),
             str_replace('"passed":true', '"passed":false', $bytes),
             str_replace('"dirty":false', '"dirty":true', $bytes),
             str_replace('"status":"complete"', '"status":"bad"', $bytes),
         ] as $changed) {
-            $this->assertRejected(fn(): array => $this->verify($changed));
+            $this->assertRejected(fn(): PolicyDecision => $this->verify($changed));
         }
     }
 
@@ -162,7 +174,7 @@ final class SecurityEvidenceTest extends TestCase
             [$this->configuration(), $this->policy(), $this->revision(), $this->source(), true, $this->runId()],
             [$this->configuration(), $this->policy(), $this->revision(), $this->source(), false, str_repeat('d', 32)],
         ] as [$configuration, $policy, $revision, $source, $dirty, $run]) {
-            $this->assertRejected(static fn(): array => SecurityEvidence::verify($bytes, $digest, new EvidenceContext($configuration, $policy, new ScannedSource($revision, $source, $dirty), $run)));
+            $this->assertRejected(static fn(): PolicyDecision => SecurityEvidence::verify($bytes, $digest, new EvidenceContext($configuration, $policy, new ScannedSource($revision, $source, $dirty), $run)));
         }
     }
 
@@ -170,7 +182,7 @@ final class SecurityEvidenceTest extends TestCase
     #[Test]
     public function rejectsOversizedEvidenceAndFindingCounts(): void
     {
-        $this->assertRejected(fn(): array => $this->verify(str_repeat(' ', 8_388_609)));
+        $this->assertRejected(fn(): PolicyDecision => $this->verify(str_repeat(' ', 8_388_609)));
         $this->assertRejected(fn(): string => $this->create(array_fill(0, 65, $this->report())));
         $this->assertRejected(fn(): string => $this->create([
             $this->report(findings: array_fill(0, 10_000, $this->finding('low'))),
@@ -229,12 +241,9 @@ final class SecurityEvidenceTest extends TestCase
     #[Test]
     public function readsTheContextAnEvidenceDocumentDeclares(): void
     {
-        $this->assertSame(
-            ['revision' => $this->revision(), 'source_sha256' => $this->source(), 'dirty' => false, 'run_id' => $this->runId()],
-            SecurityEvidence::declaredContext($this->create([$this->report()])),
-        );
+        $this->assertSame([$this->revision(), $this->source(), false, $this->runId()], $this->declared($this->create([$this->report()])));
         $sha256 = SecurityEvidence::create($this->context(str_repeat('d', 64), dirty: true), []);
-        $this->assertSame([str_repeat('d', 64), true], [SecurityEvidence::declaredContext($sha256)['revision'], SecurityEvidence::declaredContext($sha256)['dirty']]);
+        $this->assertSame([str_repeat('d', 64), $this->source(), true, $this->runId()], $this->declared($sha256));
     }
 
     #[Test]
@@ -255,7 +264,7 @@ final class SecurityEvidenceTest extends TestCase
             json_encode(['context' => ['run_id' => str_repeat('c', 31)] + $context], JSON_THROW_ON_ERROR),
             json_encode(['context' => ['run_id' => 7] + $context], JSON_THROW_ON_ERROR),
         ] as $document) {
-            $this->assertRejected(static fn(): array => SecurityEvidence::declaredContext($document));
+            $this->assertRejected(static fn(): DeclaredContext => SecurityEvidence::declaredContext($document));
         }
     }
 
@@ -316,7 +325,7 @@ final class SecurityEvidenceTest extends TestCase
         ] as [$revision, $source, $run]) {
             $this->assertRefused(fn(): string => SecurityEvidence::scope($this->context($revision, $source, run: $run)), 'Invalid evidence context.');
             $this->assertRefused(fn(): string => SecurityEvidence::create($this->context($revision, $source, run: $run), array_fill(0, 65, $this->report())), 'Invalid evidence context.');
-            $this->assertRefused(fn(): array => SecurityEvidence::verify($bytes, $digest, $this->context($revision, $source, run: $run)), 'Invalid evidence context.');
+            $this->assertRefused(fn(): PolicyDecision => SecurityEvidence::verify($bytes, $digest, $this->context($revision, $source, run: $run)), 'Invalid evidence context.');
         }
         $this->assertSame(64, \strlen(SecurityEvidence::scope($this->context(str_repeat('d', 64), dirty: true))));
     }
@@ -342,16 +351,16 @@ final class SecurityEvidenceTest extends TestCase
         $bytes = $this->create([$this->report()]);
         $digest = hash('sha256', $bytes);
         $cases = [
-            [str_repeat(' ', 8_388_609), hash('sha256', str_repeat(' ', 8_388_609)), 'Evidence integrity check failed.'],
-            [$bytes, strtoupper($digest), 'Evidence integrity check failed.'],
-            [$bytes, substr($digest, 1), 'Evidence integrity check failed.'],
-            [$bytes, hash('sha256', $bytes . ' '), 'Evidence integrity check failed.'],
+            [str_repeat(' ', 8_388_609), hash('sha256', str_repeat(' ', 8_388_609)), 'Evidence to verify exceeds its byte budget.'],
+            [$bytes, strtoupper($digest), 'Expected evidence digest is not a lower-case SHA-256.'],
+            [$bytes, substr($digest, 1), 'Expected evidence digest is not a lower-case SHA-256.'],
+            [$bytes, hash('sha256', $bytes . ' '), 'Evidence does not have the expected digest.'],
             ['{', hash('sha256', '{'), 'Invalid evidence JSON.'],
             [$bytes . ' ', hash('sha256', $bytes . ' '), 'Evidence does not match recomputed canonical content.'],
             [str_replace('"dirty":false', '"dirty":true', $bytes), hash('sha256', str_replace('"dirty":false', '"dirty":true', $bytes)), 'Evidence does not match recomputed canonical content.'],
         ];
         foreach ($cases as [$document, $expected, $message]) {
-            $this->assertRefused(fn(): array => $this->verify($document, $expected), $message);
+            $this->assertRefused(fn(): PolicyDecision => $this->verify($document, $expected), $message);
         }
     }
 
@@ -374,11 +383,11 @@ final class SecurityEvidenceTest extends TestCase
             json_encode(['context' => ['revision' => str_repeat('A', 40)] + $context], JSON_THROW_ON_ERROR),
             json_encode(['context' => ['run_id' => str_repeat('c', 33)] + $context], JSON_THROW_ON_ERROR),
         ] as $document) {
-            $this->assertRefused(static fn(): array => SecurityEvidence::declaredContext($document), 'Invalid evidence context.');
+            $this->assertRefused(static fn(): DeclaredContext => SecurityEvidence::declaredContext($document), 'Invalid evidence context.');
         }
         $this->assertSame(
-            ['revision' => str_repeat('e', 64), 'source_sha256' => $this->source(), 'dirty' => true, 'run_id' => $this->runId()],
-            SecurityEvidence::declaredContext(json_encode(['context' => ['revision' => str_repeat('e', 64), 'dirty' => true, 'extra' => 1] + $context], JSON_THROW_ON_ERROR)),
+            [str_repeat('e', 64), $this->source(), true, $this->runId()],
+            $this->declared(json_encode(['context' => ['revision' => str_repeat('e', 64), 'dirty' => true, 'extra' => 1] + $context], JSON_THROW_ON_ERROR)),
         );
     }
 

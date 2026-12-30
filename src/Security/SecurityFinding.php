@@ -13,26 +13,21 @@ use KaririCode\Devkit\Exception\InvalidSecurityFindingException;
  */
 final readonly class SecurityFinding
 {
+    /** @param int|null $line The line of a source finding; no other subject has one */
     public function __construct(
         public string $provider,
         public string $providerVersion,
         public string $providerSha256,
-        public string $category,
-        public string $subjectKind,
+        public FindingCategory $category,
+        public SubjectKind $subjectKind,
         public string $subject,
         public ?int $line,
         public string $rule,
         public string $occurrence,
-        public string $severity,
-        public string $confidence,
-        public ?string $cve,
-        public ?string $cwe,
-        public ?int $cvssTenths,
-        public ?string $cvssVector,
+        public FindingClassification $classification,
     ) {
         $this->validateIdentity();
         $this->validateSubject();
-        $this->validateClassification();
     }
 
     /** Provider-scoped identity; not proof that two findings are equivalent. */
@@ -40,10 +35,42 @@ final readonly class SecurityFinding
     {
         // The key order is part of the published fingerprint.
         return hash('sha256', json_encode([
-            'category' => $this->category, 'line' => $this->line, 'occurrence' => $this->occurrence,
+            'category' => $this->category->value, 'line' => $this->line, 'occurrence' => $this->occurrence,
             'provider' => $this->provider, 'rule' => $this->rule, 'schema_version' => '1.0',
-            'subject' => $this->subject, 'subject_kind' => $this->subjectKind,
+            'subject' => $this->subject, 'subject_kind' => $this->subjectKind->value,
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+    }
+
+    /** The finding in one line, built from normalized fields only. */
+    public function description(): string
+    {
+        // Only a source finding has a line.
+        $where = null === $this->line
+            ? \sprintf('%s %s', $this->subjectKind->value, $this->subject)
+            : $this->subject . ':' . $this->line;
+        $facts = 'severity ' . $this->classification->severity->value;
+        foreach ([$this->classification->cwe, $this->classification->cve] as $identifier) {
+            $facts .= null === $identifier ? '' : ', ' . $identifier;
+        }
+
+        return \sprintf('%s: %s in %s (%s)', $this->provider, $this->rule, $where, $facts);
+    }
+
+    /** The same observation of the same provider, judged another way. */
+    public function withClassification(FindingCategory $category, FindingClassification $classification): self
+    {
+        return new self(
+            provider: $this->provider,
+            providerVersion: $this->providerVersion,
+            providerSha256: $this->providerSha256,
+            category: $category,
+            subjectKind: $this->subjectKind,
+            subject: $this->subject,
+            line: $this->line,
+            rule: $this->rule,
+            occurrence: $this->occurrence,
+            classification: $classification,
+        );
     }
 
     private function validateIdentity(): void
@@ -53,9 +80,7 @@ final readonly class SecurityFinding
                 throw InvalidSecurityFindingException::invalidIdentity();
             }
         }
-        if (1 !== preg_match('/\A[0-9a-f]{64}\z/', $this->providerSha256)
-            || ! \in_array($this->category, ['sast', 'sca', 'secret', 'configuration', 'infrastructure', 'other'], true)
-            || ! \in_array($this->subjectKind, ['source', 'package', 'control'], true)) {
+        if (1 !== preg_match('/\A[0-9a-f]{64}\z/', $this->providerSha256)) {
             throw InvalidSecurityFindingException::invalidOrigin();
         }
     }
@@ -66,7 +91,7 @@ final readonly class SecurityFinding
         if ('' === $this->subject || \strlen($this->subject) > 1024) {
             throw InvalidSecurityFindingException::invalidSubject();
         }
-        if ('source' === $this->subjectKind) {
+        if (SubjectKind::Source === $this->subjectKind) {
             $this->validateSourceLocation();
         } elseif (null !== $this->line || 1 !== preg_match('~\A[A-Za-z0-9][A-Za-z0-9._:/@+\~-]{0,1023}\z~D', $this->subject)) {
             throw InvalidSecurityFindingException::invalidNonSourceSubject();
@@ -81,33 +106,5 @@ final readonly class SecurityFinding
             || null === $this->line || $this->line < 1 || $this->line > 2_147_483_647) {
             throw InvalidSecurityFindingException::invalidSourceLocation();
         }
-    }
-
-    private function validateClassification(): void
-    {
-        if (! \in_array($this->severity, ['unknown', 'info', 'low', 'medium', 'high', 'critical'], true)
-            || ! \in_array($this->confidence, ['unknown', 'low', 'medium', 'high'], true)) {
-            throw InvalidSecurityFindingException::invalidClassification();
-        }
-        if (! self::absentOrMatches($this->cwe, '/\ACWE-[1-9][0-9]{0,8}\z/')
-            || ! self::absentOrMatches($this->cve, '/\ACVE-[0-9]{4}-[0-9]{4,16}\z/')) {
-            throw InvalidSecurityFindingException::invalidVulnerabilityIdentifier();
-        }
-        $this->validateCvss();
-    }
-
-    /** A score is reported in tenths from 0 to 100, and only together with the vector it was computed from. */
-    private function validateCvss(): void
-    {
-        if ((null !== $this->cvssTenths && ($this->cvssTenths < 0 || $this->cvssTenths > 100 || null === $this->cvssVector))
-            || ! self::absentOrMatches($this->cvssVector, '~\ACVSS:(?:3\.[01]|4\.0)(?:/[A-Z]{1,4}:[A-Z0-9]{1,4}){1,40}\z~')) {
-            throw InvalidSecurityFindingException::invalidCvss();
-        }
-    }
-
-    /** @param non-empty-string $pattern */
-    private static function absentOrMatches(?string $value, string $pattern): bool
-    {
-        return null === $value || 1 === preg_match($pattern, $value);
     }
 }

@@ -7,15 +7,15 @@ namespace KaririCode\Devkit\Command;
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
+use KaririCode\Devkit\Security\DistributionRelease;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\ExecutionPlan;
 use KaririCode\Devkit\Security\ImageSelection;
+use KaririCode\Devkit\Security\InspectedImage;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\ScannedSource;
-use KaririCode\Devkit\Security\ScanResult;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
-use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\SecurityReport;
@@ -63,9 +63,9 @@ final class SecurityImageCommand extends AbstractSecurityScanCommand
     private const int OUTPUT_BYTES = 16_777_216;
 
     private const array INCOMPLETE = [
-        'unavailable' => 'the Trivy executable was not admitted: it is missing, not a canonical protected path, or its SHA-256 differs from --trivy-sha256.',
-        'timeout' => 'Trivy exceeded the limit of 300 seconds; the first scan of a day also downloads the vulnerability database.',
-        'error' => 'Trivy gave no admissible report: check that the image exists and can be read without credentials, that it holds a package inventory, the network access to the registry and to the vulnerability database, and the declared Trivy version.',
+        ScanStatus::Unavailable->value => 'the Trivy executable was not admitted: it is missing, not a canonical protected path, or its SHA-256 differs from --trivy-sha256.',
+        ScanStatus::Timeout->value => 'Trivy exceeded the limit of 300 seconds; the first scan of a day also downloads the vulnerability database.',
+        ScanStatus::Error->value => 'Trivy gave no admissible report: check that the image exists and can be read without credentials, that it holds a package inventory, the network access to the registry and to the vulnerability database, and the declared Trivy version.',
     ];
 
     private const string TOO_LARGE = 'Trivy found more than can be listed: a report over 64 MiB or 10,000 vulnerabilities, or one that does not fit the PHP memory limit, for which five times its size is reserved. An image with that many known vulnerabilities needs a newer base image first; a memory limit is raised with php -d memory_limit=<size>.';
@@ -160,12 +160,11 @@ final class SecurityImageCommand extends AbstractSecurityScanCommand
 
             return 2;
         }
-        // The evidence is bound to the image: its registry digest, or the SHA-256 of its archive.
-        $source = new ScannedSource($options['revision'], $image->sha256, 'dirty' === $options['state']);
-        $result = new SecurityOrchestrator()->run(
+        $scan = new SecurityOrchestrator()->run(
             $this->configuration($options),
             $policy,
-            $source,
+            // The evidence is bound to the image: its registry digest, or the SHA-256 of its archive.
+            new ScannedSource($options['revision'], $image->sha256, 'dirty' === $options['state']),
             new ExecutionPlan(
                 // Trivy runs in an empty private directory: a trivy.yaml or .trivyignore of the project cannot reach it.
                 $workspace . '/work',
@@ -174,12 +173,11 @@ final class SecurityImageCommand extends AbstractSecurityScanCommand
                 ['PATH' => '/usr/bin:/bin', 'HOME' => $workspace . '/home', 'TMPDIR' => $workspace . '/tmp'],
             ),
         );
-        $scan = new ScanResult(SecurityEvidence::reports($result['evidence']), $result['decision'], $source, $result['sha256']);
         $notes = $this->notes($scan->reports, $adapter);
         $this->describe($image, $adapter);
         $this->line(rtrim(SecurityReport::summary($scan, $policy, [TrivyImageAdapter::ID => $options['trivy-version']], $notes)));
 
-        return $this->record($options, $result['evidence'], $scan);
+        return $this->record($options, $scan);
     }
 
     /**
@@ -222,10 +220,11 @@ final class SecurityImageCommand extends AbstractSecurityScanCommand
     {
         $this->line($image->archive ? 'Image archive, SHA-256 ' . $image->sha256 : 'Image ' . $image->target);
         $inspected = $adapter->inspected();
-        if (null !== $inspected) {
-            $this->line('  Image ID: ' . $inspected['id']);
-            $this->line('  Operating system: ' . (null === $inspected['os'] ? 'not detected' : $inspected['os'] . ($inspected['end_of_life'] ? ', end of service life' : '')));
-            $this->line('  Package inventories checked: ' . implode(', ', $inspected['inventories']));
+        if ($inspected instanceof InspectedImage) {
+            $release = $inspected->release;
+            $this->line('  Image ID: ' . $inspected->id);
+            $this->line('  Operating system: ' . ($release instanceof DistributionRelease ? $release->name . ($release->ended ? ', end of service life' : '') : 'not detected'));
+            $this->line('  Package inventories checked: ' . implode(', ', $inspected->inventories));
         }
         $this->line('');
     }

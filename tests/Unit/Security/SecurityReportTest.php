@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Security;
 
+use KaririCode\Devkit\Security\PolicyDecision;
+use KaririCode\Devkit\Security\PolicyReason;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\ReportOrigin;
 use KaririCode\Devkit\Security\ScannedSource;
@@ -15,12 +17,13 @@ use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\SecurityPolicyReader;
 use KaririCode\Devkit\Security\SecurityReport;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(SecurityReport::class)]
 #[CoversClass(ScanResult::class)]
+#[CoversClass(RankedFinding::class)]
+#[CoversClass(SarifRecord::class)]
 final class SecurityReportTest extends TestCase
 {
     private const string REVISION = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -28,30 +31,11 @@ final class SecurityReportTest extends TestCase
     private const string DIGEST = 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
     private const string PIN = 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
 
-    /** @param list<string> $reasons */
-    #[Test]
-    #[DataProvider('decisions')]
-    public function namesTheOutcomeOfADecision(bool $passed, array $reasons, string $expected): void
-    {
-        $this->assertSame($expected, SecurityReport::outcome(['passed' => $passed, 'reasons' => $reasons]));
-    }
-
-    /** @return iterable<string, array{bool, list<string>, string}> */
-    public static function decisions(): iterable
-    {
-        yield 'nothing blocks' => [true, [], 'passed'];
-        yield 'findings block' => [false, ['blocking_finding:semgrep:' . self::PIN, 'blocking_finding:gitleaks:' . self::PIN], 'failed'];
-        yield 'a required provider is missing' => [false, ['missing:semgrep'], 'incomplete'];
-        yield 'a provider did not complete' => [false, ['incomplete:gitleaks:timeout'], 'incomplete'];
-        yield 'findings block and a provider did not complete' => [false, ['blocking_finding:semgrep:' . self::PIN, 'incomplete:gitleaks:error'], 'incomplete'];
-        yield 'a reason this class does not know' => [false, ['duplicate:semgrep'], 'incomplete'];
-    }
-
     #[Test]
     public function summarizesAScanThatPassed(): void
     {
         $summary = SecurityReport::summary(
-            $this->scan([$this->report('semgrep', '1.188.0'), $this->report('composer-audit', '2.8.12')], ['passed' => true, 'reasons' => []]),
+            $this->scan([$this->report('semgrep', '1.188.0'), $this->report('composer-audit', '2.8.12')]),
             $this->policy('high'),
             ['semgrep' => '1.188.0', 'composer-audit' => '2.8.12'],
             [],
@@ -86,7 +70,7 @@ final class SecurityReportTest extends TestCase
                 $this->package('composer-audit', 'PKSA-2', 'acme/http@1.2.0', 'critical', null, 'CWE-79'),
             ]),
         ];
-        $decision = ['passed' => false, 'reasons' => ['blocking_finding:composer-audit:' . self::PIN, 'blocking_finding:gitleaks:' . self::PIN]];
+        $decision = new PolicyDecision([$this->blocks('composer-audit'), $this->blocks('gitleaks')]);
         $summary = SecurityReport::summary($this->scan($reports, $decision, dirty: true), $this->policy('high'), ['semgrep' => '1.188.0', 'gitleaks' => '8.30.1', 'composer-audit' => '2.8.12'], []);
 
         $this->assertStringContainsString("Security scan of revision aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (with uncommitted changes)\n", $summary);
@@ -117,7 +101,7 @@ final class SecurityReportTest extends TestCase
             $this->source('semgrep', 'rule.unknown', 'src/A.php', 2, 'unknown', null),
             $this->source('semgrep', 'rule.high', 'src/A.php', 3, 'high', null),
         ])];
-        $failed = ['passed' => false, 'reasons' => ['blocking_finding:semgrep:' . self::PIN]];
+        $failed = new PolicyDecision([$this->blocks('semgrep')]);
 
         $strict = SecurityReport::summary($this->scan($reports, $failed), $this->policy('info'), ['semgrep' => '1.188.0'], []);
         $this->assertStringContainsString("Policy: a finding of severity info or higher blocks;", $strict);
@@ -139,9 +123,10 @@ final class SecurityReportTest extends TestCase
             $this->report('gitleaks', '8.30.1', ScanStatus::Unavailable),
             $this->report('composer-audit', '2.8.12', ScanStatus::Complete, [$this->package('composer-audit', 'PKSA-2', 'acme/http@1.2.0', 'critical', null)]),
         ];
-        $decision = ['passed' => false, 'reasons' => [
-            'blocking_finding:composer-audit:' . self::PIN, 'incomplete:gitleaks:unavailable', 'incomplete:psalm-taint:error', 'incomplete:semgrep:timeout', 'missing:composer-audit-toolchain',
-        ]];
+        $decision = new PolicyDecision([
+            $this->blocks('composer-audit'), PolicyReason::incomplete('gitleaks', ScanStatus::Unavailable), PolicyReason::incomplete('psalm-taint', ScanStatus::Error),
+            PolicyReason::incomplete('semgrep', ScanStatus::Timeout), PolicyReason::missing('composer-audit-toolchain'),
+        ]);
         $configured = ['semgrep' => '1.188.0', 'psalm-taint' => '6.21.4', 'gitleaks' => '8.30.1', 'composer-audit' => '2.8.12', 'composer-audit-toolchain' => '2.8.12'];
         $notes = ['semgrep' => 'the scan exceeded its time limit.', 'composer-audit-toolchain' => 'required provider left out by --only; the result is incomplete.'];
         $summary = SecurityReport::summary($this->scan($reports, $decision), $this->policy('high'), $configured, $notes);
@@ -170,7 +155,7 @@ final class SecurityReportTest extends TestCase
     public function doesNotCountTheFindingsOfAReportThatDidNotComplete(): void
     {
         $reports = [$this->report('semgrep', '1.188.0', ScanStatus::Inconclusive, [$this->source('semgrep', 'rule.high', 'src/A.php', 3, 'high', null)])];
-        $summary = SecurityReport::summary($this->scan($reports, ['passed' => false, 'reasons' => ['incomplete:semgrep:inconclusive']]), $this->policy('high'), ['semgrep' => '1.188.0'], []);
+        $summary = SecurityReport::summary($this->scan($reports, new PolicyDecision([PolicyReason::incomplete('semgrep', ScanStatus::Inconclusive)])), $this->policy('high'), ['semgrep' => '1.188.0'], []);
 
         $this->assertStringContainsString("  semgrep                    1.188.0      inconclusive        -        -\n", $summary);
         $this->assertStringNotContainsString('Findings:', $summary);
@@ -184,7 +169,7 @@ final class SecurityReportTest extends TestCase
         for ($line = 1; $line <= 103; ++$line) {
             $findings[] = $this->source('semgrep', 'rule.high', 'src/A.php', $line, 'high', null);
         }
-        $summary = SecurityReport::summary($this->scan([$this->report('semgrep', '1.188.0', ScanStatus::Complete, $findings)], ['passed' => false, 'reasons' => ['blocking_finding:semgrep:' . self::PIN]]), $this->policy('high'), ['semgrep' => '1.188.0'], []);
+        $summary = SecurityReport::summary($this->scan([$this->report('semgrep', '1.188.0', ScanStatus::Complete, $findings)], new PolicyDecision([$this->blocks('semgrep')])), $this->policy('high'), ['semgrep' => '1.188.0'], []);
 
         $this->assertSame(100, substr_count($summary, "  BLOCK  "));
         $this->assertStringContainsString("  BLOCK  semgrep: rule.high in src/A.php:100 (severity high)\n  ... and 3 more, listed in the JSON and SARIF reports.\n", $summary);
@@ -198,7 +183,7 @@ final class SecurityReportTest extends TestCase
         for ($line = 1; $line <= 100; ++$line) {
             $findings[] = $this->source('semgrep', 'rule.low', 'src/A.php', $line, 'low', null);
         }
-        $summary = SecurityReport::summary($this->scan([$this->report('semgrep', '1.188.0', ScanStatus::Complete, $findings)], ['passed' => true, 'reasons' => []]), $this->policy('high'), ['semgrep' => '1.188.0'], []);
+        $summary = SecurityReport::summary($this->scan([$this->report('semgrep', '1.188.0', ScanStatus::Complete, $findings)]), $this->policy('high'), ['semgrep' => '1.188.0'], []);
 
         $this->assertSame(100, substr_count($summary, "  allow  "));
         $this->assertStringContainsString("Findings: 100, of which 0 block\n", $summary);
@@ -215,7 +200,7 @@ final class SecurityReportTest extends TestCase
             $this->report('gitleaks', '8.30.1', ScanStatus::Error),
             $this->report('gitleaks', '8.30.1', ScanStatus::Complete, [$this->source('gitleaks', 'github-pat', 'config/app.env', 2, 'low', null, 'secret')]),
         ];
-        $decision = ['passed' => false, 'reasons' => ['duplicate:gitleaks', 'duplicate:semgrep', 'incomplete:semgrep:timeout']];
+        $decision = new PolicyDecision([PolicyReason::duplicate('gitleaks'), PolicyReason::duplicate('semgrep'), PolicyReason::incomplete('semgrep', ScanStatus::Timeout)]);
         $summary = SecurityReport::summary($this->scan($reports, $decision), $this->policy('high'), ['semgrep' => '1.188.0', 'gitleaks' => '8.30.1'], ['extra' => 'not configured.']);
 
         $this->assertSame(<<<'TEXT'
@@ -245,7 +230,7 @@ final class SecurityReportTest extends TestCase
         $critical = $this->source('semgrep', 'rule', 'src/A.php', 1, 'critical', 'CWE-79');
         $low = $this->source('semgrep', 'rule', 'src/A.php', 1, 'low', 'CWE-20');
         $medium = $this->source('semgrep', 'rule', 'src/A.php', 1, 'medium', 'CWE-22');
-        $summary = fn(array $findings): string => SecurityReport::summary($this->scan([$this->report('semgrep', '1.188.0', ScanStatus::Complete, $findings)], ['passed' => false, 'reasons' => []]), $this->policy('high'), ['semgrep' => '1.188.0'], []);
+        $summary = fn(array $findings): string => SecurityReport::summary($this->scan([$this->report('semgrep', '1.188.0', ScanStatus::Complete, $findings)], new PolicyDecision([$this->blocks('semgrep')])), $this->policy('high'), ['semgrep' => '1.188.0'], []);
 
         $this->assertStringContainsString(
             "  BLOCK  semgrep: rule in src/A.php:1 (severity high, CWE-95)\n  BLOCK  semgrep: rule in src/A.php:1 (severity critical, CWE-79)\n  allow  semgrep: rule in src/A.php:1 (severity low, CWE-20)\n  allow  semgrep: rule in src/A.php:1 (severity medium, CWE-22)\n",
@@ -347,13 +332,15 @@ final class SecurityReportTest extends TestCase
         return SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => $threshold]);
     }
 
-    /**
-     * @param list<ProviderScanReport> $reports
-     * @param array{passed: bool, reasons: list<string>} $decision
-     */
-    private function scan(array $reports, array $decision = ['passed' => true, 'reasons' => []], bool $dirty = false): ScanResult
+    /** @param list<ProviderScanReport> $reports */
+    private function scan(array $reports, PolicyDecision $decision = new PolicyDecision([]), bool $dirty = false): ScanResult
     {
-        return new ScanResult($reports, $decision, new ScannedSource(self::REVISION, self::SOURCE, $dirty), self::DIGEST);
+        return new ScanResult(str_repeat('e', 32), new ScannedSource(self::REVISION, self::SOURCE, $dirty), '{}', self::DIGEST, $reports, $decision);
+    }
+
+    private function blocks(string $provider): PolicyReason
+    {
+        return PolicyReason::blockingFinding($provider, $this->source($provider, 'rule', 'src/A.php', 1, 'high', null));
     }
 
     /** @param list<SecurityFinding> $findings */

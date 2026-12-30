@@ -224,10 +224,10 @@ require __DIR__ . '/../vendor/autoload.php';
             $entry = $data['reports'][0];
             $findingIds = array_map(static fn(array $finding): array => [$finding['subject'], $finding['rule'], $finding['cve']], $entry['findings']);
             $record = ['findings' => $findingIds, 'exit' => $result['exit'], 'status' => $entry['status'], 'scope' => $data['scope'], 'configuration_sha256' => $data['context']['configuration_sha256'], 'run_id' => $data['context']['run_id'], 'sha256' => hash('sha256', $bytes)];
-            $report['runs'][$label] = $record + ['source_sha256' => $source, 'fixture_inventory' => $inventory, 'policy_passed' => $decision['passed']];
+            $report['runs'][$label] = $record + ['source_sha256' => $source, 'fixture_inventory' => $inventory, 'policy_passed' => $decision->passed];
             // Save only normalized fields, never proxy logs, raw provider responses or transport settings.
             file_put_contents($reportPath, json_encode($report, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL);
-            $check($decision['passed'] === (0 === $result['exit']), $label . ' verified decision matches exit disposition');
+            $check($decision->passed === (0 === $result['exit']), $label . ' verified decision matches exit disposition');
 
             return $record;
         };

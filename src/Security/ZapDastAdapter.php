@@ -305,11 +305,11 @@ final class ZapDastAdapter implements ScanProvider
     {
         // The risk ZAP grades an alert with: it has no grade above high.
         $severity = match ($this->member($alert, 'riskcode')) {
-            '0' => 'info', '1' => 'low', '2' => 'medium', '3' => 'high', default => null,
+            '0' => Severity::Info, '1' => Severity::Low, '2' => Severity::Medium, '3' => Severity::High, default => null,
         };
         // 4 marks an alert a person confirmed; 0, a false positive, is never written to a report.
         $confidence = match ($this->member($alert, 'confidence')) {
-            '1' => 'low', '2' => 'medium', '3', '4' => 'high', default => null,
+            '1' => Confidence::Low, '2' => Confidence::Medium, '3', '4' => Confidence::High, default => null,
         };
         $weakness = $this->member($alert, 'cweid');
         if (null === $severity || null === $confidence || ! \is_string($weakness) || 1 !== preg_match('/\A(?:-1|0|[1-9][0-9]{0,8})\z/', $weakness)) {
@@ -348,15 +348,18 @@ final class ZapDastAdapter implements ScanProvider
 
     private function finding(string $subject, string $rule, FindingClassification $classification): SecurityFinding
     {
-        return SecurityFindingReader::read([
-            'schema_version' => '1.0', 'provider' => self::ID, 'provider_version' => $this->version,
-            'provider_sha256' => $this->sha256, 'category' => 'other', 'subject_kind' => 'control',
-            'subject' => $subject,
-            'line' => null, 'rule' => $rule, 'occurrence' => $rule,
-            'severity' => $classification->severity, 'confidence' => $classification->confidence,
-            'cve' => $classification->cve, 'cwe' => $classification->cwe,
-            'cvss_tenths' => $classification->cvssTenths, 'cvss_vector' => $classification->cvssVector,
-        ]);
+        return new SecurityFinding(
+            provider: self::ID,
+            providerVersion: $this->version,
+            providerSha256: $this->sha256,
+            category: FindingCategory::Other,
+            subjectKind: SubjectKind::Control,
+            subject: $subject,
+            line: null,
+            rule: $rule,
+            occurrence: $rule,
+            classification: $classification,
+        );
     }
 
     /** The named member of an object of the report; null when the member is missing, or the value is no object. */
