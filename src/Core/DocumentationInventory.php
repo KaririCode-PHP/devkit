@@ -166,7 +166,7 @@ final class DocumentationInventory
         if (false === $content) {
             throw UnusableDocumentationSourceException::manifestUnreadable();
         }
-        $metadata = json_decode($content, true, 512, JSON_THROW_ON_ERROR);
+        $metadata = json_decode($content, true, flags: JSON_THROW_ON_ERROR);
         if (! \is_array($metadata)) {
             throw InvalidDocumentationSourceException::invalidPackageMetadata();
         }

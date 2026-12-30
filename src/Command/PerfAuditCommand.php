@@ -42,6 +42,9 @@ use RuntimeException;
  */
 final class PerfAuditCommand extends AbstractPerformanceCommand
 {
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 8;
+
     #[Override]
     public function name(): string
     {
@@ -157,7 +160,7 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
             throw IncompletePerformanceScanException::executionFailed($result->exitCode);
         }
 
-        $report = Decoded::map(json_decode($result->stdout, true, 8)) ?? [];
+        $report = Decoded::map(json_decode($result->stdout, true, self::MAX_DEPTH)) ?? [];
         if ([] === $report) {
             $this->refuseUnreportedScan($result, $paths);
         }

@@ -26,6 +26,9 @@ final readonly class Specification
     /** Where the manifest and its pin are bundled. */
     public const string DIRECTORY = __DIR__ . '/../../resources/specification';
 
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 64;
+
     /**
      * @param array<int, string>       $arfaLevels              ARFA level number => level name
      * @param list<int>                $asvsLevels              The ASVS levels a component may declare
@@ -137,7 +140,7 @@ final readonly class Specification
     private static function document(string $bytes, string $name): DocumentationJsonFields
     {
         try {
-            $decoded = Decoded::array(json_decode($bytes, true, 64, JSON_THROW_ON_ERROR));
+            $decoded = Decoded::array(json_decode($bytes, true, self::MAX_DEPTH, JSON_THROW_ON_ERROR));
         } catch (JsonException $failure) {
             throw BundledSpecificationException::invalidJson($name, $failure);
         }

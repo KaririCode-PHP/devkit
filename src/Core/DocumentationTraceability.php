@@ -65,7 +65,7 @@ final readonly class DocumentationTraceability
         if (false === $bytes || ! $source->matches($bytes)) {
             throw UnreadableDocumentationTraceabilityException::manifestUnreadable();
         }
-        $manifest = DocumentationJsonFields::of(json_decode($bytes, true, 512, JSON_THROW_ON_ERROR));
+        $manifest = DocumentationJsonFields::of(json_decode($bytes, true, flags: JSON_THROW_ON_ERROR));
         $links = $manifest?->list('links');
         if ('1.0' !== $manifest?->value('schemaVersion') || null === $links) {
             throw InvalidDocumentationTraceabilityManifestException::schemaMismatch();

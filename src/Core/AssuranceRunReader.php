@@ -15,8 +15,6 @@ use KaririCode\Devkit\Security\ScannedSource;
  */
 final class AssuranceRunReader
 {
-    private const string DIGEST = '/\A[0-9a-f]{64}\z/';
-
     /** @param array<array-key, mixed> $input */
     public static function read(array $input): ?AssuranceRun
     {
@@ -178,7 +176,7 @@ final class AssuranceRunReader
         $file = ReportFile::tryFrom(self::text($entry, 'file'));
         $sha256 = self::text($entry, 'sha256');
         $bytes = Decoded::int($entry['bytes'] ?? null);
-        if (! $file instanceof ReportFile || 1 !== preg_match(self::DIGEST, $sha256) || null === $bytes || $bytes < 0 || $bytes > ReportFile::MAX_BYTES) {
+        if (! $file instanceof ReportFile || 1 !== preg_match(DigestFormat::SHA256, $sha256) || null === $bytes || $bytes < 0 || $bytes > ReportFile::MAX_BYTES) {
             return null;
         }
 
@@ -190,7 +188,7 @@ final class AssuranceRunReader
     {
         $execution = AssuranceExecution::tryFrom(self::text($input, 'execution'));
         $lock = Decoded::string($input['toolchain_lock_sha256'] ?? null);
-        if (! $execution instanceof AssuranceExecution || (null !== $lock && 1 !== preg_match(self::DIGEST, $lock))) {
+        if (! $execution instanceof AssuranceExecution || (null !== $lock && 1 !== preg_match(DigestFormat::SHA256, $lock))) {
             return null;
         }
 

@@ -37,6 +37,9 @@ final readonly class ToolchainState
     private const string KEY_CONFIGS = 'configs';
     private const string KEY_TOOLS = 'tools';
 
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 8;
+
     public function __construct(
         private string $devkitVersion,
     ) {}
@@ -119,7 +122,7 @@ final readonly class ToolchainState
         }
 
         try {
-            return Decoded::array(json_decode($raw, true, 8, JSON_THROW_ON_ERROR)) ?? [];
+            return Decoded::array(json_decode($raw, true, self::MAX_DEPTH, JSON_THROW_ON_ERROR)) ?? [];
         } catch (JsonException) {
             return [];
         }

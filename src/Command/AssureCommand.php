@@ -18,6 +18,7 @@ use KaririCode\Devkit\Core\ControlReason;
 use KaririCode\Devkit\Core\ControlResult;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Core\LockedToolsReader;
 use KaririCode\Devkit\Core\OwnerDocuments;
 use KaririCode\Devkit\Core\PlannedControl;
@@ -46,21 +47,20 @@ use Throwable;
 final class AssureCommand extends AbstractCommand
 {
     private const string FILE = '~\A[^\x00]{1,4095}\z~';
-    private const string DIGEST = '/\A[0-9a-f]{64}\z/';
     private const string PROJECT_NAME = '~\A[A-Za-z0-9][A-Za-z0-9._/-]{0,254}\z~';
 
     private const array OPTIONS = [
         'profile' => '/\A[a-z]{1,16}\z/',
-        'revision' => '/\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/',
-        'source-sha256' => self::DIGEST,
-        'state' => '/\A(?:clean|dirty)\z/',
+        'revision' => DigestFormat::REVISION,
+        'source-sha256' => DigestFormat::SHA256,
+        'state' => ScannedSource::STATE,
         'security-config' => self::FILE,
-        'security-config-sha256' => self::DIGEST,
+        'security-config-sha256' => DigestFormat::SHA256,
         'security-policy' => self::FILE,
-        'security-policy-sha256' => self::DIGEST,
+        'security-policy-sha256' => DigestFormat::SHA256,
         'evidence' => self::FILE,
         'verify' => self::FILE,
-        'sha256' => self::DIGEST,
+        'sha256' => DigestFormat::SHA256,
     ];
 
     /** The declared source and the owner documents of the security scan: each group is given whole or not at all. */
@@ -253,7 +253,7 @@ final class AssureCommand extends AbstractCommand
     /** @param array<string, string> $options With the three that declare the source */
     private function source(array $options): ScannedSource
     {
-        return new ScannedSource($options['revision'], $options['source-sha256'], 'dirty' === $options['state']);
+        return ScannedSource::declared($options['revision'], $options['source-sha256'], $options['state']);
     }
 
     private function state(ScannedSource $source): string

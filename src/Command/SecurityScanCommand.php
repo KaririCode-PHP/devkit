@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Command;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\ScanWorkspaceException;
 use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
 use KaririCode\Devkit\Exception\UnsupportedScanProviderException;
@@ -41,16 +42,15 @@ use Throwable;
 final class SecurityScanCommand extends AbstractSecurityScanCommand
 {
     private const string FILE = '~\A[^\x00]{1,4095}\z~';
-    private const string DIGEST = '/\A[0-9a-f]{64}\z/';
 
     private const array REQUIRED = [
         'config' => self::FILE,
-        'config-sha256' => self::DIGEST,
+        'config-sha256' => DigestFormat::SHA256,
         'policy' => self::FILE,
-        'policy-sha256' => self::DIGEST,
-        'revision' => '/\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/',
-        'source-sha256' => self::DIGEST,
-        'state' => '/\A(?:clean|dirty)\z/',
+        'policy-sha256' => DigestFormat::SHA256,
+        'revision' => DigestFormat::REVISION,
+        'source-sha256' => DigestFormat::SHA256,
+        'state' => ScannedSource::STATE,
     ];
 
     private const array OPTIONAL = [
@@ -163,7 +163,7 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
         $scan = new SecurityOrchestrator()->run(
             $configuration,
             $policy,
-            new ScannedSource($options['revision'], $options['source-sha256'], 'dirty' === $options['state']),
+            ScannedSource::declared($options['revision'], $options['source-sha256'], $options['state']),
             new ExecutionPlan(
                 $scope->root,
                 array_values($adapters),

@@ -30,6 +30,9 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     /** The largest composer.json that is read: 1 MiB. */
     private const int MANIFEST_BYTES = 1_048_576;
 
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 64;
+
     /** The highest exit status of a process: Composer before 2.8.4 ends with the number of packages, up to this. */
     private const int MAX_EXIT_CODE = 255;
 
@@ -92,7 +95,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     private function manifestRefusal(string $manifest, bool $governedTransport): ?string
     {
         try {
-            $project = json_decode($manifest, false, 64, JSON_THROW_ON_ERROR);
+            $project = json_decode($manifest, false, self::MAX_DEPTH, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             return 'The audited composer.json is not a valid JSON object.';
         }

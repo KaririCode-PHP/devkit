@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Mcp;
 
+use KaririCode\Devkit\Core\AssuranceProfile;
+
 /**
  * Writes a tool as the entry of the tool list an agent chooses from.
  *
@@ -51,7 +53,7 @@ final readonly class ToolRecord
         return ['type' => 'string', ...match ($argument) {
             ToolArgument::Filter => ['minLength' => 1, 'maxLength' => ToolArgument::MAX_FILTER_LENGTH, 'description' => 'Run only the tests whose name matches this PHPUnit filter'],
             ToolArgument::Suite => ['pattern' => '^' . ToolArgument::SUITE_NAME . '$', 'description' => 'Run only this PHPUnit test suite'],
-            ToolArgument::Profile => ['enum' => ToolArgument::PROFILES, 'description' => 'The assurance profile; the project default when absent'],
+            ToolArgument::Profile => ['enum' => array_map(static fn(AssuranceProfile $profile): string => $profile->value, AssuranceProfile::cases()), 'description' => 'The assurance profile; the project default when absent'],
         }];
     }
 }

@@ -18,6 +18,9 @@ use KaririCode\Devkit\Exception\MissingMeasuredRuntimeRecordException;
  */
 final readonly class RuntimeRecord
 {
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 4;
+
     /** The probe: PHP code the measured process runs before the workload, through auto_prepend_file. */
     public const string PROBE = <<<'PHP_WRAP'
         <?php
@@ -50,7 +53,7 @@ final readonly class RuntimeRecord
     public static function fromJson(string $json): self
     {
         try {
-            $fields = Decoded::map(json_decode($json, true, 4, JSON_THROW_ON_ERROR)) ?? [];
+            $fields = Decoded::map(json_decode($json, true, self::MAX_DEPTH, JSON_THROW_ON_ERROR)) ?? [];
         } catch (JsonException $exception) {
             throw MissingMeasuredRuntimeRecordException::notProduced($exception);
         }

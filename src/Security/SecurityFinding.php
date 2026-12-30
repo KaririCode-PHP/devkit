@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
+use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\InvalidSecurityFindingException;
 
 /**
@@ -86,7 +87,7 @@ final readonly class SecurityFinding
                 throw InvalidSecurityFindingException::invalidIdentity();
             }
         }
-        if (1 !== preg_match('/\A[0-9a-f]{64}\z/', $this->providerSha256)) {
+        if (1 !== preg_match(DigestFormat::SHA256, $this->providerSha256)) {
             throw InvalidSecurityFindingException::invalidOrigin();
         }
     }

@@ -170,7 +170,7 @@ final readonly class MigrationDetector
             return [];
         }
 
-        return Decoded::array(json_decode($raw, true, 512, JSON_THROW_ON_ERROR)) ?? [];
+        return Decoded::array(json_decode($raw, true, flags: JSON_THROW_ON_ERROR)) ?? [];
     }
 
     /**

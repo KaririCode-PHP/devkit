@@ -91,7 +91,7 @@ final readonly class DocumentationEvidenceIntegrity
         if (false === $bytes || ! $source->matches($bytes)) {
             throw UnreadableDocumentationEvidenceException::manifestUnreadable();
         }
-        $manifest = DocumentationJsonFields::of(json_decode($bytes, true, 512, JSON_THROW_ON_ERROR));
+        $manifest = DocumentationJsonFields::of(json_decode($bytes, true, flags: JSON_THROW_ON_ERROR));
         $artifacts = $manifest?->list('artifacts');
         if ('1.0' !== $manifest?->value('schemaVersion') || null === $artifacts) {
             throw InvalidDocumentationEvidenceManifestException::schemaMismatch();
@@ -109,7 +109,7 @@ final readonly class DocumentationEvidenceIntegrity
         $fields = DocumentationJsonFields::of($artifact);
         $path = $fields?->string('path');
         $sha256 = $fields?->string('sha256');
-        if (null === $path || null === $sha256 || 1 !== preg_match('/^[0-9a-f]{64}$/D', $sha256)) {
+        if (null === $path || null === $sha256 || 1 !== preg_match(DigestFormat::SHA256, $sha256)) {
             return null;
         }
 

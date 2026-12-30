@@ -29,15 +29,10 @@ final class InvalidAdoptionEvidenceException extends InvalidArgumentException im
         return new self('Expected recorded stdout as a string.', null);
     }
 
+    /** @param string $field The field of the evidence that names another scenario */
     public static function unexpectedIdentity(string $field): self
     {
-        return new self(match ($field) {
-            'version' => 'Evidence does not match the requested version.',
-            'scenario' => 'Evidence does not match the requested scenario.',
-            'revision' => 'Evidence does not match the requested revision.',
-            'profile' => 'Evidence does not match the requested profile.',
-            default => 'Evidence does not match the requested scenario identity.',
-        }, $field);
+        return new self(\sprintf('Evidence does not match the requested %s.', $field), $field);
     }
 
     public static function invalidCommand(): self

@@ -17,6 +17,9 @@ final readonly class LoopbackTarget
     /** The first port that a process without privileges may listen on. */
     private const int MIN_PORT = 1024;
 
+    /** The highest value of each part of an IPv4 address. */
+    private const int MAX_OCTET = 255;
+
     /** `http://127.x.y.z:<port>`: decimal octets and port without leading zeros; no path, query or user. */
     private const string ORIGIN = '~\Ahttp://127((?:\.(?:0|[1-9][0-9]{0,2})){3}):([1-9][0-9]{3,4})\z~';
 
@@ -42,7 +45,7 @@ final readonly class LoopbackTarget
             return null;
         }
         foreach (explode('.', substr($match[1], 1)) as $octet) {
-            if ((int) $octet > 255) {
+            if ((int) $octet > self::MAX_OCTET) {
                 return null;
             }
         }

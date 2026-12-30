@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
@@ -32,11 +33,11 @@ final class SecurityScaCommand extends AbstractCommand
     private const array OPTIONS = [
         'composer' => SecurityConfiguration::EXECUTABLE_PATH,
         'composer-version' => '/\A[0-9][0-9.]{0,31}\z/',
-        'composer-sha256' => '/\A[0-9a-f]{64}\z/',
+        'composer-sha256' => DigestFormat::SHA256,
         'composer-home' => '~\A/[^\x00]{1,4095}\z~',
-        'revision' => '/\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/',
-        'source-sha256' => '/\A[0-9a-f]{64}\z/',
-        'state' => '/\A(?:clean|dirty)\z/',
+        'revision' => DigestFormat::REVISION,
+        'source-sha256' => DigestFormat::SHA256,
+        'state' => ScannedSource::STATE,
     ];
 
     private const int TIMEOUT_MS = 120_000;
@@ -105,7 +106,7 @@ final class SecurityScaCommand extends AbstractCommand
             $scan = new SecurityOrchestrator()->run(
                 $configuration,
                 $policy,
-                new ScannedSource($options['revision'], $options['source-sha256'], 'dirty' === $options['state']),
+                ScannedSource::declared($options['revision'], $options['source-sha256'], $options['state']),
                 new ExecutionPlan(
                     $root,
                     [$adapter],

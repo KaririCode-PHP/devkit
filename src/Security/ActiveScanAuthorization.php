@@ -20,6 +20,9 @@ final readonly class ActiveScanAuthorization
 {
     private const int MAX_TARGETS = 16;
 
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 4;
+
     /** @param non-empty-list<string> $targets Authorized origins, in ascending order */
     private function __construct(public array $targets) {}
 
@@ -31,7 +34,7 @@ final readonly class ActiveScanAuthorization
     public static function fromJson(string $json): self
     {
         try {
-            $listed = self::listedTargets(json_decode($json, true, 4, JSON_THROW_ON_ERROR));
+            $listed = self::listedTargets(json_decode($json, true, self::MAX_DEPTH, JSON_THROW_ON_ERROR));
         } catch (JsonException $failure) {
             throw InvalidActiveScanAuthorizationException::invalidJson($failure);
         }

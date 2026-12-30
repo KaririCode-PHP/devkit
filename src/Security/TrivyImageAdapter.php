@@ -36,6 +36,12 @@ final class TrivyImageAdapter implements ScanProvider
      */
     private const int REPORT_BYTES = 67_108_864;
 
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 64;
+
+    /** The highest CVSS base score. */
+    private const int MAX_SCORE = 10;
+
     /**
      * Memory reserved for reading and decoding a report, as a multiple of its size. The Trivy 0.77.0 reports of
      * five public images, of 2,746 to 15,273 vulnerabilities, took 3.3 to 3.8 times their size.
@@ -165,7 +171,7 @@ final class TrivyImageAdapter implements ScanProvider
     /** The decoded report, once it is a container image report of the declared release. */
     private function report(string $bytes): stdClass
     {
-        $report = json_decode($bytes, false, 64, JSON_THROW_ON_ERROR);
+        $report = json_decode($bytes, false, self::MAX_DEPTH, JSON_THROW_ON_ERROR);
         if (! $report instanceof stdClass || 2 !== ($report->SchemaVersion ?? null) || 'container_image' !== ($report->ArtifactType ?? null)
             || ! $this->declared($report->Trivy ?? null) || ! ($report->Metadata ?? null) instanceof stdClass) {
             throw TrivyInvalidReportException::unsupportedSchemaOrVersion();
@@ -325,7 +331,7 @@ final class TrivyImageAdapter implements ScanProvider
     /** A CVSS base score in tenths, when it is a number from 0 to 10. */
     private function tenths(mixed $score): ?int
     {
-        return (\is_int($score) || \is_float($score)) && $score >= 0 && $score <= 10 ? (int) round((float) $score * 10.0) : null;
+        return (\is_int($score) || \is_float($score)) && $score >= 0 && $score <= self::MAX_SCORE ? (int) round((float) $score * 10.0) : null;
     }
 
     /**

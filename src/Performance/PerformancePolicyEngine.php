@@ -25,6 +25,9 @@ final readonly class PerformancePolicyEngine
     /** The largest baseline file that is read: 1 MiB. */
     private const int BASELINE_BYTES = 1_048_576;
 
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 4;
+
     /**
      * @param list<PerformanceFinding> $findings
      * @param array<string, string>    $baseline Reasons by baseline key
@@ -56,7 +59,7 @@ final readonly class PerformancePolicyEngine
         $raw = DocumentFile::read($path, self::BASELINE_BYTES) ?? throw InvalidPerformanceBaselineException::unreadable($path);
 
         try {
-            $entries = Decoded::stringMap(json_decode($raw, true, 4, JSON_THROW_ON_ERROR));
+            $entries = Decoded::stringMap(json_decode($raw, true, self::MAX_DEPTH, JSON_THROW_ON_ERROR));
         } catch (JsonException $exception) {
             throw InvalidPerformanceBaselineException::invalidDocument($exception);
         }

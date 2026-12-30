@@ -64,7 +64,7 @@ final readonly class AdoptionScenarioReader
     private static function revision(mixed $value): string
     {
         $revision = self::text($value, 'scenario revision');
-        if (1 !== preg_match('/\A[0-9a-f]{40}\z/', $revision)) {
+        if (1 !== preg_match(DigestFormat::SHA1_REVISION, $revision)) {
             throw InvalidAdoptionScenarioException::invalidRevision();
         }
 

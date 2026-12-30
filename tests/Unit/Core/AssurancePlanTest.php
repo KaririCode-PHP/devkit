@@ -165,6 +165,10 @@ final class AssurancePlanTest extends TestCase
         $this->assertEqualsCanonicalizing(self::CONTROLS, $schema['$defs']['id']['enum']);
         $this->assertEqualsCanonicalizing($categories, $schema['$defs']['control']['properties']['category']['enum']);
         $this->assertEqualsCanonicalizing($reports, $schema['$defs']['result']['properties']['evidence']['items']['properties']['file']['enum']);
+
+        // A project may select every control, and each may give a reason against the run.
+        $limits = [$schema['properties']['policy']['properties']['controls'], $schema['properties']['policy']['properties']['disabled'], $schema['properties']['results'], $schema['properties']['decision']['properties']['reasons']];
+        $this->assertSame(array_fill(0, \count($limits), \count(self::CONTROLS)), array_column($limits, 'maxItems'));
     }
 
     /** @return iterable<string, array{array<array-key, mixed>, string|null, string}> */

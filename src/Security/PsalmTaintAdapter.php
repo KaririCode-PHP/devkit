@@ -25,6 +25,9 @@ final readonly class PsalmTaintAdapter implements ScanProvider
     /** Psalm loads these extension stubs, which declare the SQL, XML and XPath sinks, only when asked to. */
     private const array EXTENSIONS = ['dom', 'mysqli', 'pdo', 'simplexml'];
 
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 64;
+
     /** @param string $workspace Private directory of this run; the generated Psalm configuration is written there */
     public function __construct(private string $version, private string $sha256, private SourceScope $scope, private string $workspace)
     {
@@ -111,7 +114,7 @@ final readonly class PsalmTaintAdapter implements ScanProvider
         if (ExecutionOutcome::Completed !== $result->outcome || ! \in_array($result->exitCode, [0, 2], true) || '' !== trim($result->stderr)) {
             throw PsalmIncompleteScanException::processDidNotComplete();
         }
-        $issues = Decoded::array(json_decode($result->stdout, false, 64, JSON_THROW_ON_ERROR));
+        $issues = Decoded::array(json_decode($result->stdout, false, self::MAX_DEPTH, JSON_THROW_ON_ERROR));
         if (null === $issues || ! array_is_list($issues) || (0 === $result->exitCode) !== ([] === $issues)) {
             throw PsalmInvalidReportException::exitCodeMismatch();
         }

@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Security;
 use InvalidArgumentException;
 use JsonException;
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\InvalidVerifiedAttestationException;
 use KaririCode\Devkit\Exception\UnsupportedReleaseVerificationOutputException;
 
@@ -25,6 +26,9 @@ final readonly class ReleaseProvenance
 
     /** The most a run of the CLI may print: 4 MiB. */
     private const int OUTPUT_BYTES = 4_194_304;
+
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 64;
 
     private const int MAX_ATTESTATIONS = 64;
     private const int MAX_SUBJECTS = 4096;
@@ -159,7 +163,7 @@ final readonly class ReleaseProvenance
     private function attestations(string $output): array
     {
         try {
-            $entries = Decoded::array(json_decode($output, true, 64, JSON_THROW_ON_ERROR));
+            $entries = Decoded::array(json_decode($output, true, self::MAX_DEPTH, JSON_THROW_ON_ERROR));
         } catch (JsonException $exception) {
             throw UnsupportedReleaseVerificationOutputException::malformedJson($exception);
         }
@@ -256,7 +260,7 @@ final readonly class ReleaseProvenance
     private function attested(SigningCertificate $certificate): AttestedBuild
     {
         return new AttestedBuild(
-            revision: $this->shown($certificate->revision, '/\A[0-9a-f]{40}\z/'),
+            revision: $this->shown($certificate->revision, DigestFormat::SHA1_REVISION),
             ref: $this->shown($certificate->ref, self::REF),
             signer: $this->shown($certificate->signer, self::SIGNER),
             run: $this->shown($certificate->run, self::RUN),

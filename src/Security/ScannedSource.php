@@ -12,9 +12,20 @@ namespace KaririCode\Devkit\Security;
  */
 final readonly class ScannedSource
 {
+    /** What the caller of a command declares about the working tree. */
+    public const string STATE = '/\A(?:clean|dirty)\z/';
+
+    private const string DIRTY = 'dirty';
+
     public function __construct(
         public string $revision,
         public string $sha256,
         public bool $dirty,
     ) {}
+
+    /** @param string $state Either word of {@see STATE} */
+    public static function declared(string $revision, string $sha256, string $state): self
+    {
+        return new self($revision, $sha256, self::DIRTY === $state);
+    }
 }

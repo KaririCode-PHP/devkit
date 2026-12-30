@@ -20,6 +20,9 @@ final readonly class TrustedPolicyLoader
     /** The largest catalog that is read: 8 MiB. */
     public const int MAX_CATALOG_BYTES = 8_388_608;
 
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 16;
+
     /** A pinned policy whose obligations are present in the catalog. */
     public function loadPlan(string $bytes, string $trustedDigest, string $catalogBytes): ?TrustedPolicy
     {
@@ -33,7 +36,7 @@ final readonly class TrustedPolicyLoader
         if (! $this->authenticates(bytes: $bytes, trustedDigest: $trustedDigest, catalogBytes: $catalogBytes)) {
             return null;
         }
-        $policy = TrustedPolicyReader::read(Decoded::array(json_decode($bytes, true, 16)) ?? []);
+        $policy = TrustedPolicyReader::read(Decoded::array(json_decode($bytes, true, self::MAX_DEPTH)) ?? []);
 
         return $policy instanceof TrustedPolicy && hash_equals($policy->catalogSha256, hash('sha256', $catalogBytes)) ? $policy : null;
     }

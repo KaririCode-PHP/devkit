@@ -23,6 +23,9 @@ final readonly class PublicValkeyProvenance
 
     private const int MANIFEST_BYTES = 65_536;
 
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 16;
+
     /** The one project that holds the values. */
     private const string PROJECT = 'kariricode/redis';
 
@@ -76,7 +79,7 @@ final readonly class PublicValkeyProvenance
             return false;
         }
 
-        return self::PROJECT === (Decoded::object(json_decode($bytes, false, 16))->name ?? null);
+        return self::PROJECT === (Decoded::object(json_decode($bytes, false, self::MAX_DEPTH))->name ?? null);
     }
 
     private static function hasDigest(string $bytes, string $digest): bool

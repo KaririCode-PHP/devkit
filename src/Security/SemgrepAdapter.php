@@ -35,6 +35,9 @@ final readonly class SemgrepAdapter implements ScanProvider
     /** Bytes of file names one run may receive, well under the Linux argument limit. */
     private const int MAX_TARGET_BYTES = 1_000_000;
 
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 64;
+
     /** @param string $workspace Private directory of this run; the rules are copied there for Semgrep to read */
     public function __construct(private string $version, private string $sha256, private SourceScope|ConfigurationScope $scope, private string $workspace, private RuleEngine $engine = RuleEngine::Semgrep)
     {
@@ -148,7 +151,7 @@ final readonly class SemgrepAdapter implements ScanProvider
     /** The decoded report, once it is a complete one of the pinned version. */
     private function report(string $stdout): stdClass
     {
-        $report = Decoded::object(json_decode($stdout, false, 64, JSON_THROW_ON_ERROR));
+        $report = Decoded::object(json_decode($stdout, false, self::MAX_DEPTH, JSON_THROW_ON_ERROR));
 
         return $report instanceof stdClass && $this->complete($report) ? $report : throw SemgrepInvalidReportException::partialFailedOrVersionMismatch();
     }

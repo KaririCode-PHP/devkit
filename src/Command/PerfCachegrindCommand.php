@@ -50,6 +50,9 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
     /** The largest baseline file that is read: 1 MiB. */
     private const int BASELINE_BYTES = 1_048_576;
 
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 8;
+
     #[Override]
     public function name(): string
     {
@@ -155,7 +158,7 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
         }
 
         try {
-            $baseline = InstructionBaselineReader::read(Decoded::map(json_decode($bytes, true, 8)) ?? []);
+            $baseline = InstructionBaselineReader::read(Decoded::map(json_decode($bytes, true, self::MAX_DEPTH)) ?? []);
         } catch (InvalidArgumentException $exception) {
             $this->error($exception->getMessage());
 

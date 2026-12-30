@@ -96,7 +96,7 @@ final class ProjectDetector
         }
 
         try {
-            return Decoded::map(json_decode($raw, true, 512, JSON_THROW_ON_ERROR)) ?? throw InvalidProjectManifestException::atPath($workingDirectory);
+            return Decoded::map(json_decode($raw, true, flags: JSON_THROW_ON_ERROR)) ?? throw InvalidProjectManifestException::atPath($workingDirectory);
         } catch (JsonException $failure) {
             throw InvalidProjectManifestException::atPath($workingDirectory, $failure);
         }

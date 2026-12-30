@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Mcp;
 
+use KaririCode\Devkit\Core\AssuranceProfile;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Exception\InvalidMcpToolCallException;
 
@@ -24,9 +25,6 @@ enum ToolArgument: string
     /** The name of a test suite, as a pattern without its anchors. */
     public const string SUITE_NAME = '[A-Za-z0-9_.-]{1,64}';
 
-    /** The assurance profiles an agent may choose. */
-    public const array PROFILES = ['fast', 'standard'];
-
     /**
      * The kcode option that carries a value the agent gave.
      *
@@ -41,7 +39,7 @@ enum ToolArgument: string
             // A filter has no control character.
             self::Filter => 1 === preg_match('/\A[^\x00-\x1f\x7f]{1,' . self::MAX_FILTER_LENGTH . '}\z/u', $text) ? $text : throw InvalidMcpToolCallException::filterInvalid(),
             self::Suite => 1 === preg_match('/\A' . self::SUITE_NAME . '\z/', $text) ? $text : throw InvalidMcpToolCallException::suiteInvalid(),
-            self::Profile => \in_array($text, self::PROFILES, true) ? $text : throw InvalidMcpToolCallException::profileInvalid(),
+            self::Profile => AssuranceProfile::tryFrom($text) instanceof AssuranceProfile ? $text : throw InvalidMcpToolCallException::profileInvalid(),
         };
     }
 }
