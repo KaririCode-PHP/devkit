@@ -332,9 +332,13 @@ jobs:
   # the flagged and the recommended form at three sizes, without OPcache, with OPcache and with the tracing JIT,
   # and the flagged form must grow quadratically, the other linearly (ADR-027).
   performance-proof:
-    name: Performance Rule Proof
+    name: Performance Rule Proof ${{ matrix.part }} of 2
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -359,15 +363,18 @@ jobs:
         run: php bin/kcode init
 
       - name: Prove the rules
-        run: php tests/performance-proof.php --jobs=4 "--report=$RUNNER_TEMP/performance-proof.json"
+        env:
+          PART: ${{ matrix.part }}
+        run: php tests/performance-proof.php --jobs=4 "--part=$PART/2" "--report=$RUNNER_TEMP/performance-proof.json"
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:
-          name: performance-proof
+          name: performance-proof-${{ matrix.part }}
           path: ${{ runner.temp }}/performance-proof.json
           if-no-files-found: ignore
           retention-days: 7
+          overwrite: true
 
   build-phar:
     name: PHAR Build Smoke Test
