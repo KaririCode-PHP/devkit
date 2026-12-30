@@ -13,23 +13,26 @@ namespace KaririCode\Devkit\Architecture;
 final readonly class ObservationConsistency
 {
     /**
-     * @param list<array{requirementId: string, observation: string}> $observations
-     * @return array<string, string>
+     * @param array<string, non-empty-list<ObservationState>> $observations By requirement
+     *
+     * @return array<string, ObservationState>
      */
     public function summarize(array $observations): array
     {
-        $results = [];
-        foreach ($observations as $entry) {
-            $id = $entry['requirementId'];
-            $state = $entry['observation'];
-            $previous = $results[$id] ?? $state;
-            $results[$id] = match (true) {
-                $previous === 'disproven', $state === 'disproven' => 'disproven',
-                $previous === $state => $state,
-                default => 'unknown',
-            };
-        }
+        return array_map($this->consolidate(...), $observations);
+    }
 
-        return $results;
+    /**
+     * One counterexample decides. Any other disagreement leaves the requirement unknown.
+     *
+     * @param non-empty-list<ObservationState> $states
+     */
+    private function consolidate(array $states): ObservationState
+    {
+        return match (true) {
+            \in_array(ObservationState::Disproven, $states, true) => ObservationState::Disproven,
+            array_all($states, static fn(ObservationState $state): bool => $states[0] === $state) => $states[0],
+            default => ObservationState::Unknown,
+        };
     }
 }

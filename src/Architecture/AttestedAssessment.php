@@ -21,38 +21,26 @@ final readonly class AttestedAssessment
     ) {}
 
     /**
-     * @param array<string, bool> $required
-     * @param list<array{
-     *     attestation: ArtifactAttestation,
-     *     signer: array{repository: string, revision: string, ref: string, workflow: string},
-     *     expected: array<string, mixed>,
-     *     artifacts: array<string, string>
-     * }> $entries
-     * @return array{verdict: string, rejected: list<string>, incomplete: list<string>, invalidEvidence: int}
+     * @param array<string, bool>       $required Whether observed evidence is enough, by obligation
+     * @param list<AttestedObservation> $entries
      */
-    public function evaluate(array $required, array $entries, string $tool, string $toolDigest): array
+    public function evaluate(array $required, array $entries, PinnedVerifier $verifier): AdmissionDecision
     {
         $evidence = [];
-        $invalid = 0;
         foreach ($entries as $entry) {
-            $attestation = $entry['attestation'];
+            $attestation = $entry->attestation;
             $bytes = $this->readBounded($attestation);
-            if (null === $bytes || ! $this->provenance->accepts(tool: $tool, toolDigest: $toolDigest, artifact: $attestation, expected: $entry['signer'])) {
-                ++$invalid;
-
-                continue;
+            if (null !== $bytes && $this->provenance->accepts(verifier: $verifier, artifact: $attestation, expected: $entry->signer)) {
+                $evidence[] = new DeliveredObservation(
+                    bytes: $bytes,
+                    trustedDigest: $attestation->sha256,
+                    expected: $entry->expected,
+                    artifacts: $entry->artifacts,
+                );
             }
-            $evidence[] = [
-                'bytes' => $bytes,
-                'expected' => $entry['expected'],
-                'artifacts' => $entry['artifacts'],
-                'trustedDigest' => $attestation->sha256,
-            ];
         }
 
-        $result = $this->pipeline->evaluate($required, $evidence);
-
-        return AdmissionEvaluator::accountForInvalidEvidence($result, $invalid);
+        return $this->pipeline->evaluate($required, $evidence)->withInvalidEvidence(\count($entries) - \count($evidence));
     }
 
     private function readBounded(ArtifactAttestation $attestation): ?string

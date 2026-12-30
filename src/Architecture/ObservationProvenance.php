@@ -22,12 +22,9 @@ final readonly class ObservationProvenance
         private ReleaseProvenance $provenance = new ReleaseProvenance(),
     ) {}
 
-    /**
-     * @param array{repository: string, revision: string, ref: string, workflow: string} $expected
-     */
-    public function accepts(string $tool, string $toolDigest, ArtifactAttestation $artifact, array $expected): bool
+    public function accepts(PinnedVerifier $verifier, ArtifactAttestation $artifact, ExpectedBuild $expected): bool
     {
-        $verification = $this->provenance->verify(tool: $tool, toolDigest: $toolDigest, attestation: $artifact, expected: new ExpectedBuild(...$expected));
+        $verification = $this->provenance->verify(tool: $verifier->path, toolDigest: $verifier->sha256, attestation: $artifact, expected: $expected);
 
         return ControlStatus::Passed === $verification->reason->status();
     }

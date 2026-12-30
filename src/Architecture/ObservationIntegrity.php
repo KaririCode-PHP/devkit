@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Architecture;
 
-use KaririCode\Devkit\Core\Decoded;
-
 /**
  * Experimental integrity check for schema-validated observations.
  * Expected context and artifact bytes must come from a trusted caller.
@@ -16,51 +14,42 @@ use KaririCode\Devkit\Core\Decoded;
 final readonly class ObservationIntegrity
 {
     /**
-     * @param array<string, mixed> $observation
-     * @param array<string, mixed> $expected
-     * @param array<string, string> $artifacts
-     * @return list<string>
+     * @param array<string, string> $artifacts Bytes by name
+     *
+     * @return list<string> What does not hold; empty when the observation is the expected one
      */
-    public function verify(array $observation, array $expected, array $artifacts): array
+    public function verify(Observation $observation, ObservationContext $expected, array $artifacts): array
     {
-        $errors = [];
-        foreach (['requirementId', 'subject', 'verifier', 'execution'] as $field) {
-            if (! isset($expected[$field], $observation[$field]) || ! $this->sameContextValue($expected[$field], $observation[$field])) {
-                $errors[] = 'context-mismatch:' . $field;
-            }
-        }
+        $observed = $observation->context;
+        $matches = [
+            'requirementId' => $expected->requirementId === $observed->requirementId,
+            'subject' => $this->same($expected->subject, $observed->subject),
+            'verifier' => $this->same($expected->verifier, $observed->verifier),
+            'execution' => $this->same($expected->execution, $observed->execution),
+        ];
+        $errors = array_map(static fn(string $field): string => 'context-mismatch:' . $field, array_keys($matches, false, true));
 
-        return [...$errors, ...$this->verifyArtifacts($observation['artifacts'] ?? null, $artifacts)];
+        return [...$errors, ...$this->verifyArtifacts($observation->artifacts, $artifacts)];
     }
 
     /**
+     * @param list<ObservedArtifact> $entries
      * @param array<string, string> $artifacts
      * @return list<string>
      */
-    private function verifyArtifacts(mixed $entries, array $artifacts): array
+    private function verifyArtifacts(array $entries, array $artifacts): array
     {
-        if (! \is_array($entries) || ! array_is_list($entries)) {
-            return ['invalid-artifacts'];
-        }
-
         $errors = [];
         $seen = [];
-        foreach (array_keys($entries) as $key) {
-            $identity = $this->artifactIdentity($entries[$key]);
-            if (null === $identity) {
-                $errors[] = 'invalid-artifact';
-
-                continue;
-            }
-            $name = $identity['name'];
-            if (isset($seen[$name])) {
+        foreach ($entries as $entry) {
+            if (isset($seen[$entry->name])) {
                 $errors[] = 'duplicate-artifact';
 
                 continue;
             }
-            $seen[$name] = true;
+            $seen[$entry->name] = true;
 
-            if (! $this->matchingBytes($artifacts[$name] ?? null, $identity['sha256'])) {
+            if (! $this->matchingBytes($artifacts[$entry->name] ?? null, $entry->sha256)) {
                 $errors[] = 'artifact-mismatch';
             }
         }
@@ -72,32 +61,14 @@ final readonly class ObservationIntegrity
         return $errors;
     }
 
-    /** @return array{name: string, sha256: string}|null */
-    private function artifactIdentity(mixed $entry): ?array
-    {
-        if (! \is_array($entry)) {
-            return null;
-        }
-
-        $name = Decoded::string($entry['name'] ?? null);
-        $digest = Decoded::string($entry['sha256'] ?? null);
-
-        return null === $name || null === $digest ? null : ['name' => $name, 'sha256' => $digest];
-    }
-
     private function matchingBytes(?string $bytes, string $digest): bool
     {
         return null !== $bytes && hash_equals(hash('sha256', $bytes), $digest);
     }
 
-    // JSON objects have no member order. Compare both keys and values strictly.
-    private function sameContextValue(mixed $expected, mixed $observed): bool
+    /** Field by field and strictly: `==` takes two different numeric texts for the same one. */
+    private function same(object $expected, object $observed): bool
     {
-        if (\is_array($expected) && \is_array($observed)) {
-            ksort($expected, SORT_STRING);
-            ksort($observed, SORT_STRING);
-        }
-
-        return $expected === $observed;
+        return get_object_vars($expected) === get_object_vars($observed);
     }
 }

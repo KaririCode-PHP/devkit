@@ -4,14 +4,20 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Architecture;
 
+use KaririCode\Devkit\Architecture\AdmissionDecision;
+use KaririCode\Devkit\Architecture\AdmissionVerdict;
 use KaririCode\Devkit\Architecture\ExecutableAdmissionGate;
+use KaririCode\Devkit\Architecture\PinnedPlan;
+use KaririCode\Devkit\Architecture\PinnedVerifier;
 use KaririCode\Devkit\Architecture\TrustedExecutionContext;
+use KaririCode\Devkit\Security\ExpectedBuild;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(ExecutableAdmissionGate::class)]
+#[CoversClass(PinnedPlan::class)]
 #[Group('fail-closed')]
 final class ExecutableAdmissionGateTest extends TestCase
 {
@@ -35,29 +41,22 @@ final class ExecutableAdmissionGateTest extends TestCase
             lockSha256: $digest,
             environmentSha256: $digest,
             runId: 'run-1',
-            signer: [
-                'repository' => 'owner/trusted',
-                'revision' => str_repeat('a', 40),
-                'ref' => 'refs/heads/main',
-                'workflow' => '.github/workflows/assessment.yml',
-            ],
+            signer: new ExpectedBuild(
+                repository: 'owner/trusted',
+                revision: str_repeat('a', 40),
+                ref: 'refs/heads/main',
+                workflow: '.github/workflows/assessment.yml',
+            ),
         );
+        $verifier = new PinnedVerifier('/nonexistent/gh', $digest);
         $gate = new ExecutableAdmissionGate();
-        $result = $gate->evaluatePinned(
-            inputs: ['policyBytes' => $policy, 'policyDigest' => hash('sha256', $policy), 'catalogBytes' => $catalog],
-            entries: [],
-            verifier: ['path' => '/nonexistent/gh', 'digest' => $digest],
-            context: $context,
+        self::assertEquals(
+            new AdmissionDecision(AdmissionVerdict::Inconclusive, rejected: [], incomplete: ['I1']),
+            $gate->evaluatePinned(plan: new PinnedPlan($policy, hash('sha256', $policy), $catalog), entries: [], verifier: $verifier, context: $context),
         );
-        self::assertSame(2, $result['exitCode']);
-        self::assertSame(['I1'], $result['incomplete']);
-        $result = $gate->evaluatePinned(
-            inputs: ['policyBytes' => $policy, 'policyDigest' => $digest, 'catalogBytes' => $catalog],
-            entries: [],
-            verifier: ['path' => '/nonexistent/gh', 'digest' => $digest],
-            context: $context,
+        self::assertEquals(
+            new AdmissionDecision(AdmissionVerdict::Inconclusive, rejected: [], incomplete: [], invalidEvidence: 1),
+            $gate->evaluatePinned(plan: new PinnedPlan($policy, $digest, $catalog), entries: [], verifier: $verifier, context: $context),
         );
-        self::assertSame(2, $result['exitCode']);
-        self::assertSame(1, $result['invalidEvidence']);
     }
 }
