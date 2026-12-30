@@ -29,11 +29,6 @@ final class InvalidAssurancePlanException extends InvalidArgumentException imple
         return new self('assurance: "profile" is fast or standard, and "profiles" is an array.', null);
     }
 
-    public static function unknownControl(): self
-    {
-        return new self('Unknown control.', null);
-    }
-
     public static function invalidControlMap(string $path): self
     {
         return new self('expected an array of controls.', $path);
