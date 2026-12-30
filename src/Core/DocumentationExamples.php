@@ -26,8 +26,8 @@ final readonly class DocumentationExamples
         $examples = [];
         foreach ($this->inventory->discover($root)->sources as $source) {
             $path = $source->path;
-            $extension = $source->extension();
-            if ('md' !== $extension && ('php' !== $extension || SourceRole::Example !== $source->role && ! str_starts_with($path, 'docs/'))) {
+            $program = 'php' === $source->extension() && (SourceRole::Example === $source->role || str_starts_with($path, 'docs/'));
+            if (! $program && ! $source->isMarkdown()) {
                 continue;
             }
 
@@ -36,10 +36,10 @@ final readonly class DocumentationExamples
                 throw UnreadableDocumentationSourceException::exampleUnreadable($path);
             }
 
-            if ('md' === $extension) {
-                array_push($examples, ...$this->fenced($path, $bytes));
-            } else {
+            if ($program) {
                 $examples[] = $this->example($path, $bytes, 1, substr_count($bytes, "\n") + 1);
+            } else {
+                array_push($examples, ...$this->fenced($path, $bytes));
             }
         }
 

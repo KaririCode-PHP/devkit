@@ -54,7 +54,7 @@ final readonly class DocumentationExampleCollection
     /** Whether a source is Markdown whose fences the Specification asks to run. */
     private function isDocument(Source $source): bool
     {
-        if ('md' !== $source->extension()) {
+        if (! $source->isMarkdown()) {
             return false;
         }
 

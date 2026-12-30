@@ -6,12 +6,14 @@ namespace KaririCode\Devkit\Tests\Integration;
 
 use KaririCode\Devkit\Command\DocumentationQualityCommand;
 use KaririCode\Devkit\Core\DocumentationQuality;
+use KaririCode\Devkit\Documentation\QualityPolicy;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationQualityCommand::class)]
 #[CoversClass(DocumentationQuality::class)]
+#[CoversClass(QualityPolicy::class)]
 final class DocumentationQualityTest extends KcodeTestCase
 {
     #[Test]

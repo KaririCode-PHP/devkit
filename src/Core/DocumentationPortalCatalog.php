@@ -10,6 +10,7 @@ use KaririCode\Devkit\Documentation\PortalCatalog;
 use KaririCode\Devkit\Documentation\PortalComponent;
 use KaririCode\Devkit\Documentation\PortalPageKind;
 use KaririCode\Devkit\Documentation\PortalRoute;
+use KaririCode\Devkit\Documentation\Source;
 use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Documentation\SymbolIdentity;
 
@@ -83,22 +84,29 @@ final class DocumentationPortalCatalog
     {
         $sources = Decoded::array(DocumentationJsonFields::of($inventory)?->value('sources')) ?? [];
 
-        return array_values(array_filter(array_map(fn(mixed $source): ?DocumentationPortalPage => $this->document($source, $prefix), $sources)));
+        return array_values(array_filter(array_map(fn(mixed $row): ?DocumentationPortalPage => $this->document($this->source($row), $prefix), $sources)));
     }
 
-    /** The page of a Markdown source that the portal shows as a document; null for any other source. */
-    private function document(mixed $source, string $prefix): ?DocumentationPortalPage
+    /** A source as the inventory of an export states it; null when it lacks a part, or has a role that no source has. */
+    private function source(mixed $row): ?Source
     {
-        $fields = DocumentationJsonFields::of($source);
+        $fields = DocumentationJsonFields::of($row);
         $path = $fields?->string('path');
         $sha256 = $fields?->string('sha256');
         $role = SourceRole::tryFrom($fields?->string('role') ?? '');
-        $kind = $role instanceof SourceRole ? PortalPageKind::ofDocument($role) : null;
-        if (null === $path || null === $sha256 || ! $kind instanceof PortalPageKind || 'md' !== strtolower(pathinfo($path, PATHINFO_EXTENSION))) {
+
+        return null === $path || null === $sha256 || ! $role instanceof SourceRole ? null : new Source($path, $role, $sha256);
+    }
+
+    /** The page of a Markdown source that the portal shows as a document; null for any other source. */
+    private function document(?Source $source, string $prefix): ?DocumentationPortalPage
+    {
+        $kind = $source instanceof Source ? PortalPageKind::ofDocument($source->role) : null;
+        if (! $source instanceof Source || ! $kind instanceof PortalPageKind || ! $source->isMarkdown()) {
             return null;
         }
 
-        return new DocumentationPortalPage($prefix . '/documents/' . hash('sha256', $path) . '/', $kind, $path, source: $path, sha256: $sha256, locale: $this->locale($path));
+        return new DocumentationPortalPage($prefix . '/documents/' . hash('sha256', $source->path) . '/', $kind, $source->path, source: $source->path, sha256: $source->sha256, locale: $this->locale($source->path));
     }
 
     /** The locale a document path names, if any. */
@@ -182,7 +190,7 @@ final class DocumentationPortalCatalog
         return new SymbolIdentity($name, $path, $sha256, $line);
     }
 
-    /** The page of a symbol whose surface shows it as API in its first item; null otherwise. */
+    /** The kind of page for a symbol whose surface shows it as API in its first item; null for any other symbol. */
     private function apiKind(mixed $item, string $symbol): ?PortalPageKind
     {
         $fields = DocumentationJsonFields::of($item);

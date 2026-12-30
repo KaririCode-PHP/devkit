@@ -30,7 +30,7 @@ enum PortalPageKind: string
         return \in_array($this, [self::ExplicitApi, self::ApiCandidate], true);
     }
 
-    /** The page of a source of this role, or null when the portal does not show such a source as a document. */
+    /** The kind of page for a source of this role, or null when the portal does not show such a source as a document. */
     public static function ofDocument(SourceRole $role): ?self
     {
         return match ($role) {
@@ -43,7 +43,7 @@ enum PortalPageKind: string
         };
     }
 
-    /** The page of a declaration of this status, or null when it is no API. */
+    /** The kind of page for a declaration of this status, or null when it is no API. */
     public static function ofDeclaration(ApiStatus $status): ?self
     {
         return match ($status) {

@@ -58,7 +58,7 @@ final readonly class DocumentationReferences
     {
         $documents = [];
         foreach ($this->inventory->discover($root)->sources as $source) {
-            if ('md' !== $source->extension()) {
+            if (! $source->isMarkdown()) {
                 continue;
             }
             $text = file_get_contents($root . '/' . $source->path);
