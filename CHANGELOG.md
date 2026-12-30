@@ -36,7 +36,8 @@ No command, option, exit status, setting, scanner rule, policy threshold or publ
   name, kept by the type it belongs to.
 - Each PHP type of `src/` says what it is for and is marked `@internal`
   ([ADR-045](docs/adr/ADR-045-php-types-are-internal.md)): the compatibility promise covers the command line, the
-  settings and the documents.
+  settings and the documents. A script that loads the classes from the source gets typed results where it got arrays;
+  that record names the encoders.
 - An exception says which rule was broken. A finding record or an owner document that breaks several rules may be refused
   with the message of another of them; it is still refused.
 - `composer.lock` and `devkit.lock` are committed, and `devkit.php` pins the exact version of each tool, so a run of the
