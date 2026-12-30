@@ -10,6 +10,11 @@ use KaririCode\Devkit\Core\DocumentationLint;
 use KaririCode\Devkit\Core\DocumentationProvenance;
 use KaririCode\Devkit\Core\DocumentationQuality;
 use KaririCode\Devkit\Core\DocumentationReferences;
+use KaririCode\Devkit\Documentation\AnchorRecord;
+use KaririCode\Devkit\Documentation\ExampleVerificationRecord;
+use KaririCode\Devkit\Documentation\InventoryRecord;
+use KaririCode\Devkit\Documentation\LintRecord;
+use KaririCode\Devkit\Documentation\ProvenanceRecord;
 use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use KaririCode\Devkit\Exception\UnexpectedDocumentationPolicyArgumentException;
 use Override;
@@ -54,14 +59,14 @@ final class DocumentationPolicyCommand extends AbstractCommand
         $options = $this->options($arguments);
         $quality = new DocumentationQuality();
         $checks = [
-            'structure' => new DocumentationInventory()->discover($root),
-            'lint' => new DocumentationLint()->check($root),
-            'references' => new DocumentationReferences()->check($root),
+            'structure' => InventoryRecord::fields(new DocumentationInventory()->discover($root)),
+            'lint' => LintRecord::fields(new DocumentationLint()->check($root)),
+            'references' => AnchorRecord::fields(new DocumentationReferences()->check($root)),
             'coverage' => $quality->coverage($root, $options['minimum']),
-            'examples' => $quality->verifyExamples($root, $options['strict']),
+            'examples' => ExampleVerificationRecord::fields($quality->verifyExamples($root, $options['strict'])),
         ];
         if ($options['provenance']) {
-            $checks['provenance'] = new DocumentationProvenance()->verify($root);
+            $checks['provenance'] = ProvenanceRecord::fields(new DocumentationProvenance()->verify($root));
         }
         $failed = [];
         foreach ($checks as $name => $check) {
@@ -85,9 +90,9 @@ final class DocumentationPolicyCommand extends AbstractCommand
             throw InvalidDocumentationCommandArgumentsException::duringReferenceCheck();
         }
         $report = new DocumentationReferences()->check($root);
-        $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $this->line(json_encode(AnchorRecord::fields($report), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
-        return [] === $report['issues'] ? 0 : 1;
+        return [] === $report->issues ? 0 : 1;
     }
 
     /**

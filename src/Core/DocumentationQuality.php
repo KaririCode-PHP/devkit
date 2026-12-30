@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\ExampleSyntax;
+use KaririCode\Devkit\Documentation\ExampleVerification;
+
 /**
  * Opt-in documentation gates. No example or application code is executed.
  *
  * @internal
  *
  * @phpstan-type Missing array{owner: string, kind: string, name: string, line: int}
- * @phpstan-type Example array{path: string, startLine: int, endLine: int, sha256: string, syntax: string}
  */
 final readonly class DocumentationQuality
 {
@@ -72,37 +74,19 @@ final readonly class DocumentationQuality
         return 100 * $documented < $minimum * $candidates ? ['PHPDoc presence is below the requested minimum.'] : [];
     }
 
-    /** @return array{schemaVersion: string, parsed: int, invalid: int, fragments: int, requireComplete: bool, examples: list<Example>, issues: list<string>} */
-    public function verifyExamples(string $root, bool $requireComplete = false): array
+    public function verifyExamples(string $root, bool $requireComplete = false): ExampleVerification
     {
-        $examples = $this->examples->extract($root)['examples'];
-        $parsed = 0;
-        $invalid = 0;
-        $fragments = 0;
+        $examples = $this->examples->extract($root);
         $issues = [];
         foreach ($examples as $example) {
-            $location = $example['path'] . ':' . $example['startLine'];
-            if ('parsed' === $example['syntax']) {
-                ++$parsed;
-            } elseif ('invalid' === $example['syntax']) {
-                ++$invalid;
+            $location = $example->path . ':' . $example->startLine;
+            if (ExampleSyntax::Invalid === $example->syntax) {
                 $issues[] = $location . ': invalid PHP syntax';
-            } else {
-                ++$fragments;
-                if ($requireComplete) {
-                    $issues[] = $location . ': PHP fragment requires a complete opening tag';
-                }
+            } elseif ($requireComplete && ExampleSyntax::Fragment === $example->syntax) {
+                $issues[] = $location . ': PHP fragment requires a complete opening tag';
             }
         }
 
-        return [
-            'schemaVersion' => '1.0',
-            'parsed' => $parsed,
-            'invalid' => $invalid,
-            'fragments' => $fragments,
-            'requireComplete' => $requireComplete,
-            'examples' => $examples,
-            'issues' => $issues,
-        ];
+        return new ExampleVerification($examples, $requireComplete, $issues);
     }
 }

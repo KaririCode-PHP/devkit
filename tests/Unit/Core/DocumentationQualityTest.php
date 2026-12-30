@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationQuality;
+use KaririCode\Devkit\Documentation\ExampleVerification;
+use KaririCode\Devkit\Documentation\ExampleVerificationRecord;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationQuality::class)]
+#[CoversClass(ExampleVerification::class)]
+#[CoversClass(ExampleVerificationRecord::class)]
 final class DocumentationQualityTest extends DocumentationProjectTestCase
 {
     #[Test]
@@ -43,5 +47,28 @@ final class DocumentationQualityTest extends DocumentationProjectTestCase
         $this->assertSame($report, $quality->coverage($this->root));
         $this->assertSame([...$report, 'minimum' => 0], $quality->coverage($this->root, 0));
         $this->assertSame([...$report, 'minimum' => 1, 'issues' => ['No API candidates: coverage threshold cannot be established.']], $quality->coverage($this->root, 1));
+    }
+
+    #[Test]
+    public function holdsEveryExampleToPhpSyntaxAndToAnOpeningTagOnRequest(): void
+    {
+        $this->write('README.md', "# Example\n~~~php\n<?php echo 1;\n~~~\n~~~php\necho 2;\n~~~\n~~~php\n<?php echo ;\n~~~\n~~~php\n<?php echo 4;\n~~~\n");
+        $quality = new DocumentationQuality();
+        $example = static fn(string $code, int $line, string $syntax): array => ['path' => 'README.md', 'startLine' => $line, 'endLine' => $line, 'sha256' => hash('sha256', $code), 'syntax' => $syntax];
+        $document = [
+            'schemaVersion' => '1.0',
+            'parsed' => 2,
+            'invalid' => 1,
+            'fragments' => 1,
+            'requireComplete' => false,
+            'examples' => [$example('<?php echo 1;', 3, 'parsed'), $example('echo 2;', 6, 'fragment'), $example('<?php echo ;', 9, 'invalid'), $example('<?php echo 4;', 12, 'parsed')],
+            'issues' => ['README.md:9: invalid PHP syntax'],
+        ];
+
+        $this->assertSame($document, ExampleVerificationRecord::fields($quality->verifyExamples($this->root)));
+        $this->assertSame(
+            [...$document, 'requireComplete' => true, 'issues' => ['README.md:6: PHP fragment requires a complete opening tag', 'README.md:9: invalid PHP syntax']],
+            ExampleVerificationRecord::fields($quality->verifyExamples($this->root, true)),
+        );
     }
 }

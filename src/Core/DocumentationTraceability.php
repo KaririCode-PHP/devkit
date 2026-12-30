@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Exception\InvalidDocumentationTraceabilityManifestException;
 use KaririCode\Devkit\Exception\UnreadableDocumentationTraceabilityException;
 
@@ -59,17 +60,17 @@ final readonly class DocumentationTraceability
     {
         $files = [];
         $sources = [];
-        foreach ($this->inventory->discover($root)['sources'] as $source) {
+        foreach ($this->inventory->discover($root)->sources as $source) {
             $endpoint = [
                 'kind' => 'file',
-                'id' => $source['path'],
-                'path' => $source['path'],
+                'id' => $source->path,
+                'path' => $source->path,
                 'line' => null,
-                'sha256' => $source['sha256'],
-                'role' => $source['role'],
+                'sha256' => $source->sha256,
+                'role' => $source->role->value,
             ];
-            $files[$source['path']] = $endpoint;
-            if (\in_array($source['role'], ['specification', 'decision', 'evidence', 'test'], true)) {
+            $files[$source->path] = $endpoint;
+            if (\in_array($source->role, [SourceRole::Specification, SourceRole::Decision, SourceRole::Evidence, SourceRole::Test], true)) {
                 $sources[] = $endpoint;
             }
         }

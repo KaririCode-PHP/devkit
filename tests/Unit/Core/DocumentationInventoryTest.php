@@ -8,6 +8,12 @@ use JsonException;
 use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Devkit\Core\DocumentationInventory;
+use KaririCode\Devkit\Documentation\Inventory;
+use KaririCode\Devkit\Documentation\InventoryRecord;
+use KaririCode\Devkit\Documentation\Package;
+use KaririCode\Devkit\Documentation\RasterFormat;
+use KaririCode\Devkit\Documentation\Source;
+use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Exception\InvalidDocumentationSourceException;
 use KaririCode\Devkit\Exception\UnusableDocumentationSourceException;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -16,6 +22,12 @@ use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 
 #[CoversClass(DocumentationInventory::class)]
+#[CoversClass(Inventory::class)]
+#[CoversClass(InventoryRecord::class)]
+#[CoversClass(Package::class)]
+#[CoversClass(RasterFormat::class)]
+#[CoversClass(Source::class)]
+#[CoversClass(SourceRole::class)]
 final class DocumentationInventoryTest extends DocumentationProjectTestCase
 {
     #[Test]
@@ -78,7 +90,7 @@ final class DocumentationInventoryTest extends DocumentationProjectTestCase
             'package' => ['name' => 'example/library', 'php' => '^8.4'],
             'sources' => $expected,
             'issues' => [],
-        ], new DocumentationInventory()->discover($this->root));
+        ], InventoryRecord::fields(new DocumentationInventory()->discover($this->root)));
     }
 
     #[Test]
@@ -117,13 +129,14 @@ final class DocumentationInventoryTest extends DocumentationProjectTestCase
 
         $inventory = new DocumentationInventory()->discover($this->root);
 
-        $this->assertSame(['name' => 'Example/Library', 'php' => ''], $inventory['package']);
+        $this->assertSame('Example/Library', $inventory->package->name);
+        $this->assertSame('', $inventory->package->php);
         $this->assertSame([
             'Missing required source: README.md',
             'Missing required source: LICENSE',
             'Missing or invalid Composer package name.',
             'Missing Composer PHP constraint.',
-        ], $inventory['issues']);
+        ], $inventory->issues);
     }
 
     #[Test]
@@ -133,8 +146,9 @@ final class DocumentationInventoryTest extends DocumentationProjectTestCase
 
         $inventory = new DocumentationInventory()->discover($this->root);
 
-        $this->assertSame(['name' => '', 'php' => ''], $inventory['package']);
-        $this->assertSame(['Missing or invalid Composer package name.', 'Missing Composer PHP constraint.'], $inventory['issues']);
+        $this->assertSame('', $inventory->package->name);
+        $this->assertSame('', $inventory->package->php);
+        $this->assertSame(['Missing or invalid Composer package name.', 'Missing Composer PHP constraint.'], $inventory->issues);
     }
 
     #[Test]

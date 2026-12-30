@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\ReleaseReport;
 use KaririCode\Devkit\Exception\InvalidDocumentationReleaseTagException;
 
 /**
@@ -13,8 +14,7 @@ use KaririCode\Devkit\Exception\InvalidDocumentationReleaseTagException;
  */
 final class DocumentationReleaseIdentity
 {
-    /** @return array{schemaVersion: string, tag: string, revision: string, issues: list<string>} */
-    public function verify(string $root, string $tag, string $revision): array
+    public function verify(string $root, string $tag, string $revision): ReleaseReport
     {
         if (! self::validTag($tag)) {
             throw InvalidDocumentationReleaseTagException::expectedVersionTag();
@@ -26,7 +26,7 @@ final class DocumentationReleaseIdentity
             $issues[] = 'Local release tag does not resolve to the inspected revision: ' . $tag;
         }
 
-        return ['schemaVersion' => '1.0', 'tag' => $tag, 'revision' => $revision, 'issues' => $issues];
+        return new ReleaseReport($tag, $revision, $issues);
     }
 
     public static function validTag(string $tag): bool

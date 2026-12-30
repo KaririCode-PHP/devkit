@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\Source;
+use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 use PhpToken;
 
@@ -33,14 +35,14 @@ final readonly class DocumentationSymbols
     public function extract(string $root): array
     {
         $symbols = [];
-        foreach ($this->inventory->discover($root)['sources'] as $source) {
-            if ('implementation' !== $source['role']) {
+        foreach ($this->inventory->discover($root)->sources as $source) {
+            if (SourceRole::Implementation !== $source->role) {
                 continue;
             }
 
-            $bytes = file_get_contents($root . '/' . $source['path']);
-            if (false === $bytes || hash('sha256', $bytes) !== $source['sha256']) {
-                throw UnreadableDocumentationSourceException::phpUnreadable($source['path']);
+            $bytes = file_get_contents($root . '/' . $source->path);
+            if (false === $bytes || ! $source->matches($bytes)) {
+                throw UnreadableDocumentationSourceException::phpUnreadable($source->path);
             }
 
             array_push($symbols, ...$this->declarations($bytes, $source));
@@ -82,11 +84,8 @@ final readonly class DocumentationSymbols
         ];
     }
 
-    /**
-     * @param array{path: string, role: string, sha256: string} $source
-     * @return list<Symbol>
-     */
-    private function declarations(string $bytes, array $source): array
+    /** @return list<Symbol> */
+    private function declarations(string $bytes, Source $source): array
     {
         $tokens = $this->tokens($bytes);
         $details = new DocumentationDeclarationDetails($tokens, $bytes);
@@ -116,9 +115,9 @@ final readonly class DocumentationSymbols
             $symbols[] = [
                 'name' => $name,
                 'kind' => $kind,
-                'path' => $source['path'],
+                'path' => $source->path,
                 'line' => $token->line,
-                'sha256' => $source['sha256'],
+                'sha256' => $source->sha256,
                 ...$metadata,
                 'methods' => $declaredMethods,
                 'members' => $declaredMembers,

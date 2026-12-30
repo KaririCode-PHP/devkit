@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\Source;
+use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Exception\InvalidDocumentationEvidenceManifestException;
 use KaririCode\Devkit\Exception\UnreadableDocumentationEvidenceException;
 
@@ -11,8 +13,6 @@ use KaririCode\Devkit\Exception\UnreadableDocumentationEvidenceException;
  * Compare explicitly pinned evidence bytes to the source inventory.
  *
  * @internal
- *
- * @phpstan-type Source array{path: string, role: string, sha256: string}
  */
 final readonly class DocumentationEvidenceIntegrity
 {
@@ -24,17 +24,17 @@ final readonly class DocumentationEvidenceIntegrity
     public function verify(string $root, bool $required = false): array
     {
         $sources = [];
-        foreach ($this->inventory->discover($root)['sources'] as $source) {
-            $sources[$source['path']] = $source;
+        foreach ($this->inventory->discover($root)->sources as $source) {
+            $sources[$source->path] = $source;
         }
         $manifest = $sources[self::MANIFEST] ?? null;
         $result = match (true) {
-            null !== $manifest => $this->check($root, $manifest['sha256'], $sources, $required),
+            null !== $manifest => $this->check($root, $manifest->sha256, $sources, $required),
             $required => ['checked' => 0, 'issues' => ['Missing required evidence manifest: ' . self::MANIFEST]],
             default => ['checked' => 0, 'issues' => []],
         };
 
-        return ['schemaVersion' => '1.0', 'configured' => null !== $manifest, 'manifestSha256' => $manifest['sha256'] ?? null, 'checked' => $result['checked'], 'issues' => $result['issues']];
+        return ['schemaVersion' => '1.0', 'configured' => null !== $manifest, 'manifestSha256' => $manifest?->sha256, 'checked' => $result['checked'], 'issues' => $result['issues']];
     }
 
     /**
@@ -62,13 +62,13 @@ final readonly class DocumentationEvidenceIntegrity
             }
             $seen[$path] = true;
             $source = $this->evidence($sources, $path);
-            if (null === $source) {
+            if (! $source instanceof Source) {
                 $issues[] = 'Evidence source outside scope: ' . $path;
 
                 continue;
             }
             ++$checked;
-            if ($entry['sha256'] !== $source['sha256']) {
+            if ($entry['sha256'] !== $source->sha256) {
                 $issues[] = 'Evidence digest mismatch: ' . $path;
             }
         }
@@ -121,12 +121,11 @@ final readonly class DocumentationEvidenceIntegrity
      * The inventory source at the path when its role is evidence.
      *
      * @param array<string, Source> $sources
-     * @return Source|null
      */
-    private function evidence(array $sources, string $path): ?array
+    private function evidence(array $sources, string $path): ?Source
     {
         $source = $sources[$path] ?? null;
 
-        return null !== $source && 'evidence' === $source['role'] ? $source : null;
+        return SourceRole::Evidence === $source?->role ? $source : null;
     }
 }

@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Command;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationLint;
 use KaririCode\Devkit\Core\DocumentationProvenance;
+use KaririCode\Devkit\Documentation\LintRecord;
+use KaririCode\Devkit\Documentation\ProvenanceRecord;
 use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
@@ -41,11 +43,15 @@ final class DocumentationCheckCommand extends AbstractCommand
         }
 
         $root = $devkit->context()->projectRoot;
-        $report = $this->provenance
-            ? new DocumentationProvenance()->verify($root)
-            : new DocumentationLint()->check($root);
-        $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        if ($this->provenance) {
+            $report = new DocumentationProvenance()->verify($root);
+            $document = ProvenanceRecord::fields($report);
+        } else {
+            $report = new DocumentationLint()->check($root);
+            $document = LintRecord::fields($report);
+        }
+        $this->line(json_encode($document, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
-        return [] === $report['issues'] ? 0 : 1;
+        return [] === $report->issues ? 0 : 1;
     }
 }

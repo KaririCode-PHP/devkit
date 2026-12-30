@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\AnchorRecord;
+use KaririCode\Devkit\Documentation\ExampleVerificationRecord;
+use KaririCode\Devkit\Documentation\InventoryRecord;
+use KaririCode\Devkit\Documentation\LintRecord;
+use KaririCode\Devkit\Documentation\ProvenanceRecord;
+use KaririCode\Devkit\Documentation\ReleaseRecord;
 use KaririCode\Devkit\Exception\ChangedDocumentationInventoryException;
 
 /**
@@ -27,22 +33,22 @@ final readonly class DocumentationKnowledgeExport
         $lint = new DocumentationLint()->check($root);
         $references = new DocumentationReferences()->check($root);
         $sections = [
-            'inventory' => $inventory,
+            'inventory' => InventoryRecord::fields($inventory),
             'declarations' => $declarations,
             'architecture' => $architecture,
             'traceability' => $traceability,
-            'examples' => $examples,
-            'lint' => $lint,
-            'references' => $references,
+            'examples' => ExampleVerificationRecord::fields($examples),
+            'lint' => LintRecord::fields($lint),
+            'references' => AnchorRecord::fields($references),
         ];
 
         $issues = [];
         foreach ([
-            'inventory' => $inventory['issues'],
+            'inventory' => $inventory->issues,
             'traceability' => $traceability['issues'],
-            'examples' => $examples['issues'],
-            'lint' => $lint['issues'],
-            'references' => $references['issues'],
+            'examples' => $examples->issues,
+            'lint' => $lint->issues,
+            'references' => $references->issues,
         ] as $section => $messages) {
             foreach ($messages as $message) {
                 $issues[] = $section . ': ' . $message;
@@ -52,21 +58,21 @@ final readonly class DocumentationKnowledgeExport
         $revision = null;
         if ($verifyProvenance) {
             $provenance = new DocumentationProvenance()->verify($root);
-            $sections['provenance'] = $provenance;
-            $revision = $provenance['revision'];
-            foreach ($provenance['issues'] as $message) {
+            $sections['provenance'] = ProvenanceRecord::fields($provenance);
+            $revision = $provenance->head->revision;
+            foreach ($provenance->issues as $message) {
                 $issues[] = 'provenance: ' . $message;
             }
             if (null !== $releaseTag) {
                 $release = new DocumentationReleaseIdentity()->verify($root, $releaseTag, $revision);
-                $sections['release'] = $release;
-                foreach ($release['issues'] as $message) {
+                $sections['release'] = ReleaseRecord::fields($release);
+                foreach ($release->issues as $message) {
                     $issues[] = 'release: ' . $message;
                 }
             }
         }
 
-        if ($inventory !== $this->inventory->discover($root)) {
+        if ($sections['inventory'] !== InventoryRecord::fields($this->inventory->discover($root))) {
             throw ChangedDocumentationInventoryException::changedDuringExport();
         }
 
@@ -81,11 +87,11 @@ final readonly class DocumentationKnowledgeExport
 
         return [
             'schemaVersion' => '1.0',
-            'package' => $inventory['package'],
+            'package' => $sections['inventory']['package'],
             'revision' => $revision,
             'provenanceRequested' => $verifyProvenance,
-            'sourceCount' => \count($inventory['sources']),
-            'inventorySha256' => $this->digest($inventory),
+            'sourceCount' => \count($inventory->sources),
+            'inventorySha256' => $this->digest($sections['inventory']),
             'sectionsSha256' => $this->digest($sections),
             'manifest' => $manifest,
             'sections' => $sections,
