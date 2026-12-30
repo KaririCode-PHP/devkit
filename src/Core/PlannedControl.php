@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * A control of a plan: the command it runs and whether the run needs its result.
+ * Holds one control of a plan: the command it runs and whether the run needs its result.
  *
  * @internal
  */

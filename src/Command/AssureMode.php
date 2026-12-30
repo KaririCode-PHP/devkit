@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 /**
- * What `kcode assure` was asked to do.
+ * Names what `kcode assure` was asked to do.
  *
  * @internal
  */

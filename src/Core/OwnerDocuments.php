@@ -8,7 +8,8 @@ use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityPolicy;
 
 /**
- * The two documents the owner of a project holds a security scan to, both admitted by their SHA-256.
+ * Holds the configuration and the policy that the owner of a project sets for a security scan, both admitted by their
+ * SHA-256.
  *
  * @internal
  */

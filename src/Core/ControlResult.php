@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * How one control of a run ended and the reports it left. It never holds what the command printed.
+ * Holds how one control of a run ended and the reports it left. It never holds what the command printed.
  *
  * @internal
  */

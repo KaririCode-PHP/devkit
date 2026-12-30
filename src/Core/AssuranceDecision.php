@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * What the results of a run lead to: it passed unless a control gives a reason against it.
+ * Decides what the results of a run lead to: it passed unless a control gives a reason against it.
  *
  * @internal
  */

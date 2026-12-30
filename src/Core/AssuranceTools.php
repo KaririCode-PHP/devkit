@@ -8,7 +8,7 @@ use KaririCode\Devkit\Security\PackageVersion;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * What an assurance run was made with. It describes the run; no decision rests on it.
+ * Names the tools an assurance run was made with. It describes the run; no decision rests on it.
  *
  * @internal
  */

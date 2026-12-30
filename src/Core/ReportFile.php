@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * A file a control leaves in the evidence directory of `kcode assure`, by its name.
+ * Names the files that the controls leave in the evidence directory of `kcode assure`.
  *
  * @internal
  */

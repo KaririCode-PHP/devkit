@@ -7,8 +7,8 @@ namespace KaririCode\Devkit\Core;
 use KaririCode\Devkit\ValueObject\QualityTool;
 
 /**
- * A control `kcode assure` can run: one existing kcode command, whose exit status is its result. The cases are in the
- * order of a run. Nothing here runs a command.
+ * Names each control `kcode assure` can run: one existing kcode command, whose exit status is its result. The cases
+ * are in the order of a run. Nothing here runs a command.
  *
  * @internal
  */

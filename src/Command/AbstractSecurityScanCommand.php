@@ -13,9 +13,8 @@ use KaririCode\Devkit\Security\ScanResult;
 use KaririCode\Devkit\Security\SecurityReport;
 
 /**
- * Base for the commands that run pinned security providers on the trusted host and report the run
- * (`security:scan`, `security:image`, `security:dast`): a summary on standard output, and the evidence JSON
- * and the SARIF in the files the options name.
+ * Runs pinned security providers on the trusted host for `security:scan`, `security:image` and `security:dast`, and
+ * reports the run: a summary on standard output, and the evidence JSON and the SARIF in the files the options name.
  *
  * @internal
  */

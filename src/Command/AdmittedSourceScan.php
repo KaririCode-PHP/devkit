@@ -9,8 +9,8 @@ use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityPolicy;
 
 /**
- * What `security:scan` may do once the owner configuration and policy are admitted: run the providers that are not left
- * out, and judge what they find by this policy.
+ * Holds what `security:scan` may do once the owner configuration and policy are admitted: run the providers that are
+ * not left out, and judge what they find by this policy.
  *
  * @internal
  */

@@ -8,8 +8,8 @@ use KaririCode\Devkit\Security\ImageSelection;
 use KaririCode\Devkit\Security\SecurityPolicy;
 
 /**
- * What `security:image` may do once the owner policy and the image are admitted: scan this one image, and judge what is
- * found by this policy.
+ * Holds what `security:image` may do once the owner policy and the image are admitted: scan this one image, and judge
+ * what is found by this policy.
  *
  * @internal
  */

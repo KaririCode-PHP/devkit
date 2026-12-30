@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * How one control of an assurance run ended.
+ * Says how one control of an assurance run ended.
  *
  * @internal
  */

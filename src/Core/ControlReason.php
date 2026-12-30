@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * Why a control ended as it did. Each reason belongs to one status. The codes are fixed: nothing a command printed is ever
- * one.
+ * Says why a control ended as it did. Each reason belongs to one status. The codes are fixed: nothing a command
+ * printed is ever one.
  *
  * @internal
  */

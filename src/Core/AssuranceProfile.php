@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * A selection of controls that `kcode assure` offers by name.
+ * Names the selections of controls that `kcode assure` offers.
  *
  * @internal
  */
