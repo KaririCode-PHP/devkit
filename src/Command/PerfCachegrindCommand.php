@@ -53,6 +53,9 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
     /** The deepest nesting that is decoded. */
     private const int MAX_DEPTH = 8;
 
+    /** The longest that Valgrind may take to say its version. */
+    private const int VERSION_SECONDS = 60;
+
     #[Override]
     public function name(): string
     {
@@ -108,7 +111,7 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
         if ([] === $plan->benchmarks) {
             throw NoConfiguredBenchmarkException::notDeclared();
         }
-        if (! $devkit->executor()->execute('valgrind', ['valgrind', '--version'], timeoutSeconds: 60)->success) {
+        if (! $devkit->executor()->execute('valgrind', ['valgrind', '--version'], timeoutSeconds: self::VERSION_SECONDS)->success) {
             throw ValgrindUnavailableException::notInstalled();
         }
 

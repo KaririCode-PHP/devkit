@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
+use KaririCode\Devkit\ValueObject\Sha256;
+
 /**
- * Projects the evidence of a performance command into its JSON document (schema 1.0): the command, the revision,
- * the verdict, the findings in canonical order and the metrics of the command, sealed by the SHA-256 of the rest.
+ * Writes the JSON document of a performance command (schema 1.0): the command, the revision, the verdict, the findings
+ * in canonical order and the metrics of the command, sealed by the SHA-256 of the rest.
  *
  * @internal
  */
 final class PerformanceEvidenceRecord
 {
+    /** What stands for the revision when git cannot tell it. */
+    private const string UNKNOWN_REVISION = '0000000000000000000000000000000000000000';
+
     /** @return array<string, mixed> */
     public static function fields(PerformanceEvidence $evidence): array
     {
@@ -23,7 +28,7 @@ final class PerformanceEvidenceRecord
         $fields = [
             'schema_version' => '1.0',
             'command' => $command,
-            'revision' => $evidence->revision,
+            'revision' => $evidence->revision->digits ?? self::UNKNOWN_REVISION,
             'php_version' => \PHP_VERSION,
             'status' => $status->value,
             'exit_code' => $status->exitCode(),
@@ -31,7 +36,7 @@ final class PerformanceEvidenceRecord
             'findings' => array_map(PerformanceFindingRecord::fields(...), $findings),
             'metrics' => $metrics,
         ];
-        $fields['evidence_sha256'] = hash('sha256', json_encode($fields, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+        $fields['evidence_sha256'] = Sha256::of(json_encode($fields, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES))->digits;
 
         return $fields;
     }

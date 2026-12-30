@@ -8,6 +8,7 @@ use KaririCode\Devkit\Exception\InvalidPerfProfileEvidenceException;
 use KaririCode\Devkit\Performance\StackProfile;
 use KaririCode\Devkit\Performance\StackProfileReader;
 use KaririCode\Devkit\Performance\StackProfileRecord;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -31,7 +32,7 @@ final class StackProfileTest extends TestCase
     #[Test]
     public function publishesWhatTheProbeRecordedUnderTheDigestOfTheWorkload(): void
     {
-        $profile = StackProfileReader::read(self::PROBE, 10, str_repeat('c', 64));
+        $profile = StackProfileReader::read(self::PROBE, 10, Sha256::from(str_repeat('c', 64)));
 
         $this->assertSame([
             'schema_version' => '1.0',
@@ -51,7 +52,7 @@ final class StackProfileTest extends TestCase
     #[Test]
     public function reportsAsNullWhatTheProbeLeftOut(): void
     {
-        $profile = StackProfileReader::read(['provider' => 'excimer', 'period_ms' => 10, 'sample_records' => 1, 'stacks' => [[]]], 10, 'digest');
+        $profile = StackProfileReader::read(['provider' => 'excimer', 'period_ms' => 10, 'sample_records' => 1, 'stacks' => [[]]], 10, Sha256::of('workload'));
 
         $this->assertNull($profile->providerVersion);
         $this->assertNull($profile->phpVersion);
@@ -65,7 +66,7 @@ final class StackProfileTest extends TestCase
     {
         $this->expectException(InvalidPerfProfileEvidenceException::class);
         $this->expectExceptionMessage($message);
-        StackProfileReader::read([...self::PROBE, ...$changes], 10, 'digest');
+        StackProfileReader::read([...self::PROBE, ...$changes], 10, Sha256::of('workload'));
     }
 
     /** @return iterable<string, array{array<string, mixed>, string}> */

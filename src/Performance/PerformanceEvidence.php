@@ -4,23 +4,18 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
-use KaririCode\Devkit\Exception\InvalidPerformanceEvidenceException;
 use KaririCode\Devkit\ValueObject\GitRevision;
 
 /**
- * The evidence of a performance command: the revision it checked and what it found there.
+ * Ties what a performance command found to the revision it checked, so that the command can publish both.
  *
  * @internal
  */
 final readonly class PerformanceEvidence
 {
-    /** @param string $revision The commit checked: 40 hexadecimal digits, zeros when unknown */
+    /** @param GitRevision|null $revision The commit checked; null when git cannot tell it */
     public function __construct(
-        public string $revision,
+        public ?GitRevision $revision,
         public AuditOutcome|InstructionOutcome $outcome,
-    ) {
-        if (1 !== preg_match(GitRevision::SHA1_PATTERN, $revision)) {
-            throw InvalidPerformanceEvidenceException::invalidHeader();
-        }
-    }
+    ) {}
 }

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Performance;
 
 use KaririCode\Devkit\Exception\InvalidPerformanceFindingException;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Decodes the versioned performance scanner record at the interchange boundary.
+ * Reads a finding from the record that the performance scanner printed for it. A record with a field too many, too few
+ * or out of form is refused.
  *
  * @internal
  */
@@ -19,7 +21,7 @@ final class PerformanceFindingReader
     public static function read(array $input): PerformanceFinding
     {
         ksort($input, SORT_STRING);
-        if (array_keys($input) !== self::KEYS || '1.0' !== $input['schema_version'] || 'devkit-perf-audit' !== $input['provider']) {
+        if (array_keys($input) !== self::KEYS || PerformanceFindingRecord::SCHEMA_VERSION !== $input['schema_version'] || PerformanceFindingRecord::PROVIDER !== $input['provider']) {
             throw InvalidPerformanceFindingException::invalidEnvelope();
         }
 
@@ -29,7 +31,7 @@ final class PerformanceFindingReader
             self::position($input['line']),
             self::position($input['occurrence']),
             self::text($input['provider_version']),
-            self::text($input['provider_sha256']),
+            Sha256::tryFrom(self::text($input['provider_sha256'])) ?? throw InvalidPerformanceFindingException::invalidField(),
         );
     }
 

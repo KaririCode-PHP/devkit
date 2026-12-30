@@ -6,9 +6,10 @@ namespace KaririCode\Devkit\Performance;
 
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Exception\InvalidPerfProfileEvidenceException;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Decodes the record the Excimer probe leaves when the measured process ends.
+ * Reads the stack profile of a workload from the record that the Excimer probe leaves when the process ends.
  *
  * @internal
  */
@@ -17,11 +18,11 @@ final class StackProfileReader
     /**
      * @param array<array-key, mixed> $input
      * @param int                     $periodMs       The period asked for: a record of another one is not of this run
-     * @param string                  $workloadSha256 The digest of the workload before it ran
+     * @param Sha256                  $workloadSha256 The digest of the workload before it ran
      */
-    public static function read(array $input, int $periodMs, string $workloadSha256): StackProfile
+    public static function read(array $input, int $periodMs, Sha256 $workloadSha256): StackProfile
     {
-        if ('excimer' !== ($input['provider'] ?? null) || $periodMs !== ($input['period_ms'] ?? null)) {
+        if (StackProfile::PROVIDER !== ($input['provider'] ?? null) || $periodMs !== ($input['period_ms'] ?? null)) {
             throw InvalidPerfProfileEvidenceException::unusableRecord();
         }
 

@@ -25,6 +25,9 @@ use Override;
  */
 abstract class AbstractPerformanceCommand extends AbstractCommand
 {
+    /** The longest that git may take to name the commit. */
+    private const int REVISION_SECONDS = 30;
+
     #[Override]
     public function requiresContainer(): bool
     {
@@ -37,13 +40,12 @@ abstract class AbstractPerformanceCommand extends AbstractCommand
         return true;
     }
 
-    /** The commit of the project, 40 zeros when git cannot tell it. */
-    protected function revision(Devkit $devkit): string
+    /** The commit of the project; null when git cannot tell it. */
+    protected function revision(Devkit $devkit): ?GitRevision
     {
-        $result = $devkit->executor()->execute('git', ['git', 'rev-parse', '--verify', 'HEAD^{commit}'], inContainer: false, timeoutSeconds: 30);
-        $revision = trim($result->stdout);
+        $result = $devkit->executor()->execute('git', ['git', 'rev-parse', '--verify', 'HEAD^{commit}'], inContainer: false, timeoutSeconds: self::REVISION_SECONDS);
 
-        return $result->success && 1 === preg_match(GitRevision::SHA1_PATTERN, $revision) ? $revision : str_repeat('0', 40);
+        return $result->success ? GitRevision::trySha1(trim($result->stdout)) : null;
     }
 
     protected function printEvidence(PerformanceEvidence $evidence): int

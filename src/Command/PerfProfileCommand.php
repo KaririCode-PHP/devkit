@@ -18,6 +18,7 @@ use KaririCode\Devkit\Performance\StackProfileReader;
 use KaririCode\Devkit\Performance\StackProfileRecord;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\Workspace;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 use RuntimeException;
 
@@ -37,6 +38,9 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
 
     /** The largest profile that is read: 512 KiB. */
     private const int PROFILE_BYTES = 524_288;
+
+    /** The longest that a workload may run. */
+    private const int WORKLOAD_SECONDS = 30;
 
     #[Override]
     public function name(): string
@@ -148,15 +152,12 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
 
         $probe = $this->privateFile(directory: $directory, name: 'probe.php', bytes: $source);
         $this->privateFile(directory: $directory, name: 'period.txt', bytes: (string) $period);
-        $digest = hash_file('sha256', $script);
-        if (false === $digest) {
-            throw InvalidPerfProfileRequestException::workloadNotAllowed();
-        }
-        $result = $devkit->executor()->execute(toolName: 'excimer', command: [PHP_BINARY, '-d', 'auto_prepend_file=' . $probe, $script], inContainer: false, timeoutSeconds: 30);
+        $digest = Sha256::ofFile($script) ?? throw InvalidPerfProfileRequestException::workloadNotAllowed();
+        $result = $devkit->executor()->execute(toolName: StackProfile::PROVIDER, command: [PHP_BINARY, '-d', 'auto_prepend_file=' . $probe, $script], inContainer: false, timeoutSeconds: self::WORKLOAD_SECONDS);
         if (! $result->success) {
             throw match ($result->exitCode) {
                 self::EXTENSION_MISSING => PerfProfilerUnavailableException::extensionMissing(),
-                ProcessExecutor::TIMED_OUT => PerfProfilingExecutionException::deadlineExceeded(),
+                ProcessExecutor::TIMED_OUT => PerfProfilingExecutionException::deadlineExceeded(self::WORKLOAD_SECONDS),
                 default => PerfProfilingExecutionException::workloadFailed($result->exitCode),
             };
         }
@@ -164,10 +165,18 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
         $bytes = DocumentFile::read($directory . '/profile.json', self::PROFILE_BYTES);
         $record = null === $bytes ? null : Decoded::array(json_decode($bytes, true, flags: JSON_THROW_ON_ERROR));
         $profile = StackProfileReader::read($record ?? [], $period, $digest);
-        if ($digest !== hash_file('sha256', $script)) {
+        if (! $this->isStill($digest, $script)) {
             throw InvalidPerfProfileEvidenceException::workloadChanged();
         }
 
         return $profile;
+    }
+
+    /** Whether the script is still the one that the digest names. */
+    private function isStill(Sha256 $digest, string $script): bool
+    {
+        $now = Sha256::ofFile($script);
+
+        return $now instanceof Sha256 && $digest->equals($now);
     }
 }

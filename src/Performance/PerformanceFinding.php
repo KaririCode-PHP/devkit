@@ -8,8 +8,8 @@ use KaririCode\Devkit\Exception\InvalidPerformanceFindingException;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * One finding of `kcode perf:audit` (schema 1.0): the rule, the file relative to the project root,
- * the line and the occurrence of the rule on that line. It carries no excerpt of the source.
+ * Tells where the performance scanner found a loop that a rule flags: the file relative to the project root, the line
+ * and the occurrence of the rule on that line. It carries no excerpt of the source.
  *
  * @internal
  */
@@ -21,13 +21,12 @@ final readonly class PerformanceFinding
         public int $line,
         public int $occurrence,
         public string $providerVersion,
-        public string $providerSha256,
+        public Sha256 $providerSha256,
     ) {
         self::subject($subject);
         self::positive($line);
         self::positive($occurrence);
-        self::text($providerVersion, '/\A[A-Za-z0-9][A-Za-z0-9._+-]{0,63}\z/');
-        self::text($providerSha256, Sha256::PATTERN);
+        self::version($providerVersion);
     }
 
     /** The key of the finding in a baseline: rule, file, line and occurrence. */
@@ -42,10 +41,10 @@ final readonly class PerformanceFinding
         return implode('/', array_map(rawurlencode(...), explode('/', $this->subject)));
     }
 
-    /** The SHA-256 of the finding's identity, which a new version of the scanner does not change. */
-    public function fingerprint(): string
+    /** The digest of the finding's identity, which a new version of the scanner does not change. */
+    public function fingerprint(): Sha256
     {
-        return hash('sha256', $this->baselineKey());
+        return Sha256::of($this->baselineKey());
     }
 
     /** A path relative to the project root: UTF-8 without a control character, and no segment that is empty, `.` or `..`. */
@@ -63,10 +62,9 @@ final readonly class PerformanceFinding
         }
     }
 
-    /** @param non-empty-string $pattern */
-    private static function text(string $value, string $pattern): void
+    private static function version(string $value): void
     {
-        if (1 !== preg_match($pattern, $value)) {
+        if (1 !== preg_match('/\A[A-Za-z0-9][A-Za-z0-9._+-]{0,63}\z/', $value)) {
             throw InvalidPerformanceFindingException::invalidField();
         }
     }

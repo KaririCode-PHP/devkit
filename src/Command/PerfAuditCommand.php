@@ -16,6 +16,7 @@ use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Exception\IncompletePerformanceScanException;
 use KaririCode\Devkit\Exception\InvalidPerformanceScanTargetException;
+use KaririCode\Devkit\Performance\AcceptedFinding;
 use KaririCode\Devkit\Performance\AuditOutcome;
 use KaririCode\Devkit\Performance\AuditRequest;
 use KaririCode\Devkit\Performance\AuditScan;
@@ -27,6 +28,7 @@ use KaririCode\Devkit\Performance\PerformanceSarifRecord;
 use KaririCode\Devkit\Performance\PerformanceSettings;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\Workspace;
+use KaririCode\Devkit\ValueObject\Sha256;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use Override;
 use RuntimeException;
@@ -45,6 +47,12 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
 {
     /** The deepest nesting that is decoded. */
     private const int MAX_DEPTH = 8;
+
+    /** The longest that a scan may take: 15 minutes. */
+    private const int SCAN_SECONDS = 900;
+
+    /** How a scan that ended exits: 2 when a file does not parse, which its report names. */
+    private const array ENDED = [0, 2];
 
     #[Override]
     public function name(): string
@@ -126,7 +134,7 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
     /**
      * The accepted findings of the baseline file, relative to the project root; none without a file.
      *
-     * @return array<string, string>
+     * @return array<string, AcceptedFinding> By baseline key
      */
     private function baseline(Devkit $devkit, ?string $file): array
     {
@@ -148,15 +156,15 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
                 'php',
                 $this->privateFile($workspace, 'perf-audit.php', $source),
                 '--root=' . $devkit->context()->projectRoot,
-                '--provider-sha256=' . hash('sha256', $source),
+                '--provider-sha256=' . Sha256::of($source)->digits,
                 '--provider-version=' . Devkit::version(),
                 ...$paths,
-            ], timeoutSeconds: 900);
+            ], timeoutSeconds: self::SCAN_SECONDS);
         } finally {
             Workspace::remove($workspace);
         }
 
-        if (! \in_array($result->exitCode, [0, 2], true)) {
+        if (! \in_array($result->exitCode, self::ENDED, true)) {
             throw IncompletePerformanceScanException::executionFailed($result->exitCode);
         }
 

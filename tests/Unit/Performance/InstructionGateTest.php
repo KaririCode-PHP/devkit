@@ -24,6 +24,7 @@ use KaririCode\Devkit\Performance\RunMode;
 use KaririCode\Devkit\Performance\RuntimeRecord;
 use KaririCode\Devkit\Performance\SteadyPass;
 use KaririCode\Devkit\Performance\Workload;
+use KaririCode\Devkit\ValueObject\GitRevision;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -69,7 +70,7 @@ final class InstructionGateTest extends TestCase
         $measured = ['work/jit' => new SteadyPass(RunMode::Jit, $shorter, $longer), 'double/jit' => $this->pass(1_500)];
         $baseline = new InstructionBaseline('8.4.20', ['work/jit' => new BaselineLane(600), 'double/jit' => new BaselineLane(1_200, 2.0)]);
 
-        $document = PerformanceEvidenceRecord::fields(new PerformanceEvidence(str_repeat('b', 40), $this->gate()->evaluate($measured, $baseline, '8.4.21')));
+        $document = PerformanceEvidenceRecord::fields(new PerformanceEvidence(GitRevision::from(str_repeat('b', 40)), $this->gate()->evaluate($measured, $baseline, '8.4.21')));
 
         $seal = $document['evidence_sha256'];
         unset($document['evidence_sha256']);

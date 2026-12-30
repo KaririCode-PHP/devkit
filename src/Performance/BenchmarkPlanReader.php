@@ -13,7 +13,7 @@ use KaririCode\Devkit\Exception\InvalidBenchmarkPlanException;
 use KaririCode\Devkit\Exception\InvalidBenchmarkToleranceException;
 
 /**
- * The part of the `performance` entry of devkit.php that `kcode perf:cachegrind` reads:
+ * Reads the plan of the instruction gate from the `performance` entry of devkit.php:
  *
  *     'performance' => [
  *         'benchmarks' => [
@@ -56,7 +56,7 @@ final readonly class BenchmarkPlanReader
             $benchmarks,
             self::modes($settings['modes'] ?? $standard->defaultModes),
             self::tolerance($settings['tolerance'] ?? $standard->tolerance, $standard->toleranceCeiling),
-            PerformanceSettings::path($settings, 'instruction_baseline') ?? 'performance-baseline.json',
+            PerformanceSettings::path($settings, 'instruction_baseline') ?? BenchmarkPlan::DEFAULT_BASELINE,
         );
     }
 

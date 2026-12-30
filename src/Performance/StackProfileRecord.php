@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Performance;
 
 /**
- * Projects a collected stack profile into the JSON document of `kcode perf:profile` (schema 1.0).
+ * Writes a collected stack profile as the JSON document of `kcode perf:profile` (schema 1.0).
  *
  * @internal
  */
@@ -18,8 +18,8 @@ final class StackProfileRecord
             'schema_version' => '1.0',
             'command' => 'perf:profile',
             'status' => 'collected',
-            'workload_sha256' => $profile->workloadSha256,
-            'provider' => 'excimer',
+            'workload_sha256' => $profile->workloadSha256->digits,
+            'provider' => StackProfile::PROVIDER,
             'provider_version' => $profile->providerVersion,
             'php_version' => $profile->phpVersion,
             'period_ms' => $profile->periodMs,
