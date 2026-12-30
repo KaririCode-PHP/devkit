@@ -105,10 +105,62 @@ jobs:
       - name: Coverage floor
         run: php tests/coverage-floor.php .kcode/build/clover.xml 95
 
-  mutation:
-    name: Full Mutation Campaign
+  # The campaign mutates all of src/ and is divided over runners by file. One job freezes the toolchain and the
+  # plan, each shard starts from those exact bytes, and the last one, which keeps the name of the gate, refuses
+  # anything but the complete campaign and applies the thresholds of infection.json5 to the sum.
+  mutation-plan:
+    name: Mutation Plan
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          coverage: none
+
+      - name: Test the mutation gate
+        run: python3 -B -m unittest discover --start-directory tests/Mutation --pattern 'test_*.py'
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins
+
+      - name: Initialize devkit
+        run: php bin/kcode init
+
+      - name: Audit resolved toolchain dependencies
+        run: composer audit --locked --working-dir=.kcode --no-plugins --no-scripts --format=plain
+
+      - name: Divide the campaign and freeze the toolchain
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/mutation"
+          python3 -B tests/Mutation/shards.py weights "$RUNNER_TEMP/weights.json"
+          php bin/kcode --no-docker evidence mutation-orchestrator plan "$RUNNER_TEMP/mutation/plan.json" --native-devkit --shards 6 "--weights=$RUNNER_TEMP/weights.json"
+          tar --create --zstd --file "$RUNNER_TEMP/mutation/toolchain.tar.zst" composer.lock vendor .kcode
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: mutation-plan
+          path: ${{ runner.temp }}/mutation/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+          overwrite: true
+
+  mutation-shard:
+    name: Mutation Shard ${{ matrix.index }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    needs: mutation-plan
+    strategy:
+      fail-fast: false
+      matrix:
+        index: [0, 1, 2, 3, 4, 5]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -123,29 +175,106 @@ jobs:
         env:
           fail-fast: 'true'
 
-      - name: Install dependencies
-        run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: mutation-plan
+          path: ${{ runner.temp }}/mutation
 
-      - name: Initialize devkit
-        run: php bin/kcode init
+      - name: Restore the frozen toolchain
+        run: tar --extract --zstd --file "$RUNNER_TEMP/mutation/toolchain.tar.zst"
 
-      - name: Audit resolved toolchain dependencies
-        run: composer audit --locked --working-dir=.kcode --no-plugins --no-scripts --format=plain
+      # Every mutant starts PHP and PHPUnit again, so these settings only make that start shorter: the extensions
+      # the suite needs, and OPcache on disk. The first run of the suite still measures with pcov
+      # (infection.json5). Infection serves a mutant under the path of the original file, so src/, tests/, build/
+      # and the projects that tests create in /tmp are never cached. Without pcov, a mutant that calls itself
+      # without end does not overflow the stack at once: the memory limit ends it.
+      - name: Prepare a lean PHP for the mutants
+        run: |
+          set -euo pipefail
+          lean="$RUNNER_TEMP/mutation-php"
+          mkdir -p "$lean/ini" "$lean/cache"
+          wanted='opcache|pdo|xml|ctype|curl|dom|fileinfo|iconv|mbstring|pcov|pdo_sqlite|phar|posix|simplexml|tokenizer|xmlreader|xmlwriter|excimer'
+          { cat "$(php -r 'echo PHP_CONFIG_FILE_SCAN_DIR;')"/*.ini; cat "$(php -r 'echo php_ini_loaded_file();')"; } \
+            | sed -nE "s#^[[:space:]]*((zend_)?extension)[[:space:]]*=[[:space:]]*\"?([^\"[:space:]]*/)?($wanted)(\.so)?\"?[[:space:]]*\$#\1=\4.so#p" \
+            | awk '!seen[$0]++' > "$lean/ini/10-extensions.ini"
+          cat "$lean/ini/10-extensions.ini"
+          printf '%s\n' "$GITHUB_WORKSPACE/src/*" "$GITHUB_WORKSPACE/tests/*" "$GITHUB_WORKSPACE/build/*" '/tmp/*' > "$lean/never-cached.txt"
+          cat > "$lean/ini/90-mutation.ini" <<INI
+          memory_limit=1536M
+          pcov.enabled=0
+          opcache.enable=1
+          opcache.enable_cli=1
+          opcache.jit=off
+          opcache.jit_buffer_size=0
+          opcache.file_cache=$lean/cache
+          opcache.file_cache_only=1
+          opcache.blacklist_filename=$lean/never-cached.txt
+          INI
+          export PHP_INI_SCAN_DIR="$lean/ini"
+          loaded="$(php -m | tr '[:upper:]' '[:lower:]')"
+          for extension in ${wanted//|/ }; do
+            grep -qx -e "$extension" -e "zend $extension" <<< "$loaded" || { echo "Missing extension: $extension"; exit 1; }
+          done
+          started="$(php -r 'echo "started";' 2>&1)"
+          [ "$started" = started ] || { echo "PHP does not start clean: $started"; exit 1; }
 
-      - name: Mutate all production source
-        run: php bin/kcode run infection --threads=4 --with-uncovered --with-timeouts --only-covering-test-cases --no-progress --show-mutations=0
+      - name: Mutate one part of the production source
+        env:
+          PHP_INI_SCAN_DIR: ${{ runner.temp }}/mutation-php/ini
+          INDEX: ${{ matrix.index }}
+        run: |
+          set -euo pipefail
+          # A plan names its run and attempt. A failed shard may run again with the plan of an earlier attempt.
+          GITHUB_RUN_ATTEMPT="$(jq -er '.identity.run | split(":")[1]' "$RUNNER_TEMP/mutation/plan.json")"
+          export GITHUB_RUN_ATTEMPT
+          php bin/kcode --no-docker evidence mutation-orchestrator run "$RUNNER_TEMP/mutation/plan.json" "build/shard-$INDEX" --mode shard --index "$INDEX" --threads 4 --trace
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: mutation-shard-${{ matrix.index }}
+          path: build/shard-${{ matrix.index }}/
+          if-no-files-found: warn
+          retention-days: 7
+          overwrite: true
+
+  mutation:
+    name: Full Mutation Campaign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [mutation-plan, mutation-shard]
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: mutation-plan
+          path: ${{ runner.temp }}/mutation
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: mutation-shard-*
+          path: ${{ runner.temp }}/shards
+
+      - name: Require the complete campaign and its thresholds
+        run: |
+          set -euo pipefail
+          for directory in "$RUNNER_TEMP"/shards/mutation-shard-*; do
+            mv "$directory" "$RUNNER_TEMP/shards/shard-${directory##*-}"
+          done
+          python3 -B tests/Mutation/shards.py gate "$RUNNER_TEMP/mutation/plan.json" "$RUNNER_TEMP/shards" mutation-result.json --threads 4
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:
           name: mutation-evidence
-          path: |
-            build/infection/summary.log
-            build/infection/infection.log
-            build/infection/infection.json
-            .kcode/composer.lock
+          path: mutation-result.json
           if-no-files-found: warn
           retention-days: 7
+          overwrite: true
 
   composer-transport-proof:
     name: Composer Owner Transport Proof
@@ -244,7 +373,7 @@ jobs:
     name: PHAR Build Smoke Test
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    needs: [quality, mutation, composer-transport-proof]
+    # Runs beside the other gates. attest-candidate waits for them.
     outputs:
       phar_sha256: ${{ steps.candidate.outputs.phar_sha256 }}
       evidence_sha256: ${{ steps.candidate.outputs.evidence_sha256 }}
@@ -549,7 +678,7 @@ jobs:
     name: Release Candidate Attestation
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    needs: build-phar
+    needs: [build-phar, quality, mutation, composer-transport-proof]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       id-token: write

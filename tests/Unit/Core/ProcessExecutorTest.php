@@ -186,7 +186,7 @@ final class ProcessExecutorTest extends TestCase
     #[Test]
     public function ensureContainerDoesNothingWhenTheServiceIsRunning(): void
     {
-        $log = sys_get_temp_dir() . '/devkit_fake_docker_' . uniqid() . '.log';
+        $log = sys_get_temp_dir() . '/devkit_fake_docker_' . bin2hex(random_bytes(8)) . '.log';
         $executor = new ProcessExecutor($this->projectRoot, $this->fakeRuntime($this->fakeDocker($log, running: true)));
 
         $this->assertSame(0, $executor->ensureContainer());
@@ -198,7 +198,7 @@ final class ProcessExecutorTest extends TestCase
     #[Test]
     public function ensureContainerStartsAStoppedService(): void
     {
-        $log = sys_get_temp_dir() . '/devkit_fake_docker_' . uniqid() . '.log';
+        $log = sys_get_temp_dir() . '/devkit_fake_docker_' . bin2hex(random_bytes(8)) . '.log';
         $executor = new ProcessExecutor($this->projectRoot, $this->fakeRuntime($this->fakeDocker($log, running: false)));
 
         $this->assertSame(0, $executor->ensureContainer());

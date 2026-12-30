@@ -8,6 +8,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- CI divides the full mutation campaign over six runners and starts the mutants with a lean PHP. `Full Mutation Campaign`
+  still decides: it refuses an incomplete campaign and applies the unchanged thresholds to the sum of all mutants. The
+  PHAR smoke test no longer waits for the quality, mutation and Composer transport jobs; the attestation of the candidate
+  does.
+
+### Fixed
+
+- Tests that run at the same time no longer share a temporary directory, which made mutation results differ between runs.
+
 ---
 
 ## [1.16.0] — 2026-12-29

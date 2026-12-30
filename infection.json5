@@ -12,6 +12,8 @@
         "configDir": ".",
         "customPath": ".kcode/vendor/bin/phpunit"
     },
+    // The mutants may run without pcov; the first run of the suite needs it to map tests to lines.
+    "initialTestsPhpOptions": "-d pcov.enabled=1 -d opcache.enable_cli=0",
     "mutators": { "@default": true },
     "testFramework": "phpunit",
     "minMsi": 80,

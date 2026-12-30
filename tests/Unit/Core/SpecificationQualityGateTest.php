@@ -33,7 +33,7 @@ final class SpecificationQualityGateTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->root = sys_get_temp_dir() . '/kcode_quality_gate_' . uniqid();
+        $this->root = sys_get_temp_dir() . '/kcode_quality_gate_' . bin2hex(random_bytes(8));
         mkdir($this->root . '/specification', 0o700, true);
     }
 

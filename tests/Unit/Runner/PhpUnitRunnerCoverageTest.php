@@ -30,7 +30,7 @@ final class PhpUnitRunnerCoverageTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->projectRoot = sys_get_temp_dir() . '/devkit_phpunit_runner_' . uniqid();
+        $this->projectRoot = sys_get_temp_dir() . '/devkit_phpunit_runner_' . bin2hex(random_bytes(8));
         mkdir($this->projectRoot . '/.kcode/vendor/bin', 0o777, true);
 
         // Stand-in for PHPUnit that prints the arguments it receives.

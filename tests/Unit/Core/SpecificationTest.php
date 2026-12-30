@@ -31,7 +31,7 @@ final class SpecificationTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->directory = sys_get_temp_dir() . '/kcode_specification_' . uniqid();
+        $this->directory = sys_get_temp_dir() . '/kcode_specification_' . bin2hex(random_bytes(8));
     }
 
     protected function tearDown(): void

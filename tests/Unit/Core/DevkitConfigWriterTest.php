@@ -20,7 +20,7 @@ final class DevkitConfigWriterTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->root = sys_get_temp_dir() . '/devkit_writer_test_' . uniqid();
+        $this->root = sys_get_temp_dir() . '/devkit_writer_test_' . bin2hex(random_bytes(8));
         mkdir($this->root, 0o777, true);
         $this->writer = new DevkitConfigWriter();
     }

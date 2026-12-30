@@ -27,7 +27,7 @@ final class ToolchainStateTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->root = sys_get_temp_dir() . '/devkit_state_test_' . uniqid();
+        $this->root = sys_get_temp_dir() . '/devkit_state_test_' . bin2hex(random_bytes(8));
         mkdir($this->root . '/.kcode/vendor', 0o777, true);
         file_put_contents($this->root . '/composer.json', '{"name": "kariricode/validator"}');
         file_put_contents($this->root . '/.kcode/composer.json', '{"require": {"phpunit/phpunit": "^12.5"}}');
