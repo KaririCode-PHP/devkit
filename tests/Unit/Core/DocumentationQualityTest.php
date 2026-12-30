@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationQuality;
+use KaririCode\Devkit\Documentation\ApiCoverage;
+use KaririCode\Devkit\Documentation\ApiCoverageRecord;
 use KaririCode\Devkit\Documentation\ExampleVerification;
 use KaririCode\Devkit\Documentation\ExampleVerificationRecord;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -13,6 +15,8 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(DocumentationQuality::class)]
 #[CoversClass(ExampleVerification::class)]
 #[CoversClass(ExampleVerificationRecord::class)]
+#[CoversClass(ApiCoverage::class)]
+#[CoversClass(ApiCoverageRecord::class)]
 final class DocumentationQualityTest extends DocumentationProjectTestCase
 {
     #[Test]
@@ -31,11 +35,11 @@ final class DocumentationQualityTest extends DocumentationProjectTestCase
             'issues' => [],
         ];
 
-        $this->assertSame($report, $quality->coverage($this->root));
-        $this->assertSame([...$report, 'minimum' => 66], $quality->coverage($this->root, 66));
-        $this->assertSame([...$report, 'minimum' => 67, 'issues' => ['PHPDoc presence is below the requested minimum.']], $quality->coverage($this->root, 67));
-        $this->assertSame([...$report, 'minimum' => 0], $quality->coverage($this->root, 0));
-        $this->assertSame([...$report, 'minimum' => -5], $quality->coverage($this->root, -5));
+        $this->assertSame($report, ApiCoverageRecord::fields($quality->coverage($this->root)));
+        $this->assertSame([...$report, 'minimum' => 66], ApiCoverageRecord::fields($quality->coverage($this->root, 66)));
+        $this->assertSame([...$report, 'minimum' => 67, 'issues' => ['PHPDoc presence is below the requested minimum.']], ApiCoverageRecord::fields($quality->coverage($this->root, 67)));
+        $this->assertSame([...$report, 'minimum' => 0], ApiCoverageRecord::fields($quality->coverage($this->root, 0)));
+        $this->assertSame([...$report, 'minimum' => -5], ApiCoverageRecord::fields($quality->coverage($this->root, -5)));
     }
 
     #[Test]
@@ -44,9 +48,9 @@ final class DocumentationQualityTest extends DocumentationProjectTestCase
         $quality = new DocumentationQuality();
         $report = ['schemaVersion' => '1.0', 'candidates' => 0, 'documented' => 0, 'undocumented' => 0, 'percentage' => null, 'minimum' => null, 'missing' => [], 'issues' => []];
 
-        $this->assertSame($report, $quality->coverage($this->root));
-        $this->assertSame([...$report, 'minimum' => 0], $quality->coverage($this->root, 0));
-        $this->assertSame([...$report, 'minimum' => 1, 'issues' => ['No API candidates: coverage threshold cannot be established.']], $quality->coverage($this->root, 1));
+        $this->assertSame($report, ApiCoverageRecord::fields($quality->coverage($this->root)));
+        $this->assertSame([...$report, 'minimum' => 0], ApiCoverageRecord::fields($quality->coverage($this->root, 0)));
+        $this->assertSame([...$report, 'minimum' => 1, 'issues' => ['No API candidates: coverage threshold cannot be established.']], ApiCoverageRecord::fields($quality->coverage($this->root, 1)));
     }
 
     #[Test]

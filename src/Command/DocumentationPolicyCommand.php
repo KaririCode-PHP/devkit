@@ -11,10 +11,9 @@ use KaririCode\Devkit\Core\DocumentationProvenance;
 use KaririCode\Devkit\Core\DocumentationQuality;
 use KaririCode\Devkit\Core\DocumentationReferences;
 use KaririCode\Devkit\Documentation\AnchorRecord;
-use KaririCode\Devkit\Documentation\ExampleVerificationRecord;
-use KaririCode\Devkit\Documentation\InventoryRecord;
-use KaririCode\Devkit\Documentation\LintRecord;
-use KaririCode\Devkit\Documentation\ProvenanceRecord;
+use KaririCode\Devkit\Documentation\QualityPolicy;
+use KaririCode\Devkit\Documentation\QualityReport;
+use KaririCode\Devkit\Documentation\QualityReportRecord;
 use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use KaririCode\Devkit\Exception\UnexpectedDocumentationPolicyArgumentException;
 use Override;
@@ -56,27 +55,19 @@ final class DocumentationPolicyCommand extends AbstractCommand
             return $this->references($root, $arguments);
         }
 
-        $options = $this->options($arguments);
+        $policy = $this->policy($arguments);
         $quality = new DocumentationQuality();
-        $checks = [
-            'structure' => InventoryRecord::fields(new DocumentationInventory()->discover($root)),
-            'lint' => LintRecord::fields(new DocumentationLint()->check($root)),
-            'references' => AnchorRecord::fields(new DocumentationReferences()->check($root)),
-            'coverage' => $quality->coverage($root, $options['minimum']),
-            'examples' => ExampleVerificationRecord::fields($quality->verifyExamples($root, $options['strict'])),
-        ];
-        if ($options['provenance']) {
-            $checks['provenance'] = ProvenanceRecord::fields(new DocumentationProvenance()->verify($root));
-        }
-        $failed = [];
-        foreach ($checks as $name => $check) {
-            if ([] !== $check['issues']) {
-                $failed[] = $name;
-            }
-        }
-        $this->line(json_encode(['schemaVersion' => '1.0', 'passed' => [] === $failed, 'failed' => $failed, 'checks' => $checks], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $report = new QualityReport(
+            structure: new DocumentationInventory()->discover($root),
+            lint: new DocumentationLint()->check($root),
+            references: new DocumentationReferences()->check($root),
+            coverage: $quality->coverage($root, $policy->minimum),
+            examples: $quality->verifyExamples($root, $policy->requireComplete),
+            provenance: $policy->provenance ? new DocumentationProvenance()->verify($root) : null,
+        );
+        $this->line(json_encode(QualityReportRecord::fields($report), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
-        return [] === $failed ? 0 : 1;
+        return [] === $report->failed ? 0 : 1;
     }
 
     /**
@@ -99,19 +90,17 @@ final class DocumentationPolicyCommand extends AbstractCommand
      * Read the policy options, each at most once, and refuse any other argument.
      *
      * @param list<string> $arguments
-     *
-     * @return array{minimum: ?int, strict: bool, provenance: bool}
      */
-    private function options(array $arguments): array
+    private function policy(array $arguments): QualityPolicy
     {
         $minimum = null;
-        $strict = false;
+        $requireComplete = false;
         $provenance = false;
         foreach ($arguments as $argument) {
             if (null === $minimum && 1 === preg_match('/^--min=(100|[1-9]?[0-9])$/D', $argument, $match)) {
                 $minimum = (int) $match[1];
-            } elseif ('--require-complete' === $argument && ! $strict) {
-                $strict = true;
+            } elseif ('--require-complete' === $argument && ! $requireComplete) {
+                $requireComplete = true;
             } elseif ('--provenance' === $argument && ! $provenance) {
                 $provenance = true;
             } else {
@@ -119,6 +108,6 @@ final class DocumentationPolicyCommand extends AbstractCommand
             }
         }
 
-        return ['minimum' => $minimum, 'strict' => $strict, 'provenance' => $provenance];
+        return new QualityPolicy($minimum, $requireComplete, $provenance);
     }
 }

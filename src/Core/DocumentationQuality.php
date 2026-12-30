@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\ApiCoverage;
 use KaririCode\Devkit\Documentation\ExampleSyntax;
 use KaririCode\Devkit\Documentation\ExampleVerification;
+use KaririCode\Devkit\Documentation\MissingPhpDoc;
 
 /**
  * Opt-in documentation gates. No example or application code is executed.
  *
  * @internal
- *
- * @phpstan-type Missing array{owner: string, kind: string, name: string, line: int}
  */
 final readonly class DocumentationQuality
 {
@@ -21,8 +21,7 @@ final readonly class DocumentationQuality
         private DocumentationExamples $examples = new DocumentationExamples(),
     ) {}
 
-    /** @return array{schemaVersion: string, candidates: int, documented: int, undocumented: int, percentage: ?float, minimum: ?int, missing: list<Missing>, issues: list<string>} */
-    public function coverage(string $root, ?int $minimum = null): array
+    public function coverage(string $root, ?int $minimum = null): ApiCoverage
     {
         $candidates = 0;
         $documented = 0;
@@ -32,28 +31,12 @@ final readonly class DocumentationQuality
             $documented += $surface->documented;
             foreach ($surface->items as $item) {
                 if (! $item->documented && $item->status->isApi()) {
-                    $missing[] = [
-                        'owner' => $surface->name,
-                        'kind' => $item->kind->value,
-                        'name' => $item->name,
-                        'line' => $item->line,
-                    ];
+                    $missing[] = new MissingPhpDoc($surface->name, $item);
                 }
             }
         }
 
-        $percentage = 0 === $candidates ? null : 100.0 * (float) $documented / (float) $candidates;
-
-        return [
-            'schemaVersion' => '1.0',
-            'candidates' => $candidates,
-            'documented' => $documented,
-            'undocumented' => $candidates - $documented,
-            'percentage' => null === $percentage ? null : round($percentage, 2),
-            'minimum' => $minimum,
-            'missing' => $missing,
-            'issues' => $this->minimumIssues($candidates, $documented, $minimum),
-        ];
+        return new ApiCoverage($candidates, $documented, $minimum, $missing, $this->minimumIssues($candidates, $documented, $minimum));
     }
 
     /**

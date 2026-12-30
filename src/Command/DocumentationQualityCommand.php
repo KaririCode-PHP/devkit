@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationQuality;
+use KaririCode\Devkit\Documentation\ApiCoverageRecord;
 use KaririCode\Devkit\Documentation\ExampleVerificationRecord;
 use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
@@ -69,9 +70,9 @@ final class DocumentationQualityCommand extends AbstractCommand
             }
             $minimum = (int) $match[1];
         }
-        $report = new DocumentationQuality()->coverage($root, $minimum);
-        $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $coverage = new DocumentationQuality()->coverage($root, $minimum);
+        $this->line(json_encode(ApiCoverageRecord::fields($coverage), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
-        return [] === $report['issues'] ? 0 : 1;
+        return [] === $coverage->issues ? 0 : 1;
     }
 }
