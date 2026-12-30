@@ -31,6 +31,8 @@ use const PHP_BINARY;
  */
 final class DocumentationExamplesRunCommand extends AbstractCommand
 {
+    private const int MAX_TIMEOUT_SECONDS = 300;
+
     #[Override]
     public function name(): string
     {
@@ -97,8 +99,8 @@ final class DocumentationExamplesRunCommand extends AbstractCommand
     private function timeout(array $arguments): ?int
     {
         $known = array_filter($arguments, static fn(string $argument): bool => '--json' === $argument || str_starts_with($argument, '--timeout='));
-        $value = $this->option($arguments, 'timeout', '30');
-        if (\count($known) !== \count($arguments) || 1 !== preg_match('/^[1-9]\d{0,2}$/D', (string) $value) || (int) $value > 300) {
+        $value = $this->option($arguments, 'timeout', (string) DocumentationExampleRun::DEFAULT_TIMEOUT_SECONDS);
+        if (\count($known) !== \count($arguments) || 1 !== preg_match('/^[1-9]\d{0,2}$/D', (string) $value) || (int) $value > self::MAX_TIMEOUT_SECONDS) {
             return null;
         }
 

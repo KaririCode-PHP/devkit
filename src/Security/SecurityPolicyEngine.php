@@ -16,7 +16,7 @@ final readonly class SecurityPolicyEngine
     /** @param list<ProviderScanReport> $reports */
     public function evaluate(SecurityConfiguration $configuration, SecurityPolicy $policy, string $scope, array $reports): PolicyDecision
     {
-        if (1 !== preg_match('/\A[0-9a-f]{64}\z/', $scope) || ! array_is_list($reports) || \count($reports) > 64) {
+        if (1 !== preg_match('/\A[0-9a-f]{64}\z/', $scope) || ! array_is_list($reports) || \count($reports) > SecurityConfiguration::MAX_PROVIDERS) {
             throw InvalidSecurityPolicyEvaluationException::malformedScopeOrReportList();
         }
         $seen = [];

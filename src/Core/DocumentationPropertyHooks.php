@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Core;
 use KaririCode\Devkit\Documentation\HookBody;
 use KaririCode\Devkit\Documentation\HookKind;
 use KaririCode\Devkit\Documentation\PropertyHook;
+use KaririCode\Devkit\Documentation\Punctuation;
 use PhpToken;
 
 /**
@@ -16,6 +17,9 @@ use PhpToken;
  */
 final class DocumentationPropertyHooks
 {
+    /** What makes the block a source on its own; positions in it are ahead of those in the block by its length. */
+    private const string OPENING_TAG = '<?php ';
+
     /** @return list<PropertyHook> */
     public function extract(?string $block): array
     {
@@ -23,11 +27,11 @@ final class DocumentationPropertyHooks
             return [];
         }
 
-        $tokens = array_values(array_filter(PhpToken::tokenize('<?php ' . $block), static fn(PhpToken $token): bool => ! $token->isIgnorable()));
+        $tokens = array_values(array_filter(PhpToken::tokenize(self::OPENING_TAG . $block), static fn(PhpToken $token): bool => ! $token->isIgnorable()));
         $hooks = [];
         $start = 1;
         $count = \count($tokens);
-        while ($start < $count && ! $tokens[$start]->is(125)) {
+        while ($start < $count && ! $tokens[$start]->is(Punctuation::CLOSING_BRACE)) {
             $header = $this->header($block, $tokens, $start);
             if (null === $header) {
                 break;
@@ -55,8 +59,8 @@ final class DocumentationPropertyHooks
         $words = [];
         for ($i = $start, $count = \count($tokens); $i < $count; ++$i) {
             $token = $tokens[$i];
-            if (0 === $depth && $kind instanceof HookKind && $token->is([T_DOUBLE_ARROW, 123, 59])) {
-                $signature = trim(substr($block, $tokens[$start]->pos - 6, $token->pos - $tokens[$start]->pos));
+            if (0 === $depth && $kind instanceof HookKind && $token->is([T_DOUBLE_ARROW, Punctuation::OPENING_BRACE, Punctuation::SEMICOLON])) {
+                $signature = trim(substr($block, $tokens[$start]->pos - \strlen(self::OPENING_TAG), $token->pos - $tokens[$start]->pos));
 
                 return [new PropertyHook($kind, $signature, $this->body($token), isset($words['final']), isset($words['&'])), $i];
             }
@@ -65,7 +69,7 @@ final class DocumentationPropertyHooks
                 $kind = HookKind::tryFrom($word);
                 $words[$word] = true;
             }
-            $depth += $this->depthChange($token);
+            $depth += Punctuation::depthChange($token);
         }
 
         return null;
@@ -76,7 +80,7 @@ final class DocumentationPropertyHooks
     {
         return match ($delimiter->id) {
             T_DOUBLE_ARROW => HookBody::Expression,
-            123 => HookBody::Block,
+            Punctuation::OPENING_BRACE => HookBody::Block,
             default => HookBody::Abstract,
         };
     }
@@ -90,24 +94,15 @@ final class DocumentationPropertyHooks
         $depth = HookBody::Block === $body ? 1 : 0;
         for ($i = $delimiter + 1, $count = \count($tokens); $i < $count; ++$i) {
             $token = $tokens[$i];
-            if (HookBody::Expression === $body && 0 === $depth && $token->is(59)) {
+            if (HookBody::Expression === $body && 0 === $depth && $token->is(Punctuation::SEMICOLON)) {
                 return $i + 1;
             }
-            $depth += $this->depthChange($token);
+            $depth += Punctuation::depthChange($token);
             if (HookBody::Block === $body && 0 === $depth) {
                 return $i + 1;
             }
         }
 
         return \count($tokens);
-    }
-
-    private function depthChange(PhpToken $token): int
-    {
-        return match (true) {
-            $token->is([40, 91, 123, T_ATTRIBUTE, T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES]) => 1,
-            $token->is([41, 93, 125]) => -1,
-            default => 0,
-        };
     }
 }

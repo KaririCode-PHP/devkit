@@ -22,6 +22,12 @@ final readonly class SecurityConfiguration
      */
     public const string EXECUTABLE_PATH = '~\A(?=[^\x00-\x1f\x7f]{1,4096}\z)(?:/(?!\.\.?(?:/|\z))[^/\x00-\x1f\x7f]+)+\z~';
 
+    /** The most providers one scan may have, which is also the most reports its evidence may hold. */
+    public const int MAX_PROVIDERS = 64;
+
+    /** The deepest nesting that is decoded; the schema needs three levels. */
+    private const int DEPTH = 16;
+
     /**
      * @param list<string> $required The ids of the providers that have to complete, in byte order
      * @param array<string, ConfiguredProvider> $providers By id, in byte order
@@ -36,7 +42,7 @@ final readonly class SecurityConfiguration
     {
         $root = self::decode($json);
         $transport = self::transport($root);
-        if (! \is_array($root->required) || [] === $root->required || ! \is_array($root->providers) || \count($root->providers) > 64) {
+        if (! \is_array($root->required) || [] === $root->required || ! \is_array($root->providers) || \count($root->providers) > self::MAX_PROVIDERS) {
             throw InvalidSecurityConfigurationException::invalidRequiredOrProviderList();
         }
         $providers = self::providers($root->providers);
@@ -50,17 +56,17 @@ final readonly class SecurityConfiguration
     /** The decoded document, once its size, its syntax, the uniqueness of its member names and its type are checked. */
     private static function decode(string $json): stdClass
     {
-        if (\strlen($json) > 65_536) {
+        if (\strlen($json) > TrustedPolicyLoader::MAX_BYTES) {
             throw InvalidSecurityConfigurationException::sizeExceeded();
         }
 
-        if (! json_validate($json, 16)) {
+        if (! json_validate($json, self::DEPTH)) {
             throw InvalidSecurityConfigurationException::invalidJson();
         }
 
         self::rejectDuplicateKeys($json);
 
-        return Decoded::object(json_decode($json, false, 16, JSON_THROW_ON_ERROR)) ?? throw InvalidSecurityConfigurationException::invalidEnvelope();
+        return Decoded::object(json_decode($json, false, self::DEPTH, JSON_THROW_ON_ERROR)) ?? throw InvalidSecurityConfigurationException::invalidEnvelope();
     }
 
     /** The transport of configuration 1.1, null in 1.0; any other version or set of members is refused. */
@@ -128,7 +134,7 @@ final readonly class SecurityConfiguration
             new ProviderPin(
                 self::executablePath($entry->path),
                 self::text($entry->sha256, '/\A[0-9a-f]{64}\z/'),
-                new ExecutionBudget(self::limit($entry->timeout_ms, 300_000), self::limit($entry->output_bytes, 16_777_216)),
+                new ExecutionBudget(self::limit($entry->timeout_ms, ExecutionBudget::MAX_TIMEOUT_MS), self::limit($entry->output_bytes, ExecutionBudget::MAX_OUTPUT_BYTES)),
             ),
         );
     }
@@ -216,7 +222,7 @@ final readonly class SecurityConfiguration
         if (':' !== ($json[$next] ?? '')) {
             return null;
         }
-        $decoded = json_decode(substr($json, $start, $end - $start + 1), false, 16, JSON_THROW_ON_ERROR);
+        $decoded = json_decode(substr($json, $start, $end - $start + 1), false, self::DEPTH, JSON_THROW_ON_ERROR);
         // The document was validated first, and a string token of valid JSON decodes to a string: this only narrows the type.
         if (! \is_string($decoded)) {
             throw InvalidSecurityConfigurationException::invalidProperty();

@@ -17,6 +17,8 @@ use Override;
  */
 final class DocumentationExportCommand extends AbstractCommand
 {
+    private const string RELEASE = '--release=';
+
     #[Override]
     public function name(): string
     {
@@ -39,8 +41,8 @@ final class DocumentationExportCommand extends AbstractCommand
     public function execute(Devkit $devkit, array $arguments): int
     {
         $tag = null;
-        if (1 === \count($arguments) && str_starts_with($arguments[0], '--release=')) {
-            $tag = substr($arguments[0], 10);
+        if (1 === \count($arguments) && str_starts_with($arguments[0], self::RELEASE)) {
+            $tag = substr($arguments[0], \strlen(self::RELEASE));
         } elseif ([] !== $arguments && ['--provenance'] !== $arguments) {
             throw InvalidDocumentationCommandArgumentsException::duringExport();
         }

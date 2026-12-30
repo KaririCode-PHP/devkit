@@ -15,6 +15,9 @@ use KaririCode\Devkit\Exception\InvalidTrustedPolicyException;
  */
 final readonly class TrustedPolicyLoader
 {
+    /** The largest document an owner may supply: 64 KiB. */
+    public const int MAX_BYTES = 65_536;
+
     public static function configuration(string $bytes, string $expectedDigest): SecurityConfiguration
     {
         self::checkDigest($bytes, $expectedDigest);
@@ -54,7 +57,7 @@ final readonly class TrustedPolicyLoader
 
     private static function checkDigest(string $bytes, string $expectedDigest): void
     {
-        if (\strlen($bytes) > 65_536 || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $expectedDigest)
+        if (\strlen($bytes) > self::MAX_BYTES || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $expectedDigest)
             || ! hash_equals($expectedDigest, hash('sha256', $bytes))) {
             throw InvalidTrustedPolicyException::ownerDocumentIntegrityFailed();
         }

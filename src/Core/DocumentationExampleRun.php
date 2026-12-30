@@ -26,6 +26,9 @@ final readonly class DocumentationExampleRun
 {
     public const string PRELUDE = 'tests/Documentation/prelude.php';
 
+    /** The time an example may take when the caller sets none. */
+    public const int DEFAULT_TIMEOUT_SECONDS = 30;
+
     /** The longest output an outcome keeps, from its end. */
     private const int OUTPUT_LIMIT = 4000;
 
@@ -36,7 +39,7 @@ final readonly class DocumentationExampleRun
     public function __construct(
         private ProcessExecutor $executor,
         private string $php,
-        private int $timeoutSeconds = 30,
+        private int $timeoutSeconds = self::DEFAULT_TIMEOUT_SECONDS,
         private DocumentationExampleCollection $collection = new DocumentationExampleCollection(),
     ) {}
 
@@ -121,7 +124,7 @@ final readonly class DocumentationExampleRun
     {
         $status = match (true) {
             $result->timedOut => ExampleStatus::Timeout,
-            127 === $result->exitCode => ExampleStatus::Incomplete,
+            ProcessExecutor::NOT_FOUND === $result->exitCode => ExampleStatus::Incomplete,
             $result->success => ExampleStatus::Passed,
             default => ExampleStatus::Failed,
         };

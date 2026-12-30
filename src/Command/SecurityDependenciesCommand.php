@@ -11,6 +11,7 @@ use KaririCode\Devkit\Security\DependencyInventory;
 use KaririCode\Devkit\Security\DependencyReview;
 use KaririCode\Devkit\Security\DependencyReviewRecord;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\SecurityEvidence;
 use Override;
 
 /**
@@ -73,7 +74,7 @@ final class SecurityDependenciesCommand extends AbstractCommand
      */
     private function review(array $options): DependencyReview|string
     {
-        $sbom = DocumentFile::read($options['sbom'], 16_777_216);
+        $sbom = DocumentFile::read($options['sbom'], DependencyInventory::MAX_BYTES);
 
         try {
             if (null === $sbom) {
@@ -83,7 +84,7 @@ final class SecurityDependenciesCommand extends AbstractCommand
         } catch (InvalidArgumentException) {
             return 'The SBOM was not admitted: it must be a CycloneDX 1.5 file written by kcode sbom of this DevKit release, of at most 16 MiB.';
         }
-        $evidence = isset($options['evidence']) ? DocumentFile::read($options['evidence'], 8_388_608) : null;
+        $evidence = isset($options['evidence']) ? DocumentFile::read($options['evidence'], SecurityEvidence::MAX_BYTES) : null;
 
         try {
             return DependencyReview::create($inventory, hash('sha256', $sbom), isset($options['evidence']) ? $evidence ?? throw UnreadableDependencyReviewInputException::evidence() : null);

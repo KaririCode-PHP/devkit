@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\Punctuation;
 use KaririCode\Devkit\Documentation\Relationships;
 use KaririCode\Devkit\Documentation\TraitUse;
 use KaririCode\Devkit\Exception\InvalidDocumentationDeclarationException;
@@ -27,16 +28,16 @@ final readonly class DocumentationRelationships
         $clause = null;
         for ($i = $nameIndex + 1, $count = \count($this->tokens); $i < $count; ++$i) {
             $token = $this->tokens[$i];
-            if ($token->is(123)) {
+            if ($token->is(Punctuation::OPENING_BRACE)) {
                 return new Relationships($extends, $implements, $this->traitUses($i), $backingType);
             }
-            if ($token->is([T_EXTENDS, T_IMPLEMENTS, 58])) {
+            if ($token->is([T_EXTENDS, T_IMPLEMENTS, Punctuation::COLON])) {
                 $clause = $token->id;
             } elseif ($this->isName($token)) {
                 match ($clause) {
                     T_EXTENDS => $extends[] = $token->text,
                     T_IMPLEMENTS => $implements[] = $token->text,
-                    58 => $backingType = $token->text,
+                    Punctuation::COLON => $backingType = $token->text,
                     default => null,
                 };
             }
@@ -52,7 +53,7 @@ final readonly class DocumentationRelationships
         $depth = 0;
         for ($i = $opening + 1, $count = \count($this->tokens); $i < $count; ++$i) {
             $token = $this->tokens[$i];
-            if (0 === $depth && $token->is(125)) {
+            if (0 === $depth && $token->is(Punctuation::CLOSING_BRACE)) {
                 return $uses;
             }
             if (0 === $depth && $token->is(T_USE)) {
@@ -61,7 +62,7 @@ final readonly class DocumentationRelationships
 
                 continue;
             }
-            $depth += $this->depthChange($token);
+            $depth += Punctuation::depthChange($token);
         }
 
         throw InvalidDocumentationDeclarationException::unclosedRelationshipBody();
@@ -75,8 +76,8 @@ final readonly class DocumentationRelationships
             $token = $this->tokens[$i];
             if ($this->isName($token)) {
                 $names[] = $token->text;
-            } elseif ($token->is([59, 123])) {
-                $end = $token->is(123) ? $this->adaptationEnd($i) : $i;
+            } elseif ($token->is([Punctuation::SEMICOLON, Punctuation::OPENING_BRACE])) {
+                $end = $token->is(Punctuation::OPENING_BRACE) ? $this->adaptationEnd($i) : $i;
                 $adaptations = $end !== $i ? substr($this->bytes, $token->pos, $this->tokens[$end]->pos + 1 - $token->pos) : null;
 
                 return [new TraitUse($names, $this->tokens[$start]->line, $adaptations), $end];
@@ -90,22 +91,13 @@ final readonly class DocumentationRelationships
     {
         $depth = 1;
         for ($i = $start + 1, $count = \count($this->tokens); $i < $count; ++$i) {
-            $depth += $this->depthChange($this->tokens[$i]);
+            $depth += Punctuation::depthChange($this->tokens[$i]);
             if (0 === $depth) {
                 return $i;
             }
         }
 
         throw InvalidDocumentationDeclarationException::unclosedTraitAdaptation();
-    }
-
-    private function depthChange(PhpToken $token): int
-    {
-        return match (true) {
-            $token->is([40, 91, 123, T_ATTRIBUTE, T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES]) => 1,
-            $token->is([41, 93, 125]) => -1,
-            default => 0,
-        };
     }
 
     private function isName(PhpToken $token): bool

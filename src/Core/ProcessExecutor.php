@@ -32,6 +32,20 @@ use const STDOUT;
  */
 final readonly class ProcessExecutor
 {
+    /** Exit status of a command that could not be started, as a shell reports it. */
+    public const int NOT_FOUND = 127;
+
+    /** Exit status of a command killed at its time limit, as timeout(1) reports it. */
+    public const int TIMED_OUT = 124;
+
+    /** The signal by its number: PHP names it in the pcntl extension, which Devkit does not require. */
+    private const int SIGKILL = 9;
+
+    private const int CHUNK_BYTES = 8192;
+
+    /** The longest wait for output: one second. */
+    private const int WAIT_US = 1_000_000;
+
     /**
      * @param bool $attachedOutputToStderr Send the standard output of attached commands to standard error, so that
      *                                     the standard output of kcode carries nothing but a JSON document
@@ -89,7 +103,7 @@ final readonly class ProcessExecutor
         if (! \is_resource($process)) {
             return new ToolResult(
                 toolName: $toolName,
-                exitCode: 127,
+                exitCode: self::NOT_FOUND,
                 stdout: '',
                 stderr: 'Failed to spawn process: ' . implode(' ', $command),
                 elapsedSeconds: 0.0,
@@ -102,7 +116,7 @@ final readonly class ProcessExecutor
         [$stdout, $stderr, $timedOut] = $this->drain($pipes[1], $pipes[2], $deadline);
 
         if ($timedOut) {
-            proc_terminate($process, 9);
+            proc_terminate($process, self::SIGKILL);
         }
 
         fclose($pipes[1]);
@@ -113,7 +127,7 @@ final readonly class ProcessExecutor
 
         return new ToolResult(
             toolName: $toolName,
-            exitCode: $timedOut ? 124 : $exitCode,
+            exitCode: $timedOut ? self::TIMED_OUT : $exitCode,
             stdout: $stdout,
             stderr: $stderr,
             elapsedSeconds: round($elapsed, 3),
@@ -136,7 +150,7 @@ final readonly class ProcessExecutor
         $process = proc_open($command, [0 => STDIN, 1 => $this->attachedOutputToStderr ? STDERR : STDOUT, 2 => STDERR], $pipes, $this->workingDirectory);
 
         if (! \is_resource($process)) {
-            return 127;
+            return self::NOT_FOUND;
         }
 
         return proc_close($process);
@@ -254,7 +268,7 @@ final readonly class ProcessExecutor
     private function readPipes(array &$open, array &$buffers): void
     {
         foreach ($open as $name => $pipe) {
-            $chunk = fread($pipe, 8192);
+            $chunk = fread($pipe, self::CHUNK_BYTES);
 
             if (\is_string($chunk) && '' !== $chunk) {
                 $buffers[$name] .= $chunk;
@@ -266,9 +280,9 @@ final readonly class ProcessExecutor
         }
     }
 
-    /** The stream_select() wait in microseconds: one second, or what is left before the deadline if less. */
+    /** The stream_select() wait in microseconds: WAIT_US, or what is left before the deadline if less. */
     private function wait(?float $remaining): int
     {
-        return null === $remaining ? 1_000_000 : min(1_000_000, (int) ceil($remaining * 1e6));
+        return null === $remaining ? self::WAIT_US : min(self::WAIT_US, (int) ceil($remaining * 1e6));
     }
 }

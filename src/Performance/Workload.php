@@ -16,6 +16,8 @@ use KaririCode\Devkit\Exception\InvalidPerformanceWorkloadException;
  */
 final readonly class Workload
 {
+    private const int MAX_WARMUP = 100;
+
     /**
      * @param string       $script    The absolute path of the script
      * @param list<string> $arguments Its arguments after the number of passes
@@ -26,7 +28,7 @@ final readonly class Workload
         public array $arguments,
         public int $warmup,
     ) {
-        if (! str_starts_with($script, '/') || $warmup < 0 || $warmup > 100) {
+        if (! str_starts_with($script, '/') || $warmup < 0 || $warmup > self::MAX_WARMUP) {
             throw InvalidPerformanceWorkloadException::invalidScriptOrWarmup();
         }
     }

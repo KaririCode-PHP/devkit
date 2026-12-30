@@ -16,7 +16,7 @@ final readonly class TrustedPolicyEnforcement
 {
     public function acceptsCatalog(TrustedPolicy $policy, string $catalogBytes): bool
     {
-        if (\strlen($catalogBytes) > 8_388_608 || ! hash_equals($policy->catalogSha256, hash('sha256', $catalogBytes))) {
+        if (\strlen($catalogBytes) > TrustedPolicyLoader::MAX_CATALOG_BYTES || ! hash_equals($policy->catalogSha256, hash('sha256', $catalogBytes))) {
             return false;
         }
         $ids = $this->catalogIds(Decoded::array(json_decode($catalogBytes, true, 32)) ?? []);

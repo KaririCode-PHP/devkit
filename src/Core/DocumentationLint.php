@@ -75,7 +75,7 @@ final readonly class DocumentationLint
     {
         // Inline code, escaped syntax, complex destinations and HTML are not
         // interpreted by this limited checker; use a full parser at publication.
-        if (str_contains($line, \chr(96)) || str_contains($line, '\\')) {
+        if (str_contains($line, '`') || str_contains($line, '\\')) {
             return [];
         }
         preg_match_all('~(?<!!)\[[^\[\]]+\]\(([^\s()<>]+)\)~', $line, $matches);

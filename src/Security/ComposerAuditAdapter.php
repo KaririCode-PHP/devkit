@@ -27,6 +27,12 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     /** Composer prints this on stderr, and no report, when the lock lists no package. */
     private const string NO_PACKAGES = 'No packages - skipping audit.';
 
+    /** The largest composer.json that is read: 1 MiB. */
+    private const int MANIFEST_BYTES = 1_048_576;
+
+    /** The highest exit status of a process: Composer before 2.8.4 ends with the number of packages, up to this. */
+    private const int MAX_EXIT_CODE = 255;
+
     /**
      * @param string $root Project root; Composer runs there
      * @param bool $toolchain Audit `.kcode/composer.lock`, the resolved toolchain lock, instead of the project lock
@@ -72,8 +78,8 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     private function targetRefusal(bool $governedTransport): ?string
     {
         $directory = $this->toolchain ? $this->root . '/.kcode' : $this->root;
-        $manifest = @file_get_contents($directory . '/composer.json', false, null, 0, 1_048_577);
-        if (false === $manifest || \strlen($manifest) > 1_048_576 || ! is_file($directory . '/composer.lock')) {
+        $manifest = @file_get_contents($directory . '/composer.json', false, null, 0, self::MANIFEST_BYTES + 1);
+        if (false === $manifest || \strlen($manifest) > self::MANIFEST_BYTES || ! is_file($directory . '/composer.lock')) {
             return $this->toolchain
                 ? 'The toolchain lock is missing: .kcode/composer.json and .kcode/composer.lock are required; run kcode init first.'
                 : 'A composer.json of at most 1 MiB and a composer.lock are required in the project root.';
@@ -291,7 +297,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
             return (0 === $vulnerablePackages ? 0 : 1) | (0 === $abandonedPackages ? 0 : 2);
         }
 
-        return min(255, $vulnerablePackages + $abandonedPackages);
+        return min(self::MAX_EXIT_CODE, $vulnerablePackages + $abandonedPackages);
     }
 
     /** Composer accepts `"packagist.org": false` as a map entry or as a one-key list entry; `packagist` is the legacy name. */

@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Core;
 use KaririCode\Devkit\Documentation\DeclarationPrefix;
 use KaririCode\Devkit\Documentation\Method;
 use KaririCode\Devkit\Documentation\Modifier;
+use KaririCode\Devkit\Documentation\Punctuation;
 use KaririCode\Devkit\Exception\InvalidDocumentationDeclarationException;
 use PhpToken;
 
@@ -66,16 +67,7 @@ final readonly class DocumentationDeclarationDetails
         $methods = [];
         for ($i = $opening + 1, $count = \count($this->tokens); $i < $count && $depth > 0; ++$i) {
             $token = $this->tokens[$i];
-            if ($token->is([123, T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES])) {
-                ++$depth;
-
-                continue;
-            }
-            if ($token->is(125)) {
-                --$depth;
-
-                continue;
-            }
+            $depth += Punctuation::braceDepthChange($token);
             if (1 === $depth && $token->is(T_FUNCTION)) {
                 $method = $this->method($i);
                 if ($method instanceof Method) {
@@ -132,10 +124,10 @@ final readonly class DocumentationDeclarationDetails
     {
         $depth = 1;
         for ($i = $open + 1, $count = \count($this->tokens); $i < $count; ++$i) {
-            if ($this->tokens[$i]->is(40)) {
+            if ($this->tokens[$i]->is(Punctuation::OPENING_PARENTHESIS)) {
                 ++$depth;
             }
-            if ($this->tokens[$i]->is(41) && 0 === --$depth) {
+            if ($this->tokens[$i]->is(Punctuation::CLOSING_PARENTHESIS) && 0 === --$depth) {
                 return $i;
             }
         }
@@ -146,7 +138,7 @@ final readonly class DocumentationDeclarationDetails
     private function signatureEnd(int $start): int
     {
         for ($i = $start, $count = \count($this->tokens); $i < $count; ++$i) {
-            if ($this->tokens[$i]->is([123, 59])) {
+            if ($this->tokens[$i]->is([Punctuation::OPENING_BRACE, Punctuation::SEMICOLON])) {
                 return $i;
             }
         }
@@ -170,10 +162,10 @@ final readonly class DocumentationDeclarationDetails
         $depth = 1;
         for ($i = $end - 1; $i >= 0; --$i) {
             $token = $this->tokens[$i];
-            if ($token->is(93)) {
+            if ($token->is(Punctuation::CLOSING_BRACKET)) {
                 ++$depth;
             }
-            if ($token->is([91, T_ATTRIBUTE]) && 0 === --$depth) {
+            if ($token->is([Punctuation::OPENING_BRACKET, T_ATTRIBUTE]) && 0 === --$depth) {
                 return $token->is(T_ATTRIBUTE) ? $i : null;
             }
         }

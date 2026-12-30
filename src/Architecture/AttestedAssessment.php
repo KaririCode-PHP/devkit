@@ -45,7 +45,7 @@ final readonly class AttestedAssessment
 
     private function readBounded(ArtifactAttestation $attestation): ?string
     {
-        $bytes = DocumentFile::read($attestation->path, 8_388_608);
+        $bytes = DocumentFile::read($attestation->path, AssessmentPipeline::MAX_OBSERVATION_BYTES);
         if (null === $bytes || ! hash_equals($attestation->sha256, hash('sha256', $bytes))) {
             return null;
         }

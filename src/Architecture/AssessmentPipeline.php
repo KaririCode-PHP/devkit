@@ -15,6 +15,9 @@ use KaririCode\Devkit\Core\Decoded;
  */
 final readonly class AssessmentPipeline
 {
+    /** The largest observation that is read: 8 MiB. */
+    public const int MAX_OBSERVATION_BYTES = 8_388_608;
+
     public function __construct(
         private ObservationIntegrity $integrity = new ObservationIntegrity(),
         private ObservationConsistency $consistency = new ObservationConsistency(),
@@ -53,7 +56,7 @@ final readonly class AssessmentPipeline
 
     private function decode(string $bytes, string $trustedDigest): ?Observation
     {
-        if (\strlen($bytes) > 8_388_608 || ! hash_equals($trustedDigest, hash('sha256', $bytes))) {
+        if (\strlen($bytes) > self::MAX_OBSERVATION_BYTES || ! hash_equals($trustedDigest, hash('sha256', $bytes))) {
             return null;
         }
 

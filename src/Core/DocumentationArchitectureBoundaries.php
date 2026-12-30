@@ -17,6 +17,8 @@ use KaririCode\Devkit\Exception\InvalidDocumentationBoundaryException;
  */
 final class DocumentationArchitectureBoundaries
 {
+    private const string OPTION = '--forbid=';
+
     /**
      * @param list<string> $arguments
      * @return list<Boundary>
@@ -25,10 +27,10 @@ final class DocumentationArchitectureBoundaries
     {
         $rules = [];
         foreach ($arguments as $argument) {
-            if (! str_starts_with($argument, '--forbid=')) {
+            if (! str_starts_with($argument, self::OPTION)) {
                 throw InvalidDocumentationBoundaryException::invalidOption();
             }
-            $parts = explode(':', substr($argument, 9));
+            $parts = explode(':', substr($argument, \strlen(self::OPTION)));
             if (2 !== \count($parts) || ! $this->valid($parts[0]) || ! $this->valid($parts[1])) {
                 throw InvalidDocumentationBoundaryException::invalidNamespacePair($argument);
             }

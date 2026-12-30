@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Core\ProjectContext;
 use Override;
 
@@ -86,7 +87,7 @@ final class RunCommand extends AbstractCommand
         $this->error("Binary \"{$name}\" not found in .kcode/vendor/bin/ or vendor/bin/.");
         $this->line("  Add its package to devkit.php → 'tools' (e.g. 'infection/infection' => '^0.29').");
 
-        return 127;
+        return ProcessExecutor::NOT_FOUND;
     }
 
     /** The executable named $name in .kcode/vendor/bin/, or else in vendor/bin/. */

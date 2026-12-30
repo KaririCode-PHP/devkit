@@ -37,7 +37,7 @@ final class PhpUnitConfigGenerator implements ConfigGenerator
     public function generate(ProjectContext $context): string
     {
         $suites = $this->renderSuites($context);
-        $sourceIncludes = $this->renderDirList($context->relativeSourceDirs(), 12);
+        $sourceIncludes = $this->renderDirList($context->relativeSourceDirs());
         $coverageExcludes = $this->renderExcludeBlock($context->coverageExclude);
 
         return <<<XML
@@ -109,7 +109,7 @@ final class PhpUnitConfigGenerator implements ConfigGenerator
             return '';
         }
 
-        $listing = $this->renderDirList($dirs, 12);
+        $listing = $this->renderDirList($dirs);
 
         return "            <exclude>\n{$listing}        </exclude>\n";
     }
@@ -124,13 +124,12 @@ final class PhpUnitConfigGenerator implements ConfigGenerator
     }
 
     /** @param list<string> $dirs */
-    private function renderDirList(array $dirs, int $indent): string
+    private function renderDirList(array $dirs): string
     {
-        $pad = str_repeat(' ', $indent);
         $xml = '';
 
         foreach ($dirs as $dir) {
-            $xml .= $pad . '<directory>' . $this->xml('../' . $dir) . "</directory>\n";
+            $xml .= '            <directory>' . $this->xml('../' . $dir) . "</directory>\n";
         }
 
         return $xml;
