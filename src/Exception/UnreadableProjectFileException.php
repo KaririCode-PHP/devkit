@@ -13,13 +13,19 @@ use KaririCode\Contract\Exception\Runtime;
  */
 final class UnreadableProjectFileException extends DevkitException implements Runtime
 {
-    private function __construct(public readonly string $path)
+    private function __construct(string $message, public readonly string $path)
     {
-        parent::__construct(message: \sprintf('Cannot read "%s". Check filesystem permissions.', $path), code: 9915);
+        parent::__construct(message: $message, code: 9915);
     }
 
     public static function atPath(string $path): self
     {
-        return new self($path);
+        return new self(\sprintf('Cannot read "%s". Check filesystem permissions.', $path), $path);
+    }
+
+    /** The file holds more than the devkit reads of one. */
+    public static function tooLarge(string $path, int $limit): self
+    {
+        return new self(\sprintf('Cannot read "%s": it is larger than %d bytes.', $path, $limit), $path);
     }
 }

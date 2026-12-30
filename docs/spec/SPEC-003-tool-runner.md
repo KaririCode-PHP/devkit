@@ -62,7 +62,7 @@ interface ToolRunner
 | Tool exits non-zero | `exitCode: N, stdout/stderr: tool output` |
 | Process spawn failure | `exitCode: 127, stderr: 'Failed to spawn process...'` |
 
-Exceptions are only thrown for programming errors (e.g., a tool without a registered runner in `Devkit::run()`) and, since 1.16.1, for a directory that may not be searched for the binary (§5.3).
+Exceptions are thrown for programming errors (e.g., a tool without a registered runner in `Devkit::run()`), since 1.16.1 for a binary that this user may not look for (§5.3), and by `ConfigProvidersRunner` (§4.3) when it cannot write its script or read a source directory.
 
 ## 4. `AbstractToolRunner`
 
@@ -182,7 +182,7 @@ resolveBinary(string $vendorBin): ?string
 | 2 | `$workingDirectory/$vendorBin` | `/project/vendor/bin/phpunit` |
 | 3 | `ExecutableSearch::onPath($basename)`: the first executable of that name in an absolute directory of `PATH` | `/usr/local/bin/phpunit` |
 
-Tier 1 is checked in both source and PHAR execution. The PHAR contains no QA binaries. Generic `run` checks only the two vendor directories, not PATH. A directory of tier 1 or 2 that this user may not search can hold the binary, so it is not reported as not found: `resolveBinary()`, and `isAvailable()` and `run()` of the runners with it, throw `UnreadableProjectFileException` with its path (since 1.16.1).
+Tier 1 is checked in both source and PHAR execution. The PHAR contains no QA binaries. Generic `run` checks only the two vendor directories, not PATH. A directory of tier 1 or 2 that this user may not search can hold the binary, so it is not reported as not found: `resolveBinary()`, and `isAvailable()` and `run()` of the runners with it, throw `UnreadableProjectFileException` with the path of the binary (since 1.16.1).
 
 ### 5.4 Container mode (since 1.2.0)
 

@@ -23,6 +23,7 @@ use KaririCode\Devkit\Core\LockedToolsReader;
 use KaririCode\Devkit\Core\OwnerDocuments;
 use KaririCode\Devkit\Core\PlannedControl;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Core\ProjectFiles;
 use KaririCode\Devkit\Core\RecordedReport;
 use KaririCode\Devkit\Core\ReportFile;
 use KaririCode\Devkit\Core\SummaryRefusal;
@@ -646,7 +647,13 @@ final class AssureCommand extends AbstractCommand
      */
     private static function toolchainFile(string $path, int $limit): ?string
     {
-        return DocumentFile::read($path, $limit) ?? (is_file($path) ? throw UnreadableProjectFileException::atPath($path) : null);
+        if (! ProjectFiles::exists($path)) {
+            return null;
+        }
+
+        return DocumentFile::read($path, $limit) ?? throw (is_readable($path)
+            ? UnreadableProjectFileException::tooLarge($path, $limit)
+            : UnreadableProjectFileException::atPath($path));
     }
 
     /** @return array<array-key, mixed> Empty for a file that is missing or holds something else */

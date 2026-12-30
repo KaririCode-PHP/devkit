@@ -32,6 +32,9 @@ const PLATFORM_PACKAGE = '{\A(?:php(?:-64bit|-ipv6|-zts|-debug)?|hhvm|(?:ext|lib
 /** How the notice of fwrite() names a pipe whose reader is gone (EPIPE). */
 const BROKEN_PIPE = 'errno=32 ';
 
+/** How a warning of PHP ends when the system refused the access (EACCES). */
+const DENIED = 'Permission denied';
+
 /** The members of a manifest, a lock or a locked package that hold packages or requirements. */
 const SECTIONS = ['packages', 'packages-dev', 'require', 'require-dev', 'replace', 'provide'];
 
@@ -188,15 +191,16 @@ function refuseMalformed(array $holder, string $place): void
     }
 }
 
-/** Whether there is such a file. A directory that may not be searched hides the answer, so it is refused. */
+/** Whether there is such a file. A directory on the way that may not be searched hides the answer, so it is refused. */
 function present(string $file): bool
 {
-    $directory = \dirname($file);
-    if (is_dir($directory) && ! is_executable($directory)) {
-        throw new RuntimeException($directory . ' cannot be read.');
+    if (is_file($file)) {
+        return true;
     }
+    // Nothing is opened: the call fails for every path that is no file, and its warning says why.
+    $isRefused = false === @readlink($file . '/.') && str_ends_with(error_get_last()['message'] ?? '', DENIED);
 
-    return is_file($file);
+    return $isRefused ? throw new RuntimeException($file . ' cannot be read.') : false;
 }
 
 /** @return array<array-key, mixed>|null The entries of an array; null for any other value */
@@ -374,7 +378,7 @@ $toolchain = Toolchain::NotInventoried;
 if (present($root . '/.kcode/composer.lock')) {
     $tools = document($root . '/.kcode/composer.lock');
     // The manifest names the tools the project asks for; without it only the packages are known.
-    $toolchain = is_file($root . '/.kcode/composer.json') ? Toolchain::Inventoried : Toolchain::WithoutManifest;
+    $toolchain = present($root . '/.kcode/composer.json') ? Toolchain::Inventoried : Toolchain::WithoutManifest;
     $inventory->resolve(
         ['toolchain' => [...packages($tools, 'packages'), ...packages($tools, 'packages-dev')]],
         $toolchain === Toolchain::Inventoried ? document($root . '/.kcode/composer.json') : [],

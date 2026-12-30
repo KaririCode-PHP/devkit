@@ -21,18 +21,22 @@ final class ProjectFiles
     /** Read and enter for everyone, write for the owner. */
     private const int DIRECTORY_MODE = 0o755;
 
+    /** How a warning of PHP ends when the system refused the access (EACCES). */
+    private const string DENIED = 'Permission denied';
+
     /**
-     * Whether there is such a file. A directory that may not be searched hides the answer, so that directory is refused
-     * and the file does not pass for absent.
+     * Whether there is such a file. A directory on the way that this user may not search hides the answer, so the path is
+     * refused and does not pass for absent.
      */
     public static function exists(string $path): bool
     {
-        $directory = \dirname($path);
-        while (! is_dir($directory)) {
-            $directory = \dirname($directory);
+        if (is_file($path)) {
+            return true;
         }
+        // Nothing is opened: the call fails for every path that is no file, and its warning says why.
+        $isRefused = false === @readlink($path . '/.') && str_ends_with(error_get_last()['message'] ?? '', self::DENIED);
 
-        return is_executable($directory) ? is_file($path) : throw UnreadableProjectFileException::atPath($directory);
+        return $isRefused ? throw UnreadableProjectFileException::atPath($path) : false;
     }
 
     public static function read(string $path): string

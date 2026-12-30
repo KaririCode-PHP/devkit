@@ -13,6 +13,7 @@ use const JSON_UNESCAPED_SLASHES;
 
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\ProjectFiles;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\TerminalOutput;
 use KaririCode\Devkit\Exception\DevkitException;
@@ -178,7 +179,7 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
         $file = $this->baselineFile($devkit, $plan);
         $bytes = DocumentFile::read($file, self::BASELINE_BYTES);
         if (null === $bytes) {
-            $this->error(is_file($file)
+            $this->error(ProjectFiles::exists($file)
                 ? 'Cannot read the instruction baseline ' . $file . '.'
                 : 'No instruction baseline at ' . $file . ': run kcode perf:cachegrind --update-baseline and commit the file after review.');
 

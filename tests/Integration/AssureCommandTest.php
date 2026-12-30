@@ -874,6 +874,47 @@ final class AssureCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function doesNotRecordAToolchainThatItCannotSeeAsAbsent(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser searches every directory.');
+        }
+        $this->install();
+        $this->fixture();
+        // No control of this plan needs a tool, so nothing else looks into the directory.
+        $this->project(['profiles' => ['fast' => ['style' => false, 'static-analysis' => false, 'tests' => false, 'architecture' => true]]]);
+        $arguments = ['assure', '--profile=fast', '--evidence=' . $this->evidence, ...$this->source()];
+        chmod($this->projectRoot . '/.kcode', 0o000);
+        $result = $this->launch($arguments, environment: ['KCODE_NO_PROVISION' => '1']);
+        chmod($this->projectRoot . '/.kcode', 0o700);
+
+        $this->assertSame(
+            [2, "✗ Cannot read \"{$this->projectRoot}/.kcode/composer.lock\". Check filesystem permissions.\n✗ The run could not be completed; nothing is recorded.\n"],
+            [$result['exitCode'], $result['stderr']],
+            $result['stdout'],
+        );
+        $this->assertNotContains('assurance.json', $this->entries($this->evidence));
+        $this->assertSame(0, $this->launch($arguments, environment: ['KCODE_NO_PROVISION' => '1'])['exitCode']);
+    }
+
+    #[Test]
+    public function doesNotRecordALockThatIsTooLargeToReadAsAbsent(): void
+    {
+        $this->install();
+        foreach (['composer.lock' => LockedToolsReader::MAX_LOCK_BYTES, 'composer.json' => LockedToolsReader::MAX_MANIFEST_BYTES] as $file => $limit) {
+            $path = $this->projectRoot . '/.kcode/' . $file;
+            $content = (string) file_get_contents($path);
+            file_put_contents($path, str_pad($content, $limit + 1));
+            $result = $this->launch(['assure', '--profile=fast', '--evidence=' . $this->evidence, ...$this->source()], environment: ['KCODE_NO_PROVISION' => '1']);
+            file_put_contents($path, $content);
+
+            $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+            $this->assertStringEndsWith("✗ Cannot read \"{$path}\": it is larger than {$limit} bytes.\n✗ The run could not be completed; nothing is recorded.\n", $result['stderr']);
+            $this->assertNotContains('assurance.json', $this->entries($this->evidence));
+        }
+    }
+
+    #[Test]
     public function recordsNothingWhenItsSummaryWouldBeLargerThanAConsumerReads(): void
     {
         $this->install();

@@ -99,26 +99,32 @@ final class ProjectFilesTest extends TestCase
     public function saysThatAFileIsAbsentOnlyWhereItCanLook(): void
     {
         mkdir($this->root . '/directory/deeper');
-        $there = array_map(fn(string $path): bool => ProjectFiles::exists($this->root . $path), ['/file', '/absent', '/directory', '/absent/deeper/file', '/directory/file']);
-        $this->assertSame([true, false, false, false, false], $there);
+        symlink($this->root . '/directory', $this->root . '/link');
+        symlink($this->root . '/nowhere', $this->root . '/dangling');
+        $there = [];
+        $refused = [];
+        $ask = function (string $path) use (&$there, &$refused): void {
+            try {
+                $there[$path] = ProjectFiles::exists($this->root . $path);
+            } catch (UnreadableProjectFileException $exception) {
+                $refused[$path] = $exception->path;
+            }
+        };
+        $absent = ['/absent', '/directory', '/absent/deeper/file', '/directory/file', '/link/file', '/file/below', '/dangling', '/dangling/file'];
+        $warnings = $this->warningsOf(static fn(): array => array_map($ask, ['/file', ...$absent]));
+        $this->assertSame([['/file' => true, ...array_fill_keys($absent, false)], [], []], [$there, $refused, $warnings]);
 
+        $hidden = ['/directory/file', '/directory/deeper/file', '/link/file'];
         chmod($this->root . '/directory', 0o000);
         clearstatcache();
         $searchable = is_executable($this->root . '/directory');
-        $refused = [];
-        foreach (['/directory/file', '/directory/deeper/file'] as $path) {
-            try {
-                ProjectFiles::exists($this->root . $path);
-            } catch (UnreadableProjectFileException $exception) {
-                $refused[] = $exception->path;
-            }
-        }
+        array_map($ask, $hidden);
         chmod($this->root . '/directory', 0o700);
 
         if ($searchable) {
             $this->markTestSkipped('This run can search a directory whose mode closes it.');
         }
-        $this->assertSame([$this->root . '/directory', $this->root . '/directory'], $refused);
+        $this->assertSame(array_combine($hidden, array_map(fn(string $path): string => $this->root . $path, $hidden)), $refused);
     }
 
     #[Test]

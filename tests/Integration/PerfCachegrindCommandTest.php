@@ -98,14 +98,24 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
         if (0 === posix_getuid()) {
             $this->markTestSkipped('The superuser reads every file.');
         }
-        $path = $this->projectRoot . '/instructions.json';
+        $path = $this->projectRoot . '/quality/instructions.json';
+        mkdir(\dirname($path));
         file_put_contents($path, '{}');
-        chmod($path, 0o000);
-        $result = $this->gate([]);
+        $settings = $this->projectRoot . '/devkit.php';
+        file_put_contents($settings, str_replace("'instructions.json'", "'quality/instructions.json'", (string) file_get_contents($settings)));
+        $reasons = [
+            $path => "Cannot read the instruction baseline {$path}.",
+            \dirname($path) => "Cannot read \"{$path}\". Check filesystem permissions.",
+        ];
+        foreach ($reasons as $closed => $reason) {
+            chmod($closed, 0o000);
+            $result = $this->gate([]);
+            chmod($closed, 0o700);
 
-        self::assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
-        self::assertStringEndsWith("✗ Cannot read the instruction baseline {$path}.\n", $result['stderr']);
-        self::assertStringNotContainsString('--update-baseline', $result['stderr']);
+            self::assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+            self::assertStringEndsWith("✗ {$reason}\n", $result['stderr']);
+            self::assertStringNotContainsString('--update-baseline', $result['stderr']);
+        }
     }
 
     #[Test]

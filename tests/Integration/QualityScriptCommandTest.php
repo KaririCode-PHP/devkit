@@ -508,7 +508,7 @@ final class QualityScriptCommandTest extends KcodeTestCase
         }
         file_put_contents($this->projectRoot . '/composer.lock', '{"packages":[],"packages-dev":[]}');
         mkdir($this->projectRoot . '/.kcode', 0o000);
-        $this->assertRefusal("sbom: {$this->projectRoot}/.kcode cannot be read.\n", ['sbom', 'report.json']);
+        $this->assertRefusal("sbom: {$this->projectRoot}/.kcode/composer.lock cannot be read.\n", ['sbom', 'report.json']);
         chmod($this->projectRoot . '/.kcode', 0o700);
 
         $this->assertFileDoesNotExist($this->projectRoot . '/report.json');

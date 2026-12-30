@@ -147,12 +147,12 @@ final class ProvisioningTest extends KcodeTestCase
         $this->kcode(['test']);
         chmod($this->projectRoot . '/.kcode', 0o000);
         // Without the preparation that would stop first, analyse skips a tool that is not installed, and passes.
-        $results = array_map(fn(array $command): array => $this->kcode($command, environment: ['KCODE_NO_PROVISION' => '1']), [['analyse'], ['run', 'phpunit']]);
+        $results = array_map(fn(array $command): array => $this->kcode($command, environment: ['KCODE_NO_PROVISION' => '1']), ['phpstan' => ['analyse'], 'phpunit' => ['run', 'phpunit']]);
         chmod($this->projectRoot . '/.kcode', 0o700);
 
-        foreach ($results as $result) {
+        foreach ($results as $tool => $result) {
             $this->assertSame(
-                [1, "✗ Cannot read \"{$this->projectRoot}/.kcode\". Check filesystem permissions.\n"],
+                [1, "✗ Cannot read \"{$this->projectRoot}/.kcode/vendor/bin/{$tool}\". Check filesystem permissions.\n"],
                 [$result['exitCode'], $result['stderr']],
                 $result['stdout'],
             );
