@@ -85,6 +85,8 @@ change that makes it.
   `InternalMethod` on `testsPerLine()` in `resources/quality/coverage-evidence.php`, which reads data
   that php-code-coverage marks internal and that no public API of it gives
   ([ADR-021](docs/adr/ADR-021-devkit-gates-itself.md)). Do not add another to make a change pass.
+- Return a typed object, not an array with named fields, and use an enum for a closed set
+  ([Architecture](docs/ARCHITECTURE.md)). Mark each PHP type `@internal` and say in one sentence what it is for.
 - Keep `kcode spec:check` passing, and map a security requirement you claim in `SECURITY.md` to the test
   that verifies it. A test that injects a fault into a security path and expects a denial belongs to the
   PHPUnit group `fail-closed`.

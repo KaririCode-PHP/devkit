@@ -1,6 +1,6 @@
 # ADR-029: A release is published from a signed tag that GitHub verifies, with its SBOM
 
-**Status:** Accepted
+**Status:** Accepted — amended by [ADR-046](ADR-046-committed-locks.md): the SBOM describes the committed locks
 **Date:** 2026-12-11
 
 ## Context

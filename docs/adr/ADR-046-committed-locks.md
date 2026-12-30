@@ -21,8 +21,9 @@ named the versions of one run, and the next run of the same commit could use oth
   `kariricode/contract` included.
 - A new version of a tool or of a dependency comes in a change of its own that updates the lock and passes the gates.
 
-This replaces what ADR-019, ADR-021 and [ADR-022](ADR-022-coverage-of-launcher-processes.md) say about versions that
-CI resolves on each run. The workflows do not change: `composer install` and `kcode init` use a lock that is there.
+This replaces what ADR-019, ADR-021, [ADR-022](ADR-022-coverage-of-launcher-processes.md) and
+[ADR-029](ADR-029-release-from-a-signed-tag.md) say about versions that CI resolves on each run. The workflows do
+not change: `composer install` and `kcode init` use a lock that is there.
 
 ## Consequences
 

@@ -79,7 +79,7 @@ hypotheses drawn from those boundaries, not confirmed exploits.
 | Elevation | An AI agent connected through `kcode mcp` changes the project or runs an arbitrary program | A fixed tool catalog with no such command; an unknown tool or argument is refused; the server refuses `--untrusted` mode | A tool of the catalog runs the project's code, as `kcode test` does | 8.2.1 |
 | Elevation | An active scan is pointed at a system nobody authorized | The owner's authorization document, admitted by its digest, lists the targets, and only loopback origins are admitted | An owner who authorizes a target they do not control | 8.2.2 |
 | Information disclosure | A secret reaches a report, the evidence or a tool | Gitleaks findings are fully redacted, raw tool output is never recorded, and each tool gets an explicit environment | A secret a tool writes to its own files | 15.3.1 |
-| Tampering | A vulnerable or replaced dependency ships in a release | Audit of both locks, the security gate on the candidate, pinned actions, build provenance attested through Sigstore, and a release admission that rechecks it | Upstream compromise before an advisory exists; the locks are not committed | 15.2.1 |
+| Tampering | A vulnerable or replaced dependency ships in a release | Audit of both locks, the security gate on the candidate, pinned actions, build provenance attested through Sigstore, and a release admission that rechecks it | Upstream compromise before an advisory exists | 15.2.1 |
 | Information disclosure | The PHAR carries version-control metadata | The PHAR holds `src/`, `bin/kcode`, `LICENSE` and the bundled resources only, and CI fails on a `.git` or `.github` path in it | None known | 13.4.1 |
 
 ## Experimental architecture checks

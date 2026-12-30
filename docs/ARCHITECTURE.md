@@ -45,6 +45,13 @@ of `kariricode/contract` that it implements, the only runtime dependency
 ([ADR-033](adr/ADR-033-official-exception-contract.md)), and an inline
 autoloader, not the dependency graph of the QA tools.
 
+A result with named fields is a `final readonly` type, not an array, and a value
+of a closed set is an enum. Two kinds of types handle arrays at the edges: a
+`…Reader` types foreign input, such as decoded JSON or a Composer file, and a
+`…Record` writes a published document field by field. The
+conformance suite keeps these rules, and every PHP type is `@internal`
+([ADR-045](adr/ADR-045-php-types-are-internal.md)).
+
 ## Provisioning lifecycle
 
 ```mermaid

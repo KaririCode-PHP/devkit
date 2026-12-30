@@ -30,14 +30,14 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-019](adr/ADR-019-ci-security-hardening.md) | CI and release security hardening | Accepted, amended |
 | [ADR-020](adr/ADR-020-agent-integration.md) | Agent integration through the CLI, agent instructions and an MCP server | Accepted |
 | [ADR-021](adr/ADR-021-devkit-gates-itself.md) | The devkit runs its own gates on itself | Accepted, amended |
-| [ADR-022](adr/ADR-022-coverage-of-launcher-processes.md) | The coverage counts the launcher processes the tests start | Accepted |
+| [ADR-022](adr/ADR-022-coverage-of-launcher-processes.md) | The coverage counts the launcher processes the tests start | Accepted, amended |
 | [ADR-023](adr/ADR-023-path-search-without-a-shell.md) | Tools are found on PATH without a shell | Accepted |
 | [ADR-024](adr/ADR-024-specification-manifest.md) | kcode reads the KaririCode Specification from its manifest | Accepted, amended |
 | [ADR-025](adr/ADR-025-documentation-examples-run.md) | kcode runs the PHP examples of the documentation | Accepted |
 | [ADR-026](adr/ADR-026-devkit-meets-the-specification-gate.md) | The devkit meets the gate of the specification it checks | Accepted |
 | [ADR-027](adr/ADR-027-performance-engineering-architecture.md) | A performance rule needs a measurement that proves it | Accepted, amended |
 | [ADR-028](adr/ADR-028-performance-rules-from-the-specification.md) | kcode takes its performance rules and the defaults of its gate from the specification | Accepted |
-| [ADR-029](adr/ADR-029-release-from-a-signed-tag.md) | A release is published from a signed tag that GitHub verifies, with its SBOM | Accepted |
+| [ADR-029](adr/ADR-029-release-from-a-signed-tag.md) | A release is published from a signed tag that GitHub verifies, with its SBOM | Accepted, amended |
 | [ADR-030](adr/ADR-030-hot-path-complexity-entries.md) | A complexity baseline entry kept for a hot path lives as long as its lane | Accepted |
 | [ADR-031](adr/ADR-031-native-stack-sampling.md) | Collect native PHP stacks through an Excimer provider | Accepted |
 | [ADR-032](adr/ADR-032-recipe-digests-are-not-generic-api-keys.md) | Recipe digests of `kariricode.lock` are not generic API keys | Accepted |

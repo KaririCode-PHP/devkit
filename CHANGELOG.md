@@ -8,8 +8,36 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+---
+
+## [1.16.1] — 2026-12-30
+
+No command, option, exit status, setting, scanner rule, policy threshold or published document changes.
+
+### Added
+
+- The quality record of this release against Specification 4.11.1 (§29.4), `docs/quality/QD-V4111-COMPLIANCE.md`.
+  1.16.0 was published without one.
+- `composer security` runs the security gate of §29.1 on this repository: the audit of both locks, the secret scan, the
+  `fail-closed` tests and the six providers of `kcode security:scan` on the committed tree (issue #123).
+- The conformance suite (§29.2) also refuses conversions to or from arrays, arrays with named fields, untyped arrays
+  handed from one class to another, accessors and mutators over stored state, method and property names that contradict
+  their declarations, exceptions built outside their named constructors, two named constructors with the same text,
+  inheritance deeper than two levels, a type without a summary or its `@internal` tag, a §29.1 check without its Composer
+  script, and a lock that does not belong to its manifest (issue #123).
+
 ### Changed
 
+- Inside `src/`, a result with named fields is a typed object instead of an array, and a value of a closed set is an
+  enum instead of a string (§18, issue #123). Foreign input is typed where it is read, and dedicated encoders write the
+  documents. The evidence, SARIF, fingerprints and digests are byte for byte those of 1.16.0 (ADR-042).
+- Each PHP type of `src/` says what it is for and is marked `@internal`
+  ([ADR-045](docs/adr/ADR-045-php-types-are-internal.md)): the compatibility promise covers the command line, the
+  settings and the documents.
+- An exception says which rule was broken. A finding record or an owner document that breaks several rules may be refused
+  with the message of another of them; it is still refused.
+- `composer.lock` and `devkit.lock` are committed, and `devkit.php` pins the exact version of each tool, so a run of the
+  gates can be repeated ([ADR-046](docs/adr/ADR-046-committed-locks.md)).
 - CI of this repository takes minutes instead of an hour. It divides the full mutation campaign over six runners and
   starts the mutants with a lean PHP. `Full Mutation Campaign` still decides: it refuses an incomplete campaign and
   applies the unchanged thresholds to the sum of all mutants. The performance proof runs in two jobs. The PHAR smoke test
@@ -17,31 +45,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
-- Tests that run at the same time no longer share a temporary directory, which made mutation results differ between runs.
-
----
-
-## [1.16.1] — 2026-12-30
-
-### Added
-
-- The quality record of this release against Specification 4.11.1 (§29.4), `docs/quality/QD-V4111-COMPLIANCE.md`.
-  1.16.0 was published without one.
-- The conformance suite (§29.2) also refuses conversions to or from arrays, accessors and mutators over stored
-  state, method and property names that contradict their declarations, exceptions built outside their named constructors, and
-  inheritance deeper than two levels (issue #123).
-
-### Changed
-
-- Decode security findings and policies at the interchange boundary and project the finding record in a dedicated
-  output class. The evidence, SARIF, fingerprints and digests are byte for byte those of 1.16.0 (ADR-042, issue #123).
-- A finding record that breaks several rules may be refused with the message of another of them; it is still refused.
-
-### Fixed
-
 - Declare the component against Specification 4.11.1, the version it bundles since 1.16.0; `kcode spec:check`
   warned about the difference.
 - The CI example of `docs/CI.md` pins the PHAR of 1.16.0 instead of 1.9.2.
+- Tests that run at the same time no longer share a temporary directory, which made mutation results differ between runs.
 
 ---
 

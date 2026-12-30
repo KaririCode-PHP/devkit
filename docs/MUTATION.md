@@ -76,9 +76,9 @@ The Composer alias (since 1.16.0) runs the full campaign on one machine:
 Composer disables its own process timeout for this command; Infection's per-mutant timeout,
 both quality thresholds and the population of source files are unchanged.
 
-The configuration uses an 80% minimum for both MSI and covered MSI. The configuration retains the raw text, summary and JSON outcomes. CI retains those reports with the resolved toolchain lock. A filtered diagnostic is not a substitute for this campaign.
+The configuration uses an 80% minimum for both MSI and covered MSI. The configuration retains the raw text, summary and JSON outcomes. CI retains those reports with the toolchain lock. A filtered diagnostic is not a substitute for this campaign.
 
-CI runs the same mutants, mutators, tests and thresholds divided over six runners (unreleased). `Mutation Plan` freezes the
+CI runs the same mutants, mutators, tests and thresholds divided over six runners (since 1.16.1). `Mutation Plan` freezes the
 toolchain and assigns each source file to one shard by its measured time (`tests/Mutation/source-seconds.json`; a new file is
 estimated by its size). Each `Mutation Shard` starts from those bytes and runs its files. `Full Mutation Campaign`
 ([`tests/Mutation/shards.py`](../tests/Mutation/shards.py)) then refuses a missing shard, a report or plan that does not match, a
