@@ -16,6 +16,7 @@ use KaririCode\Devkit\Security\SecurityFinding;
 use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\Severity;
 use KaririCode\Devkit\Security\SubjectKind;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -85,6 +86,6 @@ final class PolicyDecisionTest extends TestCase
 
     private static function finding(string $rule): SecurityFinding
     {
-        return new SecurityFinding('semgrep', '1.0', str_repeat('a', 64), FindingCategory::Sast, SubjectKind::Source, 'src/A.php', 1, $rule, 'case-1', new FindingClassification(Severity::High));
+        return new SecurityFinding('semgrep', '1.0', Sha256::from(str_repeat('a', 64)), FindingCategory::Sast, SubjectKind::Source, 'src/A.php', 1, $rule, 'case-1', new FindingClassification(Severity::High));
     }
 }

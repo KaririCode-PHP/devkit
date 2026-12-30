@@ -26,8 +26,8 @@ final readonly class ScopeSummary
     ) {}
 
     /** How the audit of the lock ended, as reports state it. */
-    public function auditState(): string
+    public function auditState(): AuditState
     {
-        return $this->audit instanceof ScanStatus ? $this->audit->value : 'not_assessed';
+        return AuditState::of($this->audit);
     }
 }

@@ -20,6 +20,7 @@ use KaririCode\Devkit\Security\SecurityFinding;
 use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\ZapDastAdapter;
 use KaririCode\Devkit\Security\ZapRuntime;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -90,7 +91,7 @@ final class ZapDastAdapterTest extends TestCase
     {
         $this->expectException(ZapInvalidScannerConfigurationException::class);
         $this->expectExceptionMessage('Unsupported ZAP version or proxy port.');
-        new ZapDastAdapter($arguments[0], str_repeat('a', 64), $this->target(), new ZapRuntime($this->launcher, $this->workspace, $arguments[1]));
+        new ZapDastAdapter($arguments[0], Sha256::from(str_repeat('a', 64)), $this->target(), new ZapRuntime($this->launcher, $this->workspace, $arguments[1]));
     }
 
     /** @return iterable<string, array{array{0: string, 1: int}}> */
@@ -252,7 +253,7 @@ final class ZapDastAdapterTest extends TestCase
     public function refusesATemporaryDirectoryJavaOptionsCannotCarry(string $name): void
     {
         $workspace = $this->directory . '/' . $name;
-        $adapter = new ZapDastAdapter('2.17.1', str_repeat('a', 64), $this->target(), new ZapRuntime($this->launcher, $workspace, 39_001));
+        $adapter = new ZapDastAdapter('2.17.1', Sha256::from(str_repeat('a', 64)), $this->target(), new ZapRuntime($this->launcher, $workspace, 39_001));
 
         $this->assertSame('The temporary directory cannot be passed to Java: its path may hold letters, digits and the characters / . _ + - only.', $adapter->refusal());
         $this->expectException(ZapUnauditableApplicationException::class);
@@ -272,7 +273,7 @@ final class ZapDastAdapterTest extends TestCase
     #[Test]
     public function namesTheInstallationThenTheJavaHomeThenTheTemporaryDirectory(): void
     {
-        $adapter = new ZapDastAdapter('2.17.1', str_repeat('a', 64), $this->target(), new ZapRuntime($this->launcher, $this->directory . '/my files', 39_001, $this->directory . '/missing'));
+        $adapter = new ZapDastAdapter('2.17.1', Sha256::from(str_repeat('a', 64)), $this->target(), new ZapRuntime($this->launcher, $this->directory . '/my files', 39_001, $this->directory . '/missing'));
 
         $this->assertSame('--java-home must be the canonical path of a directory that holds an executable bin/java.', $adapter->refusal());
         rename($this->directory . '/zap/zap-2.17.1.jar', $this->directory . '/zap/zap-2.17.2.jar');
@@ -622,7 +623,7 @@ final class ZapDastAdapterTest extends TestCase
 
     private function adapter(?string $javaHome = null): ZapDastAdapter
     {
-        return new ZapDastAdapter('2.17.1', str_repeat('a', 64), $this->target(), new ZapRuntime($this->launcher, $this->workspace, 39_001, $javaHome));
+        return new ZapDastAdapter('2.17.1', Sha256::from(str_repeat('a', 64)), $this->target(), new ZapRuntime($this->launcher, $this->workspace, 39_001, $javaHome));
     }
 
     /**

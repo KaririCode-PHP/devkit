@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use KaririCode\Devkit\Security\ControlStatus;
 use KaririCode\Devkit\Security\ReleaseControl;
+use KaririCode\Devkit\Security\ReleaseControlId;
 use KaririCode\Devkit\Security\ReleaseReason;
 use KaririCode\Devkit\Security\ReleaseVerdict;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -52,7 +53,7 @@ final class ReleaseReasonTest extends TestCase
     #[DataProvider('controls')]
     public function decidesTheVerdictOnTheWeakestControl(array $reasons, ReleaseVerdict $expected, string $sentence): void
     {
-        $verdict = ReleaseVerdict::of(array_map(static fn(ReleaseReason $reason): ReleaseControl => new ReleaseControl('control', $reason), $reasons));
+        $verdict = ReleaseVerdict::of(array_map(static fn(ReleaseReason $reason): ReleaseControl => new ReleaseControl(ReleaseControlId::Provenance, $reason), $reasons));
 
         $this->assertSame($expected, $verdict);
         $this->assertStringStartsWith($sentence, $verdict->sentence());

@@ -10,6 +10,7 @@ use KaririCode\Devkit\Exception\ZapIncompleteScanException;
 use KaririCode\Devkit\Exception\ZapInvalidReportException;
 use KaririCode\Devkit\Exception\ZapInvalidScannerConfigurationException;
 use KaririCode\Devkit\Exception\ZapUnauditableApplicationException;
+use KaririCode\Devkit\ValueObject\Sha256;
 use stdClass;
 
 /**
@@ -42,7 +43,7 @@ final class ZapDastAdapter implements ScanProvider
 
     public function __construct(
         private readonly string $version,
-        private readonly string $sha256,
+        private readonly Sha256 $sha256,
         private readonly LoopbackTarget $target,
         private readonly ZapRuntime $runtime,
     ) {

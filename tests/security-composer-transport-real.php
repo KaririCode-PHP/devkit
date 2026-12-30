@@ -14,6 +14,8 @@ use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
 use KaririCode\Devkit\Security\Workspace;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 require __DIR__ . '/../vendor/autoload.php';
 
@@ -214,12 +216,12 @@ require __DIR__ . '/../vendor/autoload.php';
             $bytes = (string) file_get_contents($evidencePath);
             $data = json_decode($bytes, true, 32, JSON_THROW_ON_ERROR);
             $context = new EvidenceContext(
-                TrustedPolicyLoader::configuration($document, $digest),
-                TrustedPolicyLoader::policy($policy, hash('sha256', $policy)),
-                new ScannedSource($report['revision'], $source, true),
+                TrustedPolicyLoader::configuration($document, Sha256::from($digest)),
+                TrustedPolicyLoader::policy($policy, Sha256::of($policy)),
+                new ScannedSource(GitRevision::from($report['revision']), Sha256::from($source), true),
                 $data['context']['run_id'],
             );
-            $decision = SecurityEvidence::verify($bytes, hash('sha256', $bytes), $context);
+            $decision = SecurityEvidence::verify($bytes, Sha256::of($bytes), $context);
             $check(1 === count($data['reports']) && $provider === $data['reports'][0]['provider'], $label . ' exact provider identity');
             $entry = $data['reports'][0];
             $findingIds = array_map(static fn(array $finding): array => [$finding['subject'], $finding['rule'], $finding['cve']], $entry['findings']);

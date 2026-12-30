@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
+use KaririCode\Devkit\ValueObject\Sha256;
+
 /**
  * Projects the context of a scan into the record that evidence holds, and whose digest is the scope of its reports.
  *
@@ -16,10 +18,10 @@ final class EvidenceContextRecord
     {
         return [
             'schema_version' => '1.0',
-            'revision' => $context->source->revision,
-            'source_sha256' => $context->source->sha256,
+            'revision' => $context->source->revision->digits,
+            'source_sha256' => $context->source->sha256->digits,
             'dirty' => $context->source->dirty,
-            'run_id' => $context->runId,
+            'run_id' => $context->runId->digits,
             'configuration_sha256' => self::digest(SecurityConfigurationRecord::fields($context->configuration)),
             'policy_sha256' => self::digest(['schema_version' => '1.0', 'minimum_blocking_severity' => $context->policy->minimumBlockingSeverity->value]),
         ];
@@ -28,6 +30,6 @@ final class EvidenceContextRecord
     /** @param array<string, mixed> $record */
     private static function digest(array $record): string
     {
-        return hash('sha256', json_encode($record, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+        return Sha256::of(json_encode($record, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES))->digits;
     }
 }

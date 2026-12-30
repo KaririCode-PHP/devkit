@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
+use KaririCode\Devkit\ValueObject\Sha256;
+
 /**
  * One reason the reports of a scan fail the owner policy, and the provider it concerns.
  *
@@ -13,13 +15,13 @@ final readonly class PolicyReason
 {
     /**
      * @param ScanStatus|null $status How the scan of the provider ended; only an incomplete one has it
-     * @param string|null $findingSha256 SHA-256 of the canonical record of the finding; only a blocking one has it
+     * @param Sha256|null $findingSha256 Of the canonical record of the finding; only a blocking one has it
      */
     private function __construct(
         public PolicyReasonKind $kind,
         public string $provider,
         public ?ScanStatus $status = null,
-        public ?string $findingSha256 = null,
+        public ?Sha256 $findingSha256 = null,
     ) {}
 
     /** The provider reported more than once. */
@@ -67,13 +69,13 @@ final readonly class PolicyReason
     /** The policy blocks a finding the provider reported. */
     public static function blockingFinding(string $provider, SecurityFinding $finding): self
     {
-        return new self(PolicyReasonKind::BlockingFinding, $provider, findingSha256: hash('sha256', SecurityFindingRecord::canonicalJson($finding)));
+        return new self(PolicyReasonKind::BlockingFinding, $provider, findingSha256: Sha256::of(SecurityFindingRecord::canonicalJson($finding)));
     }
 
     /** The reason as evidence records it: its kind, its provider and what the kind adds to them. */
     public function text(): string
     {
-        $detail = $this->status instanceof ScanStatus ? $this->status->value : $this->findingSha256;
+        $detail = $this->status instanceof ScanStatus ? $this->status->value : $this->findingSha256?->digits;
 
         return $this->kind->value . ':' . $this->provider . (null === $detail ? '' : ':' . $detail);
     }

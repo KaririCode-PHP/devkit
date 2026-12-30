@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Security;
 use KaririCode\Devkit\Exception\InvalidSecurityAdapterArgumentsException;
 use KaririCode\Devkit\Exception\InvalidSecurityAdapterRegistrationException;
 use KaririCode\Devkit\Exception\InvalidSecurityExecutionPlanException;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Throwable;
 
 /**
@@ -28,7 +29,7 @@ final readonly class SecurityOrchestrator
         }
         $this->validateEnvironment($configuration, $plan);
         $registered = $this->register($configuration, $plan->adapters);
-        $context = new EvidenceContext($configuration, $policy, $source, bin2hex(random_bytes(16)));
+        $context = new EvidenceContext($configuration, $policy, $source, RunId::random());
         $scope = SecurityEvidence::scope($context);
         $reports = [];
         foreach ($registered as $id => $adapter) {
@@ -39,7 +40,7 @@ final readonly class SecurityOrchestrator
                 : $this->scan($origin, $provider->pin, $adapter, $this->providerPlan($configuration, $adapter, $plan));
         }
         $bytes = SecurityEvidence::create($context, $reports);
-        $digest = hash('sha256', $bytes);
+        $digest = Sha256::of($bytes);
         $decision = SecurityEvidence::verify($bytes, $digest, $context);
 
         return new ScanResult($context->runId, $source, $bytes, $digest, SecurityEvidence::reports($bytes), $decision);

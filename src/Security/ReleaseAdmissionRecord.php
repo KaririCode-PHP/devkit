@@ -20,13 +20,13 @@ final class ReleaseAdmissionRecord
         return [
             'schema_version' => '1.0',
             'result' => $admission->result->value,
-            'artifact' => ['name' => $admission->artifact->name, 'sha256' => $admission->artifact->file?->sha256, 'bytes' => $admission->artifact->file?->bytes],
+            'artifact' => ['name' => $admission->artifact->name, 'sha256' => $admission->artifact->file?->sha256->digits, 'bytes' => $admission->artifact->file?->bytes],
             'expected' => self::expected($admission->expected),
             'controls' => array_map(self::control(...), $admission->controls),
             'provenance' => self::provenance($admission->provenance),
-            'evidence' => $evidence instanceof VerifiedEvidence ? ['sha256' => $evidence->sha256, 'findings' => $evidence->findings, 'blocking' => $evidence->blocking] : null,
+            'evidence' => $evidence instanceof VerifiedEvidence ? ['sha256' => $evidence->sha256->digits, 'findings' => $evidence->findings, 'blocking' => $evidence->blocking] : null,
             'inventory' => $review instanceof DependencyReview ? [
-                'sbom_sha256' => $review->sbomDigest,
+                'sbom_sha256' => $review->sbomDigest->digits,
                 'subject' => DependencyReviewRecord::subject($review->subject),
                 'toolchain' => $review->toolchain->value,
                 'scopes' => DependencyReviewRecord::scopes($review->scopes),
@@ -39,13 +39,13 @@ final class ReleaseAdmissionRecord
     /** @return array<string, string> */
     private static function expected(ExpectedBuild $expected): array
     {
-        return ['repository' => $expected->repository, 'revision' => $expected->revision, 'ref' => $expected->ref, 'workflow' => $expected->workflow];
+        return ['repository' => $expected->repository, 'revision' => $expected->revision->digits, 'ref' => $expected->ref, 'workflow' => $expected->workflow];
     }
 
     /** @return array<string, string|null> */
     private static function control(ReleaseControl $control): array
     {
-        return ['id' => $control->id, 'status' => $control->reason->status()->value, 'reason' => $control->reason->value, 'remediation' => $control->reason->remediation()];
+        return ['id' => $control->id->value, 'status' => $control->reason->status()->value, 'reason' => $control->reason->value, 'remediation' => $control->reason->remediation()];
     }
 
     /** @return array<string, mixed> */
@@ -54,10 +54,10 @@ final class ReleaseAdmissionRecord
         $attested = $provenance->verification?->attested;
 
         return [
-            'tool_sha256' => $provenance->toolSha256,
-            'bundle_sha256' => $provenance->bundleSha256,
+            'tool_sha256' => $provenance->toolSha256->digits,
+            'bundle_sha256' => $provenance->bundleSha256?->digits,
             'attested' => $attested instanceof AttestedBuild
-                ? ['revision' => $attested->revision, 'ref' => $attested->ref, 'signer' => $attested->signer, 'run' => $attested->run]
+                ? ['revision' => $attested->revision?->digits, 'ref' => $attested->ref, 'signer' => $attested->signer, 'run' => $attested->run]
                 : null,
         ];
     }

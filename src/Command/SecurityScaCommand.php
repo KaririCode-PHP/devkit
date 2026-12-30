@@ -85,7 +85,7 @@ final class SecurityScaCommand extends AbstractCommand
         }
         $adapter = new ComposerAuditAdapter(
             version: $options['composer-version'],
-            sha256: $options['composer-sha256'],
+            sha256: Sha256::from($options['composer-sha256']),
             root: $root,
             toolchain: 'toolchain' === $options['scope'],
         );
@@ -107,7 +107,7 @@ final class SecurityScaCommand extends AbstractCommand
             $scan = new SecurityOrchestrator()->run(
                 $configuration,
                 $policy,
-                ScannedSource::declared($options['revision'], $options['source-sha256'], $options['state']),
+                ScannedSource::declared(GitRevision::from($options['revision']), Sha256::from($options['source-sha256']), $options['state']),
                 new ExecutionPlan(
                     $root,
                     [$adapter],

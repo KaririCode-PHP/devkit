@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 use FilesystemIterator;
+use KaririCode\Devkit\ValueObject\Refusal;
 use RecursiveCallbackFilterIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -39,8 +40,8 @@ final readonly class ConfigurationScope
         '~(?:\A|/)[^/]+\.ini\z~',
     ];
 
-    /** @var list<string>|string The files, or the reason the scope is refused */
-    private array|string $found;
+    /** @var list<string>|Refusal The files, or why the scope is refused */
+    private array|Refusal $found;
 
     /** @param string $root Canonical path of the project root */
     public function __construct(string $root)
@@ -51,7 +52,7 @@ final readonly class ConfigurationScope
     /** Fixed, printable reason the scope cannot be established; null when it can. */
     public function refusal(): ?string
     {
-        return \is_string($this->found) ? $this->found : null;
+        return $this->found instanceof Refusal ? $this->found->reason : null;
     }
 
     /** @return list<string> Paths relative to the project root, in byte order; empty when the scope is refused */
@@ -60,23 +61,23 @@ final readonly class ConfigurationScope
         return \is_array($this->found) ? $this->found : [];
     }
 
-    /** @return list<string>|string */
-    private function scan(string $root): array|string
+    /** @return list<string>|Refusal */
+    private function scan(string $root): array|Refusal
     {
         if (! is_dir($root) || realpath($root) !== $root) {
-            return 'The project root is missing or is not a canonical directory.';
+            return new Refusal('The project root is missing or is not a canonical directory.');
         }
 
         try {
             $files = $this->select($root);
         } catch (UnexpectedValueException) {
-            return 'A project directory cannot be read.';
+            return new Refusal('A project directory cannot be read.');
         }
-        if (\is_string($files)) {
+        if ($files instanceof Refusal) {
             return $files;
         }
         if ([] === $files) {
-            return 'No configuration file was found in the project.';
+            return new Refusal('No configuration file was found in the project.');
         }
         sort($files, SORT_STRING);
 
@@ -85,10 +86,10 @@ final readonly class ConfigurationScope
 
     /**
      * The configuration files under the root, in the order they are found.
-     * @return list<string>|string The files, or the reason the scope is refused
+     * @return list<string>|Refusal The files, or why the scope is refused
      * @throws UnexpectedValueException When a directory cannot be read
      */
-    private function select(string $root): array|string
+    private function select(string $root): array|Refusal
     {
         $tree = new RecursiveCallbackFilterIterator(
             new RecursiveDirectoryIterator($root, FilesystemIterator::CURRENT_AS_FILEINFO | FilesystemIterator::SKIP_DOTS),
@@ -98,7 +99,7 @@ final readonly class ConfigurationScope
         $files = [];
         foreach ($entries as $entry) {
             if (! $entry instanceof SplFileInfo) {
-                return 'A project directory cannot be read.';
+                return new Refusal('A project directory cannot be read.');
             }
             $path = substr($entry->getPathname(), \strlen($root) + 1);
             if (! $entry->isFile() || ! $this->selects($path)) {
@@ -106,11 +107,11 @@ final readonly class ConfigurationScope
             }
             // A name is given to the tool as an argument and kept as the subject of a finding.
             if (1 !== preg_match('~\A(?:[A-Za-z0-9._+@-]+/)*[A-Za-z0-9._+@-]+\z~', $path) || str_starts_with($path, '-')) {
-                return 'A configuration file has a name outside the characters A-Z a-z 0-9 . _ + @ - or starts with a hyphen.';
+                return new Refusal('A configuration file has a name outside the characters A-Z a-z 0-9 . _ + @ - or starts with a hyphen.');
             }
             $files[] = $path;
             if (\count($files) > self::MAX_FILES) {
-                return 'The project holds more than 20000 configuration files.';
+                return new Refusal('The project holds more than 20000 configuration files.');
             }
         }
 

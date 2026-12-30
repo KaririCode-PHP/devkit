@@ -25,6 +25,7 @@ use KaririCode\Devkit\Security\SecurityFinding;
 use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\TrivyFiles;
 use KaririCode\Devkit\Security\TrivyImageAdapter;
+use KaririCode\Devkit\ValueObject\Sha256;
 use LogicException;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -82,7 +83,7 @@ final class TrivyImageAdapterTest extends TestCase
             $this->assertFalse(TrivyImageAdapter::supports($version), $version);
         }
         $this->expectException(TrivyUnsupportedVersionException::class);
-        new TrivyImageAdapter('0.69.4', str_repeat('a', 64), $this->reference(), new TrivyFiles($this->cache, $this->output));
+        new TrivyImageAdapter('0.69.4', Sha256::from(str_repeat('a', 64)), $this->reference(), new TrivyFiles($this->cache, $this->output));
     }
 
     #[Test]
@@ -125,11 +126,11 @@ final class TrivyImageAdapterTest extends TestCase
         symlink($this->cache, $this->directory . '/link');
         file_put_contents($this->directory . '/file', '');
         foreach ([$this->directory . '/link', $this->directory . '/file', $this->directory . '/missing', $this->cache . '/../cache', 'cache'] as $cache) {
-            $adapter = new TrivyImageAdapter('0.77.0', str_repeat('a', 64), $this->reference(), new TrivyFiles($cache, $this->output));
+            $adapter = new TrivyImageAdapter('0.77.0', Sha256::from(str_repeat('a', 64)), $this->reference(), new TrivyFiles($cache, $this->output));
             $this->assertSame($message, $adapter->refusal(), $cache);
         }
         $this->expectException(TrivyUnauditableImageException::class);
-        new TrivyImageAdapter('0.77.0', str_repeat('a', 64), $this->reference(), new TrivyFiles($this->directory . '/missing', $this->output))->arguments();
+        new TrivyImageAdapter('0.77.0', Sha256::from(str_repeat('a', 64)), $this->reference(), new TrivyFiles($this->directory . '/missing', $this->output))->arguments();
     }
 
     #[Test]
@@ -405,7 +406,7 @@ final class TrivyImageAdapterTest extends TestCase
         unlink($this->output);
         mkdir($this->output);
         foreach ([$this->output, $this->directory . '/missing/report.json'] as $output) {
-            $unwritten = new TrivyImageAdapter('0.77.0', str_repeat('a', 64), $this->reference(), new TrivyFiles($this->cache, $output));
+            $unwritten = new TrivyImageAdapter('0.77.0', Sha256::from(str_repeat('a', 64)), $this->reference(), new TrivyFiles($this->cache, $output));
 
             try {
                 $unwritten->normalize(new BoundedResult(ExecutionOutcome::Completed, 0, $report, ''));
@@ -540,7 +541,7 @@ final class TrivyImageAdapterTest extends TestCase
 
     private function adapter(?ImageSelection $image = null): TrivyImageAdapter
     {
-        return new TrivyImageAdapter('0.77.0', str_repeat('a', 64), $image ?? $this->reference(), new TrivyFiles($this->cache, $this->output));
+        return new TrivyImageAdapter('0.77.0', Sha256::from(str_repeat('a', 64)), $image ?? $this->reference(), new TrivyFiles($this->cache, $this->output));
     }
 
     /** @param array<string, mixed> $report */

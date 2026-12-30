@@ -8,6 +8,7 @@ use KaririCode\Devkit\Security\ArtifactAttestation;
 use KaririCode\Devkit\Security\ControlStatus;
 use KaririCode\Devkit\Security\ExpectedBuild;
 use KaririCode\Devkit\Security\ReleaseProvenance;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
  * Experimental adapter for an observation emitted by a trusted assessment workflow.
@@ -24,7 +25,7 @@ final readonly class ObservationProvenance
 
     public function accepts(PinnedVerifier $verifier, ArtifactAttestation $artifact, ExpectedBuild $expected): bool
     {
-        $verification = $this->provenance->verify(tool: $verifier->path, toolDigest: $verifier->sha256, attestation: $artifact, expected: $expected);
+        $verification = $this->provenance->verify(tool: $verifier->path, toolDigest: Sha256::from($verifier->sha256), attestation: $artifact, expected: $expected);
 
         return ControlStatus::Passed === $verification->reason->status();
     }

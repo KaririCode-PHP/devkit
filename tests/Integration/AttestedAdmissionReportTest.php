@@ -24,6 +24,8 @@ use KaririCode\Devkit\Architecture\VerifierOutcome;
 use KaririCode\Devkit\Security\ArtifactAttestation;
 use KaririCode\Devkit\Security\ExpectedBuild;
 use KaririCode\Devkit\Security\Workspace;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -106,7 +108,7 @@ final class AttestedAdmissionReportTest extends TestCase
     public function rejectsACounterexampleEvenAlongsideInvalidEvidence(): void
     {
         $counterexample = $this->entry('disproven');
-        $wrongSigner = new AttestedObservation($counterexample->attestation, new ExpectedBuild(...[...self::SIGNER, 'repository' => 'owner/other']), $counterexample->expected, $counterexample->artifacts);
+        $wrongSigner = new AttestedObservation($counterexample->attestation, self::signer('owner/other'), $counterexample->expected, $counterexample->artifacts);
         $this->assertReport(entries: [$wrongSigner, $counterexample], code: 1, verdict: 'rejected', invalid: 1, rejected: ['I1']);
     }
 
@@ -184,6 +186,11 @@ final class AttestedAdmissionReportTest extends TestCase
         ), $entry->artifacts);
     }
 
+    private static function signer(string $repository = self::SIGNER['repository']): ExpectedBuild
+    {
+        return new ExpectedBuild($repository, GitRevision::from(self::SIGNER['revision']), self::SIGNER['ref'], self::SIGNER['workflow']);
+    }
+
     private function entry(string $state = 'observed', ?string $attestedDigest = null, int $size = 0, string $requirement = 'I1', string $verifier = 'check'): AttestedObservation
     {
         $bytes = json_encode([
@@ -206,8 +213,8 @@ final class AttestedAdmissionReportTest extends TestCase
         $digest = hash('sha256', $bytes);
 
         return new AttestedObservation(
-            attestation: new ArtifactAttestation(path: $path, sha256: $digest, bundle: $this->verificationResult($attestedDigest ?? $digest)),
-            signer: new ExpectedBuild(...self::SIGNER),
+            attestation: new ArtifactAttestation(path: $path, sha256: Sha256::from($digest), bundle: $this->verificationResult($attestedDigest ?? $digest)),
+            signer: self::signer(),
             expected: new ObservationContext(
                 $requirement,
                 new ObservationSubject('owner/repo', str_repeat('a', 40), hash('sha256', self::CATALOG), hash('sha256', 'lock')),
@@ -266,7 +273,7 @@ final class AttestedAdmissionReportTest extends TestCase
                 lockSha256: hash('sha256', 'lock'),
                 environmentSha256: hash('sha256', 'environment'),
                 runId: 'run-1',
-                signer: new ExpectedBuild(...self::SIGNER),
+                signer: self::signer(),
             ),
         );
 

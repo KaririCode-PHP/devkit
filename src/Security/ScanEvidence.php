@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 use InvalidArgumentException;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
  * The scan evidence handed to a release admission, with the owner documents it has to verify under. It judges
@@ -19,13 +20,13 @@ final readonly class ScanEvidence
 
     /**
      * @param string|null $bytes Null when the evidence could not be read
-     * @param string $sha256 Digest carried apart from the file
+     * @param Sha256 $sha256 Digest carried apart from the file
      * @param SecurityConfiguration|null $configuration Null when the owner document was not admitted
      * @param SecurityPolicy|null $policy Null when the owner document was not admitted
      */
     public function __construct(
         public ?string $bytes,
-        public string $sha256,
+        public Sha256 $sha256,
         public ?SecurityConfiguration $configuration,
         public ?SecurityPolicy $policy,
     ) {}
@@ -42,14 +43,17 @@ final readonly class ScanEvidence
         if (! $this->configuration instanceof SecurityConfiguration || ! $this->policy instanceof SecurityPolicy) {
             return new EvidenceJudgment(ReleaseReason::OwnerDocumentsNotAdmitted);
         }
-        if (! hash_equals($this->sha256, hash('sha256', $this->bytes))) {
+        if (! $this->sha256->matches($this->bytes)) {
             return new EvidenceJudgment(ReleaseReason::EvidenceDigestMismatch);
         }
 
         try {
             $declared = SecurityEvidence::declaredContext($this->bytes);
-            if ($declared->source->revision !== $expected->revision || $declared->source->dirty) {
-                return new EvidenceJudgment($declared->source->revision !== $expected->revision ? ReleaseReason::EvidenceRevisionMismatch : ReleaseReason::EvidenceUncommittedChanges);
+            if (! $declared->source->revision->equals($expected->revision)) {
+                return new EvidenceJudgment(ReleaseReason::EvidenceRevisionMismatch);
+            }
+            if ($declared->source->dirty) {
+                return new EvidenceJudgment(ReleaseReason::EvidenceUncommittedChanges);
             }
             $context = new EvidenceContext($this->configuration, $this->policy, $declared->source, $declared->runId);
             $decision = SecurityEvidence::verify($this->bytes, $this->sha256, $context);
