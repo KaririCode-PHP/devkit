@@ -8,6 +8,7 @@ use JsonException;
 use KaririCode\Devkit\Documentation\AdmittedExport;
 use KaririCode\Devkit\Documentation\DependencyStatus;
 use KaririCode\Devkit\Documentation\ExportedInventory;
+use KaririCode\Devkit\Documentation\ExportedInventoryProblem;
 use KaririCode\Devkit\Documentation\FileDigest;
 use KaririCode\Devkit\Documentation\KnowledgeExportRecord;
 use KaririCode\Devkit\Documentation\KnowledgeInspection;
@@ -73,8 +74,8 @@ final class DocumentationKnowledgeIntegrity
 
         $issues = $this->manifestIssues($sections, $manifest, $envelope->value('sectionsSha256'));
         $inventory = $this->inventory($envelope, $sections[KnowledgeSection::Inventory->value] ?? null, $issues);
-        if (\is_string($inventory)) {
-            return new KnowledgeInspection([$inventory]);
+        if ($inventory instanceof ExportedInventoryProblem) {
+            return new KnowledgeInspection([$inventory->value]);
         }
 
         return $this->assess($envelope, $sections, $inventory, $issues);
@@ -146,19 +147,19 @@ final class DocumentationKnowledgeIntegrity
      *
      * @param list<string> $issues
      */
-    private function inventory(DocumentationJsonFields $envelope, mixed $section, array &$issues): ExportedInventory|string
+    private function inventory(DocumentationJsonFields $envelope, mixed $section, array &$issues): ExportedInventory|ExportedInventoryProblem
     {
         $entries = DocumentationJsonFields::of($section)?->list('sources');
         if (! \is_array($section) || null === $entries) {
-            return 'Invalid inventory section.';
+            return ExportedInventoryProblem::UnreadableSources;
         }
         $package = $section['package'] ?? null;
         if (! \is_array($package)) {
-            return 'Invalid package metadata.';
+            return ExportedInventoryProblem::UnreadablePackage;
         }
         $name = $this->packageName(new DocumentationJsonFields($package));
         if (! $name instanceof PackageName) {
-            return 'Invalid package identity.';
+            return ExportedInventoryProblem::UnidentifiedPackage;
         }
         if ($package !== $envelope->value('package') || \count($entries) !== $envelope->value('sourceCount') || $this->digest($section)->digits !== $envelope->value('inventorySha256')) {
             $issues[] = 'Inventory envelope mismatch.';

@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Documentation\HookBody;
 use KaririCode\Devkit\Documentation\HookKind;
+use KaririCode\Devkit\Documentation\Modifier;
 use KaririCode\Devkit\Documentation\PropertyHook;
 use KaririCode\Devkit\Documentation\Punctuation;
 use PhpToken;
@@ -42,7 +43,7 @@ final class DocumentationPropertyHooks
                 kind: HookKind::from(strtolower($tokens[$name]->text)),
                 signature: trim(substr($block, $tokens[$start]->pos - \strlen(self::OPENING_TAG), $tokens[$delimiter]->pos - $tokens[$start]->pos)),
                 body: $this->body($tokens[$delimiter]),
-                final: \in_array('final', $words, true),
+                final: \in_array(Modifier::Final->value, $words, true),
                 returnsByReference: \in_array('&', $words, true),
             );
             $hooks[] = $hook;

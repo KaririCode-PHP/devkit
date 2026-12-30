@@ -8,6 +8,7 @@ use Closure;
 use KaririCode\Devkit\Core\DocumentationKnowledgeIntegrity;
 use KaririCode\Devkit\Documentation\AdmittedExport;
 use KaririCode\Devkit\Documentation\ExportedInventory;
+use KaririCode\Devkit\Documentation\ExportedInventoryProblem;
 use KaririCode\Devkit\Documentation\KnowledgeInspection;
 use KaririCode\Devkit\Documentation\KnowledgeInspectionRecord;
 use KaririCode\Devkit\Documentation\KnowledgeSection;
@@ -35,6 +36,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(AdmittedExport::class)]
 #[CoversClass(PackageName::class)]
 #[CoversClass(ReleaseTag::class)]
+#[CoversClass(ExportedInventoryProblem::class)]
 final class DocumentationKnowledgeIntegrityTest extends DocumentationProjectTestCase
 {
     protected function setUp(): void

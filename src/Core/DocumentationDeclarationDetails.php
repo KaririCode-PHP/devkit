@@ -42,7 +42,7 @@ final readonly class DocumentationDeclarationDetails
 
                 break;
             }
-            if (']' === $token->text) {
+            if ($token->is(Punctuation::CLOSING_BRACKET)) {
                 $start = $this->attributeStart($i);
                 if (null === $start) {
                     break;
@@ -62,7 +62,7 @@ final readonly class DocumentationDeclarationDetails
     /** @return list<Method> */
     public function methods(int $nameIndex): array
     {
-        $opening = $this->findText($nameIndex + 1, '{');
+        $opening = $this->opening($nameIndex);
         $depth = 1;
         $methods = [];
         for ($i = $opening + 1, $count = \count($this->tokens); $i < $count && $depth > 0; ++$i) {
@@ -146,10 +146,11 @@ final readonly class DocumentationDeclarationDetails
         throw InvalidDocumentationDeclarationException::unclosedSignature();
     }
 
-    private function findText(int $start, string $text): int
+    /** The brace that opens the body of the type whose name is at the index. */
+    private function opening(int $nameIndex): int
     {
-        for ($i = $start, $count = \count($this->tokens); $i < $count; ++$i) {
-            if ($this->tokens[$i]->text === $text) {
+        for ($i = $nameIndex + 1, $count = \count($this->tokens); $i < $count; ++$i) {
+            if ($this->tokens[$i]->is(Punctuation::OPENING_BRACE)) {
                 return $i;
             }
         }

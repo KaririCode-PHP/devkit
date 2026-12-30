@@ -9,6 +9,7 @@ use KaririCode\Devkit\Core\DocumentationPortalCatalog;
 use KaririCode\Devkit\Core\DocumentationPortalComponent;
 use KaririCode\Devkit\Core\DocumentationPortalPage;
 use KaririCode\Devkit\Documentation\AdmittedExport;
+use KaririCode\Devkit\Documentation\ExportedInventoryProblem;
 use KaririCode\Devkit\Documentation\Locale;
 use KaririCode\Devkit\Documentation\PackageName;
 use KaririCode\Devkit\Documentation\PortalCatalog;
@@ -34,6 +35,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(PortalRouteRecord::class)]
 #[CoversClass(PackageName::class)]
 #[CoversClass(Locale::class)]
+#[CoversClass(ExportedInventoryProblem::class)]
 final class DocumentationPortalCatalogTest extends DocumentationProjectTestCase
 {
     protected function setUp(): void

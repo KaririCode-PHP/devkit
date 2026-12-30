@@ -12,6 +12,7 @@ use KaririCode\Devkit\Documentation\KnowledgeSection;
 use KaririCode\Devkit\Documentation\Traceability;
 use KaririCode\Devkit\Documentation\TraceabilityRecord;
 use KaririCode\Devkit\Documentation\TraceLink;
+use KaririCode\Devkit\Documentation\TraceLinkProblem;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -24,6 +25,7 @@ use RuntimeException;
 #[CoversClass(TraceabilityRecord::class)]
 #[CoversClass(TraceLink::class)]
 #[CoversClass(KnowledgeSection::class)]
+#[CoversClass(TraceLinkProblem::class)]
 final class DocumentationTraceabilityTest extends DocumentationProjectTestCase
 {
     private const string MANIFEST = 'docs/traceability.json';

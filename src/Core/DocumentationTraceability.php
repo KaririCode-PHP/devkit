@@ -13,6 +13,7 @@ use KaririCode\Devkit\Documentation\SymbolIndex;
 use KaririCode\Devkit\Documentation\SymbolKind;
 use KaririCode\Devkit\Documentation\Traceability;
 use KaririCode\Devkit\Documentation\TraceLink;
+use KaririCode\Devkit\Documentation\TraceLinkProblem;
 use KaririCode\Devkit\Documentation\TraceRelation;
 use KaririCode\Devkit\Exception\InvalidDocumentationTraceabilityManifestException;
 use KaririCode\Devkit\Exception\UnreadableDocumentationTraceabilityException;
@@ -89,14 +90,12 @@ final readonly class DocumentationTraceability
     {
         $links = [];
         $seen = [];
-        foreach (array_map(fn(mixed $record): TraceLink|string => $this->link($record, $files, $symbols), $records) as $index => $link) {
-            if (\is_string($link)) {
-                $issues[] = 'Link ' . ($index + 1) . ': ' . $link;
-
-                continue;
+        foreach (array_map(fn(mixed $record): TraceLink|TraceLinkProblem => $this->link($record, $files, $symbols), $records) as $index => $link) {
+            if ($link instanceof TraceLink && isset($seen[$link->key()])) {
+                $link = TraceLinkProblem::Duplicate;
             }
-            if (isset($seen[$link->key()])) {
-                $issues[] = 'Link ' . ($index + 1) . ': duplicate link.';
+            if ($link instanceof TraceLinkProblem) {
+                $issues[] = 'Link ' . ($index + 1) . ': ' . $link->value;
 
                 continue;
             }
@@ -112,20 +111,20 @@ final readonly class DocumentationTraceability
      *
      * @param array<string, Source> $files
      */
-    private function link(mixed $record, array $files, SymbolIndex $symbols): TraceLink|string
+    private function link(mixed $record, array $files, SymbolIndex $symbols): TraceLink|TraceLinkProblem
     {
         $fields = DocumentationJsonFields::of($record);
         $relation = TraceRelation::tryFrom($fields?->string('relation') ?? '');
         if (! $fields instanceof DocumentationJsonFields || ! $relation instanceof TraceRelation) {
-            return 'invalid relation.';
+            return TraceLinkProblem::InvalidRelation;
         }
         $from = $this->resolve($fields->value('from'), $files, $symbols);
         $to = $this->resolve($fields->value('to'), $files, $symbols);
         if (! $from instanceof Endpoint || ! $to instanceof Endpoint) {
-            return 'unresolved or ambiguous endpoint.';
+            return TraceLinkProblem::UnresolvedEndpoint;
         }
         if ($from->equals($to)) {
-            return 'identical endpoints.';
+            return TraceLinkProblem::IdenticalEndpoints;
         }
 
         return new TraceLink($relation, $from, $to);

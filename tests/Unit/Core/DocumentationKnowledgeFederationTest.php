@@ -12,6 +12,7 @@ use KaririCode\Devkit\Documentation\ComponentCoupling;
 use KaririCode\Devkit\Documentation\ComponentDependency;
 use KaririCode\Devkit\Documentation\ComponentGraph;
 use KaririCode\Devkit\Documentation\ComponentSymbol;
+use KaririCode\Devkit\Documentation\ExportedInventoryProblem;
 use KaririCode\Devkit\Documentation\Federation;
 use KaririCode\Devkit\Documentation\FederationRecord;
 use KaririCode\Devkit\Documentation\KnowledgeExportRecord;
@@ -27,6 +28,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(Federation::class)]
 #[CoversClass(FederationRecord::class)]
 #[CoversClass(DocumentationKnowledgeIntegrity::class)]
+#[CoversClass(ExportedInventoryProblem::class)]
 final class DocumentationKnowledgeFederationTest extends DocumentationProjectTestCase
 {
     #[Test]
