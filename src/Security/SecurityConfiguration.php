@@ -11,7 +11,8 @@ use KaririCode\Devkit\ValueObject\Sha256;
 use stdClass;
 
 /**
- * Owner-supplied declarative configuration; no checkout discovery or merging.
+ * Holds the providers an owner approves for the scans of a project, each with its pin, and the ones a scan requires. It
+ * is read from the one document the owner gives: nothing in the scanned project adds to it or changes it.
  *
  * @internal
  */

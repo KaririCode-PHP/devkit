@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
-use KaririCode\Devkit\Exception\DastStartupException;
 use KaririCode\Devkit\Security\ActiveScanAuthorization;
 use KaririCode\Devkit\Security\ExecutionBudget;
 use KaririCode\Devkit\Security\ExecutionPlan;
@@ -28,10 +27,9 @@ use Override;
 use Throwable;
 
 /**
- * Active scan of one explicitly selected and authorized application with a pinned OWASP ZAP release.
- * Nothing else starts it: no other command sends an attack request, and this one sends them to the
- * loopback interface only. Everything printed is fixed text, a value of the command line or a normalized
- * report field.
+ * Runs an active scan of one explicitly selected and authorized application with a pinned OWASP ZAP release. Nothing
+ * else starts it: no other command sends an attack request, and this one sends them to the loopback interface only.
+ * Everything printed is fixed text, a value of the command line or a normalized report field.
  *
  * @internal
  */
@@ -69,6 +67,8 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
         ScanStatus::Timeout->value => 'ZAP exceeded the limit of %d seconds and was stopped; the application received only part of the scan.',
         ScanStatus::Error->value => 'ZAP gave no admissible report: check that the application answers at the target, that Java 17 or newer is in /usr/bin or /bin or is named by --java-home, that the temporary directory has 300 MB free, and the declared ZAP version.',
     ];
+
+    private const string NOT_STARTED = 'The scan could not be started; verify the supplied values, the temporary directory and that a loopback port is free.';
 
     private const string TOO_LARGE = 'ZAP reported more than can be listed: a report over 8 MiB or 10,000 findings, one that does not fit the PHP memory limit, for which five times its size is reserved, or a request whose path and input name take more than 1,024 characters. Scan a smaller copy of the application; a memory limit is raised with php -d memory_limit=<size>.';
 
@@ -117,7 +117,7 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
         try {
             return $this->scan($options, $admitted, $workspace);
         } catch (Throwable) {
-            $this->error('The scan could not be started; verify the supplied values, the temporary directory and that a loopback port is free.');
+            $this->error(self::NOT_STARTED);
 
             return 2;
         } finally {
@@ -163,14 +163,10 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
     {
         $target = $admitted->target;
         $adapter = $this->adapter($options, $target, $workspace);
-        $refusal = $adapter->refusal();
-        if (null !== $refusal) {
-            $this->error($refusal);
+        if ($adapter instanceof Refusal) {
+            $this->error($adapter->reason);
 
             return 2;
-        }
-        if (false === @file_put_contents($workspace . '/plan.yaml', $adapter->plan())) {
-            throw DastStartupException::planNotWritable();
         }
         $seconds = (int) ($options['max-seconds'] ?? self::MAX_SECONDS);
         $scan = new SecurityOrchestrator()->run(
@@ -192,15 +188,24 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
     }
 
     /**
-     * The ZAP adapter for the target, with its proxy on a free loopback port.
+     * The ZAP adapter for the target, with its proxy on a free loopback port and its plan in the workspace; otherwise
+     * why the scan cannot start.
      *
      * @param array<string, string> $options
      */
-    private function adapter(array $options, LoopbackTarget $target, string $workspace): ZapDastAdapter
+    private function adapter(array $options, LoopbackTarget $target, string $workspace): ZapDastAdapter|Refusal
     {
-        $port = ZapDastAdapter::proxyPort($target) ?? throw DastStartupException::noFreeLoopbackPort();
+        $port = ZapDastAdapter::proxyPort($target);
+        if (null === $port) {
+            return new Refusal(self::NOT_STARTED);
+        }
+        $adapter = new ZapDastAdapter($options['zap-version'], Sha256::from($options['zap-sha256']), $target, new ZapRuntime($options['zap'], $workspace, $port, $options['java-home'] ?? null));
+        $refusal = $adapter->refusal();
+        if (null === $refusal && false === @file_put_contents($workspace . '/plan.yaml', $adapter->plan())) {
+            $refusal = self::NOT_STARTED;
+        }
 
-        return new ZapDastAdapter($options['zap-version'], Sha256::from($options['zap-sha256']), $target, new ZapRuntime($options['zap'], $workspace, $port, $options['java-home'] ?? null));
+        return null === $refusal ? $adapter : new Refusal($refusal);
     }
 
     /**

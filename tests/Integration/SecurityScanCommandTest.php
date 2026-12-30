@@ -8,7 +8,9 @@ use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
 use KaririCode\Devkit\Command\AbstractSecurityScanCommand;
+use KaririCode\Devkit\Command\AdmittedSourceScan;
 use KaririCode\Devkit\Command\SecurityScanCommand;
+use KaririCode\Devkit\Command\SupportedProvider;
 use KaririCode\Devkit\Security\EvidenceContext;
 use KaririCode\Devkit\Security\RunId;
 use KaririCode\Devkit\Security\ScannedSource;
@@ -29,6 +31,8 @@ use PHPUnit\Framework\Attributes\Test;
  */
 #[CoversClass(AbstractSecurityScanCommand::class)]
 #[CoversClass(SecurityScanCommand::class)]
+#[CoversClass(AdmittedSourceScan::class)]
+#[CoversClass(SupportedProvider::class)]
 final class SecurityScanCommandTest extends KcodeTestCase
 {
     private const array VERSIONS = [

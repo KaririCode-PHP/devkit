@@ -15,8 +15,8 @@ use KaririCode\Devkit\ValueObject\Sha256;
 use stdClass;
 
 /**
- * Composer JSON audit protocol; never exports descriptions, URLs or raw output.
- * The project lock and the DevKit toolchain lock are separate providers, so their findings never merge.
+ * Runs `composer audit` over one lock file and reads its JSON report into findings: never a description, a URL or the
+ * raw output. The project lock and the DevKit toolchain lock are separate providers, so their findings never merge.
  *
  * @internal
  */

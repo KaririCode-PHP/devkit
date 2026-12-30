@@ -25,10 +25,10 @@ use Override;
 use Throwable;
 
 /**
- * Release admission of one built artifact: checksum, build provenance, scan evidence, dependency inventory
- * and license review, as one decision. It publishes nothing and signs nothing; the attestation is verified
- * by a pinned GitHub CLI against the Sigstore trust roots. Everything printed is fixed text, a digest or a
- * validated field: never what a tool, a file or an exception wrote.
+ * Decides the release admission of one built artifact from its checksum, build provenance, scan evidence, dependency
+ * inventory and license review. It publishes nothing and signs nothing; the attestation is verified by a pinned GitHub
+ * CLI against the Sigstore trust roots. Everything printed is fixed text, a digest or a validated field: never what a
+ * tool, a file or an exception wrote.
  *
  * @internal
  */

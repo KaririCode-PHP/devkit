@@ -8,9 +8,9 @@ use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Classifies three exact, independently verified public Valkey provenance
- * values after the scanner report has been validated (ADR-041).
- * No project-supplied ignore, general digest pattern or other rule applies.
+ * Recognizes the published values of the Valkey provenance record among the secrets a scanner reports (ADR-041). Each
+ * is known by the file and the line it was verified in; no ignore of the project, general digest pattern or other rule
+ * applies.
  *
  * @internal
  */

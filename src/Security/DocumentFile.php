@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 /**
- * Input documents a command is handed and report files it writes for its caller.
+ * Reads the documents a command is given, and writes the reports it leaves for its caller.
  *
  * @internal
  */
 final readonly class DocumentFile
 {
+    /** Random bytes in the name of the file that replaces a report. */
+    private const int NAME_BYTES = 6;
+
     /**
      * The bytes of a regular file of at most `$limit` bytes; null when it is missing, unreadable or larger.
      * @param int<0, max> $limit
@@ -43,7 +46,7 @@ final readonly class DocumentFile
     /** Replaces the file in one step, so a reader never sees a partial report. */
     public static function write(string $path, string $bytes): bool
     {
-        $temporary = $path . '.' . bin2hex(random_bytes(6)) . '.tmp';
+        $temporary = $path . '.' . bin2hex(random_bytes(self::NAME_BYTES)) . '.tmp';
         if (false === @file_put_contents($temporary, $bytes) || ! @rename($temporary, $path)) {
             @unlink($temporary);
 

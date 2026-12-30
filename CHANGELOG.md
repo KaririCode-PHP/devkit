@@ -12,7 +12,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [1.16.1] — 2026-12-30
 
-No command, option, exit status, setting, scanner rule, policy threshold or published document changes.
+No command, option, setting, scanner rule or policy threshold changes. Three checks that passed or crashed on a file they
+could not read now end with 2 and name it, and one published schema accepts a document that it wrongly refused; both are
+under *Fixed*.
 
 ### Added
 
@@ -20,10 +22,11 @@ No command, option, exit status, setting, scanner rule, policy threshold or publ
   1.16.0 was published without one.
 - `composer security` runs the security gate of §29.1 on this repository: the audit of both locks, the secret scan, the
   `fail-closed` tests and the six providers of `kcode security:scan` on the committed tree (issue #123).
-- The conformance suite (§29.2) also refuses conversions to or from arrays, arrays with named fields, untyped arrays
-  handed from one class to another, accessors and mutators over stored state, method and property names that contradict
-  their declarations, exceptions built outside their named constructors or with a text the caller writes, two named
-  constructors with the same text, state that changes outside the few services that keep a run or a session, inheritance
+- The conformance suite (§29.2) also refuses conversions to or from arrays, arrays with named fields, untyped arrays that
+  one class hands to another, accessors and mutators over stored state, method and property names that contradict their
+  declarations, exceptions built outside their named constructors or with a text the caller writes, two named constructors
+  with the same text, two exceptions with one code, a failure of a tool or a file reported as a fault of the caller, a
+  cast that hides a failed call, state that changes outside the few services that keep a run or a session, inheritance
   deeper than two levels, a type without a summary or its `@internal` tag, a reference to an ADR or a specification that
   does not exist, a test that covers a class that does not exist, a §29.1 check without its Composer script, and a lock
   that does not belong to its manifest (issue #123).
@@ -31,15 +34,16 @@ No command, option, exit status, setting, scanner rule, policy threshold or publ
 ### Changed
 
 - Inside `src/`, a result with named fields is a typed object instead of an array, and a value of a closed set is an
-  enum instead of a string (§18, issue #123). Foreign input is typed where it is read, and dedicated encoders write the
-  documents. The evidence, SARIF, fingerprints and digests are byte for byte those of 1.16.0 (ADR-042). Each limit has a
-  name, kept by the type it belongs to.
+  enum instead of a string (§18, issue #123). A SHA-256 digest and a Git revision have a type of their own and are checked
+  once, where they are read. Foreign input is typed where it is read, and dedicated encoders write the documents. The
+  evidence, SARIF, fingerprints and digests are byte for byte those of 1.16.0 (ADR-042). Each limit has a name, kept by
+  the type it belongs to.
 - Each PHP type of `src/` says what it is for and is marked `@internal`
   ([ADR-045](docs/adr/ADR-045-php-types-are-internal.md)): the compatibility promise covers the command line, the
   settings and the documents. A script that loads the classes from the source gets typed results where it got arrays;
   that record names the encoders.
-- An exception says which rule was broken. A finding record or an owner document that breaks several rules may be refused
-  with the message of another of them; it is still refused.
+- Each rule that an internal exception reports has a text of its own, and a refusal that a command prints is a value, not
+  an exception. The messages that the commands print stay those of 1.16.0. Exception types without a use are gone.
 - `composer.lock` and `devkit.lock` are committed, and `devkit.php` pins the exact version of each tool, so a run of the
   gates can be repeated ([ADR-046](docs/adr/ADR-046-committed-locks.md)).
 - CI of this repository takes minutes instead of an hour. It divides the full mutation campaign over six runners and
@@ -49,6 +53,12 @@ No command, option, exit status, setting, scanner rule, policy threshold or publ
 
 ### Fixed
 
+- `kcode perf:audit` and `kcode config:providers` passed when they could not read a source file, and `kcode secret:scan`
+  ended with an uncaught PHP error and 255. Each now names the file and ends with 2, incomplete.
+- A text of `cs_fixer_rules` in `devkit.php` keeps its parentheses in the generated PHP-CS-Fixer configuration: a header
+  such as `Copyright (c) 2026` became `Copyright (c] 2026`.
+- `kcode docs:extract` failed, and `kcode docs:lint` named a wrong line, in a document with certain letters, such as the
+  Cyrillic `х` and the Chinese `全`: one of their bytes was taken for the end of a line.
 - Declare the component against Specification 4.11.1, the version it bundles since 1.16.0; `kcode spec:check`
   warned about the difference.
 - The CI example of `docs/CI.md` pins the PHAR of 1.16.0 instead of 1.9.2.

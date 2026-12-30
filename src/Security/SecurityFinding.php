@@ -8,7 +8,8 @@ use KaririCode\Devkit\Exception\InvalidSecurityFindingException;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Normalized metadata only; never pass raw scanner messages or secret values.
+ * Describes one finding of a provider: what it is, where it is and how it is classified. It holds normalized metadata
+ * only, never the message of a scanner or the value of a secret.
  *
  * @internal
  */

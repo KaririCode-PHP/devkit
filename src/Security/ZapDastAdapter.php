@@ -14,9 +14,10 @@ use KaririCode\Devkit\ValueObject\Sha256;
 use stdClass;
 
 /**
- * OWASP ZAP active scan of one authorized application on the loopback interface. ZAP crawls the application
- * from its root, attacks what it finds and writes a report. Only the request method, the path, the name of
- * the input, the rule and its classification are kept: never a title, a description, an attack or a response.
+ * Runs the active scan of OWASP ZAP against one authorized application on the loopback interface, and reads its report
+ * into findings. ZAP crawls the application from its root, attacks what it finds and writes a report. Only the request
+ * method, the path, the name of the input, the rule and its classification are kept: never a title, a description, an
+ * attack or a response.
  *
  * @internal
  */

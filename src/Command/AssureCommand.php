@@ -41,8 +41,8 @@ use Override;
 use Throwable;
 
 /**
- * One decision over the engineering controls a project selects. Every control is an existing kcode command,
- * run as a child of this launcher: its exit status is its result, and a report it writes is recorded by its
+ * Runs the engineering controls a project selects and gives one decision over them. Every control is an existing kcode
+ * command, run as a child of this launcher: its exit status is its result, and a report it writes is recorded by its
  * digest. What a control prints is shown to the caller and never exported.
  *
  * @internal

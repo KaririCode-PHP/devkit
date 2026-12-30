@@ -14,8 +14,9 @@ use ParseError;
 use stdClass;
 
 /**
- * Psalm taint analysis over the declared source directories, with a configuration written for this run.
- * Only issue type and location are kept: never the message, the code snippet or the taint trace.
+ * Runs the taint analysis of Psalm over the declared source directories, with a configuration written for this run, and
+ * reads its report into findings. Only issue type and location are kept: never the message, the code snippet or the
+ * taint trace.
  *
  * @internal
  */

@@ -10,7 +10,9 @@ use KaririCode\Devkit\Exception\InvalidTrustedPolicyException;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Digests must be obtained independently from an authenticated owner channel.
+ * Admits the documents an owner holds a scan to: the configuration, the policy and the authorization of an active scan.
+ * Each has to be the file its SHA-256 names and to follow its schema. The digest is worth what its origin is: the
+ * caller has to take it from the owner, over another way than the document.
  *
  * @internal
  */

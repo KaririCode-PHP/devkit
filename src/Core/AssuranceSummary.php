@@ -15,10 +15,11 @@ use KaririCode\Devkit\ValueObject\GitRevision;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * The versioned summary of one `kcode assure` run: the declared source, the effective policy, the result of
- * every control and the digests of the reports the controls left beside it.
- * The summary holds statuses and digests only, never the output of a tool. A digest is a consistency
- * check, not a signature.
+ * Writes and verifies the versioned summary of one `kcode assure` run: the declared source, the effective policy, the
+ * result of every control and the digests of the reports the controls left beside it.
+ *
+ * The summary holds statuses and digests only, never the output of a tool. A digest is a consistency check, not a
+ * signature.
  *
  * @internal
  */
