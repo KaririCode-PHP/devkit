@@ -14,6 +14,12 @@ use KaririCode\Devkit\Core\Decoded;
  */
 final readonly class TrustedPolicyLoader
 {
+    /** The largest policy that is read: 1 MiB. */
+    public const int MAX_POLICY_BYTES = 1_048_576;
+
+    /** The largest catalog that is read: 8 MiB. */
+    public const int MAX_CATALOG_BYTES = 8_388_608;
+
     /** A pinned policy whose obligations are present in the catalog. */
     public function loadPlan(string $bytes, string $trustedDigest, string $catalogBytes): ?TrustedPolicy
     {
@@ -34,8 +40,8 @@ final readonly class TrustedPolicyLoader
 
     private function authenticates(string $bytes, string $trustedDigest, string $catalogBytes): bool
     {
-        return \strlen($bytes) <= 1_048_576
-            && \strlen($catalogBytes) <= 8_388_608
+        return \strlen($bytes) <= self::MAX_POLICY_BYTES
+            && \strlen($catalogBytes) <= self::MAX_CATALOG_BYTES
             && hash_equals($trustedDigest, hash('sha256', $bytes));
     }
 }

@@ -291,7 +291,7 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
     /** Bytes of an owner document; the loader checks their digest and schema. */
     private function document(string $path): string
     {
-        return DocumentFile::read($path, 65_536) ?? throw UnreadableScanDocumentException::ownerDocument();
+        return DocumentFile::read($path, TrustedPolicyLoader::MAX_BYTES) ?? throw UnreadableScanDocumentException::ownerDocument();
     }
 
     /** Private directories for this run; `php` on the tools' PATH is the PHP running this command. */

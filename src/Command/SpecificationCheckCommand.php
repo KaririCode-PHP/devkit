@@ -38,6 +38,8 @@ final class SpecificationCheckCommand extends AbstractCommand
     /** The exit status when the bundled specification cannot be read, and with it the statuses it gives. */
     private const int UNREADABLE = 2;
 
+    private const string REPOSITORY = '--repository=';
+
     #[Override]
     public function name(): string
     {
@@ -94,8 +96,8 @@ final class SpecificationCheckCommand extends AbstractCommand
         foreach ($arguments as $argument) {
             if ('--json' === $argument && ! $json) {
                 $json = true;
-            } elseif (str_starts_with($argument, '--repository=') && null === $repository) {
-                $repository = substr($argument, 13);
+            } elseif (str_starts_with($argument, self::REPOSITORY) && null === $repository) {
+                $repository = substr($argument, \strlen(self::REPOSITORY));
                 if (null === SpecificationAsvsMinimums::repositoryComponent($repository)) {
                     return null;
                 }

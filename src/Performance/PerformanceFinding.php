@@ -50,7 +50,7 @@ final readonly class PerformanceFinding
     /** A path relative to the project root: UTF-8 without a control character, and no segment that is empty, `.` or `..`. */
     private static function subject(string $path): void
     {
-        if (\strlen($path) > 1024 || 1 !== preg_match('/\A\P{Cc}+\z/u', $path) || [] !== array_intersect(explode('/', $path), ['', '.', '..'])) {
+        if (\strlen($path) > PerformanceSettings::MAX_PATH_BYTES || 1 !== preg_match('/\A\P{Cc}+\z/u', $path) || [] !== array_intersect(explode('/', $path), ['', '.', '..'])) {
             throw InvalidPerformanceFindingException::invalidFile();
         }
     }

@@ -79,7 +79,7 @@ final class TrivyImageAdapter implements ScanProvider
         $cache = $this->files->cache;
         $mode = realpath($cache) === $cache && is_dir($cache) ? @fileperms($cache) : false;
 
-        return false === $mode || 0 !== ($mode & 0o022)
+        return false === $mode || new FileMode($mode)->isShared()
             ? 'The Trivy cache must be an existing directory given by its canonical path, writable by its owner only.'
             : null;
     }

@@ -15,6 +15,8 @@ final readonly class ImageSelection
     /** `[host[:port]/]path@sha256:<digest>`, in the lowercase alphabet of repository names. */
     private const string REFERENCE = '~\A(?:[a-z0-9]+(?:[._-]+[a-z0-9]+)*(?::[0-9]{1,5})?/)?[a-z0-9]+(?:[._-]+[a-z0-9]+)*(?:/[a-z0-9]+(?:[._-]+[a-z0-9]+)*)*@sha256:([0-9a-f]{64})\z~';
 
+    private const int MAX_REFERENCE_BYTES = 512;
+
     /**
      * @param string $target Registry reference, or canonical path of the archive
      * @param string $sha256 Manifest digest named by the reference, or SHA-256 of the archive file
@@ -25,7 +27,7 @@ final readonly class ImageSelection
     /** Null when the value is not a repository name followed by a SHA-256 digest. */
     public static function reference(string $reference): ?self
     {
-        if (\strlen($reference) > 512 || 1 !== preg_match(self::REFERENCE, $reference, $match)) {
+        if (\strlen($reference) > self::MAX_REFERENCE_BYTES || 1 !== preg_match(self::REFERENCE, $reference, $match)) {
             return null;
         }
 
@@ -59,7 +61,7 @@ final readonly class ImageSelection
     {
         clearstatcache(true);
         $status = @lstat($path);
-        if (false === $status || 0o100000 !== ($status['mode'] & 0o170000)) {
+        if (false === $status || ! new FileMode($status['mode'])->isRegularFile()) {
             return null;
         }
         $identity = [];

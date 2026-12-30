@@ -39,7 +39,7 @@ abstract class AbstractPerformanceCommand extends AbstractCommand
     /** The commit of the project, 40 zeros when git cannot tell it. */
     protected function revision(Devkit $devkit): string
     {
-        $result = $devkit->executor()->execute('git', ['git', 'rev-parse', '--verify', 'HEAD^{commit}'], false, 30);
+        $result = $devkit->executor()->execute('git', ['git', 'rev-parse', '--verify', 'HEAD^{commit}'], inContainer: false, timeoutSeconds: 30);
         $revision = trim($result->stdout);
 
         return $result->success && 1 === preg_match('/\A[0-9a-f]{40}\z/', $revision) ? $revision : str_repeat('0', 40);

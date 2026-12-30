@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
+use KaririCode\Devkit\Architecture\TrustedPolicy;
 use KaririCode\Devkit\Architecture\TrustedPolicyLoader;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DirectoryTree;
@@ -181,8 +182,8 @@ final class EvidenceCommand extends AbstractCommand
             return 2;
         }
 
-        $policyBytes = DocumentFile::read($policyPath, 1_048_576);
-        $catalogBytes = DocumentFile::read($catalogPath, 8_388_608);
+        $policyBytes = DocumentFile::read($policyPath, TrustedPolicyLoader::MAX_POLICY_BYTES);
+        $catalogBytes = DocumentFile::read($catalogPath, TrustedPolicyLoader::MAX_CATALOG_BYTES);
         if (null === $policyBytes || null === $catalogBytes) {
             $this->error('Architecture policy or catalog missing, unreadable or too large.');
 
@@ -190,7 +191,7 @@ final class EvidenceCommand extends AbstractCommand
         }
 
         $policy = new TrustedPolicyLoader()->loadPlan(bytes: $policyBytes, trustedDigest: $digest, catalogBytes: $catalogBytes);
-        if (null === $policy) {
+        if (! $policy instanceof TrustedPolicy) {
             $this->error('Architecture policy preflight failed.');
 
             return 2;

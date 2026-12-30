@@ -15,6 +15,11 @@ use stdClass;
  */
 final readonly class ComposerTransport
 {
+    private const int MAX_ENDPOINT_BYTES = 320;
+
+    /** The longest name DNS allows. */
+    private const int MAX_NAME_BYTES = 253;
+
     private function __construct(public ?string $endpoint) {}
 
     public static function fromDecoded(mixed $value): self
@@ -42,11 +47,11 @@ final readonly class ComposerTransport
 
     private static function validEndpoint(string $value): bool
     {
-        if (\strlen($value) > 320 || 1 !== preg_match('~\Ahttps?://([a-z0-9.-]+|\[[0-9a-f:]+\]):([1-9][0-9]{0,4})\z~', $value, $parts)) {
+        if (\strlen($value) > self::MAX_ENDPOINT_BYTES || 1 !== preg_match('~\Ahttps?://([a-z0-9.-]+|\[[0-9a-f:]+\]):([1-9][0-9]{0,4})\z~', $value, $parts)) {
             return false;
         }
 
-        return (int) $parts[2] <= 65_535 && self::validHost($parts[1]);
+        return (int) $parts[2] <= LoopbackTarget::MAX_PORT && self::validHost($parts[1]);
     }
 
     private static function validHost(string $host): bool
@@ -68,7 +73,7 @@ final readonly class ComposerTransport
 
     private static function validDnsName(string $host): bool
     {
-        if (\strlen($host) > 253) {
+        if (\strlen($host) > self::MAX_NAME_BYTES) {
             return false;
         }
         $labels = explode('.', $host);

@@ -30,8 +30,8 @@ final class ZapDastAdapter implements ScanProvider
     /** Memory reserved for reading and decoding a report, as a multiple of its size: the factor of the Trivy reports, also mostly text. */
     private const int MEMORY_FACTOR = 5;
 
-    /** Longest subject a finding holds. */
-    private const int SUBJECT_BYTES = 1024;
+    /** How often another free port is asked for, when the one given is that of the target. */
+    private const int PORT_ATTEMPTS = 8;
 
     private bool $strayed = false;
     private bool $tooLarge = false;
@@ -42,7 +42,7 @@ final class ZapDastAdapter implements ScanProvider
         private readonly LoopbackTarget $target,
         private readonly ZapRuntime $runtime,
     ) {
-        if (! self::supports($version) || $runtime->port < 1 || $runtime->port > 65_535 || $runtime->port === $target->port) {
+        if (! self::supports($version) || $runtime->port < 1 || $runtime->port > LoopbackTarget::MAX_PORT || $runtime->port === $target->port) {
             throw ZapInvalidScannerConfigurationException::unsupportedVersionOrProxyPort();
         }
     }
@@ -59,7 +59,7 @@ final class ZapDastAdapter implements ScanProvider
      */
     public static function proxyPort(LoopbackTarget $target): ?int
     {
-        for ($attempt = 0; $attempt < 8; ++$attempt) {
+        for ($attempt = 0; $attempt < self::PORT_ATTEMPTS; ++$attempt) {
             $socket = @stream_socket_server('tcp://127.0.0.1:0');
             if (false === $socket) {
                 return null;
@@ -337,7 +337,7 @@ final class ZapDastAdapter implements ScanProvider
         // The query is left out: it holds the attack, and can hold a token of the application.
         $subject = $method . ':' . $this->token($path) . ('' === $input ? '' : '@' . $this->token($input));
         // A longer request cannot be named, and leaving it out would hide a finding.
-        if (\strlen($subject) > self::SUBJECT_BYTES) {
+        if (\strlen($subject) > SecurityFinding::MAX_SUBJECT_BYTES) {
             $this->tooLarge = true;
 
             throw ZapInvalidReportException::requestTooLong();
@@ -378,7 +378,11 @@ final class ZapDastAdapter implements ScanProvider
     private function owned(string $path, bool $directory): bool
     {
         $status = @lstat($path);
+        if (false === $status) {
+            return false;
+        }
+        $mode = new FileMode($status['mode']);
 
-        return false !== $status && ($directory ? 0o040000 : 0o100000) === ($status['mode'] & 0o170000) && 0 === ($status['mode'] & 0o022);
+        return ($directory ? $mode->isDirectory() : $mode->isRegularFile()) && ! $mode->isShared();
     }
 }

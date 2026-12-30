@@ -13,6 +13,12 @@ use KaririCode\Devkit\Exception\InvalidSecurityFindingException;
  */
 final readonly class SecurityFinding
 {
+    /** The longest subject a finding names. */
+    public const int MAX_SUBJECT_BYTES = 1024;
+
+    /** The largest 32-bit integer. */
+    private const int MAX_LINE = 2_147_483_647;
+
     /** @param int|null $line The line of a source finding; no other subject has one */
     public function __construct(
         public string $provider,
@@ -88,7 +94,7 @@ final readonly class SecurityFinding
     /** A source finding names a project file and a line; any other finding names a package or a control, without a line. */
     private function validateSubject(): void
     {
-        if ('' === $this->subject || \strlen($this->subject) > 1024) {
+        if ('' === $this->subject || \strlen($this->subject) > self::MAX_SUBJECT_BYTES) {
             throw InvalidSecurityFindingException::invalidSubject();
         }
         if (SubjectKind::Source === $this->subjectKind) {
@@ -103,7 +109,7 @@ final readonly class SecurityFinding
     {
         if (1 !== preg_match('~\A(?:[A-Za-z0-9._+@-]+/)*[A-Za-z0-9._+@-]+\z~', $this->subject)
             || [] !== array_intersect(explode('/', $this->subject), ['.', '..'])
-            || null === $this->line || $this->line < 1 || $this->line > 2_147_483_647) {
+            || null === $this->line || $this->line < 1 || $this->line > self::MAX_LINE) {
             throw InvalidSecurityFindingException::invalidSourceLocation();
         }
     }

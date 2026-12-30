@@ -12,6 +12,11 @@ namespace KaririCode\Devkit\Security;
  */
 final readonly class LoopbackTarget
 {
+    public const int MAX_PORT = 65_535;
+
+    /** The first port that a process without privileges may listen on. */
+    private const int MIN_PORT = 1024;
+
     /** `http://127.x.y.z:<port>`: decimal octets and port without leading zeros; no path, query or user. */
     private const string ORIGIN = '~\Ahttp://127((?:\.(?:0|[1-9][0-9]{0,2})){3}):([1-9][0-9]{3,4})\z~';
 
@@ -33,7 +38,7 @@ final readonly class LoopbackTarget
             return null;
         }
         $port = (int) $match[2];
-        if ($port < 1024 || $port > 65_535) {
+        if ($port < self::MIN_PORT || $port > self::MAX_PORT) {
             return null;
         }
         foreach (explode('.', substr($match[1], 1)) as $octet) {

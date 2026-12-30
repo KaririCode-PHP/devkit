@@ -30,6 +30,9 @@ use const STDOUT;
  */
 final class AdoptionReviewCommand extends AbstractCommand
 {
+    /** The largest document that is read: 256 KiB. */
+    private const int MAX_BYTES = 262_144;
+
     #[Override]
     public function name(): string
     {
@@ -102,12 +105,12 @@ final class AdoptionReviewCommand extends AbstractCommand
     /** @return array<string, mixed> */
     private static function read(string $path): array
     {
-        // Reject stream wrappers, special files and documents larger than 256 KiB.
+        // Reject stream wrappers, special files and documents over the limit.
         if (str_contains($path, '://') || ! is_file($path)) {
             throw AdoptionReviewDocumentException::notLocalFile();
         }
-        $contents = @file_get_contents($path, false, null, 0, 262145);
-        if (false === $contents || \strlen($contents) > 262144) {
+        $contents = @file_get_contents($path, false, null, 0, self::MAX_BYTES + 1);
+        if (false === $contents || \strlen($contents) > self::MAX_BYTES) {
             throw AdoptionReviewDocumentException::unreadableOrOversized();
         }
 

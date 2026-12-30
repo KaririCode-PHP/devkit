@@ -148,7 +148,7 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
                 '--provider-sha256=' . hash('sha256', $source),
                 '--provider-version=' . Devkit::version(),
                 ...$paths,
-            ], true, 900);
+            ], timeoutSeconds: 900);
         } finally {
             Workspace::remove($workspace);
         }

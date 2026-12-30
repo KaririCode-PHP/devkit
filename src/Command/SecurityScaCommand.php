@@ -39,6 +39,8 @@ final class SecurityScaCommand extends AbstractCommand
         'state' => '/\A(?:clean|dirty)\z/',
     ];
 
+    private const int TIMEOUT_MS = 120_000;
+    private const int OUTPUT_BYTES = 4_194_304;
     private const string SCOPE = '/\A(?:project|toolchain)\z/';
 
     #[Override]
@@ -96,7 +98,7 @@ final class SecurityScaCommand extends AbstractCommand
             $configuration = SecurityConfiguration::fromJson(json_encode([
                 'schema_version' => '1.0', 'required' => [$adapter->id()], 'providers' => [[
                     'id' => $adapter->id(), 'version' => $options['composer-version'], 'path' => $options['composer'],
-                    'sha256' => $options['composer-sha256'], 'timeout_ms' => 120_000, 'output_bytes' => 4_194_304,
+                    'sha256' => $options['composer-sha256'], 'timeout_ms' => self::TIMEOUT_MS, 'output_bytes' => self::OUTPUT_BYTES,
                 ]],
             ], JSON_THROW_ON_ERROR));
             $policy = new SecurityPolicy(Severity::Info);

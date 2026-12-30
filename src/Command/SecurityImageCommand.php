@@ -9,6 +9,7 @@ use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
 use KaririCode\Devkit\Security\DistributionRelease;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\ExecutionBudget;
 use KaririCode\Devkit\Security\ExecutionPlan;
 use KaririCode\Devkit\Security\ImageSelection;
 use KaririCode\Devkit\Security\InspectedImage;
@@ -57,10 +58,6 @@ final class SecurityImageCommand extends AbstractSecurityScanCommand
         'json' => self::FILE,
         'sarif' => self::FILE,
     ];
-
-    /** Largest budget one bounded run can be given. */
-    private const int TIMEOUT_MS = 300_000;
-    private const int OUTPUT_BYTES = 16_777_216;
 
     private const array INCOMPLETE = [
         ScanStatus::Unavailable->value => 'the Trivy executable was not admitted: it is missing, not a canonical protected path, or its SHA-256 differs from --trivy-sha256.',
@@ -132,7 +129,7 @@ final class SecurityImageCommand extends AbstractSecurityScanCommand
     private function admit(array $options): array|string
     {
         try {
-            $policy = TrustedPolicyLoader::policy(DocumentFile::read($options['policy'], 65_536) ?? throw UnreadableScanDocumentException::policy(), $options['policy-sha256']);
+            $policy = TrustedPolicyLoader::policy(DocumentFile::read($options['policy'], TrustedPolicyLoader::MAX_BYTES) ?? throw UnreadableScanDocumentException::policy(), $options['policy-sha256']);
         } catch (InvalidArgumentException) {
             return 'The policy was not admitted: the file must exist, hold at most 64 KiB, match its SHA-256 and follow its schema.';
         }
@@ -190,7 +187,7 @@ final class SecurityImageCommand extends AbstractSecurityScanCommand
         return SecurityConfiguration::fromJson(json_encode([
             'schema_version' => '1.0', 'required' => [TrivyImageAdapter::ID], 'providers' => [[
                 'id' => TrivyImageAdapter::ID, 'version' => $options['trivy-version'], 'path' => $options['trivy'],
-                'sha256' => $options['trivy-sha256'], 'timeout_ms' => self::TIMEOUT_MS, 'output_bytes' => self::OUTPUT_BYTES,
+                'sha256' => $options['trivy-sha256'], 'timeout_ms' => ExecutionBudget::MAX_TIMEOUT_MS, 'output_bytes' => ExecutionBudget::MAX_OUTPUT_BYTES,
             ]],
         ], JSON_THROW_ON_ERROR));
     }

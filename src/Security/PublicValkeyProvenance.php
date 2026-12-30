@@ -18,6 +18,11 @@ final readonly class PublicValkeyProvenance
     /** The rule of the scanner that takes these values for keys. */
     private const string RULE = 'generic-api-key';
 
+    /** The largest source file that is looked into: 8 MiB. */
+    private const int SOURCE_BYTES = 8_388_608;
+
+    private const int MANIFEST_BYTES = 65_536;
+
     /** The one project that holds the values. */
     private const string PROJECT = 'kariricode/redis';
 
@@ -43,7 +48,7 @@ final readonly class PublicValkeyProvenance
         if ($finding->subject !== $expected->path || $finding->line !== $expected->line || $finding->occurrence !== $expected->position) {
             return false;
         }
-        $source = self::read($root . '/' . $expected->path, 8_388_608);
+        $source = self::read($root . '/' . $expected->path, self::SOURCE_BYTES);
 
         return null !== $source && self::hasDigest($source, $expected->sourceSha256) && $expected->text === self::lineAt($source, $expected->line);
     }
@@ -66,7 +71,7 @@ final readonly class PublicValkeyProvenance
 
     private static function isRedis(string $root, string $digest): bool
     {
-        $bytes = self::read($root . '/composer.json', 65_536);
+        $bytes = self::read($root . '/composer.json', self::MANIFEST_BYTES);
         if (null === $bytes || ! self::hasDigest($bytes, $digest)) {
             return false;
         }

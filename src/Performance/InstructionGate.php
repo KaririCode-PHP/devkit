@@ -16,6 +16,9 @@ namespace KaririCode\Devkit\Performance;
  */
 final readonly class InstructionGate
 {
+    /** The decimal places of a ratio and of a change. */
+    private const int PRECISION = 6;
+
     public function __construct(private BenchmarkPlan $plan) {}
 
     /**
@@ -58,7 +61,7 @@ final readonly class InstructionGate
         $recorded = $baseline->lanes[$lane] ?? null;
         $expected = null === $ratio ? $recorded?->instructions : $recorded?->ratio;
         $comparable = null !== $expected && (null !== $ratio || $baseline->phpVersion === $phpVersion);
-        $change = $comparable ? round((float) ($ratio ?? $pass->instructions) / (float) $expected - 1.0, 6) : null;
+        $change = $comparable ? round((float) ($ratio ?? $pass->instructions) / (float) $expected - 1.0, self::PRECISION) : null;
 
         return new LaneComparison(
             benchmark: explode('/', $lane, 2)[0],
@@ -88,6 +91,6 @@ final readonly class InstructionGate
         $reference = $this->plan->benchmarks[explode('/', $lane, 2)[0]]->reference ?? null;
         $denominator = null === $reference ? null : $measured[$reference . '/' . $pass->mode->value] ?? null;
 
-        return null === $denominator ? null : round($pass->instructions / $denominator->instructions, 6);
+        return null === $denominator ? null : round($pass->instructions / $denominator->instructions, self::PRECISION);
     }
 }

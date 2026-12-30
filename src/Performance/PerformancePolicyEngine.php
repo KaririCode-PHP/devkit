@@ -22,6 +22,9 @@ final readonly class PerformancePolicyEngine
     /** A baseline key: rule, file, line and occurrence; the file is the first group. */
     public const string KEY = '/\AKC-PERF-\d{3}:(.+):[1-9]\d*:[1-9]\d*\z/s';
 
+    /** The largest baseline file that is read: 1 MiB. */
+    private const int BASELINE_BYTES = 1_048_576;
+
     /**
      * @param list<PerformanceFinding> $findings
      * @param array<string, string>    $baseline Reasons by baseline key
@@ -50,7 +53,7 @@ final readonly class PerformancePolicyEngine
      */
     public static function loadBaseline(string $path): array
     {
-        $raw = DocumentFile::read($path, 1_048_576) ?? throw InvalidPerformanceBaselineException::unreadable($path);
+        $raw = DocumentFile::read($path, self::BASELINE_BYTES) ?? throw InvalidPerformanceBaselineException::unreadable($path);
 
         try {
             $entries = Decoded::stringMap(json_decode($raw, true, 4, JSON_THROW_ON_ERROR));

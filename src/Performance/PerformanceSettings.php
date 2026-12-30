@@ -17,6 +17,9 @@ final readonly class PerformanceSettings
     /** Every key the `performance` entry accepts. */
     public const array SETTINGS = ['disabled_rules', 'audit_baseline', 'benchmarks', 'modes', 'tolerance', 'instruction_baseline'];
 
+    /** The longest path that a setting or a finding names. */
+    public const int MAX_PATH_BYTES = 1024;
+
     /** @param array<array-key, mixed> $settings The `performance` entry, as written */
     public static function policy(array $settings): PerformancePolicy
     {
@@ -56,7 +59,7 @@ final readonly class PerformanceSettings
             return null;
         }
         $value = Decoded::string($settings[$key]) ?? '';
-        if ('' === $value || \strlen($value) > 1024 || str_contains($value, "\0")) {
+        if ('' === $value || \strlen($value) > self::MAX_PATH_BYTES || str_contains($value, "\0")) {
             throw InvalidPerformancePolicyException::invalidPath($key);
         }
 

@@ -9,6 +9,7 @@ use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
 use KaririCode\Devkit\Security\ArtifactAttestation;
 use KaririCode\Devkit\Security\ArtifactFile;
+use KaririCode\Devkit\Security\DependencyInventory;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\ExpectedBuild;
 use KaririCode\Devkit\Security\ProvenanceEvidence;
@@ -19,6 +20,7 @@ use KaririCode\Devkit\Security\ReleaseProvenance;
 use KaririCode\Devkit\Security\ReleaseRecords;
 use KaririCode\Devkit\Security\ScanEvidence;
 use KaririCode\Devkit\Security\SecurityConfiguration;
+use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
 use Override;
@@ -39,6 +41,12 @@ final class SecurityReleaseCommand extends AbstractCommand
 
     /** The name is printed and looked up in the checksum file, so it is limited to what both can carry safely. */
     private const string ARTIFACT_NAME = '/\A[A-Za-z0-9][A-Za-z0-9._+-]{0,254}\z/';
+
+    /** The largest checksum file that is read: 64 KiB. */
+    private const int CHECKSUM_BYTES = 65_536;
+
+    /** The largest provenance bundle that is read: 4 MiB. */
+    private const int PROVENANCE_BYTES = 4_194_304;
 
     private const array REQUIRED = [
         'artifact' => self::FILE,
@@ -110,10 +118,10 @@ final class SecurityReleaseCommand extends AbstractCommand
     {
         $file = $this->artifact($options['artifact']);
         $expected = new ExpectedBuild(repository: $options['repository'], revision: $options['revision'], ref: $options['ref'], workflow: $options['workflow']);
-        $bundle = DocumentFile::read($options['provenance'], 4_194_304);
+        $bundle = DocumentFile::read($options['provenance'], self::PROVENANCE_BYTES);
 
         return ReleaseAdmission::evaluate(new ReleaseArtifact(basename($options['artifact']), $file), $expected, new ReleaseRecords(
-            DocumentFile::read($options['checksum'], 65_536),
+            DocumentFile::read($options['checksum'], self::CHECKSUM_BYTES),
             new ProvenanceEvidence(
                 toolSha256: $options['gh-sha256'],
                 bundleSha256: null === $bundle ? null : hash('sha256', $bundle),
@@ -121,9 +129,9 @@ final class SecurityReleaseCommand extends AbstractCommand
                     ? null
                     : new ReleaseProvenance()->verify($options['gh'], $options['gh-sha256'], new ArtifactAttestation($file->path, $file->sha256, $bundle), $expected),
             ),
-            DocumentFile::read($options['sbom'], 16_777_216),
+            DocumentFile::read($options['sbom'], DependencyInventory::MAX_BYTES),
             new ScanEvidence(
-                bytes: DocumentFile::read($options['evidence'], 8_388_608),
+                bytes: DocumentFile::read($options['evidence'], SecurityEvidence::MAX_BYTES),
                 sha256: $options['evidence-sha256'],
                 configuration: $this->configuration($options['config'], $options['config-sha256']),
                 policy: $this->policy($options['policy'], $options['policy-sha256']),
@@ -147,7 +155,7 @@ final class SecurityReleaseCommand extends AbstractCommand
     private function configuration(string $path, string $digest): ?SecurityConfiguration
     {
         try {
-            return TrustedPolicyLoader::configuration(DocumentFile::read($path, 65_536) ?? throw UnreadableScanDocumentException::ownerDocument(), $digest);
+            return TrustedPolicyLoader::configuration(DocumentFile::read($path, TrustedPolicyLoader::MAX_BYTES) ?? throw UnreadableScanDocumentException::ownerDocument(), $digest);
         } catch (InvalidArgumentException) {
             return null;
         }
@@ -156,7 +164,7 @@ final class SecurityReleaseCommand extends AbstractCommand
     private function policy(string $path, string $digest): ?SecurityPolicy
     {
         try {
-            return TrustedPolicyLoader::policy(DocumentFile::read($path, 65_536) ?? throw UnreadableScanDocumentException::ownerDocument(), $digest);
+            return TrustedPolicyLoader::policy(DocumentFile::read($path, TrustedPolicyLoader::MAX_BYTES) ?? throw UnreadableScanDocumentException::ownerDocument(), $digest);
         } catch (InvalidArgumentException) {
             return null;
         }

@@ -17,6 +17,16 @@ final class TrustedPolicyReader
     /** The fields of a policy; `experimentalLevel` may stand beside them. */
     private const array FIELDS = ['schemaVersion', 'specification', 'arfa', 'catalogSha256', 'required', 'verifiers', 'requirementVerifiers'];
 
+    /** What each level of the experimental catalog adds to the one below it, at specification e457f38. */
+    private const array OBLIGATIONS = [
+        1 => ['I1', 'I2', 'I3', 'I4', 'A2', 'A3', 'L1-DPO', 'L1-SYNC', 'L1-PROTOCOL'],
+        2 => ['L2-FUTURE', 'L2-LOOP', 'L2-PIPELINE', 'L2-IO', 'L2-DOC', 'L2-DETECT'],
+        3 => ['L3-WORKER', 'L3-STREAM', 'L3-METRICS', 'L3-ADAPT'],
+    ];
+
+    /** The last of the obligations D01, D02 and so on that each level asks for. */
+    private const array LAST_NUMBERED = [1 => 13, 2 => 19, 3 => 24];
+
     /** @param array<array-key, mixed> $input */
     public static function read(array $input): ?TrustedPolicy
     {
@@ -42,7 +52,7 @@ final class TrustedPolicyReader
     }
 
     /**
-     * Cumulative floor for the experimental catalog at specification e457f38.
+     * Whether the policy requires at least what the level it declares asks for; one that declares none is free.
      *
      * @param array<array-key, mixed> $policy
      * @param array<string, bool>     $required
@@ -52,20 +62,13 @@ final class TrustedPolicyReader
         if (! \array_key_exists('experimentalLevel', $policy)) {
             return true;
         }
-        $level = $policy['experimentalLevel'];
-        if (! \in_array($level, [1, 2, 3], true)) {
+        $level = Decoded::int($policy['experimentalLevel']) ?? 0;
+        if (! isset(self::OBLIGATIONS[$level])) {
             return false;
         }
 
-        $ids = ['I1', 'I2', 'I3', 'I4', 'A2', 'A3', 'L1-DPO', 'L1-SYNC', 'L1-PROTOCOL'];
-        if ($level >= 2) {
-            $ids = [...$ids, 'L2-FUTURE', 'L2-LOOP', 'L2-PIPELINE', 'L2-IO', 'L2-DOC', 'L2-DETECT'];
-        }
-        if (3 === $level) {
-            $ids = [...$ids, 'L3-WORKER', 'L3-STREAM', 'L3-METRICS', 'L3-ADAPT'];
-        }
-        $last = [1 => 13, 2 => 19, 3 => 24][$level];
-        foreach (range(1, $last) as $number) {
+        $ids = array_merge(...\array_slice(self::OBLIGATIONS, 0, $level));
+        foreach (range(1, self::LAST_NUMBERED[$level]) as $number) {
             $ids[] = \sprintf('D%02d', $number);
         }
 
