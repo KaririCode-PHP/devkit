@@ -12,6 +12,7 @@ use KaririCode\Devkit\Documentation\InventoryRecord;
 use KaririCode\Devkit\Documentation\LintRecord;
 use KaririCode\Devkit\Documentation\ProvenanceRecord;
 use KaririCode\Devkit\Documentation\ReleaseRecord;
+use KaririCode\Devkit\Documentation\TraceabilityRecord;
 use KaririCode\Devkit\Exception\ChangedDocumentationInventoryException;
 
 /**
@@ -38,7 +39,7 @@ final readonly class DocumentationKnowledgeExport
             'inventory' => InventoryRecord::fields($inventory),
             'declarations' => DeclarationsRecord::fields($declarations),
             'architecture' => ArchitectureRecord::fields($architecture),
-            'traceability' => $traceability,
+            'traceability' => TraceabilityRecord::fields($traceability),
             'examples' => ExampleVerificationRecord::fields($examples),
             'lint' => LintRecord::fields($lint),
             'references' => AnchorRecord::fields($references),
@@ -47,7 +48,7 @@ final readonly class DocumentationKnowledgeExport
         $issues = [];
         foreach ([
             'inventory' => $inventory->issues,
-            'traceability' => $traceability['issues'],
+            'traceability' => $traceability->issues,
             'examples' => $examples->issues,
             'lint' => $lint->issues,
             'references' => $references->issues,
