@@ -25,7 +25,7 @@ final readonly class TrustedExecutionContext
 
     public function accepts(ObservationContext $expected, ExpectedBuild $signer): bool
     {
-        return $this->isPinned() && $this->matchesSigner($signer)
+        return $this->isPinned() && $this->signer->equals($signer)
             && $this->repository === $expected->subject->repository
             && $this->revision === $expected->subject->revision
             && $this->lockSha256 === $expected->subject->lockSha256
@@ -40,13 +40,5 @@ final readonly class TrustedExecutionContext
             && 1 === preg_match('/\\A[a-f0-9]{40}\\z/', $this->revision)
             && 1 === preg_match('/\\A[a-f0-9]{64}\\z/', $this->lockSha256)
             && 1 === preg_match('/\\A[a-f0-9]{64}\\z/', $this->environmentSha256);
-    }
-
-    private function matchesSigner(ExpectedBuild $signer): bool
-    {
-        return $this->signer->repository === $signer->repository
-            && $this->signer->revision === $signer->revision
-            && $this->signer->ref === $signer->ref
-            && $this->signer->workflow === $signer->workflow;
     }
 }

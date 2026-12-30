@@ -33,7 +33,7 @@ final readonly class AttestedAssessment
             if (null !== $bytes && $this->provenance->accepts(verifier: $verifier, artifact: $attestation, expected: $entry->signer)) {
                 $evidence[] = new DeliveredObservation(
                     bytes: $bytes,
-                    trustedDigest: $attestation->sha256,
+                    trustedDigest: $attestation->sha256->digits,
                     expected: $entry->expected,
                     artifacts: $entry->artifacts,
                 );
@@ -46,7 +46,7 @@ final readonly class AttestedAssessment
     private function readBounded(ArtifactAttestation $attestation): ?string
     {
         $bytes = DocumentFile::read($attestation->path, AssessmentPipeline::MAX_OBSERVATION_BYTES);
-        if (null === $bytes || ! hash_equals($attestation->sha256, hash('sha256', $bytes))) {
+        if (null === $bytes || ! $attestation->sha256->matches($bytes)) {
             return null;
         }
 

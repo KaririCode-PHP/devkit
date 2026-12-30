@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
+use KaririCode\Devkit\Security\AuditState;
 use KaririCode\Devkit\Security\DeclaredLicenses;
 use KaririCode\Devkit\Security\DependencyInventory;
 use KaririCode\Devkit\Security\DependencyReview;
@@ -19,6 +20,7 @@ use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\ReportOrigin;
 use KaririCode\Devkit\Security\ReviewedEvidence;
 use KaririCode\Devkit\Security\ReviewedPackage;
+use KaririCode\Devkit\Security\RunId;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\ScopeSummary;
@@ -30,6 +32,8 @@ use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\SecurityPolicyReader;
 use KaririCode\Devkit\Security\ToolchainInventory;
 use KaririCode\Devkit\Security\UnresolvedRequirement;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -68,7 +72,7 @@ final class DependencyReviewTest extends TestCase
             ],
         ]);
 
-        $review = DependencyReview::create($this->inventory(), self::SBOM, $evidence);
+        $review = DependencyReview::create($this->inventory(), Sha256::from(self::SBOM), $evidence);
 
         $this->assertSame(0, $review->unmatched);
         $this->assertSame(
@@ -94,7 +98,7 @@ final class DependencyReviewTest extends TestCase
             ],
             DependencyReviewRecord::scopes($review->scopes),
         );
-        $this->assertEquals(new ReviewedEvidence(hash('sha256', $evidence), self::REVISION, false), $review->evidence);
+        $this->assertEquals(new ReviewedEvidence(Sha256::of($evidence), GitRevision::from(self::REVISION), false), $review->evidence);
     }
 
     #[Test]
@@ -137,19 +141,19 @@ final class DependencyReviewTest extends TestCase
 
             This review repeats declared metadata. It is not a statement of license compliance: 2 package(s) have no identified license.
 
-            TEXT, DependencyReview::create($this->inventory(), self::SBOM, $evidence)->summary());
+            TEXT, DependencyReview::create($this->inventory(), Sha256::from(self::SBOM), $evidence)->summary());
     }
 
     #[Test]
     public function saysThatNoFindingIsKnownWithoutEvidence(): void
     {
-        $review = DependencyReview::create($this->inventory(), self::SBOM, null);
+        $review = DependencyReview::create($this->inventory(), Sha256::from(self::SBOM), null);
 
         $this->assertNull($review->evidence);
         foreach ($review->scopes as $scope) {
             $this->assertNull($scope->withFindings);
             $this->assertNull($scope->audit);
-            $this->assertSame('not_assessed', $scope->auditState());
+            $this->assertSame(AuditState::NotAssessed, $scope->auditState());
         }
         $summary = $review->summary();
         $this->assertStringContainsString("Findings: no evidence was given, so no finding is known. That is not a clean result.\n", $summary);
@@ -166,7 +170,7 @@ final class DependencyReviewTest extends TestCase
             ['composer-audit-toolchain' => ScanStatus::Error],
         );
 
-        $review = DependencyReview::create($this->inventory(), self::SBOM, $evidence);
+        $review = DependencyReview::create($this->inventory(), Sha256::from(self::SBOM), $evidence);
 
         $this->assertSame(0, $review->unmatched);
         $this->assertSame(['not_assessed', 'not_assessed', 'error'], self::audits($review));
@@ -178,7 +182,7 @@ final class DependencyReviewTest extends TestCase
     #[Test]
     public function countsFindingsForPackagesTheInventoryDoesNotListInThatScope(): void
     {
-        $review = DependencyReview::create($this->inventory(), self::SBOM, self::evidence([
+        $review = DependencyReview::create($this->inventory(), Sha256::from(self::SBOM), self::evidence([
             'composer-audit' => [
                 $this->finding('composer-audit', 'vendor/unknown', 'PKSA-aaaa-bbbb-cccc', 'high'),
                 $this->finding('composer-audit', 'vendor/unknown', 'PKSA-dddd-eeee-ffff', 'low'),
@@ -203,7 +207,7 @@ final class DependencyReviewTest extends TestCase
             'category' => 'sast', 'subject_kind' => 'source', 'subject' => 'src/Http.php', 'line' => 7,
         ]));
 
-        $review = DependencyReview::create($this->inventory(), self::SBOM, self::evidence([
+        $review = DependencyReview::create($this->inventory(), Sha256::from(self::SBOM), self::evidence([
             'composer-audit' => [],
             'semgrep' => [$source, $this->finding('semgrep', 'vendor/http', 'kcode.php.package', 'high')],
         ]));
@@ -218,7 +222,7 @@ final class DependencyReviewTest extends TestCase
     {
         $evidence = self::evidence(['composer-audit' => [$this->finding('composer-audit', 'vendor/uri', 'PKSA-aaaa-bbbb-cccc', 'high', 'CVE-2024-0001')]]);
 
-        $document = DependencyReviewRecord::fields(DependencyReview::create($this->inventory(), self::SBOM, $evidence));
+        $document = DependencyReviewRecord::fields(DependencyReview::create($this->inventory(), Sha256::from(self::SBOM), $evidence));
 
         $this->assertSame(['schema_version', 'subject', 'sbom_sha256', 'toolchain', 'evidence', 'scopes', 'packages', 'unresolved', 'unmatched_findings'], array_keys($document));
         $this->assertSame('1.0', $document['schema_version']);
@@ -252,7 +256,7 @@ final class DependencyReviewTest extends TestCase
             range(1, 130),
         );
 
-        $summary = DependencyReview::create($this->inventory($components), self::SBOM, null)->summary();
+        $summary = DependencyReview::create($this->inventory($components), Sha256::from(self::SBOM), null)->summary();
 
         $this->assertStringContainsString("License not identified: 130 package(s)\n", $summary);
         $this->assertStringContainsString("vendor/p100 1.0.0: no license declared\n  ... and 30 more; the JSON report lists all of them.\n", $summary);
@@ -264,7 +268,7 @@ final class DependencyReviewTest extends TestCase
     #[Test]
     public function doesNotAddACaveatCountWhenEveryLicenseIsIdentified(): void
     {
-        $summary = DependencyReview::create($this->inventory([self::component('vendor/library', '1.0.0', ['runtime'], ['MIT'])], []), self::SBOM, null)->summary();
+        $summary = DependencyReview::create($this->inventory([self::component('vendor/library', '1.0.0', ['runtime'], ['MIT'])], []), Sha256::from(self::SBOM), null)->summary();
 
         $this->assertStringEndsWith("\nThis review repeats declared metadata. It is not a statement of license compliance.\n", $summary);
         $this->assertStringNotContainsString('License not identified', $summary);
@@ -286,7 +290,7 @@ final class DependencyReviewTest extends TestCase
         $review = DependencyReview::create($this->inventory([
             self::component('vendor/http', '1.0.0', ['development'], ['Apache-2.0', 'MIT']),
             self::component('vendor/uri', '2.0.0', ['runtime', 'development'], ['MIT', 'MIT'], ['Custom'], ['zeta/x']),
-        ], []), self::SBOM, $evidence);
+        ], []), Sha256::from(self::SBOM), $evidence);
 
         $this->assertSame(0, $review->unmatched);
         $this->assertSame(
@@ -326,7 +330,7 @@ final class DependencyReviewTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage($message);
 
-        DependencyReview::create($this->inventory(), self::SBOM, $evidence);
+        DependencyReview::create($this->inventory(), Sha256::from(self::SBOM), $evidence);
     }
 
     /** @return iterable<string, array{string, string}> */
@@ -346,7 +350,7 @@ final class DependencyReviewTest extends TestCase
     /** @return list<string> How the audit of each scope ended, in the order of the scopes */
     private static function audits(DependencyReview $review): array
     {
-        return array_map(static fn(ScopeSummary $scope): string => $scope->auditState(), $review->scopes);
+        return array_map(static fn(ScopeSummary $scope): string => $scope->auditState()->value, $review->scopes);
     }
 
     /**
@@ -361,11 +365,11 @@ final class DependencyReviewTest extends TestCase
         );
         $configuration = SecurityConfiguration::fromJson(json_encode(['schema_version' => '1.0', 'required' => array_keys($findings), 'providers' => $entries], JSON_THROW_ON_ERROR));
         $policy = SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']);
-        $context = new EvidenceContext($configuration, $policy, new ScannedSource(self::REVISION, str_repeat('b', 64), $dirty), str_repeat('c', 32));
+        $context = new EvidenceContext($configuration, $policy, new ScannedSource(GitRevision::from(self::REVISION), Sha256::from(str_repeat('b', 64)), $dirty), RunId::random());
         $scope = SecurityEvidence::scope($context);
         $reports = [];
         foreach ($findings as $id => $list) {
-            $reports[] = new ProviderScanReport(new ReportOrigin($id, '1.0.0', str_repeat('a', 64), $scope), $statuses[$id] ?? ScanStatus::Complete, $list);
+            $reports[] = new ProviderScanReport(new ReportOrigin($id, '1.0.0', Sha256::from(str_repeat('a', 64)), $scope), $statuses[$id] ?? ScanStatus::Complete, $list);
         }
 
         return SecurityEvidence::create($context, $reports);

@@ -24,11 +24,6 @@ final class EvidenceIntegrityException extends InvalidArgumentException implemen
         return new self('Evidence to verify exceeds its byte budget.');
     }
 
-    public static function independentDigestIsMalformed(): self
-    {
-        return new self('Expected evidence digest is not a lower-case SHA-256.');
-    }
-
     public static function independentDigestDoesNotMatch(): self
     {
         return new self('Evidence does not have the expected digest.');

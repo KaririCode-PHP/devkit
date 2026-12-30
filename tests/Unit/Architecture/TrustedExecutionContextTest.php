@@ -11,6 +11,7 @@ use KaririCode\Devkit\Architecture\ObservationVerifier;
 use KaririCode\Devkit\Architecture\TrustedExecutionContext;
 use KaririCode\Devkit\Architecture\VerifierOutcome;
 use KaririCode\Devkit\Security\ExpectedBuild;
+use KaririCode\Devkit\ValueObject\GitRevision;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -28,19 +29,17 @@ final class TrustedExecutionContextTest extends TestCase
         'runId' => 'run-1',
     ];
 
-    private const array SIGNER = [
-        'repository' => 'owner/trusted',
-        'revision' => 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-        'ref' => 'refs/heads/main',
-        'workflow' => '.github/workflows/assessment.yml',
-    ];
+    private function signer(): ExpectedBuild
+    {
+        return new ExpectedBuild('owner/trusted', GitRevision::from(str_repeat('a', 40)), 'refs/heads/main', '.github/workflows/assessment.yml');
+    }
 
     #[Test]
     public function rejectsInvalidPinsEvenWhenTheEntryRepeatsThemExactly(): void
     {
         foreach (array_keys(self::PINS) as $field) {
             $bad = [...self::PINS, $field => ''];
-            self::assertFalse($this->context($bad)->accepts($this->expected($bad), new ExpectedBuild(...self::SIGNER)), $field);
+            self::assertFalse($this->context($bad)->accepts($this->expected($bad), $this->signer()), $field);
         }
     }
 
@@ -49,13 +48,18 @@ final class TrustedExecutionContextTest extends TestCase
     {
         $context = $this->context(self::PINS);
 
-        self::assertTrue($context->accepts($this->expected(self::PINS), new ExpectedBuild(...self::SIGNER)));
+        self::assertTrue($context->accepts($this->expected(self::PINS), $this->signer()));
         foreach (array_keys(self::PINS) as $field) {
             $tampered = $this->expected([...self::PINS, $field => 'tampered']);
-            self::assertFalse($context->accepts($tampered, new ExpectedBuild(...self::SIGNER)), $field);
+            self::assertFalse($context->accepts($tampered, $this->signer()), $field);
         }
-        foreach (array_keys(self::SIGNER) as $field) {
-            $other = new ExpectedBuild(...[...self::SIGNER, $field => 'refs/heads/untrusted']);
+        $signer = $this->signer();
+        foreach ([
+            'repository' => new ExpectedBuild('owner/other', $signer->revision, $signer->ref, $signer->workflow),
+            'revision' => new ExpectedBuild($signer->repository, GitRevision::from(str_repeat('b', 40)), $signer->ref, $signer->workflow),
+            'ref' => new ExpectedBuild($signer->repository, $signer->revision, 'refs/heads/untrusted', $signer->workflow),
+            'workflow' => new ExpectedBuild($signer->repository, $signer->revision, $signer->ref, '.github/workflows/other.yml'),
+        ] as $field => $other) {
             self::assertFalse($context->accepts($this->expected(self::PINS), $other), $field);
         }
     }
@@ -63,7 +67,7 @@ final class TrustedExecutionContextTest extends TestCase
     /** @param array{repository: string, revision: string, lockSha256: string, environmentSha256: string, runId: string} $pins */
     private function context(array $pins): TrustedExecutionContext
     {
-        return new TrustedExecutionContext(...[...$pins, 'signer' => new ExpectedBuild(...self::SIGNER)]);
+        return new TrustedExecutionContext(...[...$pins, 'signer' => $this->signer()]);
     }
 
     /** @param array{repository: string, revision: string, lockSha256: string, environmentSha256: string, runId: string} $pins */

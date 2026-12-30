@@ -33,7 +33,7 @@ final class SecurityConfigurationRecord
         return [
             'version' => $provider->version,
             'path' => $provider->pin->path,
-            'sha256' => $provider->pin->sha256,
+            'sha256' => $provider->pin->sha256->digits,
             'timeout_ms' => $provider->pin->budget->timeoutMs,
             'output_bytes' => $provider->pin->budget->outputBytes,
         ];

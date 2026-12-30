@@ -30,8 +30,10 @@ use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Exception\InvalidAssurancePlanException;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\OwnerFile;
 use KaririCode\Devkit\Security\ScannedSource;
-use KaririCode\Devkit\Security\TrustedPolicyLoader;
+use KaririCode\Devkit\Security\SecurityConfiguration;
+use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\ValueObject\GitRevision;
 use KaririCode\Devkit\ValueObject\Sha256;
 use KaririCode\Devkit\ValueObject\ToolResult;
@@ -222,7 +224,7 @@ final class AssureCommand extends AbstractCommand
         }
         $source = isset($options['revision']) ? $this->source($options) : null;
         $this->line(\sprintf('Assurance run, profile %s', $plan->profile->value));
-        $this->line($source instanceof ScannedSource ? \sprintf('Source: revision %s (%s), as declared by the caller.', $source->revision, $this->state($source)) : 'Source: none declared.');
+        $this->line($source instanceof ScannedSource ? \sprintf('Source: revision %s (%s), as declared by the caller.', $source->revision->digits, $this->state($source)) : 'Source: none declared.');
         $this->line();
 
         $results = [];
@@ -239,7 +241,7 @@ final class AssureCommand extends AbstractCommand
         }
         $digest = $this->record($directory, new AssuranceRun($this->project($devkit), $source, $plan, $results, $this->tools($devkit)), $this->documents($options));
 
-        return null === $digest ? null : new AssureReport(AssureMode::Run, $decision->outcome(), $plan, $results, $decision, $digest);
+        return $digest instanceof Sha256 ? new AssureReport(AssureMode::Run, $decision->outcome(), $plan, $results, $decision, $digest) : null;
     }
 
     private function prepareRun(Devkit $devkit): int
@@ -254,7 +256,7 @@ final class AssureCommand extends AbstractCommand
     /** @param array<string, string> $options With the three that declare the source */
     private function source(array $options): ScannedSource
     {
-        return ScannedSource::declared($options['revision'], $options['source-sha256'], $options['state']);
+        return ScannedSource::declared(GitRevision::from($options['revision']), Sha256::from($options['source-sha256']), $options['state']);
     }
 
     private function state(ScannedSource $source): string
@@ -281,13 +283,13 @@ final class AssureCommand extends AbstractCommand
 
     /**
      * Writes the summary of a run, then verifies it as a consumer does.
-     * @return string|null The SHA-256 of the summary; null, once the refusal is printed, when no verified summary is left
+     * @return Sha256|null The digest of the summary; null, once the refusal is printed, when no verified summary is left
      */
-    private function record(string $directory, AssuranceRun $run, ?OwnerDocuments $documents): ?string
+    private function record(string $directory, AssuranceRun $run, ?OwnerDocuments $documents): ?Sha256
     {
         $summary = $directory . '/' . AssuranceSummary::FILE;
         $bytes = AssuranceSummary::create($run);
-        $digest = hash('sha256', $bytes);
+        $digest = Sha256::of($bytes);
         if (! DocumentFile::write($summary, $bytes)) {
             $this->error('The summary could not be written; the result above is not recorded.');
 
@@ -301,7 +303,7 @@ final class AssureCommand extends AbstractCommand
 
             return null;
         }
-        $this->line('Summary SHA-256: ' . $digest);
+        $this->line('Summary SHA-256: ' . $digest->digits);
 
         return $digest;
     }
@@ -400,9 +402,9 @@ final class AssureCommand extends AbstractCommand
     private static function recorded(ReportFile $file, string $path): ?RecordedReport
     {
         $bytes = filesize($path);
-        $sha256 = false !== $bytes && $bytes <= ReportFile::MAX_BYTES ? hash_file('sha256', $path) : false;
+        $sha256 = false !== $bytes && $bytes <= ReportFile::MAX_BYTES ? Sha256::ofFile($path) : null;
 
-        return false === $bytes || false === $sha256 ? null : new RecordedReport($file, $sha256, $bytes);
+        return false !== $bytes && $sha256 instanceof Sha256 ? new RecordedReport($file, $sha256, $bytes) : null;
     }
 
     private function report(PlannedControl $planned, ControlResult $result, string $output): ControlResult
@@ -476,13 +478,13 @@ final class AssureCommand extends AbstractCommand
         $source = $this->source($options);
 
         try {
-            $verification = AssuranceSummary::verify($options['verify'], $options['sha256'], $source, $documents);
+            $verification = AssuranceSummary::verify($options['verify'], Sha256::from($options['sha256']), $source, $documents);
         } catch (Throwable) {
             $this->error('The summary could not be verified; check the directory and the supplied values.');
 
             return $incomplete;
         }
-        $this->line(\sprintf('Assurance summary for revision %s (%s)', $source->revision, $this->state($source)));
+        $this->line(\sprintf('Assurance summary for revision %s (%s)', $source->revision->digits, $this->state($source)));
         if ($verification instanceof SummaryRefusal) {
             $this->line(\sprintf('Verification: not verified (%s). %s', $verification->value, $verification->explanation()));
             $this->line('Result: incomplete. Nothing is established about this source.');
@@ -507,20 +509,10 @@ final class AssureCommand extends AbstractCommand
         if (! isset($options['security-config'])) {
             return null;
         }
-        $configuration = DocumentFile::read($options['security-config'], TrustedPolicyLoader::MAX_BYTES);
-        $policy = DocumentFile::read($options['security-policy'], TrustedPolicyLoader::MAX_BYTES);
-        if (null === $configuration || null === $policy) {
-            return null;
-        }
+        $configuration = new OwnerFile($options['security-config'], Sha256::from($options['security-config-sha256']))->configuration();
+        $policy = new OwnerFile($options['security-policy'], Sha256::from($options['security-policy-sha256']))->policy();
 
-        try {
-            return new OwnerDocuments(
-                TrustedPolicyLoader::configuration($configuration, $options['security-config-sha256']),
-                TrustedPolicyLoader::policy($policy, $options['security-policy-sha256']),
-            );
-        } catch (InvalidArgumentException) {
-            return null;
-        }
+        return $configuration instanceof SecurityConfiguration && $policy instanceof SecurityPolicy ? new OwnerDocuments($configuration, $policy) : null;
     }
 
     /**
@@ -627,7 +619,7 @@ final class AssureCommand extends AbstractCommand
             kcode: Devkit::version(),
             php: PHP_VERSION,
             execution: $devkit->executor()->isContainerized() ? AssuranceExecution::Docker : AssuranceExecution::Host,
-            toolchainLockSha256: null === $lock ? null : hash('sha256', $lock),
+            toolchainLockSha256: null === $lock ? null : Sha256::of($lock),
             packages: LockedToolsReader::read(self::decoded($lock), self::decoded($manifest)),
         );
     }

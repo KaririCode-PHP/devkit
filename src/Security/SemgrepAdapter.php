@@ -9,6 +9,7 @@ use KaririCode\Devkit\Exception\SemgrepIncompleteScanException;
 use KaririCode\Devkit\Exception\SemgrepInvalidReportException;
 use KaririCode\Devkit\Exception\SemgrepUnauditableScopeException;
 use KaririCode\Devkit\Exception\SemgrepUnsupportedVersionException;
+use KaririCode\Devkit\ValueObject\Sha256;
 use stdClass;
 
 /**
@@ -39,7 +40,7 @@ final readonly class SemgrepAdapter implements ScanProvider
     private const int MAX_DEPTH = 64;
 
     /** @param string $workspace Private directory of this run; the rules are copied there for Semgrep to read */
-    public function __construct(private string $version, private string $sha256, private SourceScope|ConfigurationScope $scope, private string $workspace, private RuleEngine $engine = RuleEngine::Semgrep)
+    public function __construct(private string $version, private Sha256 $sha256, private SourceScope|ConfigurationScope $scope, private string $workspace, private RuleEngine $engine = RuleEngine::Semgrep)
     {
         if (! $engine->supports($version)) {
             throw SemgrepUnsupportedVersionException::unsupported();

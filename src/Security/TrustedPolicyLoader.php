@@ -22,7 +22,7 @@ final readonly class TrustedPolicyLoader
     /** The deepest nesting that is decoded. */
     private const int MAX_DEPTH = 16;
 
-    public static function configuration(string $bytes, string $expectedDigest): SecurityConfiguration
+    public static function configuration(string $bytes, Sha256 $expectedDigest): SecurityConfiguration
     {
         self::checkDigest($bytes, $expectedDigest);
 
@@ -30,14 +30,14 @@ final readonly class TrustedPolicyLoader
     }
 
     /** The origins an owner allows an active scan to attack. */
-    public static function authorization(string $bytes, string $expectedDigest): ActiveScanAuthorization
+    public static function authorization(string $bytes, Sha256 $expectedDigest): ActiveScanAuthorization
     {
         self::checkDigest($bytes, $expectedDigest);
 
         return ActiveScanAuthorization::fromJson($bytes);
     }
 
-    public static function policy(string $bytes, string $expectedDigest): SecurityPolicy
+    public static function policy(string $bytes, Sha256 $expectedDigest): SecurityPolicy
     {
         self::checkDigest($bytes, $expectedDigest);
 
@@ -59,10 +59,9 @@ final readonly class TrustedPolicyLoader
         return $policy;
     }
 
-    private static function checkDigest(string $bytes, string $expectedDigest): void
+    private static function checkDigest(string $bytes, Sha256 $expectedDigest): void
     {
-        if (\strlen($bytes) > self::MAX_BYTES || 1 !== preg_match(Sha256::PATTERN, $expectedDigest)
-            || ! hash_equals($expectedDigest, hash('sha256', $bytes))) {
+        if (\strlen($bytes) > self::MAX_BYTES || ! $expectedDigest->matches($bytes)) {
             throw InvalidTrustedPolicyException::ownerDocumentIntegrityFailed();
         }
     }

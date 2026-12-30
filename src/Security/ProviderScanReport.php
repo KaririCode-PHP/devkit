@@ -19,8 +19,8 @@ final readonly class ProviderScanReport
 
     public string $provider;
     public string $version;
-    public string $sha256;
-    public string $scope;
+    public Sha256 $sha256;
+    public Sha256 $scope;
 
     /** @var list<SecurityFinding> */
     public array $findings;
@@ -28,11 +28,7 @@ final readonly class ProviderScanReport
     /** @param list<SecurityFinding> $findings */
     public function __construct(ReportOrigin $origin, public ScanStatus $status, array $findings)
     {
-        if (1 !== preg_match('/\A[a-z][a-z0-9-]{0,63}\z/', $origin->provider)
-            || 1 !== preg_match('/\A[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}\z/', $origin->version)
-            || 1 !== preg_match(Sha256::PATTERN, $origin->sha256)
-            || 1 !== preg_match(Sha256::PATTERN, $origin->scope)
-            || ! array_is_list($findings) || \count($findings) > self::MAX_FINDINGS) {
+        if (! array_is_list($findings) || \count($findings) > self::MAX_FINDINGS) {
             throw InvalidProviderScanReportException::malformedMetadata();
         }
         $copy = [];

@@ -7,13 +7,20 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 use InvalidArgumentException;
 use KaririCode\Devkit\Security\ComposerTransport;
 use KaririCode\Devkit\Security\EvidenceContext;
+use KaririCode\Devkit\Security\EvidenceContextRecord;
 use KaririCode\Devkit\Security\ExecutionPlan;
+use KaririCode\Devkit\Security\RunId;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\SecurityConfiguration;
+use KaririCode\Devkit\Security\SecurityConfigurationRecord;
 use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
+use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\SecurityPolicyReader;
+use KaririCode\Devkit\Security\Severity;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -25,6 +32,8 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(SecurityEvidence::class)]
 #[CoversClass(SecurityOrchestrator::class)]
 #[CoversClass(TrustedPolicyLoader::class)]
+#[CoversClass(EvidenceContextRecord::class)]
+#[CoversClass(SecurityConfigurationRecord::class)]
 final class ComposerTransportTest extends TestCase
 {
     /** @param array<string, mixed> $transport */
@@ -44,7 +53,7 @@ final class ComposerTransportTest extends TestCase
     public function directModeDoesNotSupplyProxyVariables(): void
     {
         $document = self::document(['mode' => 'direct']);
-        $transport = TrustedPolicyLoader::configuration($document, hash('sha256', $document))->composerTransport;
+        $transport = TrustedPolicyLoader::configuration($document, Sha256::of($document))->composerTransport;
         self::assertInstanceOf(ComposerTransport::class, $transport);
         self::assertNull($transport->endpoint);
         self::assertSame([], $transport->environment());
@@ -55,7 +64,7 @@ final class ComposerTransportTest extends TestCase
     public function acceptsCanonicalEndpoints(string $endpoint): void
     {
         $document = self::document(['mode' => 'proxy', 'endpoint' => $endpoint]);
-        $transport = TrustedPolicyLoader::configuration($document, hash('sha256', $document))->composerTransport;
+        $transport = TrustedPolicyLoader::configuration($document, Sha256::of($document))->composerTransport;
         self::assertInstanceOf(ComposerTransport::class, $transport);
         self::assertSame($endpoint, $transport->endpoint);
         self::assertSame(['http_proxy' => $endpoint, 'https_proxy' => $endpoint], $transport->environment());
@@ -99,6 +108,25 @@ final class ComposerTransportTest extends TestCase
         }
     }
 
+    /** @param array<string, mixed> $transport */
+    #[Test]
+    #[DataProvider('recordedTransports')]
+    public function theDigestOfAConfigurationWithATransportStaysTheSame(array $transport, string $digest): void
+    {
+        $configuration = SecurityConfiguration::fromJson(self::document($transport));
+        $context = new EvidenceContext($configuration, new SecurityPolicy(Severity::High), new ScannedSource(GitRevision::from(str_repeat('a', 40)), Sha256::from(str_repeat('b', 64)), false), RunId::random());
+
+        self::assertSame($digest, EvidenceContextRecord::fields($context)['configuration_sha256']);
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, string}> Recorded with DevKit 1.16.0 */
+    public static function recordedTransports(): iterable
+    {
+        yield 'direct' => [['mode' => 'direct'], 'd983c105b46075801dadea5946685e6e7ef1b872709210f42543f8969073b17c'];
+        yield 'proxy by name' => [['mode' => 'proxy', 'endpoint' => 'https://proxy.example.invalid:443'], '8d7bb232d3062250c153a33130bc749465181c4d9b59856bf49575b4a7a37211'];
+        yield 'proxy by address' => [['mode' => 'proxy', 'endpoint' => 'https://[2001:db8::1]:1'], '0bc50ba73efed9351f4c1b129ac5dcc1070210df9e4bceec2ce22455064617e7'];
+    }
+
     #[Group('fail-closed')]
     #[Test]
     public function rejectsNonObjectTransport(): void
@@ -112,7 +140,7 @@ final class ComposerTransportTest extends TestCase
     public function rejectsOwnerDigestMismatchBeforeAdmittingTransport(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        TrustedPolicyLoader::configuration(self::document(['mode' => 'direct']), str_repeat('0', 64));
+        TrustedPolicyLoader::configuration(self::document(['mode' => 'direct']), Sha256::from(str_repeat('0', 64)));
     }
 
     #[Group('fail-closed')]
@@ -135,17 +163,18 @@ final class ComposerTransportTest extends TestCase
     public function scopeBindsTransportAndRejectsEvidenceFromAnotherEndpoint(): void
     {
         $policy = SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']);
-        $source = new ScannedSource(str_repeat('a', 40), str_repeat('b', 64), false);
+        $source = new ScannedSource(GitRevision::from(str_repeat('a', 40)), Sha256::from(str_repeat('b', 64)), false);
         $direct = SecurityConfiguration::fromJson(self::document(['mode' => 'direct']));
         $proxy = SecurityConfiguration::fromJson(self::document(['mode' => 'proxy', 'endpoint' => 'https://proxy.example.invalid:443']));
-        $context = new EvidenceContext($direct, $policy, $source, str_repeat('c', 32));
-        $other = new EvidenceContext($proxy, $policy, $source, str_repeat('c', 32));
-        self::assertNotSame(SecurityEvidence::scope($context), SecurityEvidence::scope($other));
+        $run = RunId::random();
+        $context = new EvidenceContext($direct, $policy, $source, $run);
+        $other = new EvidenceContext($proxy, $policy, $source, $run);
+        self::assertNotSame(SecurityEvidence::scope($context)->digits, SecurityEvidence::scope($other)->digits);
         $changed = SecurityConfiguration::fromJson(self::document(['mode' => 'proxy', 'endpoint' => 'https://proxy.example.invalid:444']));
-        self::assertNotSame(SecurityEvidence::scope($other), SecurityEvidence::scope(new EvidenceContext($changed, $policy, $source, str_repeat('c', 32))));
+        self::assertNotSame(SecurityEvidence::scope($other)->digits, SecurityEvidence::scope(new EvidenceContext($changed, $policy, $source, $run))->digits);
         $bytes = SecurityEvidence::create($context, []);
         $this->expectException(InvalidArgumentException::class);
-        SecurityEvidence::verify($bytes, hash('sha256', $bytes), $other);
+        SecurityEvidence::verify($bytes, Sha256::of($bytes), $other);
     }
 
     #[Group('fail-closed')]
@@ -155,7 +184,7 @@ final class ComposerTransportTest extends TestCase
     {
         $config = SecurityConfiguration::fromJson(self::document(['mode' => 'direct']));
         $policy = SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']);
-        $source = new ScannedSource(str_repeat('a', 40), str_repeat('b', 64), false);
+        $source = new ScannedSource(GitRevision::from(str_repeat('a', 40)), Sha256::from(str_repeat('b', 64)), false);
         $this->expectException(InvalidArgumentException::class);
         new SecurityOrchestrator()->run($config, $policy, $source, new ExecutionPlan(__DIR__, [], [$name => 'canary']));
     }

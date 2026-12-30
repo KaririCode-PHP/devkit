@@ -15,10 +15,10 @@ use KaririCode\Devkit\ValueObject\Sha256;
 final readonly class SecurityPolicyEngine
 {
     /** @param list<ProviderScanReport> $reports */
-    public function evaluate(SecurityConfiguration $configuration, SecurityPolicy $policy, string $scope, array $reports): PolicyDecision
+    public function evaluate(SecurityConfiguration $configuration, SecurityPolicy $policy, Sha256 $scope, array $reports): PolicyDecision
     {
-        if (1 !== preg_match(Sha256::PATTERN, $scope) || ! array_is_list($reports) || \count($reports) > SecurityConfiguration::MAX_PROVIDERS) {
-            throw InvalidSecurityPolicyEvaluationException::malformedScopeOrReportList();
+        if (! array_is_list($reports) || \count($reports) > SecurityConfiguration::MAX_PROVIDERS) {
+            throw InvalidSecurityPolicyEvaluationException::malformedReportList();
         }
         $seen = [];
         $reasons = [];
@@ -42,17 +42,17 @@ final readonly class SecurityPolicyEngine
      * The reasons one report fails the policy: its pin, its scope, its status and its findings.
      * @return list<PolicyReason>
      */
-    private function inspect(ProviderScanReport $report, SecurityConfiguration $configuration, SecurityPolicy $policy, string $scope): array
+    private function inspect(ProviderScanReport $report, SecurityConfiguration $configuration, SecurityPolicy $policy, Sha256 $scope): array
     {
         $id = $report->provider;
         $reasons = [];
         $provider = $configuration->providers[$id] ?? null;
         if (null === $provider) {
             $reasons[] = PolicyReason::unregistered($id);
-        } elseif ($provider->version !== $report->version || ! hash_equals($provider->pin->sha256, $report->sha256)) {
+        } elseif ($provider->version !== $report->version || ! $provider->pin->sha256->equals($report->sha256)) {
             $reasons[] = PolicyReason::pinMismatch($id);
         }
-        if (! hash_equals($scope, $report->scope)) {
+        if (! $scope->equals($report->scope)) {
             $reasons[] = PolicyReason::scopeMismatch($id);
         }
         if (ScanStatus::Complete !== $report->status) {
@@ -71,7 +71,7 @@ final readonly class SecurityPolicyEngine
         $id = $report->provider;
         $reasons = [];
         foreach ($report->findings as $finding) {
-            if ($id !== $finding->provider || $report->version !== $finding->providerVersion || $report->sha256 !== $finding->providerSha256) {
+            if ($id !== $finding->provider || $report->version !== $finding->providerVersion || ! $report->sha256->equals($finding->providerSha256)) {
                 $reasons[] = PolicyReason::findingOriginMismatch($id);
             }
             if ($policy->blocks($finding->classification->severity)) {

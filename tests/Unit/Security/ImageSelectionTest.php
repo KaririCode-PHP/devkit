@@ -41,7 +41,7 @@ final class ImageSelectionTest extends TestCase
         $this->assertNotNull($selection);
         $this->assertSame($repository . '@sha256:' . self::DIGEST, $selection->target);
         $this->assertFalse($selection->archive);
-        $this->assertSame(self::DIGEST, $selection->sha256);
+        $this->assertSame(self::DIGEST, $selection->sha256->digits);
         $this->assertTrue($selection->unchanged());
     }
 
@@ -103,7 +103,7 @@ final class ImageSelectionTest extends TestCase
         $this->assertNotNull($selection);
         $this->assertSame($archive, $selection->target);
         $this->assertTrue($selection->archive);
-        $this->assertSame(hash('sha256', 'archive bytes'), $selection->sha256);
+        $this->assertSame(hash('sha256', 'archive bytes'), $selection->sha256->digits);
         $this->assertTrue($selection->unchanged());
     }
 

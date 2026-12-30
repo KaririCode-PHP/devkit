@@ -6,16 +6,16 @@ namespace KaririCode\Devkit\Command;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\OwnerDocuments;
 use KaririCode\Devkit\Exception\ScanWorkspaceException;
-use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
 use KaririCode\Devkit\Exception\UnsupportedScanProviderException;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
 use KaririCode\Devkit\Security\ComposerTransport;
 use KaririCode\Devkit\Security\ConfigurationScope;
 use KaririCode\Devkit\Security\ConfiguredProvider;
-use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\ExecutionPlan;
 use KaririCode\Devkit\Security\GitleaksAdapter;
+use KaririCode\Devkit\Security\OwnerFile;
 use KaririCode\Devkit\Security\PsalmTaintAdapter;
 use KaririCode\Devkit\Security\RuleEngine;
 use KaririCode\Devkit\Security\ScannedSource;
@@ -27,9 +27,9 @@ use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\SecurityReport;
 use KaririCode\Devkit\Security\SemgrepAdapter;
 use KaririCode\Devkit\Security\SourceScope;
-use KaririCode\Devkit\Security\TrustedPolicyLoader;
 use KaririCode\Devkit\Security\Workspace;
 use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Refusal;
 use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 use Throwable;
@@ -106,8 +106,8 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
             return 2;
         }
         $documents = $this->admit($options);
-        if (\is_string($documents)) {
-            $this->error($documents);
+        if ($documents instanceof Refusal) {
+            $this->error($documents->reason);
 
             return 2;
         }
@@ -128,21 +128,19 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
 
     /**
      * The owner configuration and policy, once both are admitted and the providers they select can run;
-     * otherwise the fixed reason they cannot.
+     * otherwise why they cannot.
      *
      * @param array<string, string> $options
-     * @return array{SecurityConfiguration, SecurityPolicy}|string
      */
-    private function admit(array $options): array|string
+    private function admit(array $options): OwnerDocuments|Refusal
     {
-        try {
-            $configuration = TrustedPolicyLoader::configuration($this->document($options['config']), $options['config-sha256']);
-            $policy = TrustedPolicyLoader::policy($this->document($options['policy']), $options['policy-sha256']);
-        } catch (InvalidArgumentException) {
-            return 'The configuration or the policy was not admitted: each file must exist, hold at most 64 KiB, match its SHA-256 and follow its schema.';
+        $configuration = new OwnerFile($options['config'], Sha256::from($options['config-sha256']))->configuration();
+        $policy = new OwnerFile($options['policy'], Sha256::from($options['policy-sha256']))->policy();
+        if (! $configuration instanceof SecurityConfiguration || ! $policy instanceof SecurityPolicy) {
+            return new Refusal('The configuration or the policy was not admitted: each file must exist, hold at most 64 KiB, match its SHA-256 and follow its schema.');
         }
 
-        return $this->selection($configuration, $options['only'] ?? null) ?? [$configuration, $policy];
+        return $this->selection($configuration, $options['only'] ?? null) ?? new OwnerDocuments($configuration, $policy);
     }
 
     /**
@@ -150,11 +148,10 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
      * report the run.
      *
      * @param array<string, string> $options
-     * @param array{SecurityConfiguration, SecurityPolicy} $documents The owner configuration and policy
      */
-    private function scan(array $options, array $documents, SourceScope $scope, string $workspace): int
+    private function scan(array $options, OwnerDocuments $documents, SourceScope $scope, string $workspace): int
     {
-        [$configuration, $policy] = $documents;
+        $configuration = $documents->configuration;
         $notes = $this->omitted($configuration, $options['only'] ?? null);
         $adapters = $this->adapters($configuration, $notes, $scope, $workspace);
         if (null === $adapters) {
@@ -163,8 +160,8 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
         $this->prepare($workspace);
         $scan = new SecurityOrchestrator()->run(
             $configuration,
-            $policy,
-            ScannedSource::declared($options['revision'], $options['source-sha256'], $options['state']),
+            $documents->policy,
+            ScannedSource::declared(GitRevision::from($options['revision']), Sha256::from($options['source-sha256']), $options['state']),
             new ExecutionPlan(
                 $scope->root,
                 array_values($adapters),
@@ -182,7 +179,7 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
             }
         }
         $versions = array_map(static fn(ConfiguredProvider $provider): string => $provider->version, $configuration->providers);
-        $this->line(rtrim(SecurityReport::summary($scan, $policy, $versions, $notes)));
+        $this->line(rtrim(SecurityReport::summary($scan, $documents->policy, $versions, $notes)));
 
         return $this->record($options, $scan, $this->artifacts($adapters));
     }
@@ -278,21 +275,15 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
         return $artifacts;
     }
 
-    /** The fixed reason the providers the configuration and --only select cannot run; null when they can. */
-    private function selection(SecurityConfiguration $configuration, ?string $only): ?string
+    /** Why the providers that the configuration and --only select cannot run; null when they can. */
+    private function selection(SecurityConfiguration $configuration, ?string $only): ?Refusal
     {
         $configured = array_keys($configuration->providers);
         if ([] !== array_diff($configured, array_keys(self::PROVIDERS))) {
-            return 'The configuration names a provider this command does not run. Supported: ' . implode(', ', array_keys(self::PROVIDERS)) . '.';
+            return new Refusal('The configuration names a provider this command does not run. Supported: ' . implode(', ', array_keys(self::PROVIDERS)) . '.');
         }
 
-        return null !== $only && [] !== array_diff(explode(',', $only), $configured) ? '--only names a provider the configuration does not hold.' : null;
-    }
-
-    /** Bytes of an owner document; the loader checks their digest and schema. */
-    private function document(string $path): string
-    {
-        return DocumentFile::read($path, TrustedPolicyLoader::MAX_BYTES) ?? throw UnreadableScanDocumentException::ownerDocument();
+        return null !== $only && [] !== array_diff(explode(',', $only), $configured) ? new Refusal('--only names a provider the configuration does not hold.') : null;
     }
 
     /** Private directories for this run; `php` on the tools' PATH is the PHP running this command. */

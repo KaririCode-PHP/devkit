@@ -32,7 +32,7 @@ final class AssureReportRecord
             ...$policy,
             'results' => AssuranceRunRecord::results($report->results),
             'decision' => $report->decision instanceof AssuranceDecision ? AssuranceRunRecord::decision($report->decision) : null,
-            'summary_sha256' => $report->summarySha256,
+            'summary_sha256' => $report->summarySha256?->digits,
             // Only a summary that verifies has a decision to repeat.
             'verified' => AssureMode::Verify === $report->mode ? $report->decision instanceof AssuranceDecision : null,
         ];

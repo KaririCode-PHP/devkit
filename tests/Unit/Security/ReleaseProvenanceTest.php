@@ -17,6 +17,8 @@ use KaririCode\Devkit\Security\ReleaseReason;
 use KaririCode\Devkit\Security\SigningCertificate;
 use KaririCode\Devkit\Security\VerifiedAttestation;
 use KaririCode\Devkit\Security\Workspace;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -393,13 +395,13 @@ final class ReleaseProvenanceTest extends TestCase
         @unlink($this->directory . '/calls');
         $verification = ($provenance ?? new ReleaseProvenance())->verify(
             $tool ?? $this->tool,
-            $digest ?? $this->digest,
-            new ArtifactAttestation($this->directory . '/artifact', self::DIGEST, $bundle),
-            new ExpectedBuild($repository, self::REVISION, 'refs/heads/main', '.github/workflows/ci.yml'),
+            Sha256::from($digest ?? $this->digest),
+            new ArtifactAttestation($this->directory . '/artifact', Sha256::from(self::DIGEST), $bundle),
+            new ExpectedBuild($repository, GitRevision::from(self::REVISION), 'refs/heads/main', '.github/workflows/ci.yml'),
         );
         $attested = $verification->attested;
 
-        return [$verification->reason, $attested instanceof AttestedBuild ? get_object_vars($attested) : null];
+        return [$verification->reason, $attested instanceof AttestedBuild ? ['revision' => $attested->revision?->digits, 'ref' => $attested->ref, 'signer' => $attested->signer, 'run' => $attested->run] : null];
     }
 
     /** What the stand-in prints for `attestation verify`, and the status it ends with. */

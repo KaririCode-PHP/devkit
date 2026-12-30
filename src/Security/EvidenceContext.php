@@ -16,6 +16,6 @@ final readonly class EvidenceContext
         public SecurityConfiguration $configuration,
         public SecurityPolicy $policy,
         public ScannedSource $source,
-        public string $runId,
+        public RunId $runId,
     ) {}
 }

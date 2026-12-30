@@ -14,6 +14,8 @@ use KaririCode\Devkit\Architecture\TrustedExecutionContext;
 use KaririCode\Devkit\Architecture\VerifierOutcome;
 use KaririCode\Devkit\Security\ArtifactAttestation;
 use KaririCode\Devkit\Security\ExpectedBuild;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 // Assesses one attested observation of the pilot. It reads the files and starts the pinned GitHub CLI; it never
 // runs the Configurator. Every option comes from the workflow, none from the observation.
@@ -43,14 +45,14 @@ $policy = (string) $read(__DIR__ . '/policy-proposal.json');
 $catalog = (string) $read(__DIR__ . '/component-catalog.json');
 $signer = new ExpectedBuild(
     repository: 'KaririCode-PHP/devkit',
-    revision: $options['signer-revision'],
+    revision: GitRevision::from($options['signer-revision']),
     ref: $options['signer-ref'],
     workflow: '.github/workflows/configurator-pilot.yml',
 );
 $report = new AttestedAdmissionReport()->execute(
     plan: new PinnedPlan(policyBytes: $policy, policyDigest: $options['policy-sha256'], catalogBytes: $catalog),
     entries: [new AttestedObservation(
-        attestation: new ArtifactAttestation(path: (string) realpath($options['observation']), sha256: hash('sha256', $observation), bundle: $bundle),
+        attestation: new ArtifactAttestation(path: (string) realpath($options['observation']), sha256: Sha256::of($observation), bundle: $bundle),
         signer: $signer,
         expected: new ObservationContext(
             requirementId: 'KC-CFG-SEALED-ALIASES-01',

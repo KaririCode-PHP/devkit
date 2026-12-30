@@ -12,6 +12,7 @@ use KaririCode\Devkit\Security\PublicValkeyProvenance;
 use KaririCode\Devkit\Security\SecurityFinding;
 use KaririCode\Devkit\Security\Severity;
 use KaririCode\Devkit\Security\SubjectKind;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -49,9 +50,9 @@ final class PublicValkeyProvenanceTest extends TestCase
     #[Test]
     public function knowsAPublishedValueInTheExactFileOnTheExactLine(): void
     {
-        $this->assertTrue($this->knows(new PublicOccurrence(self::PATH, 1, '1:1-1:5', 'first', hash('sha256', self::SOURCE)), $this->finding(line: 1, occurrence: '1:1-1:5')));
+        $this->assertTrue($this->knows(new PublicOccurrence(self::PATH, 1, '1:1-1:5', 'first', Sha256::of(self::SOURCE)), $this->finding(line: 1, occurrence: '1:1-1:5')));
         $this->assertTrue($this->knows($this->published(), $this->finding()));
-        $this->assertTrue($this->knows(new PublicOccurrence(self::PATH, 3, '3:1-3:4', 'last', hash('sha256', self::SOURCE)), $this->finding(line: 3, occurrence: '3:1-3:4')));
+        $this->assertTrue($this->knows(new PublicOccurrence(self::PATH, 3, '3:1-3:4', 'last', Sha256::of(self::SOURCE)), $this->finding(line: 3, occurrence: '3:1-3:4')));
     }
 
     #[Test]
@@ -59,7 +60,7 @@ final class PublicValkeyProvenanceTest extends TestCase
     public function knowsNothingWithoutAVerifiedRecordOrInAnotherProject(): void
     {
         $this->assertFalse(new PublicValkeyProvenance(null)->contains($this->root, $this->finding()));
-        $this->assertFalse(new PublicValkeyProvenance(new PublicProvenanceRecord(hash('sha256', self::MANIFEST), []))->contains($this->root, $this->finding()));
+        $this->assertFalse(new PublicValkeyProvenance(new PublicProvenanceRecord(Sha256::of(self::MANIFEST), []))->contains($this->root, $this->finding()));
 
         foreach (['{"name":"kariricode/other"}', '{}', '{', '', str_pad(self::MANIFEST, 65_537)] as $manifest) {
             file_put_contents($this->root . '/composer.json', $manifest);
@@ -96,9 +97,9 @@ final class PublicValkeyProvenanceTest extends TestCase
     public function doesNotKnowAValueWhoseFileOrLineIsAnother(): void
     {
         $digest = hash('sha256', self::SOURCE);
-        $this->assertFalse($this->knows(new PublicOccurrence(self::PATH, 2, '2:1-2:17', 'VALUE = published ', $digest), $this->finding()));
-        $this->assertFalse($this->knows(new PublicOccurrence(self::PATH, 9, '9:1-9:17', 'last', $digest), $this->finding(line: 9, occurrence: '9:1-9:17')));
-        $this->assertFalse($this->knows(new PublicOccurrence(self::PATH, 2, '2:1-2:17', 'VALUE = published', hash('sha256', self::SOURCE . "\n")), $this->finding()));
+        $this->assertFalse($this->knows(new PublicOccurrence(self::PATH, 2, '2:1-2:17', 'VALUE = published ', Sha256::from($digest)), $this->finding()));
+        $this->assertFalse($this->knows(new PublicOccurrence(self::PATH, 9, '9:1-9:17', 'last', Sha256::from($digest)), $this->finding(line: 9, occurrence: '9:1-9:17')));
+        $this->assertFalse($this->knows(new PublicOccurrence(self::PATH, 2, '2:1-2:17', 'VALUE = published', Sha256::of(self::SOURCE . "\n")), $this->finding()));
 
         file_put_contents($this->root . '/' . self::PATH, self::SOURCE . "\n");
         $this->assertFalse($this->knows($this->published(), $this->finding()));
@@ -112,17 +113,17 @@ final class PublicValkeyProvenanceTest extends TestCase
 
     private function published(): PublicOccurrence
     {
-        return new PublicOccurrence(self::PATH, 2, '2:1-2:17', 'VALUE = published', hash('sha256', self::SOURCE));
+        return new PublicOccurrence(self::PATH, 2, '2:1-2:17', 'VALUE = published', Sha256::of(self::SOURCE));
     }
 
     /** @param string $manifest The manifest the record is for */
     private function knows(PublicOccurrence $occurrence, SecurityFinding $finding, string $manifest = self::MANIFEST): bool
     {
-        return new PublicValkeyProvenance(new PublicProvenanceRecord(hash('sha256', $manifest), [$occurrence]))->contains($this->root, $finding);
+        return new PublicValkeyProvenance(new PublicProvenanceRecord(Sha256::of($manifest), [$occurrence]))->contains($this->root, $finding);
     }
 
     private function finding(string $rule = 'generic-api-key', string $subject = self::PATH, int $line = 2, string $occurrence = '2:1-2:17'): SecurityFinding
     {
-        return new SecurityFinding('gitleaks', '8.30.1', str_repeat('a', 64), FindingCategory::Secret, SubjectKind::Source, $subject, $line, $rule, $occurrence, new FindingClassification(Severity::Unknown));
+        return new SecurityFinding('gitleaks', '8.30.1', Sha256::from(str_repeat('a', 64)), FindingCategory::Secret, SubjectKind::Source, $subject, $line, $rule, $occurrence, new FindingClassification(Severity::Unknown));
     }
 }

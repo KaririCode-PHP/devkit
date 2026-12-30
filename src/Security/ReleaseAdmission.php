@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 use InvalidArgumentException;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
  * Release admission of one artifact: its bytes against the checksum, its attestation against the expected
@@ -36,14 +37,14 @@ final readonly class ReleaseAdmission
         $judgment = $records->evidence->judge($expected, $inventory);
         // Only evidence that verified says anything about the packages of the inventory.
         $evidence = $judgment->evidence instanceof VerifiedEvidence ? $records->evidence->bytes : null;
-        $review = null !== $records->sbom && $inventory instanceof DependencyInventory ? DependencyReview::create($inventory, hash('sha256', $records->sbom), $evidence) : null;
+        $review = null !== $records->sbom && $inventory instanceof DependencyInventory ? DependencyReview::create($inventory, Sha256::of($records->sbom), $evidence) : null;
         $unverified = $artifact->file instanceof ArtifactFile ? ReleaseReason::BundleMissing : ReleaseReason::ArtifactUnreadable;
         $controls = [
-            new ReleaseControl('artifact-integrity', self::integrity($artifact, $records->checksum)),
-            new ReleaseControl('provenance', $records->provenance->verification->reason ?? $unverified),
-            new ReleaseControl('security-scan', $judgment->reason),
-            new ReleaseControl('dependency-inventory', self::inventoried($review)),
-            new ReleaseControl('license-review', self::licensing($review)),
+            new ReleaseControl(ReleaseControlId::ArtifactIntegrity, self::integrity($artifact, $records->checksum)),
+            new ReleaseControl(ReleaseControlId::Provenance, $records->provenance->verification->reason ?? $unverified),
+            new ReleaseControl(ReleaseControlId::SecurityScan, $judgment->reason),
+            new ReleaseControl(ReleaseControlId::DependencyInventory, self::inventoried($review)),
+            new ReleaseControl(ReleaseControlId::LicenseReview, self::licensing($review)),
         ];
 
         return new self(ReleaseVerdict::of($controls), $artifact, $expected, $controls, $records->provenance, $judgment->evidence, $review);
@@ -84,17 +85,17 @@ final readonly class ReleaseAdmission
     {
         return [
             'Release admission of ' . $this->artifact->name,
-            $this->artifact->file instanceof ArtifactFile ? \sprintf('Artifact: SHA-256 %s, %d bytes.', $this->artifact->file->sha256, $this->artifact->file->bytes) : 'Artifact: not readable.',
-            \sprintf('Expected: %s at revision %s on %s, built by %s.', $this->expected->repository, $this->expected->revision, $this->expected->ref, $this->expected->workflow),
+            $this->artifact->file instanceof ArtifactFile ? \sprintf('Artifact: SHA-256 %s, %d bytes.', $this->artifact->file->sha256->digits, $this->artifact->file->bytes) : 'Artifact: not readable.',
+            \sprintf('Expected: %s at revision %s on %s, built by %s.', $this->expected->repository, $this->expected->revision->digits, $this->expected->ref, $this->expected->workflow),
             $this->attestation(),
-            $this->evidence instanceof VerifiedEvidence ? \sprintf('Evidence: SHA-256 %s, %d finding(s), %d blocking.', $this->evidence->sha256, $this->evidence->findings, $this->evidence->blocking) : 'Evidence: not verified.',
+            $this->evidence instanceof VerifiedEvidence ? \sprintf('Evidence: SHA-256 %s, %d finding(s), %d blocking.', $this->evidence->sha256->digits, $this->evidence->findings, $this->evidence->blocking) : 'Evidence: not verified.',
             $this->review instanceof DependencyReview ? \sprintf(
                 'Inventory: %s %s, %d package(s), toolchain %s; SBOM SHA-256 %s.',
                 $this->review->subject->name,
                 $this->review->subject->version,
                 \count($this->review->packages),
                 $this->review->toolchain->label(),
-                $this->review->sbomDigest,
+                $this->review->sbomDigest->digits,
             ) : 'Inventory: not admitted.',
         ];
     }
@@ -106,7 +107,7 @@ final readonly class ReleaseAdmission
 
         return $attested instanceof AttestedBuild ? \sprintf(
             'Attested: revision %s on %s, signed by %s, run %s.',
-            $attested->revision ?? '(not shown)',
+            $attested->revision->digits ?? '(not shown)',
             $attested->ref ?? '(not shown)',
             $attested->signer ?? '(not shown)',
             $attested->run ?? '(not shown)',
@@ -118,7 +119,7 @@ final readonly class ReleaseAdmission
     {
         $lines = [\sprintf('  %-22s %-12s %s', 'CONTROL', 'RESULT', 'REASON')];
         foreach ($this->controls as $control) {
-            $lines[] = \sprintf('  %-22s %-12s %s', $control->id, $control->reason->status()->value, $control->reason->value);
+            $lines[] = \sprintf('  %-22s %-12s %s', $control->id->value, $control->reason->status()->value, $control->reason->value);
         }
 
         return $lines;
@@ -132,7 +133,7 @@ final readonly class ReleaseAdmission
             $remediation = $control->reason->remediation();
             if (null !== $remediation) {
                 // Two controls can fail for one reason, such as an unreadable artifact; the advice is given once.
-                $advice[$remediation] ??= \sprintf('  %s: %s', $control->id, $remediation);
+                $advice[$remediation] ??= \sprintf('  %s: %s', $control->id->value, $remediation);
             }
         }
 
@@ -166,14 +167,14 @@ final readonly class ReleaseAdmission
                 return ReleaseReason::ChecksumNotAdmitted;
             }
             if ($entry[2] === $artifact->name) {
-                $recorded[] = $entry[1];
+                $recorded[] = Sha256::from($entry[1]);
             }
         }
         if (1 !== \count($recorded)) {
             return ReleaseReason::ChecksumNotAdmitted;
         }
 
-        return hash_equals($recorded[0], $artifact->file->sha256) ? ReleaseReason::ChecksumMatch : ReleaseReason::ChecksumMismatch;
+        return $recorded[0]->equals($artifact->file->sha256) ? ReleaseReason::ChecksumMatch : ReleaseReason::ChecksumMismatch;
     }
 
     /** Whether the inventory describes everything the project needs, and the evidence is about the same locks. */

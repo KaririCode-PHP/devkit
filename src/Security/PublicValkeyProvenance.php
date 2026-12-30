@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
  * Classifies three exact, independently verified public Valkey provenance
@@ -53,7 +54,7 @@ final readonly class PublicValkeyProvenance
         }
         $source = self::read($root . '/' . $expected->path, self::SOURCE_BYTES);
 
-        return null !== $source && self::hasDigest($source, $expected->sourceSha256) && $expected->text === self::lineAt($source, $expected->line);
+        return null !== $source && $expected->sourceSha256->matches($source) && $expected->text === self::lineAt($source, $expected->line);
     }
 
     private static function lineAt(string $source, int $number): ?string
@@ -72,19 +73,14 @@ final readonly class PublicValkeyProvenance
         return false === $end ? substr($source, $start) : substr($source, $start, $end - $start);
     }
 
-    private static function isRedis(string $root, string $digest): bool
+    private static function isRedis(string $root, Sha256 $digest): bool
     {
         $bytes = self::read($root . '/composer.json', self::MANIFEST_BYTES);
-        if (null === $bytes || ! self::hasDigest($bytes, $digest)) {
+        if (null === $bytes || ! $digest->matches($bytes)) {
             return false;
         }
 
         return self::PROJECT === (Decoded::object(json_decode($bytes, false, self::MAX_DEPTH))->name ?? null);
-    }
-
-    private static function hasDigest(string $bytes, string $digest): bool
-    {
-        return hash_equals($digest, hash('sha256', $bytes));
     }
 
     /** @param int<1, 8388608> $maximum */

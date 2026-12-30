@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 use KaririCode\Devkit\Exception\InvalidSecurityFindingException;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
  * Decodes the versioned finding record (schema 1.0) at the interchange boundary.
@@ -26,7 +27,7 @@ final class SecurityFindingReader
         return new SecurityFinding(
             provider: self::identity($input['provider']),
             providerVersion: self::identity($input['provider_version']),
-            providerSha256: self::origin($input['provider_sha256']),
+            providerSha256: Sha256::tryFrom(self::origin($input['provider_sha256'])) ?? throw InvalidSecurityFindingException::invalidOrigin(),
             category: FindingCategory::tryFrom(self::origin($input['category'])) ?? throw InvalidSecurityFindingException::invalidOrigin(),
             subjectKind: SubjectKind::tryFrom(self::origin($input['subject_kind'])) ?? throw InvalidSecurityFindingException::invalidOrigin(),
             subject: \is_string($input['subject']) ? $input['subject'] : throw InvalidSecurityFindingException::invalidSubject(),

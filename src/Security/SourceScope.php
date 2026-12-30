@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 use FilesystemIterator;
+use KaririCode\Devkit\ValueObject\Refusal;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
@@ -28,7 +29,7 @@ final readonly class SourceScope
     {
         $found = $this->scan();
 
-        return \is_string($found) ? $found : null;
+        return $found instanceof Refusal ? $found->reason : null;
     }
 
     /** @return list<string> Paths relative to the project root, in byte order; empty when the scope is refused */
@@ -39,21 +40,21 @@ final readonly class SourceScope
         return \is_array($found) ? $found : [];
     }
 
-    /** @return list<string>|string */
-    private function scan(): array|string
+    /** @return list<string>|Refusal */
+    private function scan(): array|Refusal
     {
         if ([] === $this->directories) {
-            return 'The project declares no source directory.';
+            return new Refusal('The project declares no source directory.');
         }
         $files = [];
         foreach ($this->directories as $directory) {
             $refusal = $this->add($directory, $files);
             if (null !== $refusal) {
-                return $refusal;
+                return new Refusal($refusal);
             }
         }
         if ([] === $files) {
-            return 'No PHP file was found in the declared source directories.';
+            return new Refusal('No PHP file was found in the declared source directories.');
         }
         $files = array_map(strval(...), array_keys($files));
         sort($files, SORT_STRING);

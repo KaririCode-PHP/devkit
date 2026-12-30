@@ -11,6 +11,7 @@ use KaririCode\Devkit\Architecture\PinnedPlan;
 use KaririCode\Devkit\Architecture\PinnedVerifier;
 use KaririCode\Devkit\Architecture\TrustedExecutionContext;
 use KaririCode\Devkit\Security\ExpectedBuild;
+use KaririCode\Devkit\ValueObject\GitRevision;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -43,7 +44,7 @@ final class ExecutableAdmissionGateTest extends TestCase
             runId: 'run-1',
             signer: new ExpectedBuild(
                 repository: 'owner/trusted',
-                revision: str_repeat('a', 40),
+                revision: GitRevision::from(str_repeat('a', 40)),
                 ref: 'refs/heads/main',
                 workflow: '.github/workflows/assessment.yml',
             ),

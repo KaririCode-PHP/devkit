@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
+use KaririCode\Devkit\ValueObject\Sha256;
+
 /**
  * What an inventory and a dependency audit say about each locked package: its scope, the licenses it
  * declares and the findings recorded for it. It repeats metadata; it does not judge license compliance,
@@ -26,7 +28,7 @@ final readonly class DependencyReview
      */
     private function __construct(
         public PackageVersion $subject,
-        public string $sbomDigest,
+        public Sha256 $sbomDigest,
         public ToolchainInventory $toolchain,
         public ?ReviewedEvidence $evidence,
         public array $scopes,
@@ -39,7 +41,7 @@ final readonly class DependencyReview
      * @param string|null $evidence Evidence JSON of a scan of the same locks; without it no finding is known
      * @throws \InvalidArgumentException when the evidence cannot be read
      */
-    public static function create(DependencyInventory $inventory, string $sbomDigest, ?string $evidence): self
+    public static function create(DependencyInventory $inventory, Sha256 $sbomDigest, ?string $evidence): self
     {
         $source = self::source($evidence);
         $audits = self::audits($evidence);
@@ -93,7 +95,7 @@ final readonly class DependencyReview
                 $summary->licenseUnidentified,
                 $summary->licenseMissing,
                 $summary->withFindings ?? '-',
-                str_replace('_', ' ', $summary->auditState()),
+                str_replace('_', ' ', $summary->auditState()->value),
             );
         }
 
@@ -108,7 +110,7 @@ final readonly class DependencyReview
         }
         $source = SecurityEvidence::declaredContext($evidence)->source;
 
-        return new ReviewedEvidence(hash('sha256', $evidence), $source->revision, $source->dirty);
+        return new ReviewedEvidence(Sha256::of($evidence), $source->revision, $source->dirty);
     }
 
     /** @return array<string, ProviderScanReport> The report of each dependency audit the evidence holds, by provider */
@@ -212,9 +214,9 @@ final readonly class DependencyReview
     {
         return [
             \sprintf('Dependency and license review of %s %s', $this->subject->name, $this->subject->version),
-            \sprintf('Inventory: %d package(s), toolchain %s; SBOM SHA-256 %s.', \count($this->packages), $this->toolchain->label(), $this->sbomDigest),
+            \sprintf('Inventory: %d package(s), toolchain %s; SBOM SHA-256 %s.', \count($this->packages), $this->toolchain->label(), $this->sbomDigest->digits),
             $this->evidence instanceof ReviewedEvidence
-                ? \sprintf('Findings: evidence of revision %s (%s), SHA-256 %s.', $this->evidence->revision, $this->evidence->dirty ? 'with uncommitted changes' : 'clean', $this->evidence->sha256)
+                ? \sprintf('Findings: evidence of revision %s (%s), SHA-256 %s.', $this->evidence->revision->digits, $this->evidence->dirty ? 'with uncommitted changes' : 'clean', $this->evidence->sha256->digits)
                 : 'Findings: no evidence was given, so no finding is known. That is not a clean result.',
         ];
     }

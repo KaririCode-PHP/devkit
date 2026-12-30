@@ -24,6 +24,8 @@ use KaririCode\Devkit\Security\SecurityOrchestrator;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\SecurityPolicyReader;
 use KaririCode\Devkit\Security\SecurityProviderAdapter;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -105,9 +107,9 @@ final class SecurityOrchestratorTest extends TestCase
      * @param list<mixed> $adapters
      * @param array<string, string> $environment
      */
-    private function runPlan(array $adapters, ?SecurityConfiguration $configuration = null, string $directory = __DIR__, string $revision = self::REVISION, array $environment = []): ScanResult
+    private function runPlan(array $adapters, ?SecurityConfiguration $configuration = null, string $directory = __DIR__, array $environment = []): ScanResult
     {
-        return new SecurityOrchestrator()->run($configuration ?? $this->configuration(), $this->policy(), new ScannedSource($revision, self::SOURCE, false), new ExecutionPlan($directory, $adapters, $environment));
+        return new SecurityOrchestrator()->run($configuration ?? $this->configuration(), $this->policy(), new ScannedSource(GitRevision::from(self::REVISION), Sha256::from(self::SOURCE), false), new ExecutionPlan($directory, $adapters, $environment));
     }
 
     #[Test]
@@ -122,16 +124,14 @@ final class SecurityOrchestratorTest extends TestCase
             [fn(): ScanResult => $this->runPlan([$this->adapter()], directory: __DIR__ . '/missing'), 'Invalid security execution plan.'],
             [fn(): ScanResult => $this->runPlan([1 => $this->adapter()]), 'Invalid security execution plan.'],
             [fn(): ScanResult => $this->runPlan(array_fill(0, 65, $this->adapter())), 'Invalid security execution plan.'],
-            [fn(): ScanResult => $this->runPlan(['adapter', $this->adapter('unknown')], directory: 'tests', revision: 'HEAD'), 'Invalid security execution plan.'],
+            [fn(): ScanResult => $this->runPlan(['adapter', $this->adapter('unknown')], directory: 'tests'), 'Invalid security execution plan.'],
             [fn(): ScanResult => $this->runPlan(['adapter']), 'Invalid security adapter.'],
             [fn(): ScanResult => $this->runPlan([$this->adapter(), 'adapter']), 'Invalid security adapter.'],
             [fn(): ScanResult => $this->runPlan(['adapter', $this->adapter('unknown')]), 'Invalid security adapter.'],
             [fn(): ScanResult => $this->runPlan([$this->adapter('unknown')]), 'Unknown or duplicate security adapter.'],
             [fn(): ScanResult => $this->runPlan([$this->adapter(), $this->adapter()]), 'Unknown or duplicate security adapter.'],
             [fn(): ScanResult => $this->runPlan([$this->adapter(), $this->adapter('other'), $this->adapter()], $twoProviders), 'Unknown or duplicate security adapter.'],
-            [fn(): ScanResult => $this->runPlan([$this->adapter('unknown'), 'adapter'], revision: 'HEAD'), 'Unknown or duplicate security adapter.'],
-            [fn(): ScanResult => $this->runPlan([$this->adapter()], revision: 'HEAD'), 'Invalid evidence context.'],
-            [fn(): ScanResult => $this->runPlan([], revision: 'HEAD'), 'Invalid evidence context.'],
+            [fn(): ScanResult => $this->runPlan([$this->adapter('unknown'), 'adapter']), 'Unknown or duplicate security adapter.'],
         ];
         foreach ($cases as $i => [$run, $message]) {
             try {
@@ -151,11 +151,11 @@ final class SecurityOrchestratorTest extends TestCase
 
         $this->assertSame(['alpha', 'mid', 'zeta'], $log->getArrayCopy());
         $this->assertSame(PolicyOutcome::Passed, $result->decision->outcome());
-        $this->assertMatchesRegularExpression('/\A[0-9a-f]{32}\z/', $result->runId);
-        $this->assertSame(hash('sha256', $result->evidence), $result->evidenceSha256);
+        $this->assertMatchesRegularExpression('/\A[0-9a-f]{32}\z/', $result->runId->digits);
+        $this->assertSame(hash('sha256', $result->evidence), $result->evidenceSha256->digits);
         $this->assertSame(['alpha', 'mid', 'zeta'], array_map(static fn(ProviderScanReport $report): string => $report->provider, $result->reports));
         $this->assertEquals(SecurityEvidence::reports($result->evidence), $result->reports);
-        $this->assertEquals(new ScannedSource(self::REVISION, self::SOURCE, false), $result->source);
+        $this->assertEquals(new ScannedSource(GitRevision::from(self::REVISION), Sha256::from(self::SOURCE), false), $result->source);
         $this->assertEquals(new DeclaredContext($result->source, $result->runId), SecurityEvidence::declaredContext($result->evidence));
     }
 

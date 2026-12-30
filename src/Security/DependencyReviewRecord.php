@@ -17,10 +17,10 @@ final class DependencyReviewRecord
         return [
             'schema_version' => '1.0',
             'subject' => self::subject($review->subject),
-            'sbom_sha256' => $review->sbomDigest,
+            'sbom_sha256' => $review->sbomDigest->digits,
             'toolchain' => $review->toolchain->value,
             'evidence' => $review->evidence instanceof ReviewedEvidence ? [
-                'sha256' => $review->evidence->sha256, 'revision' => $review->evidence->revision, 'dirty' => $review->evidence->dirty,
+                'sha256' => $review->evidence->sha256->digits, 'revision' => $review->evidence->revision->digits, 'dirty' => $review->evidence->dirty,
             ] : null,
             'scopes' => self::scopes($review->scopes),
             'packages' => array_map(self::package(...), $review->packages),
@@ -49,7 +49,7 @@ final class DependencyReviewRecord
                 'license_unidentified' => $summary->licenseUnidentified,
                 'license_missing' => $summary->licenseMissing,
                 'packages_with_findings' => $summary->withFindings,
-                'audit' => $summary->auditState(),
+                'audit' => $summary->auditState()->value,
             ];
         }
 
