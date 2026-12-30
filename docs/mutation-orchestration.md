@@ -4,6 +4,8 @@
 
 This protocol is experimental. It does not establish that a distributed run is equivalent to a full run, and it does not authorize replacing a full gate.
 
+This repository uses `plan` and `run` for its own gate. What makes that a gate is not this protocol: [`tests/Mutation/shards.py`](../tests/Mutation/shards.py) proves that the shards are one complete campaign and applies the thresholds to the sum ([Mutation](MUTATION.md#devkit-self-testing)).
+
 The host-only `kcode evidence mutation-orchestrator` command reads the detailed report format of Infection 0.35.10. Run it from a clean project checkout, with an initialized and locked toolchain and no `build/infection` directory left from an earlier run, and with Python 3.10 or later.
 
 - `plan plan.json --shards 4` enumerates the actual configured Infection source set and partitions it deterministically by file bytes. Supply `--weights weights.json` with positive integer historical costs keyed by every source path to improve balance.

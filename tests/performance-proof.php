@@ -24,8 +24,9 @@ declare(strict_types=1);
  * that have nothing to do with the algorithm. Every run proves its mode through its runtime record,
  * written in a directory only the user can enter, which the proof removes when it ends.
  *
- * Usage: php tests/performance-proof.php [--jobs=<n>] [--report=<file.json>]   (Linux, Valgrind, after kcode init)
- * Exit 0 every rule proved, 1 a rule failed its proof, 2 the proof could not run.
+ * Usage: php tests/performance-proof.php [--jobs=<n>] [--part=<i>/<n>] [--report=<file.json>]   (Linux, Valgrind,
+ * after kcode init). A part measures every n-th lane from the i-th on; the rules are proved when all n parts pass.
+ * Exit 0 every measured lane proved, 1 a rule failed its proof, 2 the proof could not run.
  */
 
 use KaririCode\Devkit\Core\ProcessExecutor;
@@ -234,11 +235,15 @@ function runLanes(array $lanes, int $jobs, string $workspace): array
 
 $options = [];
 foreach (array_slice($argv, 1) as $argument) {
-    if (1 !== preg_match('/\A--(jobs|report|lane|workspace)=(.+)\z/s', $argument, $match)) {
-        fail('usage: php tests/performance-proof.php [--jobs=<n>] [--report=<file.json>]');
+    if (1 !== preg_match('/\A--(jobs|part|report|lane|workspace)=(.+)\z/s', $argument, $match)) {
+        fail('usage: php tests/performance-proof.php [--jobs=<n>] [--part=<i>/<n>] [--report=<file.json>]');
     }
     $options[$match[1]] = $match[2];
 }
+if (1 !== preg_match('~\A([1-9])/([1-9])\z~', $options['part'] ?? '1/1', $match) || $match[1] > $match[2]) {
+    fail('--part takes <i>/<n>, such as 1/2');
+}
+[$part, $parts] = [(int) $match[1], (int) $match[2]];
 if ('Linux' !== PHP_OS_FAMILY) {
     fail('the proof runs on Linux, where Valgrind does');
 }
@@ -273,11 +278,12 @@ foreach (array_keys(PROOFS) as $rule) {
         $lanes[] = [$rule, (RunMode::tryFrom($mode) ?? fail('the specification names an unknown mode ' . $mode))->value];
     }
 }
+$lanes = array_values(array_filter($lanes, static fn(int $index): bool => $index % $parts === $part - 1, ARRAY_FILTER_USE_KEY));
 $workspace = Workspace::create('kcode-proof-') ?? fail('cannot create a private directory');
 register_shutdown_function(static fn() => Workspace::remove($workspace));
 $measured = runLanes($lanes, max(1, (int) ($options['jobs'] ?? 4)), $workspace);
 
-$report = ['php_version' => PHP_VERSION, 'quadratic_at_least' => standard()->quadraticAtLeast, 'linear_at_most' => standard()->linearAtMost, 'lanes' => []];
+$report = ['php_version' => PHP_VERSION, 'part' => $part . '/' . $parts, 'quadratic_at_least' => standard()->quadraticAtLeast, 'linear_at_most' => standard()->linearAtMost, 'lanes' => []];
 foreach ($measured as $key => $results) {
     [$rule, $mode] = explode(':', $key, 2);
     array_push($problems, ...measurementProblems($rule, $mode, $results));
@@ -294,6 +300,7 @@ if (isset($options['report']) && false === file_put_contents($options['report'],
 foreach ($problems as $problem) {
     fwrite(STDERR, 'not proved: ' . $problem . "\n");
 }
-echo [] === $problems ? "performance proof: every rule proved on PHP " . PHP_VERSION . "\n" : "performance proof: failed\n";
+$proved = 1 === $parts ? 'every rule proved' : 'part ' . $part . ' of ' . $parts . ' proved';
+echo 'performance proof: ', [] === $problems ? $proved . ' on PHP ' . PHP_VERSION : 'failed', "\n";
 
 exit([] === $problems ? 0 : 1);
