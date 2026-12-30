@@ -37,7 +37,7 @@ use KaririCode\Devkit\ValueObject\ConfigurationValueShape;
  *     'cs_fixer_rules'   => [],               // MERGED with selected profile defaults
  *     'rector_sets'      => [],               // REPLACES selected profile defaults
  *     'tools'            => [                 // version constraints (optional)
- *         'phpunit'       => '^11.0',
+ *         'phpunit'       => '^12.5',
  *         'phpstan'       => '^2.0',
  *         'php-cs-fixer'  => '^3.64',
  *         'rector'        => '^2.0',

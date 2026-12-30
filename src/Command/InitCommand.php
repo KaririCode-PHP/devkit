@@ -165,6 +165,7 @@ final class InitCommand extends AbstractCommand
              *
              * Merge semantics:
              *   - cs_fixer_rules → MERGED with selected profile defaults (your rules win on conflict)
+             *   - tools          → MERGED with the default tools (your version constraints win)
              *   - rector_sets    → REPLACES selected profile defaults entirely
              *   - All others     → REPLACES the auto-detected value
              *
@@ -186,8 +187,8 @@ final class InitCommand extends AbstractCommand
                 // 'php_version'   => '8.4',
 
                 // ── Static Analysis ───────────────────────────────────────
-                // 'phpstan_level' => 9,       // 0–9 (default: 9)
-                // 'psalm_level'   => 3,       // 1–9 (default: 3)
+                // 'phpstan_level' => 9,       // 0–10, the highest is the strictest (default: 9)
+                // 'psalm_level'   => 3,       // 1–8, the lowest is the strictest (default: 3)
 
                 // ── Directories ───────────────────────────────────────────
                 // 'source_dirs'   => ['src'],
@@ -217,9 +218,9 @@ final class InitCommand extends AbstractCommand
                 //     'SetList::TYPE_DECLARATION',
                 // ],
 
-                // ── Tool Versions (informational) ─────────────────────────
+                // ── Tools (MERGED: changes a version or adds a package) ───
                 // 'tools' => [
-                //     'phpunit'      => '^11.0',
+                //     'phpunit'      => '^12.5',
                 //     'phpstan'      => '^2.0',
                 //     'php-cs-fixer' => '^3.64',
                 //     'rector'       => '^2.0',

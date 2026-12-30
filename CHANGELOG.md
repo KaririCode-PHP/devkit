@@ -64,6 +64,8 @@ under *Fixed*.
   Cyrillic `х` and the Chinese `全`: one of their bytes was taken for the end of a line.
 - The probe of `kcode perf:profile` no longer leaves six variables of its own, such as `$period`, in the global scope of
   the workload that it measures.
+- The `devkit.php` that `kcode init --config` writes gives the levels that the tools accept, 0 to 10 for PHPStan and
+  1 to 8 for Psalm, the current constraint of PHPUnit, and what `tools` does.
 - `kcode sbom` names the version `0` when `COMPOSER_ROOT_VERSION` is `0`; it wrote `dev-main`.
 - Declare the component against Specification 4.11.1, the version it bundles since 1.16.0; `kcode spec:check`
   warned about the difference.
