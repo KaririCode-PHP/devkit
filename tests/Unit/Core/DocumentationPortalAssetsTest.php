@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationPortalAssets;
+use KaririCode\Devkit\Documentation\PortalAsset;
 use KaririCode\Devkit\Documentation\RasterFormat;
 use KaririCode\Devkit\Documentation\Source;
 use KaririCode\Devkit\Documentation\SourceRole;
@@ -14,6 +15,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(DocumentationPortalAssets::class)]
 #[CoversClass(RasterFormat::class)]
 #[CoversClass(Source::class)]
+#[CoversClass(PortalAsset::class)]
 final class DocumentationPortalAssetsTest extends DocumentationProjectTestCase
 {
     private const string PNG = "\x89PNG\r\n\x1a\n";
@@ -40,7 +42,7 @@ final class DocumentationPortalAssetsTest extends DocumentationProjectTestCase
             ['path' => 'docs/assets/photo.jpg', 'sha256' => hash('sha256', self::JPEG), 'extension' => 'jpg', 'base64' => base64_encode(self::JPEG)],
             ['path' => 'docs/assets/scan.JPEG', 'sha256' => hash('sha256', self::JPEG), 'extension' => 'jpg', 'base64' => base64_encode(self::JPEG)],
             ['path' => 'docs/assets/icon.webp', 'sha256' => hash('sha256', self::WEBP), 'extension' => 'webp', 'base64' => base64_encode(self::WEBP)],
-        ], $assets);
+        ], array_map(static fn(PortalAsset $asset): array => ['path' => $asset->source->path, 'sha256' => $asset->source->sha256, 'extension' => $asset->format->value, 'base64' => base64_encode($asset->bytes)], $assets));
     }
 
     #[Test]

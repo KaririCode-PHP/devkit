@@ -23,6 +23,11 @@ final readonly class Source
         return strtolower(pathinfo($this->path, PATHINFO_EXTENSION));
     }
 
+    public function isMarkdown(): bool
+    {
+        return 'md' === $this->extension();
+    }
+
     /** Whether the bytes are the ones the inventory hashed. */
     public function matches(string $bytes): bool
     {

@@ -81,7 +81,7 @@ final readonly class Specification
         $rules = self::node($document, 'rules');
         $declarations = self::node($rules, 'declarations', 'rules.declarations');
         $gate = self::node($rules, 'qualityGate', 'rules.qualityGate');
-        $securityData = self::need($rules->array('security'), 'rules.security');
+        $securityData = self::need(Decoded::array($rules->value('security')), 'rules.security');
         $security = self::node($rules, 'security', 'rules.security');
         $asvsLevels = self::integers($security->list('asvsLevels'), 'rules.security.asvsLevels');
         $phpstan = self::node($gate, 'phpstan', 'rules.qualityGate.phpstan');
@@ -108,7 +108,7 @@ final readonly class Specification
                 self::need($codeStyle->string('ruleSet'), 'rules.qualityGate.phpCsFixer.ruleSet'),
                 ...self::strings($codeStyle->list('acceptedAliases'), 'rules.qualityGate.phpCsFixer.acceptedAliases'),
             ],
-            phpunitFlags: self::trueFlags(self::need($gate->array('phpunit'), 'rules.qualityGate.phpunit')),
+            phpunitFlags: self::trueFlags(self::need(Decoded::array($gate->value('phpunit')), 'rules.qualityGate.phpunit')),
             exitStatus: self::exitStatus(self::node($security, 'exitStatus', 'rules.security.exitStatus')),
             performance: self::performance(self::node($rules, 'performance', 'rules.performance')),
             manifest: $manifest,
@@ -150,7 +150,7 @@ final readonly class Specification
 
     private static function node(DocumentationJsonFields $fields, string $key, ?string $path = null): DocumentationJsonFields
     {
-        $value = $fields->array($key);
+        $value = Decoded::array($fields->value($key));
 
         return self::need(null !== $value && ! array_is_list($value) ? new DocumentationJsonFields($value) : null, $path ?? $key);
     }

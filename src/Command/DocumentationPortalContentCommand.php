@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationPortalContent;
+use KaririCode\Devkit\Documentation\PortalContentRecord;
 use KaririCode\Devkit\Exception\MissingDocumentationArtifactArgumentException;
 use KaririCode\Devkit\Exception\UnreadableKnowledgeArtifactException;
 use Override;
@@ -49,9 +50,9 @@ final class DocumentationPortalContentCommand extends AbstractCommand
         if (! is_file($path) || false === ($bytes = file_get_contents($path))) {
             throw UnreadableKnowledgeArtifactException::fileCannotBeRead($path);
         }
-        $report = new DocumentationPortalContent()->build($devkit->context()->projectRoot, $bytes, ! $preview);
-        $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $content = new DocumentationPortalContent()->build($devkit->context()->projectRoot, $bytes, ! $preview);
+        $this->line(json_encode(PortalContentRecord::fields($content), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
-        return true === $report['passed'] ? 0 : 1;
+        return $content->passed ? 0 : 1;
     }
 }

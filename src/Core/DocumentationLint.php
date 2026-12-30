@@ -21,7 +21,7 @@ final readonly class DocumentationLint
         $issues = [];
         $checked = 0;
         foreach ($this->inventory->discover($root)->sources as $source) {
-            if ('md' !== $source->extension()) {
+            if (! $source->isMarkdown()) {
                 continue;
             }
 

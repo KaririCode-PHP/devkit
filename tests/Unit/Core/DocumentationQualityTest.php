@@ -9,6 +9,7 @@ use KaririCode\Devkit\Documentation\ApiCoverage;
 use KaririCode\Devkit\Documentation\ApiCoverageRecord;
 use KaririCode\Devkit\Documentation\ExampleVerification;
 use KaririCode\Devkit\Documentation\ExampleVerificationRecord;
+use KaririCode\Devkit\Documentation\MissingPhpDoc;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
@@ -17,6 +18,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(ExampleVerificationRecord::class)]
 #[CoversClass(ApiCoverage::class)]
 #[CoversClass(ApiCoverageRecord::class)]
+#[CoversClass(MissingPhpDoc::class)]
 final class DocumentationQualityTest extends DocumentationProjectTestCase
 {
     #[Test]
