@@ -123,12 +123,24 @@ final class EvidenceCommand extends AbstractCommand
     private function materialize(string $directory): void
     {
         $resources = \dirname(__DIR__, 2) . '/resources/evidence/';
-        $scripts = array_map(static fn(EvidenceOperation $operation): array => $operation->scripts(), EvidenceOperation::cases());
-        foreach (array_merge(self::SUPPORT, ...$scripts) as $script) {
+        foreach (self::bundled() as $script) {
             if (! copy($resources . $script, $directory . '/' . $script)) {
                 throw EvidenceWorkspaceException::resourceUnavailable($script);
             }
         }
+    }
+
+    /** @return list<string> Every bundled file: what the operations run, the modules it imports, and the tests of both */
+    private static function bundled(): array
+    {
+        $files = [];
+        foreach (EvidenceOperation::cases() as $operation) {
+            $files = EvidenceOperation::SelfTest === $operation
+                ? [...$files, ...self::SUPPORT, ...$operation->scripts()]
+                : [...$files, ...$operation->scripts()];
+        }
+
+        return $files;
     }
 
     private function removeWorkspace(string $directory): void
