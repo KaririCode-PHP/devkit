@@ -38,7 +38,7 @@ final class MigrationServiceTest extends TestCase
     protected function setUp(): void
     {
         $this->service = new MigrationService();
-        $this->tmpDir = sys_get_temp_dir() . '/migration_service_test_' . uniqid();
+        $this->tmpDir = sys_get_temp_dir() . '/migration_service_test_' . bin2hex(random_bytes(8));
         mkdir($this->tmpDir, 0o777, true);
     }
 

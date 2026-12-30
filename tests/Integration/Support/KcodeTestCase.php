@@ -32,7 +32,7 @@ abstract class KcodeTestCase extends TestCase
 
     protected function setUp(): void
     {
-        $this->sandbox = sys_get_temp_dir() . '/kcode_integration_' . uniqid();
+        $this->sandbox = sys_get_temp_dir() . '/kcode_integration_' . bin2hex(random_bytes(8));
         $this->projectRoot = $this->sandbox . '/project';
         mkdir($this->projectRoot . '/src', 0o777, true);
         mkdir($this->projectRoot . '/tests/Unit', 0o777, true);

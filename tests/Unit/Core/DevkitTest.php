@@ -48,7 +48,7 @@ final class DevkitTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->tmpDir = sys_get_temp_dir() . '/devkit_devkit_test_' . uniqid();
+        $this->tmpDir = sys_get_temp_dir() . '/devkit_devkit_test_' . bin2hex(random_bytes(8));
         mkdir($this->tmpDir, 0o777, true);
 
         // Create a minimal composer.json so ProjectDetector doesn't throw

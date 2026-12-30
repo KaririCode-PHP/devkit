@@ -144,7 +144,7 @@ final class ContainerRuntimeTest extends TestCase
     #[Test]
     public function isConfiguredReflectsTheGeneratedComposeFile(): void
     {
-        $root = sys_get_temp_dir() . '/devkit_container_test_' . uniqid();
+        $root = sys_get_temp_dir() . '/devkit_container_test_' . bin2hex(random_bytes(8));
         $runtime = new ContainerRuntime($this->makeContext('kariricode/validator', $root), user: '');
 
         $this->assertFalse($runtime->isConfigured());

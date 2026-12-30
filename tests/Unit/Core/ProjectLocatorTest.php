@@ -24,7 +24,7 @@ final class ProjectLocatorTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->projectRoot = sys_get_temp_dir() . '/devkit_locator_test_' . uniqid();
+        $this->projectRoot = sys_get_temp_dir() . '/devkit_locator_test_' . bin2hex(random_bytes(8));
         mkdir($this->projectRoot . '/src/Rule/Nested', 0o777, true);
         mkdir($this->projectRoot . '/.kcode/vendor/phpunit/phpunit', 0o777, true);
         file_put_contents($this->projectRoot . '/composer.json', '{"name": "kariricode/validator"}');

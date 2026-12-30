@@ -48,7 +48,7 @@ final class ConfigPrecedenceTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->root = sys_get_temp_dir() . '/devkit_precedence_' . uniqid();
+        $this->root = sys_get_temp_dir() . '/devkit_precedence_' . bin2hex(random_bytes(8));
         mkdir($this->root . '/.kcode/vendor/bin', 0o777, true);
 
         // Stand-ins print the arguments they receive.

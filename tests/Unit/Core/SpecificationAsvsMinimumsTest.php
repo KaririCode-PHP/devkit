@@ -24,7 +24,7 @@ final class SpecificationAsvsMinimumsTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->directory = sys_get_temp_dir() . '/kcode_asvs_' . uniqid();
+        $this->directory = sys_get_temp_dir() . '/kcode_asvs_' . bin2hex(random_bytes(8));
     }
 
     protected function tearDown(): void
