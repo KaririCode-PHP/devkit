@@ -41,7 +41,7 @@ final class DocumentationArchitectureCommand extends AbstractCommand
         $boundaries = new DocumentationArchitectureBoundaries();
         $rules = $boundaries->parse($arguments);
 
-        $symbols = new DocumentationSymbols()->extract($devkit->context()->projectRoot)['symbols'];
+        $symbols = new DocumentationSymbols()->extract($devkit->context()->projectRoot)->symbols;
         $report = new DocumentationArchitecture()->build($symbols);
         $violations = $boundaries->check($report['edges'], $rules);
         $report['boundaries'] = ['rules' => $rules, 'violations' => $violations];

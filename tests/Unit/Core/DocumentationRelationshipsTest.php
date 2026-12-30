@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationRelationships;
+use KaririCode\Devkit\Documentation\Relationships;
+use KaririCode\Devkit\Documentation\TraitUse;
 use PhpToken;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -13,6 +15,8 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 #[CoversClass(DocumentationRelationships::class)]
+#[CoversClass(Relationships::class)]
+#[CoversClass(TraitUse::class)]
 final class DocumentationRelationshipsTest extends TestCase
 {
     #[Test]
@@ -101,7 +105,8 @@ final class DocumentationRelationshipsTest extends TestCase
         foreach ($tokens as $index => $token) {
             $name = $tokens[$index + 1] ?? null;
             if ($token->is([T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM]) && null !== $name && $name->is(T_STRING)) {
-                $declarations[$name->text] = $relationships->extract($index + 1);
+                $declared = $relationships->extract($index + 1);
+                $declarations[$name->text] = [...get_object_vars($declared), 'traitUses' => array_map(get_object_vars(...), $declared->traitUses)];
             }
         }
 

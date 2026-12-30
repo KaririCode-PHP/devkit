@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\Relationships;
+use KaririCode\Devkit\Documentation\TraitUse;
 use KaririCode\Devkit\Exception\InvalidDocumentationDeclarationException;
 use PhpToken;
 
@@ -11,43 +13,30 @@ use PhpToken;
  * Declared type relationships without autoloading or alias resolution.
  *
  * @internal
- *
- * @phpstan-type TraitUse array{names: list<string>, line: int, adaptations: ?string}
- * @phpstan-type Relationships array{extends: list<string>, implements: list<string>, traitUses: list<TraitUse>, backingType: ?string}
  */
 final readonly class DocumentationRelationships
 {
     /** @param list<PhpToken> $tokens */
     public function __construct(private array $tokens, private string $bytes) {}
 
-    /** @return Relationships */
-    public function extract(int $nameIndex): array
+    public function extract(int $nameIndex): Relationships
     {
         $extends = [];
         $implements = [];
         $backingType = null;
-        $mode = '';
+        $clause = null;
         for ($i = $nameIndex + 1, $count = \count($this->tokens); $i < $count; ++$i) {
             $token = $this->tokens[$i];
             if ($token->is(123)) {
-                return [
-                    'extends' => $extends,
-                    'implements' => $implements,
-                    'traitUses' => $this->traitUses($i),
-                    'backingType' => $backingType,
-                ];
+                return new Relationships($extends, $implements, $this->traitUses($i), $backingType);
             }
-            if ($token->is(T_EXTENDS)) {
-                $mode = 'extends';
-            } elseif ($token->is(T_IMPLEMENTS)) {
-                $mode = 'implements';
-            } elseif ($token->is(58)) {
-                $mode = 'backing';
+            if ($token->is([T_EXTENDS, T_IMPLEMENTS, 58])) {
+                $clause = $token->id;
             } elseif ($this->isName($token)) {
-                match ($mode) {
-                    'extends' => $extends[] = $token->text,
-                    'implements' => $implements[] = $token->text,
-                    'backing' => $backingType = $token->text,
+                match ($clause) {
+                    T_EXTENDS => $extends[] = $token->text,
+                    T_IMPLEMENTS => $implements[] = $token->text,
+                    58 => $backingType = $token->text,
                     default => null,
                 };
             }
@@ -90,7 +79,7 @@ final readonly class DocumentationRelationships
                 $end = $token->is(123) ? $this->adaptationEnd($i) : $i;
                 $adaptations = $end !== $i ? substr($this->bytes, $token->pos, $this->tokens[$end]->pos + 1 - $token->pos) : null;
 
-                return [['names' => $names, 'line' => $this->tokens[$start]->line, 'adaptations' => $adaptations], $end];
+                return [new TraitUse($names, $this->tokens[$start]->line, $adaptations), $end];
             }
         }
 

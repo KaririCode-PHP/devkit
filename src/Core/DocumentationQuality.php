@@ -27,16 +27,16 @@ final readonly class DocumentationQuality
         $candidates = 0;
         $documented = 0;
         $missing = [];
-        foreach ($this->symbols->extract($root)['apiSurfaces'] as $surface) {
-            $candidates += $surface['candidates'];
-            $documented += $surface['documented'];
-            foreach ($surface['items'] as $item) {
-                if (! $item['documented'] && \in_array($item['status'], ['candidate', 'explicit-api'], true)) {
+        foreach ($this->symbols->extract($root)->apiSurfaces as $surface) {
+            $candidates += $surface->candidates;
+            $documented += $surface->documented;
+            foreach ($surface->items as $item) {
+                if (! $item->documented && $item->status->isApi()) {
                     $missing[] = [
-                        'owner' => $surface['name'],
-                        'kind' => $item['kind'],
-                        'name' => $item['name'],
-                        'line' => $item['line'],
+                        'owner' => $surface->name,
+                        'kind' => $item->kind->value,
+                        'name' => $item->name,
+                        'line' => $item->line,
                     ];
                 }
             }

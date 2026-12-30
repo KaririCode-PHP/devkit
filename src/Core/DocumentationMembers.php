@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\DeclarationPrefix;
+use KaririCode\Devkit\Documentation\Member;
+use KaririCode\Devkit\Documentation\MemberKind;
+use KaririCode\Devkit\Documentation\Modifier;
 use KaririCode\Devkit\Exception\InvalidDocumentationLexicalStructureException;
 use PhpToken;
 
@@ -11,12 +15,11 @@ use PhpToken;
  * Lexical inventory of directly declared non-method members.
  *
  * @internal
- *
- * @phpstan-import-type Hook from DocumentationPropertyHooks
- * @phpstan-type Member array{kind: string, name: string, line: int, type: ?string, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool, hasValue: bool, valueExpression: ?string, declaration: string, hooks: ?string, hookDetails: list<Hook>}
  */
 final readonly class DocumentationMembers
 {
+    private const array MODIFIERS = [T_PUBLIC, T_PROTECTED, T_PRIVATE, T_STATIC, T_FINAL, T_ABSTRACT, T_READONLY, T_VAR, T_PUBLIC_SET, T_PROTECTED_SET, T_PRIVATE_SET];
+
     /** @param list<PhpToken> $tokens */
     public function __construct(private array $tokens, private string $bytes) {}
 
@@ -79,46 +82,50 @@ final readonly class DocumentationMembers
         };
     }
 
-    /** @return list<Member> */
+    /**
+     * The members that one statement declares, which share its prefix, its type and its hooks.
+     *
+     * @return list<Member>
+     */
     private function declaration(int $start, int $delimiter, int $end): array
     {
         $segments = $this->segments($start, $delimiter);
         if ([] === $segments) {
             return [];
         }
-        $first = $segments[0];
+        [$first] = $segments[0];
         $kind = $this->kind($first);
-        if (null === $kind) {
+        if (! $kind instanceof MemberKind) {
             return [];
         }
 
-        $members = [];
         $name = $this->nameIndex($first, $kind);
-        $prefix = $this->prefix($first, $kind, $name);
-        foreach ($segments as $segment) {
-            $index = $this->nameIndex($segment, $kind);
-            $token = $this->tokens[$index];
-            $equals = $this->equals($segment);
-            $last = $segment['end'];
-
-            $hooks = 'property' === $kind && $end > $delimiter ? $this->slice($delimiter, $end) : null;
-            $members[] = [
-                'kind' => $kind,
-                'name' => 'property' === $kind ? substr($token->text, 1) : $token->text,
-                'line' => $token->line,
-                ...$prefix,
-                'hasValue' => null !== $equals,
-                'valueExpression' => null !== $equals ? $this->slice($equals + 1, $last) : null,
-                'declaration' => $this->slice($start, $end),
-                'hooks' => $hooks,
-                'hookDetails' => new DocumentationPropertyHooks()->extract($hooks),
-            ];
+        $prefix = $this->prefix($first, $name);
+        $type = $this->type($first, $kind, $name);
+        $declaration = $this->slice($start, $end);
+        $hookBlock = MemberKind::Property === $kind && $end > $delimiter ? $this->slice($delimiter, $end) : null;
+        $hooks = new DocumentationPropertyHooks()->extract($hookBlock);
+        $members = [];
+        foreach ($segments as [$top, $last]) {
+            $token = $this->tokens[$this->nameIndex($top, $kind)];
+            $equals = $this->equals($top);
+            $members[] = new Member(
+                kind: $kind,
+                name: MemberKind::Property === $kind ? substr($token->text, 1) : $token->text,
+                line: $token->line,
+                type: $type,
+                prefix: $prefix,
+                value: null !== $equals ? $this->slice($equals + 1, $last) : null,
+                declaration: $declaration,
+                hookBlock: $hookBlock,
+                hooks: $hooks,
+            );
         }
 
         return $members;
     }
 
-    /** @return list<array{top: list<int>, end: int}> */
+    /** @return list<array{list<int>, int}> For each name of a statement, its tokens outside any bracket, and its last token */
     private function segments(int $start, int $delimiter): array
     {
         $segments = [];
@@ -127,7 +134,7 @@ final readonly class DocumentationMembers
         for ($i = $start; $i < $delimiter; ++$i) {
             $token = $this->tokens[$i];
             if (0 === $depth && $token->is(44)) {
-                $segments[] = ['top' => $top, 'end' => $i - 1];
+                $segments[] = [$top, $i - 1];
                 $top = [];
 
                 continue;
@@ -138,46 +145,46 @@ final readonly class DocumentationMembers
             $depth += $this->depthChange($token);
         }
         if ([] !== $top) {
-            $segments[] = ['top' => $top, 'end' => $delimiter - 1];
+            $segments[] = [$top, $delimiter - 1];
         }
 
         return $segments;
     }
 
-    /** @param array{top: list<int>, end: int} $segment */
-    private function kind(array $segment): ?string
+    /** @param list<int> $top */
+    private function kind(array $top): ?MemberKind
     {
-        foreach ($segment['top'] as $index) {
+        foreach ($top as $index) {
             $token = $this->tokens[$index];
             if ($token->is([T_FUNCTION, T_USE])) {
                 return null;
             }
             if ($token->is(T_CONST)) {
-                return 'constant';
+                return MemberKind::Constant;
             }
             if ($token->is(T_CASE)) {
-                return 'enum-case';
+                return MemberKind::EnumCase;
             }
             if ($token->is(T_VARIABLE)) {
-                return 'property';
+                return MemberKind::Property;
             }
         }
 
         return null;
     }
 
-    /** @param array{top: list<int>, end: int} $segment */
-    private function nameIndex(array $segment, string $kind): int
+    /** @param list<int> $top */
+    private function nameIndex(array $top, MemberKind $kind): int
     {
-        if ('property' === $kind) {
-            foreach ($segment['top'] as $index) {
+        if (MemberKind::Property === $kind) {
+            foreach ($top as $index) {
                 if ($this->tokens[$index]->is(T_VARIABLE)) {
                     return $index;
                 }
             }
         } else {
             $candidate = null;
-            foreach ($segment['top'] as $index) {
+            foreach ($top as $index) {
                 if ($this->tokens[$index]->is(61)) {
                     break;
                 }
@@ -191,10 +198,10 @@ final readonly class DocumentationMembers
         throw InvalidDocumentationLexicalStructureException::missingMemberName();
     }
 
-    /** @param array{top: list<int>, end: int} $segment */
-    private function equals(array $segment): ?int
+    /** @param list<int> $top */
+    private function equals(array $top): ?int
     {
-        foreach ($segment['top'] as $index) {
+        foreach ($top as $index) {
             if ($this->tokens[$index]->is(61)) {
                 return $index;
             }
@@ -203,48 +210,50 @@ final readonly class DocumentationMembers
         return null;
     }
 
-    /**
-     * @param array{top: list<int>, end: int} $segment
-     * @return array{type: ?string, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool}
-     */
-    private function prefix(array $segment, string $kind, int $name): array
+    /** @param list<int> $top */
+    private function prefix(array $top, int $name): DeclarationPrefix
     {
         $modifiers = [];
         $attributes = [];
         $doc = null;
-        $typeStart = null;
-        foreach ($segment['top'] as $index) {
+        foreach ($top as $index) {
             if ($index >= $name) {
                 break;
             }
             $token = $this->tokens[$index];
             if ($token->is(T_DOC_COMMENT)) {
-                $doc = $token->text;
+                $doc = new DocumentationPhpDoc()->read($token->text);
             } elseif ($token->is(T_ATTRIBUTE)) {
                 $attributes[] = $this->slice($index, $this->blockEnd($index));
-            } elseif ($token->is([T_PUBLIC, T_PROTECTED, T_PRIVATE, T_STATIC, T_FINAL, T_ABSTRACT, T_READONLY, T_VAR, T_PUBLIC_SET, T_PROTECTED_SET, T_PRIVATE_SET])) {
-                $modifiers[] = strtolower($token->text);
-            } elseif (! $token->is([T_CONST, T_CASE]) && null === $typeStart) {
-                $typeStart = $index;
+            } elseif ($token->is(self::MODIFIERS)) {
+                $modifiers[] = Modifier::from(strtolower($token->text));
             }
         }
 
-        return [
-            'type' => $this->type($typeStart, $kind, $name),
-            'modifiers' => $modifiers,
-            'attributes' => $attributes,
-            'phpDoc' => $doc,
-            'internal' => null !== $doc && 1 === preg_match('~(?:^|\s|\*)@internal(?:\s|\*|$)~i', $doc),
-        ];
+        return new DeclarationPrefix($modifiers, $attributes, $doc);
     }
 
     /**
-     * The declared type of a member: the tokens from the first one after its modifiers to its name.
-     * An enum case has none.
+     * The declared type of a member: the tokens from the first one that is no part of its prefix to its
+     * name. An enum case has none.
+     *
+     * @param list<int> $top
      */
-    private function type(?int $start, string $kind, int $name): ?string
+    private function type(array $top, MemberKind $kind, int $name): ?string
     {
-        return null !== $start && 'enum-case' !== $kind ? $this->slice($start, $name - 1) : null;
+        if (MemberKind::EnumCase === $kind) {
+            return null;
+        }
+        foreach ($top as $index) {
+            if ($index >= $name) {
+                break;
+            }
+            if (! $this->tokens[$index]->is([T_DOC_COMMENT, T_ATTRIBUTE, T_CONST, ...self::MODIFIERS])) {
+                return $this->slice($index, $name - 1);
+            }
+        }
+
+        return null;
     }
 
     private function slice(int $start, int $end): string

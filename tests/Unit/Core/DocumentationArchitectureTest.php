@@ -47,7 +47,7 @@ final class DocumentationArchitectureTest extends DocumentationProjectTestCase
             'incoming' => $incoming, 'outgoing' => $outgoing, 'external' => $external, 'ambiguous' => $ambiguous,
         ];
 
-        $report = new DocumentationArchitecture()->build(new DocumentationSymbols()->extract($this->root)['symbols']);
+        $report = new DocumentationArchitecture()->build(new DocumentationSymbols()->extract($this->root)->symbols);
 
         $this->assertSame(['schemaVersion', 'nodes', 'edges', 'cycles', 'ambiguous', 'namespaces'], array_keys($report));
         $this->assertSame('1.1', $report['schemaVersion']);

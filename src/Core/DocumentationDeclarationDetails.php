@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\DeclarationPrefix;
+use KaririCode\Devkit\Documentation\Method;
+use KaririCode\Devkit\Documentation\Modifier;
 use KaririCode\Devkit\Exception\InvalidDocumentationDeclarationException;
 use PhpToken;
 
 /**
- * Declaration metadata and directly declared methods, without reflection or loading code.
+ * Declaration prefixes and directly declared methods, without reflection or loading code.
  *
  * @internal
- *
- * @phpstan-import-type Parameter from DocumentationParameters
- * @phpstan-type Metadata array{modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool}
- * @phpstan-type Method array{name: string, line: int, visibility: string, signature: string, parameters: string, parameterDetails: list<Parameter>, returnType: ?string, returnsByReference: bool, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool}
  */
 final readonly class DocumentationDeclarationDetails
 {
@@ -24,10 +23,8 @@ final readonly class DocumentationDeclarationDetails
     /**
      * The modifiers, attributes and docblock written before a declaration. The tokens are read backwards and
      * collected in that order, then reversed once, so each list keeps the order of the source.
-     *
-     * @return Metadata
      */
-    public function metadata(int $index): array
+    public function prefix(int $index): DeclarationPrefix
     {
         $modifiers = [];
         $attributes = [];
@@ -35,12 +32,12 @@ final readonly class DocumentationDeclarationDetails
         for ($i = $index - 1; $i >= 0; --$i) {
             $token = $this->tokens[$i];
             if ($token->is([T_PUBLIC, T_PROTECTED, T_PRIVATE, T_STATIC, T_FINAL, T_ABSTRACT, T_READONLY])) {
-                $modifiers[] = strtolower($token->text);
+                $modifiers[] = Modifier::from(strtolower($token->text));
 
                 continue;
             }
             if ($token->is(T_DOC_COMMENT)) {
-                $doc = $token->text;
+                $doc = new DocumentationPhpDoc()->read($token->text);
 
                 break;
             }
@@ -58,12 +55,7 @@ final readonly class DocumentationDeclarationDetails
             break;
         }
 
-        return [
-            'modifiers' => array_reverse($modifiers),
-            'attributes' => array_reverse($attributes),
-            'phpDoc' => $doc,
-            'internal' => null !== $doc && 1 === preg_match('~(?:^|\s|\*)@internal(?:\s|\*|$)~i', $doc),
-        ];
+        return new DeclarationPrefix(array_reverse($modifiers), array_reverse($attributes), $doc);
     }
 
     /** @return list<Method> */
@@ -86,7 +78,7 @@ final readonly class DocumentationDeclarationDetails
             }
             if (1 === $depth && $token->is(T_FUNCTION)) {
                 $method = $this->method($i);
-                if (null !== $method) {
+                if ($method instanceof Method) {
                     $methods[] = $method;
                 }
             }
@@ -95,8 +87,7 @@ final readonly class DocumentationDeclarationDetails
         return $methods;
     }
 
-    /** @return Method|null */
-    private function method(int $index): ?array
+    private function method(int $index): ?Method
     {
         $nameIndex = $this->skipDocs($index + 1);
         $byReference = '&' === ($this->tokens[$nameIndex]->text ?? '');
@@ -114,25 +105,18 @@ final readonly class DocumentationDeclarationDetails
         }
         $close = $this->matchingParenthesis($open);
         $end = $this->signatureEnd($close + 1);
-        $metadata = $this->metadata($index);
-        $visibility = match (true) {
-            \in_array('private', $metadata['modifiers'], true) => 'private',
-            \in_array('protected', $metadata['modifiers'], true) => 'protected',
-            default => 'public',
-        };
         $return = trim(substr($this->bytes, $this->tokens[$close]->pos + 1, $this->tokens[$end]->pos - $this->tokens[$close]->pos - 1));
 
-        return [
-            'name' => $name,
-            'line' => $this->tokens[$index]->line,
-            'visibility' => $visibility,
-            'signature' => rtrim(substr($this->bytes, $this->tokens[$index]->pos, $this->tokens[$end]->pos - $this->tokens[$index]->pos)),
-            'parameters' => substr($this->bytes, $this->tokens[$open]->pos + 1, $this->tokens[$close]->pos - $this->tokens[$open]->pos - 1),
-            'parameterDetails' => new DocumentationParameters($this->tokens, $this->bytes)->extract($open, $close),
-            'returnType' => str_starts_with($return, ':') ? trim(substr($return, 1)) : null,
-            'returnsByReference' => $byReference,
-            ...$metadata,
-        ];
+        return new Method(
+            name: $name,
+            line: $this->tokens[$index]->line,
+            signature: rtrim(substr($this->bytes, $this->tokens[$index]->pos, $this->tokens[$end]->pos - $this->tokens[$index]->pos)),
+            parameterList: substr($this->bytes, $this->tokens[$open]->pos + 1, $this->tokens[$close]->pos - $this->tokens[$open]->pos - 1),
+            parameters: new DocumentationParameters($this->tokens, $this->bytes)->extract($open, $close),
+            returnType: str_starts_with($return, ':') ? trim(substr($return, 1)) : null,
+            returnsByReference: $byReference,
+            prefix: $this->prefix($index),
+        );
     }
 
     private function skipDocs(int $index): int

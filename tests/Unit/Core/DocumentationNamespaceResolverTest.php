@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationNamespaceResolver;
+use KaririCode\Devkit\Documentation\NamespaceContext;
 use PhpToken;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -13,6 +14,7 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 #[CoversClass(DocumentationNamespaceResolver::class)]
+#[CoversClass(NamespaceContext::class)]
 final class DocumentationNamespaceResolverTest extends TestCase
 {
     /** @param array<string, array{namespace: string, imports: array<string, string>}> $expected */
@@ -23,7 +25,7 @@ final class DocumentationNamespaceResolverTest extends TestCase
         $tokens = array_values(array_filter(PhpToken::tokenize($code, TOKEN_PARSE), static fn(PhpToken $token): bool => ! $token->isIgnorable() || $token->is(T_DOC_COMMENT)));
         $contexts = [];
         foreach (new DocumentationNamespaceResolver($tokens)->contexts() as $index => $context) {
-            $contexts[$tokens[$index + 1]->text] = $context;
+            $contexts[$tokens[$index + 1]->text] = get_object_vars($context);
         }
 
         $this->assertSame($expected, $contexts);

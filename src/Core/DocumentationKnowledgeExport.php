@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Documentation\AnchorRecord;
+use KaririCode\Devkit\Documentation\DeclarationsRecord;
 use KaririCode\Devkit\Documentation\ExampleVerificationRecord;
 use KaririCode\Devkit\Documentation\InventoryRecord;
 use KaririCode\Devkit\Documentation\LintRecord;
@@ -27,14 +28,14 @@ final readonly class DocumentationKnowledgeExport
         $verifyProvenance = $verifyProvenance || null !== $releaseTag;
         $inventory = $this->inventory->discover($root);
         $declarations = new DocumentationSymbols()->extract($root);
-        $architecture = new DocumentationArchitecture()->build($declarations['symbols']);
+        $architecture = new DocumentationArchitecture()->build($declarations->symbols);
         $traceability = new DocumentationTraceability()->build($root);
         $examples = new DocumentationQuality()->verifyExamples($root);
         $lint = new DocumentationLint()->check($root);
         $references = new DocumentationReferences()->check($root);
         $sections = [
             'inventory' => InventoryRecord::fields($inventory),
-            'declarations' => $declarations,
+            'declarations' => DeclarationsRecord::fields($declarations),
             'architecture' => $architecture,
             'traceability' => $traceability,
             'examples' => ExampleVerificationRecord::fields($examples),

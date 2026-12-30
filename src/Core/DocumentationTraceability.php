@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Documentation\SourceRole;
+use KaririCode\Devkit\Documentation\SymbolKind;
 use KaririCode\Devkit\Exception\InvalidDocumentationTraceabilityManifestException;
 use KaririCode\Devkit\Exception\UnreadableDocumentationTraceabilityException;
 
@@ -87,17 +88,17 @@ final readonly class DocumentationTraceability
     {
         $symbols = [];
         $contracts = [];
-        foreach ($this->symbols->extract($root)['symbols'] as $symbol) {
+        foreach ($this->symbols->extract($root)->symbols as $symbol) {
             $endpoint = [
                 'kind' => 'symbol',
-                'id' => $symbol['name'],
-                'path' => $symbol['path'],
-                'line' => $symbol['line'],
-                'sha256' => $symbol['sha256'],
-                'role' => $symbol['kind'],
+                'id' => $symbol->name,
+                'path' => $symbol->source->path,
+                'line' => $symbol->line,
+                'sha256' => $symbol->source->sha256,
+                'role' => $symbol->kind->value,
             ];
-            $symbols[strtolower($symbol['name'])][] = $endpoint;
-            if ('interface' === $symbol['kind']) {
+            $symbols[strtolower($symbol->name)][] = $endpoint;
+            if (SymbolKind::Interface === $symbol->kind) {
                 $contracts[] = $endpoint;
             }
         }
