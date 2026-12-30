@@ -56,6 +56,26 @@ final class QualityScriptCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function secretScanDoesNotCompleteWithoutReadingEveryFile(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        mkdir($this->projectRoot . '/config', 0o700);
+        file_put_contents($this->projectRoot . '/config/hidden.env', 'KEY=1');
+        foreach (['/config/hidden.env' => 'Cannot read scan candidate: ', '/config' => 'Failed to open directory: '] as $path => $reason) {
+            chmod($this->projectRoot . $path, 0o000);
+            $result = $this->kcode(['secret:scan']);
+            chmod($this->projectRoot . $path, 0o700);
+
+            $this->assertSame(2, $result['exitCode'], $result['stderr']);
+            $this->assertStringStartsWith('secret-scan: the scan did not complete. ', $result['stderr']);
+            $this->assertStringContainsString($reason, $result['stderr']);
+            $this->assertSame('', $result['stdout']);
+        }
+    }
+
+    #[Test]
     public function secretScanTellsAHostAndAPortBeforeTheAtSignFromACredential(): void
     {
         // URL-confusion test vectors: what precedes the @ is a host and a port, not a user and a password.

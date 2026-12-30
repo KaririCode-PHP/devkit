@@ -384,15 +384,24 @@ final class AssureCommand extends AbstractCommand
         foreach ($result->control->reports() as $file) {
             $path = $directory . '/' . $file->value;
             $written = null === $file->option() ? AssuranceStatus::Error !== $reason->status() && DocumentFile::write($path, $printed) : is_file($path);
-            $bytes = $written ? (int) filesize($path) : 0;
-            if ($written && $bytes <= ReportFile::MAX_BYTES) {
-                $evidence[] = new RecordedReport($file, (string) hash_file('sha256', $path), $bytes);
+            $recorded = $written ? self::recorded($file, $path) : null;
+            if ($recorded instanceof RecordedReport) {
+                $evidence[] = $recorded;
             } elseif (AssuranceStatus::Error !== $reason->status()) {
                 $reason = $written ? ControlReason::ReportNotAdmitted : ControlReason::ReportNotWritten;
             }
         }
 
         return new ControlResult($result->control, $reason, $result->exitCode, $result->durationMs, $evidence);
+    }
+
+    /** The report as the summary names it; null when it is over the size of one, or cannot be read. */
+    private static function recorded(ReportFile $file, string $path): ?RecordedReport
+    {
+        $bytes = filesize($path);
+        $sha256 = false !== $bytes && $bytes <= ReportFile::MAX_BYTES ? hash_file('sha256', $path) : false;
+
+        return false === $bytes || false === $sha256 ? null : new RecordedReport($file, $sha256, $bytes);
     }
 
     private function report(PlannedControl $planned, ControlResult $result, string $output): ControlResult
@@ -497,11 +506,16 @@ final class AssureCommand extends AbstractCommand
         if (! isset($options['security-config'])) {
             return null;
         }
+        $configuration = DocumentFile::read($options['security-config'], TrustedPolicyLoader::MAX_BYTES);
+        $policy = DocumentFile::read($options['security-policy'], TrustedPolicyLoader::MAX_BYTES);
+        if (null === $configuration || null === $policy) {
+            return null;
+        }
 
         try {
             return new OwnerDocuments(
-                TrustedPolicyLoader::configuration((string) DocumentFile::read($options['security-config'], TrustedPolicyLoader::MAX_BYTES), $options['security-config-sha256']),
-                TrustedPolicyLoader::policy((string) DocumentFile::read($options['security-policy'], TrustedPolicyLoader::MAX_BYTES), $options['security-policy-sha256']),
+                TrustedPolicyLoader::configuration($configuration, $options['security-config-sha256']),
+                TrustedPolicyLoader::policy($policy, $options['security-policy-sha256']),
             );
         } catch (InvalidArgumentException) {
             return null;
@@ -613,11 +627,14 @@ final class AssureCommand extends AbstractCommand
             php: PHP_VERSION,
             execution: $devkit->executor()->isContainerized() ? AssuranceExecution::Docker : AssuranceExecution::Host,
             toolchainLockSha256: null === $lock ? null : hash('sha256', $lock),
-            packages: LockedToolsReader::read(
-                Decoded::array(json_decode((string) $lock, true)) ?? [],
-                Decoded::array(json_decode((string) $manifest, true)) ?? [],
-            ),
+            packages: LockedToolsReader::read(self::decoded($lock), self::decoded($manifest)),
         );
+    }
+
+    /** @return array<array-key, mixed> Empty for a file that is missing or holds something else */
+    private static function decoded(?string $json): array
+    {
+        return null === $json ? [] : Decoded::array(json_decode($json, true)) ?? [];
     }
 
     #[Override]

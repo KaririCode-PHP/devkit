@@ -46,7 +46,7 @@ final readonly class ContainerRuntime
     /** Compose project name: "kcode-" followed by the slugged package name. */
     public static function projectNameFor(ProjectContext $context): string
     {
-        $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($context->projectName)), '-');
+        $slug = trim(Pattern::replace('/[^a-z0-9]+/', '-', strtolower($context->projectName)), '-');
 
         return 'kcode-' . ('' !== $slug ? $slug : 'project');
     }

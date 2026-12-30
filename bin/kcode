@@ -93,7 +93,7 @@ namespace KaririCode\Devkit;
         ? $devkit->container()
         : null;
 
-    $executor = new Core\ProcessExecutor($context->projectRoot ?? (string) getcwd(), $container);
+    $executor = new Core\ProcessExecutor($context->projectRoot ?? (getcwd() ?: '.'), $container);
 
     if (null !== $context) {
         $devkit->useExecutor($executor);

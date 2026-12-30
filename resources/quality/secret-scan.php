@@ -64,7 +64,7 @@ $scan = static function (string $root) use ($patterns, $psqlPasswordBinding): ar
             continue;
         }
 
-        $text = file_get_contents($file->getPathname());
+        $text = @file_get_contents($file->getPathname());
         if ($text === false) {
             throw new RuntimeException('Cannot read scan candidate: ' . $file->getPathname());
         }
@@ -128,7 +128,14 @@ $root = getcwd();
 if ($root === false) {
     throw new RuntimeException('Project directory unavailable.');
 }
-$findings = $scan($root);
+
+try {
+    $findings = $scan($root);
+} catch (RuntimeException $failure) {
+    // What was not read was not scanned, which is neither a pass nor a finding.
+    fwrite(STDERR, 'secret-scan: the scan did not complete. ' . addcslashes($failure->getMessage(), "\x00..\x1f\x7f") . "\n");
+    exit(2);
+}
 
 foreach ($findings as $finding) {
     fwrite(STDERR, $finding . "\n");

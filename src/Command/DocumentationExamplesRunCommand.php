@@ -100,7 +100,7 @@ final class DocumentationExamplesRunCommand extends AbstractCommand
     {
         $known = array_filter($arguments, static fn(string $argument): bool => '--json' === $argument || str_starts_with($argument, '--timeout='));
         $value = $this->option($arguments, 'timeout', (string) DocumentationExampleRun::DEFAULT_TIMEOUT_SECONDS);
-        if (\count($known) !== \count($arguments) || 1 !== preg_match('/^[1-9]\d{0,2}$/D', (string) $value) || (int) $value > self::MAX_TIMEOUT_SECONDS) {
+        if (\count($known) !== \count($arguments) || null === $value || 1 !== preg_match('/^[1-9]\d{0,2}$/D', $value) || (int) $value > self::MAX_TIMEOUT_SECONDS) {
             return null;
         }
 

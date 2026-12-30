@@ -30,6 +30,7 @@ final class SarifRecord
     {
         $rules = array_values(array_unique(array_map(static fn(SecurityFinding $finding): string => $finding->rule, $report->findings)));
         sort($rules, SORT_STRING);
+        $places = array_flip($rules);
 
         return [
             'tool' => ['driver' => [
@@ -37,7 +38,7 @@ final class SarifRecord
                 'rules' => array_map(static fn(string $rule): array => ['id' => $rule], $rules),
             ]],
             'invocations' => [self::invocation($report)],
-            'results' => array_map(static fn(SecurityFinding $finding): array => self::result($finding, $rules, $artifact), $report->findings),
+            'results' => array_map(static fn(SecurityFinding $finding): array => self::result($finding, $places, $artifact), $report->findings),
             'properties' => [
                 'status' => $report->status->value, 'providerSha256' => $report->sha256, 'revision' => $scan->source->revision,
                 'sourceSha256' => $scan->source->sha256, 'dirty' => $scan->source->dirty, 'evidenceSha256' => $scan->evidenceSha256,
@@ -58,10 +59,10 @@ final class SarifRecord
     }
 
     /**
-     * @param list<string> $rules Rule ids of the run, in the order of its driver
+     * @param array<array-key, int> $places The place of each rule of the run in its driver
      * @return array<string, mixed>
      */
-    private static function result(SecurityFinding $finding, array $rules, ?string $artifact): array
+    private static function result(SecurityFinding $finding, array $places, ?string $artifact): array
     {
         $classification = $finding->classification;
         $properties = [
@@ -71,7 +72,7 @@ final class SarifRecord
 
         return [
             'ruleId' => $finding->rule,
-            'ruleIndex' => (int) array_search($finding->rule, $rules, true),
+            'ruleIndex' => $places[$finding->rule],
             'level' => self::level($classification->severity),
             'message' => ['text' => $finding->description() . '.'],
             'locations' => [self::location($finding, $artifact)],

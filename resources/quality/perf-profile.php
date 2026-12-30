@@ -7,7 +7,11 @@ if (! extension_loaded('excimer')) {
     exit(78);
 }
 
-$period = (int) file_get_contents(__DIR__ . '/period.txt');
+$period = file_get_contents(__DIR__ . '/period.txt');
+if ($period === false) {
+    exit(1);
+}
+$period = (int) $period;
 $profiler = new ExcimerProfiler();
 $profiler->setPeriod((float) $period / 1000.0);
 $profiler->setEventType(EXCIMER_REAL);

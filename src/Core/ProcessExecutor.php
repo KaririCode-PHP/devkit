@@ -46,6 +46,9 @@ final readonly class ProcessExecutor
     /** The longest wait for output: one second. */
     private const int WAIT_US = 1_000_000;
 
+    /** The nanoseconds of a second, as hrtime() counts them. */
+    private const int NANOSECONDS = 1_000_000_000;
+
     /**
      * @param bool $attachedOutputToStderr Send the standard output of attached commands to standard error, so that
      *                                     the standard output of kcode carries nothing but a JSON document
@@ -112,7 +115,7 @@ final readonly class ProcessExecutor
 
         fclose($pipes[0]);
 
-        $deadline = null === $timeoutSeconds ? null : (float) $start / 1e9 + (float) $timeoutSeconds;
+        $deadline = null === $timeoutSeconds ? null : self::deadline($start, $timeoutSeconds);
         [$stdout, $stderr, $timedOut] = $this->drain($pipes[1], $pipes[2], $deadline);
 
         if ($timedOut) {
@@ -123,7 +126,7 @@ final readonly class ProcessExecutor
         fclose($pipes[2]);
 
         $exitCode = proc_close($process);
-        $elapsed = (hrtime(true) - $start) / 1_000_000_000;
+        $elapsed = (hrtime(true) - $start) / self::NANOSECONDS;
 
         return new ToolResult(
             toolName: $toolName,
@@ -230,10 +233,10 @@ final readonly class ProcessExecutor
      *
      * @param resource $stdoutPipe
      * @param resource $stderrPipe
-     * @param float|null $deadline The hrtime() reading, in seconds, after which reading stops; none when null
+     * @param int|null $deadline The hrtime() reading after which reading stops; none when null
      * @return array{string, string, bool} Both outputs, and whether the deadline passed first
      */
-    private function drain($stdoutPipe, $stderrPipe, ?float $deadline = null): array
+    private function drain($stdoutPipe, $stderrPipe, ?int $deadline = null): array
     {
         stream_set_blocking($stdoutPipe, false);
         stream_set_blocking($stderrPipe, false);
@@ -242,16 +245,16 @@ final readonly class ProcessExecutor
         $open = ['stdout' => $stdoutPipe, 'stderr' => $stderrPipe];
 
         while ([] !== $open) {
-            $remaining = null === $deadline ? null : $deadline - (float) hrtime(true) / 1e9;
+            $wait = self::wait($deadline);
 
-            if (null !== $remaining && $remaining <= 0.0) {
+            if (0 === $wait) {
                 return [$buffers['stdout'], $buffers['stderr'], true];
             }
 
             $read = array_values($open);
             $write = null;
             $except = null;
-            if (false === stream_select($read, $write, $except, 0, $this->wait($remaining))) {
+            if (false === stream_select($read, $write, $except, 0, $wait)) {
                 break;
             }
 
@@ -280,9 +283,15 @@ final readonly class ProcessExecutor
         }
     }
 
-    /** The stream_select() wait in microseconds: WAIT_US, or what is left before the deadline if less. */
-    private function wait(?float $remaining): int
+    /** The hrtime() reading at which a command that started at another one has had its time. */
+    private static function deadline(int $start, int $timeoutSeconds): int
     {
-        return null === $remaining ? self::WAIT_US : min(self::WAIT_US, (int) ceil($remaining * 1e6));
+        return $start + $timeoutSeconds * self::NANOSECONDS;
+    }
+
+    /** The stream_select() wait in microseconds: WAIT_US, or what is left before the deadline if less, rounded up; 0 once it has passed. */
+    private static function wait(?int $deadline): int
+    {
+        return null === $deadline ? self::WAIT_US : min(self::WAIT_US, max(0, intdiv($deadline - hrtime(true) + 999, 1000)));
     }
 }

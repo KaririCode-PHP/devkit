@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Core\Pattern;
 use KaririCode\Devkit\Exception\ZapIncompleteScanException;
 use KaririCode\Devkit\Exception\ZapInvalidReportException;
 use KaririCode\Devkit\Exception\ZapInvalidScannerConfigurationException;
@@ -69,7 +70,7 @@ final class ZapDastAdapter implements ScanProvider
             }
             $name = stream_socket_get_name($socket, false);
             fclose($socket);
-            $port = false === $name ? 0 : (int) substr($name, (int) strrpos($name, ':') + 1);
+            $port = false !== $name && 1 === preg_match('/:([0-9]{1,5})\z/', $name, $match) ? (int) $match[1] : 0;
             if ($port > 0 && $port !== $target->port) {
                 return $port;
             }
@@ -374,7 +375,7 @@ final class ZapDastAdapter implements ScanProvider
     /** A path or an input name ZAP reports, as part of a subject: a byte outside the subject alphabet becomes an underscore. */
     private function token(string $value): string
     {
-        return (string) preg_replace('~[^A-Za-z0-9._:/@+\~-]~', '_', $value);
+        return Pattern::replace('~[^A-Za-z0-9._:/@+\~-]~', '_', $value);
     }
 
     /** Whether the path is a directory, or a regular file, that only its owner can write; a link is neither. */

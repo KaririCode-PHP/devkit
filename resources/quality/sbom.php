@@ -29,7 +29,11 @@ if ($root === false) {
 }
 
 $read = static function (string $file): array {
-    $data = json_decode((string) file_get_contents($file), true, 512, JSON_THROW_ON_ERROR);
+    $json = file_get_contents($file);
+    if ($json === false) {
+        throw new RuntimeException($file . ' cannot be read.');
+    }
+    $data = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
 
     return is_array($data) ? $data : throw new RuntimeException($file . ' is not a JSON object.');
 };

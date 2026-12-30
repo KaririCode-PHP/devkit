@@ -47,7 +47,7 @@ final readonly class SpecificationQualityGate
 
     private function phpstan(CommittedConfiguration $file): SpecificationResult
     {
-        $neon = (string) preg_replace('/(?:^|\s)#.*$/m', '', $file->contents);
+        $neon = Pattern::replace('/(?:^|\s)#.*$/m', '', $file->contents);
         $level = 1 === preg_match('/^\s*level:\s*[\'"]?(\w+)[\'"]?\s*$/m', $neon, $match) ? $match[1] : null;
         $baseline = 1 === preg_match('/^\s*-\s*[\'"]?[^\s\'"]*baseline[^\s\'"]*\.(?:neon|php)[\'"]?\s*$/mi', $neon);
         $expected = $this->specification->phpstanLevel;
@@ -143,7 +143,7 @@ final readonly class SpecificationQualityGate
     /** The attributes of the first element of that name, outside comments; null when there is none. */
     private function element(string $xml, string $name): ?string
     {
-        $uncommented = (string) preg_replace('/<!--.*?-->/s', '', $xml);
+        $uncommented = Pattern::replace('/<!--.*?-->/s', '', $xml);
 
         return 1 === preg_match('/<' . $name . '(\s[^>]*)?>/', $uncommented, $match) ? $match[1] ?? '' : null;
     }

@@ -148,7 +148,10 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
 
         $probe = $this->privateFile(directory: $directory, name: 'probe.php', bytes: $source);
         $this->privateFile(directory: $directory, name: 'period.txt', bytes: (string) $period);
-        $digest = (string) hash_file('sha256', $script);
+        $digest = hash_file('sha256', $script);
+        if (false === $digest) {
+            throw InvalidPerfProfileRequestException::workloadNotAllowed();
+        }
         $result = $devkit->executor()->execute(toolName: 'excimer', command: [PHP_BINARY, '-d', 'auto_prepend_file=' . $probe, $script], inContainer: false, timeoutSeconds: 30);
         if (! $result->success) {
             throw match ($result->exitCode) {
@@ -161,8 +164,7 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
         $bytes = DocumentFile::read($directory . '/profile.json', self::PROFILE_BYTES);
         $record = null === $bytes ? null : Decoded::array(json_decode($bytes, true, flags: JSON_THROW_ON_ERROR));
         $profile = StackProfileReader::read($record ?? [], $period, $digest);
-        // An empty digest is a workload that could not be read.
-        if ('' === $digest || $digest !== hash_file('sha256', $script)) {
+        if ($digest !== hash_file('sha256', $script)) {
             throw InvalidPerfProfileEvidenceException::workloadChanged();
         }
 

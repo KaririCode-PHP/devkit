@@ -60,9 +60,11 @@ final class PhpUnitRunner extends AbstractToolRunner
         }
 
         $mode = getenv('XDEBUG_MODE');
-        $mode = \is_string($mode) && '' !== $mode ? $mode : (string) \ini_get('xdebug.mode');
+        if (false === $mode || '' === $mode) {
+            $mode = \ini_get('xdebug.mode');
+        }
 
-        return str_contains($mode, 'coverage');
+        return false !== $mode && str_contains($mode, 'coverage');
     }
 
     #[Override]

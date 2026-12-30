@@ -99,6 +99,26 @@ final class ConfigProvidersScriptTest extends KcodeTestCase
     }
 
     #[Test]
+    public function aSourceThatCannotBeReadIsNotAProjectWithoutProviders(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        file_put_contents($this->projectRoot . '/src/Hidden.php', "<?php\n");
+        chmod($this->projectRoot . '/src/Hidden.php', 0o000);
+
+        $result = $this->kcode(['config:providers']);
+
+        $this->assertSame('config-providers: cannot read src/Hidden.php' . "\n", $result['stderr']);
+        $this->assertSame('', $result['stdout']);
+        $this->assertSame(2, $result['exitCode']);
+
+        $report = $this->quality();
+        $this->assertSame(['config-providers', 2], [$report['tools'][3]['tool'], $report['tools'][3]['exit_code']]);
+        $this->assertFalse($report['passed']);
+    }
+
+    #[Test]
     public function theQualityPipelineChecksTheProvidersOfAProject(): void
     {
         $this->writeProvider('CacheConfigProvider', "['ttl' => 60]", "['ttl' => 'int']");

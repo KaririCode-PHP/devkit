@@ -322,6 +322,22 @@ final class PerfAuditCommandTest extends KcodeTestCase
         $this->assertSame(['src/Broken.php'], $evidence['metrics']['parse_errors']);
     }
 
+    #[Test]
+    public function aFileThatCannotBeReadLeavesTheAuditIncomplete(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        $this->writeQueue();
+        chmod($this->projectRoot . '/src/Queue.php', 0o000);
+
+        $result = $this->kcode(['perf:audit'], environment: $this->environment);
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout']);
+        $this->assertStringContainsString('perf:audit incomplete:', $result['stdout']);
+        $this->assertStringContainsString('Does not parse: src/Queue.php', $result['stderr']);
+    }
+
     /**
      * @param list<string> $arguments
      */

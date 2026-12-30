@@ -42,7 +42,7 @@ final class CsFixerConfigGenerator implements ConfigGenerator
             $finderDirs .= '    ->in(__DIR__ . ' . var_export('/../' . $dir, true) . ")\n";
         }
 
-        $rulesExport = $this->exportRules($context->csFixerRules);
+        $rulesExport = $this->literal($context->csFixerRules);
 
         return <<<PHP
             <?php
@@ -69,16 +69,21 @@ final class CsFixerConfigGenerator implements ConfigGenerator
             PHP;
     }
 
-    /** @param array<string, mixed> $rules */
-    private function exportRules(array $rules): string
+    /**
+     * An array in the short syntax, laid out as var_export() does, which writes only the long one.
+     *
+     * @param array<array-key, mixed> $values
+     */
+    private function literal(array $values, string $indent = ''): string
     {
-        $export = var_export($rules, true);
+        $nested = $indent . '  ';
+        $elements = array_map(
+            fn(int|string $key, mixed $value): string => $nested . var_export($key, true) . ' => '
+                . (\is_array($value) ? "\n" . $nested . $this->literal($value, $nested) : var_export($value, true)) . ",\n",
+            array_keys($values),
+            $values,
+        );
 
-        // Normalize var_export output to short array syntax
-        $export = (string) preg_replace('/^array \($/m', '[', $export);
-        $export = (string) preg_replace('/^\)$/m', ']', $export);
-        $export = str_replace('array (', '[', $export);
-
-        return str_replace(')', ']', $export);
+        return "[\n" . implode('', $elements) . $indent . ']';
     }
 }

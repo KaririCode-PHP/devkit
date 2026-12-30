@@ -83,7 +83,7 @@ final class McpCommand extends AbstractCommand
             $root = $devkit->context()->projectRoot;
             $mode = [$devkit->executor()->isContainerized() ? '--docker' : '--no-docker'];
         } catch (DevkitException) {
-            $root = (string) getcwd();
+            $root = getcwd() ?: '.';
             $mode = [];
         }
 

@@ -36,7 +36,7 @@ final readonly class ReleaseAdmission
         $judgment = $records->evidence->judge($expected, $inventory);
         // Only evidence that verified says anything about the packages of the inventory.
         $evidence = $judgment->evidence instanceof VerifiedEvidence ? $records->evidence->bytes : null;
-        $review = $inventory instanceof DependencyInventory ? DependencyReview::create($inventory, hash('sha256', (string) $records->sbom), $evidence) : null;
+        $review = null !== $records->sbom && $inventory instanceof DependencyInventory ? DependencyReview::create($inventory, hash('sha256', $records->sbom), $evidence) : null;
         $unverified = $artifact->file instanceof ArtifactFile ? ReleaseReason::BundleMissing : ReleaseReason::ArtifactUnreadable;
         $controls = [
             new ReleaseControl('artifact-integrity', self::integrity($artifact, $records->checksum)),

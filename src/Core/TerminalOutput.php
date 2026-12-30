@@ -22,7 +22,7 @@ final class TerminalOutput
     /** Text without the control sequences a terminal interprets: colors, cursor movement and the like. */
     public static function plain(string $text): string
     {
-        return (string) preg_replace('/\x1b\[[0-9;?]*[ -\/]*[@-~]/', '', $text);
+        return Pattern::replace('/\x1b\[[0-9;?]*+[ -\/]*+[@-~]/', '', $text);
     }
 
     /** @param resource $stream */

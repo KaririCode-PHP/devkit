@@ -34,7 +34,9 @@ final readonly class RequestMetadata
     /** Reads a line that holds one JSON object. It decodes objects as objects, because as arrays {} and [] are the same. */
     public static function of(string $line): self
     {
-        $members = (array) Decoded::object(self::member(self::member(json_decode($line, false, RequestReader::MAX_DEPTH), 'params'), '_meta'));
+        $request = self::members(json_decode($line, false, RequestReader::MAX_DEPTH));
+        $parameters = self::members($request['params'] ?? null);
+        $members = self::members($parameters['_meta'] ?? null);
 
         return new self(
             isStateless: \array_key_exists(self::VERSION, $members),
@@ -43,8 +45,9 @@ final readonly class RequestMetadata
         );
     }
 
-    private static function member(mixed $value, string $name): mixed
+    /** @return array<array-key, mixed> The members of a JSON object; any other value has none */
+    private static function members(mixed $value): array
     {
-        return ((array) Decoded::object($value))[$name] ?? null;
+        return $value instanceof stdClass ? get_object_vars($value) : [];
     }
 }

@@ -153,7 +153,9 @@ abstract class AbstractCommand
         $hint = $default ? '[Y/n]' : '[y/N]';
         TerminalOutput::write(STDOUT, "\033[33m?\033[0m {$question} {$hint} ");
 
-        $input = trim((string) fgets(STDIN));
+        // The end of the input answers nothing, as Enter does.
+        $line = fgets(STDIN);
+        $input = false === $line ? '' : trim($line);
 
         if ('' === $input) {
             return $default;

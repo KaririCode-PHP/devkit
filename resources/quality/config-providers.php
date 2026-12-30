@@ -15,7 +15,7 @@ declare(strict_types=1);
  * that the component works with it. That needs a test that boots the component.
  *
  * Exit status: 0 when every provider agrees with itself, or when there is none; 1 when one does not;
- * 2 when a provider could not be asked, which is not a pass.
+ * 2 when a provider could not be asked or a source file could not be read, which is not a pass.
  */
 
 use KaririCode\Contract\Configuration\ConfigProvider;
@@ -58,7 +58,9 @@ function declarations(string $source): array
 /** The last segment of a name, qualified or not. */
 function shortName(string $name): string
 {
-    return substr((string) strrchr('\\' . $name, '\\'), 1);
+    $parts = explode('\\', $name);
+
+    return $parts[count($parts) - 1];
 }
 
 /**
@@ -100,7 +102,11 @@ function candidates(string $source): array
     $types = [];
     $contracts = [];
     foreach ($paths as $path) {
-        ['aliases' => $aliases, 'types' => $declared] = declarations((string) file_get_contents($path));
+        $code = @file_get_contents($path);
+        if ($code === false) {
+            throw new RuntimeException('cannot read ' . $path);
+        }
+        ['aliases' => $aliases, 'types' => $declared] = declarations($code);
         $types += $declared;
         foreach ($declared as $name => $type) {
             if (array_intersect($type['parents'], $aliases) !== []) {
@@ -286,9 +292,17 @@ register_shutdown_function(static function (): void {
 
 require $autoload;
 
+try {
+    $names = candidates($source);
+} catch (RuntimeException $failure) {
+    fwrite(STDERR, 'config-providers: ' . addcslashes($failure->getMessage(), "\x00..\x1f\x7f") . "\n");
+    define('CONFIG_PROVIDERS_FINISHED', true);
+    exit(2);
+}
+
 $status = 0;
 $owners = [];
-foreach (candidates($source) as $name) {
+foreach ($names as $name) {
     try {
         $provider = providerOf($name);
         if (! $provider instanceof ConfigProvider) {

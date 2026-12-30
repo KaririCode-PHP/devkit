@@ -28,7 +28,7 @@ final readonly class DependencyInventory
     private const int MAX_LICENSES = 64;
 
     /** The namespace of the properties `kcode sbom` writes. */
-    private const string NAMESPACE = 'kariricode:devkit:';
+    private const string PROPERTY_PREFIX = 'kariricode:devkit:';
 
     private const string SEGMENT = '/\A[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\z/';
     private const string TEXT = '/\A[\x21-\x7E]{1,128}\z/';
@@ -211,11 +211,11 @@ final readonly class DependencyInventory
         foreach (array_keys($properties) as $position) {
             $name = self::member($properties[$position], 'name');
             $value = self::member($properties[$position], 'value');
-            if (str_starts_with($name, self::NAMESPACE)) {
+            if (str_starts_with($name, self::PROPERTY_PREFIX)) {
                 if (1 !== preg_match(self::TEXT, $value)) {
                     throw InvalidDependencyInventoryMetadataException::invalidPropertyValue();
                 }
-                $values[substr($name, \strlen(self::NAMESPACE))][] = $value;
+                $values[substr($name, \strlen(self::PROPERTY_PREFIX))][] = $value;
             }
         }
 

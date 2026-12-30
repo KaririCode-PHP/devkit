@@ -10,6 +10,7 @@ use const JSON_PRETTY_PRINT;
 use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
+use KaririCode\Devkit\Core\BundledFiles;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\DevkitException;
@@ -139,8 +140,7 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
     /** @param list<string> $paths */
     private function scan(Devkit $devkit, array $paths): AuditScan
     {
-        $resource = \dirname(__DIR__, 2) . '/resources/quality/perf-audit.php';
-        $source = (string) file_get_contents($resource);
+        $source = BundledFiles::script('perf-audit.php');
         $workspace = $this->privateDirectory($devkit);
 
         try {

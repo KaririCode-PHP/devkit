@@ -6,6 +6,12 @@ namespace KaririCode\Devkit\Tests\Conformance;
 
 use PhpParser\Node;
 use PhpParser\Node\Attribute;
+use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\Cast;
+use PhpParser\Node\Expr\ErrorSuppress;
+use PhpParser\Node\Expr\FuncCall;
+use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
@@ -319,6 +325,22 @@ final class SourceConformanceTest extends TestCase
         }
     }
 
+    /** §18: a cast turns the false or the null of a call that failed into an empty text or a zero, and the failure is lost. */
+    #[Test]
+    public function castsDoNotHideACallThatFailed(): void
+    {
+        $parser = new ParserFactory()->createForNewestSupportedVersion();
+        $finder = new NodeFinder();
+        foreach ([...self::phpFiles('src'), ...self::phpFiles('resources/quality'), \dirname(__DIR__, 2) . '/bin/kcode'] as $file) {
+            $nodes = new NodeTraverser(new NameResolver())->traverse($parser->parse(self::read($file)) ?? []);
+            $class = $finder->findFirstInstanceOf($nodes, ClassLike::class)?->namespacedName?->toString() ?? '';
+            foreach ($finder->findInstanceOf($nodes, Cast::class) as $cast) {
+                $call = $cast->expr instanceof ErrorSuppress ? $cast->expr->expr : $cast->expr;
+                self::assertFalse(self::mayFail($call, $class), $file . ':' . $cast->getStartLine());
+            }
+        }
+    }
+
     /** PHPUnit names a covered class that does not exist only in a run that collects coverage. */
     #[Test]
     public function everyClassThatATestCoversExists(): void
@@ -336,6 +358,26 @@ final class SourceConformanceTest extends TestCase
                 }
             }
         }
+    }
+
+    /**
+     * Whether the expression calls a function of PHP, a static method or a method of `$this` whose declared type has
+     * the false or the null of a failure. The type of any other object is not read.
+     */
+    private static function mayFail(Expr $call, string $class): bool
+    {
+        $method = match (true) {
+            $call instanceof StaticCall && $call->class instanceof Name => [$call->class->isSpecialClassName() ? $class : $call->class->toString(), $call->name],
+            $call instanceof MethodCall && $call->var instanceof Variable && 'this' === $call->var->name => [$class, $call->name],
+            default => null,
+        };
+        $type = match (true) {
+            null !== $method && $method[1] instanceof Identifier && method_exists($method[0], $method[1]->toString()) => new \ReflectionMethod($method[0], $method[1]->toString())->getReturnType(),
+            $call instanceof FuncCall && $call->name instanceof Name && \function_exists($call->name->getLast()) => new \ReflectionFunction($call->name->getLast())->getReturnType(),
+            default => null,
+        };
+
+        return $type instanceof \ReflectionType && 'mixed' !== (string) $type && ($type->allowsNull() || \in_array('false', explode('|', (string) $type), true));
     }
 
     private static function assertBooleanWhenNamedAsQuestion(string $name, ?Node $type, string $place): void

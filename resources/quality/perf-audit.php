@@ -54,7 +54,7 @@ use PhpParser\ParserFactory;
  */
 function perfAuditOptions(array $argv): array
 {
-    $values = ['root' => (string) getcwd(), 'provider-sha256' => (string) hash_file('sha256', __FILE__), 'provider-version' => 'dev'];
+    $values = [];
     $targets = [];
 
     foreach (array_slice($argv, 1) as $argument) {
@@ -67,12 +67,13 @@ function perfAuditOptions(array $argv): array
         }
     }
 
-    $root = realpath($values['root']);
-    if (false === $root || [] === $targets) {
+    $root = realpath($values['root'] ?? '.');
+    $sha256 = $values['provider-sha256'] ?? hash_file('sha256', __FILE__);
+    if (false === $root || [] === $targets || false === $sha256) {
         perfAuditFail('usage: perf-audit.php --root=<project> <path>...');
     }
 
-    return ['root' => $root, 'provider_sha256' => $values['provider-sha256'], 'provider_version' => $values['provider-version'], 'targets' => $targets];
+    return ['root' => $root, 'provider_sha256' => $sha256, 'provider_version' => $values['provider-version'] ?? 'dev', 'targets' => $targets];
 }
 
 function perfAuditFail(string $message): never
@@ -155,7 +156,7 @@ function perfAuditNameable(string $path): bool
 /** The path as JSON escapes it, in printable ASCII: control characters escaped, bytes that are not UTF-8 replaced. */
 function perfAuditPrintable(string $path): string
 {
-    return str_replace("\x7F", '\u007f', substr((string) json_encode($path, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES), 1, -1));
+    return str_replace("\x7F", '\u007f', substr(json_encode($path, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES), 1, -1));
 }
 
 /**
@@ -491,9 +492,16 @@ foreach ($files as $subject) {
 
         continue;
     }
+    $source = @file_get_contents($options['root'] . '/' . $subject);
+    if (false === $source) {
+        // A file that was not read was not audited.
+        $parseErrors[] = $subject;
+
+        continue;
+    }
 
     try {
-        $ast = $parser->parse((string) file_get_contents($options['root'] . '/' . $subject)) ?? [];
+        $ast = $parser->parse($source) ?? [];
     } catch (PhpParserError) {
         $parseErrors[] = $subject;
 

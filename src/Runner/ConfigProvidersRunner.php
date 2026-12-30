@@ -92,9 +92,14 @@ final readonly class ConfigProvidersRunner implements ToolRunner
         return false;
     }
 
+    /** A file that cannot be read may declare one, so the check runs and says that it could not complete. */
     private function declaresFile(mixed $file): bool
     {
-        return $file instanceof SplFileInfo && $file->isFile() && 'php' === $file->getExtension()
-            && 1 === preg_match(self::DECLARATION, (string) file_get_contents($file->getPathname()));
+        if (! $file instanceof SplFileInfo || ! $file->isFile() || 'php' !== $file->getExtension()) {
+            return false;
+        }
+        $source = @file_get_contents($file->getPathname());
+
+        return false === $source || 1 === preg_match(self::DECLARATION, $source);
     }
 }

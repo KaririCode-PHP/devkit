@@ -205,13 +205,15 @@ final readonly class MigrationService
             return $encoded;
         }
 
-        $unit = $match[1];
+        return implode("\n", array_map(static fn(string $line): string => self::reindentLine($line, $match[1]), explode("\n", $encoded)));
+    }
 
-        return (string) preg_replace_callback(
-            '/^(?:' . self::JSON_INDENT . ')+/m',
-            static fn(array $spaces): string => str_repeat($unit, intdiv(\strlen($spaces[0]), \strlen(self::JSON_INDENT))),
-            $encoded,
-        );
+    private static function reindentLine(string $line, string $unit): string
+    {
+        $width = \strlen(self::JSON_INDENT);
+        $levels = intdiv(strspn($line, ' '), $width);
+
+        return str_repeat($unit, $levels) . substr($line, $levels * $width);
     }
 
     /** @param list<string> $relativePaths */

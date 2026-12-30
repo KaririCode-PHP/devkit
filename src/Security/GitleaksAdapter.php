@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Core\Pattern;
 use KaririCode\Devkit\Exception\GitleaksIncompleteScanException;
 use KaririCode\Devkit\Exception\GitleaksInvalidReportException;
 use KaririCode\Devkit\Exception\GitleaksUnauditableProjectException;
@@ -126,7 +127,7 @@ final readonly class GitleaksAdapter implements ScanProvider
         }
         // A skipped file or directory is only a warning to Gitleaks: anything but its own count makes the scan partial.
         $expected = [] === $leaks ? '' : \sprintf('WRN leaks found: %d', \count($leaks));
-        $stderr = (string) preg_replace('/\A[0-9]{1,2}:[0-9]{2}[AP]M /', '', trim($result->stderr));
+        $stderr = Pattern::replace('/\A[0-9]{1,2}:[0-9]{2}[AP]M /', '', trim($result->stderr));
         if ($stderr !== $expected || (0 === $result->exitCode) !== ([] === $leaks)) {
             throw GitleaksInvalidReportException::exitCodeOrLogMismatch();
         }

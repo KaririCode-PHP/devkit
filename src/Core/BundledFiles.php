@@ -22,7 +22,9 @@ final readonly class BundledFiles
 
     public static function script(string $name): string
     {
-        return (string) file_get_contents(\dirname(__DIR__, 2) . '/resources/quality/' . $name);
+        $contents = file_get_contents(\dirname(__DIR__, 2) . '/resources/quality/' . $name);
+
+        return false === $contents ? throw QualityScriptWorkspaceException::materializationFailed() : $contents;
     }
 
     /**

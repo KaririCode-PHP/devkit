@@ -127,7 +127,9 @@ final readonly class AssuranceSummary
         }
 
         // The size is compared first, so a file that grew is not hashed.
-        return filesize($path) !== $report->bytes || ! hash_equals($report->sha256, (string) hash_file('sha256', $path)) ? SummaryRefusal::EvidenceDigestMismatch : null;
+        $digest = filesize($path) === $report->bytes ? hash_file('sha256', $path) : false;
+
+        return false !== $digest && hash_equals($report->sha256, $digest) ? null : SummaryRefusal::EvidenceDigestMismatch;
     }
 
     /** Whether both are the same revision, digest and state of the working tree. */
@@ -142,7 +144,10 @@ final readonly class AssuranceSummary
         if (! $documents instanceof OwnerDocuments) {
             return SummaryRefusal::OwnerDocumentsNotAdmitted;
         }
-        $bytes = (string) DocumentFile::read($path, SecurityEvidence::MAX_BYTES);
+        $bytes = DocumentFile::read($path, SecurityEvidence::MAX_BYTES);
+        if (null === $bytes) {
+            return SummaryRefusal::EvidenceNotVerified;
+        }
 
         try {
             $declared = SecurityEvidence::declaredContext($bytes);

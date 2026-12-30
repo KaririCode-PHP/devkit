@@ -133,7 +133,7 @@ final readonly class DocumentationReferences
             if (1 !== preg_match('~^ {0,3}#{1,6}\s+(.+?)\s*$~', $line, $match)) {
                 continue;
             }
-            $heading = trim((string) preg_replace('~\s+#+$~', '', $match[1]));
+            $heading = trim(Pattern::replace('~\s+#+$~', '', $match[1]));
             if (1 !== preg_match('~^[a-zA-Z0-9 _-]+$~D', $heading)) {
                 return null;
             }

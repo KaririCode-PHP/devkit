@@ -84,6 +84,42 @@ final class CsFixerConfigGeneratorTest extends TestCase
     }
 
     #[Test]
+    public function rulesAreWrittenInTheShortSyntaxAndTheirValuesStayAsTheyAre(): void
+    {
+        $rules = [
+            '@PSR12' => true,
+            'header_comment' => ['header' => "Copyright (c) 2026 Acme's\narray (kept)", 'separate' => null],
+            'ordered_imports' => ['imports_order' => ['class', 'function'], 'empty' => []],
+        ];
+
+        $output = $this->generator->generate($this->makeContext($rules));
+
+        $expected = <<<'PHP'
+            ->setRules([
+              '@PSR12' => true,
+              'header_comment' => 
+              [
+                'header' => 'Copyright (c) 2026 Acme\'s
+            array (kept)',
+                'separate' => NULL,
+              ],
+              'ordered_imports' => 
+              [
+                'imports_order' => 
+                [
+                  0 => 'class',
+                  1 => 'function',
+                ],
+                'empty' => 
+                [
+                ],
+              ],
+            ])
+            PHP;
+        $this->assertStringContainsString($expected, $output);
+    }
+
+    #[Test]
     public function generateContainsCacheFile(): void
     {
         $output = $this->generator->generate($this->makeContext());

@@ -72,7 +72,7 @@ final readonly class InstructionCounter
         $recordFile = $this->probe . '.json';
         @unlink($recordFile);
         $result = $this->executor->execute('valgrind', $this->command($workload, $mode, $passes), timeoutSeconds: 3600);
-        $record = (string) @file_get_contents($recordFile);
+        $record = @file_get_contents($recordFile);
         @unlink($recordFile);
 
         if (! $result->success || 1 !== preg_match('/I\s+refs:\s+([\d,]+)/', $result->stderr, $match)) {
@@ -80,7 +80,7 @@ final readonly class InstructionCounter
         }
 
         try {
-            $runtime = RuntimeRecord::fromJson($record);
+            $runtime = false === $record ? throw MissingMeasuredRuntimeRecordException::notProduced() : RuntimeRecord::fromJson($record);
         } catch (MissingMeasuredRuntimeRecordException $exception) {
             throw PerformanceRunFailureException::missingRuntimeRecord($exception);
         }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Core\Pattern;
 use KaririCode\Devkit\Exception\TrivyChangedImageArchiveException;
 use KaririCode\Devkit\Exception\TrivyIncompleteScanException;
 use KaririCode\Devkit\Exception\TrivyInvalidReportException;
@@ -384,7 +385,7 @@ final class TrivyImageAdapter implements ScanProvider
     /** A name Trivy reports, as part of a subject: a byte outside the subject alphabet becomes an underscore. */
     private function token(string $value): string
     {
-        return (string) preg_replace('~[^A-Za-z0-9._:/@+\~-]~', '_', $value);
+        return Pattern::replace('~[^A-Za-z0-9._:/@+\~-]~', '_', $value);
     }
 
     private function finding(string $subject, string $rule, FindingClassification $classification): SecurityFinding

@@ -100,7 +100,10 @@ final readonly class DevkitConfigWriter
     /** Insert an entry before the closing `];` of the returned array. */
     private function insert(string $path, string $entry): bool
     {
-        $source = (string) file_get_contents($path);
+        $source = file_get_contents($path);
+        if (false === $source) {
+            return false;
+        }
         $updated = preg_replace('/\n\];\s*$/', PHP_EOL . $entry . '];' . PHP_EOL, $source, 1, $count);
 
         if (1 !== $count || ! \is_string($updated)) {
