@@ -9,10 +9,12 @@ declare(strict_types=1);
  * @since 1.0.0
  */
 
+namespace KaririCode\Devkit;
+
 (static function (array $argv): void {
     // Admission must precede Composer autoload and project detection.
     require __DIR__ . '/../src/Core/StartupTrust.php';
-    $admission = \KaririCode\Devkit\Core\StartupTrust::intercept($argv, getenv('KCODE_UNTRUSTED'));
+    $admission = Core\StartupTrust::intercept($argv, getenv('KCODE_UNTRUSTED'));
     if (null !== $admission) {
         exit($admission);
     }
@@ -45,34 +47,34 @@ declare(strict_types=1);
     // ── Global options (--docker / --no-docker / KCODE_DOCKER) ───────
 
     try {
-        $options = \KaririCode\Devkit\Core\RuntimeOptions::parse($argv, getenv());
+        $options = Core\RuntimeOptions::parse($argv, getenv());
         // Devkit reads this one when it provisions. Read here first, a wrong value stops every command,
         // `assure` included, with the message that names it.
-        \KaririCode\Devkit\Core\EnvironmentSwitch::read('KCODE_NO_PROVISION', getenv('KCODE_NO_PROVISION'));
-    } catch (\KaririCode\Devkit\Exception\InvalidDevkitConfigurationException $failure) {
-        \KaririCode\Devkit\Core\TerminalOutput::write(\STDERR, "\033[31m✗\033[0m " . $failure->getMessage() . \PHP_EOL);
+        Core\EnvironmentSwitch::read('KCODE_NO_PROVISION', getenv('KCODE_NO_PROVISION'));
+    } catch (Exception\InvalidDevkitConfigurationException $failure) {
+        Core\TerminalOutput::write(\STDERR, "\033[31m✗\033[0m " . $failure->getMessage() . \PHP_EOL);
         // 2, as for KCODE_UNTRUSTED: 1 would say that a check ran and found something (Specification §24.1, §26).
         exit(2);
     }
 
     // ── Wire object graph ─────────────────────────────────────────
 
-    $detector = new \KaririCode\Devkit\Core\ProjectDetector();
-    $devkit = new \KaririCode\Devkit\Core\Devkit($detector);
+    $detector = new Core\ProjectDetector();
+    $devkit = new Core\Devkit($detector);
 
     // Register config generators
-    $devkit->addGenerator(new \KaririCode\Devkit\Configuration\KcodeComposerGenerator());
-    $devkit->addGenerator(new \KaririCode\Devkit\Configuration\PhpUnitConfigGenerator());
-    $devkit->addGenerator(new \KaririCode\Devkit\Configuration\PhpStanConfigGenerator());
-    foreach (\KaririCode\Devkit\Configuration\CognitiveExtensionFileGenerator::FILES as $file) {
-        $devkit->addGenerator(new \KaririCode\Devkit\Configuration\CognitiveExtensionFileGenerator($file));
+    $devkit->addGenerator(new Configuration\KcodeComposerGenerator());
+    $devkit->addGenerator(new Configuration\PhpUnitConfigGenerator());
+    $devkit->addGenerator(new Configuration\PhpStanConfigGenerator());
+    foreach (Configuration\CognitiveExtensionFileGenerator::FILES as $file) {
+        $devkit->addGenerator(new Configuration\CognitiveExtensionFileGenerator($file));
     }
-    $devkit->addGenerator(new \KaririCode\Devkit\Configuration\CsFixerConfigGenerator());
-    $devkit->addGenerator(new \KaririCode\Devkit\Configuration\RectorConfigGenerator());
-    $devkit->addGenerator(new \KaririCode\Devkit\Configuration\PsalmConfigGenerator());
-    $devkit->addGenerator(new \KaririCode\Devkit\Configuration\DockerfileGenerator());
-    $devkit->addGenerator(new \KaririCode\Devkit\Configuration\PhpIniGenerator());
-    $devkit->addGenerator(new \KaririCode\Devkit\Configuration\DockerComposeGenerator());
+    $devkit->addGenerator(new Configuration\CsFixerConfigGenerator());
+    $devkit->addGenerator(new Configuration\RectorConfigGenerator());
+    $devkit->addGenerator(new Configuration\PsalmConfigGenerator());
+    $devkit->addGenerator(new Configuration\DockerfileGenerator());
+    $devkit->addGenerator(new Configuration\PhpIniGenerator());
+    $devkit->addGenerator(new Configuration\DockerComposeGenerator());
 
     // Detect project context eagerly — runners need it at registration.
     // The project root is the nearest ancestor holding composer.json, so a
@@ -80,7 +82,7 @@ declare(strict_types=1);
     // found (help/version still work).
     try {
         $context = $devkit->context();
-    } catch (\KaririCode\Devkit\Exception\DevkitException) {
+    } catch (Exception\DevkitException) {
         // Commands requiring context will re-detect and throw at execution time.
         $context = null;
     }
@@ -91,98 +93,98 @@ declare(strict_types=1);
         ? $devkit->container()
         : null;
 
-    $executor = new \KaririCode\Devkit\Core\ProcessExecutor($context->projectRoot ?? (string) getcwd(), $container);
+    $executor = new Core\ProcessExecutor($context->projectRoot ?? (string) getcwd(), $container);
 
     if (null !== $context) {
         $devkit->useExecutor($executor);
-        $devkit->addRunner(new \KaririCode\Devkit\Runner\PhpUnitRunner($executor, $context));
-        $devkit->addRunner(new \KaririCode\Devkit\Runner\PhpStanRunner($executor, $context));
-        $devkit->addRunner(new \KaririCode\Devkit\Runner\CsFixerRunner($executor, $context));
-        $devkit->addRunner(new \KaririCode\Devkit\Runner\RectorRunner($executor, $context));
-        $devkit->addRunner(new \KaririCode\Devkit\Runner\RectorApplyRunner($executor, $context));
-        $devkit->addRunner(new \KaririCode\Devkit\Runner\PsalmRunner($executor, $context));
-        $devkit->addRunner(new \KaririCode\Devkit\Runner\ConfigProvidersRunner($executor, $context));
-        $devkit->addRunner(new \KaririCode\Devkit\Runner\ComposerAuditRunner($executor, $context));
+        $devkit->addRunner(new Runner\PhpUnitRunner($executor, $context));
+        $devkit->addRunner(new Runner\PhpStanRunner($executor, $context));
+        $devkit->addRunner(new Runner\CsFixerRunner($executor, $context));
+        $devkit->addRunner(new Runner\RectorRunner($executor, $context));
+        $devkit->addRunner(new Runner\RectorApplyRunner($executor, $context));
+        $devkit->addRunner(new Runner\PsalmRunner($executor, $context));
+        $devkit->addRunner(new Runner\ConfigProvidersRunner($executor, $context));
+        $devkit->addRunner(new Runner\ComposerAuditRunner($executor, $context));
     }
 
     // ── Wire CLI commands ─────────────────────────────────────────
 
-    $app = new \KaririCode\Devkit\Command\Application($devkit);
+    $app = new Command\Application($devkit);
 
-    $app->register(new \KaririCode\Devkit\Command\InitCommand(
-        new \KaririCode\Devkit\Core\MigrationDetector(),
+    $app->register(new Command\InitCommand(
+        new Core\MigrationDetector(),
     ));
-    $app->register(new \KaririCode\Devkit\Command\MigrateCommand(
-        new \KaririCode\Devkit\Core\MigrationDetector(),
+    $app->register(new Command\MigrateCommand(
+        new Core\MigrationDetector(),
     ));
-    $app->register(new \KaririCode\Devkit\Command\TestCommand());
-    $app->register(new \KaririCode\Devkit\Command\AnalyseCommand());
-    $app->register(new \KaririCode\Devkit\Command\CsFixCommand());
-    $app->register(new \KaririCode\Devkit\Command\RectorCommand());
-    $app->register(new \KaririCode\Devkit\Command\SecurityCommand());
-    $app->register(new \KaririCode\Devkit\Command\SecurityScaCommand());
-    $app->register(new \KaririCode\Devkit\Command\SecurityScanCommand());
-    $app->register(new \KaririCode\Devkit\Command\SecurityImageCommand());
-    $app->register(new \KaririCode\Devkit\Command\SecurityDastCommand());
-    $app->register(new \KaririCode\Devkit\Command\SecurityDependenciesCommand());
-    $app->register(new \KaririCode\Devkit\Command\SecurityReleaseCommand());
-    $app->register(new \KaririCode\Devkit\Command\QualityCommand());
+    $app->register(new Command\TestCommand());
+    $app->register(new Command\AnalyseCommand());
+    $app->register(new Command\CsFixCommand());
+    $app->register(new Command\RectorCommand());
+    $app->register(new Command\SecurityCommand());
+    $app->register(new Command\SecurityScaCommand());
+    $app->register(new Command\SecurityScanCommand());
+    $app->register(new Command\SecurityImageCommand());
+    $app->register(new Command\SecurityDastCommand());
+    $app->register(new Command\SecurityDependenciesCommand());
+    $app->register(new Command\SecurityReleaseCommand());
+    $app->register(new Command\QualityCommand());
     // The controls of a run are children of this launcher: the PHAR when it runs from one, this file otherwise.
-    $launcher = extension_loaded('phar') && '' !== \Phar::running(false) ? \Phar::running(false) : __FILE__;
-    $app->register(new \KaririCode\Devkit\Command\AssureCommand($launcher));
-    $app->register(new \KaririCode\Devkit\Command\FormatCommand());
-    $app->register(new \KaririCode\Devkit\Command\RunCommand());
+    $launcher = \extension_loaded('phar') && '' !== \Phar::running(false) ? \Phar::running(false) : __FILE__;
+    $app->register(new Command\AssureCommand($launcher));
+    $app->register(new Command\FormatCommand());
+    $app->register(new Command\RunCommand());
     foreach (['complexity', 'secret:scan', 'sbom', 'config:providers', 'coverage:evidence'] as $qualityCommand) {
-        $app->register(new \KaririCode\Devkit\Command\QualityScriptCommand($qualityCommand));
+        $app->register(new Command\QualityScriptCommand($qualityCommand));
     }
-    $app->register(new \KaririCode\Devkit\Command\SpecificationCheckCommand());
-    $app->register(new \KaririCode\Devkit\Command\PerfAuditCommand());
-    $app->register(new \KaririCode\Devkit\Command\PerfCachegrindCommand());
-    $app->register(new \KaririCode\Devkit\Command\PerfProfileCommand());
-    $app->register(new \KaririCode\Devkit\Command\EvidenceCommand());
-    $app->register(new \KaririCode\Devkit\Command\UpCommand());
-    $app->register(new \KaririCode\Devkit\Command\DownCommand());
-    $app->register(new \KaririCode\Devkit\Command\ShellCommand());
-    $app->register(new \KaririCode\Devkit\Command\ExecCommand());
-    $app->register(new \KaririCode\Devkit\Command\PsCommand());
-    $app->register(new \KaririCode\Devkit\Command\LogsCommand());
-    $app->register(new \KaririCode\Devkit\Command\CleanCommand());
-    $app->register(new \KaririCode\Devkit\Command\AgentSkillCommand());
-    $app->register(new \KaririCode\Devkit\Command\AdoptionReviewCommand());
+    $app->register(new Command\SpecificationCheckCommand());
+    $app->register(new Command\PerfAuditCommand());
+    $app->register(new Command\PerfCachegrindCommand());
+    $app->register(new Command\PerfProfileCommand());
+    $app->register(new Command\EvidenceCommand());
+    $app->register(new Command\UpCommand());
+    $app->register(new Command\DownCommand());
+    $app->register(new Command\ShellCommand());
+    $app->register(new Command\ExecCommand());
+    $app->register(new Command\PsCommand());
+    $app->register(new Command\LogsCommand());
+    $app->register(new Command\CleanCommand());
+    $app->register(new Command\AgentSkillCommand());
+    $app->register(new Command\AdoptionReviewCommand());
     // Each tool call of the MCP server is a child of the same launcher.
-    $app->register(new \KaririCode\Devkit\Command\McpCommand($launcher));
+    $app->register(new Command\McpCommand($launcher));
 
-    $app->register(new \KaririCode\Devkit\Command\DocumentationCommand(false));
-    $app->register(new \KaririCode\Devkit\Command\DocumentationCommand(true));
+    $app->register(new Command\DocumentationCommand(false));
+    $app->register(new Command\DocumentationCommand(true));
 
-    $app->register(new \KaririCode\Devkit\Command\DocumentationCheckCommand(false));
-    $app->register(new \KaririCode\Devkit\Command\DocumentationCheckCommand(true));
+    $app->register(new Command\DocumentationCheckCommand(false));
+    $app->register(new Command\DocumentationCheckCommand(true));
 
-    $app->register(new \KaririCode\Devkit\Command\DocumentationExtractCommand(false));
-    $app->register(new \KaririCode\Devkit\Command\DocumentationExtractCommand(true));
+    $app->register(new Command\DocumentationExtractCommand(false));
+    $app->register(new Command\DocumentationExtractCommand(true));
 
-    $app->register(new \KaririCode\Devkit\Command\DocumentationQualityCommand(false));
-    $app->register(new \KaririCode\Devkit\Command\DocumentationQualityCommand(true));
-    $app->register(new \KaririCode\Devkit\Command\DocumentationExamplesRunCommand());
+    $app->register(new Command\DocumentationQualityCommand(false));
+    $app->register(new Command\DocumentationQualityCommand(true));
+    $app->register(new Command\DocumentationExamplesRunCommand());
 
-    $app->register(new \KaririCode\Devkit\Command\DocumentationPolicyCommand(true));
-    $app->register(new \KaririCode\Devkit\Command\DocumentationPolicyCommand(false));
+    $app->register(new Command\DocumentationPolicyCommand(true));
+    $app->register(new Command\DocumentationPolicyCommand(false));
 
-    $app->register(new \KaririCode\Devkit\Command\DocumentationArchitectureCommand());
+    $app->register(new Command\DocumentationArchitectureCommand());
 
-    $app->register(new \KaririCode\Devkit\Command\DocumentationTraceabilityCommand());
+    $app->register(new Command\DocumentationTraceabilityCommand());
 
-    $app->register(new \KaririCode\Devkit\Command\DocumentationExportCommand());
+    $app->register(new Command\DocumentationExportCommand());
 
-    $app->register(new \KaririCode\Devkit\Command\DocumentationKnowledgeCommand(false));
-    $app->register(new \KaririCode\Devkit\Command\DocumentationKnowledgeCommand(true));
+    $app->register(new Command\DocumentationKnowledgeCommand(false));
+    $app->register(new Command\DocumentationKnowledgeCommand(true));
 
-    $app->register(new \KaririCode\Devkit\Command\DocumentationEngineeringCommand(false));
-    $app->register(new \KaririCode\Devkit\Command\DocumentationEngineeringCommand(true));
+    $app->register(new Command\DocumentationEngineeringCommand(false));
+    $app->register(new Command\DocumentationEngineeringCommand(true));
 
-    $app->register(new \KaririCode\Devkit\Command\DocumentationPortalCommand());
+    $app->register(new Command\DocumentationPortalCommand());
 
-    $app->register(new \KaririCode\Devkit\Command\DocumentationPortalContentCommand());
+    $app->register(new Command\DocumentationPortalContentCommand());
 
     // ── Dispatch ──────────────────────────────────────────────────
 
