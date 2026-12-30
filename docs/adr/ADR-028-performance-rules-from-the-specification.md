@@ -58,8 +58,9 @@ its tests read the bundled manifest instead of repeating its values.
   fails.
 - A component that declares an older specification is measured with the values of the bundled one, and
   `kcode spec:check` warns that its declared version is older.
-- `BenchmarkPlan::fromArray()` takes the `SpecificationPerformance` as its third argument, and `Workload`
-  requires its arguments and its warm-up. No command, option or setting changes.
+- `BenchmarkPlanReader::read()` (`BenchmarkPlan::fromArray()` until 1.16.0) takes the
+  `SpecificationPerformance` as its third argument, and `Workload` requires its arguments and its warm-up.
+  No command, option or setting changes.
 
 ## References
 

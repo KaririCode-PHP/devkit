@@ -25,10 +25,12 @@ flowchart TD
 | `bin/kcode` | Composition root: wires the commands, generators, runners and execution mode |
 | `src/Command` | Parse options and render results |
 | `src/Core` | Project discovery, configuration, provisioning and orchestration, and the documentation and assurance logic |
+| `src/Documentation` | What the `docs:*` commands find in a source tree or an export, as types, and the encoders of their documents |
 | `src/Contract` | Generator and runner abstractions |
 | `src/Configuration` | Render the tool configs, the toolchain manifest and the Docker files |
 | `src/Runner` | Resolve a tool's executable, select its config and build its arguments |
 | `src/Security` | Bounded execution, pinned provider adapters, policy, findings, evidence and release admission |
+| `src/Architecture` | The experimental admission of a change against a pinned architecture policy, which `kcode evidence architecture-policy-check` uses |
 | `src/Mcp` | The MCP server of `kcode mcp`: the protocol, the stdio transport and the catalog of exposed tools |
 | `src/Performance` | The rules, policy, findings and evidence of `perf:audit`, and the benchmarks, run modes, instruction counts and baseline of `perf:cachegrind` |
 | `src/ValueObject` | Immutable settings and results |
