@@ -53,6 +53,7 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-042](adr/ADR-042-compatibility-promise.md) | What a version number of kcode promises | Accepted |
 | [ADR-043](adr/ADR-043-pwned-passwords-range-query.md) | A Pwned Passwords range query is not a stored password hash | Accepted |
 | [ADR-045](adr/ADR-045-php-types-are-internal.md) | The PHP types of kcode are internal | Accepted |
+| [ADR-046](adr/ADR-046-committed-locks.md) | Devkit commits its locks | Accepted |
 
 ## Specifications
 

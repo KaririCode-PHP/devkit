@@ -34,6 +34,16 @@ final class SourceConformanceTest extends TestCase
         ], $composer['scripts']['mutation']);
     }
 
+    /** The instruction counts have no script: Devkit is on no request path and states no performance number (§13.4). */
+    #[Test]
+    public function everyCheckKeepsItsComposerScriptName(): void
+    {
+        $composer = json_decode(self::read(\dirname(__DIR__, 2) . '/composer.json'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($composer);
+        self::assertIsArray($composer['scripts']);
+        self::assertSame([], array_diff(['phpstan', 'cs-check', 'complexity', 'perf-audit', 'test', 'mutation', 'test-conformance', 'psalm', 'security'], array_keys($composer['scripts'])));
+    }
+
     #[Test]
     public function sourceDoesNotOverrideInferredTypesInline(): void
     {

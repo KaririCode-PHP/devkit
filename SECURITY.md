@@ -177,10 +177,10 @@ control also enforces the official minimum provider and policy requirements (sin
   `LICENSE`, the interfaces of that package that it uses with their license, the scripts, rules,
   specification manifest and Agent Skill of `resources/` and an inline autoloader; the tools it runs are
   provisioned into the project's `.kcode/` at run time.
-- **Locks.** The development lock and the toolchain lock are resolved anew on every CI run and are not
-  committed ([ADR-021](docs/adr/ADR-021-devkit-gates-itself.md)), so a CI run is not reproducible from a
-  committed lock. Code Quality audits the development lock; CI audits the toolchain lock with
-  `composer audit --locked --working-dir=.kcode`, and the security gate audits both.
+- **Locks.** `composer.lock` pins the project's own packages and `devkit.lock` pins the tools with their
+  dependencies. Both are committed, and CI installs exactly what they name
+  ([ADR-046](docs/adr/ADR-046-committed-locks.md)). Code Quality audits the first and CI the second with
+  `composer audit --locked`, and the security gate audits both.
 - **External tools.** Gitleaks, Trivy, ZAP and the GitHub CLI are downloaded at a fixed version and checked
   against a pinned SHA-256; Semgrep is installed from `tests/semgrep-pip.lock` with
   `pip --require-hashes`; every GitHub Action is pinned to a full commit.
