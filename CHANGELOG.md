@@ -87,8 +87,8 @@ passed; and one published schema accepts a document that it wrongly refused.
     Composer is not on the `PATH`. `kcode assure` called the controls unavailable, and passed when they were optional; it
     records nothing and ends with 2.
   - `.kcode/` itself: `kcode sbom` left the toolchain out and `kcode down` had nothing to stop, both with 0; `sbom` ends
-    with 2 and `down` with 1. `complexity`, `perf:audit` and `coverage:evidence` still say that the toolchain is not
-    installed, and end with 2.
+    with 2 and `down` with 1. `complexity`, `perf:audit` and `coverage:evidence` say that the toolchain is not
+    installed, and end with 2, as before.
 - When `kcode` cannot open `.kcode/.provision.lock`, it goes on and now says that another `kcode` can provision at the same
   time.
 - `kcode assure` says what stopped a run, such as the path that it cannot write, before it says that nothing is recorded.
