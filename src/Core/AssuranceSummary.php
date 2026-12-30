@@ -24,8 +24,14 @@ final readonly class AssuranceSummary
 {
     public const string FILE = 'assurance.json';
 
+    /** The largest summary that is written and read: 1 MiB. */
     private const int MAX_BYTES = 1_048_576;
-    private const int MAX_SCAN_BYTES = 8_388_608;
+
+    /** The deepest nesting that is decoded. */
+    private const int DEPTH = 16;
+
+    /** Memory reserved for inspecting a knowledge export, as a multiple of its size. */
+    private const int MEMORY_FACTOR = 12;
 
     /**
      * The canonical bytes of the summary.
@@ -56,7 +62,7 @@ final readonly class AssuranceSummary
         if (! hash_equals($digest, hash('sha256', $bytes))) {
             return SummaryRefusal::SummaryDigestMismatch;
         }
-        $document = Decoded::array(json_decode($bytes, true, 16)) ?? [];
+        $document = Decoded::array(json_decode($bytes, true, self::DEPTH)) ?? [];
         $run = self::admit($bytes, $document);
         if (! $run instanceof AssuranceRun) {
             return SummaryRefusal::SummaryNotAdmitted;
@@ -136,7 +142,7 @@ final readonly class AssuranceSummary
         if (! $documents instanceof OwnerDocuments) {
             return SummaryRefusal::OwnerDocumentsNotAdmitted;
         }
-        $bytes = (string) DocumentFile::read($path, self::MAX_SCAN_BYTES);
+        $bytes = (string) DocumentFile::read($path, SecurityEvidence::MAX_BYTES);
 
         try {
             $declared = SecurityEvidence::declaredContext($bytes);
@@ -163,7 +169,7 @@ final readonly class AssuranceSummary
     private static function knowledge(string $path, string $sha256, string $revision): AssuranceStatus|SummaryRefusal
     {
         $bytes = DocumentFile::read($path, ReportFile::MAX_BYTES);
-        if (null === $bytes || ! DocumentFile::fits(\strlen($bytes), 12)) {
+        if (null === $bytes || ! DocumentFile::fits(\strlen($bytes), self::MEMORY_FACTOR)) {
             return SummaryRefusal::EvidenceNotVerified;
         }
         if (! hash_equals($sha256, hash('sha256', $bytes))) {

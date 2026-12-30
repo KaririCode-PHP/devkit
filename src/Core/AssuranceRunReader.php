@@ -177,10 +177,12 @@ final class AssuranceRunReader
     {
         $file = ReportFile::tryFrom(self::text($entry, 'file'));
         $sha256 = self::text($entry, 'sha256');
-        $bytes = Decoded::int($entry['bytes'] ?? null) ?? -1;
-        $wellFormed = 1 === preg_match(self::DIGEST, $sha256) && $bytes >= 0 && $bytes <= ReportFile::MAX_BYTES;
+        $bytes = Decoded::int($entry['bytes'] ?? null);
+        if (! $file instanceof ReportFile || 1 !== preg_match(self::DIGEST, $sha256) || null === $bytes || $bytes < 0 || $bytes > ReportFile::MAX_BYTES) {
+            return null;
+        }
 
-        return $file instanceof ReportFile && $wellFormed ? new RecordedReport($file, $sha256, $bytes) : null;
+        return new RecordedReport($file, $sha256, $bytes);
     }
 
     /** @param array<array-key, mixed> $input */

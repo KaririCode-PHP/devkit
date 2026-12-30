@@ -21,6 +21,7 @@ use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\LockedToolsReader;
 use KaririCode\Devkit\Core\OwnerDocuments;
 use KaririCode\Devkit\Core\PlannedControl;
+use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Core\RecordedReport;
 use KaririCode\Devkit\Core\ReportFile;
 use KaririCode\Devkit\Core\SummaryRefusal;
@@ -46,6 +47,7 @@ final class AssureCommand extends AbstractCommand
 {
     private const string FILE = '~\A[^\x00]{1,4095}\z~';
     private const string DIGEST = '/\A[0-9a-f]{64}\z/';
+    private const string PROJECT_NAME = '~\A[A-Za-z0-9][A-Za-z0-9._/-]{0,254}\z~';
 
     private const array OPTIONS = [
         'profile' => '/\A[a-z]{1,16}\z/',
@@ -217,7 +219,7 @@ final class AssureCommand extends AbstractCommand
 
             return null;
         }
-        $source = $this->source($options);
+        $source = isset($options['revision']) ? $this->source($options) : null;
         $this->line(\sprintf('Assurance run, profile %s', $plan->profile->value));
         $this->line($source instanceof ScannedSource ? \sprintf('Source: revision %s (%s), as declared by the caller.', $source->revision, $this->state($source)) : 'Source: none declared.');
         $this->line();
@@ -248,10 +250,10 @@ final class AssureCommand extends AbstractCommand
         return $devkit->prepareToolchain(fn(string $message) => $this->line($message));
     }
 
-    /** @param array<string, string> $options */
-    private function source(array $options): ?ScannedSource
+    /** @param array<string, string> $options With the three that declare the source */
+    private function source(array $options): ScannedSource
     {
-        return isset($options['revision']) ? new ScannedSource($options['revision'], $options['source-sha256'], 'dirty' === $options['state']) : null;
+        return new ScannedSource($options['revision'], $options['source-sha256'], 'dirty' === $options['state']);
     }
 
     private function state(ScannedSource $source): string
@@ -362,7 +364,7 @@ final class AssureCommand extends AbstractCommand
     {
         $reason = match (true) {
             0 === $run->exitCode => ControlReason::Completed,
-            127 === $run->exitCode => ControlReason::ToolNotInstalled,
+            ProcessExecutor::NOT_FOUND === $run->exitCode => ControlReason::ToolNotInstalled,
             \in_array($run->exitCode, $control->findingStatuses(), true) => ControlReason::Findings,
             default => ControlReason::UnexpectedExitStatus,
         };
@@ -461,7 +463,7 @@ final class AssureCommand extends AbstractCommand
 
             return $incomplete;
         }
-        $source = new ScannedSource($options['revision'], $options['source-sha256'], 'dirty' === $options['state']);
+        $source = $this->source($options);
 
         try {
             $verification = AssuranceSummary::verify($options['verify'], $options['sha256'], $source, $documents);
@@ -498,8 +500,8 @@ final class AssureCommand extends AbstractCommand
 
         try {
             return new OwnerDocuments(
-                TrustedPolicyLoader::configuration((string) DocumentFile::read($options['security-config'], 65_536), $options['security-config-sha256']),
-                TrustedPolicyLoader::policy((string) DocumentFile::read($options['security-policy'], 65_536), $options['security-policy-sha256']),
+                TrustedPolicyLoader::configuration((string) DocumentFile::read($options['security-config'], TrustedPolicyLoader::MAX_BYTES), $options['security-config-sha256']),
+                TrustedPolicyLoader::policy((string) DocumentFile::read($options['security-policy'], TrustedPolicyLoader::MAX_BYTES), $options['security-policy-sha256']),
             );
         } catch (InvalidArgumentException) {
             return null;
@@ -553,16 +555,25 @@ final class AssureCommand extends AbstractCommand
     /** @param array<string, string> $options */
     private function admissible(array $options): bool
     {
+        return $this->complete($options) && match (true) {
+            isset($options['verify']) => isset($options['revision'], $options['sha256']) && 0 === $this->given($options, ['profile', 'plan', 'evidence']),
+            isset($options['plan']) => \count($options) === $this->given($options, ['plan', 'profile']),
+            default => ! isset($options['sha256']) && (! isset($options['evidence']) || isset($options['revision'])),
+        };
+    }
+
+    /**
+     * Whether the declared source and the owner documents are each given whole or not at all. The documents are of use for
+     * a declared source only.
+     * @param array<string, string> $options
+     */
+    private function complete(array $options): bool
+    {
         $source = $this->given($options, self::SOURCE);
         $documents = $this->given($options, self::DOCUMENTS);
-        // The owner documents are of use for a declared source only.
-        $whole = \in_array($source, [0, 3], true) && (0 === $documents || (4 === $documents && 3 === $source));
+        $declared = \count(self::SOURCE) === $source;
 
-        return $whole && match (true) {
-            isset($options['verify']) => 3 === $source && isset($options['sha256']) && 0 === $this->given($options, ['profile', 'plan', 'evidence']),
-            isset($options['plan']) => \count($options) === 1 + $this->given($options, ['profile']),
-            default => ! isset($options['sha256']) && (! isset($options['evidence']) || 3 === $source),
-        };
+        return ($declared || 0 === $source) && (0 === $documents || ($declared && \count(self::DOCUMENTS) === $documents));
     }
 
     /** @return string|false The directory by its full path; false when it cannot receive the files of a run */
@@ -587,15 +598,15 @@ final class AssureCommand extends AbstractCommand
     {
         $name = $devkit->context()->projectName;
 
-        return 1 === preg_match('~\A[A-Za-z0-9][A-Za-z0-9._/-]{0,254}\z~', $name) ? $name : null;
+        return 1 === preg_match(self::PROJECT_NAME, $name) ? $name : null;
     }
 
     /** This launcher and the tools the toolchain manifest requires, at the versions its lock resolves. */
     private function tools(Devkit $devkit): AssuranceTools
     {
         $context = $devkit->context();
-        $lock = DocumentFile::read($context->configPath('composer.lock'), 16_777_216);
-        $manifest = DocumentFile::read($context->configPath('composer.json'), 1_048_576);
+        $lock = DocumentFile::read($context->configPath('composer.lock'), LockedToolsReader::MAX_LOCK_BYTES);
+        $manifest = DocumentFile::read($context->configPath('composer.json'), LockedToolsReader::MAX_MANIFEST_BYTES);
 
         return new AssuranceTools(
             kcode: Devkit::version(),

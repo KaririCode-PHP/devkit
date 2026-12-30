@@ -38,6 +38,19 @@ enum AssuranceControl: string
         self::SecurityScan->value => ['security:scan'],
     ];
 
+    /** Exit statuses that report findings: PHPStan, PHPUnit for failed tests and every other kcode command end with 1. */
+    private const int FINDINGS = 1;
+    private const int PSALM_ISSUES = 2;
+    private const int PHPUNIT_ERRORS = 2;
+
+    /** PHP CS Fixer ends with the sum of these. */
+    private const int INVALID_SYNTAX = 4;
+    private const int NEEDS_FIXING = 8;
+
+    /** `composer audit` ends with the sum of these. */
+    private const int VULNERABLE = 1;
+    private const int ABANDONED = 2;
+
     /** The group a report lists the control under. */
     public function category(): string
     {
@@ -73,12 +86,11 @@ enum AssuranceControl: string
     public function findingStatuses(): array
     {
         return match ($this) {
-            // PHP CS Fixer: 4 for invalid syntax, 8 for files that need fixing, 12 for both.
-            self::Style => [4, 8, 12],
-            self::StaticAnalysis, self::Tests => [1, 2],
-            // Composer: 1 for vulnerable packages, 2 for abandoned ones, 3 for both.
-            self::Dependencies => [1, 2, 3],
-            default => [1],
+            self::Style => [self::INVALID_SYNTAX, self::NEEDS_FIXING, self::INVALID_SYNTAX + self::NEEDS_FIXING],
+            self::StaticAnalysis => [self::FINDINGS, self::PSALM_ISSUES],
+            self::Tests => [self::FINDINGS, self::PHPUNIT_ERRORS],
+            self::Dependencies => [self::VULNERABLE, self::ABANDONED, self::VULNERABLE + self::ABANDONED],
+            default => [self::FINDINGS],
         };
     }
 

@@ -13,6 +13,12 @@ use KaririCode\Devkit\Security\PackageVersion;
  */
 final class LockedToolsReader
 {
+    /** The largest composer.lock of a toolchain that is read: 16 MiB. */
+    public const int MAX_LOCK_BYTES = 16_777_216;
+
+    /** The largest composer.json of a toolchain that is read: 1 MiB. */
+    public const int MAX_MANIFEST_BYTES = 1_048_576;
+
     private const string NAME = '~\A[a-z0-9][a-z0-9_.-]{0,99}/[a-z0-9][a-z0-9_.-]{0,99}\z~';
     private const string VERSION = '/\A[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}\z/';
 
