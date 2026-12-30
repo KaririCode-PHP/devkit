@@ -15,6 +15,8 @@ use KaririCode\Devkit\Exception\BundledSpecificationException;
  */
 final readonly class SpecificationAsvsMinimums
 {
+    private const string VENDOR = 'kariricode/';
+
     /** @param array<string, int> $components */
     private function __construct(
         public int $default,
@@ -67,8 +69,8 @@ final readonly class SpecificationAsvsMinimums
             return null;
         }
 
-        return str_starts_with($package, 'kariricode/')
-            ? ($this->components[substr($package, 11)] ?? $this->default)
+        return str_starts_with($package, self::VENDOR)
+            ? ($this->components[substr($package, \strlen(self::VENDOR))] ?? $this->default)
             : $this->default;
     }
 

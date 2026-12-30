@@ -47,6 +47,9 @@ use RuntimeException;
  */
 final class PerfCachegrindCommand extends AbstractPerformanceCommand
 {
+    /** The largest baseline file that is read: 1 MiB. */
+    private const int BASELINE_BYTES = 1_048_576;
+
     #[Override]
     public function name(): string
     {
@@ -102,7 +105,7 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
         if ([] === $plan->benchmarks) {
             throw NoConfiguredBenchmarkException::notDeclared();
         }
-        if (! $devkit->executor()->execute('valgrind', ['valgrind', '--version'], true, 60)->success) {
+        if (! $devkit->executor()->execute('valgrind', ['valgrind', '--version'], timeoutSeconds: 60)->success) {
             throw ValgrindUnavailableException::notInstalled();
         }
 
@@ -144,7 +147,7 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
     private function check(Devkit $devkit, BenchmarkPlan $plan, array $measured, bool $json): int
     {
         $file = $this->baselineFile($devkit, $plan);
-        $bytes = DocumentFile::read($file, 1_048_576);
+        $bytes = DocumentFile::read($file, self::BASELINE_BYTES);
         if (null === $bytes) {
             $this->error('No instruction baseline at ' . $file . ': run kcode perf:cachegrind --update-baseline and commit the file after review.');
 

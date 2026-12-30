@@ -11,6 +11,11 @@ use const JSON_UNESCAPED_UNICODE;
 
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationExampleRun;
+use KaririCode\Devkit\Documentation\ExampleOutcome;
+use KaririCode\Devkit\Documentation\ExampleRunRecord;
+use KaririCode\Devkit\Documentation\ExampleRunReport;
+use KaririCode\Devkit\Documentation\ExampleRunStatus;
+use KaririCode\Devkit\Documentation\ExampleStatus;
 use Override;
 
 use const PHP_BINARY;
@@ -23,21 +28,10 @@ use const PHP_BINARY;
  * cannot run because the project has no autoloader, or because PHP cannot start, never passes.
  *
  * @internal
- *
- * @phpstan-import-type Outcome from DocumentationExampleRun
- * @phpstan-import-type Report from DocumentationExampleRun
  */
 final class DocumentationExamplesRunCommand extends AbstractCommand
 {
-    private const array EXIT = ['passed' => 0, 'failed' => 1, 'incomplete' => 2];
-
-    private const array MARKS = [
-        'passed' => "\033[32m✓\033[0m",
-        'failed' => "\033[31m✗\033[0m",
-        'timeout' => "\033[31m✗\033[0m",
-        'incomplete' => "\033[33m?\033[0m",
-        'skipped' => "\033[2m-\033[0m",
-    ];
+    private const int MAX_TIMEOUT_SECONDS = 300;
 
     #[Override]
     public function name(): string
@@ -77,7 +71,7 @@ final class DocumentationExamplesRunCommand extends AbstractCommand
         if (null === $timeout) {
             $this->error('Usage: ' . $this->usage() . ' (the timeout is 1 to 300 seconds, 30 by default)');
 
-            return self::EXIT['incomplete'];
+            return ExampleRunStatus::Incomplete->exitCode();
         }
 
         $executor = $devkit->executor();
@@ -90,9 +84,9 @@ final class DocumentationExamplesRunCommand extends AbstractCommand
             $this->remove($directory);
         }
 
-        $json ? $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)) : $this->describe($report);
+        $json ? $this->line(json_encode(ExampleRunRecord::fields($report), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)) : $this->describe($report);
 
-        return self::EXIT[$report['status']];
+        return $report->status->exitCode();
     }
 
     /**
@@ -105,8 +99,8 @@ final class DocumentationExamplesRunCommand extends AbstractCommand
     private function timeout(array $arguments): ?int
     {
         $known = array_filter($arguments, static fn(string $argument): bool => '--json' === $argument || str_starts_with($argument, '--timeout='));
-        $value = $this->option($arguments, 'timeout', '30');
-        if (\count($known) !== \count($arguments) || 1 !== preg_match('/^[1-9]\d{0,2}$/D', (string) $value) || (int) $value > 300) {
+        $value = $this->option($arguments, 'timeout', (string) DocumentationExampleRun::DEFAULT_TIMEOUT_SECONDS);
+        if (\count($known) !== \count($arguments) || 1 !== preg_match('/^[1-9]\d{0,2}$/D', (string) $value) || (int) $value > self::MAX_TIMEOUT_SECONDS) {
             return null;
         }
 
@@ -134,43 +128,52 @@ final class DocumentationExamplesRunCommand extends AbstractCommand
         @rmdir($directory);
     }
 
-    /** @param Report $report */
-    private function describe(array $report): void
+    private function describe(ExampleRunReport $report): void
     {
         $this->banner('KaririCode Devkit — Documentation examples');
         $this->line();
-        foreach ($report['examples'] as $outcome) {
-            $this->outcome($outcome, $report['timeoutSeconds']);
+        foreach ($report->outcomes as $outcome) {
+            $this->outcome($outcome, $report->timeoutSeconds);
         }
 
-        if ('' !== $report['message']) {
-            $this->line('  ' . self::MARKS['incomplete'] . ' ' . $report['message']);
+        if ('' !== $report->message) {
+            $this->line('  ' . $this->mark(ExampleStatus::Incomplete) . ' ' . $report->message);
         }
 
-        $summary = $report['summary'];
+        $examples = \count($report->outcomes);
         $this->line();
         $this->line(\sprintf(
             '  %d %s: %d passed, %d failed, %d illustrative not run. Result: %s.',
-            $summary['examples'],
-            1 === $summary['examples'] ? 'example' : 'examples',
-            $summary['passed'],
-            $summary['failed'],
-            $summary['skipped'],
-            $report['status'],
+            $examples,
+            1 === $examples ? 'example' : 'examples',
+            $report->count(ExampleStatus::Passed),
+            $report->failures(),
+            $report->count(ExampleStatus::Skipped),
+            $report->status->value,
         ));
     }
 
-    /** @param Outcome $outcome */
-    private function outcome(array $outcome, int $timeout): void
+    private function outcome(ExampleOutcome $outcome, int $timeout): void
     {
-        $note = match ($outcome['status']) {
-            'timeout' => ' (stopped after ' . $timeout . ' s)',
-            'skipped' => ' (illustrative, not run)',
+        $note = match ($outcome->status) {
+            ExampleStatus::Timeout => ' (stopped after ' . $timeout . ' s)',
+            ExampleStatus::Skipped => ' (illustrative, not run)',
             default => '',
         };
-        $this->line('  ' . self::MARKS[$outcome['status']] . ' ' . $outcome['path'] . ':' . $outcome['line'] . $note);
-        foreach ('' === $outcome['output'] ? [] : explode("\n", $outcome['output']) as $line) {
+        $this->line('  ' . $this->mark($outcome->status) . ' ' . $outcome->example->path . ':' . $outcome->example->line . $note);
+        foreach ('' === $outcome->output ? [] : explode("\n", $outcome->output) as $line) {
             $this->line('      ' . $line);
         }
+    }
+
+    /** The colored mark that a status prints before its example. */
+    private function mark(ExampleStatus $status): string
+    {
+        return match ($status) {
+            ExampleStatus::Passed => "\033[32m✓\033[0m",
+            ExampleStatus::Failed, ExampleStatus::Timeout => "\033[31m✗\033[0m",
+            ExampleStatus::Incomplete => "\033[33m?\033[0m",
+            ExampleStatus::Skipped => "\033[2m-\033[0m",
+        };
     }
 }

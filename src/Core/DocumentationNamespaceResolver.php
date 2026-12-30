@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\NamespaceContext;
+use KaririCode\Devkit\Documentation\Punctuation;
+use KaririCode\Devkit\Documentation\Relationships;
+use KaririCode\Devkit\Documentation\TraitUse;
 use KaririCode\Devkit\Exception\InvalidDocumentationLexicalStructureException;
 use PhpToken;
 
@@ -11,17 +15,16 @@ use PhpToken;
  * Resolve declared class-like names in their lexical namespace/import context.
  *
  * @internal
- *
- * @phpstan-type Context array{namespace: string, imports: array<string, string>}
- * @phpstan-import-type Relationships from DocumentationRelationships
- * @phpstan-type Resolved array{extends: list<string>, implements: list<string>, traitUses: list<list<string>>}
  */
 final readonly class DocumentationNamespaceResolver
 {
+    /** What starts a name that is relative to the namespace it is written in. */
+    private const string RELATIVE = 'namespace\\';
+
     /** @param list<PhpToken> $tokens */
     public function __construct(private array $tokens) {}
 
-    /** @return array<int, Context> */
+    /** @return array<int, NamespaceContext> The context of each declaration, by the index of its keyword */
     public function contexts(): array
     {
         $namespace = '';
@@ -32,7 +35,8 @@ final readonly class DocumentationNamespaceResolver
         for ($i = 0, $count = \count($this->tokens); $i < $count; ++$i) {
             $token = $this->tokens[$i];
             if ($token->is(T_NAMESPACE) && 0 === $depth) {
-                [$namespace, $i, $namespaceDepth] = $this->namespaceDeclaration($i);
+                [$namespace, $i] = $this->namespaceDeclaration($i);
+                $namespaceDepth = $this->tokens[$i]->is(Punctuation::OPENING_BRACE) ? 1 : 0;
                 $depth = $namespaceDepth;
                 $imports = [];
 
@@ -45,9 +49,9 @@ final readonly class DocumentationNamespaceResolver
                 continue;
             }
             if ($token->is([T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM])) {
-                $contexts[$i] = ['namespace' => $namespace, 'imports' => $imports];
+                $contexts[$i] = new NamespaceContext($namespace, $imports);
             }
-            $depth += $this->braceChange($token);
+            $depth += Punctuation::braceDepthChange($token);
             if (1 === $namespaceDepth && 0 === $depth) {
                 $namespace = '';
                 $imports = [];
@@ -58,39 +62,35 @@ final readonly class DocumentationNamespaceResolver
         return $contexts;
     }
 
-    /** @param Context $context */
-    public function resolve(string $name, array $context): string
+    public function resolve(string $name, NamespaceContext $context): string
     {
         if (str_starts_with($name, '\\')) {
             return ltrim($name, '\\');
         }
-        if (str_starts_with(strtolower($name), 'namespace\\')) {
-            return $this->qualify(substr($name, 10), $context['namespace']);
+        if (str_starts_with(strtolower($name), self::RELATIVE)) {
+            return $this->qualify(substr($name, \strlen(self::RELATIVE)), $context->namespace);
         }
 
         $parts = explode('\\', $name, 2);
-        $alias = $context['imports'][strtolower($parts[0])] ?? null;
+        $alias = $context->imports[strtolower($parts[0])] ?? null;
         if (null !== $alias) {
             return isset($parts[1]) ? $alias . '\\' . $parts[1] : $alias;
         }
 
-        return $this->qualify($name, $context['namespace']);
+        return $this->qualify($name, $context->namespace);
     }
 
-    /**
-     * @param Relationships $relationships
-     * @param Context $context
-     * @return Resolved
-     */
-    public function relationships(array $relationships, array $context): array
+    /** The same relationships with every declaration they name under its full name. */
+    public function relationships(Relationships $relationships, NamespaceContext $context): Relationships
     {
         $resolve = fn(string $name): string => $this->resolve($name, $context);
 
-        return [
-            'extends' => array_map($resolve, $relationships['extends']),
-            'implements' => array_map($resolve, $relationships['implements']),
-            'traitUses' => array_map(static fn(array $use): array => array_map($resolve, $use['names']), $relationships['traitUses']),
-        ];
+        return new Relationships(
+            extends: array_map($resolve, $relationships->extends),
+            implements: array_map($resolve, $relationships->implements),
+            traitUses: array_map(static fn(TraitUse $use): TraitUse => new TraitUse(array_map($resolve, $use->names), $use->line, $use->adaptations), $relationships->traitUses),
+            backingType: $relationships->backingType,
+        );
     }
 
     private function qualify(string $name, string $namespace): string
@@ -98,14 +98,14 @@ final readonly class DocumentationNamespaceResolver
         return '' === $namespace ? $name : $namespace . '\\' . $name;
     }
 
-    /** @return array{string, int, int} */
+    /** @return array{string, int} The namespace, and the token that ends its declaration: a brace when it has a block */
     private function namespaceDeclaration(int $index): array
     {
         $name = '';
         for ($i = $index + 1, $count = \count($this->tokens); $i < $count; ++$i) {
             $token = $this->tokens[$i];
-            if ($token->is([59, 123])) {
-                return [$name, $i, $token->is(123) ? 1 : 0];
+            if ($token->is([Punctuation::SEMICOLON, Punctuation::OPENING_BRACE])) {
+                return [$name, $i];
             }
             if ($token->is([T_STRING, T_NAME_QUALIFIED])) {
                 $name = $token->text;
@@ -118,10 +118,10 @@ final readonly class DocumentationNamespaceResolver
     /** Whether a use statement starts at the token: an import, not the variables of a closure. */
     private function startsImport(int $index): bool
     {
-        return $this->tokens[$index]->is(T_USE) && ! ($this->tokens[$index + 1] ?? null)?->is(40);
+        return $this->tokens[$index]->is(T_USE) && ! ($this->tokens[$index + 1] ?? null)?->is(Punctuation::OPENING_PARENTHESIS);
     }
 
-    /** @return array{array<string, string>, int} */
+    /** @return array{array<string, string>, int} The names by lower-case alias, and the token that ends the statement */
     private function imports(int $index): array
     {
         $aliases = [];
@@ -133,19 +133,19 @@ final readonly class DocumentationNamespaceResolver
             if ($token->is(T_DOC_COMMENT)) {
                 continue;
             }
-            if ($token->is(123)) {
+            if ($token->is(Punctuation::OPENING_BRACE)) {
                 $prefix = implode('', $entry);
                 $entry = [];
 
                 continue;
             }
-            if ($token->is([44, 59, 125])) {
+            if ($token->is([Punctuation::COMMA, Punctuation::SEMICOLON, Punctuation::CLOSING_BRACE])) {
                 $this->addImport($aliases, $prefix, $kind, $entry);
                 $entry = [];
-                if ($token->is(125)) {
+                if ($token->is(Punctuation::CLOSING_BRACE)) {
                     $prefix = '';
                 }
-                if ($token->is(59)) {
+                if ($token->is(Punctuation::SEMICOLON)) {
                     return [$aliases, $i];
                 }
 
@@ -201,14 +201,5 @@ final readonly class DocumentationNamespaceResolver
         $segments = explode('\\', $name);
         $alias = $parts[1] ?? end($segments);
         $aliases[strtolower($alias)] = $name;
-    }
-
-    private function braceChange(PhpToken $token): int
-    {
-        return match (true) {
-            $token->is([123, T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES]) => 1,
-            $token->is(125) => -1,
-            default => 0,
-        };
     }
 }

@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Documentation;
+
+/**
+ * How many of the federated components refer to one of them, and to how many it refers.
+ *
+ * @internal
+ */
+final readonly class ComponentCoupling
+{
+    public function __construct(
+        public string $package,
+        public int $incoming,
+        public int $outgoing,
+    ) {}
+}

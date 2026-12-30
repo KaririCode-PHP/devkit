@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\DeclarationPrefix;
+use KaririCode\Devkit\Documentation\Modifier;
+use KaririCode\Devkit\Documentation\Parameter;
+use KaririCode\Devkit\Documentation\Punctuation;
 use KaririCode\Devkit\Exception\InvalidDocumentationLexicalStructureException;
 use PhpToken;
 
@@ -11,8 +15,6 @@ use PhpToken;
  * Extract explicitly declared parameter metadata without evaluating expressions.
  *
  * @internal
- *
- * @phpstan-type Parameter array{name: string, position: int, line: int, type: ?string, byReference: bool, variadic: bool, hasDefault: bool, defaultExpression: ?string, modifiers: list<string>, attributes: list<string>, promoted: bool}
  */
 final readonly class DocumentationParameters
 {
@@ -27,13 +29,13 @@ final readonly class DocumentationParameters
         $depth = 0;
         for ($i = $start; $i < $close; ++$i) {
             $token = $this->tokens[$i];
-            if (0 === $depth && $token->is(44)) {
+            if (0 === $depth && $token->is(Punctuation::COMMA)) {
                 $parameters[] = $this->parameter($start, $i - 1, \count($parameters));
                 $start = $i + 1;
 
                 continue;
             }
-            $depth += $this->depthChange($token);
+            $depth += Punctuation::depthChange($token);
         }
 
         if ($start < $close) {
@@ -43,50 +45,37 @@ final readonly class DocumentationParameters
         return $parameters;
     }
 
-    private function depthChange(PhpToken $token): int
+    private function parameter(int $start, int $end, int $position): Parameter
     {
-        return match (true) {
-            $token->is([40, 91, 123, T_ATTRIBUTE, T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES]) => 1,
-            $token->is([41, 93, 125]) => -1,
-            default => 0,
-        };
-    }
-
-    /** @return Parameter */
-    private function parameter(int $start, int $end, int $position): array
-    {
-        $prefix = $this->prefix($start, $end);
-        $variable = $this->variable($prefix['next'], $end);
+        [$prefix, $typeStart] = $this->prefix($start, $end);
+        $variable = $this->variable($typeStart, $end);
         $name = $this->tokens[$variable];
         $typeEnd = $variable - 1;
-        $variadic = $typeEnd >= $prefix['next'] && $this->tokens[$typeEnd]->is(T_ELLIPSIS);
+        $variadic = $typeEnd >= $typeStart && $this->tokens[$typeEnd]->is(T_ELLIPSIS);
         if ($variadic) {
             --$typeEnd;
         }
-        $byReference = $typeEnd >= $prefix['next'] && $this->tokens[$typeEnd]->is(T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG);
+        $byReference = $typeEnd >= $typeStart && $this->tokens[$typeEnd]->is(T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG);
         if ($byReference) {
             --$typeEnd;
         }
 
         $equals = $this->nextCode($variable + 1, $end);
-        $hasDefault = $equals <= $end && $this->tokens[$equals]->is(61);
 
-        return [
-            'name' => substr($name->text, 1),
-            'position' => $position,
-            'line' => $name->line,
-            'type' => $typeEnd >= $prefix['next'] ? $this->slice($prefix['next'], $typeEnd) : null,
-            'byReference' => $byReference,
-            'variadic' => $variadic,
-            'hasDefault' => $hasDefault,
-            'defaultExpression' => $hasDefault ? $this->slice($equals + 1, $end) : null,
-            'modifiers' => $prefix['modifiers'],
-            'attributes' => $prefix['attributes'],
-            'promoted' => [] !== $prefix['modifiers'],
-        ];
+        return new Parameter(
+            name: substr($name->text, 1),
+            position: $position,
+            line: $name->line,
+            type: $typeEnd >= $typeStart ? $this->slice($typeStart, $typeEnd) : null,
+            byReference: $byReference,
+            variadic: $variadic,
+            default: $equals <= $end && $this->tokens[$equals]->is(Punctuation::EQUALS) ? $this->slice($equals + 1, $end) : null,
+            modifiers: $prefix->modifiers,
+            attributes: $prefix->attributes,
+        );
     }
 
-    /** @return array{next: int, attributes: list<string>, modifiers: list<string>} */
+    /** @return array{DeclarationPrefix, int} The attributes and modifiers of a parameter, and the token its type starts at */
     private function prefix(int $start, int $end): array
     {
         $attributes = [];
@@ -105,18 +94,18 @@ final readonly class DocumentationParameters
                 break;
             }
 
-            $modifiers[] = strtolower($token->text);
+            $modifiers[] = Modifier::from(strtolower($token->text));
             $i = $this->nextCode($i + 1, $end);
         }
 
-        return ['next' => $i, 'attributes' => $attributes, 'modifiers' => $modifiers];
+        return [new DeclarationPrefix($modifiers, $attributes), $i];
     }
 
     private function attributeEnd(int $start, int $end): int
     {
         $depth = 0;
         for ($i = $start; $i <= $end; ++$i) {
-            $depth += $this->depthChange($this->tokens[$i]);
+            $depth += Punctuation::depthChange($this->tokens[$i]);
             if (0 === $depth) {
                 return $i;
             }

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationParameters;
+use KaririCode\Devkit\Documentation\Modifier;
+use KaririCode\Devkit\Documentation\Parameter;
 use PhpToken;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -13,6 +15,7 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 #[CoversClass(DocumentationParameters::class)]
+#[CoversClass(Parameter::class)]
 final class DocumentationParametersTest extends TestCase
 {
     #[Test]
@@ -71,7 +74,7 @@ final class DocumentationParametersTest extends TestCase
         yield 'type without a variable' => ['<?php function make(int $size, string) {}', 'Missing declared parameter variable.'];
     }
 
-    /** @return list<array<string, mixed>> */
+    /** @return list<array<string, mixed>> The parameters of the first list, field by field */
     private function extract(string $code, bool $parse = true): array
     {
         $tokens = array_values(array_filter(
@@ -86,7 +89,10 @@ final class DocumentationParametersTest extends TestCase
                 ++$depth;
             }
             if (')' === $token->text && 0 === --$depth) {
-                return new DocumentationParameters($tokens, $code)->extract((int) $open, $index);
+                return array_map(static fn(Parameter $parameter): array => [
+                    ...get_object_vars($parameter),
+                    'modifiers' => array_map(static fn(Modifier $modifier): string => $modifier->value, $parameter->modifiers),
+                ], new DocumentationParameters($tokens, $code)->extract((int) $open, $index));
             }
         }
 
@@ -107,11 +113,9 @@ final class DocumentationParametersTest extends TestCase
             'type' => $type,
             'byReference' => $byReference,
             'variadic' => $variadic,
-            'hasDefault' => null !== $default,
-            'defaultExpression' => $default,
+            'default' => $default,
             'modifiers' => $modifiers,
             'attributes' => $attributes,
-            'promoted' => [] !== $modifiers,
         ];
     }
 }

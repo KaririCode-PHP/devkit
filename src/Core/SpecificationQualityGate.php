@@ -24,24 +24,20 @@ use const TOKEN_PARSE;
  * is then incomplete rather than a guess.
  *
  * @internal
- *
- * @phpstan-import-type Result from SpecificationDeclarations
- *
- * @phpstan-type Verdict array{'passed'|'warning'|'failed'|'incomplete', string}
  */
 final readonly class SpecificationQualityGate
 {
     public function __construct(private Specification $specification) {}
 
-    /** @return list<Result> */
+    /** @return list<SpecificationResult> */
     public function check(ProjectContext $context): array
     {
         $root = $context->projectRoot;
 
         return [
             $context->rootConfigs
-                ? $this->result('root_configs', ['passed', 'kcode runs the configuration committed at the root'])
-                : $this->result('root_configs', ['failed', "kcode runs its generated configuration; set 'root_configs' => true in devkit.php"]),
+                ? SpecificationResult::passed('root_configs', 'kcode runs the configuration committed at the root')
+                : SpecificationResult::failed('root_configs', "kcode runs its generated configuration; set 'root_configs' => true in devkit.php"),
             $this->file($root, 'phpstan', RootConfigs::PHPSTAN, $this->phpstan(...)),
             $this->file($root, 'psalm', RootConfigs::PSALM, $this->psalm(...)),
             $this->file($root, 'php-cs-fixer', RootConfigs::PHP_CS_FIXER, $this->codeStyle(...)),
@@ -49,10 +45,9 @@ final readonly class SpecificationQualityGate
         ];
     }
 
-    /** @return Verdict */
-    private function phpstan(string $name, string $contents): array
+    private function phpstan(CommittedConfiguration $file): SpecificationResult
     {
-        $neon = (string) preg_replace('/(?:^|\s)#.*$/m', '', $contents);
+        $neon = (string) preg_replace('/(?:^|\s)#.*$/m', '', $file->contents);
         $level = 1 === preg_match('/^\s*level:\s*[\'"]?(\w+)[\'"]?\s*$/m', $neon, $match) ? $match[1] : null;
         $baseline = 1 === preg_match('/^\s*-\s*[\'"]?[^\s\'"]*baseline[^\s\'"]*\.(?:neon|php)[\'"]?\s*$/mi', $neon);
         $expected = $this->specification->phpstanLevel;
@@ -61,15 +56,14 @@ final readonly class SpecificationQualityGate
             \sprintf('sets level %s where the specification asks for %s', $level ?? 'none', $expected) => null !== $level && $level !== $expected,
         ]));
 
-        return $this->verdict($name, $problems, null === $level ? 'sets no level itself, which a file it includes may set' : null, \sprintf('level %s, no baseline', $expected));
+        return $this->verdict($file, $problems, null === $level ? 'sets no level itself, which a file it includes may set' : null, \sprintf('level %s, no baseline', $expected));
     }
 
-    /** @return Verdict */
-    private function psalm(string $name, string $contents): array
+    private function psalm(CommittedConfiguration $file): SpecificationResult
     {
-        $element = $this->element($contents, 'psalm');
+        $element = $this->element($file->contents, 'psalm');
         if (null === $element) {
-            return ['incomplete', $name . ' has no psalm element'];
+            return SpecificationResult::incomplete($file->tool, $file->name . ' has no psalm element');
         }
         $level = self::attribute($element, 'errorLevel');
         $expected = (string) $this->specification->psalmErrorLevel;
@@ -78,78 +72,72 @@ final readonly class SpecificationQualityGate
             \sprintf('sets errorLevel %s where the specification asks for %s', $level ?? 'none', $expected) => $level !== $expected,
         ]));
 
-        return $this->verdict($name, $problems, null, \sprintf('errorLevel %s, no baseline', $expected));
+        return $this->verdict($file, $problems, null, \sprintf('errorLevel %s, no baseline', $expected));
     }
 
-    /** @return Verdict */
-    private function codeStyle(string $name, string $contents): array
+    private function codeStyle(CommittedConfiguration $file): SpecificationResult
     {
         try {
-            $strings = $this->strings($contents);
+            $strings = $this->strings($file->contents);
         } catch (ParseError) {
-            return ['incomplete', $name . ' is not valid PHP'];
+            return SpecificationResult::incomplete($file->tool, $file->name . ' is not valid PHP');
         }
         $ruleSet = $this->specification->csRuleSets[0];
         $aliases = array_values(array_intersect(\array_slice($this->specification->csRuleSets, 1), $strings));
         $alias = $aliases[0] ?? null;
 
         return match (true) {
-            \in_array($ruleSet, $strings, true) => ['passed', $name . ' enables ' . $ruleSet],
-            null !== $alias => ['warning', \sprintf('%s enables %s, which the specification accepts in place of %s', $name, $alias, $ruleSet)],
-            default => ['failed', \sprintf('%s does not enable %s', $name, $ruleSet)],
+            \in_array($ruleSet, $strings, true) => SpecificationResult::passed($file->tool, $file->name . ' enables ' . $ruleSet),
+            null !== $alias => SpecificationResult::warning($file->tool, \sprintf('%s enables %s, which the specification accepts in place of %s', $file->name, $alias, $ruleSet)),
+            default => SpecificationResult::failed($file->tool, \sprintf('%s does not enable %s', $file->name, $ruleSet)),
         };
     }
 
-    /** @return Verdict */
-    private function phpunit(string $name, string $contents): array
+    private function phpunit(CommittedConfiguration $file): SpecificationResult
     {
-        $element = $this->element($contents, 'phpunit');
+        $element = $this->element($file->contents, 'phpunit');
         if (null === $element) {
-            return ['incomplete', $name . ' has no phpunit element'];
+            return SpecificationResult::incomplete($file->tool, $file->name . ' has no phpunit element');
         }
         $flags = $this->specification->phpunitFlags;
         $missing = array_values(array_filter($flags, static fn(string $flag): bool => ! \in_array(self::attribute($element, $flag), ['true', '1'], true)));
 
         return [] === $missing
-            ? ['passed', \sprintf('%s sets %s to true', $name, implode(', ', $flags))]
-            : ['failed', \sprintf('%s does not set %s to true', $name, implode(', ', $missing))];
+            ? SpecificationResult::passed($file->tool, \sprintf('%s sets %s to true', $file->name, implode(', ', $flags)))
+            : SpecificationResult::failed($file->tool, \sprintf('%s does not set %s to true', $file->name, implode(', ', $missing)));
     }
 
     /**
      * Incomplete when something could not be read, failed when the file breaks a rule, passed otherwise.
      *
      * @param list<string> $problems What the file does against the specification
-     *
-     * @return Verdict
      */
-    private function verdict(string $name, array $problems, ?string $unread, string $conforming): array
+    private function verdict(CommittedConfiguration $file, array $problems, ?string $unread, string $conforming): SpecificationResult
     {
         $breaks = implode(', and ', $problems);
 
         return match (true) {
-            null !== $unread => ['incomplete', $name . ' ' . $unread . ('' === $breaks ? '' : '; it also ' . $breaks)],
-            '' !== $breaks => ['failed', $name . ' ' . $breaks],
-            default => ['passed', $name . ': ' . $conforming],
+            null !== $unread => SpecificationResult::incomplete($file->tool, $file->name . ' ' . $unread . ('' === $breaks ? '' : '; it also ' . $breaks)),
+            '' !== $breaks => SpecificationResult::failed($file->tool, $file->name . ' ' . $breaks),
+            default => SpecificationResult::passed($file->tool, $file->name . ': ' . $conforming),
         };
     }
 
     /**
-     * The verdict on the first configuration of a tool committed at the root.
+     * The result for the first configuration of a tool committed at the root.
      *
-     * @param list<string>                      $candidates
-     * @param Closure(string, string): Verdict $check      The check of the name and the contents of the file
-     *
-     * @return Result
+     * @param list<string>                                         $candidates
+     * @param Closure(CommittedConfiguration): SpecificationResult $check      The check of the tool
      */
-    private function file(string $root, string $tool, array $candidates, Closure $check): array
+    private function file(string $root, string $tool, array $candidates, Closure $check): SpecificationResult
     {
         $name = RootConfigs::find($root, $candidates);
         if (null === $name) {
-            return $this->result($tool, ['failed', 'no configuration committed at the root: ' . implode(', ', $candidates)]);
+            return SpecificationResult::failed($tool, 'no configuration committed at the root: ' . implode(', ', $candidates));
         }
         $contents = file_get_contents($root . DIRECTORY_SEPARATOR . $name);
 
-        return $this->result($tool, false === $contents ? ['incomplete', $name . ' cannot be read'] : $check($name, $contents));
+        return false === $contents ? SpecificationResult::incomplete($tool, $name . ' cannot be read') : $check(new CommittedConfiguration($tool, $name, $contents));
     }
 
     /** The attributes of the first element of that name, outside comments; null when there is none. */
@@ -175,15 +163,5 @@ final readonly class SpecificationQualityGate
         $literals = array_filter(PhpToken::tokenize($php, TOKEN_PARSE), static fn(PhpToken $token): bool => $token->is(T_CONSTANT_ENCAPSED_STRING));
 
         return array_values(array_map(static fn(PhpToken $token): string => substr($token->text, 1, -1), $literals));
-    }
-
-    /**
-     * @param Verdict $verdict
-     *
-     * @return Result
-     */
-    private function result(string $check, array $verdict): array
-    {
-        return ['check' => $check, 'status' => $verdict[0], 'message' => $verdict[1]];
     }
 }

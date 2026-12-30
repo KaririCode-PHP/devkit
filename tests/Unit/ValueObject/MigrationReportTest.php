@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\ValueObject;
 
 use KaririCode\Devkit\ValueObject\MigrationReport;
+use KaririCode\Devkit\ValueObject\ScriptRewrite;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(MigrationReport::class)]
+#[CoversClass(ScriptRewrite::class)]
 final class MigrationReportTest extends TestCase
 {
     #[Test]
@@ -72,7 +74,7 @@ final class MigrationReportTest extends TestCase
             redundantCachePaths: [],
             legacyDockerPaths: ['docker/php/Dockerfile', 'compose.yaml'],
             relocatedPackages: ['rector/rector' => '^2.0'],
-            scriptRewrites: ['test' => ['from' => 'vendor/bin/phpunit', 'to' => 'kcode test']],
+            scriptRewrites: ['test' => new ScriptRewrite('vendor/bin/phpunit', 'kcode test')],
         );
 
         $this->assertSame(4, $report->totalItems);
@@ -89,7 +91,7 @@ final class MigrationReportTest extends TestCase
         $none = new MigrationReport('/app', [], ['phpstan.neon'], ['.phpunit.cache'], ['compose.yaml']);
         $removed = new MigrationReport('/app', ['phpunit/phpunit' => '^11.0'], [], []);
         $relocated = new MigrationReport('/app', [], [], [], relocatedPackages: ['rector/rector' => '^2.0']);
-        $rewritten = new MigrationReport('/app', [], [], [], scriptRewrites: ['test' => ['from' => 'vendor/bin/phpunit', 'to' => 'kcode test']]);
+        $rewritten = new MigrationReport('/app', [], [], [], scriptRewrites: ['test' => new ScriptRewrite('vendor/bin/phpunit', 'kcode test')]);
 
         $this->assertTrue($none->hasRedundancies);
         $this->assertTrue($none->hasDockerPaths());

@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 use FilesystemIterator;
+use KaririCode\Devkit\Documentation\Inventory;
+use KaririCode\Devkit\Documentation\Package;
+use KaririCode\Devkit\Documentation\RasterFormat;
+use KaririCode\Devkit\Documentation\Source;
+use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Exception\InvalidDocumentationSourceException;
 use KaririCode\Devkit\Exception\UnusableDocumentationSourceException;
 use RecursiveDirectoryIterator;
@@ -22,13 +27,13 @@ use SplFileInfo;
 final class DocumentationInventory
 {
     private const array ROOT_FILES = [
-        'composer.json' => 'package',
-        'README.md' => 'overview',
-        'README.pt-br.md' => 'translation',
-        'LICENSE' => 'license',
-        'CHANGELOG.md' => 'changelog',
-        'SECURITY.md' => 'security',
-        'CONTRIBUTING.md' => 'contribution',
+        'composer.json' => SourceRole::Package,
+        'README.md' => SourceRole::Overview,
+        'README.pt-br.md' => SourceRole::Translation,
+        'LICENSE' => SourceRole::License,
+        'CHANGELOG.md' => SourceRole::Changelog,
+        'SECURITY.md' => SourceRole::Security,
+        'CONTRIBUTING.md' => SourceRole::Contribution,
     ];
 
     private const array DIRECTORIES = [
@@ -38,22 +43,12 @@ final class DocumentationInventory
         'examples' => ['php', 'md', 'json', 'yaml', 'yml'],
     ];
 
-    /**
-     * @return array{schemaVersion: string, package: array{name: string, php: string},
-     *     sources: list<array{path: string, role: string, sha256: string}>, issues: list<string>}
-     */
-    public function discover(string $root): array
+    public function discover(string $root): Inventory
     {
         $sources = $this->collect($root);
         $package = $this->package($root);
-        $issues = $this->issues($sources, $package);
 
-        return [
-            'schemaVersion' => '1.0',
-            'package' => $package,
-            'sources' => array_values($sources),
-            'issues' => $issues,
-        ];
+        return new Inventory($package, array_values($sources), $this->issues($sources, $package));
     }
 
     public function acceptsPath(string $path): bool
@@ -69,14 +64,14 @@ final class DocumentationInventory
         }
 
         $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-        if (\in_array($extension, ['png', 'jpg', 'jpeg', 'webp'], true)) {
+        if (RasterFormat::ofExtension($extension) instanceof RasterFormat) {
             return str_starts_with($path, 'docs/assets/');
         }
 
         return \in_array($extension, self::DIRECTORIES[$directory], true);
     }
 
-    /** @return array<string, array{path: string, role: string, sha256: string}> */
+    /** @return array<string, Source> The sources by path */
     private function collect(string $root): array
     {
         $sources = [];
@@ -135,39 +130,37 @@ final class DocumentationInventory
         }
     }
 
-    /** @return array{path: string, role: string, sha256: string} */
-    private function source(string $root, string $path, string $role): array
+    private function source(string $root, string $path, SourceRole $role): Source
     {
         $hash = hash_file('sha256', $root . '/' . $path);
         if (false === $hash) {
             throw UnusableDocumentationSourceException::hashUnavailable($path);
         }
 
-        return ['path' => $path, 'role' => $role, 'sha256' => $hash];
+        return new Source($path, $role, $hash);
     }
 
-    private function role(string $path, string $directory): string
+    private function role(string $path, string $directory): SourceRole
     {
         if ('docs' !== $directory) {
             return match ($directory) {
-                'src' => 'implementation',
-                'tests' => 'test',
-                'examples' => 'example',
-                default => 'document',
+                'src' => SourceRole::Implementation,
+                'tests' => SourceRole::Test,
+                'examples' => SourceRole::Example,
+                default => SourceRole::Document,
             };
         }
 
         return match (strtolower(explode('/', $path)[1] ?? '')) {
-            'adr' => 'decision',
-            'spec' => 'specification',
-            'quality' => 'evidence',
-            'assets' => \in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), ['png', 'jpg', 'jpeg', 'webp'], true) ? 'asset' : 'document',
-            default => 'document',
+            'adr' => SourceRole::Decision,
+            'spec' => SourceRole::Specification,
+            'quality' => SourceRole::Evidence,
+            'assets' => RasterFormat::ofExtension(strtolower(pathinfo($path, PATHINFO_EXTENSION))) instanceof RasterFormat ? SourceRole::Asset : SourceRole::Document,
+            default => SourceRole::Document,
         };
     }
 
-    /** @return array{name: string, php: string} */
-    private function package(string $root): array
+    private function package(string $root): Package
     {
         $content = file_get_contents($root . '/composer.json');
         if (false === $content) {
@@ -178,18 +171,17 @@ final class DocumentationInventory
             throw InvalidDocumentationSourceException::invalidPackageMetadata();
         }
 
-        return [
-            'name' => Decoded::string($metadata['name'] ?? null) ?? '',
-            'php' => Decoded::string(Decoded::array($metadata['require'] ?? null)['php'] ?? null) ?? '',
-        ];
+        return new Package(
+            Decoded::string($metadata['name'] ?? null) ?? '',
+            Decoded::string(Decoded::array($metadata['require'] ?? null)['php'] ?? null) ?? '',
+        );
     }
 
     /**
-     * @param array<string, array{path: string, role: string, sha256: string}> $sources
-     * @param array{name: string, php: string} $package
+     * @param array<string, Source> $sources
      * @return list<string>
      */
-    private function issues(array $sources, array $package): array
+    private function issues(array $sources, Package $package): array
     {
         $issues = [];
         foreach (['composer.json', 'README.md', 'LICENSE'] as $required) {
@@ -198,10 +190,10 @@ final class DocumentationInventory
             }
         }
 
-        if (1 !== preg_match('~^[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*$~D', $package['name'])) {
+        if (1 !== preg_match('~^[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*$~D', $package->name)) {
             $issues[] = 'Missing or invalid Composer package name.';
         }
-        if ('' === trim($package['php'])) {
+        if ('' === trim($package->php)) {
             $issues[] = 'Missing Composer PHP constraint.';
         }
 

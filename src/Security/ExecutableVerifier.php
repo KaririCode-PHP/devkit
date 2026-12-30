@@ -11,6 +11,8 @@ namespace KaririCode\Devkit\Security;
  */
 final readonly class ExecutableVerifier
 {
+    private const int MAX_BYTES = 536_870_912;
+
     public function verify(string $path, string $sha256): ExecutableAdmission
     {
         if ('Linux' !== PHP_OS_FAMILY || ! str_starts_with($path, '/') || str_contains($path, "\0") || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $sha256)) {
@@ -42,10 +44,11 @@ final readonly class ExecutableVerifier
         if (false === $before) {
             return ExecutableAdmission::Missing;
         }
-        if (0o100000 !== ($before['mode'] & 0o170000) || ! is_executable($path) || 0 !== ($before['mode'] & 0o6022)) {
+        $mode = new FileMode($before['mode']);
+        if (! $mode->isRegularFile() || ! is_executable($path) || $mode->isShared() || $mode->changesIdentity()) {
             return ExecutableAdmission::UnsafeMode;
         }
-        if ($before['size'] < 1 || $before['size'] > 536_870_912) {
+        if ($before['size'] < 1 || $before['size'] > self::MAX_BYTES) {
             return ExecutableAdmission::UnsafeMode;
         }
 

@@ -15,6 +15,14 @@ use KaririCode\Devkit\Exception\UnsupportedBoundedExecutionEnvironmentException;
  */
 final readonly class BoundedExecutor
 {
+    /** The signal by its number: PHP names it in the pcntl extension, which Devkit does not require. */
+    private const int SIGKILL = 9;
+
+    /** The longest wait for output before the deadline and the cancellation are looked at again. */
+    private const int WAIT_US = 10_000;
+
+    private const int CHUNK_BYTES = 8192;
+
     /** @param (Closure(): bool)|null $cancel */
     public function __construct(private ?Closure $cancel = null) {}
 
@@ -44,7 +52,7 @@ final readonly class BoundedExecutor
     /** The budget is checked first, then the host and the paths. */
     private function validate(string $executable, string $directory, ExecutionBudget $budget): void
     {
-        if ($budget->timeoutMs < 1 || $budget->timeoutMs > 300_000 || $budget->outputBytes < 1 || $budget->outputBytes > 16_777_216) {
+        if ($budget->timeoutMs < 1 || $budget->timeoutMs > ExecutionBudget::MAX_TIMEOUT_MS || $budget->outputBytes < 1 || $budget->outputBytes > ExecutionBudget::MAX_OUTPUT_BYTES) {
             throw InvalidBoundedExecutionBudgetException::outsideSupportedRange();
         }
         if ('Linux' !== PHP_OS_FAMILY || ! str_starts_with($executable, '/') || ! is_dir($directory) || ! str_starts_with($directory, '/')) {
@@ -75,7 +83,7 @@ final readonly class BoundedExecutor
             if (ExecutionOutcome::Completed !== $result->outcome) {
                 // SIGKILL is limited to the direct child. No descendant-tree guarantee.
                 if (proc_get_status($process)['running']) {
-                    proc_terminate($process, 9);
+                    proc_terminate($process, self::SIGKILL);
                 }
             }
             fclose($pipes[1]);
@@ -132,7 +140,7 @@ final readonly class BoundedExecutor
     }
 
     /**
-     * Waits up to 10 ms for output and appends what arrives to the output of its stream.
+     * Waits for output, at most WAIT_US, and appends what arrives to the output of its stream.
      * @param array{resource, resource} $streams Standard output and standard error
      * @param array{string, string} $output What each stream wrote so far
      * @return ExecutionOutcome|null The outcome of a failed read or of output over the limit; null otherwise
@@ -153,13 +161,13 @@ final readonly class BoundedExecutor
         }
         $write = null;
         $except = null;
-        $wait = min(10_000, max(0, intdiv($deadline - hrtime(true), 1000)));
+        $wait = min(self::WAIT_US, max(0, intdiv($deadline - hrtime(true), 1000)));
         if (false === @stream_select($read, $write, $except, 0, $wait)) {
             return ExecutionOutcome::IoError;
         }
         foreach ($read as $stream) {
             $remaining = $limit - \strlen($output[0]) - \strlen($output[1]);
-            $chunk = fread($stream, max(1, min(8192, $remaining + 1)));
+            $chunk = fread($stream, max(1, min(self::CHUNK_BYTES, $remaining + 1)));
             if (false === $chunk) {
                 return ExecutionOutcome::IoError;
             }

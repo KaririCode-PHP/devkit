@@ -13,7 +13,9 @@ use const JSON_UNESCAPED_SLASHES;
 use KaririCode\Devkit\Core\DevkitConfig;
 use KaririCode\Devkit\Core\DevkitConfigWriter;
 use KaririCode\Devkit\Core\MigrationService;
+use KaririCode\Devkit\ValueObject\ManifestChanges;
 use KaririCode\Devkit\ValueObject\MigrationReport;
+use KaririCode\Devkit\ValueObject\ScriptRewrite;
 
 use const PHP_EOL;
 
@@ -27,6 +29,7 @@ use RecursiveIteratorIterator;
 use SplFileInfo;
 
 #[CoversClass(MigrationService::class)]
+#[CoversClass(ManifestChanges::class)]
 #[UsesClass(MigrationReport::class)]
 #[UsesClass(DevkitConfigWriter::class)]
 #[UsesClass(DevkitConfig::class)]
@@ -204,14 +207,14 @@ final class MigrationServiceTest extends TestCase
             redundantConfigFiles: [],
             redundantCachePaths: [],
             relocatedPackages: ['mockery/mockery' => '^1.6'],
-            scriptRewrites: ['test' => ['from' => 'phpunit', 'to' => 'kcode test']],
+            scriptRewrites: ['test' => new ScriptRewrite('phpunit', 'kcode test')],
         );
 
         $result = $this->service->updateComposerManifest($report);
 
-        $this->assertSame(['phpunit/phpunit', 'mockery/mockery'], $result['packages']);
-        $this->assertSame(['test'], $result['scripts']);
-        $this->assertTrue($result['relocated']);
+        $this->assertSame(['phpunit/phpunit', 'mockery/mockery'], $result->packages);
+        $this->assertSame(['test'], $result->scripts);
+        $this->assertTrue($result->relocated);
 
         $updated = (string) file_get_contents($this->tmpDir . '/composer.json');
 
@@ -240,8 +243,8 @@ final class MigrationServiceTest extends TestCase
 
         $result = $this->service->updateComposerManifest($report);
 
-        $this->assertFalse($result['relocated']);
-        $this->assertSame([], $result['packages']);
+        $this->assertFalse($result->relocated);
+        $this->assertSame([], $result->packages);
         $this->assertStringContainsString('mockery/mockery', (string) file_get_contents($this->tmpDir . '/composer.json'));
 
         unlink($this->tmpDir . '/devkit.php');

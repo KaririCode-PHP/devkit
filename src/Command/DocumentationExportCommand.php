@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationKnowledgeExport;
+use KaririCode\Devkit\Documentation\KnowledgeExportRecord;
 use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
@@ -16,6 +17,8 @@ use Override;
  */
 final class DocumentationExportCommand extends AbstractCommand
 {
+    private const string RELEASE = '--release=';
+
     #[Override]
     public function name(): string
     {
@@ -38,15 +41,15 @@ final class DocumentationExportCommand extends AbstractCommand
     public function execute(Devkit $devkit, array $arguments): int
     {
         $tag = null;
-        if (1 === \count($arguments) && str_starts_with($arguments[0], '--release=')) {
-            $tag = substr($arguments[0], 10);
+        if (1 === \count($arguments) && str_starts_with($arguments[0], self::RELEASE)) {
+            $tag = substr($arguments[0], \strlen(self::RELEASE));
         } elseif ([] !== $arguments && ['--provenance'] !== $arguments) {
             throw InvalidDocumentationCommandArgumentsException::duringExport();
         }
 
-        $report = new DocumentationKnowledgeExport()->build($devkit->context()->projectRoot, ['--provenance'] === $arguments, $tag);
-        $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $export = new DocumentationKnowledgeExport()->build($devkit->context()->projectRoot, ['--provenance'] === $arguments, $tag);
+        $this->line(json_encode(KnowledgeExportRecord::fields($export), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
-        return true === $report['passed'] ? 0 : 1;
+        return [] === $export->issues ? 0 : 1;
     }
 }

@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationPortalAssets;
+use KaririCode\Devkit\Documentation\RasterFormat;
+use KaririCode\Devkit\Documentation\Source;
+use KaririCode\Devkit\Documentation\SourceRole;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationPortalAssets::class)]
+#[CoversClass(RasterFormat::class)]
+#[CoversClass(Source::class)]
 final class DocumentationPortalAssetsTest extends DocumentationProjectTestCase
 {
     private const string PNG = "\x89PNG\r\n\x1a\n";
@@ -23,7 +28,7 @@ final class DocumentationPortalAssetsTest extends DocumentationProjectTestCase
             $this->source('docs/assets/photo.jpg', self::JPEG),
             $this->source('docs/assets/scan.JPEG', self::JPEG),
             $this->source('docs/assets/icon.webp', self::WEBP),
-            $this->source('docs/guide.md', "# Guide\n", 'document'),
+            $this->source('docs/guide.md', "# Guide\n", SourceRole::Document),
         ];
         $issues = [];
 
@@ -73,11 +78,10 @@ final class DocumentationPortalAssetsTest extends DocumentationProjectTestCase
         ], $issues);
     }
 
-    /** @return array{path: string, role: string, sha256: string} */
-    private function source(string $path, string $bytes, string $role = 'asset'): array
+    private function source(string $path, string $bytes, SourceRole $role = SourceRole::Asset): Source
     {
         $this->write($path, $bytes);
 
-        return ['path' => $path, 'role' => $role, 'sha256' => hash('sha256', $bytes)];
+        return new Source($path, $role, hash('sha256', $bytes));
     }
 }

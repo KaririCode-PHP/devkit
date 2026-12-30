@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\CodeExample;
+use KaririCode\Devkit\Documentation\ExampleOutcome;
+use KaririCode\Devkit\Documentation\ExampleProgram;
+use KaririCode\Devkit\Documentation\ExampleRunReport;
+use KaririCode\Devkit\Documentation\ExampleStatus;
 use KaririCode\Devkit\ValueObject\ToolResult;
 
 /**
@@ -16,17 +21,13 @@ use KaririCode\Devkit\ValueObject\ToolResult;
  * This runs the project's own code, as its tests do: run it on a checkout you trust.
  *
  * @internal
- *
- * @phpstan-import-type Example from DocumentationExampleCollection
- * @phpstan-type Outcome array{path: string, line: int, status: 'passed'|'failed'|'timeout'|'incomplete'|'skipped',
- *     exitCode: int|null, elapsedSeconds: float, output: string}
- * @phpstan-type Report array{schemaVersion: string, status: 'passed'|'failed'|'incomplete', message: string,
- *     timeoutSeconds: int, summary: array{examples: int, run: int, skipped: int, passed: int, failed: int},
- *     examples: list<Outcome>}
  */
 final readonly class DocumentationExampleRun
 {
     public const string PRELUDE = 'tests/Documentation/prelude.php';
+
+    /** The time an example may take when the caller sets none. */
+    public const int DEFAULT_TIMEOUT_SECONDS = 30;
 
     /** The longest output an outcome keeps, from its end. */
     private const int OUTPUT_LIMIT = 4000;
@@ -38,42 +39,38 @@ final readonly class DocumentationExampleRun
     public function __construct(
         private ProcessExecutor $executor,
         private string $php,
-        private int $timeoutSeconds = 30,
+        private int $timeoutSeconds = self::DEFAULT_TIMEOUT_SECONDS,
         private DocumentationExampleCollection $collection = new DocumentationExampleCollection(),
     ) {}
 
-    /**
-     * Runs every example of the project, writing the programs into a directory the caller owns and removes.
-     *
-     * @return Report
-     */
-    public function run(string $root, string $workDirectory): array
+    /** Runs every example of the project, writing the programs into a directory the caller owns and removes. */
+    public function run(string $root, string $workDirectory): ExampleRunReport
     {
         if (! is_file($root . '/vendor/autoload.php')) {
-            return $this->report([], 'vendor/autoload.php is missing: install the project dependencies (composer install).');
+            return new ExampleRunReport([], $this->timeoutSeconds, 'vendor/autoload.php is missing: install the project dependencies (composer install).');
         }
 
         if (! is_dir($workDirectory) || ! is_writable($workDirectory)) {
-            return $this->report([], 'Cannot write the examples to ' . $workDirectory . '.');
+            return new ExampleRunReport([], $this->timeoutSeconds, 'Cannot write the examples to ' . $workDirectory . '.');
         }
 
         $bootstrap = $workDirectory . '/bootstrap.php';
         file_put_contents($bootstrap, $this->bootstrap($root));
         $outcomes = [];
         foreach ($this->collection->collect($root) as $index => $example) {
-            if (! $example['runs']) {
-                $outcomes[] = ['path' => $example['path'], 'line' => $example['line'], 'status' => 'skipped', 'exitCode' => null, 'elapsedSeconds' => 0.0, 'output' => ''];
+            if (! $example->runs) {
+                $outcomes[] = new ExampleOutcome($example, ExampleStatus::Skipped);
 
                 continue;
             }
 
             $file = $workDirectory . '/example-' . ($index + 1) . '.php';
-            [$program, $offset] = $this->program($example['code']);
-            file_put_contents($file, $program);
-            $outcomes[] = $this->outcome($example, $this->execute($file, $bootstrap), $file, $offset);
+            $program = $this->program($example->code);
+            file_put_contents($file, $program->code);
+            $outcomes[] = $this->outcome($example, $this->execute($file, $bootstrap), $file, $program->offset);
         }
 
-        return $this->report($outcomes, '');
+        return new ExampleRunReport($outcomes, $this->timeoutSeconds);
     }
 
     /**
@@ -102,20 +99,18 @@ final readonly class DocumentationExampleRun
     }
 
     /**
-     * The program of an example, and the number of lines written before its code. Code that does not open
-     * PHP is preceded by `<?php` and, unless it declares them, by strict types, as KaririCode code is.
-     *
-     * @return array{string, int}
+     * The program of an example. Code that does not open PHP is preceded by `<?php` and, unless it declares
+     * them, by strict types, as KaririCode code is.
      */
-    private function program(string $code): array
+    private function program(string $code): ExampleProgram
     {
         if (str_starts_with(ltrim($code), '<?php')) {
-            return [$code . "\n", 0];
+            return new ExampleProgram($code . "\n", 0);
         }
 
         $header = "<?php\n\n" . (str_contains($code, 'strict_types') ? '' : "declare(strict_types=1);\n\n");
 
-        return [$header . $code . "\n", substr_count($header, "\n")];
+        return new ExampleProgram($header . $code . "\n", substr_count($header, "\n"));
     }
 
     private function execute(string $file, string $bootstrap): ToolResult
@@ -125,37 +120,30 @@ final readonly class DocumentationExampleRun
         return $this->executor->execute('php', $command, true, $this->timeoutSeconds);
     }
 
-    /**
-     * @param Example $example
-     * @return Outcome
-     */
-    private function outcome(array $example, ToolResult $result, string $file, int $offset): array
+    private function outcome(CodeExample $example, ToolResult $result, string $file, int $offset): ExampleOutcome
     {
         $status = match (true) {
-            $result->timedOut => 'timeout',
-            127 === $result->exitCode => 'incomplete',
-            $result->success => 'passed',
-            default => 'failed',
+            $result->timedOut => ExampleStatus::Timeout,
+            ProcessExecutor::NOT_FOUND === $result->exitCode => ExampleStatus::Incomplete,
+            $result->success => ExampleStatus::Passed,
+            default => ExampleStatus::Failed,
         };
-        $output = 'passed' === $status ? '' : $this->relocate(trim($result->stdout . "\n" . $result->stderr), $file, $example, $offset);
+        $output = ExampleStatus::Passed === $status ? '' : $this->relocate(trim($result->stdout . "\n" . $result->stderr), $file, $example, $offset);
 
-        return [
-            'path' => $example['path'],
-            'line' => $example['line'],
-            'status' => $status,
-            'exitCode' => $result->exitCode,
-            'elapsedSeconds' => $result->elapsedSeconds,
-            'output' => \strlen($output) > self::OUTPUT_LIMIT ? '…' . substr($output, -self::OUTPUT_LIMIT) : $output,
-        ];
+        return new ExampleOutcome(
+            $example,
+            $status,
+            $result->exitCode,
+            $result->elapsedSeconds,
+            \strlen($output) > self::OUTPUT_LIMIT ? '…' . substr($output, -self::OUTPUT_LIMIT) : $output,
+        );
     }
 
     /**
      * The output with the program's path and lines replaced by the example's source and lines, so a message
      * points at the line to change.
-     *
-     * @param Example $example
      */
-    private function relocate(string $output, string $file, array $example, int $offset): string
+    private function relocate(string $output, string $file, CodeExample $example, int $offset): string
     {
         // "file:12", "file on line 12" and the "file(12)" of a stack trace.
         $pattern = '~' . preg_quote($file, '~') . '(?::(\d+)| on line (\d+)|\((\d+)\))?~';
@@ -167,40 +155,9 @@ final readonly class DocumentationExampleRun
                 default => null,
             };
 
-            return $example['path'] . (null === $form ? '' : \sprintf($form[0], $example['line'] + max(0, (int) $form[1] - 1 - $offset)));
+            return $example->path . (null === $form ? '' : \sprintf($form[0], $example->line + max(0, (int) $form[1] - 1 - $offset)));
         }, $output) ?? $output;
 
         return str_replace(\dirname($file) . '/bootstrap.php', 'kcode-bootstrap.php', $output);
-    }
-
-    /**
-     * @param list<Outcome> $outcomes
-     * @return Report
-     */
-    private function report(array $outcomes, string $message): array
-    {
-        $statuses = array_column($outcomes, 'status');
-        $passed = \count(array_keys($statuses, 'passed', true));
-        $skipped = \count(array_keys($statuses, 'skipped', true));
-        $failed = \count($outcomes) - $passed - $skipped;
-
-        return [
-            'schemaVersion' => '1.0',
-            'status' => match (true) {
-                '' !== $message, \in_array('incomplete', $statuses, true) => 'incomplete',
-                $failed > 0 => 'failed',
-                default => 'passed',
-            },
-            'message' => $message,
-            'timeoutSeconds' => $this->timeoutSeconds,
-            'summary' => [
-                'examples' => \count($outcomes),
-                'run' => \count($outcomes) - $skipped,
-                'skipped' => $skipped,
-                'passed' => $passed,
-                'failed' => $failed,
-            ],
-            'examples' => $outcomes,
-        ];
     }
 }

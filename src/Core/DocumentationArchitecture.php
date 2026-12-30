@@ -4,197 +4,148 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use Generator;
+use KaririCode\Devkit\Documentation\Architecture;
+use KaririCode\Devkit\Documentation\Dependency;
+use KaririCode\Devkit\Documentation\DependencyRelation;
+use KaririCode\Devkit\Documentation\DependencyStatus;
+use KaririCode\Devkit\Documentation\MemberKind;
+use KaririCode\Devkit\Documentation\ReferenceGraph;
+use KaririCode\Devkit\Documentation\Symbol;
+use KaririCode\Devkit\Documentation\SymbolCoupling;
+use KaririCode\Devkit\Documentation\SymbolIndex;
+use KaririCode\Devkit\Documentation\TypeAtomKind;
+use KaririCode\Devkit\Documentation\TypeResolution;
+
 /**
  * Declaration-level architectural dependencies, not a runtime call graph.
  *
  * @internal
- *
- * @phpstan-import-type Symbol from DocumentationSymbols
- * @phpstan-import-type TypeResolution from DocumentationTypeResolver
- * @phpstan-import-type Graph from DocumentationNamespaceGraph
- * @phpstan-type Edge array{from: string, to: string, relation: string, path: string, line: int, member: ?string, status: string}
- * @phpstan-type Node array{name: string, kind: string, abstract: bool, path: string, line: int, sha256: string, incoming: int, outgoing: int, external: int, ambiguous: int}
- * @phpstan-type Links array{edges: list<Edge>, adjacency: array<string, array<string, true>>, incoming: array<string, array<string, true>>, external: array<string, array<string, true>>, uncertain: array<string, array<string, true>>}
  */
 final class DocumentationArchitecture
 {
-    /**
-     * @param list<Symbol> $symbols
-     * @return array{schemaVersion: string, nodes: list<Node>, edges: list<Edge>, cycles: list<list<string>>, ambiguous: list<string>, namespaces: Graph}
-     */
-    public function build(array $symbols): array
+    /** @param list<Symbol> $symbols */
+    public function build(array $symbols): Architecture
     {
-        $index = $this->index($symbols);
-        $edges = [];
+        $index = new SymbolIndex($symbols);
+        $declared = [];
         $ambiguous = [];
-        foreach ($index as $group) {
-            if (1 !== \count($group)) {
-                $ambiguous[] = $group[0]['name'];
-
-                continue;
-            }
-            array_push($edges, ...$this->edges($group[0]));
-        }
-
-        $links = $this->link($edges, $index);
-        $nodes = $this->nodes($index, $links);
-        $cycles = new DocumentationDependencyCycles()->find(array_column($nodes, 'name'), $links['adjacency']);
-
-        return ['schemaVersion' => '1.1', 'nodes' => $nodes, 'edges' => $links['edges'], 'cycles' => $cycles, 'ambiguous' => $ambiguous, 'namespaces' => new DocumentationNamespaceGraph()->build($nodes, $links['edges'])];
-    }
-
-    /**
-     * Group the declarations by their case-insensitive name, in name order.
-     *
-     * @param list<Symbol> $symbols
-     * @return array<string, non-empty-list<Symbol>>
-     */
-    private function index(array $symbols): array
-    {
-        $index = [];
-        foreach ($symbols as $symbol) {
-            $index[strtolower($symbol['name'])][] = $symbol;
-        }
-        ksort($index, SORT_STRING);
-
-        return $index;
-    }
-
-    /**
-     * Classify the target of each edge: outside the inventory, ambiguous, or internal under its declared name.
-     * The coupling maps hold each distinct pair once, keyed by lower-case name.
-     *
-     * @param list<Edge> $edges
-     * @param array<string, non-empty-list<Symbol>> $index
-     * @return Links
-     */
-    private function link(array $edges, array $index): array
-    {
-        $adjacency = [];
-        $incoming = [];
-        $external = [];
-        $uncertain = [];
-        foreach ($edges as &$edge) {
-            $from = strtolower($edge['from']);
-            $to = strtolower($edge['to']);
-            $matches = $index[$to] ?? [];
-            if ([] === $matches) {
-                $edge['status'] = 'outside-inventory';
-                $external[$from][$to] = true;
-            } elseif (1 !== \count($matches)) {
-                $edge['status'] = 'ambiguous';
-                $uncertain[$from][$to] = true;
+        foreach ($index->byName() as $group) {
+            if (1 === \count($group)) {
+                $declared[] = $group[0];
             } else {
-                $edge['status'] = 'internal';
-                $edge['to'] = $matches[0]['name'];
-                $adjacency[$from][$to] = true;
-                $incoming[$to][$from] = true;
+                $ambiguous[] = $group[0]->name;
             }
         }
-        unset($edge);
 
-        return ['edges' => $edges, 'adjacency' => $adjacency, 'incoming' => $incoming, 'external' => $external, 'uncertain' => $uncertain];
+        $edges = [];
+        foreach ($declared as $symbol) {
+            foreach ($this->targets($symbol) as $site => $target) {
+                $edges[] = $this->dependency($symbol, $target, $site, $index);
+            }
+        }
+        $internal = $this->graph($edges, DependencyStatus::Internal);
+
+        return new Architecture(
+            nodes: $this->nodes($declared, $edges, $internal),
+            edges: $edges,
+            cycles: new DocumentationDependencyCycles()->find(array_map(static fn(Symbol $symbol): string => $symbol->name, $declared), $internal),
+            ambiguous: $ambiguous,
+            namespaces: new DocumentationNamespaceGraph()->build($declared, $edges),
+        );
     }
 
     /**
-     * Describe each declaration whose name is unique, with its coupling.
+     * The coupling of each declaration whose name is unique.
      *
-     * @param array<string, non-empty-list<Symbol>> $index
-     * @param Links $links
-     * @return list<Node>
+     * @param list<Symbol> $declared
+     * @param list<Dependency> $edges
+     * @return list<SymbolCoupling>
      */
-    private function nodes(array $index, array $links): array
+    private function nodes(array $declared, array $edges, ReferenceGraph $internal): array
     {
-        $nodes = [];
-        foreach ($index as $key => $group) {
-            if (1 !== \count($group)) {
+        $external = $this->graph($edges, DependencyStatus::OutsideInventory);
+        $uncertain = $this->graph($edges, DependencyStatus::Ambiguous);
+
+        return array_map(static function (Symbol $symbol) use ($internal, $external, $uncertain): SymbolCoupling {
+            $key = strtolower($symbol->name);
+
+            return new SymbolCoupling($symbol, $internal->incoming($key), $internal->outgoing($key), $external->outgoing($key), $uncertain->outgoing($key));
+        }, $declared);
+    }
+
+    /**
+     * The dependencies of one status, by lower-case names.
+     *
+     * @param list<Dependency> $edges
+     */
+    private function graph(array $edges, DependencyStatus $status): ReferenceGraph
+    {
+        $targets = [];
+        foreach ($edges as $edge) {
+            if ($status !== $edge->status) {
                 continue;
             }
-            $symbol = $group[0];
-            $nodes[] = [
-                'name' => $symbol['name'],
-                'kind' => $symbol['kind'],
-                'abstract' => 'interface' === $symbol['kind'] || \in_array('abstract', $symbol['modifiers'], true),
-                'path' => $symbol['path'],
-                'line' => $symbol['line'],
-                'sha256' => $symbol['sha256'],
-                'incoming' => \count($links['incoming'][$key] ?? []),
-                'outgoing' => \count($links['adjacency'][$key] ?? []),
-                'external' => \count($links['external'][$key] ?? []),
-                'ambiguous' => \count($links['uncertain'][$key] ?? []),
-            ];
+            $from = strtolower($edge->from);
+            $to = strtolower($edge->to);
+            $targets[$from][$to] = ($targets[$from][$to] ?? 0) + 1;
         }
 
-        return $nodes;
+        return new ReferenceGraph($targets);
     }
 
-    /**
-     * @param Symbol $symbol
-     * @return list<Edge>
-     */
-    private function edges(array $symbol): array
+    /** @return Generator<DocumentationDependencySite, string> The name that each place of the declaration depends on */
+    private function targets(Symbol $symbol): Generator
     {
-        $edges = [];
-        $relationships = $symbol['resolvedRelationships'];
-        foreach (['extends', 'implements'] as $relation) {
-            foreach ($relationships[$relation] as $target) {
-                $edges[] = $this->edge($symbol, $target, new DocumentationDependencySite($relation, $symbol['line']));
+        foreach ($symbol->resolved->extends as $name) {
+            yield new DocumentationDependencySite(DependencyRelation::Extends, $symbol->line) => $name;
+        }
+        foreach ($symbol->resolved->implements as $name) {
+            yield new DocumentationDependencySite(DependencyRelation::Implements, $symbol->line) => $name;
+        }
+        foreach ($symbol->resolved->traitUses as $use) {
+            foreach ($use->names as $name) {
+                yield new DocumentationDependencySite(DependencyRelation::TraitUse, $use->line) => $name;
             }
         }
-        foreach ($relationships['traitUses'] as $position => $group) {
-            $site = new DocumentationDependencySite('trait-use', $symbol['relationships']['traitUses'][$position]['line'] ?? $symbol['line']);
-            foreach ($group as $target) {
-                $edges[] = $this->edge($symbol, $target, $site);
+        foreach ($symbol->methods as $position => $method) {
+            $types = $symbol->types->methods[$position];
+            yield from $this->typeTargets($symbol, $types->return, new DocumentationDependencySite(DependencyRelation::ReturnType, $method->line, $method->name));
+            foreach ($method->parameters as $index => $parameter) {
+                yield from $this->typeTargets($symbol, $types->parameters[$index], new DocumentationDependencySite(DependencyRelation::ParameterType, $parameter->line, $method->name . ':$' . $parameter->name));
             }
         }
-        foreach ($symbol['methods'] as $position => $method) {
-            $types = $symbol['typeResolutions']['methods'][$position];
-            array_push($edges, ...$this->typeEdges($symbol, $types['returnType'], new DocumentationDependencySite('return-type', $method['line'], $method['name'])));
-            foreach ($method['parameterDetails'] as $parameterPosition => $parameter) {
-                $site = new DocumentationDependencySite('parameter-type', $parameter['line'], $method['name'] . ':$' . $parameter['name']);
-                array_push($edges, ...$this->typeEdges($symbol, $types['parameters'][$parameterPosition], $site));
-            }
+        foreach ($symbol->members as $position => $member) {
+            // An enum case declares no type, so it depends on nothing.
+            $relation = MemberKind::Constant === $member->kind ? DependencyRelation::ConstantType : DependencyRelation::PropertyType;
+            yield from $this->typeTargets($symbol, $symbol->types->members[$position], new DocumentationDependencySite($relation, $member->line, $member->name));
         }
-        foreach ($symbol['members'] as $position => $member) {
-            $site = new DocumentationDependencySite($member['kind'] . '-type', $member['line'], $member['name']);
-            array_push($edges, ...$this->typeEdges($symbol, $symbol['typeResolutions']['members'][$position], $site));
-        }
-
-        return $edges;
     }
 
-    /**
-     * @param Symbol $symbol
-     * @param TypeResolution|null $resolution
-     * @return list<Edge>
-     */
-    private function typeEdges(array $symbol, ?array $resolution, DocumentationDependencySite $site): array
+    /** @return Generator<DocumentationDependencySite, string> The other declarations that a type names */
+    private function typeTargets(Symbol $symbol, ?TypeResolution $type, DocumentationDependencySite $site): Generator
     {
-        $edges = [];
-        foreach ($resolution['atoms'] ?? [] as $atom) {
-            if ('builtin' === $atom['kind'] || null === $atom['target'] || 0 === strcasecmp($symbol['name'], $atom['target'])) {
-                continue;
+        foreach ($type->atoms ?? [] as $atom) {
+            if (TypeAtomKind::Builtin !== $atom->kind && null !== $atom->target && 0 !== strcasecmp($symbol->name, $atom->target)) {
+                yield $site => $atom->target;
             }
-            $edges[] = $this->edge($symbol, $atom['target'], $site);
         }
-
-        return $edges;
     }
 
-    /**
-     * @param Symbol $symbol
-     * @return Edge
-     */
-    private function edge(array $symbol, string $target, DocumentationDependencySite $site): array
+    /** A dependency on a name that the inventory declares once goes to that name as it is declared. */
+    private function dependency(Symbol $symbol, string $target, DocumentationDependencySite $site, SymbolIndex $index): Dependency
     {
-        return [
-            'from' => $symbol['name'],
-            'to' => $target,
-            'relation' => $site->relation,
-            'path' => $symbol['path'],
-            'line' => $site->line,
-            'member' => $site->member,
-            'status' => 'unclassified',
-        ];
+        $matches = $index->named($target);
+        $status = DependencyStatus::ofDeclarations(\count($matches));
+
+        return new Dependency(
+            from: $symbol->name,
+            to: DependencyStatus::Internal === $status ? $matches[0]->name : $target,
+            relation: $site->relation,
+            path: $symbol->source->path,
+            line: $site->line,
+            member: $site->member,
+            status: $status,
+        );
     }
 }

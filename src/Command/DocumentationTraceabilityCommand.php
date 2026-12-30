@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationTraceability;
+use KaririCode\Devkit\Documentation\TraceabilityRecord;
 use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
@@ -42,8 +43,8 @@ final class DocumentationTraceabilityCommand extends AbstractCommand
         }
 
         $report = new DocumentationTraceability()->build($devkit->context()->projectRoot, [] !== $arguments);
-        $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $this->line(json_encode(TraceabilityRecord::fields($report), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
-        return [] === $report['issues'] ? 0 : 1;
+        return [] === $report->issues ? 0 : 1;
     }
 }

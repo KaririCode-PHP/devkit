@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\RasterFormat;
+use KaririCode\Devkit\Documentation\Source;
+use KaririCode\Devkit\Documentation\SourceRole;
+
 /**
  * Hydrate explicitly inventoried, bounded raster resources only.
  *
@@ -12,7 +16,7 @@ namespace KaririCode\Devkit\Core;
 final class DocumentationPortalAssets
 {
     /**
-     * @param list<array{path: string, role: string, sha256: string}> $sources
+     * @param list<Source> $sources
      * @param list<string> $issues
      * @return list<array{path: string, sha256: string, extension: string, base64: string}>
      */
@@ -21,10 +25,10 @@ final class DocumentationPortalAssets
         $assets = [];
         $total = 0;
         foreach ($sources as $source) {
-            if ('asset' !== $source['role']) {
+            if (SourceRole::Asset !== $source->role) {
                 continue;
             }
-            $path = $source['path'];
+            $path = $source->path;
             $file = $root . '/' . $path;
             $size = filesize($file);
             if (false === $size || $size > 2_000_000 || $total + $size > 20_000_000) {
@@ -33,26 +37,16 @@ final class DocumentationPortalAssets
                 continue;
             }
             $bytes = file_get_contents($file);
-            $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-            if (false === $bytes || hash('sha256', $bytes) !== $source['sha256'] || ! $this->matches($bytes, $extension)) {
+            $format = RasterFormat::ofExtension($source->extension());
+            if (false === $bytes || ! $source->matches($bytes) || ! $format instanceof RasterFormat || ! $format->matches($bytes)) {
                 $issues[] = 'Invalid portal raster asset or digest: ' . $path;
 
                 continue;
             }
             $total += $size;
-            $assets[] = ['path' => $path, 'sha256' => $source['sha256'], 'extension' => 'jpeg' === $extension ? 'jpg' : $extension, 'base64' => base64_encode($bytes)];
+            $assets[] = ['path' => $path, 'sha256' => $source->sha256, 'extension' => $format->value, 'base64' => base64_encode($bytes)];
         }
 
         return $assets;
-    }
-
-    private function matches(string $bytes, string $extension): bool
-    {
-        return match ($extension) {
-            'png' => str_starts_with($bytes, "\x89PNG\r\n\x1a\n"),
-            'jpg', 'jpeg' => str_starts_with($bytes, "\xff\xd8\xff"),
-            'webp' => str_starts_with($bytes, 'RIFF') && 'WEBP' === substr($bytes, 8, 4),
-            default => false,
-        };
     }
 }

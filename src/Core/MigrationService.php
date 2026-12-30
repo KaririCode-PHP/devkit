@@ -10,7 +10,9 @@ use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 
+use KaririCode\Devkit\ValueObject\ManifestChanges;
 use KaririCode\Devkit\ValueObject\MigrationReport;
+use KaririCode\Devkit\ValueObject\ScriptRewrite;
 
 use const PHP_EOL;
 
@@ -71,7 +73,7 @@ final readonly class MigrationService
      */
     public function removePackagesFromComposer(MigrationReport $report): array
     {
-        return $this->rewriteComposer($report, array_keys($report->redundantPackages), [])['packages'];
+        return $this->rewriteComposer($report, array_keys($report->redundantPackages), [])->packages;
     }
 
     /**
@@ -79,11 +81,9 @@ final readonly class MigrationService
      * drop redundant packages, drop relocated packages (only when devkit.php
      * now lists them) and rewrite scripts.
      *
-     * @return array{packages: list<string>, scripts: list<string>, relocated: bool}
-     *
      * @since 1.2.0
      */
-    public function updateComposerManifest(MigrationReport $report): array
+    public function updateComposerManifest(MigrationReport $report): ManifestChanges
     {
         $relocated = $this->configWriter->addTools($report->projectRoot, $report->relocatedPackages);
 
@@ -93,23 +93,16 @@ final readonly class MigrationService
             $packages = [...$packages, ...array_keys($report->relocatedPackages)];
         }
 
-        $scripts = [];
-
-        foreach ($report->scriptRewrites as $name => $rewrite) {
-            $scripts[$name] = $rewrite['to'];
-        }
-
-        return [...$this->rewriteComposer($report, $packages, $scripts), 'relocated' => $relocated];
+        return $this->rewriteComposer($report, $packages, $report->scriptRewrites, $relocated);
     }
 
     /**
-     * @param list<string>                       $packages Packages to drop from require-dev
-     * @param array<string, string|list<string>> $scripts  Script name → new definition
-     * @return array{packages: list<string>, scripts: list<string>}
+     * @param list<string>                 $packages Packages to drop from require-dev
+     * @param array<string, ScriptRewrite> $scripts  The rewrites, by the name of the script
      */
-    private function rewriteComposer(MigrationReport $report, array $packages, array $scripts): array
+    private function rewriteComposer(MigrationReport $report, array $packages, array $scripts, bool $relocated = true): ManifestChanges
     {
-        $none = ['packages' => [], 'scripts' => []];
+        $none = new ManifestChanges(relocated: $relocated);
         $composerManifestPath = $report->projectRoot . DIRECTORY_SEPARATOR . 'composer.json';
 
         if (! is_file($composerManifestPath)) {
@@ -143,7 +136,7 @@ final readonly class MigrationService
 
         file_put_contents($composerManifestPath, $this->reindent($encoded, $raw) . PHP_EOL);
 
-        return ['packages' => $removed, 'scripts' => $rewritten];
+        return new ManifestChanges($removed, $rewritten, $relocated);
     }
 
     /**
@@ -175,7 +168,7 @@ final readonly class MigrationService
     /**
      * Replace the definitions of the scripts the manifest already has, and name them.
      *
-     * @param array<string, string|list<string>> $scripts
+     * @param array<string, ScriptRewrite> $scripts
      *
      * @return list<string>
      */
@@ -188,9 +181,9 @@ final readonly class MigrationService
             return $rewritten;
         }
 
-        foreach ($scripts as $name => $definition) {
+        foreach ($scripts as $name => $rewrite) {
             if (property_exists($definitions, $name)) {
-                $definitions->{$name} = $definition;
+                $definitions->{$name} = $rewrite->to;
                 $rewritten[] = $name;
             }
         }

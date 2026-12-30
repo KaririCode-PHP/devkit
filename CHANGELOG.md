@@ -22,15 +22,18 @@ No command, option, exit status, setting, scanner rule, policy threshold or publ
   `fail-closed` tests and the six providers of `kcode security:scan` on the committed tree (issue #123).
 - The conformance suite (§29.2) also refuses conversions to or from arrays, arrays with named fields, untyped arrays
   handed from one class to another, accessors and mutators over stored state, method and property names that contradict
-  their declarations, exceptions built outside their named constructors, two named constructors with the same text,
-  inheritance deeper than two levels, a type without a summary or its `@internal` tag, a §29.1 check without its Composer
-  script, and a lock that does not belong to its manifest (issue #123).
+  their declarations, exceptions built outside their named constructors or with a text the caller writes, two named
+  constructors with the same text, state that changes outside the few services that keep a run or a session, inheritance
+  deeper than two levels, a type without a summary or its `@internal` tag, a reference to an ADR or a specification that
+  does not exist, a §29.1 check without its Composer script, and a lock that does not belong to its manifest
+  (issue #123).
 
 ### Changed
 
 - Inside `src/`, a result with named fields is a typed object instead of an array, and a value of a closed set is an
   enum instead of a string (§18, issue #123). Foreign input is typed where it is read, and dedicated encoders write the
-  documents. The evidence, SARIF, fingerprints and digests are byte for byte those of 1.16.0 (ADR-042).
+  documents. The evidence, SARIF, fingerprints and digests are byte for byte those of 1.16.0 (ADR-042). Each limit has a
+  name, kept by the type it belongs to.
 - Each PHP type of `src/` says what it is for and is marked `@internal`
   ([ADR-045](docs/adr/ADR-045-php-types-are-internal.md)): the compatibility promise covers the command line, the
   settings and the documents.

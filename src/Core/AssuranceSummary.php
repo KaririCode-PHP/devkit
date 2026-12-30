@@ -171,14 +171,14 @@ final readonly class AssuranceSummary
         }
         $inspection = new DocumentationKnowledgeIntegrity()->inspect($bytes);
         // An export whose gates failed is still a sound export: its issues are then exactly the ones it records.
-        if (! $inspection['passed'] && $inspection['issues'] !== self::issues($bytes)) {
+        if (! $inspection->passed && $inspection->issues !== self::issues($bytes)) {
             return SummaryRefusal::EvidenceNotVerified;
         }
-        if (null !== $inspection['revision'] && $inspection['revision'] !== $revision) {
+        if (null !== $inspection->revision && $inspection->revision !== $revision) {
             return SummaryRefusal::EvidenceContextMismatch;
         }
 
-        return $inspection['passed'] ? AssuranceStatus::Passed : AssuranceStatus::Failed;
+        return $inspection->passed ? AssuranceStatus::Passed : AssuranceStatus::Failed;
     }
 
     /** The issues a knowledge export records, as it records them. */

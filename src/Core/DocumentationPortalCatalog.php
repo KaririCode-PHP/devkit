@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\AdmittedExport;
+
 /**
  * Framework-independent portal navigation from admitted knowledge artifacts.
  * Content is not rendered or fetched. All route segments are generated here.
  *
  * @internal
  *
- * @phpstan-import-type Inspection from DocumentationKnowledgeIntegrity
  * @phpstan-type Route array{path: string, package: string, version: string, kind: string, title: string, source: ?string, sha256: ?string, line: ?int, locale: ?string}
  * @phpstan-type Component array{package: string, version: string, revision: ?string, tag: ?string, artifactSha256: string, route: string}
  * @phpstan-type Search array{path: string, title: string, kind: string, package: string, version: string}
@@ -28,34 +29,20 @@ final class DocumentationPortalCatalog
         $components = [];
         $routes = [];
         $issues = [];
-        $inspector = new DocumentationKnowledgeIntegrity();
-        foreach ($artifacts as $position => $bytes) {
-            $inspection = $inspector->inspect($bytes);
-            $package = $inspection['package'];
-            if (! $inspection['passed'] || null === $package || ($publication && ! $inspection['publicationEligible'])) {
-                $issues[] = 'Artifact ' . ($position + 1) . ': not admitted.';
-                array_push($issues, ...$inspection['issues']);
-
-                continue;
-            }
-            if (isset($components[$package])) {
-                $issues[] = 'Duplicate component: ' . $package;
-
-                continue;
-            }
-            $digest = hash('sha256', $bytes);
-            $component = $this->component($package, $inspection, $digest);
-            $components[$package] = [
-                'package' => $package,
+        $exports = new DocumentationKnowledgeIntegrity()->admit($artifacts, $publication, $issues);
+        ksort($exports, SORT_STRING);
+        foreach ($exports as $export) {
+            $component = $this->component($export);
+            $components[] = [
+                'package' => $export->package,
                 'version' => $component->version,
-                'revision' => $inspection['revision'],
-                'tag' => $inspection['tag'],
-                'artifactSha256' => $digest,
+                'revision' => $export->revision,
+                'tag' => $export->tag,
+                'artifactSha256' => $export->sha256,
                 'route' => $component->prefix . '/',
             ];
-            array_push($routes, ...$this->routes($component, $bytes, $issues));
+            array_push($routes, ...$this->routes($component, $export->bytes, $issues));
         }
-        ksort($components, SORT_STRING);
         usort(
             $routes,
             /**
@@ -69,7 +56,7 @@ final class DocumentationPortalCatalog
         return [
             'schemaVersion' => '1.0',
             'publicationRequired' => $publication,
-            'components' => array_values($components),
+            'components' => $components,
             'routes' => $routes,
             'search' => $search,
             'passed' => [] === $issues && [] !== $components,
@@ -80,15 +67,13 @@ final class DocumentationPortalCatalog
     /**
      * Place an admitted export under its package, at its tag, else its revision,
      * else the digest of the artifact.
-     *
-     * @param Inspection $inspection
      */
-    private function component(string $package, array $inspection, string $digest): DocumentationPortalComponent
+    private function component(AdmittedExport $export): DocumentationPortalComponent
     {
-        $version = $inspection['tag'] ?? $inspection['revision'] ?? 'snapshot-' . $digest;
-        $segments = explode('/', $package);
+        $version = $export->tag ?? $export->revision ?? 'snapshot-' . $export->sha256;
+        $segments = explode('/', $export->package);
 
-        return new DocumentationPortalComponent($package, $version, '/components/' . rawurlencode($segments[0]) . '/' . rawurlencode($segments[1]) . '/' . rawurlencode($version));
+        return new DocumentationPortalComponent($export->package, $version, '/components/' . rawurlencode($segments[0]) . '/' . rawurlencode($segments[1]) . '/' . rawurlencode($version));
     }
 
     /**

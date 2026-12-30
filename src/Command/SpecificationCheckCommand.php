@@ -16,6 +16,10 @@ use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\SpecificationAsvsMinimums;
 use KaririCode\Devkit\Core\SpecificationDeclarations;
 use KaririCode\Devkit\Core\SpecificationQualityGate;
+use KaririCode\Devkit\Core\SpecificationReport;
+use KaririCode\Devkit\Core\SpecificationReportRecord;
+use KaririCode\Devkit\Core\SpecificationResult;
+use KaririCode\Devkit\Core\SpecificationStatus;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Exception\InvalidProjectManifestException;
 use Override;
@@ -28,20 +32,13 @@ use RuntimeException;
  * a warning does not fail, and incomplete wins over failed.
  *
  * @internal
- *
- * @phpstan-import-type Result from SpecificationDeclarations
  */
 final class SpecificationCheckCommand extends AbstractCommand
 {
     /** The exit status when the bundled specification cannot be read, and with it the statuses it gives. */
     private const int UNREADABLE = 2;
 
-    private const array MARKS = [
-        'passed' => "\033[32m✓\033[0m",
-        'warning' => "\033[33m⚠\033[0m",
-        'failed' => "\033[31m✗\033[0m",
-        'incomplete' => "\033[33m?\033[0m",
-    ];
+    private const string REPOSITORY = '--repository=';
 
     #[Override]
     public function name(): string
@@ -70,8 +67,8 @@ final class SpecificationCheckCommand extends AbstractCommand
     #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        $options = $this->options($arguments);
-        if (null === $options) {
+        $request = $this->request($arguments);
+        if (! $request instanceof SpecificationCheckRequest) {
             $this->error('Usage: ' . $this->usage());
 
             return 2;
@@ -85,25 +82,22 @@ final class SpecificationCheckCommand extends AbstractCommand
             return self::UNREADABLE;
         }
 
-        $results = $this->results($devkit, $specification, $options['repository']);
-        $verdict = $this->verdict($results);
-        $options['json'] ? $this->document($specification, $verdict, $results, $options['repository']) : $this->report($specification, $verdict, $results, $options['repository']);
+        $report = new SpecificationReport($specification, $request->repository, $this->results($devkit, $specification, $request->repository));
+        $request->json ? $this->document($report) : $this->summary($report);
 
-        return $specification->exitStatus[$verdict];
+        return $report->exitCode();
     }
 
-    /** @param list<string> $arguments
-     * @return array{json: bool, repository: ?string}|null
-     */
-    private function options(array $arguments): ?array
+    /** @param list<string> $arguments */
+    private function request(array $arguments): ?SpecificationCheckRequest
     {
         $json = false;
         $repository = null;
         foreach ($arguments as $argument) {
             if ('--json' === $argument && ! $json) {
                 $json = true;
-            } elseif (str_starts_with($argument, '--repository=') && null === $repository) {
-                $repository = substr($argument, 13);
+            } elseif (str_starts_with($argument, self::REPOSITORY) && null === $repository) {
+                $repository = substr($argument, \strlen(self::REPOSITORY));
                 if (null === SpecificationAsvsMinimums::repositoryComponent($repository)) {
                     return null;
                 }
@@ -112,17 +106,17 @@ final class SpecificationCheckCommand extends AbstractCommand
             }
         }
 
-        return ['json' => $json, 'repository' => $repository];
+        return new SpecificationCheckRequest($json, $repository);
     }
 
-    /** @return list<Result> */
+    /** @return list<SpecificationResult> */
     private function results(Devkit $devkit, Specification $specification, ?string $repository): array
     {
         try {
             $context = $devkit->context();
             $composer = $this->composer($context->projectRoot);
         } catch (DevkitException $exception) {
-            return [['check' => 'composer.json', 'status' => 'incomplete', 'message' => $exception->getMessage()]];
+            return [SpecificationResult::incomplete('composer.json', $exception->getMessage())];
         }
 
         return [
@@ -143,28 +137,9 @@ final class SpecificationCheckCommand extends AbstractCommand
         return (false === $raw ? null : Decoded::array(json_decode($raw, true))) ?? throw InvalidProjectManifestException::atPath($root);
     }
 
-    /**
-     * @param list<Result> $results
-     *
-     * @return 'passed'|'failed'|'incomplete'
-     */
-    private function verdict(array $results): string
+    private function summary(SpecificationReport $report): void
     {
-        $statuses = array_column($results, 'status');
-
-        return match (true) {
-            \in_array('incomplete', $statuses, true) => 'incomplete',
-            \in_array('failed', $statuses, true) => 'failed',
-            default => 'passed',
-        };
-    }
-
-    /**
-     * @param 'passed'|'failed'|'incomplete' $verdict
-     * @param list<Result>                   $results
-     */
-    private function report(Specification $specification, string $verdict, array $results, ?string $repository): void
-    {
+        $specification = $report->specification;
         $this->line(\sprintf(
             'KaririCode Specification %s (%s), ARFA %s, from %s',
             $specification->version,
@@ -173,44 +148,35 @@ final class SpecificationCheckCommand extends AbstractCommand
             $specification->source(),
         ));
         $this->line();
-        if (null !== $repository) {
-            $this->line('Expected repository: ' . $repository);
+        if (null !== $report->expectedRepository) {
+            $this->line('Expected repository: ' . $report->expectedRepository);
         }
-        foreach ($results as $result) {
-            $this->line(\sprintf('%s %s: %s', self::MARKS[$result['status']], $result['check'], $result['message']));
+        foreach ($report->results as $result) {
+            $this->line(\sprintf('%s %s: %s', $this->mark($result->status), $result->check, $result->message));
         }
-        $counts = array_count_values(array_column($results, 'status'));
         $this->line();
         $this->line(\sprintf(
             'spec:check: %s (%d passed, %d warning(s), %d failed, %d incomplete)',
-            $verdict,
-            $counts['passed'] ?? 0,
-            $counts['warning'] ?? 0,
-            $counts['failed'] ?? 0,
-            $counts['incomplete'] ?? 0,
+            $report->outcome()->value,
+            $report->count(SpecificationStatus::Passed),
+            $report->count(SpecificationStatus::Warning),
+            $report->count(SpecificationStatus::Failed),
+            $report->count(SpecificationStatus::Incomplete),
         ));
     }
 
-    /**
-     * @param 'passed'|'failed'|'incomplete' $verdict
-     * @param list<Result>                   $results
-     */
-    private function document(Specification $specification, string $verdict, array $results, ?string $repository): void
+    private function mark(SpecificationStatus $status): string
     {
-        $this->line(json_encode([
-            'schema_version' => '1.0',
-            'command' => $this->name(),
-            'specification' => [
-                'repository' => $specification->repository,
-                'revision' => $specification->revision,
-                'version' => $specification->version,
-                'status' => $specification->status,
-                'arfa' => $specification->arfaVersion,
-            ],
-            ...(null === $repository ? [] : ['expected_repository' => $repository]),
-            'status' => $verdict,
-            'exit_code' => $specification->exitStatus[$verdict],
-            'checks' => $results,
-        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        return match ($status) {
+            SpecificationStatus::Passed => "\033[32m✓\033[0m",
+            SpecificationStatus::Warning => "\033[33m⚠\033[0m",
+            SpecificationStatus::Failed => "\033[31m✗\033[0m",
+            SpecificationStatus::Incomplete => "\033[33m?\033[0m",
+        };
+    }
+
+    private function document(SpecificationReport $report): void
+    {
+        $this->line(json_encode(SpecificationReportRecord::fields($report), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
     }
 }

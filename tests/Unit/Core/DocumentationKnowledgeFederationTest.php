@@ -6,10 +6,27 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationKnowledgeExport;
 use KaririCode\Devkit\Core\DocumentationKnowledgeFederation;
+use KaririCode\Devkit\Core\DocumentationKnowledgeIntegrity;
+use KaririCode\Devkit\Documentation\AdmittedExport;
+use KaririCode\Devkit\Documentation\ComponentCoupling;
+use KaririCode\Devkit\Documentation\ComponentDependency;
+use KaririCode\Devkit\Documentation\ComponentGraph;
+use KaririCode\Devkit\Documentation\ComponentSymbol;
+use KaririCode\Devkit\Documentation\Federation;
+use KaririCode\Devkit\Documentation\FederationRecord;
+use KaririCode\Devkit\Documentation\KnowledgeExportRecord;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationKnowledgeFederation::class)]
+#[CoversClass(AdmittedExport::class)]
+#[CoversClass(ComponentCoupling::class)]
+#[CoversClass(ComponentDependency::class)]
+#[CoversClass(ComponentGraph::class)]
+#[CoversClass(ComponentSymbol::class)]
+#[CoversClass(Federation::class)]
+#[CoversClass(FederationRecord::class)]
+#[CoversClass(DocumentationKnowledgeIntegrity::class)]
 final class DocumentationKnowledgeFederationTest extends DocumentationProjectTestCase
 {
     #[Test]
@@ -20,7 +37,7 @@ final class DocumentationKnowledgeFederationTest extends DocumentationProjectTes
         $other = $this->component('example/other', '<?php namespace Shared; class Twin {}');
         $twin = $this->component('example/twin', '<?php namespace Shared; class TWIN {} class Extra { public \Shared\Twin $twin; }');
 
-        $report = new DocumentationKnowledgeFederation()->build([$lib, $app, $other, $twin]);
+        $report = FederationRecord::fields(new DocumentationKnowledgeFederation()->build([$lib, $app, $other, $twin]));
 
         $this->assertSame('1.1', $report['schemaVersion']);
         $this->assertFalse($report['publicationRequired']);
@@ -65,18 +82,18 @@ final class DocumentationKnowledgeFederationTest extends DocumentationProjectTes
         $app = $this->component('example/app', '<?php namespace App; class Service {}');
         $federation = new DocumentationKnowledgeFederation();
 
-        $report = $federation->build([$app, '{', $app]);
+        $report = FederationRecord::fields($federation->build([$app, '{', $app]));
         $this->assertFalse($report['passed']);
         $this->assertSame(['Artifact 2: not admitted.', 'Invalid JSON.', 'Duplicate component: example/app'], $report['issues']);
         $this->assertCount(1, $this->rows($report, 'components'));
 
-        $report = $federation->build([$app], true);
+        $report = FederationRecord::fields($federation->build([$app], true));
         $this->assertTrue($report['publicationRequired']);
         $this->assertFalse($report['passed']);
         $this->assertSame(['Artifact 1: not admitted.'], $report['issues']);
         $this->assertSame([], $report['components']);
 
-        $report = $federation->build([]);
+        $report = FederationRecord::fields($federation->build([]));
         $this->assertFalse($report['passed']);
         $this->assertSame([], $report['issues']);
     }
@@ -89,7 +106,7 @@ final class DocumentationKnowledgeFederationTest extends DocumentationProjectTes
         $this->write($directory . '/LICENSE', 'MIT');
         $this->write($directory . '/src/Source.php', $source);
 
-        return $this->encode(new DocumentationKnowledgeExport()->build($this->root . '/' . $directory));
+        return $this->encode(KnowledgeExportRecord::fields(new DocumentationKnowledgeExport()->build($this->root . '/' . $directory)));
     }
 
     /**

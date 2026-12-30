@@ -6,12 +6,18 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use JsonException;
 use KaririCode\Devkit\Core\DocumentationEvidenceIntegrity;
+use KaririCode\Devkit\Documentation\EvidenceRecord;
+use KaririCode\Devkit\Documentation\EvidenceReport;
+use KaririCode\Devkit\Documentation\FileDigest;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 
 #[CoversClass(DocumentationEvidenceIntegrity::class)]
+#[CoversClass(EvidenceRecord::class)]
+#[CoversClass(EvidenceReport::class)]
+#[CoversClass(FileDigest::class)]
 final class DocumentationEvidenceIntegrityTest extends DocumentationProjectTestCase
 {
     private const string MANIFEST = 'docs/evidence-manifest.json';
@@ -29,10 +35,10 @@ final class DocumentationEvidenceIntegrityTest extends DocumentationProjectTestC
     {
         $integrity = new DocumentationEvidenceIntegrity();
 
-        $this->assertSame(['schemaVersion' => '1.0', 'configured' => false, 'manifestSha256' => null, 'checked' => 0, 'issues' => []], $integrity->verify($this->root));
+        $this->assertSame(['schemaVersion' => '1.0', 'configured' => false, 'manifestSha256' => null, 'checked' => 0, 'issues' => []], EvidenceRecord::fields($integrity->verify($this->root)));
         $this->assertSame(
             ['schemaVersion' => '1.0', 'configured' => false, 'manifestSha256' => null, 'checked' => 0, 'issues' => ['Missing required evidence manifest: docs/evidence-manifest.json']],
-            $integrity->verify($this->root, true),
+            EvidenceRecord::fields($integrity->verify($this->root, true)),
         );
     }
 
@@ -49,7 +55,7 @@ final class DocumentationEvidenceIntegrityTest extends DocumentationProjectTestC
 
         $this->assertSame(
             ['schemaVersion' => '1.0', 'configured' => true, 'manifestSha256' => hash_file('sha256', $this->root . '/' . self::MANIFEST), 'checked' => $checked, 'issues' => $issues],
-            new DocumentationEvidenceIntegrity()->verify($this->root, $required),
+            EvidenceRecord::fields(new DocumentationEvidenceIntegrity()->verify($this->root, $required)),
         );
     }
 

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\AnchorReport;
+use KaririCode\Devkit\Documentation\LinkFragment;
+use KaririCode\Devkit\Documentation\MarkdownLink;
 use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 
 /**
@@ -15,8 +18,7 @@ final readonly class DocumentationReferences
 {
     public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}
 
-    /** @return array{schemaVersion: string, checked: int, skipped: int, issues: list<string>} */
-    public function check(string $root): array
+    public function check(string $root): AnchorReport
     {
         $documents = $this->documents($root);
         $anchors = [];
@@ -28,23 +30,23 @@ final readonly class DocumentationReferences
         $skipped = 0;
         $issues = [];
         foreach ($this->links($documents) as $link) {
-            $fragment = $this->fragment($link['path'], $link['target']);
-            if (null === $fragment) {
+            $fragment = $this->fragment($link);
+            if (! $fragment instanceof LinkFragment) {
                 continue;
             }
-            $known = null === $fragment['document'] ? null : ($anchors[$fragment['document']] ?? null);
+            $known = null === $fragment->document ? null : ($anchors[$fragment->document] ?? null);
             if (null === $known) {
                 ++$skipped;
 
                 continue;
             }
             ++$checked;
-            if (! isset($known[$fragment['anchor']])) {
-                $issues[] = $link['path'] . ':' . $link['line'] . ': missing Markdown anchor: ' . $link['target'];
+            if (! isset($known[$fragment->anchor])) {
+                $issues[] = $link->path . ':' . $link->line . ': missing Markdown anchor: ' . $link->target;
             }
         }
 
-        return ['schemaVersion' => '1.0', 'checked' => $checked, 'skipped' => $skipped, 'issues' => $issues];
+        return new AnchorReport($checked, $skipped, $issues);
     }
 
     /**
@@ -55,16 +57,15 @@ final readonly class DocumentationReferences
     private function documents(string $root): array
     {
         $documents = [];
-        foreach ($this->inventory->discover($root)['sources'] as $source) {
-            $path = $source['path'];
-            if ('md' !== strtolower(pathinfo($path, PATHINFO_EXTENSION))) {
+        foreach ($this->inventory->discover($root)->sources as $source) {
+            if ('md' !== $source->extension()) {
                 continue;
             }
-            $text = file_get_contents($root . '/' . $path);
-            if (false === $text || hash('sha256', $text) !== $source['sha256']) {
-                throw UnreadableDocumentationSourceException::markdownUnreadable($path);
+            $text = file_get_contents($root . '/' . $source->path);
+            if (false === $text || ! $source->matches($text)) {
+                throw UnreadableDocumentationSourceException::markdownUnreadable($source->path);
             }
-            $documents[$path] = $this->lines($text);
+            $documents[$source->path] = MarkdownFences::prose(explode("\n", $text))->lines;
         }
 
         return $documents;
@@ -75,19 +76,19 @@ final readonly class DocumentationReferences
      * with code or a backslash holds none.
      *
      * @param array<string, array<int, string>> $documents
-     * @return list<array{path: string, line: int, target: string}>
+     * @return list<MarkdownLink>
      */
     private function links(array $documents): array
     {
         $links = [];
         foreach ($documents as $path => $lines) {
             foreach ($lines as $number => $line) {
-                if (str_contains($line, \chr(96)) || str_contains($line, '\\')) {
+                if (str_contains($line, '`') || str_contains($line, '\\')) {
                     continue;
                 }
                 preg_match_all('~(?<!!)\[[^\[\]]+\]\(([^\s()<>]+)\)~', $line, $matches);
                 foreach ($matches[1] as $target) {
-                    $links[] = ['path' => $path, 'line' => $number, 'target' => $target];
+                    $links[] = new MarkdownLink($path, $number, $target);
                 }
             }
         }
@@ -96,50 +97,24 @@ final readonly class DocumentationReferences
     }
 
     /**
-     * The document and the anchor a link target names, from the document that holds it;
-     * null for a target without a fragment. The document is null when the target is outside
-     * the bounded profile: absolute, with a query or a scheme, outside the project, or with
-     * an anchor that is not lowercase ASCII.
-     *
-     * @return array{document: ?string, anchor: string}|null
+     * The document and the anchor a link names, from the document that holds it; null for a
+     * target without a fragment. The document is null when the target is outside the bounded
+     * profile: absolute, with a query or a scheme, outside the project, or with an anchor
+     * that is not lowercase ASCII.
      */
-    private function fragment(string $path, string $target): ?array
+    private function fragment(MarkdownLink $link): ?LinkFragment
     {
-        $parts = explode('#', $target, 2);
+        $parts = explode('#', $link->target, 2);
         if (! isset($parts[1]) || '' === $parts[1]) {
             return null;
         }
         $file = $parts[0];
         $anchor = rawurldecode($parts[1]);
         if (str_starts_with($file, '/') || str_contains($file, '?') || 1 === preg_match('~^[a-z][a-z0-9+.-]*:~i', $file) || 1 !== preg_match('~^[a-z0-9_-]+$~D', $anchor)) {
-            return ['document' => null, 'anchor' => $anchor];
+            return new LinkFragment(null, $anchor);
         }
 
-        return ['document' => '' === $file ? $path : $this->relative($path, rawurldecode($file)), 'anchor' => $anchor];
-    }
-
-    /** @return array<int, string> */
-    private function lines(string $text): array
-    {
-        $lines = [];
-        $fence = '';
-        foreach (explode("\n", $text) as $index => $line) {
-            $line = rtrim($line, "\r");
-            if (1 === preg_match('~^ {0,3}(' . \chr(96) . '{3,}|\x7e{3,})(.*)$~', $line, $match)) {
-                if ('' === $fence) {
-                    $fence = $match[1];
-                } elseif ($fence[0] === $match[1][0] && \strlen($match[1]) >= \strlen($fence) && '' === trim($match[2])) {
-                    $fence = '';
-                }
-
-                continue;
-            }
-            if ('' === $fence) {
-                $lines[$index + 1] = $line;
-            }
-        }
-
-        return $lines;
+        return new LinkFragment('' === $file ? $link->path : $this->relative($link->path, rawurldecode($file)), $anchor);
     }
 
     /**

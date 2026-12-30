@@ -9,6 +9,7 @@ use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\DastStartupException;
 use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\ExecutionBudget;
 use KaririCode\Devkit\Security\ExecutionPlan;
 use KaririCode\Devkit\Security\LoopbackTarget;
 use KaririCode\Devkit\Security\ProviderScanReport;
@@ -62,7 +63,6 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
     ];
 
     private const int MAX_SECONDS = 300;
-    private const int OUTPUT_BYTES = 16_777_216;
 
     private const array INCOMPLETE = [
         ScanStatus::Unavailable->value => 'the ZAP launcher was not admitted: it is missing, not a canonical protected path, or its SHA-256 differs from --zap-sha256.',
@@ -136,7 +136,7 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
     private function admit(array $options): array|string
     {
         try {
-            $policy = TrustedPolicyLoader::policy(DocumentFile::read($options['policy'], 65_536) ?? throw UnreadableScanDocumentException::policy(), $options['policy-sha256']);
+            $policy = TrustedPolicyLoader::policy(DocumentFile::read($options['policy'], TrustedPolicyLoader::MAX_BYTES) ?? throw UnreadableScanDocumentException::policy(), $options['policy-sha256']);
         } catch (InvalidArgumentException) {
             return 'The policy was not admitted: the file must exist, hold at most 64 KiB, match its SHA-256 and follow its schema.';
         }
@@ -146,7 +146,7 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
         }
 
         try {
-            $authorization = TrustedPolicyLoader::authorization(DocumentFile::read($options['authorization'], 65_536) ?? throw UnreadableScanDocumentException::authorization(), $options['authorization-sha256']);
+            $authorization = TrustedPolicyLoader::authorization(DocumentFile::read($options['authorization'], TrustedPolicyLoader::MAX_BYTES) ?? throw UnreadableScanDocumentException::authorization(), $options['authorization-sha256']);
         } catch (InvalidArgumentException) {
             return 'The authorization was not admitted: the file must exist, hold at most 64 KiB, match its SHA-256 and be the canonical JSON of its schema, such as {"authorized_targets":["http://127.0.0.1:8080"],"schema_version":"1.0"}.';
         }
@@ -216,7 +216,7 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
         return SecurityConfiguration::fromJson(json_encode([
             'schema_version' => '1.0', 'required' => [ZapDastAdapter::ID], 'providers' => [[
                 'id' => ZapDastAdapter::ID, 'version' => $options['zap-version'], 'path' => $options['zap'],
-                'sha256' => $options['zap-sha256'], 'timeout_ms' => $seconds * 1000, 'output_bytes' => self::OUTPUT_BYTES,
+                'sha256' => $options['zap-sha256'], 'timeout_ms' => $seconds * 1000, 'output_bytes' => ExecutionBudget::MAX_OUTPUT_BYTES,
             ]],
         ], JSON_THROW_ON_ERROR));
     }

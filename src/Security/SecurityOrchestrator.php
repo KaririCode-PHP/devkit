@@ -23,7 +23,7 @@ final readonly class SecurityOrchestrator
     {
         $directory = $plan->directory;
         if ('Linux' !== PHP_OS_FAMILY || ! str_starts_with($directory, '/') || realpath($directory) !== $directory || ! is_dir($directory)
-            || ! array_is_list($plan->adapters) || \count($plan->adapters) > 64) {
+            || ! array_is_list($plan->adapters) || \count($plan->adapters) > SecurityConfiguration::MAX_PROVIDERS) {
             throw InvalidSecurityExecutionPlanException::incompatibleHostOrInputs();
         }
         $this->validateEnvironment($configuration, $plan);

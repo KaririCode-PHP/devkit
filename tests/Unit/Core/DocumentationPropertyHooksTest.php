@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationPropertyHooks;
+use KaririCode\Devkit\Documentation\PropertyHook;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(DocumentationPropertyHooks::class)]
+#[CoversClass(PropertyHook::class)]
 final class DocumentationPropertyHooksTest extends TestCase
 {
     /** @param list<array{string, string, string, bool, bool}> $hooks */
@@ -18,10 +20,10 @@ final class DocumentationPropertyHooksTest extends TestCase
     #[DataProvider('blocks')]
     public function readsTheHeaderOfEachHook(?string $block, array $hooks): void
     {
-        $this->assertSame(
-            array_map(static fn(array $hook): array => array_combine(['kind', 'signature', 'bodyKind', 'final', 'returnsByReference'], $hook), $hooks),
+        $this->assertSame($hooks, array_map(
+            static fn(PropertyHook $hook): array => [$hook->kind->value, $hook->signature, $hook->body->value, $hook->final, $hook->returnsByReference],
             new DocumentationPropertyHooks()->extract($block),
-        );
+        ));
     }
 
     /** @return iterable<string, array{?string, list<array{string, string, string, bool, bool}>}> */

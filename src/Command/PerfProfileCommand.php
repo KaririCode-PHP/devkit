@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Command;
 use JsonException;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Exception\InvalidPerfProfileEvidenceException;
 use KaririCode\Devkit\Exception\InvalidPerfProfileRequestException;
@@ -28,6 +29,15 @@ use RuntimeException;
  */
 final class PerfProfileCommand extends AbstractPerformanceCommand
 {
+    private const int MIN_PERIOD_MS = 2;
+    private const int MAX_PERIOD_MS = 1000;
+
+    /** Exit status of the bundled probe when PHP does not have Excimer. */
+    private const int EXTENSION_MISSING = 78;
+
+    /** The largest profile that is read: 512 KiB. */
+    private const int PROFILE_BYTES = 524_288;
+
     #[Override]
     public function name(): string
     {
@@ -122,7 +132,7 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
     private function period(array $arguments): int
     {
         $value = $this->option($arguments, 'period-ms') ?? '10';
-        if (1 !== preg_match('/\A[0-9]{1,4}\z/', $value) || (int) $value < 2 || (int) $value > 1000) {
+        if (1 !== preg_match('/\A[0-9]{1,4}\z/', $value) || (int) $value < self::MIN_PERIOD_MS || (int) $value > self::MAX_PERIOD_MS) {
             throw InvalidPerfProfileRequestException::invalidPeriod();
         }
 
@@ -142,13 +152,13 @@ final class PerfProfileCommand extends AbstractPerformanceCommand
         $result = $devkit->executor()->execute(toolName: 'excimer', command: [PHP_BINARY, '-d', 'auto_prepend_file=' . $probe, $script], inContainer: false, timeoutSeconds: 30);
         if (! $result->success) {
             throw match ($result->exitCode) {
-                78 => PerfProfilerUnavailableException::extensionMissing(),
-                124 => PerfProfilingExecutionException::deadlineExceeded(),
+                self::EXTENSION_MISSING => PerfProfilerUnavailableException::extensionMissing(),
+                ProcessExecutor::TIMED_OUT => PerfProfilingExecutionException::deadlineExceeded(),
                 default => PerfProfilingExecutionException::workloadFailed($result->exitCode),
             };
         }
 
-        $bytes = DocumentFile::read($directory . '/profile.json', 524_288);
+        $bytes = DocumentFile::read($directory . '/profile.json', self::PROFILE_BYTES);
         $record = null === $bytes ? null : Decoded::array(json_decode($bytes, true, flags: JSON_THROW_ON_ERROR));
         $profile = StackProfileReader::read($record ?? [], $period, $digest);
         // An empty digest is a workload that could not be read.

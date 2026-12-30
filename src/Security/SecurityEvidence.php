@@ -24,8 +24,13 @@ use KaririCode\Devkit\Exception\NoncanonicalEvidenceException;
  */
 final readonly class SecurityEvidence
 {
-    private const int MAX_BYTES = 8_388_608;
+    /** The largest evidence document: 8 MiB. */
+    public const int MAX_BYTES = 8_388_608;
+
     private const int MAX_FINDINGS = 10_000;
+
+    /** The deepest nesting that is decoded; a finding of a report is the deepest value. */
+    private const int DEPTH = 16;
 
     /** The scope of the reports of a scan: the digest of the context they were made for. */
     public static function scope(EvidenceContext $context): string
@@ -51,7 +56,7 @@ final readonly class SecurityEvidence
         self::validate($context);
         $fields = EvidenceContextRecord::fields($context);
         $scope = self::digest($fields);
-        if (\count($reports) > 64) {
+        if (\count($reports) > SecurityConfiguration::MAX_PROVIDERS) {
             throw InvalidEvidenceInputException::tooManyReports();
         }
         $total = 0;
@@ -69,13 +74,13 @@ final readonly class SecurityEvidence
             $records[] = self::encode([
                 'provider' => $report->provider, 'version' => $report->version, 'sha256' => $report->sha256,
                 'scope' => $report->scope, 'status' => $report->status->value,
-                'findings' => array_map(static fn(string $finding): mixed => json_decode($finding, true, 16, JSON_THROW_ON_ERROR), $findings),
+                'findings' => array_map(static fn(string $finding): mixed => json_decode($finding, true, self::DEPTH, JSON_THROW_ON_ERROR), $findings),
             ]);
         }
         sort($records, SORT_STRING);
         $bytes = self::encode([
             'context' => $fields, 'scope' => $scope,
-            'reports' => array_map(static fn(string $record): mixed => json_decode($record, true, 16, JSON_THROW_ON_ERROR), $records),
+            'reports' => array_map(static fn(string $record): mixed => json_decode($record, true, self::DEPTH, JSON_THROW_ON_ERROR), $records),
             'decision' => PolicyDecisionRecord::fields(new SecurityPolicyEngine()->evaluate($context->configuration, $context->policy, $scope, $reports)),
         ]);
         if (\strlen($bytes) > self::MAX_BYTES) {
@@ -148,12 +153,12 @@ final readonly class SecurityEvidence
         }
 
         try {
-            $document = Decoded::array(json_decode($bytes, true, 16, JSON_THROW_ON_ERROR));
+            $document = Decoded::array(json_decode($bytes, true, self::DEPTH, JSON_THROW_ON_ERROR));
         } catch (JsonException $exception) {
             throw InvalidEvidenceJsonException::decodingFailed($exception);
         }
         $reports = Decoded::array($document['reports'] ?? null);
-        if (null === $reports || ! array_is_list($reports) || \count($reports) > 64) {
+        if (null === $reports || ! array_is_list($reports) || \count($reports) > SecurityConfiguration::MAX_PROVIDERS) {
             throw InvalidEvidenceReportListException::decodedListIsInvalid();
         }
 
@@ -192,7 +197,7 @@ final readonly class SecurityEvidence
     private static function document(string $bytes): mixed
     {
         try {
-            return \strlen($bytes) > self::MAX_BYTES ? null : json_decode($bytes, true, 16, JSON_THROW_ON_ERROR);
+            return \strlen($bytes) > self::MAX_BYTES ? null : json_decode($bytes, true, self::DEPTH, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             return null;
         }

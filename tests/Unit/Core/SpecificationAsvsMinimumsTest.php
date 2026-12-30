@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\SpecificationAsvsMinimums;
 use KaririCode\Devkit\Core\SpecificationDeclarations;
+use KaririCode\Devkit\Core\SpecificationStatus;
 use KaririCode\Devkit\Exception\BundledSpecificationException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -44,7 +45,7 @@ final class SpecificationAsvsMinimumsTest extends TestCase
             'extra' => ['kariricode' => ['asvs' => ['level' => $level]]],
         ];
         $result = new SpecificationDeclarations($spec)->check($composer, $expected);
-        $this->assertSame($status, $result[1]['status']);
+        $this->assertSame($status, $result[1]->status->value);
     }
 
     /** @return iterable<string, array{string, int, ?string, string}> */
@@ -78,8 +79,8 @@ final class SpecificationAsvsMinimumsTest extends TestCase
         $spec = SpecificationFixture::load($this->directory);
         $composer = ['name' => 'kariricode/database', 'extra' => ['kariricode' => ['asvs' => ['level' => 1]]]];
         $declarations = new SpecificationDeclarations($spec);
-        $this->assertSame('passed', $declarations->check($composer)[1]['status']);
-        $this->assertSame('incomplete', $declarations->check($composer, 'KaririCode-PHP/database')[1]['status']);
+        $this->assertSame(SpecificationStatus::Passed, $declarations->check($composer)[1]->status);
+        $this->assertSame(SpecificationStatus::Incomplete, $declarations->check($composer, 'KaririCode-PHP/database')[1]->status);
     }
 
     #[Test]

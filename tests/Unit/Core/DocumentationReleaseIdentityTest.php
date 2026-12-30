@@ -7,12 +7,16 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\DocumentationReleaseIdentity;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Documentation\ReleaseRecord;
+use KaririCode\Devkit\Documentation\ReleaseReport;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationReleaseIdentity::class)]
+#[CoversClass(ReleaseRecord::class)]
+#[CoversClass(ReleaseReport::class)]
 final class DocumentationReleaseIdentityTest extends DocumentationProjectTestCase
 {
     #[Test]
@@ -54,14 +58,14 @@ final class DocumentationReleaseIdentityTest extends DocumentationProjectTestCas
         $revision = trim(new ProcessExecutor($this->root)->execute('git', ['git', 'rev-parse', 'HEAD'], false)->stdout);
         $identity = new DocumentationReleaseIdentity();
 
-        $this->assertSame(['schemaVersion' => '1.0', 'tag' => 'v1.0.0', 'revision' => $revision, 'issues' => []], $identity->verify($this->root, 'v1.0.0', $revision));
+        $this->assertSame(['schemaVersion' => '1.0', 'tag' => 'v1.0.0', 'revision' => $revision, 'issues' => []], ReleaseRecord::fields($identity->verify($this->root, 'v1.0.0', $revision)));
         $this->assertSame(
             ['Local release tag does not resolve to the inspected revision: v1.0.0'],
-            $identity->verify($this->root, 'v1.0.0', str_repeat('0', 40))['issues'],
+            $identity->verify($this->root, 'v1.0.0', str_repeat('0', 40))->issues,
         );
         $this->assertSame(
             ['Local release tag does not resolve to the inspected revision: v1.0.1'],
-            $identity->verify($this->root, 'v1.0.1', $revision)['issues'],
+            $identity->verify($this->root, 'v1.0.1', $revision)->issues,
         );
     }
 }

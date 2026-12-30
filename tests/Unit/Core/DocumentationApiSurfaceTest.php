@@ -7,11 +7,21 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 use KaririCode\Devkit\Core\DocumentationApiDeclaration;
 use KaririCode\Devkit\Core\DocumentationApiSurface;
 use KaririCode\Devkit\Core\DocumentationSymbols;
+use KaririCode\Devkit\Documentation\ApiItem;
+use KaririCode\Devkit\Documentation\ApiStatus;
+use KaririCode\Devkit\Documentation\ApiSurface;
+use KaririCode\Devkit\Documentation\ApiSurfaceRecord;
+use KaririCode\Devkit\Documentation\PhpDoc;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationApiSurface::class)]
 #[CoversClass(DocumentationApiDeclaration::class)]
+#[CoversClass(ApiItem::class)]
+#[CoversClass(ApiStatus::class)]
+#[CoversClass(ApiSurface::class)]
+#[CoversClass(ApiSurfaceRecord::class)]
+#[CoversClass(PhpDoc::class)]
 final class DocumentationApiSurfaceTest extends DocumentationProjectTestCase
 {
     #[Test]
@@ -81,6 +91,6 @@ final class DocumentationApiSurfaceTest extends DocumentationProjectTestCase
                 'documented' => 0,
                 'undocumented' => 2,
             ],
-        ], new DocumentationApiSurface()->build(new DocumentationSymbols()->extract($this->root)['symbols']));
+        ], array_map(ApiSurfaceRecord::fields(...), new DocumentationApiSurface()->build(new DocumentationSymbols()->extract($this->root)->symbols)));
     }
 }

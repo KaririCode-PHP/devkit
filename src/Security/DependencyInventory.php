@@ -17,8 +17,16 @@ use KaririCode\Devkit\Exception\InvalidDependencyInventoryMetadataException;
  */
 final readonly class DependencyInventory
 {
-    private const int MAX_BYTES = 16_777_216;
+    /** The largest SBOM that is read: 16 MiB. */
+    public const int MAX_BYTES = 16_777_216;
+
     private const int MAX_PACKAGES = 20_000;
+    private const int MAX_PROPERTIES = 1_000;
+    private const int MAX_LICENSES = 64;
+
+    /** The namespace of the properties `kcode sbom` writes. */
+    private const string NAMESPACE = 'kariricode:devkit:';
+
     private const string SEGMENT = '/\A[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\z/';
     private const string TEXT = '/\A[\x21-\x7E]{1,128}\z/';
 
@@ -193,18 +201,18 @@ final readonly class DependencyInventory
         if (null === $properties) {
             return [];
         }
-        if (! \is_array($properties) || ! array_is_list($properties) || \count($properties) > 1_000) {
+        if (! \is_array($properties) || ! array_is_list($properties) || \count($properties) > self::MAX_PROPERTIES) {
             throw InvalidDependencyInventoryMetadataException::invalidProperties();
         }
         $values = [];
         foreach (array_keys($properties) as $position) {
             $name = self::member($properties[$position], 'name');
             $value = self::member($properties[$position], 'value');
-            if (str_starts_with($name, 'kariricode:devkit:')) {
+            if (str_starts_with($name, self::NAMESPACE)) {
                 if (1 !== preg_match(self::TEXT, $value)) {
                     throw InvalidDependencyInventoryMetadataException::invalidPropertyValue();
                 }
-                $values[substr($name, 18)][] = $value;
+                $values[substr($name, \strlen(self::NAMESPACE))][] = $value;
             }
         }
 
@@ -220,7 +228,7 @@ final readonly class DependencyInventory
     /** A license text comes from the package that declares it, so only short printable text is repeated. */
     private static function licenses(mixed $entries): DeclaredLicenses
     {
-        if (! \is_array($entries) || ! array_is_list($entries) || \count($entries) > 64) {
+        if (! \is_array($entries) || ! array_is_list($entries) || \count($entries) > self::MAX_LICENSES) {
             throw InvalidDependencyInventoryMetadataException::invalidLicenseList();
         }
         $identified = [];

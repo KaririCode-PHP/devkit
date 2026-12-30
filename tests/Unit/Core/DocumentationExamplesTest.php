@@ -6,11 +6,19 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationExamples;
 use KaririCode\Devkit\Core\MarkdownFences;
+use KaririCode\Devkit\Documentation\Example;
+use KaririCode\Devkit\Documentation\ExampleIndexRecord;
+use KaririCode\Devkit\Documentation\ExampleRecord;
+use KaririCode\Devkit\Documentation\ExampleSyntax;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
 
 #[CoversClass(DocumentationExamples::class)]
+#[CoversClass(Example::class)]
+#[CoversClass(ExampleIndexRecord::class)]
+#[CoversClass(ExampleRecord::class)]
+#[CoversClass(ExampleSyntax::class)]
 #[UsesClass(MarkdownFences::class)]
 final class DocumentationExamplesTest extends DocumentationProjectTestCase
 {
@@ -57,7 +65,7 @@ final class DocumentationExamplesTest extends DocumentationProjectTestCase
             $this->example('README.md', '<?php echo ;', 23, 23, 'invalid'),
             $this->example('docs/snippet.php', "<?php\nreturn 1;\n", 1, 3, 'parsed'),
             $this->example('examples/demo.php', '<?php throw new \RuntimeException("never run");', 1, 1, 'parsed'),
-        ]], new DocumentationExamples()->extract($this->root));
+        ]], ExampleIndexRecord::fields(new DocumentationExamples()->extract($this->root)));
     }
 
     /** @return array{path: string, startLine: int, endLine: int, sha256: string, syntax: string} */

@@ -71,7 +71,7 @@ final readonly class InstructionCounter
     {
         $recordFile = $this->probe . '.json';
         @unlink($recordFile);
-        $result = $this->executor->execute('valgrind', $this->command($workload, $mode, $passes), true, 3600);
+        $result = $this->executor->execute('valgrind', $this->command($workload, $mode, $passes), timeoutSeconds: 3600);
         $record = (string) @file_get_contents($recordFile);
         @unlink($recordFile);
 

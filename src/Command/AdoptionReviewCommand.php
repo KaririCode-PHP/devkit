@@ -11,7 +11,10 @@ use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
 use JsonException;
-use KaririCode\Devkit\Core\AdoptionReview;
+use KaririCode\Devkit\Core\AdoptionComparisonRecord;
+use KaririCode\Devkit\Core\AdoptionEvidenceReader;
+use KaririCode\Devkit\Core\AdoptionPlanRecord;
+use KaririCode\Devkit\Core\AdoptionScenarioReader;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\AdoptionReviewDocumentException;
@@ -27,6 +30,9 @@ use const STDOUT;
  */
 final class AdoptionReviewCommand extends AbstractCommand
 {
+    /** The largest document that is read: 256 KiB. */
+    private const int MAX_BYTES = 262_144;
+
     #[Override]
     public function name(): string
     {
@@ -51,12 +57,14 @@ final class AdoptionReviewCommand extends AbstractCommand
     public function execute(Devkit $devkit, array $arguments): int
     {
         try {
-            [$scenario, $profile, $evidence] = self::parseArguments($arguments);
-            $review = new AdoptionReview(self::read($scenario), $profile);
-            $result = null === $evidence ? $review->plan() : $review->check(self::read($evidence));
-            fwrite(STDOUT, json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
+            [$path, $profile, $evidence] = self::parseArguments($arguments);
+            $scenario = AdoptionScenarioReader::read(self::read($path), $profile);
+            if (null === $evidence) {
+                return self::print(AdoptionPlanRecord::fields($scenario), 0);
+            }
+            $comparison = $scenario->compare(AdoptionEvidenceReader::read(self::read($evidence), $scenario));
 
-            return 'mismatch' === ($result['comparison'] ?? null) ? 1 : 0;
+            return self::print(AdoptionComparisonRecord::fields($comparison), $comparison->matches() ? 0 : 1);
         } catch (InvalidArgumentException|JsonException $error) {
             $this->error($error->getMessage());
 
@@ -64,9 +72,18 @@ final class AdoptionReviewCommand extends AbstractCommand
         }
     }
 
+    /** @param array<string, mixed> $document */
+    private static function print(array $document, int $exitCode): int
+    {
+        fwrite(STDOUT, json_encode($document, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
+
+        return $exitCode;
+    }
+
     /**
      * @param list<string> $arguments
-     * @return array{string, string, ?string}
+     *
+     * @return array{string, string, ?string} The scenario file, the profile, and the evidence file when there is one
      */
     private static function parseArguments(array $arguments): array
     {
@@ -88,12 +105,12 @@ final class AdoptionReviewCommand extends AbstractCommand
     /** @return array<string, mixed> */
     private static function read(string $path): array
     {
-        // Reject stream wrappers, special files and documents larger than 256 KiB.
+        // Reject stream wrappers, special files and documents over the limit.
         if (str_contains($path, '://') || ! is_file($path)) {
             throw AdoptionReviewDocumentException::notLocalFile();
         }
-        $contents = @file_get_contents($path, false, null, 0, 262145);
-        if (false === $contents || \strlen($contents) > 262144) {
+        $contents = @file_get_contents($path, false, null, 0, self::MAX_BYTES + 1);
+        if (false === $contents || \strlen($contents) > self::MAX_BYTES) {
             throw AdoptionReviewDocumentException::unreadableOrOversized();
         }
 

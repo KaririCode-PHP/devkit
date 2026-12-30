@@ -20,6 +20,14 @@ use KaririCode\Devkit\Exception\UnsupportedReleaseVerificationOutputException;
  */
 final readonly class ReleaseProvenance
 {
+    /** Time limit of each of the two runs of the CLI, unless the caller gives another. */
+    private const int TIMEOUT_MS = 120_000;
+
+    /** The most a run of the CLI may print: 4 MiB. */
+    private const int OUTPUT_BYTES = 4_194_304;
+
+    private const int MAX_ATTESTATIONS = 64;
+    private const int MAX_SUBJECTS = 4096;
     private const string ISSUER = 'https://token.actions.githubusercontent.com';
     private const string PREDICATE = 'https://slsa.dev/provenance/v1';
     private const string HOSTED_RUNNER = 'github-hosted';
@@ -30,7 +38,7 @@ final readonly class ReleaseProvenance
     /** @param int<1, 300000> $timeoutMs Time limit of each of the two runs of the CLI */
     public function __construct(
         private PinnedProviderExecutor $executor = new PinnedProviderExecutor(),
-        private int $timeoutMs = 120_000,
+        private int $timeoutMs = self::TIMEOUT_MS,
     ) {}
 
     /**
@@ -49,7 +57,7 @@ final readonly class ReleaseProvenance
         }
 
         try {
-            return $this->check(new ProviderPin($tool, $toolDigest, new ExecutionBudget($this->timeoutMs, 4_194_304)), $attestation, $expected, $workspace);
+            return $this->check(new ProviderPin($tool, $toolDigest, new ExecutionBudget($this->timeoutMs, self::OUTPUT_BYTES)), $attestation, $expected, $workspace);
         } finally {
             Workspace::remove($workspace);
         }
@@ -155,7 +163,7 @@ final readonly class ReleaseProvenance
         } catch (JsonException $exception) {
             throw UnsupportedReleaseVerificationOutputException::malformedJson($exception);
         }
-        if (null === $entries || ! array_is_list($entries) || [] === $entries || \count($entries) > 64) {
+        if (null === $entries || ! array_is_list($entries) || [] === $entries || \count($entries) > self::MAX_ATTESTATIONS) {
             throw UnsupportedReleaseVerificationOutputException::invalidEntryList();
         }
 
@@ -172,7 +180,7 @@ final readonly class ReleaseProvenance
         if (null === $certificate || null === $predicate) {
             throw InvalidVerifiedAttestationException::missingCertificateOrPredicate();
         }
-        if (null === $subjects || \count($subjects) > 4096) {
+        if (null === $subjects || \count($subjects) > self::MAX_SUBJECTS) {
             throw InvalidVerifiedAttestationException::invalidSubjects();
         }
 
