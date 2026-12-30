@@ -9,11 +9,8 @@ use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Devkit\Exception\AdoptionReviewDocumentException;
 use KaririCode\Devkit\Exception\AdoptionReviewModeException;
-use KaririCode\Devkit\Exception\DastStartupException;
 use KaririCode\Devkit\Exception\QualityScriptWorkspaceException;
-use KaririCode\Devkit\Exception\ScanWorkspaceException;
 use KaririCode\Devkit\Exception\UnknownQualityScriptException;
-use KaririCode\Devkit\Exception\UnsupportedScanProviderException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -24,11 +21,8 @@ use Throwable;
 
 #[CoversClass(AdoptionReviewDocumentException::class)]
 #[CoversClass(AdoptionReviewModeException::class)]
-#[CoversClass(DastStartupException::class)]
 #[CoversClass(QualityScriptWorkspaceException::class)]
-#[CoversClass(ScanWorkspaceException::class)]
 #[CoversClass(UnknownQualityScriptException::class)]
-#[CoversClass(UnsupportedScanProviderException::class)]
 final class CommandBoundaryExceptionTest extends TestCase
 {
     /**
@@ -62,10 +56,5 @@ final class CommandBoundaryExceptionTest extends TestCase
         yield 'QualityScriptWorkspaceException::fileAllocationFailed' => [QualityScriptWorkspaceException::fileAllocationFailed(), RuntimeException::class, Runtime::class, 9863, 'Cannot allocate quality-script file.'];
         yield 'QualityScriptWorkspaceException::fileOutsideDirectory' => [QualityScriptWorkspaceException::fileOutsideDirectory(), RuntimeException::class, Runtime::class, 9863, 'Quality-script allocation escaped its requested directory.'];
         yield 'QualityScriptWorkspaceException::materializationFailed' => [QualityScriptWorkspaceException::materializationFailed(), RuntimeException::class, Runtime::class, 9863, 'Cannot materialize bundled quality script.'];
-        yield 'DastStartupException::planNotWritable' => [DastStartupException::planNotWritable(), RuntimeException::class, Runtime::class, 9865, 'The plan cannot be written.'];
-        yield 'DastStartupException::noFreeLoopbackPort' => [DastStartupException::noFreeLoopbackPort(), RuntimeException::class, Runtime::class, 9865, 'No free loopback port.'];
-        yield 'UnsupportedScanProviderException::notSupported' => [UnsupportedScanProviderException::notSupported(), InvalidArgumentException::class, Configuration::class, 9866, 'Unsupported provider.'];
-        yield 'ScanWorkspaceException::directoryUnavailable' => [ScanWorkspaceException::directoryUnavailable(), InvalidArgumentException::class, Runtime::class, 9867, 'Workspace cannot be created.'];
-        yield 'ScanWorkspaceException::phpUnavailable' => [ScanWorkspaceException::phpUnavailable(), InvalidArgumentException::class, Runtime::class, 9867, 'PHP runtime cannot be exposed to the tools.'];
     }
 }

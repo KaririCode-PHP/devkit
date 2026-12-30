@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-use KaririCode\Devkit\Exception\InvalidSecurityAdapterArgumentsException;
 use KaririCode\Devkit\Exception\InvalidSecurityAdapterRegistrationException;
 use KaririCode\Devkit\Exception\InvalidSecurityExecutionPlanException;
 use KaririCode\Devkit\ValueObject\Sha256;
 use Throwable;
 
 /**
- * Trusted host integration only; no discovery, implicit install or untrusted execution.
+ * Runs the adapters of an execution plan one after the other, and collects their reports into the evidence and the
+ * decision of one scan. The caller has to trust the host and the adapters: nothing is searched for, installed or
+ * isolated here.
  *
  * @internal
  */
@@ -104,14 +105,7 @@ final readonly class SecurityOrchestrator
         $findings = [];
 
         try {
-            $arguments = $adapter->arguments();
-            if (! array_is_list($arguments)) {
-                throw InvalidSecurityAdapterArgumentsException::notAList();
-            }
-            if (! array_all($arguments, $this->admissibleArgument(...))) {
-                throw InvalidSecurityAdapterArgumentsException::inadmissibleArgument();
-            }
-            $result = $this->executor->execute($pin, $arguments, $plan->directory, $plan->environment);
+            $result = $this->execute($pin, $adapter->arguments(), $plan);
             if ($result instanceof ExecutableAdmission) {
                 $status = ScanStatus::Unavailable;
             } elseif (ExecutionOutcome::Timeout === $result->outcome) {
@@ -126,6 +120,18 @@ final readonly class SecurityOrchestrator
             // Exception text can contain secrets. Never admit a partial report.
             return new ProviderScanReport($origin, ScanStatus::Error, []);
         }
+    }
+
+    /**
+     * How the tool ended; it is not started when its adapter gives arguments that no process can receive.
+     *
+     * @param list<string> $arguments
+     */
+    private function execute(ProviderPin $pin, array $arguments, ExecutionPlan $plan): BoundedResult|ExecutableAdmission
+    {
+        return array_is_list($arguments) && array_all($arguments, $this->admissibleArgument(...))
+            ? $this->executor->execute($pin, $arguments, $plan->directory, $plan->environment)
+            : BoundedResult::incomplete(ExecutionOutcome::SpawnError);
     }
 
     /** An adapter is held to its declared list of strings at run time too: a string without a NUL byte. */

@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 /**
- * Explicit owner choice of the executable and report contract for the shipped rules.
+ * Names the programs that can apply the shipped rules, with the versions whose report DevKit reads and the arguments
+ * that differ. The owner of a project chooses one.
  *
  * @internal
  */

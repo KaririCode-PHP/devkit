@@ -28,9 +28,9 @@ use Override;
 use Throwable;
 
 /**
- * Vulnerability scan of one explicitly selected container image with a pinned Trivy executable.
- * Nothing else starts it: no other command scans an image, and it needs no container engine.
- * Everything printed is fixed text, a value of the command line or a normalized report field.
+ * Scans one explicitly selected container image for vulnerabilities with a pinned Trivy executable. Nothing else starts
+ * it: no other command scans an image, and it needs no container engine. Everything printed is fixed text, a value of
+ * the command line or a normalized report field.
  *
  * @internal
  */

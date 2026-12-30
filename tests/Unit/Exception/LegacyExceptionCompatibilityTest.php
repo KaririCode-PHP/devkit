@@ -11,7 +11,6 @@ use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Exception\InvalidDevkitConfigurationException;
 use KaririCode\Devkit\Exception\PerformanceMeasurementException;
 use KaririCode\Devkit\Exception\PerformanceRunFailureException;
-use KaririCode\Devkit\Exception\ToolException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -21,7 +20,6 @@ use ReflectionMethod;
 /** The abstract catch families remain available without arbitrary exception construction. */
 #[CoversClass(ConfigurationException::class)]
 #[CoversClass(DevkitException::class)]
-#[CoversClass(ToolException::class)]
 #[CoversClass(InvalidDevkitConfigurationException::class)]
 #[CoversClass(PerformanceMeasurementException::class)]
 #[CoversClass(PerformanceRunFailureException::class)]
@@ -30,7 +28,7 @@ final class LegacyExceptionCompatibilityTest extends TestCase
     #[Test]
     public function catchFamiliesCannotBeConstructedDirectly(): void
     {
-        foreach ([DevkitException::class, ConfigurationException::class, PerformanceMeasurementException::class, ToolException::class] as $class) {
+        foreach ([DevkitException::class, ConfigurationException::class, PerformanceMeasurementException::class] as $class) {
             $type = new ReflectionClass($class);
             $this->assertTrue($type->isAbstract());
             $this->assertFalse($type->isInstantiable());

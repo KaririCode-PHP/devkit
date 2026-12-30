@@ -9,7 +9,8 @@ use KaririCode\Devkit\Exception\InvalidBoundedExecutionBudgetException;
 use KaririCode\Devkit\Exception\UnsupportedBoundedExecutionEnvironmentException;
 
 /**
- * Host-only execution of independently trusted providers. Not a sandbox.
+ * Runs the executable of a provider on this host and ends it once it passes a limit of its budget or the caller cancels
+ * it. It is no sandbox: the caller has to trust the executable.
  *
  * @internal
  */
@@ -21,7 +22,13 @@ final readonly class BoundedExecutor
     /** The longest wait for output before the deadline and the cancellation are looked at again. */
     private const int WAIT_US = 10_000;
 
+    /** The wait for the end of a process that has closed both streams, before its status is looked at again. */
+    private const int EXIT_WAIT_US = 1_000;
+
     private const int CHUNK_BYTES = 8192;
+
+    private const int NS_PER_MS = 1_000_000;
+    private const int NS_PER_US = 1_000;
 
     /** @param (Closure(): bool)|null $cancel */
     public function __construct(private ?Closure $cancel = null) {}
@@ -41,7 +48,7 @@ final readonly class BoundedExecutor
             return BoundedResult::incomplete(ExecutionOutcome::Cancelled);
         }
 
-        $deadline = hrtime(true) + $budget->timeoutMs * 1_000_000;
+        $deadline = hrtime(true) + $budget->timeoutMs * self::NS_PER_MS;
         $process = @proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $directory, $environment);
 
         return \is_resource($process)
@@ -155,13 +162,13 @@ final readonly class BoundedExecutor
             $read[] = $streams[1];
         }
         if ([] === $read) {
-            usleep(1000);
+            usleep(self::EXIT_WAIT_US);
 
             return null;
         }
         $write = null;
         $except = null;
-        $wait = min(self::WAIT_US, max(0, intdiv($deadline - hrtime(true), 1000)));
+        $wait = min(self::WAIT_US, max(0, intdiv($deadline - hrtime(true), self::NS_PER_US)));
         if (false === @stream_select($read, $write, $except, 0, $wait)) {
             return ExecutionOutcome::IoError;
         }

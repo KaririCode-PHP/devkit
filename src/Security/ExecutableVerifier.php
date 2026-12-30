@@ -7,7 +7,8 @@ namespace KaririCode\Devkit\Security;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Verifies a caller-trusted digest on a protected, canonical Linux path.
+ * Decides whether an executable is the one the caller trusts: a file only its owner may write, at a canonical path of a
+ * Linux host, with the SHA-256 the caller gives.
  *
  * @internal
  */

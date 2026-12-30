@@ -4,19 +4,15 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-use InvalidArgumentException;
-use JsonException;
 use KaririCode\Devkit\Core\Decoded;
-use KaririCode\Devkit\Exception\InvalidVerifiedAttestationException;
-use KaririCode\Devkit\Exception\UnsupportedReleaseVerificationOutputException;
 use KaririCode\Devkit\ValueObject\GitRevision;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Verification of a GitHub artifact attestation (SLSA build provenance in a Sigstore bundle) with a pinned
- * GitHub CLI. The CLI fetches the Sigstore trust roots and verifies the signature for the artifact and the
- * repository; this class then compares the signing certificate the CLI reports with the source the caller
- * expects. Nothing the CLI writes is repeated: a result is a fixed reason and validated certificate fields.
+ * Verifies the GitHub attestation of an artifact (SLSA build provenance in a Sigstore bundle) with a pinned GitHub CLI.
+ * The CLI fetches the Sigstore trust roots and verifies the signature for the artifact and the repository; this class
+ * then compares the signing certificate the CLI reports with the source the caller expects. Nothing the CLI writes is
+ * repeated: a result is a fixed reason and validated certificate fields.
  *
  * @internal
  */
@@ -143,9 +139,8 @@ final readonly class ReleaseProvenance
      */
     private function outcome(string $output, Sha256 $artifactDigest, ExpectedBuild $expected): ProvenanceVerification
     {
-        try {
-            $attestations = $this->attestations($output);
-        } catch (InvalidArgumentException) {
+        $attestations = $this->attestations($output);
+        if (null === $attestations) {
             return new ProvenanceVerification(ReleaseReason::UnsupportedOutput);
         }
         $mismatch = null;
@@ -160,22 +155,24 @@ final readonly class ReleaseProvenance
         return $mismatch;
     }
 
-    /** @return non-empty-list<VerifiedAttestation> The verified attestations of `gh attestation verify --format json` */
-    private function attestations(string $output): array
+    /**
+     * The verified attestations of `gh attestation verify --format json`; null when the output has another form.
+     *
+     * @return non-empty-list<VerifiedAttestation>|null
+     */
+    private function attestations(string $output): ?array
     {
-        try {
-            $entries = Decoded::array(json_decode($output, true, self::MAX_DEPTH, JSON_THROW_ON_ERROR));
-        } catch (JsonException $exception) {
-            throw UnsupportedReleaseVerificationOutputException::malformedJson($exception);
+        $entries = Decoded::array(json_decode($output, true, self::MAX_DEPTH)) ?? [];
+        if (! array_is_list($entries) || \count($entries) > self::MAX_ATTESTATIONS) {
+            return null;
         }
-        if (null === $entries || ! array_is_list($entries) || [] === $entries || \count($entries) > self::MAX_ATTESTATIONS) {
-            throw UnsupportedReleaseVerificationOutputException::invalidEntryList();
-        }
+        $attestations = array_values(array_filter(array_map($this->attestation(...), $entries), static fn(?VerifiedAttestation $attestation): bool => $attestation instanceof VerifiedAttestation));
 
-        return array_map($this->attestation(...), $entries);
+        return [] === $attestations || \count($attestations) < \count($entries) ? null : $attestations;
     }
 
-    private function attestation(mixed $entry): VerifiedAttestation
+    /** The attestation of one entry; null when the entry has another form. */
+    private function attestation(mixed $entry): ?VerifiedAttestation
     {
         $result = Decoded::array($this->member($entry, 'verificationResult'));
         $certificate = Decoded::array($this->member($this->member($result, 'signature'), 'certificate'));
@@ -183,13 +180,12 @@ final readonly class ReleaseProvenance
         $predicate = Decoded::string($this->member($statement, 'predicateType'));
         $subjects = Decoded::array($this->member($statement, 'subject'));
         if (null === $certificate || null === $predicate) {
-            throw InvalidVerifiedAttestationException::missingCertificateOrPredicate();
-        }
-        if (null === $subjects || \count($subjects) > self::MAX_SUBJECTS) {
-            throw InvalidVerifiedAttestationException::invalidSubjects();
+            return null;
         }
 
-        return new VerifiedAttestation($this->certificate($certificate), $predicate, $this->digests($subjects));
+        return null === $subjects || \count($subjects) > self::MAX_SUBJECTS
+            ? null
+            : new VerifiedAttestation($this->certificate($certificate), $predicate, $this->digests($subjects));
     }
 
     /** @param array<array-key, mixed> $fields */

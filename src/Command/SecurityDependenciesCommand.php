@@ -16,8 +16,8 @@ use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 
 /**
- * Dependency and license review: the packages of an SBOM by scope, the licenses they declare and the
- * audit findings recorded for them. It reports; the blocking decision on findings stays with security:scan.
+ * Reviews the packages of an SBOM: their scopes, the licenses they declare and the audit findings recorded for them. It
+ * reports; the blocking decision on findings stays with security:scan.
  *
  * @internal
  */

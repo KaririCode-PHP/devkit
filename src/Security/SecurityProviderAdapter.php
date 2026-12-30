@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 /**
- * Independently trusted application code, never loaded from the scan target.
+ * Connects one scanner to a security run: it gives the arguments the scanner is started with, and reads what the
+ * scanner reports into findings. An adapter is code the caller trusts, never code of the project that is scanned.
  *
  * @internal
  */

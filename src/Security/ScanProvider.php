@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 /**
- * A scanner integration that states, before it runs, why a target cannot be scanned reliably.
+ * Connects a scanner that can say, before it runs, why it would give no reliable result for its target.
  *
  * @internal
  */

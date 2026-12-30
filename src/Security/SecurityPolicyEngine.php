@@ -8,7 +8,8 @@ use KaririCode\Devkit\Exception\InvalidSecurityPolicyEvaluationException;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Evaluates normalized reports supplied by trusted adapters, not raw process output.
+ * Judges the reports of a scan by the owner policy, and names every reason against them. It takes the normalized
+ * reports of trusted adapters, never the raw output of a process.
  *
  * @internal
  */

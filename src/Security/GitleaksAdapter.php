@@ -14,8 +14,9 @@ use KaririCode\Devkit\ValueObject\Sha256;
 use stdClass;
 
 /**
- * Gitleaks scan of the files in the project directory: not of the Git history, archives or symbolic links.
- * Only rule and location are kept: never the secret, the matched text or the rule description.
+ * Runs Gitleaks over the files in the project directory and reads its report into findings: not over the Git history,
+ * archives or symbolic links. Only rule and location are kept: never the secret, the matched text or the rule
+ * description.
  *
  * @internal
  */

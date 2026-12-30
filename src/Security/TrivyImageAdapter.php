@@ -15,9 +15,9 @@ use KaririCode\Devkit\ValueObject\Sha256;
 use stdClass;
 
 /**
- * Trivy vulnerability scan of one selected container image: a registry reference read from the registry,
- * without a container engine, or an image archive. Only the package, its version, the vulnerability
- * identifier and its classification are kept: never a title, a description or a link.
+ * Runs the vulnerability scan of Trivy over one selected container image and reads its report into findings. The image
+ * is a registry reference read from the registry, without a container engine, or an image archive. Only the package,
+ * its version, the vulnerability identifier and its classification are kept: never a title, a description or a link.
  *
  * @internal
  */

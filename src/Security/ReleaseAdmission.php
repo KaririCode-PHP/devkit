@@ -8,9 +8,9 @@ use InvalidArgumentException;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Release admission of one artifact: its bytes against the checksum, its attestation against the expected
- * source, and the scan evidence and dependency inventory of that source. It composes results it is handed
- * and runs nothing. A control that could not be evaluated is incomplete, never passed.
+ * Decides whether one artifact may be released: its bytes against the checksum, its attestation against the expected
+ * source, and the scan evidence and dependency inventory of that source. It composes results it is handed and runs
+ * nothing. A control that could not be evaluated is incomplete, never passed.
  *
  * @internal
  */

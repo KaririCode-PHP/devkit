@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 /**
- * Readable summary and SARIF 2.1.0 rendering of one scan.
- * Both are built from normalized reports alone, so neither can carry a tool message, a matched text or a secret.
+ * Renders one scan for its readers: a summary for the console and a SARIF 2.1.0 log for other tools. Both are built
+ * from normalized reports alone, so neither can carry a tool message, a matched text or a secret.
  *
  * @internal
  */

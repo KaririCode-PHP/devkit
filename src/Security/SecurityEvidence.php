@@ -20,7 +20,9 @@ use KaririCode\Devkit\ValueObject\GitRevision;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Canonical evidence for one caller-authenticated scan scope. Not a signature.
+ * Writes and verifies the evidence of one scan: its context, the reports of the providers and the decision of the owner
+ * policy. The bytes are canonical, so any change to them shows. They are no signature: whoever verifies them has to
+ * know their digest from elsewhere.
  *
  * @internal
  */

@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 /**
- * Adapter-level status, not a process exit code or policy verdict.
+ * Says how a provider ended its part of a scan. It is neither the exit status of a process nor the decision of a
+ * policy.
  *
  * @internal
  */
