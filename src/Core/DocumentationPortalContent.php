@@ -67,7 +67,7 @@ final readonly class DocumentationPortalContent
 
     private function sections(string $bytes): DocumentationJsonFields
     {
-        $artifact = DocumentationJsonFields::of(json_decode($bytes, true, 512, JSON_THROW_ON_ERROR));
+        $artifact = DocumentationJsonFields::of(json_decode($bytes, true, flags: JSON_THROW_ON_ERROR));
 
         return DocumentationJsonFields::of($artifact?->value('sections')) ?? throw InvalidDocumentationPortalArtifactException::artifactRejected();
     }

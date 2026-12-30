@@ -62,7 +62,7 @@ final readonly class DocumentationProvenance
         }
 
         $revision = trim($this->git($executor, ['rev-parse', '--verify', 'HEAD^{commit}']));
-        if (1 !== preg_match('~^[0-9a-f]{40}([0-9a-f]{24})?$~D', $revision)) {
+        if (1 !== preg_match(DigestFormat::REVISION, $revision)) {
             throw DocumentationProvenanceException::invalidRevision();
         }
 

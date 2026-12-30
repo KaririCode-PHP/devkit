@@ -56,7 +56,7 @@ final class DocumentationKnowledgeIntegrity
     public function inspect(string $bytes): KnowledgeInspection
     {
         try {
-            $envelope = DocumentationJsonFields::of($this->encodable(json_decode($bytes, true, 512, JSON_THROW_ON_ERROR)));
+            $envelope = DocumentationJsonFields::of($this->encodable(json_decode($bytes, true, flags: JSON_THROW_ON_ERROR)));
         } catch (JsonException) {
             return new KnowledgeInspection(['Invalid JSON.']);
         }
@@ -198,7 +198,7 @@ final class DocumentationKnowledgeIntegrity
         $fields = DocumentationJsonFields::of($entry);
         $path = $fields?->string('path');
         $sha256 = $fields?->string('sha256');
-        if (null === $path || null === $sha256 || null === $fields?->string('role') || ! $this->safePath($path) || 1 !== preg_match('/^[0-9a-f]{64}$/D', $sha256)) {
+        if (null === $path || null === $sha256 || null === $fields?->string('role') || ! $this->safePath($path) || 1 !== preg_match(DigestFormat::SHA256, $sha256)) {
             return null;
         }
 
@@ -393,7 +393,7 @@ final class DocumentationKnowledgeIntegrity
 
         return $provenance instanceof DocumentationJsonFields
             && \is_string($revision)
-            && 1 === preg_match('/^[0-9a-f]{40}([0-9a-f]{24})?$/D', $revision)
+            && 1 === preg_match(DigestFormat::REVISION, $revision)
             && $revision === $provenance->value('revision')
             && $checked === $provenance->value('checked');
     }

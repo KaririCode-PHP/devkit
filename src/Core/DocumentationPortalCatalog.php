@@ -69,7 +69,7 @@ final class DocumentationPortalCatalog
         foreach (self::INDEXES as $kind) {
             $pages[] = new DocumentationPortalPage($component->prefix . '/' . $kind->value . '/', $kind, ucfirst($kind->value));
         }
-        $sections = DocumentationJsonFields::of(DocumentationJsonFields::of(json_decode($bytes, true, 512, JSON_THROW_ON_ERROR))?->value('sections'));
+        $sections = DocumentationJsonFields::of(DocumentationJsonFields::of(json_decode($bytes, true, flags: JSON_THROW_ON_ERROR))?->value('sections'));
         if (! $sections instanceof DocumentationJsonFields) {
             $issues[] = 'Invalid portal section projection: ' . $component->package;
 
