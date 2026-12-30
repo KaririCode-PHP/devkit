@@ -86,7 +86,7 @@ count that does not reconcile and an unexplained exit status, and applies the th
 timeout and an uncovered mutant counted as not detected.
 
 When one shard ends much later than the others, renew the measured times from the shards of that run: `gh run download <run>
---pattern 'mutation-shard-*' --dir <folder>`, then `python3 tests/Mutation/shards.py seconds <folder>`.
+--pattern 'mutation-shard-*' --dir <folder>`, then `python3 -B tests/Mutation/shards.py seconds <folder>`.
 
 The mutants run there with only the PHP extensions the suite needs, pcov off and OPcache on disk, which shortens the start of
 each process. Source, tests and temporary projects are never cached. The first run of the suite in each shard keeps pcov.
@@ -98,7 +98,7 @@ and the same 673 uncovered ones; the strict MSI is 85.08% and 85.13%. 35 mutants
 
 | Mutants | Cause |
 | --- | --- |
-| 10 | Excimer aborts its process now and then under load, in both campaigns, which fails the tests of `perf:profile` |
+| 10 | Excimer 1.2.3 aborts its process now and then under load, in both campaigns, which fails the tests of `perf:profile` |
 | 9 | The earlier campaign killed them because two tests shared a temporary directory; they really escape |
 | 7 | They reached the time limit with the slower PHP and end before it now |
 | 5 | A test asks whether pcov is on, and in the shards it is off for the mutants |
