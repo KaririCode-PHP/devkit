@@ -14,6 +14,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 #[CoversClass(ProjectFiles::class)]
 #[CoversClass(DevkitDirectoryNotWritableException::class)]
@@ -125,6 +126,41 @@ final class ProjectFilesTest extends TestCase
             $this->markTestSkipped('This run can search a directory whose mode closes it.');
         }
         $this->assertSame(array_combine($hidden, array_map(fn(string $path): string => $this->root . $path, $hidden)), $refused);
+    }
+
+    #[Test]
+    public function answersWithoutTheErrorHandlerAndTheLocaleOfTheProject(): void
+    {
+        $before = (string) setlocale(LC_MESSAGES, '0');
+        $locale = setlocale(LC_MESSAGES, 'C.UTF-8', 'C');
+        $handler = static fn(int $level, string $message): never => throw new RuntimeException($message);
+        set_error_handler($handler);
+
+        try {
+            $this->assertFalse(ProjectFiles::exists($this->root . '/absent'));
+            $this->assertSame([$handler, $locale], [set_error_handler(null), setlocale(LC_MESSAGES, '0')]);
+            restore_error_handler();
+        } finally {
+            restore_error_handler();
+            setlocale(LC_MESSAGES, $before);
+        }
+    }
+
+    #[Test]
+    public function saysWhetherAFileCanRunAndRefusesOneThatIsClosedToThisUser(): void
+    {
+        foreach (['/runs' => 0o700, '/closed' => 0o000, '/unreadable' => 0o100] as $name => $mode) {
+            file_put_contents($this->root . $name, '');
+            chmod($this->root . $name, $mode);
+        }
+
+        $canRun = array_map(fn(string $name): bool => ProjectFiles::isRunnable($this->root . $name), ['/runs', '/unreadable', '/file', '/absent', '/directory']);
+        $this->assertSame([true, true, false, false, false], $canRun);
+        if (is_readable($this->root . '/closed')) {
+            $this->markTestSkipped('This run can read a file whose mode closes it.');
+        }
+        $this->expectExceptionObject(UnreadableProjectFileException::atPath($this->root . '/closed'));
+        ProjectFiles::isRunnable($this->root . '/closed');
     }
 
     #[Test]

@@ -33,10 +33,18 @@ final class ProjectFiles
         if (is_file($path)) {
             return true;
         }
-        // Nothing is opened: the call fails for every path that is no file, and its warning says why.
-        $isRefused = false === @readlink($path . '/.') && str_ends_with(error_get_last()['message'] ?? '', self::DENIED);
 
-        return $isRefused ? throw UnreadableProjectFileException::atPath($path) : false;
+        return str_ends_with(self::absence($path), self::DENIED) ? throw UnreadableProjectFileException::atPath($path) : false;
+    }
+
+    /** Whether this user may run such a file. One that is there, and that this user may neither run nor read, is refused. */
+    public static function isRunnable(string $path): bool
+    {
+        if (self::exists($path) && ! is_executable($path) && ! is_readable($path)) {
+            throw UnreadableProjectFileException::atPath($path);
+        }
+
+        return is_file($path) && is_executable($path);
     }
 
     public static function read(string $path): string
@@ -77,6 +85,27 @@ final class ProjectFiles
     {
         DirectoryTree::remove($path);
         self::confirm(is_link($path) ? ['.', '..'] === @scandir($path) : ! file_exists($path), $path);
+    }
+
+    /**
+     * Why there is no file at that path, in the words of PHP. Nothing is opened: the call fails for every path that is no
+     * file. devkit.php runs in this process, so an error handler and a locale that it sets are put aside meanwhile.
+     */
+    private static function absence(string $path): string
+    {
+        $reason = '';
+        $locale = setlocale(LC_MESSAGES, '0');
+        setlocale(LC_MESSAGES, 'C');
+        set_error_handler(static function (int $level, string $message) use (&$reason): bool {
+            $reason = $message;
+
+            return true;
+        });
+        $target = @readlink($path . '/.');
+        restore_error_handler();
+        setlocale(LC_MESSAGES, false === $locale ? 'C' : $locale);
+
+        return false === $target ? $reason : '';
     }
 
     private static function confirm(bool $changed, string $path): void

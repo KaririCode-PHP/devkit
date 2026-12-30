@@ -869,6 +869,7 @@ final class AssureCommandTest extends KcodeTestCase
                 "✗ Cannot read \"{$this->projectRoot}/.kcode/{$file}\". Check filesystem permissions.\n✗ The run could not be completed; nothing is recorded.\n",
                 $result['stderr'],
             );
+            $this->assertStringNotContainsString('Result:', $result['stdout']);
             $this->assertNotContains('assurance.json', $this->entries($this->evidence));
         }
     }

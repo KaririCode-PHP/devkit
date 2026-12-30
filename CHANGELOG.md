@@ -67,10 +67,10 @@ passed; and one published schema accepts a document that it wrongly refused.
   Each command now stops at the path and ends with 1.
 - A command that generates `.kcode/` before its work, or `.kcode/docker/` to start a container, stops as well when it
   cannot write a file there; 1.16.0 printed a warning of PHP and went on with the old file, or without one. It ends with 1
-  and, with `--json`, prints no document. A check ends with 2: `assure`, `complexity`, `config:providers`,
-  `coverage:evidence`, `docs:examples:run`, `perf:audit`, `perf:cachegrind`, `sbom` and `secret:scan`.
-- In the cases below, a file that `kcode` cannot read, or that a closed directory hides, passed for an absent one. The
-  command now names it and stops:
+  and, with `--json`, prints no document. A check ends with 2: `assure`, `complexity` and `config:providers`, whose
+  `--json` document says so, and `coverage:evidence`, `docs:examples:run`, `perf:audit`, `perf:cachegrind`, `sbom` and
+  `secret:scan`, which print none.
+- In the cases below, a file that `kcode` cannot read passed for an absent one. The command now names it and stops:
   - `devkit.lock`: a command that prepares the toolchain, such as `kcode test`, installed versions that the project does not
     pin. It ends with the status of the item above.
   - `.gitignore`: a command that generates `.kcode/` went on, and `kcode init` ended with 0. They end with the status of the
@@ -79,16 +79,17 @@ passed; and one published schema accepts a document that it wrongly refused.
   - `Makefile` and `.env.example`: `kcode migrate` found nothing to migrate in them, with 0, and ends with 1. `kcode init`,
     which reads them only for a hint, still ends with 0, with a warning.
   - The lock and the manifest of the toolchain, in `.kcode/`: `kcode assure --evidence` recorded no lock, or no tool, and
-    passed, also when the file is larger than it reads (16 MiB and 1 MiB). It records nothing and ends with 2.
-  - The baseline of `kcode perf:cachegrind`: the command asked for a new one in its place. It ends with 2, as before.
-  - A tool, such as `.kcode/vendor/bin/phpstan`: it counted as not installed. `kcode analyse`, `quality` and `format`
-    skipped it and passed, `test`, `cs:fix`, `rector` and `run` ended with 127, and all but `run` could take one from the
-    `PATH` instead. They end with 1 and, with `--json`, print no document. So does `kcode security`, which looks there when
-    Composer is not on the `PATH`. `kcode assure` called the controls unavailable, and passed when they were optional; it
-    records nothing and ends with 2.
+    passed, also when the file is larger than it reads (16 MiB and 1 MiB) and, with `KCODE_NO_PROVISION=1`, when
+    `.kcode/` is closed. It records nothing and ends with 2.
+  - The baseline of `kcode perf:cachegrind`, also in a closed directory: the command asked for a new one in its place.
+    It ends with 2, as before.
+  - A tool, such as `.kcode/vendor/bin/phpstan`, also in a closed directory: it counted as not installed. `kcode analyse`,
+    `quality` and `format` skipped it and passed, `test`, `cs:fix`, `rector` and `run` ended with 127, and all but `run`
+    could take one from the `PATH` instead. They end with 1 and, with `--json`, print no document. So does
+    `kcode security`, which looks there when Composer is not on the `PATH`. `kcode assure` called the controls
+    unavailable, and passed when they were optional; it records nothing and ends with 2.
   - `.kcode/` itself: `kcode sbom` left the toolchain out and `kcode down` had nothing to stop, both with 0; `sbom` ends
-    with 2 and `down` with 1. `complexity`, `perf:audit` and `coverage:evidence` say that the toolchain is not
-    installed, and end with 2, as before.
+    with 2 and `down` with 1.
 - When `kcode` cannot open `.kcode/.provision.lock`, it goes on and now says that another `kcode` can provision at the same
   time.
 - `kcode assure` says what stopped a run, such as the path that it cannot write, before it says that nothing is recorded.

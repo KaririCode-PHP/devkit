@@ -247,14 +247,13 @@ final class AssureCommand extends AbstractCommand
             $results[] = $this->control($devkit, $planned, $options, $directory);
         }
         $decision = AssuranceDecision::of($plan->controls, $results);
-        if ([] !== $plan->disabled) {
-            $this->line($this->removed($plan));
-        }
-        $this->line($this->conclusion($decision));
-        if (null === $directory || ! $source instanceof ScannedSource) {
+        // A toolchain that cannot be recorded stops the run before it states a result.
+        $tools = null === $directory ? null : $this->tools($devkit);
+        $this->conclude($plan, $decision);
+        if (null === $directory || ! $source instanceof ScannedSource || ! $tools instanceof AssuranceTools) {
             return new AssureReport(AssureMode::Run, $decision->outcome(), $plan, $results, $decision);
         }
-        $digest = $this->record($directory, new AssuranceRun($this->project($devkit), $source, $plan, $results, $this->tools($devkit)), $this->documents($options));
+        $digest = $this->record($directory, new AssuranceRun($this->project($devkit), $source, $plan, $results, $tools), $this->documents($options));
 
         return $digest instanceof Sha256 ? new AssureReport(AssureMode::Run, $decision->outcome(), $plan, $results, $decision, $digest) : null;
     }
@@ -282,6 +281,15 @@ final class AssureCommand extends AbstractCommand
     private function removed(AssurancePlan $plan): string
     {
         return 'Removed by the project configuration: ' . implode(', ', array_map(static fn(AssuranceControl $control): string => $control->value, $plan->disabled));
+    }
+
+    /** Prints what the configuration removed, then the decision. */
+    private function conclude(AssurancePlan $plan, AssuranceDecision $decision): void
+    {
+        if ([] !== $plan->disabled) {
+            $this->line($this->removed($plan));
+        }
+        $this->line($this->conclusion($decision));
     }
 
     /** The line that states a decision and how many controls led to it. */

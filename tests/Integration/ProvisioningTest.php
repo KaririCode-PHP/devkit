@@ -142,20 +142,23 @@ final class ProvisioningTest extends KcodeTestCase
     public function aToolchainThatCannotBeSeenIsNotTakenForAbsent(): void
     {
         if (0 === posix_getuid()) {
-            $this->markTestSkipped('The superuser searches every directory.');
+            $this->markTestSkipped('The superuser searches every directory and runs every tool.');
         }
         $this->kcode(['test']);
-        chmod($this->projectRoot . '/.kcode', 0o000);
-        // Without the preparation that would stop first, analyse skips a tool that is not installed, and passes.
-        $results = array_map(fn(array $command): array => $this->kcode($command, environment: ['KCODE_NO_PROVISION' => '1']), ['phpstan' => ['analyse'], 'phpunit' => ['run', 'phpunit']]);
-        chmod($this->projectRoot . '/.kcode', 0o700);
+        $bin = $this->projectRoot . '/.kcode/vendor/bin';
+        foreach ([[$this->projectRoot . '/.kcode'], [$bin . '/phpstan', $bin . '/phpunit']] as $closed) {
+            array_map(static fn(string $path): bool => chmod($path, 0o000), $closed);
+            // Without the preparation that would stop first, analyse skips a tool that is not installed, and passes.
+            $results = array_map(fn(array $command): array => $this->kcode($command, environment: ['KCODE_NO_PROVISION' => '1']), ['phpstan' => ['analyse'], 'phpunit' => ['run', 'phpunit']]);
+            array_map(static fn(string $path): bool => chmod($path, 0o700), $closed);
 
-        foreach ($results as $tool => $result) {
-            $this->assertSame(
-                [1, "✗ Cannot read \"{$this->projectRoot}/.kcode/vendor/bin/{$tool}\". Check filesystem permissions.\n"],
-                [$result['exitCode'], $result['stderr']],
-                $result['stdout'],
-            );
+            foreach ($results as $tool => $result) {
+                $this->assertSame(
+                    [1, "✗ Cannot read \"{$bin}/{$tool}\". Check filesystem permissions.\n"],
+                    [$result['exitCode'], $result['stderr']],
+                    $result['stdout'],
+                );
+            }
         }
     }
 

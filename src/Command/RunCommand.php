@@ -100,7 +100,7 @@ final class RunCommand extends AbstractCommand
         ];
 
         foreach ($candidates as $binary) {
-            if (ProjectFiles::exists($binary) && is_executable($binary)) {
+            if (ProjectFiles::isRunnable($binary)) {
                 return $binary;
             }
         }
