@@ -49,8 +49,9 @@ passed; and one published schema accepts a document that it wrongly refused.
   commands print stay those of 1.16.0, except where *Fixed* says otherwise.
 - `composer.lock` and `devkit.lock` are committed, and `devkit.php` pins the exact version of each tool, so a run of the
   gates can be repeated ([ADR-046](docs/adr/ADR-046-committed-locks.md)).
-- The scripts that `kcode` bundles, the PHAR builder and the launcher meet the gate of `src/`: Psalm at `errorLevel` 1,
-  the cognitive-complexity rule in PHPStan, the method budgets and the rules of `kcode perf:audit`
+- The scripts that `kcode` bundles, the PHAR builder and the launcher meet the gate of `src/`: Psalm at `errorLevel` 1
+  and the rules of `kcode perf:audit`. The scripts also keep the cognitive-complexity rule in PHPStan and the method
+  budgets; the builder and the launcher have no method or named function to measure
   ([ADR-047](docs/adr/ADR-047-scripts-meet-the-gate.md)). What they print and write stays that of 1.16.0, except where
   *Fixed* says otherwise.
 - CI of this repository takes minutes instead of an hour. It divides the full mutation campaign over six runners and
@@ -83,11 +84,12 @@ passed; and one published schema accepts a document that it wrongly refused.
     `.kcode/` is closed. It records nothing and ends with 2.
   - The baseline of `kcode perf:cachegrind`, also in a closed directory: the command asked for a new one in its place.
     It ends with 2, as before.
-  - A tool, such as `.kcode/vendor/bin/phpstan`, also in a closed directory: it counted as not installed. `kcode analyse`,
-    `quality` and `format` skipped it and passed, `test`, `cs:fix`, `rector` and `run` ended with 127, and all but `run`
-    could take one from the `PATH` instead. They end with 1 and, with `--json`, print no document. So does
-    `kcode security`, which looks there when Composer is not on the `PATH`. `kcode assure` called the controls
-    unavailable, and passed when they were optional; it records nothing and ends with 2.
+  - A tool that the user may neither run nor read, such as `.kcode/vendor/bin/phpstan`, or one in a closed directory: it
+    counted as not installed. `kcode analyse`, `quality` and `format` skipped it and passed, `test`, `cs:fix`, `rector`
+    and `run` ended with 127, and all but `run` could take one from the `PATH` instead. They end with 1 and, with
+    `--json`, print no document. So does `kcode security`, which looks there when Composer is not on the `PATH`.
+    `kcode assure` called the controls unavailable, and passed when they were optional; it records nothing and ends
+    with 2.
   - `.kcode/` itself: `kcode sbom` left the toolchain out and `kcode down` had nothing to stop, both with 0; `sbom` ends
     with 2 and `down` with 1.
 - When `kcode` cannot open `.kcode/.provision.lock`, it goes on and now says that another `kcode` can provision at the same

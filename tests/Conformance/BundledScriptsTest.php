@@ -15,7 +15,7 @@ final class BundledScriptsTest extends KcodeTestCase
     #[Test]
     public function theScriptsKeepTheMethodBudgets(): void
     {
-        $result = $this->kcode(['complexity', 'resources/quality'], \dirname(__DIR__, 2));
+        $result = $this->kcode(['complexity', 'resources/quality'], \dirname(__DIR__, 2), ['KCODE_NO_PROVISION' => '1']);
 
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $this->assertStringContainsString('; 0 accepted breaches', $result['stdout']);
@@ -24,7 +24,7 @@ final class BundledScriptsTest extends KcodeTestCase
     #[Test]
     public function theScriptsTheBuilderAndTheLauncherKeepTheRulesOfAlgorithmicCost(): void
     {
-        $result = $this->kcode(['perf:audit', 'resources/quality', 'bin/build-phar.php', 'bin/kcode'], \dirname(__DIR__, 2));
+        $result = $this->kcode(['perf:audit', 'resources/quality', 'bin/build-phar.php', 'bin/kcode'], \dirname(__DIR__, 2), ['KCODE_NO_PROVISION' => '1']);
 
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $this->assertStringContainsString(', 0 finding(s), 0 accepted by the baseline', $result['stdout']);

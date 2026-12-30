@@ -62,7 +62,7 @@ interface ToolRunner
 | Tool exits non-zero | `exitCode: N, stdout/stderr: tool output` |
 | Process spawn failure | `exitCode: 127, stderr: 'Failed to spawn process...'` |
 
-Exceptions are thrown for programming errors (e.g., a tool without a registered runner in `Devkit::run()`), since 1.16.1 for a binary that this user may not look for or use (§5.3), and by `ConfigProvidersRunner` (§4.3) when it cannot write its script or read a source directory.
+Exceptions are thrown for programming errors (e.g., a tool without a registered runner in `Devkit::run()`), since 1.16.1 for a binary that this user may not look for, or may neither run nor read (§5.3), and by `ConfigProvidersRunner` (§4.3) when it cannot write its script or read a source directory.
 
 ## 4. `AbstractToolRunner`
 
