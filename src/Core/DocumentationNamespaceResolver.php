@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Documentation\NamespaceContext;
+use KaririCode\Devkit\Documentation\Punctuation;
 use KaririCode\Devkit\Documentation\Relationships;
 use KaririCode\Devkit\Documentation\TraitUse;
 use KaririCode\Devkit\Exception\InvalidDocumentationLexicalStructureException;
@@ -17,6 +18,9 @@ use PhpToken;
  */
 final readonly class DocumentationNamespaceResolver
 {
+    /** What starts a name that is relative to the namespace it is written in. */
+    private const string RELATIVE = 'namespace\\';
+
     /** @param list<PhpToken> $tokens */
     public function __construct(private array $tokens) {}
 
@@ -32,7 +36,7 @@ final readonly class DocumentationNamespaceResolver
             $token = $this->tokens[$i];
             if ($token->is(T_NAMESPACE) && 0 === $depth) {
                 [$namespace, $i] = $this->namespaceDeclaration($i);
-                $namespaceDepth = $this->tokens[$i]->is(123) ? 1 : 0;
+                $namespaceDepth = $this->tokens[$i]->is(Punctuation::OPENING_BRACE) ? 1 : 0;
                 $depth = $namespaceDepth;
                 $imports = [];
 
@@ -47,7 +51,7 @@ final readonly class DocumentationNamespaceResolver
             if ($token->is([T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM])) {
                 $contexts[$i] = new NamespaceContext($namespace, $imports);
             }
-            $depth += $this->braceChange($token);
+            $depth += Punctuation::braceDepthChange($token);
             if (1 === $namespaceDepth && 0 === $depth) {
                 $namespace = '';
                 $imports = [];
@@ -63,8 +67,8 @@ final readonly class DocumentationNamespaceResolver
         if (str_starts_with($name, '\\')) {
             return ltrim($name, '\\');
         }
-        if (str_starts_with(strtolower($name), 'namespace\\')) {
-            return $this->qualify(substr($name, 10), $context->namespace);
+        if (str_starts_with(strtolower($name), self::RELATIVE)) {
+            return $this->qualify(substr($name, \strlen(self::RELATIVE)), $context->namespace);
         }
 
         $parts = explode('\\', $name, 2);
@@ -100,7 +104,7 @@ final readonly class DocumentationNamespaceResolver
         $name = '';
         for ($i = $index + 1, $count = \count($this->tokens); $i < $count; ++$i) {
             $token = $this->tokens[$i];
-            if ($token->is([59, 123])) {
+            if ($token->is([Punctuation::SEMICOLON, Punctuation::OPENING_BRACE])) {
                 return [$name, $i];
             }
             if ($token->is([T_STRING, T_NAME_QUALIFIED])) {
@@ -114,7 +118,7 @@ final readonly class DocumentationNamespaceResolver
     /** Whether a use statement starts at the token: an import, not the variables of a closure. */
     private function startsImport(int $index): bool
     {
-        return $this->tokens[$index]->is(T_USE) && ! ($this->tokens[$index + 1] ?? null)?->is(40);
+        return $this->tokens[$index]->is(T_USE) && ! ($this->tokens[$index + 1] ?? null)?->is(Punctuation::OPENING_PARENTHESIS);
     }
 
     /** @return array{array<string, string>, int} The names by lower-case alias, and the token that ends the statement */
@@ -129,19 +133,19 @@ final readonly class DocumentationNamespaceResolver
             if ($token->is(T_DOC_COMMENT)) {
                 continue;
             }
-            if ($token->is(123)) {
+            if ($token->is(Punctuation::OPENING_BRACE)) {
                 $prefix = implode('', $entry);
                 $entry = [];
 
                 continue;
             }
-            if ($token->is([44, 59, 125])) {
+            if ($token->is([Punctuation::COMMA, Punctuation::SEMICOLON, Punctuation::CLOSING_BRACE])) {
                 $this->addImport($aliases, $prefix, $kind, $entry);
                 $entry = [];
-                if ($token->is(125)) {
+                if ($token->is(Punctuation::CLOSING_BRACE)) {
                     $prefix = '';
                 }
-                if ($token->is(59)) {
+                if ($token->is(Punctuation::SEMICOLON)) {
                     return [$aliases, $i];
                 }
 
@@ -197,14 +201,5 @@ final readonly class DocumentationNamespaceResolver
         $segments = explode('\\', $name);
         $alias = $parts[1] ?? end($segments);
         $aliases[strtolower($alias)] = $name;
-    }
-
-    private function braceChange(PhpToken $token): int
-    {
-        return match (true) {
-            $token->is([123, T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES]) => 1,
-            $token->is(125) => -1,
-            default => 0,
-        };
     }
 }

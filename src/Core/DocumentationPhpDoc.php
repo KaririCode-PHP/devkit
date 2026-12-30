@@ -22,7 +22,7 @@ final class DocumentationPhpDoc
     /** @return list<PhpDocTag> */
     private function tags(string $text): array
     {
-        $lines = preg_split('/\R/', substr($text, 3, -2));
+        $lines = preg_split('/\R/', substr($text, \strlen('/**'), -\strlen('*/')));
         if (false === $lines) {
             return [];
         }

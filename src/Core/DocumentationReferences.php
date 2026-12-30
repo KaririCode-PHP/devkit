@@ -83,7 +83,7 @@ final readonly class DocumentationReferences
         $links = [];
         foreach ($documents as $path => $lines) {
             foreach ($lines as $number => $line) {
-                if (str_contains($line, \chr(96)) || str_contains($line, '\\')) {
+                if (str_contains($line, '`') || str_contains($line, '\\')) {
                     continue;
                 }
                 preg_match_all('~(?<!!)\[[^\[\]]+\]\(([^\s()<>]+)\)~', $line, $matches);

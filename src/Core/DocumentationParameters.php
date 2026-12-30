@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Core;
 use KaririCode\Devkit\Documentation\DeclarationPrefix;
 use KaririCode\Devkit\Documentation\Modifier;
 use KaririCode\Devkit\Documentation\Parameter;
+use KaririCode\Devkit\Documentation\Punctuation;
 use KaririCode\Devkit\Exception\InvalidDocumentationLexicalStructureException;
 use PhpToken;
 
@@ -28,13 +29,13 @@ final readonly class DocumentationParameters
         $depth = 0;
         for ($i = $start; $i < $close; ++$i) {
             $token = $this->tokens[$i];
-            if (0 === $depth && $token->is(44)) {
+            if (0 === $depth && $token->is(Punctuation::COMMA)) {
                 $parameters[] = $this->parameter($start, $i - 1, \count($parameters));
                 $start = $i + 1;
 
                 continue;
             }
-            $depth += $this->depthChange($token);
+            $depth += Punctuation::depthChange($token);
         }
 
         if ($start < $close) {
@@ -42,15 +43,6 @@ final readonly class DocumentationParameters
         }
 
         return $parameters;
-    }
-
-    private function depthChange(PhpToken $token): int
-    {
-        return match (true) {
-            $token->is([40, 91, 123, T_ATTRIBUTE, T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES]) => 1,
-            $token->is([41, 93, 125]) => -1,
-            default => 0,
-        };
     }
 
     private function parameter(int $start, int $end, int $position): Parameter
@@ -77,7 +69,7 @@ final readonly class DocumentationParameters
             type: $typeEnd >= $typeStart ? $this->slice($typeStart, $typeEnd) : null,
             byReference: $byReference,
             variadic: $variadic,
-            default: $equals <= $end && $this->tokens[$equals]->is(61) ? $this->slice($equals + 1, $end) : null,
+            default: $equals <= $end && $this->tokens[$equals]->is(Punctuation::EQUALS) ? $this->slice($equals + 1, $end) : null,
             modifiers: $prefix->modifiers,
             attributes: $prefix->attributes,
         );
@@ -113,7 +105,7 @@ final readonly class DocumentationParameters
     {
         $depth = 0;
         for ($i = $start; $i <= $end; ++$i) {
-            $depth += $this->depthChange($this->tokens[$i]);
+            $depth += Punctuation::depthChange($this->tokens[$i]);
             if (0 === $depth) {
                 return $i;
             }

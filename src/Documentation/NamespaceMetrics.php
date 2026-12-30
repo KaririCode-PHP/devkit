@@ -12,6 +12,9 @@ namespace KaririCode\Devkit\Documentation;
  */
 final readonly class NamespaceMetrics
 {
+    /** The decimal places of each share. */
+    private const int PRECISION = 4;
+
     /** The share of its coupling that is a dependency on others. */
     public ?float $instability;
 
@@ -32,8 +35,8 @@ final readonly class NamespaceMetrics
         $total = $incoming + $outgoing;
         $instability = 0 === $total ? null : (float) $outgoing / (float) $total;
         $abstractness = 0 === $classLike ? null : (float) $abstract / (float) $classLike;
-        $this->instability = null === $instability ? null : round($instability, 4);
-        $this->abstractness = null === $abstractness ? null : round($abstractness, 4);
-        $this->distance = null === $instability || null === $abstractness ? null : round(abs($instability + $abstractness - 1.0), 4);
+        $this->instability = null === $instability ? null : round($instability, self::PRECISION);
+        $this->abstractness = null === $abstractness ? null : round($abstractness, self::PRECISION);
+        $this->distance = null === $instability || null === $abstractness ? null : round(abs($instability + $abstractness - 1.0), self::PRECISION);
     }
 }

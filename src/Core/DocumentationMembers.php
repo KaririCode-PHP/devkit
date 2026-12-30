@@ -8,6 +8,7 @@ use KaririCode\Devkit\Documentation\DeclarationPrefix;
 use KaririCode\Devkit\Documentation\Member;
 use KaririCode\Devkit\Documentation\MemberKind;
 use KaririCode\Devkit\Documentation\Modifier;
+use KaririCode\Devkit\Documentation\Punctuation;
 use KaririCode\Devkit\Exception\InvalidDocumentationLexicalStructureException;
 use PhpToken;
 
@@ -32,18 +33,18 @@ final readonly class DocumentationMembers
         $members = [];
         for ($i = $start, $count = \count($this->tokens); $i < $count; ++$i) {
             $token = $this->tokens[$i];
-            if (0 === $depth && $token->is(125)) {
+            if (0 === $depth && $token->is(Punctuation::CLOSING_BRACE)) {
                 break;
             }
-            if (0 === $depth && $token->is([59, 123])) {
-                $end = $token->is(123) ? $this->blockEnd($i) : $i;
+            if (0 === $depth && $token->is([Punctuation::SEMICOLON, Punctuation::OPENING_BRACE])) {
+                $end = $token->is(Punctuation::OPENING_BRACE) ? $this->blockEnd($i) : $i;
                 array_push($members, ...$this->declaration($start, $i, $end));
                 $i = $end;
                 $start = $end + 1;
 
                 continue;
             }
-            $depth += $this->depthChange($token);
+            $depth += Punctuation::depthChange($token);
         }
 
         return $members;
@@ -52,7 +53,7 @@ final readonly class DocumentationMembers
     private function opening(int $index): int
     {
         for ($i = $index + 1, $count = \count($this->tokens); $i < $count; ++$i) {
-            if ($this->tokens[$i]->is(123)) {
+            if ($this->tokens[$i]->is(Punctuation::OPENING_BRACE)) {
                 return $i;
             }
         }
@@ -64,22 +65,13 @@ final readonly class DocumentationMembers
     {
         $depth = 1;
         for ($i = $start + 1, $count = \count($this->tokens); $i < $count; ++$i) {
-            $depth += $this->depthChange($this->tokens[$i]);
+            $depth += Punctuation::depthChange($this->tokens[$i]);
             if (0 === $depth) {
                 return $i;
             }
         }
 
         throw InvalidDocumentationLexicalStructureException::unclosedMemberBody();
-    }
-
-    private function depthChange(PhpToken $token): int
-    {
-        return match (true) {
-            $token->is([40, 91, 123, T_ATTRIBUTE, T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES]) => 1,
-            $token->is([41, 93, 125]) => -1,
-            default => 0,
-        };
     }
 
     /**
@@ -133,7 +125,7 @@ final readonly class DocumentationMembers
         $depth = 0;
         for ($i = $start; $i < $delimiter; ++$i) {
             $token = $this->tokens[$i];
-            if (0 === $depth && $token->is(44)) {
+            if (0 === $depth && $token->is(Punctuation::COMMA)) {
                 $segments[] = [$top, $i - 1];
                 $top = [];
 
@@ -142,7 +134,7 @@ final readonly class DocumentationMembers
             if (0 === $depth) {
                 $top[] = $i;
             }
-            $depth += $this->depthChange($token);
+            $depth += Punctuation::depthChange($token);
         }
         if ([] !== $top) {
             $segments[] = [$top, $delimiter - 1];
@@ -185,7 +177,7 @@ final readonly class DocumentationMembers
         } else {
             $candidate = null;
             foreach ($top as $index) {
-                if ($this->tokens[$index]->is(61)) {
+                if ($this->tokens[$index]->is(Punctuation::EQUALS)) {
                     break;
                 }
                 $candidate = $index;
@@ -202,7 +194,7 @@ final readonly class DocumentationMembers
     private function equals(array $top): ?int
     {
         foreach ($top as $index) {
-            if ($this->tokens[$index]->is(61)) {
+            if ($this->tokens[$index]->is(Punctuation::EQUALS)) {
                 return $index;
             }
         }
