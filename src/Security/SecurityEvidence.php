@@ -27,48 +27,30 @@ final readonly class SecurityEvidence
     private const int MAX_BYTES = 8_388_608;
     private const int MAX_FINDINGS = 10_000;
 
+    /** The scope of the reports of a scan: the digest of the context they were made for. */
     public static function scope(EvidenceContext $context): string
     {
-        return hash('sha256', self::encode(self::context($context)));
+        self::validate($context);
+
+        return self::digest(EvidenceContextRecord::fields($context));
     }
 
-    /** @return array<string, string|bool> */
-    private static function context(EvidenceContext $context): array
+    /** The source and the run have to be well formed; the configuration and the policy are when they exist. */
+    private static function validate(EvidenceContext $context): void
     {
-        $source = $context->source;
-        if (1 !== preg_match('/\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/', $source->revision)
-            || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $source->sha256)
+        if (1 !== preg_match('/\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/', $context->source->revision)
+            || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $context->source->sha256)
             || 1 !== preg_match('/\A[0-9a-f]{32}\z/', $context->runId)) {
             throw InvalidEvidenceContextException::malformed();
         }
-
-        return [
-            'schema_version' => '1.0',
-            'revision' => $source->revision,
-            'source_sha256' => $source->sha256,
-            'dirty' => $source->dirty,
-            'run_id' => $context->runId,
-            'configuration_sha256' => self::configurationDigest($context->configuration),
-            'policy_sha256' => hash('sha256', self::encode(['schema_version' => '1.0', 'minimum_blocking_severity' => $context->policy->minimumBlockingSeverity])),
-        ];
-    }
-
-    private static function configurationDigest(SecurityConfiguration $configuration): string
-    {
-        $transport = $configuration->composerTransport;
-        $record = ['schema_version' => $transport instanceof ComposerTransport ? '1.1' : '1.0', 'required' => $configuration->required, 'providers' => $configuration->providers];
-        if ($transport instanceof ComposerTransport) {
-            $record['composer_transport'] = $transport->canonicalRecord();
-        }
-
-        return hash('sha256', self::encode($record));
     }
 
     /** @param list<ProviderScanReport> $reports */
     public static function create(EvidenceContext $context, array $reports): string
     {
-        $fields = self::context($context);
-        $scope = hash('sha256', self::encode($fields));
+        self::validate($context);
+        $fields = EvidenceContextRecord::fields($context);
+        $scope = self::digest($fields);
         if (\count($reports) > 64) {
             throw InvalidEvidenceInputException::tooManyReports();
         }
@@ -91,11 +73,10 @@ final readonly class SecurityEvidence
             ]);
         }
         sort($records, SORT_STRING);
-        $decision = new SecurityPolicyEngine()->evaluate($context->configuration, $context->policy, $scope, $reports);
         $bytes = self::encode([
             'context' => $fields, 'scope' => $scope,
             'reports' => array_map(static fn(string $record): mixed => json_decode($record, true, 16, JSON_THROW_ON_ERROR), $records),
-            'decision' => $decision,
+            'decision' => PolicyDecisionRecord::fields(new SecurityPolicyEngine()->evaluate($context->configuration, $context->policy, $scope, $reports)),
         ]);
         if (\strlen($bytes) > self::MAX_BYTES) {
             throw EvidenceBudgetExceededException::bytesExceeded(self::MAX_BYTES);
@@ -107,9 +88,8 @@ final readonly class SecurityEvidence
     /**
      * The expected digest and context must arrive through a trusted independent channel.
      * Valid evidence can contain a failed decision; verification is not approval.
-     * @return array{passed: bool, reasons: list<string>}
      */
-    public static function verify(string $bytes, string $expectedDigest, EvidenceContext $context): array
+    public static function verify(string $bytes, string $expectedDigest, EvidenceContext $context): PolicyDecision
     {
         if (\strlen($bytes) > self::MAX_BYTES) {
             throw EvidenceIntegrityException::documentExceedsByteBudget();
@@ -180,21 +160,19 @@ final readonly class SecurityEvidence
         return $reports;
     }
 
-    /**
-     * The revision and state an evidence document says it was produced for. Like reports(), this is
-     * reading, not verification.
-     * @return array{revision: string, source_sha256: string, dirty: bool, run_id: string}
-     */
-    public static function declaredContext(string $bytes): array
+    /** What an evidence document says it was produced for. Like reports(), this is reading, not verification. */
+    public static function declaredContext(string $bytes): DeclaredContext
     {
         $context = Decoded::array(self::member(self::document($bytes), 'context')) ?? [];
 
-        return [
-            'revision' => self::text(fields: $context, key: 'revision', pattern: '/\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/') ?? throw InvalidDeclaredEvidenceContextException::fieldIsMalformed(),
-            'source_sha256' => self::text(fields: $context, key: 'source_sha256', pattern: '/\A[0-9a-f]{64}\z/') ?? throw InvalidDeclaredEvidenceContextException::fieldIsMalformed(),
-            'dirty' => Decoded::bool($context['dirty'] ?? null) ?? throw InvalidDeclaredEvidenceContextException::fieldIsMalformed(),
-            'run_id' => self::text(fields: $context, key: 'run_id', pattern: '/\A[0-9a-f]{32}\z/') ?? throw InvalidDeclaredEvidenceContextException::fieldIsMalformed(),
-        ];
+        return new DeclaredContext(
+            new ScannedSource(
+                revision: self::text(fields: $context, key: 'revision', pattern: '/\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/') ?? throw InvalidDeclaredEvidenceContextException::fieldIsMalformed(),
+                sha256: self::text(fields: $context, key: 'source_sha256', pattern: '/\A[0-9a-f]{64}\z/') ?? throw InvalidDeclaredEvidenceContextException::fieldIsMalformed(),
+                dirty: Decoded::bool($context['dirty'] ?? null) ?? throw InvalidDeclaredEvidenceContextException::fieldIsMalformed(),
+            ),
+            runId: self::text(fields: $context, key: 'run_id', pattern: '/\A[0-9a-f]{32}\z/') ?? throw InvalidDeclaredEvidenceContextException::fieldIsMalformed(),
+        );
     }
 
     /**
@@ -248,6 +226,12 @@ final readonly class SecurityEvidence
         }
 
         return SecurityFindingReader::read(Decoded::map($finding) ?? throw InvalidEvidenceFindingException::keyIsMalformed());
+    }
+
+    /** @param array<string, mixed> $record */
+    private static function digest(array $record): string
+    {
+        return hash('sha256', self::encode($record));
     }
 
     private static function encode(mixed $value): string

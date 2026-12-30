@@ -9,6 +9,7 @@ use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\Param;
+use PhpParser\Node\Scalar\Int_;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
@@ -17,11 +18,18 @@ use PhpParser\Node\Stmt\Property;
 use PhpParser\Node\Stmt\Static_;
 use PhpParser\NodeFinder;
 use PhpParser\ParserFactory;
+use PhpParser\PrettyPrinter\Standard;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class SourceConformanceTest extends TestCase
 {
+    /** They read foreign input: decoded JSON, and what a project writes in devkit.php. */
+    private const array DECODERS = ['/src/Core/Decoded.php', '/src/Core/DevkitConfig.php'];
+
+    /** They keep a run, a session, or what they resolved once; every other property is set once (§5.2). */
+    private const array STATEFUL = ['AbstractToolRunner', 'Application', 'AssureCommand', 'Devkit', 'McpProtocol', 'TrivyImageAdapter', 'ZapDastAdapter'];
+
     #[Test]
     public function composerMutationRunsTheFullProductionCampaign(): void
     {
@@ -32,6 +40,16 @@ final class SourceConformanceTest extends TestCase
             'Composer\\Config::disableProcessTimeout',
             'bin/kcode run infection --threads=4 --with-uncovered --with-timeouts --only-covering-test-cases --no-progress --show-mutations=0',
         ], $composer['scripts']['mutation']);
+    }
+
+    /** The instruction counts have no script: Devkit is on no request path and states no performance number (§13.4). */
+    #[Test]
+    public function everyCheckKeepsItsComposerScriptName(): void
+    {
+        $composer = json_decode(self::read(\dirname(__DIR__, 2) . '/composer.json'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($composer);
+        self::assertIsArray($composer['scripts']);
+        self::assertSame([], array_diff(['phpstan', 'cs-check', 'complexity', 'perf-audit', 'test', 'mutation', 'test-conformance', 'psalm', 'security'], array_keys($composer['scripts'])));
     }
 
     #[Test]
@@ -82,6 +100,90 @@ final class SourceConformanceTest extends TestCase
         foreach (self::sourceTypes() as $file => $type) {
             foreach ($type->getMethods() as $method) {
                 self::assertNotContains(strtolower($method->name->toString()), ['toarray', 'fromarray', 'jsonserialize', 'serialize', 'unserialize'], $file . ':' . $method->getStartLine());
+            }
+        }
+    }
+
+    /** A result with named fields is a type of its own (§18), so no documented type is a shape with named keys. */
+    #[Test]
+    public function sourceDoesNotDescribeArraysWithNamedFields(): void
+    {
+        foreach (self::phpFiles('src') as $file) {
+            foreach (\PhpToken::tokenize(self::read($file)) as $token) {
+                if (T_DOC_COMMENT === $token->id) {
+                    self::assertDoesNotMatchRegularExpression('/\b(?:array|list|object)\{[\s*]*[\'"]?[a-z_][\w-]*[\'"]?\??:/i', $token->text, $file . ':' . $token->line);
+                }
+            }
+        }
+    }
+
+    /** What leaves a class is typed: a positional array is for its private methods, and an untyped map for an encoder. */
+    #[Test]
+    public function sourceMethodsDoNotHandUntypedArraysToOtherClasses(): void
+    {
+        foreach (self::sourceTypes() as $file => $type) {
+            $handlesDocuments = str_ends_with($type->name?->toString() ?? '', 'Record') || array_any(self::DECODERS, static fn(string $decoder): bool => str_ends_with($file, $decoder));
+            foreach ($type->getMethods() as $method) {
+                $document = $method->getDocComment()?->getText() ?? '';
+                $place = $file . ':' . $method->getStartLine();
+                self::assertTrue($method->isPrivate() || 1 !== preg_match('/\b(?:array|list)\{/', $document), $place);
+                self::assertTrue($method->isPrivate() || $handlesDocuments || 1 !== preg_match('/@return\s[^@]*\barray<(?:(?:string|array-key|int\|string), )?mixed>/', $document), $place);
+            }
+        }
+    }
+
+    /** §8.4: one code for each class, and for each rule a text of its own that no caller writes. */
+    #[Test]
+    public function exceptionsStateTheirOwnRules(): void
+    {
+        $finder = new NodeFinder();
+        $printer = new Standard();
+        foreach (self::sourceTypes() as $file => $type) {
+            if (! str_contains($file, '/src/Exception/') || ! $type instanceof Class_ || $type->isAbstract()) {
+                continue;
+            }
+            $constructors = array_filter($type->getMethods(), static fn(ClassMethod $method): bool => $method->isStatic() && $method->isPublic());
+            $bodies = array_map(static fn(ClassMethod $method): string => $printer->prettyPrint($method->stmts ?? []), $constructors);
+            self::assertSame(array_unique($bodies), $bodies, $file);
+            foreach ($finder->findInstanceOf($constructors, Param::class) as $parameter) {
+                self::assertDoesNotMatchRegularExpression('/\A\$(?:message|text|reason|rule|detail)\z/', $printer->prettyPrint([$parameter->var]), $file);
+            }
+            $codes = array_filter($finder->findInstanceOf([$type], Int_::class), static fn(Int_ $number): bool => $number->value >= 1000);
+            self::assertCount(1, $codes, $file);
+        }
+    }
+
+    #[Test]
+    public function onlyServicesKeepStateThatChanges(): void
+    {
+        $stateful = [];
+        foreach (self::sourceTypes() as $file => $type) {
+            if ($type instanceof Class_ && ! $type->isReadonly()) {
+                $declared = array_any($type->getProperties(), static fn(Property $property): bool => ! $property->isReadonly() && [] === $property->hooks);
+                $promoted = array_any($type->getMethod('__construct')->params ?? [], static fn(Param $parameter): bool => $parameter->isPromoted() && ! $parameter->isReadonly());
+                if ($declared || $promoted) {
+                    $stateful[] = basename($file, '.php');
+                }
+            }
+        }
+        sort($stateful);
+        self::assertSame(self::STATEFUL, $stateful);
+    }
+
+    /** §29.2: a decision or a specification that the code or a document names is in this repository. */
+    #[Test]
+    public function referencesToDecisionsAndSpecificationsAreIntact(): void
+    {
+        $root = \dirname(__DIR__, 2);
+        $files = [$root . '/README.md', $root . '/AGENTS.md', $root . '/SECURITY.md', $root . '/CHANGELOG.md', $root . '/bin/kcode', $root . '/bin/build-phar.php'];
+        foreach (['src', 'docs', 'resources/quality', 'resources/evidence', 'resources/security', 'tests/Unit', 'tests/Integration', 'tests/Conformance'] as $directory) {
+            array_push($files, ...self::files($directory));
+        }
+        // P0-CLOSURE.md tells which specifications of an experiment were never merged.
+        foreach (array_diff($files, [$root . '/docs/security/P0-CLOSURE.md']) as $file) {
+            preg_match_all('/\b(ADR|SPEC)-\d{3}\b/', self::read($file), $references, PREG_SET_ORDER);
+            foreach ($references as [$document, $kind]) {
+                self::assertNotSame([], glob($root . '/docs/' . strtolower($kind) . '/' . $document . '-*.md'), $file . ': ' . $document);
             }
         }
     }
@@ -242,10 +344,19 @@ final class SourceConformanceTest extends TestCase
     /** @return iterable<string> */
     private static function phpFiles(string $directory): iterable
     {
-        $root = \dirname(__DIR__, 2) . '/' . $directory;
-        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
+        foreach (self::files($directory) as $file) {
+            if (str_ends_with($file, '.php')) {
+                yield $file;
+            }
+        }
+    }
+
+    /** @return iterable<string> */
+    private static function files(string $directory): iterable
+    {
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(\dirname(__DIR__, 2) . '/' . $directory, \FilesystemIterator::SKIP_DOTS));
         foreach ($files as $file) {
-            if ($file instanceof \SplFileInfo && $file->isFile() && 'php' === $file->getExtension()) {
+            if ($file instanceof \SplFileInfo && $file->isFile()) {
                 yield $file->getPathname();
             }
         }

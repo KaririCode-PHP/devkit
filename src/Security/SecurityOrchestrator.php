@@ -18,8 +18,8 @@ final readonly class SecurityOrchestrator
 {
     public function __construct(private PinnedProviderExecutor $executor = new PinnedProviderExecutor()) {}
 
-    /** @return array{run_id: string, evidence: string, sha256: string, decision: array{passed: bool, reasons: list<string>}} */
-    public function run(SecurityConfiguration $configuration, SecurityPolicy $policy, ScannedSource $source, ExecutionPlan $plan): array
+    /** Runs every adapter of the plan, and records what they report as evidence that the owner policy decides. */
+    public function run(SecurityConfiguration $configuration, SecurityPolicy $policy, ScannedSource $source, ExecutionPlan $plan): ScanResult
     {
         $directory = $plan->directory;
         if ('Linux' !== PHP_OS_FAMILY || ! str_starts_with($directory, '/') || realpath($directory) !== $directory || ! is_dir($directory)
@@ -32,25 +32,17 @@ final readonly class SecurityOrchestrator
         $scope = SecurityEvidence::scope($context);
         $reports = [];
         foreach ($registered as $id => $adapter) {
-            $pin = $configuration->providers[$id];
-            $origin = new ReportOrigin($id, $pin['version'], $pin['sha256'], $scope);
-            if ($this->refusesTransport($configuration, $adapter)) {
-                $reports[] = new ProviderScanReport($origin, ScanStatus::Error, []);
-
-                continue;
-            }
-            $reports[] = $this->scan(
-                $origin,
-                new ProviderPin($pin['path'], $pin['sha256'], new ExecutionBudget($pin['timeout_ms'], $pin['output_bytes'])),
-                $adapter,
-                $this->providerPlan($configuration, $adapter, $plan),
-            );
+            $provider = $configuration->providers[$id];
+            $origin = new ReportOrigin($id, $provider->version, $provider->pin->sha256, $scope);
+            $reports[] = $this->refusesTransport($configuration, $adapter)
+                ? new ProviderScanReport($origin, ScanStatus::Error, [])
+                : $this->scan($origin, $provider->pin, $adapter, $this->providerPlan($configuration, $adapter, $plan));
         }
         $bytes = SecurityEvidence::create($context, $reports);
         $digest = hash('sha256', $bytes);
         $decision = SecurityEvidence::verify($bytes, $digest, $context);
 
-        return ['run_id' => $context->runId, 'evidence' => $bytes, 'sha256' => $digest, 'decision' => $decision];
+        return new ScanResult($context->runId, $source, $bytes, $digest, SecurityEvidence::reports($bytes), $decision);
     }
 
     /**

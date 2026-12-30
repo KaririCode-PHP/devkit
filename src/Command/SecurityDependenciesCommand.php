@@ -9,7 +9,7 @@ use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\UnreadableDependencyReviewInputException;
 use KaririCode\Devkit\Security\DependencyInventory;
 use KaririCode\Devkit\Security\DependencyReview;
-use KaririCode\Devkit\Security\DependencyReviewReport;
+use KaririCode\Devkit\Security\DependencyReviewRecord;
 use KaririCode\Devkit\Security\DocumentFile;
 use Override;
 
@@ -56,7 +56,7 @@ final class SecurityDependenciesCommand extends AbstractCommand
             return 2;
         }
         $this->line(rtrim($review->summary()));
-        if (isset($options['json']) && ! DocumentFile::write($options['json'], json_encode(DependencyReviewReport::record($review), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n")) {
+        if (isset($options['json']) && ! DocumentFile::write($options['json'], json_encode(DependencyReviewRecord::fields($review), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n")) {
             $this->error('The report file could not be written; the review above is not recorded.');
 
             return 2;

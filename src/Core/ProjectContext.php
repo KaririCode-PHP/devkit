@@ -36,7 +36,6 @@ final readonly class ProjectContext
      * @param DockerSettings        $docker              Container runtime settings (`kcode up`, `--docker`)
      * @param bool                  $rootConfigs         Use committed root tool configs instead of the generated ones (since 1.2.1)
      * @param ?bool                 $autoProvision      Resolved adoption policy; null preserves legacy callers
-     * @param string                $qualityProfile     Selected quality profile
      * @param array<array-key, mixed> $assurance        The `assurance` entry of devkit.php, as written; AssurancePlan validates it
      * @param array<array-key, mixed> $performance      The `performance` entry of devkit.php, as written; PerformancePolicy validates it
      */
@@ -59,7 +58,7 @@ final readonly class ProjectContext
         public DockerSettings $docker = new DockerSettings(),
         public bool $rootConfigs = false,
         public ?bool $autoProvision = null,
-        public string $qualityProfile = 'kariricode',
+        public QualityProfile $qualityProfile = QualityProfile::KaririCode,
         public array $assurance = [],
         public array $performance = [],
     ) {

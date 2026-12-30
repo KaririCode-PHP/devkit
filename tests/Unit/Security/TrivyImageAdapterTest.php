@@ -14,14 +14,18 @@ use KaririCode\Devkit\Exception\TrivyInvalidReportException;
 use KaririCode\Devkit\Exception\TrivyUnauditableImageException;
 use KaririCode\Devkit\Exception\TrivyUnsupportedVersionException;
 use KaririCode\Devkit\Security\BoundedResult;
+use KaririCode\Devkit\Security\DistributionRelease;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\FindingClassification;
+use KaririCode\Devkit\Security\ImageInventory;
 use KaririCode\Devkit\Security\ImageSelection;
+use KaririCode\Devkit\Security\InspectedImage;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\SecurityFinding;
 use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\TrivyFiles;
 use KaririCode\Devkit\Security\TrivyImageAdapter;
+use LogicException;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -38,6 +42,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(TrivyImageAdapter::class)]
 #[CoversClass(TrivyFiles::class)]
 #[CoversClass(FindingClassification::class)]
+#[CoversClass(DistributionRelease::class)]
+#[CoversClass(ImageInventory::class)]
+#[CoversClass(InspectedImage::class)]
 final class TrivyImageAdapterTest extends TestCase
 {
     private const string DIGEST = '72c42ed48c3a2db31b7dafe17d275b634664a708d901ec9fd57b1529280f01fb';
@@ -153,10 +160,11 @@ final class TrivyImageAdapterTest extends TestCase
             $this->assertSame($record['rule'], $record['occurrence']);
             $this->assertStringNotContainsString('canary', SecurityFindingRecord::canonicalJson($finding));
         }
-        $this->assertSame(
-            ['id' => self::IMAGE_ID, 'os' => null, 'end_of_life' => false, 'inventories' => ['alpine (os-pkgs)', 'composer-vendor (lang-pkgs)', 'node-pkg (lang-pkgs)']],
-            $adapter->inspected(),
-        );
+        $image = $adapter->inspected();
+        $this->assertInstanceOf(InspectedImage::class, $image);
+        $this->assertSame(self::IMAGE_ID, $image->id);
+        $this->assertNull($image->release);
+        $this->assertSame(['alpine (os-pkgs)', 'composer-vendor (lang-pkgs)', 'node-pkg (lang-pkgs)'], $image->inventories);
     }
 
     #[Test]
@@ -167,7 +175,11 @@ final class TrivyImageAdapterTest extends TestCase
         unset($report['Metadata']['RepoDigests']);
 
         $this->assertSame([], $adapter->normalize($this->completed($report, 0)));
-        $this->assertSame(['id' => self::IMAGE_ID, 'os' => 'debian 13.2', 'end_of_life' => false, 'inventories' => ['composer-vendor (lang-pkgs)']], $adapter->inspected());
+        $image = $adapter->inspected();
+        $this->assertInstanceOf(InspectedImage::class, $image);
+        $this->assertSame(self::IMAGE_ID, $image->id);
+        $this->assertSame(['name' => 'debian 13.2', 'ended' => false], get_object_vars($image->release ?? throw new LogicException('No release was read.')));
+        $this->assertSame(['composer-vendor (lang-pkgs)'], $image->inventories);
     }
 
     #[Test]
@@ -177,15 +189,15 @@ final class TrivyImageAdapterTest extends TestCase
         $findings = $adapter->normalize($this->completed($this->report([$this->inventory('os-pkgs', 'amazon')], ['Family' => 'amazon', 'Name' => '2 (Karoo)', 'EOSL' => true]), 0));
 
         $this->assertSame([['os/amazon@2__Karoo_', 'os-end-of-service-life', 'unknown', null, null, null, null]], $this->rows($findings));
-        $this->assertSame('amazon 2__Karoo_', $adapter->inspected()['os'] ?? null);
-        $this->assertTrue($adapter->inspected()['end_of_life'] ?? null);
+        $this->assertSame('amazon 2__Karoo_', $adapter->inspected()?->release?->name);
+        $this->assertTrue($adapter->inspected()?->release?->ended);
 
         $supported = $this->adapter();
         $this->assertSame([], $supported->normalize($this->completed($this->report([$this->inventory('os-pkgs', 'alpine')], ['Family' => 'alpine', 'Name' => '3.22.1', 'EOSL' => false]), 0)));
-        $this->assertFalse($supported->inspected()['end_of_life'] ?? null);
+        $this->assertFalse($supported->inspected()?->release?->ended);
         // Trivy leaves EOSL out while the release receives fixes.
         $this->assertSame([], $supported->normalize($this->completed($this->report([$this->inventory('os-pkgs', 'alpine')], ['Family' => 'alpine', 'Name' => '3.22.1']), 0)));
-        $this->assertFalse($supported->inspected()['end_of_life'] ?? null);
+        $this->assertFalse($supported->inspected()?->release?->ended);
     }
 
     /**

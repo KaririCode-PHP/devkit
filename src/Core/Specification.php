@@ -27,14 +27,13 @@ final readonly class Specification
     public const string DIRECTORY = __DIR__ . '/../../resources/specification';
 
     /**
-     * @param array<int, string>                              $arfaLevels              ARFA level number => level name
-     * @param list<int>                                       $asvsLevels              The ASVS levels a component may declare
-     * @param list<string>                                    $requiredDeclarations    Paths under the declaration key, such as `arfa.level`
-     * @param list<string>                                    $recommendedDeclarations Paths under the declaration key, such as `spec`
-     * @param non-empty-list<string>                          $csRuleSets              The PHP-CS-Fixer set the gate names, then the names it accepts in its place
-     * @param list<string>                                    $phpunitFlags            The `phpunit.xml` attributes the gate requires to be true
-     * @param array{passed: int, failed: int, incomplete: int} $exitStatus              The exit status of each verdict
-     * @param SpecificationPerformance                        $performance             The algorithmic cost and the instruction gate
+     * @param array<int, string>       $arfaLevels              ARFA level number => level name
+     * @param list<int>                $asvsLevels              The ASVS levels a component may declare
+     * @param list<string>             $requiredDeclarations    Paths under the declaration key, such as `arfa.level`
+     * @param list<string>             $recommendedDeclarations Paths under the declaration key, such as `spec`
+     * @param non-empty-list<string>   $csRuleSets              The PHP-CS-Fixer set the gate names, then the names it accepts in its place
+     * @param list<string>             $phpunitFlags            The `phpunit.xml` attributes the gate requires to be true
+     * @param SpecificationPerformance $performance             The algorithmic cost and the instruction gate
      */
     private function __construct(
         public string $repository,
@@ -54,7 +53,7 @@ final readonly class Specification
         public bool $psalmBaseline,
         public array $csRuleSets,
         public array $phpunitFlags,
-        public array $exitStatus,
+        public SpecificationExitStatus $exitStatus,
         public SpecificationPerformance $performance,
         public string $manifest,
     ) {}
@@ -229,14 +228,13 @@ final readonly class Specification
         return array_keys(array_filter($named, static fn(mixed $value): bool => self::flag($value, 'rules.qualityGate.phpunit')));
     }
 
-    /** @return array{passed: int, failed: int, incomplete: int} */
-    private static function exitStatus(DocumentationJsonFields $status): array
+    private static function exitStatus(DocumentationJsonFields $status): SpecificationExitStatus
     {
-        return [
-            'passed' => self::need($status->int('passed'), 'rules.security.exitStatus.passed'),
-            'failed' => self::need($status->int('failed'), 'rules.security.exitStatus.failed'),
-            'incomplete' => self::need($status->int('incomplete'), 'rules.security.exitStatus.incomplete'),
-        ];
+        return new SpecificationExitStatus(
+            passed: self::need($status->int('passed'), 'rules.security.exitStatus.passed'),
+            failed: self::need($status->int('failed'), 'rules.security.exitStatus.failed'),
+            incomplete: self::need($status->int('incomplete'), 'rules.security.exitStatus.incomplete'),
+        );
     }
 
     /**

@@ -6,11 +6,19 @@ namespace KaririCode\Devkit\Tests\Integration;
 
 use KaririCode\Devkit\Command\AbstractPerformanceCommand;
 use KaririCode\Devkit\Command\PerfAuditCommand;
+use KaririCode\Devkit\Performance\AuditEvaluation;
+use KaririCode\Devkit\Performance\AuditOutcome;
+use KaririCode\Devkit\Performance\AuditRequest;
+use KaririCode\Devkit\Performance\AuditScan;
+use KaririCode\Devkit\Performance\AuditScanReader;
 use KaririCode\Devkit\Performance\PerformanceEvidence;
+use KaririCode\Devkit\Performance\PerformanceEvidenceRecord;
 use KaririCode\Devkit\Performance\PerformanceFinding;
+use KaririCode\Devkit\Performance\PerformanceFindingRecord;
 use KaririCode\Devkit\Performance\PerformancePolicy;
 use KaririCode\Devkit\Performance\PerformancePolicyEngine;
 use KaririCode\Devkit\Performance\PerformanceRule;
+use KaririCode\Devkit\Performance\PerformanceSarifRecord;
 use KaririCode\Devkit\Performance\PerformanceSettings;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -19,12 +27,20 @@ use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(PerfAuditCommand::class)]
 #[CoversClass(AbstractPerformanceCommand::class)]
+#[CoversClass(AuditEvaluation::class)]
+#[CoversClass(AuditOutcome::class)]
+#[CoversClass(AuditRequest::class)]
+#[CoversClass(AuditScan::class)]
+#[CoversClass(AuditScanReader::class)]
 #[CoversClass(PerformanceEvidence::class)]
+#[CoversClass(PerformanceEvidenceRecord::class)]
 #[CoversClass(PerformanceFinding::class)]
+#[CoversClass(PerformanceFindingRecord::class)]
 #[CoversClass(PerformancePolicy::class)]
 #[CoversClass(PerformanceSettings::class)]
 #[CoversClass(PerformancePolicyEngine::class)]
 #[CoversClass(PerformanceRule::class)]
+#[CoversClass(PerformanceSarifRecord::class)]
 final class PerfAuditCommandTest extends KcodeTestCase
 {
     /** @var array<string, string> */

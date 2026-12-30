@@ -8,7 +8,12 @@ use InvalidArgumentException;
 use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Devkit\Exception\InvalidDependencyInventoryException;
 use KaririCode\Devkit\Exception\InvalidDependencyInventoryMetadataException;
+use KaririCode\Devkit\Security\DeclaredLicenses;
 use KaririCode\Devkit\Security\DependencyInventory;
+use KaririCode\Devkit\Security\DependencyScope;
+use KaririCode\Devkit\Security\InventoriedPackage;
+use KaririCode\Devkit\Security\PackageVersion;
+use KaririCode\Devkit\Security\ToolchainInventory;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -17,6 +22,11 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(DependencyInventory::class)]
 #[CoversClass(InvalidDependencyInventoryException::class)]
 #[CoversClass(InvalidDependencyInventoryMetadataException::class)]
+#[CoversClass(DeclaredLicenses::class)]
+#[CoversClass(DependencyScope::class)]
+#[CoversClass(InventoriedPackage::class)]
+#[CoversClass(PackageVersion::class)]
+#[CoversClass(ToolchainInventory::class)]
 final class DependencyInventoryTest extends TestCase
 {
     #[Test]
@@ -30,14 +40,18 @@ final class DependencyInventoryTest extends TestCase
             ['name' => 'kariricode:devkit:unresolvedRequirement', 'value' => 'vendor/missing'],
         ]]));
 
-        $this->assertSame('acme/shop', $inventory->name);
-        $this->assertSame('1.0.0', $inventory->version);
-        $this->assertSame('inventoried', $inventory->toolchain);
+        $this->assertEquals(new PackageVersion('acme/shop', '1.0.0'), $inventory->subject);
+        $this->assertSame(ToolchainInventory::Inventoried, $inventory->toolchain);
         $this->assertSame(['vendor/missing'], $inventory->unresolved);
-        $this->assertSame([
-            ['name' => 'vendor/library', 'version' => '1.2.0', 'scopes' => ['runtime'], 'licenses' => ['MIT', 'Apache-2.0'], 'unidentified' => [], 'unresolved' => []],
-            ['name' => 'vendor/closed', 'version' => 'dev-feature/x', 'scopes' => ['runtime', 'toolchain'], 'licenses' => ['MIT'], 'unidentified' => ['proprietary'], 'unresolved' => ['vendor/absent', 'vendor/gone']],
-            ['name' => 'Vendor/Tool', 'version' => '2.0.0', 'scopes' => ['development'], 'licenses' => [], 'unidentified' => [], 'unresolved' => []],
+        $this->assertEquals([
+            new InventoriedPackage(new PackageVersion('vendor/library', '1.2.0'), [DependencyScope::Runtime], new DeclaredLicenses(['MIT', 'Apache-2.0'], []), []),
+            new InventoriedPackage(
+                new PackageVersion('vendor/closed', 'dev-feature/x'),
+                [DependencyScope::Runtime, DependencyScope::Toolchain],
+                new DeclaredLicenses(['MIT'], ['proprietary']),
+                ['vendor/absent', 'vendor/gone'],
+            ),
+            new InventoriedPackage(new PackageVersion('Vendor/Tool', '2.0.0'), [DependencyScope::Development], new DeclaredLicenses([], []), []),
         ], $inventory->packages);
     }
 
@@ -49,18 +63,22 @@ final class DependencyInventoryTest extends TestCase
             self::component('Vendor', 'Library', '2.0.0', ['toolchain'], []),
         ]));
 
-        $this->assertSame([
-            ['name' => 'vendor/library', 'version' => '1.0.0', 'scopes' => ['runtime', 'development'], 'licenses' => [], 'unidentified' => [], 'unresolved' => []],
-            ['name' => 'Vendor/Library', 'version' => '2.0.0', 'scopes' => ['toolchain'], 'licenses' => [], 'unidentified' => [], 'unresolved' => []],
+        $this->assertEquals([
+            new InventoriedPackage(new PackageVersion('vendor/library', '1.0.0'), [DependencyScope::Runtime, DependencyScope::Development], new DeclaredLicenses([], []), []),
+            new InventoriedPackage(new PackageVersion('Vendor/Library', '2.0.0'), [DependencyScope::Toolchain], new DeclaredLicenses([], []), []),
         ], $inventory->packages);
     }
 
     #[Test]
     public function readsEveryToolchainStateAndAnEmptyInventory(): void
     {
-        foreach (DependencyInventory::TOOLCHAIN as $state) {
+        // The three states are the ones the SBOM script writes.
+        $states = ['inventoried' => 'inventoried', 'inventoried-without-manifest' => 'inventoried without manifest', 'not-inventoried' => 'not inventoried'];
+        $this->assertSame(array_keys($states), array_column(ToolchainInventory::cases(), 'value'));
+        foreach ($states as $state => $label) {
             $inventory = DependencyInventory::fromCycloneDx(self::sbom([], [], $state));
-            $this->assertSame($state, $inventory->toolchain);
+            $this->assertSame($state, $inventory->toolchain->value);
+            $this->assertSame($label, $inventory->toolchain->label());
             $this->assertSame([], $inventory->packages);
         }
     }
@@ -68,7 +86,7 @@ final class DependencyInventoryTest extends TestCase
     #[Test]
     public function namesAProjectWithoutAPackageNameAfterItsDirectory(): void
     {
-        $named = static fn(mixed $name): string => DependencyInventory::fromCycloneDx(self::sbom([], ['group' => null, 'name' => $name]))->name;
+        $named = static fn(mixed $name): string => DependencyInventory::fromCycloneDx(self::sbom([], ['group' => null, 'name' => $name]))->subject->name;
 
         $this->assertSame('my project (copy)', $named('my project (copy)'));
         $this->assertSame('(unnamed project)', $named("pro\u{1b}[31mject"));
@@ -94,9 +112,9 @@ final class DependencyInventoryTest extends TestCase
         $inventory = DependencyInventory::fromCycloneDx(json_encode($document, JSON_THROW_ON_ERROR));
 
         $this->assertSame([], $inventory->unresolved);
-        $this->assertSame(['runtime'], $inventory->packages[0]['scopes']);
-        $this->assertSame([...array_fill(0, 62, 'MIT'), 'Apache-2.0'], $inventory->packages[0]['licenses']);
-        $this->assertSame(['Custom'], $inventory->packages[0]['unidentified']);
+        $this->assertSame([DependencyScope::Runtime], $inventory->packages[0]->scopes);
+        $this->assertSame([...array_fill(0, 62, 'MIT'), 'Apache-2.0'], $inventory->packages[0]->licenses->identified);
+        $this->assertSame(['Custom'], $inventory->packages[0]->licenses->unidentified);
     }
 
     #[Test]
@@ -113,7 +131,7 @@ final class DependencyInventoryTest extends TestCase
 
         $this->assertSame(
             ['Custom License 1.0 (see LICENSE)', '(license text not shown)', '(license text not shown)', '(license text not shown)'],
-            $inventory->packages[0]['unidentified'],
+            $inventory->packages[0]->licenses->unidentified,
         );
     }
 
@@ -126,7 +144,7 @@ final class DependencyInventoryTest extends TestCase
 
         $inventory = DependencyInventory::fromCycloneDx(self::sbom([$component]));
 
-        $this->assertSame(['runtime'], $inventory->packages[0]['scopes']);
+        $this->assertSame([DependencyScope::Runtime], $inventory->packages[0]->scopes);
     }
 
     #[Test]

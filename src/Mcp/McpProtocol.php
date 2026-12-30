@@ -13,8 +13,8 @@ use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 
 use JsonException;
-use KaririCode\Devkit\Command\ToolReport;
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Core\TerminalOutput;
 use KaririCode\Devkit\Exception\InvalidMcpToolCallException;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use stdClass;
@@ -267,7 +267,7 @@ final class McpProtocol
     {
         $report = $this->catalog->printsJson($name) ? Decoded::array(json_decode($result->stdout, true)) : null;
         $keep = null !== $report && \strlen($result->stdout) <= self::REPORT_LIMIT;
-        [$output, $truncated] = $this->bounded(trim(ToolReport::plain($keep ? $result->stderr : $result->stdout . "\n" . $result->stderr)));
+        [$output, $truncated] = $this->bounded(trim(TerminalOutput::plain($keep ? $result->stderr : $result->stdout . "\n" . $result->stderr)));
         $structured = ['exit_code' => $result->exitCode, 'passed' => $result->success, 'output' => $output, 'truncated' => $truncated];
 
         return $keep ? [...$structured, 'report' => $report] : $structured;

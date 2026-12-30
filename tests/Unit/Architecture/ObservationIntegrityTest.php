@@ -4,7 +4,15 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Architecture;
 
+use KaririCode\Devkit\Architecture\Observation;
+use KaririCode\Devkit\Architecture\ObservationContext;
+use KaririCode\Devkit\Architecture\ObservationExecution;
 use KaririCode\Devkit\Architecture\ObservationIntegrity;
+use KaririCode\Devkit\Architecture\ObservationState;
+use KaririCode\Devkit\Architecture\ObservationSubject;
+use KaririCode\Devkit\Architecture\ObservationVerifier;
+use KaririCode\Devkit\Architecture\ObservedArtifact;
+use KaririCode\Devkit\Architecture\VerifierOutcome;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -15,81 +23,109 @@ use PHPUnit\Framework\TestCase;
 final class ObservationIntegrityTest extends TestCase
 {
     #[Test]
-    public function bindsEveryContextFieldAndIgnoresObjectKeyOrder(): void
+    public function bindsEveryFieldOfTheContext(): void
     {
-        $integrity = new ObservationIntegrity();
         $expected = $this->context();
-        $observed = [...$expected, 'execution' => array_reverse($expected['execution']), 'artifacts' => []];
-        self::assertSame([], $integrity->verify(observation: $observed, expected: $expected, artifacts: []));
-        foreach (array_keys($expected) as $field) {
-            $changed = [...$observed, $field => 'other'];
-            self::assertSame(['context-mismatch:' . $field], $integrity->verify(observation: $changed, expected: $expected, artifacts: []));
+        self::assertSame([], $this->differences($expected));
+        foreach ([
+            'requirementId' => [new ObservationContext('other', $expected->subject, $expected->verifier, $expected->execution)],
+            'subject' => [
+                $this->about(new ObservationSubject('other', str_repeat('1', 40), str_repeat('2', 64), str_repeat('3', 64))),
+                $this->about(new ObservationSubject('owner/repo', str_repeat('9', 40), str_repeat('2', 64), str_repeat('3', 64))),
+                $this->about(new ObservationSubject('owner/repo', str_repeat('1', 40), str_repeat('9', 64), str_repeat('3', 64))),
+                $this->about(new ObservationSubject('owner/repo', str_repeat('1', 40), str_repeat('2', 64), str_repeat('9', 64))),
+            ],
+            'verifier' => [
+                $this->by(new ObservationVerifier('other', str_repeat('4', 64))),
+                $this->by(new ObservationVerifier('fixture', str_repeat('9', 64))),
+            ],
+            'execution' => [
+                $this->during(new ObservationExecution('other', VerifierOutcome::Completed, str_repeat('5', 64))),
+                $this->during(new ObservationExecution('1e3', VerifierOutcome::Timeout, str_repeat('5', 64))),
+                $this->during(new ObservationExecution('1e3', VerifierOutcome::Completed, str_repeat('9', 64))),
+                $this->during(new ObservationExecution('1e3', VerifierOutcome::Completed, str_repeat('5', 64), '')),
+                // Two numeric texts of one value are two run identifiers.
+                $this->during(new ObservationExecution('1000', VerifierOutcome::Completed, str_repeat('5', 64))),
+            ],
+        ] as $field => $others) {
+            foreach ($others as $other) {
+                self::assertSame(['context-mismatch:' . $field], $this->differences($other));
+            }
         }
     }
 
     #[Test]
-    public function distinguishesAnInvalidListFromInvalidArtifactIdentities(): void
+    public function namesEveryFieldThatDiffers(): void
     {
-        $context = $this->context();
-        $integrity = new ObservationIntegrity();
-        self::assertSame(['invalid-artifacts'], $integrity->verify(observation: $context, expected: $context, artifacts: []));
-        $entries = [null, ['name' => 1, 'sha256' => 'x'], ['name' => 'result', 'sha256' => null]];
-        self::assertSame(
-            ['invalid-artifact', 'invalid-artifact', 'invalid-artifact'],
-            $integrity->verify(observation: [...$context, 'artifacts' => $entries], expected: $context, artifacts: []),
+        $other = new ObservationContext(
+            'other',
+            new ObservationSubject('other', '', '', ''),
+            new ObservationVerifier('other', ''),
+            new ObservationExecution('other', VerifierOutcome::Error, ''),
         );
-    }
 
-    #[Test]
-    public function acceptsMatchingContextAndBytes(): void
-    {
-        $context = $this->context();
-        self::assertSame([], new ObservationIntegrity()->verify(observation: $this->observation(), expected: $context, artifacts: ['result' => 'sample']));
+        self::assertSame(
+            ['context-mismatch:requirementId', 'context-mismatch:subject', 'context-mismatch:verifier', 'context-mismatch:execution'],
+            $this->differences($other),
+        );
     }
 
     #[Test]
     public function rejectsChangedBytesAndMissingArtifacts(): void
     {
-        $verifier = new ObservationIntegrity();
         foreach ([[], ['result' => 'tampered']] as $artifacts) {
-            self::assertContains('artifact-mismatch', $verifier->verify(observation: $this->observation(), expected: $this->context(), artifacts: $artifacts));
+            self::assertSame(['artifact-mismatch'], new ObservationIntegrity()->verify(observation: $this->observation($this->context()), expected: $this->context(), artifacts: $artifacts));
         }
-    }
-
-    #[Test]
-    public function rejectsWrongRevision(): void
-    {
-        $observation = $this->observation();
-        $observation['subject'] = ['revision' => str_repeat('b', 40)];
-        self::assertContains('context-mismatch:subject', new ObservationIntegrity()->verify(observation: $observation, expected: $this->context(), artifacts: ['result' => 'sample']));
     }
 
     #[Test]
     public function rejectsDuplicateAndUnexpectedArtifacts(): void
     {
-        $observation = $this->observation();
-        $entry = ['name' => 'result', 'sha256' => hash('sha256', 'sample')];
-        $observation['artifacts'] = [$entry, $entry, ['name' => 'lost', 'sha256' => hash('sha256', 'missing')]];
+        $entry = new ObservedArtifact('result', hash('sha256', 'sample'));
+        $observation = new Observation($this->context(), ObservationState::Observed, [$entry, $entry, new ObservedArtifact('lost', hash('sha256', 'missing'))]);
         $errors = new ObservationIntegrity()->verify(observation: $observation, expected: $this->context(), artifacts: ['result' => 'sample', 'extra' => 'extra']);
-        self::assertContains('duplicate-artifact', $errors);
-        self::assertContains('artifact-mismatch', $errors);
-        self::assertContains('unexpected-artifact', $errors);
+        self::assertSame(['duplicate-artifact', 'artifact-mismatch', 'unexpected-artifact'], $errors);
     }
 
-    /** @return array<string, mixed> */
-    private function context(): array
+    /** @return list<string> What the integrity check says about an observation made in this context */
+    private function differences(ObservationContext $observed): array
     {
-        return [
-            'requirementId' => 'ARFA-1.3-I1',
-            'subject' => ['revision' => str_repeat('a', 40)],
-            'verifier' => ['id' => 'fixture'],
-            'execution' => ['runId' => 'run-1', 'outcome' => 'completed'],
-        ];
+        return new ObservationIntegrity()->verify(observation: $this->observation($observed), expected: $this->context(), artifacts: ['result' => 'sample']);
     }
 
-    /** @return array<string, mixed> */
-    private function observation(): array
+    private function observation(ObservationContext $context): Observation
     {
-        return [...$this->context(), 'artifacts' => [['name' => 'result', 'sha256' => hash('sha256', 'sample')]]];
+        return new Observation($context, ObservationState::Observed, [new ObservedArtifact('result', hash('sha256', 'sample'))]);
+    }
+
+    private function about(ObservationSubject $subject): ObservationContext
+    {
+        $context = $this->context();
+
+        return new ObservationContext($context->requirementId, $subject, $context->verifier, $context->execution);
+    }
+
+    private function by(ObservationVerifier $verifier): ObservationContext
+    {
+        $context = $this->context();
+
+        return new ObservationContext($context->requirementId, $context->subject, $verifier, $context->execution);
+    }
+
+    private function during(ObservationExecution $execution): ObservationContext
+    {
+        $context = $this->context();
+
+        return new ObservationContext($context->requirementId, $context->subject, $context->verifier, $execution);
+    }
+
+    private function context(): ObservationContext
+    {
+        return new ObservationContext(
+            'ARFA-1.3-I1',
+            new ObservationSubject('owner/repo', str_repeat('1', 40), str_repeat('2', 64), str_repeat('3', 64)),
+            new ObservationVerifier('fixture', str_repeat('4', 64)),
+            new ObservationExecution('1e3', VerifierOutcome::Completed, str_repeat('5', 64)),
+        );
     }
 }

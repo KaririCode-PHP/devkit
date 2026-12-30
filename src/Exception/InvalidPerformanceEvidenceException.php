@@ -8,7 +8,7 @@ use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
 /**
- * Performance evidence names an invalid command, revision or status.
+ * Performance evidence names no commit: its revision is not 40 hexadecimal digits.
  *
  * @internal
  */

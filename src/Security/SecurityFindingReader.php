@@ -15,7 +15,7 @@ final class SecurityFindingReader
 {
     private const array KEYS = ['category', 'confidence', 'cve', 'cvss_tenths', 'cvss_vector', 'cwe', 'line', 'occurrence', 'provider', 'provider_sha256', 'provider_version', 'rule', 'schema_version', 'severity', 'subject', 'subject_kind'];
 
-    /** @param array<string, mixed> $input A record of an adapter or of an evidence document */
+    /** @param array<string, mixed> $input A record of an evidence document */
     public static function read(array $input): SecurityFinding
     {
         ksort($input, SORT_STRING);
@@ -27,18 +27,19 @@ final class SecurityFindingReader
             provider: self::identity($input['provider']),
             providerVersion: self::identity($input['provider_version']),
             providerSha256: self::origin($input['provider_sha256']),
-            category: self::origin($input['category']),
-            subjectKind: self::origin($input['subject_kind']),
+            category: FindingCategory::tryFrom(self::origin($input['category'])) ?? throw InvalidSecurityFindingException::invalidOrigin(),
+            subjectKind: SubjectKind::tryFrom(self::origin($input['subject_kind'])) ?? throw InvalidSecurityFindingException::invalidOrigin(),
             subject: \is_string($input['subject']) ? $input['subject'] : throw InvalidSecurityFindingException::invalidSubject(),
             line: self::line($input['line'], $input['subject_kind']),
             rule: self::identity($input['rule']),
             occurrence: self::identity($input['occurrence']),
-            severity: self::classification($input['severity']),
-            confidence: self::classification($input['confidence']),
-            cve: self::identifier($input['cve']),
-            cwe: self::identifier($input['cwe']),
-            cvssTenths: null === $input['cvss_tenths'] || \is_int($input['cvss_tenths']) ? $input['cvss_tenths'] : throw InvalidSecurityFindingException::invalidCvss(),
-            cvssVector: null === $input['cvss_vector'] || \is_string($input['cvss_vector']) ? $input['cvss_vector'] : throw InvalidSecurityFindingException::invalidCvss(),
+            classification: new FindingClassification(
+                severity: Severity::tryFrom(self::grade($input['severity'])) ?? throw InvalidSecurityFindingException::invalidClassification(),
+                confidence: Confidence::tryFrom(self::grade($input['confidence'])) ?? throw InvalidSecurityFindingException::invalidClassification(),
+                cve: self::identifier($input['cve']),
+                cwe: self::identifier($input['cwe']),
+                cvss: self::cvss($input['cvss_vector'], $input['cvss_tenths']),
+            ),
         );
     }
 
@@ -58,10 +59,10 @@ final class SecurityFindingReader
             return $value;
         }
 
-        throw 'source' === $kind ? InvalidSecurityFindingException::invalidSourceLocation() : InvalidSecurityFindingException::invalidNonSourceSubject();
+        throw SubjectKind::Source->value === $kind ? InvalidSecurityFindingException::invalidSourceLocation() : InvalidSecurityFindingException::invalidNonSourceSubject();
     }
 
-    private static function classification(mixed $value): string
+    private static function grade(mixed $value): string
     {
         return \is_string($value) ? $value : throw InvalidSecurityFindingException::invalidClassification();
     }
@@ -69,5 +70,14 @@ final class SecurityFindingReader
     private static function identifier(mixed $value): ?string
     {
         return null === $value || \is_string($value) ? $value : throw InvalidSecurityFindingException::invalidVulnerabilityIdentifier();
+    }
+
+    private static function cvss(mixed $vector, mixed $tenths): ?CvssRating
+    {
+        if (null === $vector && null === $tenths) {
+            return null;
+        }
+
+        return \is_string($vector) && (null === $tenths || \is_int($tenths)) ? new CvssRating($vector, $tenths) : throw InvalidSecurityFindingException::invalidCvss();
     }
 }

@@ -12,6 +12,7 @@ use KaririCode\Devkit\Exception\UnsupportedScanProviderException;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
 use KaririCode\Devkit\Security\ComposerTransport;
 use KaririCode\Devkit\Security\ConfigurationScope;
+use KaririCode\Devkit\Security\ConfiguredProvider;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\ExecutionPlan;
 use KaririCode\Devkit\Security\GitleaksAdapter;
@@ -19,10 +20,8 @@ use KaririCode\Devkit\Security\PsalmTaintAdapter;
 use KaririCode\Devkit\Security\RuleEngine;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanProvider;
-use KaririCode\Devkit\Security\ScanResult;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
-use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\SecurityReport;
@@ -68,14 +67,14 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
         PsalmTaintAdapter::ID => 'Psalm, a stable 6.x release',
         SemgrepAdapter::ID => 'Semgrep, a stable 1.x release from 1.188.0',
         SemgrepAdapter::CONFIGURATION => 'Semgrep, a stable 1.x release from 1.188.0',
-        'opengrep' => 'OpenGrep 2.2.0',
-        'opengrep-config' => 'OpenGrep 2.2.0',
+        SemgrepAdapter::OPENGREP => 'OpenGrep 2.2.0',
+        SemgrepAdapter::OPENGREP_CONFIGURATION => 'OpenGrep 2.2.0',
     ];
 
     private const array INCOMPLETE = [
-        'unavailable' => 'the executable was not admitted: it is missing, not a canonical protected path, or its SHA-256 differs from the configuration.',
-        'timeout' => 'the tool exceeded its configured time limit.',
-        'error' => 'the tool gave no admissible report: it failed, or its output was malformed, partial or over its limit.',
+        ScanStatus::Unavailable->value => 'the executable was not admitted: it is missing, not a canonical protected path, or its SHA-256 differs from the configuration.',
+        ScanStatus::Timeout->value => 'the tool exceeded its configured time limit.',
+        ScanStatus::Error->value => 'the tool gave no admissible report: it failed, or its output was malformed, partial or over its limit.',
     ];
 
     #[Override]
@@ -161,11 +160,10 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
             return 2;
         }
         $this->prepare($workspace);
-        $source = new ScannedSource($options['revision'], $options['source-sha256'], 'dirty' === $options['state']);
-        $result = new SecurityOrchestrator()->run(
+        $scan = new SecurityOrchestrator()->run(
             $configuration,
             $policy,
-            $source,
+            new ScannedSource($options['revision'], $options['source-sha256'], 'dirty' === $options['state']),
             new ExecutionPlan(
                 $scope->root,
                 array_values($adapters),
@@ -176,17 +174,16 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
                 ],
             ),
         );
-        $scan = new ScanResult(SecurityEvidence::reports($result['evidence']), $result['decision'], $source, $result['sha256']);
         foreach ($scan->reports as $report) {
             if (ScanStatus::Complete !== $report->status) {
                 $adapter = $adapters[$report->provider] ?? null;
                 $notes[$report->provider] = $this->providerRefusal($configuration, $adapter) ?? self::INCOMPLETE[$report->status->value] ?? 'the scan did not complete.';
             }
         }
-        $versions = array_map(static fn(array $pin): string => $pin['version'], $configuration->providers);
+        $versions = array_map(static fn(ConfiguredProvider $provider): string => $provider->version, $configuration->providers);
         $this->line(rtrim(SecurityReport::summary($scan, $policy, $versions, $notes)));
 
-        return $this->record($options, $result['evidence'], $scan, $this->artifacts($adapters));
+        return $this->record($options, $scan, $this->artifacts($adapters));
     }
 
     private function providerRefusal(SecurityConfiguration $configuration, ?ScanProvider $adapter): ?string
@@ -208,11 +205,11 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
     {
         $selected = null === $only ? array_keys($configuration->providers) : explode(',', $only);
         $notes = [];
-        foreach ($configuration->providers as $id => $pin) {
+        foreach ($configuration->providers as $id => $provider) {
             $required = \in_array($id, $configuration->required, true);
             if (! \in_array($id, $selected, true)) {
                 $notes[$id] = $required ? 'required provider left out by --only; the result is incomplete.' : 'optional provider left out by --only.';
-            } elseif (! $required && null === $only && ! file_exists($pin['path']) && ! is_link($pin['path'])) {
+            } elseif (! $required && null === $only && ! file_exists($provider->pin->path) && ! is_link($provider->pin->path)) {
                 // An optional tool that is not installed is left out; one that is installed has to complete like any other.
                 $notes[$id] = 'optional provider not run: its configured executable is not installed.';
             }
@@ -231,9 +228,9 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
     private function adapters(SecurityConfiguration $configuration, array $omitted, SourceScope $scope, string $workspace): ?array
     {
         $adapters = [];
-        foreach (array_diff_key($configuration->providers, $omitted) as $id => $pin) {
+        foreach (array_diff_key($configuration->providers, $omitted) as $id => $provider) {
             try {
-                $adapters[$id] = $this->adapter($id, $pin, $scope, $workspace);
+                $adapters[$id] = $this->adapter($provider, $scope, $workspace);
             } catch (InvalidArgumentException) {
                 $this->error(\sprintf('The configuration pins a version of %s this command does not support: %s is required.', $id, self::PROVIDERS[$id]));
 
@@ -244,27 +241,20 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
         return $adapters;
     }
 
-    /** @param array{version: string, path: string, sha256: string, timeout_ms: int, output_bytes: int} $pin */
-    private function adapter(string $id, array $pin, SourceScope $scope, string $workspace): ScanProvider
+    private function adapter(ConfiguredProvider $provider, SourceScope $scope, string $workspace): ScanProvider
     {
-        return match ($id) {
-            ComposerAuditAdapter::PROJECT => new ComposerAuditAdapter(
-                version: $pin['version'],
-                sha256: $pin['sha256'],
-                root: $scope->root,
-            ),
-            ComposerAuditAdapter::TOOLCHAIN => new ComposerAuditAdapter(
-                version: $pin['version'],
-                sha256: $pin['sha256'],
-                root: $scope->root,
-                toolchain: true,
-            ),
-            GitleaksAdapter::ID => new GitleaksAdapter($pin['version'], $pin['sha256'], $scope->root, $workspace),
-            PsalmTaintAdapter::ID => new PsalmTaintAdapter($pin['version'], $pin['sha256'], $scope, $workspace),
-            SemgrepAdapter::ID => new SemgrepAdapter($pin['version'], $pin['sha256'], $scope, $workspace),
-            SemgrepAdapter::CONFIGURATION => new SemgrepAdapter($pin['version'], $pin['sha256'], new ConfigurationScope($scope->root), $workspace),
-            'opengrep' => new SemgrepAdapter($pin['version'], $pin['sha256'], $scope, $workspace, RuleEngine::OpenGrep),
-            'opengrep-config' => new SemgrepAdapter($pin['version'], $pin['sha256'], new ConfigurationScope($scope->root), $workspace, RuleEngine::OpenGrep),
+        $version = $provider->version;
+        $sha256 = $provider->pin->sha256;
+
+        return match ($provider->id) {
+            ComposerAuditAdapter::PROJECT => new ComposerAuditAdapter($version, $sha256, $scope->root),
+            ComposerAuditAdapter::TOOLCHAIN => new ComposerAuditAdapter($version, $sha256, $scope->root, toolchain: true),
+            GitleaksAdapter::ID => new GitleaksAdapter($version, $sha256, $scope->root, $workspace),
+            PsalmTaintAdapter::ID => new PsalmTaintAdapter($version, $sha256, $scope, $workspace),
+            SemgrepAdapter::ID => new SemgrepAdapter($version, $sha256, $scope, $workspace),
+            SemgrepAdapter::CONFIGURATION => new SemgrepAdapter($version, $sha256, new ConfigurationScope($scope->root), $workspace),
+            SemgrepAdapter::OPENGREP => new SemgrepAdapter($version, $sha256, $scope, $workspace, RuleEngine::OpenGrep),
+            SemgrepAdapter::OPENGREP_CONFIGURATION => new SemgrepAdapter($version, $sha256, new ConfigurationScope($scope->root), $workspace, RuleEngine::OpenGrep),
             default => throw UnsupportedScanProviderException::notSupported(),
         };
     }

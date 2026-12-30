@@ -6,10 +6,17 @@ namespace KaririCode\Devkit\Tests\Integration;
 
 use KaririCode\Devkit\Command\AbstractPerformanceCommand;
 use KaririCode\Devkit\Command\PerfCachegrindCommand;
+use KaririCode\Devkit\Performance\BaselineLane;
 use KaririCode\Devkit\Performance\BenchmarkPlan;
 use KaririCode\Devkit\Performance\InstructionBaseline;
+use KaririCode\Devkit\Performance\InstructionBaselineReader;
+use KaririCode\Devkit\Performance\InstructionBaselineRecord;
 use KaririCode\Devkit\Performance\InstructionCounter;
 use KaririCode\Devkit\Performance\InstructionGate;
+use KaririCode\Devkit\Performance\InstructionOutcome;
+use KaririCode\Devkit\Performance\LaneComparison;
+use KaririCode\Devkit\Performance\PerformanceEvidence;
+use KaririCode\Devkit\Performance\PerformanceEvidenceRecord;
 use KaririCode\Devkit\Performance\RunMode;
 use KaririCode\Devkit\Performance\RuntimeRecord;
 use KaririCode\Devkit\Performance\SteadyPass;
@@ -26,9 +33,16 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(PerfCachegrindCommand::class)]
 #[CoversClass(AbstractPerformanceCommand::class)]
 #[CoversClass(BenchmarkPlan::class)]
+#[CoversClass(BaselineLane::class)]
 #[CoversClass(InstructionBaseline::class)]
+#[CoversClass(InstructionBaselineReader::class)]
+#[CoversClass(InstructionBaselineRecord::class)]
 #[CoversClass(InstructionCounter::class)]
 #[CoversClass(InstructionGate::class)]
+#[CoversClass(InstructionOutcome::class)]
+#[CoversClass(LaneComparison::class)]
+#[CoversClass(PerformanceEvidence::class)]
+#[CoversClass(PerformanceEvidenceRecord::class)]
 #[CoversClass(RunMode::class)]
 #[CoversClass(RuntimeRecord::class)]
 #[CoversClass(SteadyPass::class)]
@@ -125,7 +139,7 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
     #[Test]
     public function failsALaneThatCostsMoreThanTheTolerance(): void
     {
-        $this->writeBaseline(PHP_VERSION, ['work/plain' => ['instructions' => 200, 'ratio' => null], 'double/plain' => ['instructions' => 500, 'ratio' => 2.0]]);
+        $this->writeBaseline(PHP_VERSION, ['work/plain' => new BaselineLane(200), 'double/plain' => new BaselineLane(500, 2.0)]);
 
         $result = $this->gate([]);
 
@@ -137,7 +151,7 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
     #[Test]
     public function reportsAnImprovementThatTheBaselineCanRecord(): void
     {
-        $this->writeBaseline(PHP_VERSION, ['work/plain' => ['instructions' => 300, 'ratio' => null], 'double/plain' => ['instructions' => 500, 'ratio' => 2.0]]);
+        $this->writeBaseline(PHP_VERSION, ['work/plain' => new BaselineLane(300), 'double/plain' => new BaselineLane(500, 2.0)]);
 
         $result = $this->gate([]);
 
@@ -149,7 +163,7 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
     #[Test]
     public function comparesOnlyRatiosAcrossPhpVersions(): void
     {
-        $this->writeBaseline('8.4.0', ['work/plain' => ['instructions' => 250, 'ratio' => null], 'double/plain' => ['instructions' => 400, 'ratio' => 2.0]]);
+        $this->writeBaseline('8.4.0', ['work/plain' => new BaselineLane(250), 'double/plain' => new BaselineLane(400, 2.0)]);
 
         $result = $this->gate(['--json']);
 
@@ -164,7 +178,7 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
     #[Test]
     public function aLaneMissingFromTheBaselineIsUndecided(): void
     {
-        $this->writeBaseline(PHP_VERSION, ['work/plain' => ['instructions' => 250, 'ratio' => null]]);
+        $this->writeBaseline(PHP_VERSION, ['work/plain' => new BaselineLane(250)]);
 
         $result = $this->gate([]);
 
@@ -286,10 +300,11 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
         return $this->kcode(['perf:cachegrind', ...$arguments], environment: ['PATH' => $path ?? $this->fakes . ':/usr/bin:/bin', 'KCODE_NO_PROVISION' => '1', ...$environment]);
     }
 
-    /** @param array<string, array{instructions: int, ratio: float|null}> $lanes */
+    /** @param array<string, BaselineLane> $lanes */
     private function writeBaseline(string $phpVersion, array $lanes): void
     {
-        file_put_contents($this->projectRoot . '/instructions.json', new InstructionBaseline($phpVersion, $lanes)->toJson());
+        $fields = InstructionBaselineRecord::fields(new InstructionBaseline($phpVersion, $lanes));
+        file_put_contents($this->projectRoot . '/instructions.json', json_encode($fields, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
     }
 
     /** @return array<string, mixed> */

@@ -8,6 +8,7 @@ use FilesystemIterator;
 use KaririCode\Devkit\Core\ComposerScriptRewriter;
 use KaririCode\Devkit\Core\MigrationDetector;
 use KaririCode\Devkit\ValueObject\MigrationReport;
+use KaririCode\Devkit\ValueObject\ScriptRewrite;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
@@ -248,7 +249,7 @@ final class MigrationDetectorTest extends TestCase
 
         $report = $this->detector->detect($this->tmpDir);
 
-        $this->assertSame(['test' => ['from' => 'phpunit', 'to' => 'kcode test']], $report->scriptRewrites);
+        $this->assertEquals(['test' => new ScriptRewrite('phpunit', 'kcode test')], $report->scriptRewrites);
         $this->assertTrue($report->changesComposerManifest());
     }
 

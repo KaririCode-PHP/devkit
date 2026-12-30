@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Integration;
 use const JSON_THROW_ON_ERROR;
 
 use KaririCode\Devkit\Command\SpecificationCheckCommand;
+use KaririCode\Devkit\Core\CheckOutcome;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\SpecificationAsvsMinimums;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
@@ -39,7 +40,7 @@ final class SpecificationCheckCommandTest extends KcodeTestCase
         $document = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
 
         $status = Specification::bundled()->asvsMinimums instanceof SpecificationAsvsMinimums ? 'passed' : 'incomplete';
-        $this->assertSame(Specification::bundled()->exitStatus[$status], $result['exitCode']);
+        $this->assertSame(Specification::bundled()->exitStatus->of(CheckOutcome::from($status)), $result['exitCode']);
         $this->assertSame('KaririCode-PHP/demo', $document['expected_repository']);
         $checks = array_column($document['checks'], null, 'check');
         $this->assertSame($status, $checks['extra.kariricode.asvs.level']['status']);
@@ -109,7 +110,7 @@ final class SpecificationCheckCommandTest extends KcodeTestCase
     {
         $result = $this->kcode(['spec:check']);
 
-        $this->assertSame(Specification::bundled()->exitStatus['failed'], $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame(Specification::bundled()->exitStatus->failed, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $this->assertStringContainsString("✗ extra.kariricode.arfa.level: not declared; the specification requires it\n", $result['stdout']);
         $this->assertStringContainsString("✗ root_configs: kcode runs its generated configuration; set 'root_configs' => true in devkit.php\n", $result['stdout']);
         $this->assertStringEndsWith("\nspec:check: failed (0 passed, 1 warning(s), 7 failed, 0 incomplete)\n", $result['stdout']);
@@ -122,7 +123,7 @@ final class SpecificationCheckCommandTest extends KcodeTestCase
 
         $result = $this->kcode(['spec:check', '--json']);
 
-        $this->assertSame(Specification::bundled()->exitStatus['incomplete'], $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame(Specification::bundled()->exitStatus->incomplete, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $document = json_decode($result['stdout'], true, 16, JSON_THROW_ON_ERROR);
         $this->assertIsArray($document);
         $this->assertSame('incomplete', $document['status']);

@@ -4,13 +4,22 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Architecture;
 
+use KaririCode\Devkit\Architecture\AdmissionDecision;
+use KaririCode\Devkit\Architecture\AdmissionVerdict;
 use KaririCode\Devkit\Architecture\AssessmentPipeline;
+use KaririCode\Devkit\Architecture\DeliveredObservation;
+use KaririCode\Devkit\Architecture\ObservationContext;
+use KaririCode\Devkit\Architecture\ObservationExecution;
+use KaririCode\Devkit\Architecture\ObservationSubject;
+use KaririCode\Devkit\Architecture\ObservationVerifier;
+use KaririCode\Devkit\Architecture\VerifierOutcome;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(AssessmentPipeline::class)]
+#[CoversClass(DeliveredObservation::class)]
 #[Group('fail-closed')]
 final class AssessmentPipelineTest extends TestCase
 {
@@ -19,15 +28,14 @@ final class AssessmentPipelineTest extends TestCase
     {
         $pipeline = new AssessmentPipeline();
         $entry = $this->entry('I1', 'run-1');
-        $bytes = str_pad($entry['bytes'], 8_388_608);
-        $limit = [...$entry, 'bytes' => $bytes, 'trustedDigest' => hash('sha256', $bytes)];
-        self::assertSame('admitted', $pipeline->evaluate(['I1' => true], [$limit])['verdict']);
-        $large = [...$entry, 'bytes' => $bytes . ' ', 'trustedDigest' => hash('sha256', $bytes . ' ')];
-        $wrongPin = [...$entry, 'trustedDigest' => hash('sha256', 'other')];
+        $bytes = str_pad($entry->bytes, 8_388_608);
+        self::assertSame(AdmissionVerdict::Admitted, $pipeline->evaluate(['I1' => true], [$this->delivered($entry, $bytes)])->verdict);
+        $large = $this->delivered($entry, $bytes . ' ');
+        $wrongPin = new DeliveredObservation($entry->bytes, hash('sha256', 'other'), $entry->expected, $entry->artifacts);
         foreach ([$large, $wrongPin] as $invalid) {
             $result = $pipeline->evaluate(['I1' => true], [$invalid]);
-            self::assertSame(['I1'], $result['incomplete']);
-            self::assertSame(1, $result['invalidEvidence']);
+            self::assertSame(['I1'], $result->incomplete);
+            self::assertSame(1, $result->invalidEvidence);
         }
     }
 
@@ -37,11 +45,11 @@ final class AssessmentPipelineTest extends TestCase
         $entry = $this->entry('I1', 'run-1', state: 'disproven');
         $batch = [$entry];
         foreach (['{', 'null', '{}', str_repeat(' ', 8_388_609)] as $bytes) {
-            $batch[] = [...$entry, 'bytes' => $bytes, 'trustedDigest' => hash('sha256', $bytes)];
+            $batch[] = $this->delivered($entry, $bytes);
         }
 
-        self::assertSame(
-            ['verdict' => 'rejected', 'rejected' => ['I1'], 'incomplete' => [], 'invalidEvidence' => 4],
+        self::assertEquals(
+            new AdmissionDecision(AdmissionVerdict::Rejected, rejected: ['I1'], incomplete: [], invalidEvidence: 4),
             new AssessmentPipeline()->evaluate(['I1' => true], $batch),
         );
     }
@@ -51,10 +59,11 @@ final class AssessmentPipelineTest extends TestCase
     {
         $entry = $this->entry('I1', 'run-1');
         $pipeline = new AssessmentPipeline();
-        self::assertSame('admitted', $pipeline->evaluate(['I1' => true], [$entry])['verdict']);
-        $tampered = [...$entry, 'bytes' => $entry['bytes'] . ' '];
-        self::assertSame('inconclusive', $pipeline->evaluate(['I1' => true], [$entry, $tampered])['verdict']);
-        self::assertSame('inconclusive', $pipeline->evaluate(['I1' => true], [[...$entry, 'artifacts' => []]])['verdict']);
+        self::assertSame(AdmissionVerdict::Admitted, $pipeline->evaluate(['I1' => true], [$entry])->verdict);
+        $tampered = new DeliveredObservation($entry->bytes . ' ', $entry->trustedDigest, $entry->expected, $entry->artifacts);
+        self::assertSame(AdmissionVerdict::Inconclusive, $pipeline->evaluate(['I1' => true], [$entry, $tampered])->verdict);
+        $withoutArtifacts = new DeliveredObservation($entry->bytes, $entry->trustedDigest, $entry->expected, []);
+        self::assertSame(AdmissionVerdict::Inconclusive, $pipeline->evaluate(['I1' => true], [$withoutArtifacts])->verdict);
     }
 
     #[Test]
@@ -66,9 +75,9 @@ final class AssessmentPipelineTest extends TestCase
         $second = $this->entry('I2', 'run-1');
         $independent = $this->entry('I1', 'run-2');
 
-        self::assertSame(['I2'], $pipeline->evaluate($required, [$first])['incomplete']);
-        self::assertSame(
-            ['verdict' => 'admitted', 'rejected' => [], 'incomplete' => [], 'invalidEvidence' => 0],
+        self::assertSame(['I2'], $pipeline->evaluate($required, [$first])->incomplete);
+        self::assertEquals(
+            new AdmissionDecision(AdmissionVerdict::Admitted, rejected: [], incomplete: []),
             $pipeline->evaluate($required, [$first, $second, $independent]),
         );
     }
@@ -81,35 +90,43 @@ final class AssessmentPipelineTest extends TestCase
         $counterexample = $this->entry('I1', 'run-1', state: 'disproven');
 
         $duplicate = $pipeline->evaluate(['I1' => true], [$passing, $passing]);
-        self::assertSame('inconclusive', $duplicate['verdict']);
-        self::assertSame(1, $duplicate['invalidEvidence']);
+        self::assertSame(AdmissionVerdict::Inconclusive, $duplicate->verdict);
+        self::assertSame(1, $duplicate->invalidEvidence);
         foreach ([[$passing, $counterexample], [$counterexample, $passing]] as $batch) {
             $result = $pipeline->evaluate(['I1' => true], $batch);
-            self::assertSame('rejected', $result['verdict']);
-            self::assertSame(['I1'], $result['rejected']);
-            self::assertSame(1, $result['invalidEvidence']);
+            self::assertSame(AdmissionVerdict::Rejected, $result->verdict);
+            self::assertSame(['I1'], $result->rejected);
+            self::assertSame(1, $result->invalidEvidence);
         }
     }
 
-    /** @return array{bytes: string, expected: array<string, mixed>, artifacts: array<string, string>, trustedDigest: string} */
-    private function entry(string $requirement, string $runId, string $state = 'observed', bool $reverseSubject = false): array
+    /** The same entry with other bytes and the digest of those. */
+    private function delivered(DeliveredObservation $entry, string $bytes): DeliveredObservation
+    {
+        return new DeliveredObservation($bytes, hash('sha256', $bytes), $entry->expected, $entry->artifacts);
+    }
+
+    private function entry(string $requirement, string $runId, string $state = 'observed', bool $reverseSubject = false): DeliveredObservation
     {
         $hash = str_repeat('a', 64);
-        $subject = ['repository' => 'owner/repo', 'revision' => str_repeat('a', 40), 'catalogSha256' => $hash, 'lockSha256' => $hash];
-        $context = [
+        $revision = str_repeat('a', 40);
+        $subject = ['repository' => 'owner/repo', 'revision' => $revision, 'catalogSha256' => $hash, 'lockSha256' => $hash];
+        $bytes = json_encode([
             'requirementId' => $requirement,
-            'subject' => $subject,
+            'subject' => $reverseSubject ? array_reverse($subject, true) : $subject,
             'verifier' => ['id' => 'fixture', 'sha256' => $hash],
             'execution' => ['runId' => $runId, 'outcome' => 'completed', 'environmentSha256' => $hash],
-        ];
-        $bytes = json_encode([
-            ...$context,
-            'subject' => $reverseSubject ? array_reverse($subject, true) : $subject,
             'schemaVersion' => '0.1',
             'observation' => $state,
             'artifacts' => [['name' => 'result', 'sha256' => hash('sha256', 'sample')]],
         ], JSON_THROW_ON_ERROR);
+        $expected = new ObservationContext(
+            $requirement,
+            new ObservationSubject('owner/repo', $revision, $hash, $hash),
+            new ObservationVerifier('fixture', $hash),
+            new ObservationExecution($runId, VerifierOutcome::Completed, $hash),
+        );
 
-        return ['bytes' => $bytes, 'expected' => $context, 'artifacts' => ['result' => 'sample'], 'trustedDigest' => hash('sha256', $bytes)];
+        return new DeliveredObservation($bytes, hash('sha256', $bytes), $expected, ['result' => 'sample']);
     }
 }

@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Architecture;
 
+use KaririCode\Devkit\Architecture\TrustedPolicy;
 use KaririCode\Devkit\Architecture\TrustedPolicyLoader;
+use KaririCode\Devkit\Architecture\TrustedPolicyReader;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(TrustedPolicyLoader::class)]
+#[CoversClass(TrustedPolicyReader::class)]
+#[CoversClass(TrustedPolicy::class)]
 #[Group('fail-closed')]
 final class TrustedPolicyLoaderTest extends TestCase
 {
@@ -54,7 +58,12 @@ final class TrustedPolicyLoaderTest extends TestCase
         $catalog = '{"schemaVersion":"0.1","requirements":[{"id":"I1"}]}';
         $policy = $this->policy(['catalogSha256' => hash('sha256', $catalog)]);
         $plan = $loader->loadPlan(bytes: $policy, trustedDigest: hash('sha256', $policy), catalogBytes: $catalog);
-        self::assertSame(['I1' => true], $plan['required'] ?? null);
+        self::assertEquals(new TrustedPolicy(
+            catalogSha256: hash('sha256', $catalog),
+            required: ['I1' => true],
+            verifiers: ['v' => str_repeat('a', 64)],
+            requirementVerifiers: ['I1' => 'v'],
+        ), $plan);
 
         $absent = $this->policy(['catalogSha256' => hash('sha256', $catalog), 'required' => ['I2' => true]]);
         self::assertNull($loader->loadPlan(bytes: $absent, trustedDigest: hash('sha256', $absent), catalogBytes: $catalog));
@@ -78,7 +87,7 @@ final class TrustedPolicyLoaderTest extends TestCase
     #[Test]
     public function rejectsEmptyAndNumericMapKeys(): void
     {
-        foreach ([['required' => ['' => true]], ['required' => [true]], ['verifiers' => ['' => hash('sha256', 'v')]]] as $override) {
+        foreach ([['required' => ['' => true]], ['required' => [true]], ['required' => ['I1' => 1]], ['verifiers' => ['' => hash('sha256', 'v')], 'requirementVerifiers' => ['I1' => '']], ['verifiers' => []]] as $override) {
             $bytes = $this->policy($override);
             self::assertNull(new TrustedPolicyLoader()->load(bytes: $bytes, trustedDigest: hash('sha256', $bytes), catalogBytes: '{}'));
         }

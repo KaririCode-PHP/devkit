@@ -8,7 +8,9 @@ use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\ExecutionPlan;
+use KaririCode\Devkit\Security\PolicyReason;
 use KaririCode\Devkit\Security\ScannedSource;
+use KaririCode\Devkit\Security\ScanResult;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
@@ -80,7 +82,7 @@ require __DIR__ . '/../vendor/autoload.php';
     file_put_contents($root . '/composer.json', '{}');
     file_put_contents($root . '/composer.lock', '{}');
     $policy = SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => 'info']);
-    $run = static function (string $script, ?string $pin = null, int $timeoutMs = 5000, bool $toolchain = false) use ($root, $path, $policy): array {
+    $run = static function (string $script, ?string $pin = null, int $timeoutMs = 5000, bool $toolchain = false) use ($root, $path, $policy): ScanResult {
         file_put_contents($path, "#!/bin/sh\n" . $script . "\n");
         chmod($path, 0o700);
         $pin ??= (string) hash_file('sha256', $path);
@@ -89,32 +91,33 @@ require __DIR__ . '/../vendor/autoload.php';
 
         return new SecurityOrchestrator()->run($config, $policy, new ScannedSource(str_repeat('a', 40), str_repeat('b', 64), false), new ExecutionPlan($root, [$adapter], ['COMPOSER_HOME' => $root]));
     };
+    $reasons = static fn(ScanResult $result): array => array_map(static fn(PolicyReason $reason): string => $reason->text(), $result->decision->reasons);
     $print = static fn(string $json, int $code): string => "printf '%s' " . escapeshellarg($json) . "\nexit " . $code;
 
     try {
-        $check($run($print($clean, 0))['decision']['passed'], 'pinned process: clean passes');
+        $check($run($print($clean, 0))->decision->passed, 'pinned process: clean passes');
         $blocked = $run($print($vulnerable, 1));
-        $check(false === $blocked['decision']['passed'] && str_starts_with($blocked['decision']['reasons'][0], 'blocking_finding:composer-audit:'), 'pinned process: advisory blocks');
-        $check(! str_contains($blocked['evidence'], 'secret-canary'), 'pinned process: evidence omits the title');
-        $check(['incomplete:composer-audit:error'] === $run($print('broken', 1))['decision']['reasons'], 'pinned process: malformed output is incomplete');
-        $check(['incomplete:composer-audit:error'] === $run($print('', 100))['decision']['reasons'], 'pinned process: tool failure is incomplete');
-        $check(['incomplete:composer-audit:unavailable'] === $run($print($clean, 0), str_repeat('0', 64))['decision']['reasons'], 'pinned process: wrong digest is unavailable');
-        $check(['incomplete:composer-audit:timeout'] === $run('exec sleep 5', null, 200)['decision']['reasons'], 'pinned process: timeout is incomplete');
-        $check(['incomplete:composer-audit-toolchain:error'] === $run($print($clean, 0), null, 5000, true)['decision']['reasons'], 'toolchain: missing lock is incomplete');
+        $check(false === $blocked->decision->passed && str_starts_with($reasons($blocked)[0], 'blocking_finding:composer-audit:'), 'pinned process: advisory blocks');
+        $check(! str_contains($blocked->evidence, 'secret-canary'), 'pinned process: evidence omits the title');
+        $check(['incomplete:composer-audit:error'] === $reasons($run($print('broken', 1))), 'pinned process: malformed output is incomplete');
+        $check(['incomplete:composer-audit:error'] === $reasons($run($print('', 100))), 'pinned process: tool failure is incomplete');
+        $check(['incomplete:composer-audit:unavailable'] === $reasons($run($print($clean, 0), str_repeat('0', 64))), 'pinned process: wrong digest is unavailable');
+        $check(['incomplete:composer-audit:timeout'] === $reasons($run('exec sleep 5', null, 200)), 'pinned process: timeout is incomplete');
+        $check(['incomplete:composer-audit-toolchain:error'] === $reasons($run($print($clean, 0), null, 5000, true)), 'toolchain: missing lock is incomplete');
         mkdir($root . '/.kcode', 0o700);
         file_put_contents($root . '/.kcode/composer.json', '{}');
         file_put_contents($root . '/.kcode/composer.lock', '{}');
         $toolchain = $run('test "$*" = "audit --locked --format=json --abandoned=fail --no-plugins --no-scripts --no-interaction --no-ansi --working-dir=.kcode" || exit 9' . "\n" . $print($vulnerable, 1), null, 5000, true);
-        $check(str_starts_with($toolchain['decision']['reasons'][0] ?? '', 'blocking_finding:composer-audit-toolchain:') && str_contains($toolchain['evidence'], '"provider":"composer-audit-toolchain"'), 'toolchain: finding is attributed to its own provider');
+        $check(str_starts_with($reasons($toolchain)[0] ?? '', 'blocking_finding:composer-audit-toolchain:') && str_contains($toolchain->evidence, '"provider":"composer-audit-toolchain"'), 'toolchain: finding is attributed to its own provider');
         file_put_contents($root . '/composer.json', '{"config":{"audit":{"ignore":["PKSA-test-1234-5678"]}}}');
-        $check(['incomplete:composer-audit:error'] === $run($print($clean, 0))['decision']['reasons'], 'pinned process: a manifest that can hide findings is incomplete');
-        $check($run($print($clean, 0), null, 5000, true)['decision']['passed'], 'toolchain: unaffected by the project manifest');
+        $check(['incomplete:composer-audit:error'] === $reasons($run($print($clean, 0))), 'pinned process: a manifest that can hide findings is incomplete');
+        $check($run($print($clean, 0), null, 5000, true)->decision->passed, 'toolchain: unaffected by the project manifest');
         file_put_contents($root . '/composer.json', '{}');
         $pin = (string) hash_file('sha256', $path);
         unlink($path);
         $config = SecurityConfiguration::fromJson(json_encode(['schema_version' => '1.0', 'required' => ['composer-audit'], 'providers' => [['id' => 'composer-audit', 'version' => '2.11.3', 'path' => $path, 'sha256' => $pin, 'timeout_ms' => 5000, 'output_bytes' => 4096]]], JSON_THROW_ON_ERROR));
         $missing = new SecurityOrchestrator()->run($config, $policy, new ScannedSource(str_repeat('a', 40), str_repeat('b', 64), false), new ExecutionPlan($root, [new ComposerAuditAdapter('2.11.3', $pin, $root)]));
-        $check(['incomplete:composer-audit:unavailable'] === $missing['decision']['reasons'], 'pinned process: missing tool is unavailable');
+        $check(['incomplete:composer-audit:unavailable'] === $reasons($missing), 'pinned process: missing tool is unavailable');
     } finally {
         foreach (['/composer', '/composer.json', '/composer.lock', '/.kcode/composer.json', '/.kcode/composer.lock'] as $file) {
             if (is_file($root . $file)) {

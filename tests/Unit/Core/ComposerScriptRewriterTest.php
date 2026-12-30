@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\ComposerScriptRewriter;
+use KaririCode\Devkit\ValueObject\ScriptRewrite;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(ComposerScriptRewriter::class)]
+#[CoversClass(ScriptRewrite::class)]
 final class ComposerScriptRewriterTest extends TestCase
 {
     private ComposerScriptRewriter $rewriter;
@@ -83,9 +85,9 @@ final class ComposerScriptRewriterTest extends TestCase
             'post-install-cmd' => ['@composer dump-autoload'],
         ]);
 
-        $this->assertSame([
-            'test' => ['from' => 'phpunit --testsuite=Unit', 'to' => 'kcode test --testsuite=Unit'],
-            'cs-check' => ['from' => 'php-cs-fixer fix --dry-run --diff', 'to' => 'kcode cs:fix --check'],
+        $this->assertEquals([
+            'test' => new ScriptRewrite('phpunit --testsuite=Unit', 'kcode test --testsuite=Unit'),
+            'cs-check' => new ScriptRewrite('php-cs-fixer fix --dry-run --diff', 'kcode cs:fix --check'),
         ], $rewrites);
     }
 
@@ -98,9 +100,9 @@ final class ComposerScriptRewriterTest extends TestCase
 
         $this->assertSame(
             ['kcode analyse', '@test', 'kcode test --group=fail-closed'],
-            $rewrites['check']['to'],
+            $rewrites['check']->to,
         );
-        $this->assertSame(['phpstan analyse', 'psalm', '@test', 'phpunit --group=fail-closed'], $rewrites['check']['from']);
+        $this->assertSame(['phpstan analyse', 'psalm', '@test', 'phpunit --group=fail-closed'], $rewrites['check']->from);
     }
 
     #[Test]

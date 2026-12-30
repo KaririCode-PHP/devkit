@@ -14,23 +14,23 @@ use KaririCode\Contract\Exception\Runtime;
  */
 final class EvidenceIntegrityException extends InvalidArgumentException implements Runtime
 {
-    private function __construct()
+    private function __construct(string $message)
     {
-        parent::__construct('Evidence integrity check failed.', 9625);
+        parent::__construct($message, 9625);
     }
 
     public static function documentExceedsByteBudget(): self
     {
-        return new self();
+        return new self('Evidence to verify exceeds its byte budget.');
     }
 
     public static function independentDigestIsMalformed(): self
     {
-        return new self();
+        return new self('Expected evidence digest is not a lower-case SHA-256.');
     }
 
     public static function independentDigestDoesNotMatch(): self
     {
-        return new self();
+        return new self('Evidence does not have the expected digest.');
     }
 }

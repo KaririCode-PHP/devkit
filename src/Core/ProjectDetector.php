@@ -46,7 +46,7 @@ final class ProjectDetector
         // Legacy prefix detection is only a compatibility bridge.
         $legacyComponent = str_starts_with(strtolower($projectName), self::LEGACY_VENDOR);
         $profile = $this->qualityProfile($config, $legacyComponent);
-        $legacyProfile = 'kariricode' === $profile;
+        $legacyProfile = QualityProfile::KaririCode === $profile;
         $autoProvision = $this->autoProvision($config, $workingDirectory, $legacyComponent);
 
         return new ProjectContext(
@@ -127,15 +127,11 @@ final class ProjectDetector
             : basename($workingDirectory);
     }
 
-    private function qualityProfile(DevkitConfig $config, bool $legacyComponent): string
+    private function qualityProfile(DevkitConfig $config, bool $legacyComponent): QualityProfile
     {
-        $profile = $config->string('quality_profile', $legacyComponent ? 'kariricode' : 'generic');
+        $default = $legacyComponent ? QualityProfile::KaririCode : QualityProfile::Generic;
 
-        if (! \in_array($profile, ['generic', 'kariricode'], true)) {
-            throw InvalidDevkitConfigurationException::expectedQualityProfile();
-        }
-
-        return $profile;
+        return QualityProfile::tryFrom($config->string('quality_profile', $default->value)) ?? throw InvalidDevkitConfigurationException::expectedQualityProfile();
     }
 
     /**

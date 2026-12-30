@@ -119,57 +119,65 @@ final readonly class PsalmTaintAdapter implements ScanProvider
         return $issues;
     }
 
-    /** The path of a taint issue within the analysed source; the issue is refused unless it is one. */
-    private function file(?string $type, ?string $path, string $prefix): string
+    /** The type of an issue; Psalm reports nothing but taint issues in this mode. */
+    private function rule(mixed $type): string
     {
-        // Two conditions: Psalm loses the null check of $path across str_starts_with in one.
-        if (null === $type || null === $path || 1 !== preg_match('/\ATainted[A-Za-z]{1,60}\z/', $type)) {
-            throw PsalmInvalidReportException::unsupportedIssue();
-        }
-        if (! str_starts_with($path, $prefix)) {
-            throw PsalmInvalidReportException::unsupportedIssue();
-        }
+        $rule = Decoded::string($type);
 
-        return substr($path, \strlen($prefix));
+        return null !== $rule && 1 === preg_match('/\ATainted[A-Za-z]{1,60}\z/', $rule) ? $rule : throw PsalmInvalidReportException::unsupportedIssue();
+    }
+
+    /** The path of an issue within the project; an issue anywhere else is refused. */
+    private function file(mixed $path): string
+    {
+        $file = Decoded::string($path);
+        $prefix = $this->scope->root . '/';
+
+        return null !== $file && str_starts_with($file, $prefix) ? substr($file, \strlen($prefix)) : throw PsalmInvalidReportException::unsupportedIssue();
     }
 
     /** @param array<string, int> $scope The files of the analysed source, as keys */
     private function finding(mixed $issue, array $scope): SecurityFinding
     {
-        $prefix = $this->scope->root . '/';
         if (! $issue instanceof stdClass) {
             throw PsalmInvalidReportException::unsupportedIssue();
         }
-        $file = $this->file(Decoded::string($issue->type ?? null), Decoded::string($issue->file_path ?? null), $prefix);
-        $position = $this->position($issue);
+        $rule = $this->rule($issue->type ?? null);
+        $file = $this->file($issue->file_path ?? null);
+        $span = $this->span($issue);
         if (! isset($scope[$file])) {
             throw PsalmInvalidReportException::issueOutsideSource();
         }
 
-        return SecurityFindingReader::read([
-            'schema_version' => '1.0', 'provider' => self::ID, 'provider_version' => $this->version,
-            'provider_sha256' => $this->sha256, 'category' => 'sast', 'subject_kind' => 'source',
-            'subject' => $file, 'line' => $position[0], 'rule' => $issue->type,
-            'occurrence' => \sprintf('%d:%d-%d:%d', ...$position),
+        return new SecurityFinding(
+            provider: self::ID,
+            providerVersion: $this->version,
+            providerSha256: $this->sha256,
+            category: FindingCategory::Sast,
+            subjectKind: SubjectKind::Source,
+            subject: $file,
+            line: $span->startLine,
+            rule: $rule,
+            occurrence: $span->text(),
             // Psalm grades no security severity; unknown always blocks.
-            'severity' => 'unknown', 'confidence' => 'unknown', 'cve' => null, 'cwe' => null,
-            'cvss_tenths' => null, 'cvss_vector' => null,
-        ]);
+            classification: new FindingClassification(Severity::Unknown),
+        );
     }
 
-    /** @return non-empty-list<int> First line, first column, last line and last column of an issue */
-    private function position(stdClass $issue): array
+    private function span(stdClass $issue): SourceSpan
     {
-        $position = [];
-        foreach (['line_from', 'column_from', 'line_to', 'column_to'] as $field) {
-            $value = $issue->{$field} ?? null;
-            if (! \is_int($value) || $value < 1) {
-                throw PsalmInvalidReportException::invalidIssueLocation();
-            }
-            $position[] = $value;
-        }
+        return new SourceSpan(
+            startLine: $this->coordinate($issue->line_from ?? null),
+            startColumn: $this->coordinate($issue->column_from ?? null),
+            endLine: $this->coordinate($issue->line_to ?? null),
+            endColumn: $this->coordinate($issue->column_to ?? null),
+        );
+    }
 
-        return $position;
+    /** A line or a column; Psalm counts both from one. */
+    private function coordinate(mixed $value): int
+    {
+        return \is_int($value) && $value >= 1 ? $value : throw PsalmInvalidReportException::invalidIssueLocation();
     }
 
     /** Paths are relative to the project root, where the orchestrator starts Psalm. */

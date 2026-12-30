@@ -8,11 +8,16 @@ use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
 use KaririCode\Devkit\Security\ArtifactAttestation;
+use KaririCode\Devkit\Security\ArtifactFile;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\ExpectedBuild;
+use KaririCode\Devkit\Security\ProvenanceEvidence;
 use KaririCode\Devkit\Security\ReleaseAdmission;
-use KaririCode\Devkit\Security\ReleaseAdmissionReport;
+use KaririCode\Devkit\Security\ReleaseAdmissionRecord;
+use KaririCode\Devkit\Security\ReleaseArtifact;
 use KaririCode\Devkit\Security\ReleaseProvenance;
 use KaririCode\Devkit\Security\ReleaseRecords;
+use KaririCode\Devkit\Security\ScanEvidence;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
@@ -91,7 +96,7 @@ final class SecurityReleaseCommand extends AbstractCommand
             return 2;
         }
         $this->line(rtrim($admission->summary()));
-        if (isset($options['json']) && ! DocumentFile::write($options['json'], json_encode(ReleaseAdmissionReport::record($admission), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n")) {
+        if (isset($options['json']) && ! DocumentFile::write($options['json'], json_encode(ReleaseAdmissionRecord::fields($admission), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n")) {
             $this->error('The report file could not be written; the result above is not recorded.');
 
             return 2;
@@ -104,31 +109,30 @@ final class SecurityReleaseCommand extends AbstractCommand
     private function admission(array $options): ReleaseAdmission
     {
         $file = $this->artifact($options['artifact']);
-        $artifact = ['name' => basename($options['artifact']), 'sha256' => $file['sha256'] ?? null, 'bytes' => $file['bytes'] ?? null];
-        $expected = ['repository' => $options['repository'], 'revision' => $options['revision'], 'ref' => $options['ref'], 'workflow' => $options['workflow']];
+        $expected = new ExpectedBuild(repository: $options['repository'], revision: $options['revision'], ref: $options['ref'], workflow: $options['workflow']);
         $bundle = DocumentFile::read($options['provenance'], 4_194_304);
 
-        return ReleaseAdmission::evaluate($artifact, $expected, new ReleaseRecords(
+        return ReleaseAdmission::evaluate(new ReleaseArtifact(basename($options['artifact']), $file), $expected, new ReleaseRecords(
             DocumentFile::read($options['checksum'], 65_536),
-            [
-                'tool_sha256' => $options['gh-sha256'],
-                'bundle_sha256' => null === $bundle ? null : hash('sha256', $bundle),
-                'result' => null === $file || null === $bundle
+            new ProvenanceEvidence(
+                toolSha256: $options['gh-sha256'],
+                bundleSha256: null === $bundle ? null : hash('sha256', $bundle),
+                verification: ! $file instanceof ArtifactFile || null === $bundle
                     ? null
-                    : new ReleaseProvenance()->verify($options['gh'], $options['gh-sha256'], new ArtifactAttestation($file['path'], $file['sha256'], $bundle), $expected),
-            ],
+                    : new ReleaseProvenance()->verify($options['gh'], $options['gh-sha256'], new ArtifactAttestation($file->path, $file->sha256, $bundle), $expected),
+            ),
             DocumentFile::read($options['sbom'], 16_777_216),
-            [
-                'bytes' => DocumentFile::read($options['evidence'], 8_388_608),
-                'sha256' => $options['evidence-sha256'],
-                'configuration' => $this->configuration($options['config'], $options['config-sha256']),
-                'policy' => $this->policy($options['policy'], $options['policy-sha256']),
-            ],
+            new ScanEvidence(
+                bytes: DocumentFile::read($options['evidence'], 8_388_608),
+                sha256: $options['evidence-sha256'],
+                configuration: $this->configuration($options['config'], $options['config-sha256']),
+                policy: $this->policy($options['policy'], $options['policy-sha256']),
+            ),
         ));
     }
 
-    /** @return array{path: string, sha256: string, bytes: int}|null The artifact file by its canonical path, or null when it cannot be read */
-    private function artifact(string $given): ?array
+    /** The artifact file by its canonical path; null when it cannot be read. */
+    private function artifact(string $given): ?ArtifactFile
     {
         $path = realpath($given);
         if (false === $path || ! is_file($path)) {
@@ -137,7 +141,7 @@ final class SecurityReleaseCommand extends AbstractCommand
         $digest = @hash_file('sha256', $path);
         $size = @filesize($path);
 
-        return false === $digest || false === $size ? null : ['path' => $path, 'sha256' => $digest, 'bytes' => $size];
+        return false === $digest || false === $size ? null : new ArtifactFile($path, $digest, $size);
     }
 
     private function configuration(string $path, string $digest): ?SecurityConfiguration

@@ -428,6 +428,8 @@ The DevKit also provides its [full mutation campaign](docs/MUTATION.md#devkit-se
 The Specification §29.1 aliases (since 1.16.0) are `composer phpstan`, `composer cs-check`,
 `composer complexity`, `composer perf-audit`, `composer test` and `composer psalm`.
 They delegate to the DevKit commands using the committed configuration.
+`composer security` (since 1.16.1) runs the security gate; it needs a clean checkout
+and the pinned Gitleaks and Semgrep.
 `composer test-conformance` (since 1.16.0) runs the source and test
 checks of §29.2 that are automated so far; the [quality record](docs/quality/QD-V4111-COMPLIANCE.md)
 names the rules it does not cover.

@@ -8,8 +8,10 @@ use const JSON_THROW_ON_ERROR;
 
 use KaririCode\Devkit\Command\PerfAuditCommand;
 use KaririCode\Devkit\Command\PerfCachegrindCommand;
+use KaririCode\Devkit\Core\CheckOutcome;
 use KaririCode\Devkit\Core\DocumentationJsonFields;
 use KaririCode\Devkit\Core\Specification;
+use KaririCode\Devkit\Core\SpecificationExitStatus;
 use KaririCode\Devkit\Core\SpecificationPerformance;
 use KaririCode\Devkit\Exception\BundledSpecificationException;
 use KaririCode\Devkit\Performance\PerformanceRule;
@@ -24,6 +26,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Specification::class)]
 #[CoversClass(BundledSpecificationException::class)]
 #[CoversClass(SpecificationPerformance::class)]
+#[CoversClass(SpecificationExitStatus::class)]
 #[UsesClass(DocumentationJsonFields::class)]
 final class SpecificationTest extends TestCase
 {
@@ -50,7 +53,7 @@ final class SpecificationTest extends TestCase
         $this->assertSame($pin['repository'] . '@' . substr((string) $pin['revision'], 0, 7), $specification->source());
         $this->assertMatchesRegularExpression('/^\d+\.\d+\.\d+$/', $specification->version);
         $this->assertNotSame([], $specification->arfaLevels);
-        $this->assertSame(['passed', 'failed', 'incomplete'], array_keys($specification->exitStatus));
+        $this->assertSame([0, 1, 2], array_map($specification->exitStatus->of(...), CheckOutcome::cases()));
     }
 
     #[Test]
@@ -72,7 +75,7 @@ final class SpecificationTest extends TestCase
         $this->assertSame(['max', false, 1, false], [$specification->phpstanLevel, $specification->phpstanBaseline, $specification->psalmErrorLevel, $specification->psalmBaseline]);
         $this->assertSame(['@PER-CS3x0', '@PER-CS3.0'], $specification->csRuleSets);
         $this->assertSame(['failOnRisky', 'failOnWarning', 'failOnNotice', 'failOnDeprecation'], $specification->phpunitFlags);
-        $this->assertSame(['passed' => 0, 'failed' => 1, 'incomplete' => 2], $specification->exitStatus);
+        $this->assertEquals(new SpecificationExitStatus(passed: 0, failed: 1, incomplete: 2), $specification->exitStatus);
         $this->assertSame((string) file_get_contents($this->directory . '/manifest.json'), $specification->manifest);
 
         $performance = $specification->performance;

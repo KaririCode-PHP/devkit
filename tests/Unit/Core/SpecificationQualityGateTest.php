@@ -9,6 +9,7 @@ use KaririCode\Devkit\Core\ProjectContext;
 use KaririCode\Devkit\Core\RootConfigs;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\SpecificationQualityGate;
+use KaririCode\Devkit\Core\SpecificationResult;
 use KaririCode\Devkit\ValueObject\DockerSettings;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -18,6 +19,8 @@ use PHPUnit\Framework\TestCase;
 
 #[CoversClass(SpecificationQualityGate::class)]
 #[CoversClass(RootConfigs::class)]
+#[CoversClass(SpecificationResult::class)]
+#[CoversClass(CommittedConfiguration::class)]
 #[UsesClass(Specification::class)]
 #[UsesClass(DocumentationJsonFields::class)]
 #[UsesClass(ProjectContext::class)]
@@ -47,24 +50,24 @@ final class SpecificationQualityGateTest extends TestCase
     {
         $this->commit(['phpstan.neon' => self::PHPSTAN, 'psalm.xml' => self::PSALM, '.php-cs-fixer.dist.php' => self::CS_FIXER, 'phpunit.xml.dist' => self::PHPUNIT]);
 
-        $this->assertSame([
-            ['check' => 'root_configs', 'status' => 'passed', 'message' => 'kcode runs the configuration committed at the root'],
-            ['check' => 'phpstan', 'status' => 'passed', 'message' => 'phpstan.neon: level max, no baseline'],
-            ['check' => 'psalm', 'status' => 'passed', 'message' => 'psalm.xml: errorLevel 1, no baseline'],
-            ['check' => 'php-cs-fixer', 'status' => 'passed', 'message' => '.php-cs-fixer.dist.php enables @PER-CS3x0'],
-            ['check' => 'phpunit', 'status' => 'passed', 'message' => 'phpunit.xml.dist sets failOnRisky, failOnWarning, failOnNotice, failOnDeprecation to true'],
+        $this->assertEquals([
+            SpecificationResult::passed('root_configs', 'kcode runs the configuration committed at the root'),
+            SpecificationResult::passed('phpstan', 'phpstan.neon: level max, no baseline'),
+            SpecificationResult::passed('psalm', 'psalm.xml: errorLevel 1, no baseline'),
+            SpecificationResult::passed('php-cs-fixer', '.php-cs-fixer.dist.php enables @PER-CS3x0'),
+            SpecificationResult::passed('phpunit', 'phpunit.xml.dist sets failOnRisky, failOnWarning, failOnNotice, failOnDeprecation to true'),
         ], $this->check());
     }
 
     #[Test]
     public function failsAProjectThatCommitsNoConfigurationOrDoesNotRunIt(): void
     {
-        $this->assertSame([
-            ['check' => 'root_configs', 'status' => 'failed', 'message' => "kcode runs its generated configuration; set 'root_configs' => true in devkit.php"],
-            ['check' => 'phpstan', 'status' => 'failed', 'message' => 'no configuration committed at the root: phpstan.neon, phpstan.neon.dist, phpstan.dist.neon'],
-            ['check' => 'psalm', 'status' => 'failed', 'message' => 'no configuration committed at the root: psalm.xml, psalm.xml.dist'],
-            ['check' => 'php-cs-fixer', 'status' => 'failed', 'message' => 'no configuration committed at the root: .php-cs-fixer.php, .php-cs-fixer.dist.php'],
-            ['check' => 'phpunit', 'status' => 'failed', 'message' => 'no configuration committed at the root: phpunit.xml, phpunit.xml.dist'],
+        $this->assertEquals([
+            SpecificationResult::failed('root_configs', "kcode runs its generated configuration; set 'root_configs' => true in devkit.php"),
+            SpecificationResult::failed('phpstan', 'no configuration committed at the root: phpstan.neon, phpstan.neon.dist, phpstan.dist.neon'),
+            SpecificationResult::failed('psalm', 'no configuration committed at the root: psalm.xml, psalm.xml.dist'),
+            SpecificationResult::failed('php-cs-fixer', 'no configuration committed at the root: .php-cs-fixer.php, .php-cs-fixer.dist.php'),
+            SpecificationResult::failed('phpunit', 'no configuration committed at the root: phpunit.xml, phpunit.xml.dist'),
         ], $this->check(false));
     }
 
@@ -159,7 +162,7 @@ final class SpecificationQualityGateTest extends TestCase
         }
     }
 
-    /** @return list<array{check: string, status: string, message: string}> */
+    /** @return list<SpecificationResult> */
     private function check(bool $rootConfigs = true): array
     {
         $specification = SpecificationFixture::load($this->root . '/specification');
@@ -186,9 +189,9 @@ final class SpecificationQualityGateTest extends TestCase
     /** @return array{string, string, string} */
     private function tool(string $check): array
     {
-        $result = array_find($this->check(), static fn(array $result): bool => $check === $result['check']);
+        $result = array_find($this->check(), static fn(SpecificationResult $result): bool => $check === $result->check);
         $this->assertNotNull($result);
 
-        return [$result['check'], $result['status'], $result['message']];
+        return [$result->check, $result->status->value, $result->message];
     }
 }

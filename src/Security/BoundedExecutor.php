@@ -26,11 +26,11 @@ final readonly class BoundedExecutor
     {
         $this->validate($command[0], $directory, $budget);
         if (! is_file($command[0]) || ! is_executable($command[0])) {
-            return new BoundedResult(ExecutionOutcome::SpawnError, null, '', '');
+            return BoundedResult::incomplete(ExecutionOutcome::SpawnError);
         }
 
         if ($this->cancelled()) {
-            return new BoundedResult(ExecutionOutcome::Cancelled, null, '', '');
+            return BoundedResult::incomplete(ExecutionOutcome::Cancelled);
         }
 
         $deadline = hrtime(true) + $budget->timeoutMs * 1_000_000;
@@ -38,7 +38,7 @@ final readonly class BoundedExecutor
 
         return \is_resource($process)
             ? $this->supervise($process, [$pipes[0], $pipes[1], $pipes[2]], $deadline, $budget->outputBytes)
-            : new BoundedResult(ExecutionOutcome::SpawnError, null, '', '');
+            : BoundedResult::incomplete(ExecutionOutcome::SpawnError);
     }
 
     /** The budget is checked first, then the host and the paths. */
@@ -65,17 +65,14 @@ final readonly class BoundedExecutor
     private function supervise($process, array $pipes, int $deadline, int $limit): BoundedResult
     {
         fclose($pipes[0]);
-        $outcome = ExecutionOutcome::IoError;
-        $stdout = '';
-        $stderr = '';
-        $exitCode = null;
+        $result = BoundedResult::incomplete(ExecutionOutcome::IoError);
 
         try {
             if (stream_set_blocking($pipes[1], false) && stream_set_blocking($pipes[2], false)) {
-                [$outcome, $exitCode, $stdout, $stderr] = $this->collect($process, [$pipes[1], $pipes[2]], $deadline, $limit);
+                $result = $this->collect($process, [$pipes[1], $pipes[2]], $deadline, $limit);
             }
         } finally {
-            if (ExecutionOutcome::Completed !== $outcome) {
+            if (ExecutionOutcome::Completed !== $result->outcome) {
                 // SIGKILL is limited to the direct child. No descendant-tree guarantee.
                 if (proc_get_status($process)['running']) {
                     proc_terminate($process, 9);
@@ -86,55 +83,52 @@ final readonly class BoundedExecutor
             proc_close($process);
         }
 
-        // Partial data is not valid provider evidence. Do not expose it on errors.
-        return ExecutionOutcome::Completed === $outcome
-            ? new BoundedResult($outcome, $exitCode, $stdout, $stderr)
-            : new BoundedResult($outcome, null, '', '');
+        return $result;
     }
 
     /**
      * Reads both streams until the run ends.
      * @param resource $process
      * @param array{resource, resource} $streams Standard output and standard error
-     * @return array{ExecutionOutcome, ?int, string, string} The outcome, the exit code of a completed run, and both outputs
      */
-    private function collect($process, array $streams, int $deadline, int $limit): array
+    private function collect($process, array $streams, int $deadline, int $limit): BoundedResult
     {
         $output = ['', ''];
         while (true) {
-            $ended = $this->ended($process, $streams, $deadline);
-            if (null !== $ended) {
-                return [$ended[0], $ended[1], $output[0], $output[1]];
+            $ended = $this->ended($process, $streams, $deadline, $output);
+            if ($ended instanceof BoundedResult) {
+                return $ended;
             }
             $failed = $this->read($streams, $deadline, $limit, $output);
             if ($failed instanceof ExecutionOutcome) {
-                return [$failed, null, $output[0], $output[1]];
+                return BoundedResult::incomplete($failed);
             }
         }
     }
 
     /**
-     * The outcome once the run is cancelled, past its deadline, or exited with both streams read to their end.
+     * The result once the run is cancelled, past its deadline, or exited with both streams read to their end; null
+     * while the run goes on.
      * @param resource $process
      * @param array{resource, resource} $streams
-     * @return array{ExecutionOutcome, ?int}|null Null while the run goes on
+     * @param array{string, string} $output What each stream wrote so far
      */
-    private function ended($process, array $streams, int $deadline): ?array
+    private function ended($process, array $streams, int $deadline, array $output): ?BoundedResult
     {
         if ($this->cancelled()) {
-            return [ExecutionOutcome::Cancelled, null];
+            return BoundedResult::incomplete(ExecutionOutcome::Cancelled);
         }
         if (hrtime(true) >= $deadline) {
-            return [ExecutionOutcome::Timeout, null];
+            return BoundedResult::incomplete(ExecutionOutcome::Timeout);
         }
         $status = proc_get_status($process);
-        if (! $status['running'] && feof($streams[0]) && feof($streams[1])) {
-            return $status['exitcode'] >= 0
-                ? [ExecutionOutcome::Completed, $status['exitcode']]
-                : [ExecutionOutcome::IoError, null];
+        if ($status['running'] || ! feof($streams[0]) || ! feof($streams[1])) {
+            return null;
         }
 
-        return null;
+        return $status['exitcode'] >= 0
+            ? new BoundedResult(ExecutionOutcome::Completed, $status['exitcode'], $output[0], $output[1])
+            : BoundedResult::incomplete(ExecutionOutcome::IoError);
     }
 
     /**

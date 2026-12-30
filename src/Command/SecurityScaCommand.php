@@ -9,10 +9,15 @@ use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
 use KaririCode\Devkit\Security\ExecutionPlan;
+use KaririCode\Devkit\Security\PolicyOutcome;
+use KaririCode\Devkit\Security\PolicyReasonKind;
 use KaririCode\Devkit\Security\ScannedSource;
+use KaririCode\Devkit\Security\ScanResult;
+use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
 use KaririCode\Devkit\Security\SecurityPolicy;
+use KaririCode\Devkit\Security\Severity;
 use Override;
 use Throwable;
 
@@ -35,12 +40,6 @@ final class SecurityScaCommand extends AbstractCommand
     ];
 
     private const string SCOPE = '/\A(?:project|toolchain)\z/';
-
-    private const array INCOMPLETE = [
-        'unavailable' => 'The Composer executable was not admitted: it is missing, not a canonical protected path, or its SHA-256 differs.',
-        'timeout' => 'Composer audit timed out.',
-        'error' => 'Composer audit gave no admissible report: check advisory access, the lock file and the declared Composer version.',
-    ];
 
     #[Override]
     public function name(): string
@@ -100,8 +99,8 @@ final class SecurityScaCommand extends AbstractCommand
                     'sha256' => $options['composer-sha256'], 'timeout_ms' => 120_000, 'output_bytes' => 4_194_304,
                 ]],
             ], JSON_THROW_ON_ERROR));
-            $policy = new SecurityPolicy('info');
-            $result = new SecurityOrchestrator()->run(
+            $policy = new SecurityPolicy(Severity::Info);
+            $scan = new SecurityOrchestrator()->run(
                 $configuration,
                 $policy,
                 new ScannedSource($options['revision'], $options['source-sha256'], 'dirty' === $options['state']),
@@ -118,28 +117,38 @@ final class SecurityScaCommand extends AbstractCommand
             return 2;
         }
 
-        return $this->report($result);
+        return $this->report($scan);
     }
 
     /**
      * Print the evidence of the audit and why it is incomplete when it is, and give its exit status: 0 no
      * finding blocks, 1 a finding blocks, 2 the audit is incomplete.
-     *
-     * @param array{run_id: string, evidence: string, sha256: string, decision: array{passed: bool, reasons: list<string>}} $result
      */
-    private function report(array $result): int
+    private function report(ScanResult $scan): int
     {
-        $this->line($result['evidence']);
-        $exitCode = $result['decision']['passed'] ? 0 : 1;
-        foreach ($result['decision']['reasons'] as $reason) {
-            if (! str_starts_with($reason, 'blocking_finding:')) {
-                $status = substr($reason, (int) strrpos($reason, ':') + 1);
-                $this->error(self::INCOMPLETE[$status] ?? 'Composer audit is incomplete.');
-                $exitCode = 2;
+        $this->line($scan->evidence);
+        foreach ($scan->decision->reasons as $reason) {
+            if (PolicyReasonKind::BlockingFinding !== $reason->kind) {
+                $this->error($this->explain($reason->status));
             }
         }
 
-        return $exitCode;
+        return match ($scan->decision->outcome()) {
+            PolicyOutcome::Passed => 0,
+            PolicyOutcome::Failed => 1,
+            PolicyOutcome::Incomplete => 2,
+        };
+    }
+
+    /** Why the audit gave no result, by the way it ended; null when it ended well and its report is not admitted. */
+    private function explain(?ScanStatus $status): string
+    {
+        return match ($status) {
+            ScanStatus::Unavailable => 'The Composer executable was not admitted: it is missing, not a canonical protected path, or its SHA-256 differs.',
+            ScanStatus::Timeout => 'Composer audit timed out.',
+            ScanStatus::Error => 'Composer audit gave no admissible report: check advisory access, the lock file and the declared Composer version.',
+            default => 'Composer audit is incomplete.',
+        };
     }
 
     /**
