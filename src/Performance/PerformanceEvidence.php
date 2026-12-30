@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
-use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\InvalidPerformanceEvidenceException;
+use KaririCode\Devkit\ValueObject\GitRevision;
 
 /**
  * The evidence of a performance command: the revision it checked and what it found there.
@@ -19,7 +19,7 @@ final readonly class PerformanceEvidence
         public string $revision,
         public AuditOutcome|InstructionOutcome $outcome,
     ) {
-        if (1 !== preg_match(DigestFormat::SHA1_REVISION, $revision)) {
+        if (1 !== preg_match(GitRevision::SHA1_PATTERN, $revision)) {
             throw InvalidPerformanceEvidenceException::invalidHeader();
         }
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Exception\InvalidAdoptionScenarioException;
+use KaririCode\Devkit\ValueObject\GitRevision;
 
 /**
  * Types the scenario of an adoption exercise, for one of its profiles.
@@ -64,7 +65,7 @@ final readonly class AdoptionScenarioReader
     private static function revision(mixed $value): string
     {
         $revision = self::text($value, 'scenario revision');
-        if (1 !== preg_match(DigestFormat::SHA1_REVISION, $revision)) {
+        if (1 !== preg_match(GitRevision::SHA1_PATTERN, $revision)) {
             throw InvalidAdoptionScenarioException::invalidRevision();
         }
 

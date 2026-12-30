@@ -9,11 +9,11 @@ use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
 use KaririCode\Devkit\Core\Devkit;
-use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\PerformanceWorkspaceException;
 use KaririCode\Devkit\Performance\PerformanceEvidence;
 use KaririCode\Devkit\Performance\PerformanceEvidenceRecord;
 use KaririCode\Devkit\Security\Workspace;
+use KaririCode\Devkit\ValueObject\GitRevision;
 use Override;
 
 /**
@@ -43,7 +43,7 @@ abstract class AbstractPerformanceCommand extends AbstractCommand
         $result = $devkit->executor()->execute('git', ['git', 'rev-parse', '--verify', 'HEAD^{commit}'], inContainer: false, timeoutSeconds: 30);
         $revision = trim($result->stdout);
 
-        return $result->success && 1 === preg_match(DigestFormat::SHA1_REVISION, $revision) ? $revision : str_repeat('0', 40);
+        return $result->success && 1 === preg_match(GitRevision::SHA1_PATTERN, $revision) ? $revision : str_repeat('0', 40);
     }
 
     protected function printEvidence(PerformanceEvidence $evidence): int

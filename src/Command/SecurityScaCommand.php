@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
-use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
@@ -19,6 +18,8 @@ use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\Severity;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 use Throwable;
 
@@ -33,10 +34,10 @@ final class SecurityScaCommand extends AbstractCommand
     private const array OPTIONS = [
         'composer' => SecurityConfiguration::EXECUTABLE_PATH,
         'composer-version' => '/\A[0-9][0-9.]{0,31}\z/',
-        'composer-sha256' => DigestFormat::SHA256,
+        'composer-sha256' => Sha256::PATTERN,
         'composer-home' => '~\A/[^\x00]{1,4095}\z~',
-        'revision' => DigestFormat::REVISION,
-        'source-sha256' => DigestFormat::SHA256,
+        'revision' => GitRevision::PATTERN,
+        'source-sha256' => Sha256::PATTERN,
         'state' => ScannedSource::STATE,
     ];
 

@@ -18,7 +18,6 @@ use KaririCode\Devkit\Core\ControlReason;
 use KaririCode\Devkit\Core\ControlResult;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
-use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Core\LockedToolsReader;
 use KaririCode\Devkit\Core\OwnerDocuments;
 use KaririCode\Devkit\Core\PlannedControl;
@@ -33,6 +32,8 @@ use KaririCode\Devkit\Exception\InvalidAssurancePlanException;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use Override;
 use Throwable;
@@ -51,16 +52,16 @@ final class AssureCommand extends AbstractCommand
 
     private const array OPTIONS = [
         'profile' => '/\A[a-z]{1,16}\z/',
-        'revision' => DigestFormat::REVISION,
-        'source-sha256' => DigestFormat::SHA256,
+        'revision' => GitRevision::PATTERN,
+        'source-sha256' => Sha256::PATTERN,
         'state' => ScannedSource::STATE,
         'security-config' => self::FILE,
-        'security-config-sha256' => DigestFormat::SHA256,
+        'security-config-sha256' => Sha256::PATTERN,
         'security-policy' => self::FILE,
-        'security-policy-sha256' => DigestFormat::SHA256,
+        'security-policy-sha256' => Sha256::PATTERN,
         'evidence' => self::FILE,
         'verify' => self::FILE,
-        'sha256' => DigestFormat::SHA256,
+        'sha256' => Sha256::PATTERN,
     ];
 
     /** The declared source and the owner documents of the security scan: each group is given whole or not at all. */

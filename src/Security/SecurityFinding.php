@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\InvalidSecurityFindingException;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
  * Normalized metadata only; never pass raw scanner messages or secret values.
@@ -87,7 +87,7 @@ final readonly class SecurityFinding
                 throw InvalidSecurityFindingException::invalidIdentity();
             }
         }
-        if (1 !== preg_match(DigestFormat::SHA256, $this->providerSha256)) {
+        if (1 !== preg_match(Sha256::PATTERN, $this->providerSha256)) {
             throw InvalidSecurityFindingException::invalidOrigin();
         }
     }

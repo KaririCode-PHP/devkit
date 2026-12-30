@@ -6,7 +6,6 @@ namespace KaririCode\Devkit\Command;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
-use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\ScanWorkspaceException;
 use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
 use KaririCode\Devkit\Exception\UnsupportedScanProviderException;
@@ -30,6 +29,8 @@ use KaririCode\Devkit\Security\SemgrepAdapter;
 use KaririCode\Devkit\Security\SourceScope;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
 use KaririCode\Devkit\Security\Workspace;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 use Throwable;
 
@@ -45,11 +46,11 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
 
     private const array REQUIRED = [
         'config' => self::FILE,
-        'config-sha256' => DigestFormat::SHA256,
+        'config-sha256' => Sha256::PATTERN,
         'policy' => self::FILE,
-        'policy-sha256' => DigestFormat::SHA256,
-        'revision' => DigestFormat::REVISION,
-        'source-sha256' => DigestFormat::SHA256,
+        'policy-sha256' => Sha256::PATTERN,
+        'revision' => GitRevision::PATTERN,
+        'source-sha256' => Sha256::PATTERN,
         'state' => ScannedSource::STATE,
     ];
 

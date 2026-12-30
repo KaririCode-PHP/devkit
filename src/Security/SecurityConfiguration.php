@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 use KaririCode\Devkit\Core\Decoded;
-use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\InvalidProviderSpecificationException;
 use KaririCode\Devkit\Exception\InvalidSecurityConfigurationException;
+use KaririCode\Devkit\ValueObject\Sha256;
 use stdClass;
 
 /**
@@ -134,7 +134,7 @@ final readonly class SecurityConfiguration
             self::text($entry->version, '/\A[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}\z/'),
             new ProviderPin(
                 self::executablePath($entry->path),
-                self::text($entry->sha256, DigestFormat::SHA256),
+                self::text($entry->sha256, Sha256::PATTERN),
                 new ExecutionBudget(self::limit($entry->timeout_ms, ExecutionBudget::MAX_TIMEOUT_MS), self::limit($entry->output_bytes, ExecutionBudget::MAX_OUTPUT_BYTES)),
             ),
         );

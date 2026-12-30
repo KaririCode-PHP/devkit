@@ -6,7 +6,6 @@ namespace KaririCode\Devkit\Command;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
-use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
 use KaririCode\Devkit\Security\DistributionRelease;
 use KaririCode\Devkit\Security\DocumentFile;
@@ -25,6 +24,8 @@ use KaririCode\Devkit\Security\TrivyFiles;
 use KaririCode\Devkit\Security\TrivyImageAdapter;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
 use KaririCode\Devkit\Security\Workspace;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 use Throwable;
 
@@ -43,11 +44,11 @@ final class SecurityImageCommand extends AbstractSecurityScanCommand
     private const array REQUIRED = [
         'trivy' => SecurityConfiguration::EXECUTABLE_PATH,
         'trivy-version' => '/\A[0-9][0-9.]{0,31}\z/',
-        'trivy-sha256' => DigestFormat::SHA256,
+        'trivy-sha256' => Sha256::PATTERN,
         'trivy-cache' => self::PATH,
         'policy' => self::FILE,
-        'policy-sha256' => DigestFormat::SHA256,
-        'revision' => DigestFormat::REVISION,
+        'policy-sha256' => Sha256::PATTERN,
+        'revision' => GitRevision::PATTERN,
         'state' => ScannedSource::STATE,
     ];
 

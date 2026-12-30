@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\InvalidSecurityPolicyEvaluationException;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
  * Evaluates normalized reports supplied by trusted adapters, not raw process output.
@@ -17,7 +17,7 @@ final readonly class SecurityPolicyEngine
     /** @param list<ProviderScanReport> $reports */
     public function evaluate(SecurityConfiguration $configuration, SecurityPolicy $policy, string $scope, array $reports): PolicyDecision
     {
-        if (1 !== preg_match(DigestFormat::SHA256, $scope) || ! array_is_list($reports) || \count($reports) > SecurityConfiguration::MAX_PROVIDERS) {
+        if (1 !== preg_match(Sha256::PATTERN, $scope) || ! array_is_list($reports) || \count($reports) > SecurityConfiguration::MAX_PROVIDERS) {
             throw InvalidSecurityPolicyEvaluationException::malformedScopeOrReportList();
         }
         $seen = [];

@@ -11,6 +11,7 @@ use KaririCode\Devkit\Documentation\ProvenanceReport;
 use KaririCode\Devkit\Documentation\Source;
 use KaririCode\Devkit\Exception\DocumentationProvenanceException;
 use KaririCode\Devkit\Exception\InvalidDocumentationRepositoryException;
+use KaririCode\Devkit\ValueObject\GitRevision;
 
 /**
  * Compare inventory bytes to the exact Git tree of HEAD, without filters.
@@ -62,7 +63,7 @@ final readonly class DocumentationProvenance
         }
 
         $revision = trim($this->git($executor, ['rev-parse', '--verify', 'HEAD^{commit}']));
-        if (1 !== preg_match(DigestFormat::REVISION, $revision)) {
+        if (1 !== preg_match(GitRevision::PATTERN, $revision)) {
             throw DocumentationProvenanceException::invalidRevision();
         }
 

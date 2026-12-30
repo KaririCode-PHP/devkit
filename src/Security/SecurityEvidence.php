@@ -6,7 +6,6 @@ namespace KaririCode\Devkit\Security;
 
 use JsonException;
 use KaririCode\Devkit\Core\Decoded;
-use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\EvidenceBudgetExceededException;
 use KaririCode\Devkit\Exception\EvidenceIntegrityException;
 use KaririCode\Devkit\Exception\InvalidDeclaredEvidenceContextException;
@@ -17,6 +16,8 @@ use KaririCode\Devkit\Exception\InvalidEvidenceJsonException;
 use KaririCode\Devkit\Exception\InvalidEvidenceReportException;
 use KaririCode\Devkit\Exception\InvalidEvidenceReportListException;
 use KaririCode\Devkit\Exception\NoncanonicalEvidenceException;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
  * Canonical evidence for one caller-authenticated scan scope. Not a signature.
@@ -44,8 +45,8 @@ final readonly class SecurityEvidence
     /** The source and the run have to be well formed; the configuration and the policy are when they exist. */
     private static function validate(EvidenceContext $context): void
     {
-        if (1 !== preg_match(DigestFormat::REVISION, $context->source->revision)
-            || 1 !== preg_match(DigestFormat::SHA256, $context->source->sha256)
+        if (1 !== preg_match(GitRevision::PATTERN, $context->source->revision)
+            || 1 !== preg_match(Sha256::PATTERN, $context->source->sha256)
             || 1 !== preg_match('/\A[0-9a-f]{32}\z/', $context->runId)) {
             throw InvalidEvidenceContextException::malformed();
         }
@@ -100,7 +101,7 @@ final readonly class SecurityEvidence
         if (\strlen($bytes) > self::MAX_BYTES) {
             throw EvidenceIntegrityException::documentExceedsByteBudget();
         }
-        if (1 !== preg_match(DigestFormat::SHA256, $expectedDigest)) {
+        if (1 !== preg_match(Sha256::PATTERN, $expectedDigest)) {
             throw EvidenceIntegrityException::independentDigestIsMalformed();
         }
         if (! hash_equals($expectedDigest, hash('sha256', $bytes))) {
@@ -173,8 +174,8 @@ final readonly class SecurityEvidence
 
         return new DeclaredContext(
             new ScannedSource(
-                revision: self::text(fields: $context, key: 'revision', pattern: DigestFormat::REVISION) ?? throw InvalidDeclaredEvidenceContextException::fieldIsMalformed(),
-                sha256: self::text(fields: $context, key: 'source_sha256', pattern: DigestFormat::SHA256) ?? throw InvalidDeclaredEvidenceContextException::fieldIsMalformed(),
+                revision: self::text(fields: $context, key: 'revision', pattern: GitRevision::PATTERN) ?? throw InvalidDeclaredEvidenceContextException::fieldIsMalformed(),
+                sha256: self::text(fields: $context, key: 'source_sha256', pattern: Sha256::PATTERN) ?? throw InvalidDeclaredEvidenceContextException::fieldIsMalformed(),
                 dirty: Decoded::bool($context['dirty'] ?? null) ?? throw InvalidDeclaredEvidenceContextException::fieldIsMalformed(),
             ),
             runId: self::text(fields: $context, key: 'run_id', pattern: '/\A[0-9a-f]{32}\z/') ?? throw InvalidDeclaredEvidenceContextException::fieldIsMalformed(),

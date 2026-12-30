@@ -6,7 +6,6 @@ namespace KaririCode\Devkit\Command;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
-use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
 use KaririCode\Devkit\Security\ArtifactAttestation;
 use KaririCode\Devkit\Security\ArtifactFile;
@@ -24,6 +23,8 @@ use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 use Throwable;
 
@@ -53,18 +54,18 @@ final class SecurityReleaseCommand extends AbstractCommand
         'checksum' => self::FILE,
         'provenance' => self::FILE,
         'gh' => '~\A/[^\x00]{1,4094}\z~',
-        'gh-sha256' => DigestFormat::SHA256,
+        'gh-sha256' => Sha256::PATTERN,
         'repository' => '~\A[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/[A-Za-z0-9._-]{1,100}\z~',
-        'revision' => DigestFormat::SHA1_REVISION,
+        'revision' => GitRevision::SHA1_PATTERN,
         'ref' => '~\Arefs/(?:heads|tags|pull)/[A-Za-z0-9._/+-]{1,200}\z~',
         'workflow' => '~\A\.github/workflows/[A-Za-z0-9._-]{1,100}\.ya?ml\z~',
         'sbom' => self::FILE,
         'evidence' => self::FILE,
-        'evidence-sha256' => DigestFormat::SHA256,
+        'evidence-sha256' => Sha256::PATTERN,
         'config' => self::FILE,
-        'config-sha256' => DigestFormat::SHA256,
+        'config-sha256' => Sha256::PATTERN,
         'policy' => self::FILE,
-        'policy-sha256' => DigestFormat::SHA256,
+        'policy-sha256' => Sha256::PATTERN,
     ];
 
     private const array OPTIONAL = ['json' => self::FILE];

@@ -13,6 +13,8 @@ use KaririCode\Devkit\Documentation\KnowledgeInspection;
 use KaririCode\Devkit\Documentation\KnowledgeSection;
 use KaririCode\Devkit\Documentation\Reference;
 use KaririCode\Devkit\Documentation\SymbolIdentity;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
  * Independent consumer admission checks for the versioned interchange profile.
@@ -198,7 +200,7 @@ final class DocumentationKnowledgeIntegrity
         $fields = DocumentationJsonFields::of($entry);
         $path = $fields?->string('path');
         $sha256 = $fields?->string('sha256');
-        if (null === $path || null === $sha256 || null === $fields?->string('role') || ! $this->safePath($path) || 1 !== preg_match(DigestFormat::SHA256, $sha256)) {
+        if (null === $path || null === $sha256 || null === $fields?->string('role') || ! $this->safePath($path) || 1 !== preg_match(Sha256::PATTERN, $sha256)) {
             return null;
         }
 
@@ -393,7 +395,7 @@ final class DocumentationKnowledgeIntegrity
 
         return $provenance instanceof DocumentationJsonFields
             && \is_string($revision)
-            && 1 === preg_match(DigestFormat::REVISION, $revision)
+            && 1 === preg_match(GitRevision::PATTERN, $revision)
             && $revision === $provenance->value('revision')
             && $checked === $provenance->value('checked');
     }

@@ -6,8 +6,8 @@ namespace KaririCode\Devkit\Security;
 
 use JsonException;
 use KaririCode\Devkit\Core\Decoded;
-use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\InvalidTrustedPolicyException;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
  * Digests must be obtained independently from an authenticated owner channel.
@@ -61,7 +61,7 @@ final readonly class TrustedPolicyLoader
 
     private static function checkDigest(string $bytes, string $expectedDigest): void
     {
-        if (\strlen($bytes) > self::MAX_BYTES || 1 !== preg_match(DigestFormat::SHA256, $expectedDigest)
+        if (\strlen($bytes) > self::MAX_BYTES || 1 !== preg_match(Sha256::PATTERN, $expectedDigest)
             || ! hash_equals($expectedDigest, hash('sha256', $bytes))) {
             throw InvalidTrustedPolicyException::ownerDocumentIntegrityFailed();
         }

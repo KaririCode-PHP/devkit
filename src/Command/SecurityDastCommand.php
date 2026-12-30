@@ -6,7 +6,6 @@ namespace KaririCode\Devkit\Command;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
-use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\DastStartupException;
 use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
 use KaririCode\Devkit\Security\DocumentFile;
@@ -24,6 +23,8 @@ use KaririCode\Devkit\Security\TrustedPolicyLoader;
 use KaririCode\Devkit\Security\Workspace;
 use KaririCode\Devkit\Security\ZapDastAdapter;
 use KaririCode\Devkit\Security\ZapRuntime;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 use Throwable;
 
@@ -44,13 +45,13 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
     private const array REQUIRED = [
         'target' => '/\A.{1,256}\z/s',
         'authorization' => self::FILE,
-        'authorization-sha256' => DigestFormat::SHA256,
+        'authorization-sha256' => Sha256::PATTERN,
         'zap' => SecurityConfiguration::EXECUTABLE_PATH,
         'zap-version' => '/\A[0-9][0-9.]{0,31}\z/',
-        'zap-sha256' => DigestFormat::SHA256,
+        'zap-sha256' => Sha256::PATTERN,
         'policy' => self::FILE,
-        'policy-sha256' => DigestFormat::SHA256,
-        'revision' => DigestFormat::REVISION,
+        'policy-sha256' => Sha256::PATTERN,
+        'revision' => GitRevision::PATTERN,
         'state' => ScannedSource::STATE,
     ];
 

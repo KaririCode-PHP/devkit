@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
-use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\InvalidPerformanceFindingException;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
  * One finding of `kcode perf:audit` (schema 1.0): the rule, the file relative to the project root,
@@ -27,7 +27,7 @@ final readonly class PerformanceFinding
         self::positive($line);
         self::positive($occurrence);
         self::text($providerVersion, '/\A[A-Za-z0-9][A-Za-z0-9._+-]{0,63}\z/');
-        self::text($providerSha256, DigestFormat::SHA256);
+        self::text($providerSha256, Sha256::PATTERN);
     }
 
     /** The key of the finding in a baseline: rule, file, line and occurrence. */

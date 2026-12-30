@@ -10,6 +10,7 @@ use KaririCode\Devkit\Documentation\Source;
 use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Exception\InvalidDocumentationEvidenceManifestException;
 use KaririCode\Devkit\Exception\UnreadableDocumentationEvidenceException;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
  * Compare explicitly pinned evidence bytes to the source inventory.
@@ -109,7 +110,7 @@ final readonly class DocumentationEvidenceIntegrity
         $fields = DocumentationJsonFields::of($artifact);
         $path = $fields?->string('path');
         $sha256 = $fields?->string('sha256');
-        if (null === $path || null === $sha256 || 1 !== preg_match(DigestFormat::SHA256, $sha256)) {
+        if (null === $path || null === $sha256 || 1 !== preg_match(Sha256::PATTERN, $sha256)) {
             return null;
         }
 

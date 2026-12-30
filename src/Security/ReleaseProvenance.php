@@ -7,9 +7,9 @@ namespace KaririCode\Devkit\Security;
 use InvalidArgumentException;
 use JsonException;
 use KaririCode\Devkit\Core\Decoded;
-use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\InvalidVerifiedAttestationException;
 use KaririCode\Devkit\Exception\UnsupportedReleaseVerificationOutputException;
+use KaririCode\Devkit\ValueObject\GitRevision;
 
 /**
  * Verification of a GitHub artifact attestation (SLSA build provenance in a Sigstore bundle) with a pinned
@@ -260,7 +260,7 @@ final readonly class ReleaseProvenance
     private function attested(SigningCertificate $certificate): AttestedBuild
     {
         return new AttestedBuild(
-            revision: $this->shown($certificate->revision, DigestFormat::SHA1_REVISION),
+            revision: $this->shown($certificate->revision, GitRevision::SHA1_PATTERN),
             ref: $this->shown($certificate->ref, self::REF),
             signer: $this->shown($certificate->signer, self::SIGNER),
             run: $this->shown($certificate->run, self::RUN),
