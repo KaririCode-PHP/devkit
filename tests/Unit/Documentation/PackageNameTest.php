@@ -21,7 +21,15 @@ final class PackageNameTest extends TestCase
     }
 
     #[Test]
-    public function isInTheFormThatComposerRequires(): void
+    public function takesTheSeparatorsThatTheDocumentationAlwaysTookAndComposerRefuses(): void
+    {
+        foreach (['example/library-', 'example/library_', 'example/foo---bar', 'example--1/library'] as $text) {
+            $this->assertSame($text, PackageName::tryFrom($text)?->name);
+        }
+    }
+
+    #[Test]
+    public function isNotReadFromATextOfAnotherForm(): void
     {
         foreach (['', 'library', 'example/', '/library', 'Example/library', 'example/library/more', '-example/library', 'example/.library', "example/library\n", ' example/library'] as $text) {
             $this->assertNotInstanceOf(PackageName::class, PackageName::tryFrom($text), $text);

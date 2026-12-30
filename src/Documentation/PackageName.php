@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * Names a Composer package by its vendor and its project. A value always holds a name in the form that Composer
- * requires, so whoever receives one does not check it again.
+ * Names the Composer package that a component of the documentation is published as, by its vendor and its project. A
+ * value always holds a name of the form below, so whoever receives one does not check it again.
+ *
+ * The form is the one that `docs:discover` and the exports have always had. It is wider than the rule of Composer,
+ * which `Core\PackageName` holds: it also takes separators that Composer refuses, as in `vendor/name-`.
  *
  * @internal
  */
