@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Integration;
 use const JSON_PRETTY_PRINT;
 use const JSON_THROW_ON_ERROR;
 
+use KaririCode\Devkit\Command\QualityScript;
 use KaririCode\Devkit\Command\QualityScriptCommand;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;

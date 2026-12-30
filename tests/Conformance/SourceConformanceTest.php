@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Conformance;
 
 use PhpParser\Node;
+use PhpParser\Node\Attribute;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
@@ -17,9 +18,13 @@ use PhpParser\Node\Stmt\Global_;
 use PhpParser\Node\Stmt\Property;
 use PhpParser\Node\Stmt\Static_;
 use PhpParser\NodeFinder;
+use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\ParserFactory;
 use PhpParser\PrettyPrinter\Standard;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 
 final class SourceConformanceTest extends TestCase
@@ -309,6 +314,25 @@ final class SourceConformanceTest extends TestCase
                 $nodes = $parser->parse(self::read($file)) ?? [];
                 foreach ($finder->findInstanceOf($nodes, ClassMethod::class) as $method) {
                     self::assertFalse(self::usesLegacyTestConvention($method), $file . ':' . $method->getStartLine());
+                }
+            }
+        }
+    }
+
+    /** PHPUnit names a covered class that does not exist only in a run that collects coverage. */
+    #[Test]
+    public function everyClassThatATestCoversExists(): void
+    {
+        $parser = new ParserFactory()->createForNewestSupportedVersion();
+        $finder = new NodeFinder();
+        foreach (['tests/Unit', 'tests/Integration'] as $directory) {
+            foreach (self::phpFiles($directory) as $file) {
+                $nodes = new NodeTraverser(new NameResolver())->traverse($parser->parse(self::read($file)) ?? []);
+                foreach ($finder->findInstanceOf($nodes, Attribute::class) as $attribute) {
+                    if (\in_array($attribute->name->toString(), [CoversClass::class, UsesClass::class], true)) {
+                        $class = $finder->findFirstInstanceOf($attribute->args, Name::class)?->toString() ?? '';
+                        self::assertTrue(class_exists($class), $file . ':' . $attribute->getStartLine() . ' ' . $class);
+                    }
                 }
             }
         }
