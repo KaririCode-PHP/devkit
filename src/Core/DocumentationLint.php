@@ -40,12 +40,7 @@ final readonly class DocumentationLint
     /** @return list<string> */
     private function documentIssues(string $root, string $path, string $text): array
     {
-        $lines = preg_split('~\R~', $text);
-        if (false === $lines) {
-            throw UnreadableDocumentationSourceException::markdownCannotBeSplit($path);
-        }
-
-        $prose = MarkdownFences::prose($lines);
+        $prose = MarkdownFences::prose(TextLines::of($text));
         $issues = [];
         foreach ($prose->lines as $number => $line) {
             array_push($issues, ...$this->linkIssues($root, $path, $line, $number));

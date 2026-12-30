@@ -24,11 +24,6 @@ final class UnreadableDocumentationSourceException extends RuntimeException impl
         return new self('Cannot read stable Markdown source.', $path);
     }
 
-    public static function markdownCannotBeSplit(string $path): self
-    {
-        return new self('Cannot split Markdown source.', $path);
-    }
-
     public static function exampleUnreadable(string $path): self
     {
         return new self('Cannot read stable example source.', $path);

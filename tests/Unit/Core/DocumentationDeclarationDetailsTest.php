@@ -80,15 +80,15 @@ final class DocumentationDeclarationDetailsTest extends TestCase
             $method->returnsByReference,
             array_map(static fn(Modifier $modifier): string => $modifier->value, $method->prefix->modifiers),
             $method->prefix->attributes,
-            // A doc comment between `function` and the name is skipped to find the name. PHP takes it for the
-            // doc comment of the method; whether Devkit should is not settled here, so it is not compared.
-            'named' === $method->name ? 'not compared' : $method->prefix->phpDoc?->text,
+            $method->prefix->phpDoc?->text,
         ], $details->methods($class + 1));
 
         $this->assertSame([
             ['make', 9, 'public', 'function make(int $size = max(1, 2), string ...$names): static', 'int $size = max(1, 2), string ...$names', 2, 'static', false, ['final', 'public', 'static'], ['#[Pure]'], '/** Makes one. */'],
             ['cache', 11, 'protected', 'function &cache(): array', '', 0, 'array', true, ['protected'], [], null],
-            ['named', 13, 'private', 'function /** Named after a comment. */ named()', '', 0, null, false, ['private'], [], 'not compared'],
+            // PHPDoc precedes the element it describes, so a comment after `function` is part of the signature and
+            // describes nothing, although the reflection of PHP gives it as the doc comment of the method.
+            ['named', 13, 'private', 'function /** Named after a comment. */ named()', '', 0, null, false, ['private'], [], null],
             ['shape', 15, 'public', 'function shape(): void', '', 0, 'void', false, ['abstract', 'public'], [], null],
             ['legacy', 17, 'public', 'function legacy(): ?string', '', 0, '?string', false, [], [], null],
         ], $methods);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationLint;
+use KaririCode\Devkit\Core\TextLines;
 use KaririCode\Devkit\Documentation\LintRecord;
 use KaririCode\Devkit\Documentation\LintReport;
 use KaririCode\Devkit\Documentation\Source;
@@ -15,6 +16,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(LintRecord::class)]
 #[CoversClass(LintReport::class)]
 #[CoversClass(Source::class)]
+#[CoversClass(TextLines::class)]
 final class DocumentationLintTest extends DocumentationProjectTestCase
 {
     #[Test]
@@ -57,6 +59,14 @@ final class DocumentationLintTest extends DocumentationProjectTestCase
                 'docs/crlf.md:2: missing or external local link: nothing.md',
             ],
         ], LintRecord::fields(new DocumentationLint()->check($this->root)));
+    }
+
+    #[Test]
+    public function countsTheLinesOfADocumentAsAnEditorDoes(): void
+    {
+        $this->write('README.md', "# \u{c5}land\n\n\u{445} \u{c5} \u{5168}\n\n[missing](nothing.md)\n");
+
+        $this->assertSame(['README.md:5: missing or external local link: nothing.md'], new DocumentationLint()->check($this->root)->issues);
     }
 
     #[Test]
