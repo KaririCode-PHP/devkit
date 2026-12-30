@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\ReferenceGraph;
+
 /**
  * Join admitted component exports without guessing ownership from prefixes.
  *
@@ -177,6 +179,6 @@ final class DocumentationKnowledgeFederation
             }
         }
 
-        return ['nodes' => $nodes, 'edges' => $edges, 'cycles' => new DocumentationDependencyCycles()->find($packages, $graph['adjacency'])];
+        return ['nodes' => $nodes, 'edges' => $edges, 'cycles' => new DocumentationDependencyCycles()->find($packages, new ReferenceGraph($graph['counts']))];
     }
 }

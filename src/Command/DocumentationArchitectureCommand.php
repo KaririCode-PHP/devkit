@@ -8,6 +8,8 @@ use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationArchitecture;
 use KaririCode\Devkit\Core\DocumentationArchitectureBoundaries;
 use KaririCode\Devkit\Core\DocumentationSymbols;
+use KaririCode\Devkit\Documentation\ArchitectureRecord;
+use KaririCode\Devkit\Documentation\BoundaryReportRecord;
 use Override;
 
 /**
@@ -42,11 +44,11 @@ final class DocumentationArchitectureCommand extends AbstractCommand
         $rules = $boundaries->parse($arguments);
 
         $symbols = new DocumentationSymbols()->extract($devkit->context()->projectRoot)->symbols;
-        $report = new DocumentationArchitecture()->build($symbols);
-        $violations = $boundaries->check($report['edges'], $rules);
-        $report['boundaries'] = ['rules' => $rules, 'violations' => $violations];
-        $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $architecture = new DocumentationArchitecture()->build($symbols);
+        $report = $boundaries->check($architecture->edges, $rules);
+        $document = [...ArchitectureRecord::fields($architecture), 'boundaries' => BoundaryReportRecord::fields($report)];
+        $this->line(json_encode($document, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
-        return [] === $violations ? 0 : 1;
+        return [] === $report->violations ? 0 : 1;
     }
 }

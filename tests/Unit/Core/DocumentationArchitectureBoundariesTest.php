@@ -6,6 +6,14 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Devkit\Core\DocumentationArchitectureBoundaries;
+use KaririCode\Devkit\Documentation\Boundary;
+use KaririCode\Devkit\Documentation\BoundaryReport;
+use KaririCode\Devkit\Documentation\BoundaryReportRecord;
+use KaririCode\Devkit\Documentation\BoundaryViolation;
+use KaririCode\Devkit\Documentation\Dependency;
+use KaririCode\Devkit\Documentation\DependencyRecord;
+use KaririCode\Devkit\Documentation\DependencyRelation;
+use KaririCode\Devkit\Documentation\DependencyStatus;
 use KaririCode\Devkit\Exception\InvalidDocumentationBoundaryException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -14,6 +22,11 @@ use PHPUnit\Framework\TestCase;
 
 #[CoversClass(DocumentationArchitectureBoundaries::class)]
 #[CoversClass(InvalidDocumentationBoundaryException::class)]
+#[CoversClass(Boundary::class)]
+#[CoversClass(BoundaryReport::class)]
+#[CoversClass(BoundaryReportRecord::class)]
+#[CoversClass(BoundaryViolation::class)]
+#[CoversClass(DependencyRecord::class)]
 final class DocumentationArchitectureBoundariesTest extends TestCase
 {
     #[Test]
@@ -21,7 +34,7 @@ final class DocumentationArchitectureBoundariesTest extends TestCase
     {
         $this->assertSame(
             [['from' => 'demo\domain', 'to' => 'demo\infrastructure'], ['from' => '_app', 'to' => 'vendor2']],
-            new DocumentationArchitectureBoundaries()->parse(['--forbid=Demo\Domain:Demo\Infrastructure', '--forbid=_App:Vendor2']),
+            array_map(get_object_vars(...), new DocumentationArchitectureBoundaries()->parse(['--forbid=Demo\Domain:Demo\Infrastructure', '--forbid=_App:Vendor2'])),
         );
         $this->assertSame([], new DocumentationArchitectureBoundaries()->parse([]));
     }
@@ -58,18 +71,24 @@ final class DocumentationArchitectureBoundariesTest extends TestCase
     {
         $boundaries = new DocumentationArchitectureBoundaries();
         $rules = $boundaries->parse(['--forbid=Demo\Domain:Demo\Infrastructure']);
-        $edge = static fn(string $from, string $to, string $status = 'internal'): array => [
-            'from' => $from, 'to' => $to, 'relation' => 'uses', 'path' => 'src/Domain/Order.php', 'line' => 7, 'member' => null, 'status' => $status,
-        ];
-        $violating = $edge('Demo\Domain\Order', 'DEMO\Infrastructure\Database');
+        $edge = static fn(string $from, string $to, DependencyStatus $status = DependencyStatus::Internal): Dependency => new Dependency($from, $to, DependencyRelation::PropertyType, 'src/Domain/Order.php', 7, 'database', $status);
 
-        $this->assertSame([['rule' => $rules[0], 'edge' => $violating]], $boundaries->check([
-            $violating,
-            $edge('Demo\Domain\Order', 'Demo\Infrastructure\Database', 'external'),
+        $report = $boundaries->check([
+            $edge('Demo\Domain\Order', 'DEMO\Infrastructure\Database'),
+            $edge('Demo\Domain\Order', 'Demo\Infrastructure\Database', DependencyStatus::OutsideInventory),
             $edge('Demo\Infrastructure\Database', 'Demo\Domain\Order'),
             // A namespace that only begins with the same letters is another namespace.
             $edge('Demo\DomainEvents\Placed', 'Demo\Infrastructure\Database'),
             $edge('Demo\Domain\Order', 'Demo\InfrastructureTools\Clock'),
-        ], $rules));
+        ], $rules);
+
+        $rule = ['from' => 'demo\domain', 'to' => 'demo\infrastructure'];
+        $this->assertSame([
+            'rules' => [$rule],
+            'violations' => [[
+                'rule' => $rule,
+                'edge' => ['from' => 'Demo\Domain\Order', 'to' => 'DEMO\Infrastructure\Database', 'relation' => 'property-type', 'path' => 'src/Domain/Order.php', 'line' => 7, 'member' => 'database', 'status' => 'internal'],
+            ]],
+        ], BoundaryReportRecord::fields($report));
     }
 }

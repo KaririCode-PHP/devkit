@@ -11,7 +11,7 @@ namespace KaririCode\Devkit\Documentation;
  */
 final readonly class SymbolIndex
 {
-    /** @var array<string, list<Symbol>> */
+    /** @var array<string, non-empty-list<Symbol>> */
     private array $symbols;
 
     /** @param list<Symbol> $symbols */
@@ -22,6 +22,15 @@ final readonly class SymbolIndex
             $index[strtolower($symbol->name)][] = $symbol;
         }
         $this->symbols = $index;
+    }
+
+    /** @return array<string, non-empty-list<Symbol>> Every declaration, by its name in lower case, in name order */
+    public function byName(): array
+    {
+        $symbols = $this->symbols;
+        ksort($symbols, SORT_STRING);
+
+        return $symbols;
     }
 
     /** @return list<Symbol> Every declaration of the name */

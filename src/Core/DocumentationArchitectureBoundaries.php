@@ -4,22 +4,22 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\Boundary;
+use KaririCode\Devkit\Documentation\BoundaryReport;
+use KaririCode\Devkit\Documentation\BoundaryViolation;
+use KaririCode\Devkit\Documentation\Dependency;
 use KaririCode\Devkit\Exception\InvalidDocumentationBoundaryException;
 
 /**
  * Explicit forbidden namespace-prefix pairs over internal declaration edges.
  *
  * @internal
- *
- * @phpstan-import-type Edge from DocumentationArchitecture
- * @phpstan-type Rule array{from: string, to: string}
- * @phpstan-type Violation array{rule: Rule, edge: Edge}
  */
 final class DocumentationArchitectureBoundaries
 {
     /**
      * @param list<string> $arguments
-     * @return list<Rule>
+     * @return list<Boundary>
      */
     public function parse(array $arguments): array
     {
@@ -32,32 +32,28 @@ final class DocumentationArchitectureBoundaries
             if (2 !== \count($parts) || ! $this->valid($parts[0]) || ! $this->valid($parts[1])) {
                 throw InvalidDocumentationBoundaryException::invalidNamespacePair($argument);
             }
-            $rules[] = ['from' => strtolower($parts[0]), 'to' => strtolower($parts[1])];
+            $rules[] = new Boundary(strtolower($parts[0]), strtolower($parts[1]));
         }
 
         return $rules;
     }
 
     /**
-     * @param list<Edge> $edges
-     * @param list<Rule> $rules
-     * @return list<Violation>
+     * @param list<Dependency> $edges
+     * @param list<Boundary> $rules
      */
-    public function check(array $edges, array $rules): array
+    public function check(array $edges, array $rules): BoundaryReport
     {
         $violations = [];
         foreach ($edges as $edge) {
-            if ('internal' !== $edge['status']) {
-                continue;
-            }
             foreach ($rules as $rule) {
-                if (str_starts_with(strtolower($edge['from']), $rule['from'] . '\\') && str_starts_with(strtolower($edge['to']), $rule['to'] . '\\')) {
-                    $violations[] = ['rule' => $rule, 'edge' => $edge];
+                if ($rule->forbids($edge)) {
+                    $violations[] = new BoundaryViolation($rule, $edge);
                 }
             }
         }
 
-        return $violations;
+        return new BoundaryReport($rules, $violations);
     }
 
     private function valid(string $prefix): bool

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Documentation\AnchorRecord;
+use KaririCode\Devkit\Documentation\ArchitectureRecord;
 use KaririCode\Devkit\Documentation\DeclarationsRecord;
 use KaririCode\Devkit\Documentation\ExampleVerificationRecord;
 use KaririCode\Devkit\Documentation\InventoryRecord;
@@ -36,7 +37,7 @@ final readonly class DocumentationKnowledgeExport
         $sections = [
             'inventory' => InventoryRecord::fields($inventory),
             'declarations' => DeclarationsRecord::fields($declarations),
-            'architecture' => $architecture,
+            'architecture' => ArchitectureRecord::fields($architecture),
             'traceability' => $traceability,
             'examples' => ExampleVerificationRecord::fields($examples),
             'lint' => LintRecord::fields($lint),

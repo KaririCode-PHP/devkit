@@ -5,41 +5,68 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationNamespaceGraph;
+use KaririCode\Devkit\Documentation\Architecture;
+use KaririCode\Devkit\Documentation\ArchitectureRecord;
+use KaririCode\Devkit\Documentation\DeclarationPrefix;
+use KaririCode\Devkit\Documentation\Dependency;
+use KaririCode\Devkit\Documentation\DependencyRelation;
+use KaririCode\Devkit\Documentation\DependencyStatus;
+use KaririCode\Devkit\Documentation\Modifier;
+use KaririCode\Devkit\Documentation\NamespaceContext;
+use KaririCode\Devkit\Documentation\NamespaceGraph;
+use KaririCode\Devkit\Documentation\NamespaceMetrics;
+use KaririCode\Devkit\Documentation\ReferenceCount;
+use KaririCode\Devkit\Documentation\ReferenceCountRecord;
+use KaririCode\Devkit\Documentation\ReferenceGraph;
+use KaririCode\Devkit\Documentation\Relationships;
+use KaririCode\Devkit\Documentation\Source;
+use KaririCode\Devkit\Documentation\SourceRole;
+use KaririCode\Devkit\Documentation\Symbol;
+use KaririCode\Devkit\Documentation\SymbolKind;
+use KaririCode\Devkit\Documentation\TypeResolutions;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(DocumentationNamespaceGraph::class)]
+#[CoversClass(ArchitectureRecord::class)]
+#[CoversClass(NamespaceGraph::class)]
+#[CoversClass(NamespaceMetrics::class)]
+#[CoversClass(ReferenceCount::class)]
+#[CoversClass(ReferenceCountRecord::class)]
+#[CoversClass(ReferenceGraph::class)]
 final class DocumentationNamespaceGraphTest extends TestCase
 {
     #[Test]
     public function aggregatesTheInternalReferencesBetweenNamespaces(): void
     {
-        $nodes = [
-            $this->node('Demo\\Infra\\Store', 'class', false),
-            $this->node('Demo\\Domain\\Model', 'class', false),
-            $this->node('Demo\\Domain\\Contract', 'interface', true),
-            $this->node('Demo\\Domain\\Base', 'class', true),
-            $this->node('Demo\\Domain\\Shared', 'trait', false),
-            $this->node('demo\\infra\\Mapper', 'class', false),
-            $this->node('Demo\\Infra\\Cache', 'class', false),
-            $this->node('Demo\\Util\\Helper', 'trait', false),
-            $this->node('Script', 'class', false),
-            $this->node('Demo\\Alone\\Island', 'enum', false),
+        $symbols = [
+            $this->symbol('Demo\\Infra\\Store', SymbolKind::Class_),
+            $this->symbol('Demo\\Domain\\Model', SymbolKind::Class_),
+            $this->symbol('Demo\\Domain\\Contract', SymbolKind::Interface),
+            $this->symbol('Demo\\Domain\\Base', SymbolKind::Class_, Modifier::Abstract),
+            $this->symbol('Demo\\Domain\\Shared', SymbolKind::Trait),
+            $this->symbol('demo\\infra\\Mapper', SymbolKind::Class_),
+            $this->symbol('Demo\\Infra\\Cache', SymbolKind::Class_),
+            $this->symbol('Demo\\Util\\Helper', SymbolKind::Trait),
+            $this->symbol('Script', SymbolKind::Class_),
+            $this->symbol('Demo\\Alone\\Island', SymbolKind::Enum),
         ];
         $edges = [
-            $this->edge('Demo\\Infra\\Cache', 'Demo\\Util\\Helper', 'internal'),
-            $this->edge('Demo\\Domain\\Model', 'Demo\\Infra\\Store', 'internal'),
-            $this->edge('Demo\\Infra\\Store', 'Demo\\Domain\\Contract', 'internal'),
-            $this->edge('Demo\\Infra\\Cache', 'Demo\\Domain\\Contract', 'internal'),
-            $this->edge('Demo\\Infra\\Store', 'Demo\\Domain\\Base', 'internal'),
-            $this->edge('Demo\\Domain\\Model', 'Demo\\Domain\\Contract', 'internal'),
-            $this->edge('Demo\\Domain\\Model', 'Vendor\\Missing', 'outside-inventory'),
-            $this->edge('Demo\\Infra\\Store', 'Demo\\Twin', 'ambiguous'),
-            $this->edge('Demo\\Util\\Helper', 'Demo\\Infra\\Store', 'internal'),
-            $this->edge('Script', 'Demo\\Domain\\Model', 'internal'),
-            $this->edge('demo\\infra\\Mapper', 'Demo\\Util\\Helper', 'internal'),
+            $this->edge('Demo\\Infra\\Cache', 'Demo\\Util\\Helper', DependencyStatus::Internal),
+            $this->edge('Demo\\Domain\\Model', 'Demo\\Infra\\Store', DependencyStatus::Internal),
+            $this->edge('Demo\\Infra\\Store', 'Demo\\Domain\\Contract', DependencyStatus::Internal),
+            $this->edge('Demo\\Infra\\Cache', 'Demo\\Domain\\Contract', DependencyStatus::Internal),
+            $this->edge('Demo\\Infra\\Store', 'Demo\\Domain\\Base', DependencyStatus::Internal),
+            $this->edge('Demo\\Domain\\Model', 'Demo\\Domain\\Contract', DependencyStatus::Internal),
+            $this->edge('Demo\\Domain\\Model', 'Vendor\\Missing', DependencyStatus::OutsideInventory),
+            $this->edge('Demo\\Infra\\Store', 'Demo\\Twin', DependencyStatus::Ambiguous),
+            $this->edge('Demo\\Util\\Helper', 'Demo\\Infra\\Store', DependencyStatus::Internal),
+            $this->edge('Script', 'Demo\\Domain\\Model', DependencyStatus::Internal),
+            $this->edge('demo\\infra\\Mapper', 'Demo\\Util\\Helper', DependencyStatus::Internal),
         ];
+
+        $graph = new DocumentationNamespaceGraph()->build($symbols, $edges);
 
         $this->assertSame([
             'nodes' => [
@@ -57,21 +84,28 @@ final class DocumentationNamespaceGraphTest extends TestCase
                 ['from' => 'Demo\\Util', 'to' => 'Demo\\Infra', 'references' => 1],
             ],
             'cycles' => [['Demo\\Domain', 'Demo\\Infra', 'Demo\\Util']],
-        ], new DocumentationNamespaceGraph()->build($nodes, $edges));
+        ], ArchitectureRecord::fields(new Architecture([], [], [], [], $graph))['namespaces']);
     }
 
-    /** @return array{name: string, kind: string, abstract: bool, path: string, line: int, sha256: string, incoming: int, outgoing: int, external: int, ambiguous: int} */
-    private function node(string $name, string $kind, bool $abstract): array
+    private function symbol(string $name, SymbolKind $kind, Modifier ...$modifiers): Symbol
     {
-        return [
-            'name' => $name, 'kind' => $kind, 'abstract' => $abstract, 'path' => 'src/Model.php', 'line' => 1, 'sha256' => 'digest',
-            'incoming' => 0, 'outgoing' => 0, 'external' => 0, 'ambiguous' => 0,
-        ];
+        return new Symbol(
+            name: $name,
+            kind: $kind,
+            source: new Source('src/Model.php', SourceRole::Implementation, 'digest'),
+            line: 1,
+            prefix: new DeclarationPrefix(array_values($modifiers)),
+            methods: [],
+            members: [],
+            relationships: new Relationships(),
+            resolved: new Relationships(),
+            context: new NamespaceContext(),
+            types: new TypeResolutions(),
+        );
     }
 
-    /** @return array{from: string, to: string, relation: string, path: string, line: int, member: ?string, status: string} */
-    private function edge(string $from, string $to, string $status): array
+    private function edge(string $from, string $to, DependencyStatus $status): Dependency
     {
-        return ['from' => $from, 'to' => $to, 'relation' => 'property-type', 'path' => 'src/Model.php', 'line' => 1, 'member' => 'peer', 'status' => $status];
+        return new Dependency($from, $to, DependencyRelation::PropertyType, 'src/Model.php', 1, 'peer', $status);
     }
 }
