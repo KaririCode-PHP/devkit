@@ -48,7 +48,7 @@ final class DocumentationPortalContentCommand extends AbstractCommand
             throw MissingDocumentationArtifactArgumentException::withOneArtifact();
         }
         $path = $arguments[0];
-        if (! is_file($path) || false === ($bytes = file_get_contents($path))) {
+        if (! is_file($path) || false === ($bytes = @file_get_contents($path))) {
             throw UnreadableKnowledgeArtifactException::fileCannotBeRead($path);
         }
         $content = new DocumentationPortalContent()->build($devkit->context()->projectRoot, $bytes, ! $preview);

@@ -66,6 +66,12 @@ final class SourceConformanceTest extends TestCase
     /** A shape that names one of its keys, whatever the shapes inside it look like. */
     private const string NAMED_FIELD = '/\b(?:array|list|object)\{(?:(?:[^{}]|(\{(?:[^{}]|(?1))*\}))*,)?[\s*]*[\'"]?[a-z_][\w-]*[\'"]?\??:(?!:)/i';
 
+    /** The functions of PHP that say in a warning why a file, a directory or a program did not answer. */
+    private const array WARN_WHEN_THEY_FAIL = [
+        'copy', 'file', 'file_get_contents', 'file_put_contents', 'fopen', 'hash_file', 'mkdir', 'opendir', 'proc_open', 'readlink', 'rename', 'rmdir', 'scandir', 'symlink',
+        'tempnam', 'touch', 'unlink',
+    ];
+
     /** They keep a run, a session, or what they resolved once; every other property is set once (§5.2). */
     private const array STATEFUL = ['AbstractToolRunner', 'Application', 'AssureCommand', 'Devkit', 'McpProtocol', 'TrivyImageAdapter', 'ZapDastAdapter'];
 
@@ -417,6 +423,23 @@ final class SourceConformanceTest extends TestCase
             foreach ($finder->findInstanceOf($nodes, Cast::class) as $cast) {
                 $call = $cast->expr instanceof ErrorSuppress ? $cast->expr->expr : $cast->expr;
                 self::assertFalse(self::mayFail($call, $class), $file . ':' . $cast->getStartLine());
+            }
+        }
+    }
+
+    /** §26: a failure is told once, in the words of kcode. The warning of PHP would come before them and name a line of kcode. */
+    #[Test]
+    public function aCallThatFailsOnAFileOrAProgramDoesNotWarn(): void
+    {
+        $parser = new ParserFactory()->createForNewestSupportedVersion();
+        $finder = new NodeFinder();
+        foreach (self::phpFiles('src') as $file) {
+            $nodes = $parser->parse(self::read($file)) ?? [];
+            $silent = array_map(static fn(ErrorSuppress $suppression): Expr => $suppression->expr, $finder->findInstanceOf($nodes, ErrorSuppress::class));
+            foreach ($finder->findInstanceOf($nodes, FuncCall::class) as $call) {
+                if ($call->name instanceof Name && \in_array($call->name->toLowerString(), self::WARN_WHEN_THEY_FAIL, true)) {
+                    self::assertTrue(\in_array($call, $silent, true), $file . ':' . $call->getStartLine());
+                }
             }
         }
     }

@@ -53,7 +53,7 @@ final readonly class DocumentationReferences
             if (! $source->isMarkdown()) {
                 continue;
             }
-            $text = file_get_contents($root . '/' . $source->path);
+            $text = @file_get_contents($root . '/' . $source->path);
             if (false === $text || ! $source->matches($text)) {
                 throw UnreadableDocumentationSourceException::markdownUnreadable($source->path);
             }

@@ -15,6 +15,7 @@ use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Core\ProjectContext;
 use KaririCode\Devkit\Core\ProjectDetector;
 use KaririCode\Devkit\Core\ProjectLocator;
+use KaririCode\Devkit\Exception\DevkitDirectoryNotWritableException;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Exception\UnknownDevkitToolException;
 use KaririCode\Devkit\Tests\Unit\Support\SeesWarnings;
@@ -402,6 +403,19 @@ final class DevkitTest extends TestCase
     }
 
     #[Test]
+    public function lockToolsRefusesAPinThatItCannotWrite(): void
+    {
+        $this->devkit->context($this->tmpDir);
+        mkdir($this->tmpDir . '/.kcode');
+        file_put_contents($this->tmpDir . '/.kcode/composer.lock', '{}');
+        mkdir($this->tmpDir . '/devkit.lock');
+
+        $this->expectException(DevkitDirectoryNotWritableException::class);
+        $this->expectExceptionMessage('Cannot write to "' . $this->tmpDir . '/devkit.lock". Check filesystem permissions.');
+        $this->devkit->lockTools();
+    }
+
+    #[Test]
     public function prepareToolchainWithoutANotifierDoesNothingOutsideAnAdoptedProject(): void
     {
         $this->devkit->context($this->tmpDir);
@@ -488,7 +502,7 @@ final class DevkitTest extends TestCase
         mkdir($this->tmpDir . '/.kcode/phpstan.neon', 0o777, true);
         $this->devkit->addGenerator($this->generator('phpstan.neon'));
 
-        $this->assertSame([], $this->warningsOf(fn() => $this->assertRefusesToWrite('/.kcode/phpstan.neon', fn() => $this->devkit->init($this->tmpDir))));
+        $this->assertSame([], $this->warningsOf(fn() => $this->assertRefusesToWrite('/.kcode/phpstan.neon', fn(): int => $this->devkit->init($this->tmpDir))));
         $this->assertFileDoesNotExist($this->tmpDir . '/.kcode/.state.json');
     }
 
@@ -533,7 +547,7 @@ final class DevkitTest extends TestCase
             $this->markTestSkipped('This run reads a file whose mode lets nobody read it.');
         }
 
-        $this->assertSame([], $this->warningsOf(fn() => $this->assertRefusesToWrite('/.gitignore', fn() => $this->devkit->ignoreToolchainDirectory($this->tmpDir))));
+        $this->assertSame([], $this->warningsOf(fn() => $this->assertRefusesToWrite('/.gitignore', fn(): GitIgnoreChange => $this->devkit->ignoreToolchainDirectory($this->tmpDir))));
     }
 
     #[Test]

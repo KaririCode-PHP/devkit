@@ -31,7 +31,7 @@ final readonly class DocumentationSymbols
                 continue;
             }
 
-            $bytes = file_get_contents($root . '/' . $source->path);
+            $bytes = @file_get_contents($root . '/' . $source->path);
             if (false === $bytes || ! $source->matches($bytes)) {
                 throw UnreadableDocumentationSourceException::phpUnreadable($source->path);
             }

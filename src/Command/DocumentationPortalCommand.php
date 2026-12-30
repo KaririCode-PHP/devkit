@@ -48,7 +48,7 @@ final class DocumentationPortalCommand extends AbstractCommand
         }
         $artifacts = [];
         foreach ($arguments as $path) {
-            if (! is_file($path) || false === ($bytes = file_get_contents($path))) {
+            if (! is_file($path) || false === ($bytes = @file_get_contents($path))) {
                 throw UnreadableKnowledgeArtifactException::fileCannotBeRead($path);
             }
             $artifacts[] = $bytes;

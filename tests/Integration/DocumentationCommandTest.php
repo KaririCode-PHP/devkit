@@ -60,7 +60,39 @@ final class DocumentationCommandTest extends KcodeTestCase
 
         $result = $this->kcode(['docs:discover']);
         $this->assertSame(1, $result['exitCode']);
-        $this->assertStringContainsString('symbolic link', $result['stderr']);
+        $this->assertSame('✗ Documentation source cannot be a symbolic link: ' . $this->projectRoot . "/README.md\n", $result['stderr']);
+    }
+
+    #[Test]
+    public function namesTheSourceThatItCannotRead(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        file_put_contents($this->projectRoot . '/README.md', "# Example\n");
+        chmod($this->projectRoot . '/README.md', 0o000);
+
+        foreach (['docs:discover', 'docs:lint', 'docs:extract'] as $command) {
+            $result = $this->kcode([$command]);
+
+            $this->assertSame(1, $result['exitCode'], $command);
+            $this->assertSame('', $result['stdout'], $command);
+            $this->assertSame("✗ Cannot hash documentation source: README.md\n", $result['stderr'], $command);
+        }
+    }
+
+    #[Test]
+    public function doesNotNameASourceThatATerminalCannotShow(): void
+    {
+        mkdir($this->projectRoot . '/docs');
+        if (! \function_exists('symlink') || ! @symlink($this->projectRoot . '/composer.json', $this->projectRoot . "/docs/a\e[2Jb.md")) {
+            $this->markTestSkipped('Symbolic links are unavailable.');
+        }
+
+        $result = $this->kcode(['docs:discover']);
+
+        $this->assertSame(1, $result['exitCode']);
+        $this->assertSame("✗ Documentation source cannot be a symbolic link.\n", $result['stderr']);
     }
 
     #[Test]

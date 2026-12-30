@@ -79,7 +79,7 @@ final class DocumentationKnowledgeCommand extends AbstractCommand
 
         $artifacts = [];
         foreach ($paths as $path) {
-            if (! is_file($path) || false === ($bytes = file_get_contents($path))) {
+            if (! is_file($path) || false === ($bytes = @file_get_contents($path))) {
                 throw UnreadableKnowledgeArtifactException::fileCannotBeRead($path);
             }
             $artifacts[] = $bytes;

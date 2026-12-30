@@ -18,6 +18,7 @@ use KaririCode\Devkit\Documentation\SourceFolder;
 use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Exception\InvalidDocumentationSourceException;
 use KaririCode\Devkit\Exception\UnusableDocumentationSourceException;
+use KaririCode\Devkit\Tests\Unit\Support\SeesWarnings;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -34,6 +35,8 @@ use RuntimeException;
 #[CoversClass(KnowledgeSection::class)]
 final class DocumentationInventoryTest extends DocumentationProjectTestCase
 {
+    use SeesWarnings;
+
     #[Test]
     public function inventoriesEachSourceWithItsRoleAndDigestInPathOrder(): void
     {
@@ -196,8 +199,7 @@ final class DocumentationInventoryTest extends DocumentationProjectTestCase
             }
         });
 
-        $this->assertCount(1, $warnings);
-        $this->assertStringContainsString('Failed to open stream: No such file or directory', $warnings[0]);
+        $this->assertSame([], $warnings);
     }
 
     #[Test]
@@ -220,8 +222,7 @@ final class DocumentationInventoryTest extends DocumentationProjectTestCase
             }
         });
 
-        $this->assertCount(1, $warnings);
-        $this->assertStringContainsString('Failed to open stream: Permission denied', $warnings[0]);
+        $this->assertSame([], $warnings);
     }
 
     #[Test]
@@ -240,28 +241,5 @@ final class DocumentationInventoryTest extends DocumentationProjectTestCase
             $this->assertSame('Documentation source cannot be a symbolic link.', $exception->getMessage());
             $this->assertSame($this->root . '/docs/guide.md', $exception->path);
         }
-    }
-
-    /**
-     * The PHP warnings a call raises, which it then handles itself.
-     *
-     * @return list<string>
-     */
-    private function warningsOf(callable $call): array
-    {
-        $warnings = [];
-        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
-            $warnings[] = $message;
-
-            return true;
-        });
-
-        try {
-            $call();
-        } finally {
-            restore_error_handler();
-        }
-
-        return $warnings;
     }
 }

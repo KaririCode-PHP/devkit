@@ -75,7 +75,7 @@ final readonly class LegacyCognitiveTransport
 
     private static function bytes(string $file): string
     {
-        $bytes = file_get_contents($file);
+        $bytes = @file_get_contents($file);
         if (false === $bytes) {
             throw new RuntimeException('E-100: required document unavailable.');
         }
@@ -175,7 +175,7 @@ final readonly class LegacyCognitiveTransport
             throw new RuntimeException('E-100: invalid historical provenance.');
         }
         $path = self::exactPath($root, $relative);
-        if (hash_file('sha256', $path) !== $digest) {
+        if (@hash_file('sha256', $path) !== $digest) {
             throw new RuntimeException('E-100: historical artifact changed.');
         }
     }

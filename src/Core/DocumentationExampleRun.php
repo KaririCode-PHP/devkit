@@ -9,6 +9,7 @@ use KaririCode\Devkit\Documentation\ExampleOutcome;
 use KaririCode\Devkit\Documentation\ExampleProgram;
 use KaririCode\Devkit\Documentation\ExampleRunReport;
 use KaririCode\Devkit\Documentation\ExampleStatus;
+use KaririCode\Devkit\Exception\DevkitDirectoryNotWritableException;
 use KaririCode\Devkit\ValueObject\ToolResult;
 
 /**
@@ -50,12 +51,18 @@ final readonly class DocumentationExampleRun
             return new ExampleRunReport([], $this->timeoutSeconds, 'vendor/autoload.php is missing: install the project dependencies (composer install).');
         }
 
-        if (! is_dir($workDirectory) || ! is_writable($workDirectory)) {
+        try {
+            return new ExampleRunReport($this->outcomes($root, $workDirectory), $this->timeoutSeconds);
+        } catch (DevkitDirectoryNotWritableException) {
             return new ExampleRunReport([], $this->timeoutSeconds, 'Cannot write the examples to ' . $workDirectory . '.');
         }
+    }
 
+    /** @return list<ExampleOutcome> */
+    private function outcomes(string $root, string $workDirectory): array
+    {
         $bootstrap = $workDirectory . '/bootstrap.php';
-        file_put_contents($bootstrap, $this->bootstrap($root));
+        ProjectFiles::write($bootstrap, $this->bootstrap($root));
         $outcomes = [];
         foreach ($this->collection->collect($root) as $index => $example) {
             if (! $example->runs) {
@@ -66,11 +73,11 @@ final readonly class DocumentationExampleRun
 
             $file = $workDirectory . '/example-' . ($index + 1) . '.php';
             $program = $this->program($example->code);
-            file_put_contents($file, $program->code);
+            ProjectFiles::write($file, $program->code);
             $outcomes[] = $this->outcome($example, $this->execute($file, $bootstrap), $file, $program->offset);
         }
 
-        return new ExampleRunReport($outcomes, $this->timeoutSeconds);
+        return $outcomes;
     }
 
     /**

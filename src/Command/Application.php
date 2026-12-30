@@ -11,8 +11,11 @@ use const JSON_UNESCAPED_UNICODE;
 
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\TerminalOutput;
+use KaririCode\Devkit\Exception\InvalidDocumentationSourceException;
 use KaririCode\Devkit\Exception\UnexpectedDocumentationPolicyArgumentException;
+use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 use KaririCode\Devkit\Exception\UnreadableKnowledgeArtifactException;
+use KaririCode\Devkit\Exception\UnusableDocumentationSourceException;
 
 use const PHP_EOL;
 use const STDERR;
@@ -116,16 +119,25 @@ final class Application
         return $command instanceof QualityScriptCommand ? $command->incomplete($arguments) : $status;
     }
 
-    /** Render only public CLI argument context, never the content of an artifact. */
+    /** Names the argument or the file that a refusal is about, when a terminal can show it, and never what a file holds. */
     private static function failureText(Throwable $exception): string
     {
         $context = match (true) {
-            $exception instanceof UnreadableKnowledgeArtifactException => 1 === preg_match('/\A[^\p{C}\p{Zl}\p{Zp}]{1,512}\z/u', $exception->path) ? $exception->path : null,
+            $exception instanceof UnreadableKnowledgeArtifactException,
+            $exception instanceof InvalidDocumentationSourceException,
+            $exception instanceof UnusableDocumentationSourceException,
+            $exception instanceof UnreadableDocumentationSourceException => self::shown($exception->path),
             $exception instanceof UnexpectedDocumentationPolicyArgumentException => 1 === preg_match('/\A(?:--[a-z][a-z0-9-]{0,40}|--min=[0-9]{0,3})\z/', $exception->argument) ? $exception->argument : null,
             default => null,
         };
 
         return null === $context ? $exception->getMessage() : rtrim($exception->getMessage(), '.') . ': ' . $context;
+    }
+
+    /** The path as it is, when it is short and a terminal can show each of its characters; null otherwise. */
+    private static function shown(?string $path): ?string
+    {
+        return 1 === preg_match('/\A[^\p{C}\p{Zl}\p{Zp}]{1,512}\z/u', $path ?? '') ? $path : null;
     }
 
     /**

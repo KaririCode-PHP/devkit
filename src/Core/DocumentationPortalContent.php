@@ -99,7 +99,7 @@ final readonly class DocumentationPortalContent
      */
     private function document(string $root, string $source, ?Sha256 $sha256, array &$issues): ?MarkdownText
     {
-        $bytes = file_get_contents($root . '/' . $source);
+        $bytes = @file_get_contents($root . '/' . $source);
         if (false === $bytes || true !== $sha256?->matches($bytes)) {
             $issues[] = 'Markdown source digest mismatch: ' . $source;
 

@@ -36,13 +36,13 @@ final class DocumentationPortalAssets
                 continue;
             }
             $file = $root . '/' . $source->path;
-            $size = filesize($file);
+            $size = @filesize($file);
             if (false === $size || $size > self::MAX_ASSET_BYTES || $total + $size > self::MAX_PORTAL_BYTES) {
                 $issues[] = 'Portal asset size limit exceeded: ' . $source->path;
 
                 continue;
             }
-            $bytes = file_get_contents($file);
+            $bytes = @file_get_contents($file);
             $format = RasterFormat::ofPath($source->path);
             if (false === $bytes || ! $source->matches($bytes) || ! $format instanceof RasterFormat || ! $format->matches($bytes)) {
                 $issues[] = 'Invalid portal raster asset or digest: ' . $source->path;

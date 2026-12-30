@@ -26,10 +26,10 @@ a document that it wrongly refused; both are under *Fixed*.
   one class hands to another, accessors and mutators over stored state, method and property names that contradict their
   declarations, exceptions built outside their named constructors or with a text the caller writes, two named constructors
   with the same text, two exceptions with one code, a failure of a tool or a file reported as a fault of the caller, a
-  cast that hides a failed call, state that changes outside the few services that keep a run or a session, inheritance
-  deeper than two levels, a type without a summary or its `@internal` tag, a reference to an ADR or a specification that
-  does not exist, a test that covers a class that does not exist, a §29.1 check without its Composer script, and a lock
-  that does not belong to its manifest (issue #123).
+  cast that hides a failed call, a call whose failure PHP reports before `kcode` does, state that changes outside the few
+  services that keep a run or a session, inheritance deeper than two levels, a type without a summary or its `@internal`
+  tag, a reference to an ADR or a specification that does not exist, a test that covers a class that does not exist, a
+  §29.1 check without its Composer script, and a lock that does not belong to its manifest (issue #123).
 
 ### Changed
 
@@ -43,7 +43,8 @@ a document that it wrongly refused; both are under *Fixed*.
   settings and the documents. A script that loads the classes from the source gets typed results where it got arrays;
   that record names the encoders.
 - Each rule that an internal exception reports has a text of its own, and a refusal that a command prints is a value, not
-  an exception. The messages that the commands print stay those of 1.16.0. Exception types without a use are gone.
+  an exception. The messages that the commands print stay those of 1.16.0, except where *Fixed* says otherwise. Exception
+  types without a use are gone.
 - `composer.lock` and `devkit.lock` are committed, and `devkit.php` pins the exact version of each tool, so a run of the
   gates can be repeated ([ADR-046](docs/adr/ADR-046-committed-locks.md)).
 - The scripts that `kcode` bundles, the PHAR builder and the launcher meet the gate of `src/`: Psalm at `errorLevel` 1,
@@ -59,8 +60,9 @@ a document that it wrongly refused; both are under *Fixed*.
 - `kcode perf:audit` and `kcode config:providers` passed when they could not read a source file, and `kcode secret:scan`
   ended with an uncaught PHP error and 255. Each now names the file and ends with 2, incomplete.
 - `kcode init` counted the configuration files that it could not write, and `init --config`, `clean` and `migrate` reported
-  their changes in the same way. A `devkit.lock` that could not be copied let Composer install versions that the project
-  does not pin. Each command now stops at the path and ends with 1.
+  their changes in the same way. `init --lock` gave a wrong reason for a `devkit.lock` that it could not write, and passed;
+  one that could not be copied let Composer install versions that the project does not pin. Each command now stops at the
+  path and ends with 1.
 - `kcode complexity` and `kcode sbom` printed a PHP trace, `sbom` with 255, for a source file with a syntax error, a
   baseline or a lock that they could not use, a missing toolchain and an output that they could not write. They now say
   in one line what is wrong and end with 2, as do `kcode config:providers` for an autoloader that throws and
@@ -68,8 +70,10 @@ a document that it wrongly refused; both are under *Fixed*.
 - `kcode secret:scan`, `sbom` and `coverage:evidence` end with 2, not 1, when `kcode` cannot start their script: 1 says
   that a check found something.
 - A warning of PHP no longer goes before the message of `kcode`, or takes its place: `evidence`, `exec`, `shell`, `down`,
-  `ps` and `logs` name the program that is not installed, and a pipe that its reader closed, as in `kcode --help | head`,
-  is no error.
+  `ps` and `logs` name the program that is not installed, the `docs:*` commands name the source that they cannot read and
+  the one that is a symbolic link, and a pipe that its reader closed, as in `kcode --help | head`, is no error.
+- `kcode docs:examples:run` reported a failed example when it could not write the program of the example. The run is now
+  incomplete, with 2.
 - A text of `cs_fixer_rules` in `devkit.php` keeps its parentheses in the generated PHP-CS-Fixer configuration: a header
   such as `Copyright (c) 2026` became `Copyright (c] 2026`.
 - `kcode docs:extract` failed, and `kcode docs:lint` named a wrong line, in a document with certain letters, such as the

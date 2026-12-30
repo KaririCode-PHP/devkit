@@ -136,16 +136,24 @@ final class DocumentationExampleRunTest extends DocumentationProjectTestCase
     }
 
     #[Test]
+    public function anExampleThatCannotBeWrittenMakesTheRunIncomplete(): void
+    {
+        $this->readme('echo 1;', 'echo 2;');
+        mkdir($this->work . '/example-2.php');
+
+        $report = $this->runExamples();
+
+        $this->assertSame(ExampleRunStatus::Incomplete, $report->status);
+        $this->assertSame([], $report->outcomes);
+        $this->assertSame('Cannot write the examples to ' . $this->work . '.', $report->message);
+    }
+
+    #[Test]
     public function aPhpThatCannotStartMakesTheRunIncomplete(): void
     {
         $this->readme('echo 1;');
-        set_error_handler(static fn(): bool => true);
 
-        try {
-            $report = $this->runExamples(php: '/nonexistent/php');
-        } finally {
-            restore_error_handler();
-        }
+        $report = $this->runExamples(php: '/nonexistent/php');
 
         $this->assertSame(ExampleRunStatus::Incomplete, $report->status);
         $this->assertSame(ExampleStatus::Incomplete, $report->outcomes[0]->status);

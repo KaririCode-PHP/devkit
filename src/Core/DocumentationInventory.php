@@ -122,7 +122,7 @@ final class DocumentationInventory
 
     private function package(string $root): Package
     {
-        $content = file_get_contents($root . '/' . self::MANIFEST);
+        $content = @file_get_contents($root . '/' . self::MANIFEST);
         if (false === $content) {
             throw UnusableDocumentationSourceException::manifestUnreadable();
         }

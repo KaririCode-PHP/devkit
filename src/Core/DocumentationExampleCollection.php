@@ -41,7 +41,7 @@ final readonly class DocumentationExampleCollection
                 continue;
             }
 
-            $bytes = file_get_contents($root . '/' . $source->path);
+            $bytes = @file_get_contents($root . '/' . $source->path);
             if (false === $bytes || ! $source->matches($bytes)) {
                 throw UnreadableDocumentationSourceException::exampleUnreadable($source->path);
             }

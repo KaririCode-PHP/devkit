@@ -112,7 +112,7 @@ final readonly class DocumentationProvenance
         if (is_link($file)) {
             return false;
         }
-        $bytes = file_get_contents($file);
+        $bytes = @file_get_contents($file);
         if (false === $bytes || ! $source->matches($bytes)) {
             return false;
         }

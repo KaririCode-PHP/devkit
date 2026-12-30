@@ -92,7 +92,7 @@ final readonly class DocumentationEvidenceIntegrity
      */
     private function artifacts(string $root, Source $source): array
     {
-        $bytes = file_get_contents($root . '/' . self::MANIFEST);
+        $bytes = @file_get_contents($root . '/' . self::MANIFEST);
         if (false === $bytes || ! $source->matches($bytes)) {
             throw UnreadableDocumentationEvidenceException::manifestUnreadable();
         }

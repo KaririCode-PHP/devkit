@@ -220,10 +220,11 @@ final class Devkit
         $context = $this->context();
         $installedLock = $context->configPath('composer.lock');
 
-        if (! is_file($installedLock) || ! copy($installedLock, $context->rootPath(ToolchainState::LOCK_FILE))) {
+        if (! is_file($installedLock)) {
             return false;
         }
 
+        ProjectFiles::copy($installedLock, $context->rootPath(ToolchainState::LOCK_FILE));
         $this->state->recordTools($context);
 
         return true;
@@ -301,7 +302,7 @@ final class Devkit
         }
 
         $this->ensureDirectories($context);
-        $lock = fopen($context->configPath('.provision.lock'), 'c');
+        $lock = @fopen($context->configPath('.provision.lock'), 'c');
 
         if (\is_resource($lock)) {
             flock($lock, LOCK_EX);
