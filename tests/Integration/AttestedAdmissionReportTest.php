@@ -117,7 +117,7 @@ final class AttestedAdmissionReportTest extends TestCase
     public function rejectsACounterexampleEvenAlongsideInvalidEvidence(): void
     {
         $counterexample = $this->entry('disproven');
-        $wrongSigner = new AttestedObservation($counterexample->attestation, new ExpectedBuild(...[...self::SIGNER, 'repository' => 'owner/other']), $counterexample->expected, $counterexample->artifacts);
+        $wrongSigner = new AttestedObservation($counterexample->attestation, self::signer('owner/other'), $counterexample->expected, $counterexample->artifacts);
         $this->assertReport(entries: [$wrongSigner, $counterexample], code: 1, verdict: 'rejected', invalid: 1, rejected: ['I1']);
     }
 
@@ -195,6 +195,11 @@ final class AttestedAdmissionReportTest extends TestCase
         ), $entry->artifacts);
     }
 
+    private static function signer(string $repository = self::SIGNER['repository']): ExpectedBuild
+    {
+        return new ExpectedBuild($repository, GitRevision::from(self::SIGNER['revision']), self::SIGNER['ref'], self::SIGNER['workflow']);
+    }
+
     private function entry(string $state = 'observed', ?string $attestedDigest = null, int $size = 0, string $requirement = 'I1', string $verifier = 'check', string $repository = 'owner/repo', string $runId = 'run-1'): AttestedObservation
     {
         $bytes = json_encode([
@@ -217,8 +222,8 @@ final class AttestedAdmissionReportTest extends TestCase
         $digest = hash('sha256', $bytes);
 
         return new AttestedObservation(
-            attestation: new ArtifactAttestation(path: $path, sha256: $digest, bundle: $this->verificationResult($attestedDigest ?? $digest)),
-            signer: new ExpectedBuild(...self::SIGNER),
+            attestation: new ArtifactAttestation(path: $path, sha256: Sha256::from($digest), bundle: $this->verificationResult($attestedDigest ?? $digest)),
+            signer: self::signer(),
             expected: new ObservationContext(
                 $requirement,
                 new ObservationSubject($repository, GitRevision::from(str_repeat('a', 40)), Sha256::of(self::CATALOG), Sha256::of('lock')),
@@ -279,7 +284,7 @@ final class AttestedAdmissionReportTest extends TestCase
                 lockSha256: Sha256::of('lock'),
                 environmentSha256: Sha256::of('environment'),
                 runId: $runId,
-                signer: new ExpectedBuild(...self::SIGNER),
+                signer: self::signer(),
             ),
         );
 

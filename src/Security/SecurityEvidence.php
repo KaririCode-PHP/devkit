@@ -9,18 +9,20 @@ use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Exception\EvidenceBudgetExceededException;
 use KaririCode\Devkit\Exception\EvidenceIntegrityException;
 use KaririCode\Devkit\Exception\InvalidDeclaredEvidenceContextException;
-use KaririCode\Devkit\Exception\InvalidEvidenceContextException;
 use KaririCode\Devkit\Exception\InvalidEvidenceFindingException;
 use KaririCode\Devkit\Exception\InvalidEvidenceInputException;
 use KaririCode\Devkit\Exception\InvalidEvidenceJsonException;
 use KaririCode\Devkit\Exception\InvalidEvidenceReportException;
 use KaririCode\Devkit\Exception\InvalidEvidenceReportListException;
+use KaririCode\Devkit\Exception\InvalidProviderScanReportException;
 use KaririCode\Devkit\Exception\NoncanonicalEvidenceException;
 use KaririCode\Devkit\ValueObject\GitRevision;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Canonical evidence for one caller-authenticated scan scope. Not a signature.
+ * Writes and verifies the evidence of one scan: its context, the reports of the providers and the decision of the owner
+ * policy. The bytes are canonical, so any change to them shows. They are no signature: whoever verifies them has to
+ * know their digest from elsewhere.
  *
  * @internal
  */
@@ -35,27 +37,14 @@ final readonly class SecurityEvidence
     private const int DEPTH = 16;
 
     /** The scope of the reports of a scan: the digest of the context they were made for. */
-    public static function scope(EvidenceContext $context): string
+    public static function scope(EvidenceContext $context): Sha256
     {
-        self::validate($context);
-
         return self::digest(EvidenceContextRecord::fields($context));
-    }
-
-    /** The source and the run have to be well formed; the configuration and the policy are when they exist. */
-    private static function validate(EvidenceContext $context): void
-    {
-        if (1 !== preg_match(GitRevision::PATTERN, $context->source->revision)
-            || 1 !== preg_match(Sha256::PATTERN, $context->source->sha256)
-            || 1 !== preg_match('/\A[0-9a-f]{32}\z/', $context->runId)) {
-            throw InvalidEvidenceContextException::malformed();
-        }
     }
 
     /** @param list<ProviderScanReport> $reports */
     public static function create(EvidenceContext $context, array $reports): string
     {
-        self::validate($context);
         $fields = EvidenceContextRecord::fields($context);
         $scope = self::digest($fields);
         if (\count($reports) > SecurityConfiguration::MAX_PROVIDERS) {
@@ -74,14 +63,14 @@ final readonly class SecurityEvidence
             $findings = array_map(SecurityFindingRecord::canonicalJson(...), $report->findings);
             sort($findings, SORT_STRING);
             $records[] = self::encode([
-                'provider' => $report->provider, 'version' => $report->version, 'sha256' => $report->sha256,
-                'scope' => $report->scope, 'status' => $report->status->value,
+                'provider' => $report->provider, 'version' => $report->version, 'sha256' => $report->sha256->digits,
+                'scope' => $report->scope->digits, 'status' => $report->status->value,
                 'findings' => array_map(static fn(string $finding): mixed => json_decode($finding, true, self::DEPTH, JSON_THROW_ON_ERROR), $findings),
             ]);
         }
         sort($records, SORT_STRING);
         $bytes = self::encode([
-            'context' => $fields, 'scope' => $scope,
+            'context' => $fields, 'scope' => $scope->digits,
             'reports' => array_map(static fn(string $record): mixed => json_decode($record, true, self::DEPTH, JSON_THROW_ON_ERROR), $records),
             'decision' => PolicyDecisionRecord::fields(new SecurityPolicyEngine()->evaluate($context->configuration, $context->policy, $scope, $reports)),
         ]);
@@ -96,15 +85,12 @@ final readonly class SecurityEvidence
      * The expected digest and context must arrive through a trusted independent channel.
      * Valid evidence can contain a failed decision; verification is not approval.
      */
-    public static function verify(string $bytes, string $expectedDigest, EvidenceContext $context): PolicyDecision
+    public static function verify(string $bytes, Sha256 $expectedDigest, EvidenceContext $context): PolicyDecision
     {
         if (\strlen($bytes) > self::MAX_BYTES) {
             throw EvidenceIntegrityException::documentExceedsByteBudget();
         }
-        if (1 !== preg_match(Sha256::PATTERN, $expectedDigest)) {
-            throw EvidenceIntegrityException::independentDigestIsMalformed();
-        }
-        if (! hash_equals($expectedDigest, hash('sha256', $bytes))) {
+        if (! $expectedDigest->matches($bytes)) {
             throw EvidenceIntegrityException::independentDigestDoesNotMatch();
         }
 
@@ -174,25 +160,22 @@ final readonly class SecurityEvidence
 
         return new DeclaredContext(
             new ScannedSource(
-                revision: self::text(fields: $context, key: 'revision', pattern: GitRevision::PATTERN) ?? throw InvalidDeclaredEvidenceContextException::fieldIsMalformed(),
-                sha256: self::text(fields: $context, key: 'source_sha256', pattern: Sha256::PATTERN) ?? throw InvalidDeclaredEvidenceContextException::fieldIsMalformed(),
+                revision: GitRevision::tryFrom(self::text($context, 'revision') ?? '') ?? throw InvalidDeclaredEvidenceContextException::fieldIsMalformed(),
+                sha256: Sha256::tryFrom(self::text($context, 'source_sha256') ?? '') ?? throw InvalidDeclaredEvidenceContextException::fieldIsMalformed(),
                 dirty: Decoded::bool($context['dirty'] ?? null) ?? throw InvalidDeclaredEvidenceContextException::fieldIsMalformed(),
             ),
-            runId: self::text(fields: $context, key: 'run_id', pattern: '/\A[0-9a-f]{32}\z/') ?? throw InvalidDeclaredEvidenceContextException::fieldIsMalformed(),
+            runId: RunId::tryFrom(self::text($context, 'run_id') ?? '') ?? throw InvalidDeclaredEvidenceContextException::fieldIsMalformed(),
         );
     }
 
     /**
-     * A member of a decoded object that is text matching a pattern.
+     * A member of a decoded object that is text; null for any other value.
      *
      * @param array<array-key, mixed> $fields
-     * @param non-empty-string        $pattern
      */
-    private static function text(array $fields, string $key, string $pattern): ?string
+    private static function text(array $fields, string $key): ?string
     {
-        $value = Decoded::string($fields[$key] ?? null);
-
-        return null !== $value && 1 === preg_match($pattern, $value) ? $value : null;
+        return Decoded::string($fields[$key] ?? null);
     }
 
     /** The decoded evidence document, or null when it is over the byte budget or is not JSON. */
@@ -214,9 +197,9 @@ final readonly class SecurityEvidence
     /** @param array<array-key, mixed> $record */
     private static function restoreReport(array $record): ProviderScanReport
     {
-        $identity = static fn(string $key): string => self::text(fields: $record, key: $key, pattern: '/\A/')
-            ?? throw InvalidEvidenceReportException::identityIsMalformed();
-        $origin = new ReportOrigin($identity('provider'), $identity('version'), $identity('sha256'), $identity('scope'));
+        $identity = static fn(string $key): string => self::text($record, $key) ?? throw InvalidEvidenceReportException::identityIsMalformed();
+        $digest = static fn(string $key): Sha256 => Sha256::tryFrom($identity($key)) ?? throw InvalidProviderScanReportException::malformedMetadata();
+        $origin = new ReportOrigin($identity('provider'), $identity('version'), $digest('sha256'), $digest('scope'));
         $status = ScanStatus::tryFrom($identity('status'));
         $findings = Decoded::array($record['findings'] ?? null);
         if (null === $status || null === $findings || ! array_is_list($findings)) {
@@ -236,9 +219,9 @@ final readonly class SecurityEvidence
     }
 
     /** @param array<string, mixed> $record */
-    private static function digest(array $record): string
+    private static function digest(array $record): Sha256
     {
-        return hash('sha256', self::encode($record));
+        return Sha256::of(self::encode($record));
     }
 
     private static function encode(mixed $value): string

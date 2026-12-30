@@ -12,7 +12,7 @@ namespace KaririCode\Devkit\Security;
 final readonly class ReleaseControl
 {
     public function __construct(
-        public string $id,
+        public ReleaseControlId $id,
         public ReleaseReason $reason,
     ) {}
 }

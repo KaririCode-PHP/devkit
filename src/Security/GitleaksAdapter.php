@@ -10,11 +10,13 @@ use KaririCode\Devkit\Exception\GitleaksIncompleteScanException;
 use KaririCode\Devkit\Exception\GitleaksInvalidReportException;
 use KaririCode\Devkit\Exception\GitleaksUnauditableProjectException;
 use KaririCode\Devkit\Exception\GitleaksUnsupportedVersionException;
+use KaririCode\Devkit\ValueObject\Sha256;
 use stdClass;
 
 /**
- * Gitleaks scan of the files in the project directory: not of the Git history, archives or symbolic links.
- * Only rule and location are kept: never the secret, the matched text or the rule description.
+ * Runs Gitleaks over the files in the project directory and reads its report into findings: not over the Git history,
+ * archives or symbolic links. Only rule and location are kept: never the secret, the matched text or the rule
+ * description.
  *
  * @internal
  */
@@ -50,7 +52,7 @@ final readonly class GitleaksAdapter implements ScanProvider
         TOML;
 
     /** @param string $workspace Private directory of this run; the Gitleaks configuration is written there */
-    public function __construct(private string $version, private string $sha256, private string $root, private string $workspace)
+    public function __construct(private string $version, private Sha256 $sha256, private string $root, private string $workspace)
     {
         if (! self::supports($version)) {
             throw GitleaksUnsupportedVersionException::unsupported();

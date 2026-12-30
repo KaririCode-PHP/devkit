@@ -15,6 +15,7 @@ use KaririCode\Devkit\Core\ControlReason;
 use KaririCode\Devkit\Core\ControlResult;
 use KaririCode\Devkit\Core\DecisionReason;
 use KaririCode\Devkit\Core\DecisionReasonKind;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -43,7 +44,7 @@ final class AssureReportRecordTest extends TestCase
     {
         $plan = AssurancePlan::resolve(['profiles' => ['fast' => ['style' => false]]], 'fast');
         $results = [new ControlResult(AssuranceControl::StaticAnalysis, ControlReason::Findings, 1, 250)];
-        $report = new AssureReport(AssureMode::Run, CheckOutcome::Failed, $plan, $results, AssuranceDecision::of($plan->controls, $results), str_repeat('d', 64));
+        $report = new AssureReport(AssureMode::Run, CheckOutcome::Failed, $plan, $results, AssuranceDecision::of($plan->controls, $results), Sha256::from(str_repeat('d', 64)));
 
         $this->assertSame([
             'schema_version' => '1.0',

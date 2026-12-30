@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Exception;
 
 /**
- * Catch family for invalid DevKit configuration.
+ * Lets a caller catch every mistake in the configuration of Devkit, whatever setting holds it.
  *
  * @internal
  */

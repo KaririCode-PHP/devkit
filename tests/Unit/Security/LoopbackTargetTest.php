@@ -23,7 +23,7 @@ final class LoopbackTargetTest extends TestCase
         $this->assertNotNull($target);
         $this->assertSame($origin, $target->origin);
         $this->assertSame($port, $target->port);
-        $this->assertSame(hash('sha256', $origin), $target->sha256);
+        $this->assertSame(hash('sha256', $origin), $target->sha256->digits);
     }
 
     /** @return iterable<string, array{string, int}> */

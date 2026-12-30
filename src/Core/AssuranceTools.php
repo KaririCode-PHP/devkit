@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Security\PackageVersion;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
  * What an assurance run was made with. It describes the run; no decision rests on it.
@@ -16,14 +17,14 @@ final readonly class AssuranceTools
     /**
      * @param string               $kcode               Version of the launcher that ran the controls
      * @param string               $php                 Version of the PHP that ran the launcher
-     * @param string|null          $toolchainLockSha256 Null when the toolchain has no lock
+     * @param Sha256|null          $toolchainLockSha256 Null when the toolchain has no lock
      * @param list<PackageVersion> $packages            The tools the toolchain manifest requires, as its lock resolves them
      */
     public function __construct(
         public string $kcode,
         public string $php,
         public AssuranceExecution $execution,
-        public ?string $toolchainLockSha256,
+        public ?Sha256 $toolchainLockSha256,
         public array $packages,
     ) {}
 }

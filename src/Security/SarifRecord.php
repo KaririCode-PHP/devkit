@@ -40,8 +40,8 @@ final class SarifRecord
             'invocations' => [self::invocation($report)],
             'results' => array_map(static fn(SecurityFinding $finding): array => self::result($finding, $places, $artifact), $report->findings),
             'properties' => [
-                'status' => $report->status->value, 'providerSha256' => $report->sha256, 'revision' => $scan->source->revision,
-                'sourceSha256' => $scan->source->sha256, 'dirty' => $scan->source->dirty, 'evidenceSha256' => $scan->evidenceSha256,
+                'status' => $report->status->value, 'providerSha256' => $report->sha256->digits, 'revision' => $scan->source->revision->digits,
+                'sourceSha256' => $scan->source->sha256->digits, 'dirty' => $scan->source->dirty, 'evidenceSha256' => $scan->evidenceSha256->digits,
             ],
         ];
     }
@@ -76,7 +76,7 @@ final class SarifRecord
             'level' => self::level($classification->severity),
             'message' => ['text' => $finding->description() . '.'],
             'locations' => [self::location($finding, $artifact)],
-            'partialFingerprints' => ['kcodeFinding/v1' => $finding->fingerprint()],
+            'partialFingerprints' => ['kcodeFinding/v1' => $finding->fingerprint()->digits],
             // What the provider does not say is left out, not reported as null.
             'properties' => array_filter($properties, static fn(string|int|null $value): bool => null !== $value),
         ];

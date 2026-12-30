@@ -15,6 +15,8 @@ use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
 use KaririCode\Devkit\Security\SecurityPolicyReader;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 require __DIR__ . '/../vendor/autoload.php';
 
@@ -30,7 +32,7 @@ require __DIR__ . '/../vendor/autoload.php';
     $clean = '{"advisories":[],"abandoned":[]}';
     $vulnerable = '{"advisories":{"example/package":[{"advisoryId":"PKSA-test-1234-5678","packageName":"example/package","severity":"high","cve":"CVE-2025-12345","title":"secret-canary"}]},"abandoned":[]}';
     $abandoned = '{"advisories":[],"abandoned":{"example/package":null}}';
-    $normalize = static fn(string $version, string $json, int $code = 0, string $stderr = ''): array => new ComposerAuditAdapter($version, str_repeat('a', 64), __DIR__)
+    $normalize = static fn(string $version, string $json, int $code = 0, string $stderr = ''): array => new ComposerAuditAdapter($version, Sha256::from(str_repeat('a', 64)), __DIR__)
         ->normalize(new BoundedResult(ExecutionOutcome::Completed, $code, $json, $stderr));
     $rejects = static function (callable $operation): bool {
         try {
@@ -54,7 +56,7 @@ require __DIR__ . '/../vendor/autoload.php';
     $check(1 === count($normalize('2.9.8', $abandoned, 2)) && $rejects(static fn(): array => $normalize('2.9.8', $abandoned, 1)), 'bitmask exit from 2.8.4');
     $check(1 === count($normalize('2.10.0', $abandoned, 1)) && $rejects(static fn(): array => $normalize('2.10.0', $abandoned, 2)), 'boolean exit from 2.10.0');
     foreach (['2.7.9', '3.0.0', '2.10.0-RC1'] as $version) {
-        $check(! ComposerAuditAdapter::supports($version) && $rejects(static fn(): ComposerAuditAdapter => new ComposerAuditAdapter($version, str_repeat('a', 64), __DIR__)), 'unsupported version ' . $version);
+        $check(! ComposerAuditAdapter::supports($version) && $rejects(static fn(): ComposerAuditAdapter => new ComposerAuditAdapter($version, Sha256::from(str_repeat('a', 64)), __DIR__)), 'unsupported version ' . $version);
     }
     $invalid = [
         'failure status without findings' => [$clean, 1, ''],
@@ -86,10 +88,10 @@ require __DIR__ . '/../vendor/autoload.php';
         file_put_contents($path, "#!/bin/sh\n" . $script . "\n");
         chmod($path, 0o700);
         $pin ??= (string) hash_file('sha256', $path);
-        $adapter = new ComposerAuditAdapter('2.11.3', $pin, $root, $toolchain);
+        $adapter = new ComposerAuditAdapter('2.11.3', Sha256::from($pin), $root, $toolchain);
         $config = SecurityConfiguration::fromJson(json_encode(['schema_version' => '1.0', 'required' => [$adapter->id()], 'providers' => [['id' => $adapter->id(), 'version' => '2.11.3', 'path' => $path, 'sha256' => $pin, 'timeout_ms' => $timeoutMs, 'output_bytes' => 4096]]], JSON_THROW_ON_ERROR));
 
-        return new SecurityOrchestrator()->run($config, $policy, new ScannedSource(str_repeat('a', 40), str_repeat('b', 64), false), new ExecutionPlan($root, [$adapter], ['COMPOSER_HOME' => $root]));
+        return new SecurityOrchestrator()->run($config, $policy, new ScannedSource(GitRevision::from(str_repeat('a', 40)), Sha256::from(str_repeat('b', 64)), false), new ExecutionPlan($root, [$adapter], ['COMPOSER_HOME' => $root]));
     };
     $reasons = static fn(ScanResult $result): array => array_map(static fn(PolicyReason $reason): string => $reason->text(), $result->decision->reasons);
     $print = static fn(string $json, int $code): string => "printf '%s' " . escapeshellarg($json) . "\nexit " . $code;
@@ -116,7 +118,7 @@ require __DIR__ . '/../vendor/autoload.php';
         $pin = (string) hash_file('sha256', $path);
         unlink($path);
         $config = SecurityConfiguration::fromJson(json_encode(['schema_version' => '1.0', 'required' => ['composer-audit'], 'providers' => [['id' => 'composer-audit', 'version' => '2.11.3', 'path' => $path, 'sha256' => $pin, 'timeout_ms' => 5000, 'output_bytes' => 4096]]], JSON_THROW_ON_ERROR));
-        $missing = new SecurityOrchestrator()->run($config, $policy, new ScannedSource(str_repeat('a', 40), str_repeat('b', 64), false), new ExecutionPlan($root, [new ComposerAuditAdapter('2.11.3', $pin, $root)]));
+        $missing = new SecurityOrchestrator()->run($config, $policy, new ScannedSource(GitRevision::from(str_repeat('a', 40)), Sha256::from(str_repeat('b', 64)), false), new ExecutionPlan($root, [new ComposerAuditAdapter('2.11.3', Sha256::from($pin), $root)]));
         $check(['incomplete:composer-audit:unavailable'] === $reasons($missing), 'pinned process: missing tool is unavailable');
     } finally {
         foreach (['/composer', '/composer.json', '/composer.lock', '/.kcode/composer.json', '/.kcode/composer.lock'] as $file) {

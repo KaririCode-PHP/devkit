@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use KaririCode\Devkit\Exception\InvalidTrustedPolicyException;
 use KaririCode\Devkit\Security\Severity;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -29,7 +30,7 @@ final class TrustedPolicyLoaderTest extends TestCase
             'providers' => [['id' => 'audit', 'version' => '1.2.3', 'path' => '/opt/audit', 'sha256' => str_repeat('a', 64), 'timeout_ms' => 1000, 'output_bytes' => 1024]],
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
 
-        $configuration = TrustedPolicyLoader::configuration($bytes, hash('sha256', $bytes));
+        $configuration = TrustedPolicyLoader::configuration($bytes, Sha256::of($bytes));
 
         $this->assertSame(['audit'], $configuration->required);
         $this->assertSame('/opt/audit', $configuration->providers['audit']->pin->path);
@@ -37,13 +38,13 @@ final class TrustedPolicyLoaderTest extends TestCase
         $this->expectException(InvalidTrustedPolicyException::class);
         $this->expectExceptionCode(9804);
         $this->expectExceptionMessage('Owner document integrity check failed.');
-        TrustedPolicyLoader::configuration($bytes, hash('sha256', $bytes . ' '));
+        TrustedPolicyLoader::configuration($bytes, Sha256::of($bytes . ' '));
     }
 
     #[Test]
     public function admitsThePolicyInItsCanonicalForm(): void
     {
-        $policy = TrustedPolicyLoader::policy(self::POLICY, hash('sha256', self::POLICY));
+        $policy = TrustedPolicyLoader::policy(self::POLICY, Sha256::of(self::POLICY));
 
         $this->assertSame(Severity::High, $policy->minimumBlockingSeverity);
         $this->assertTrue($policy->blocks(Severity::Critical));
@@ -57,7 +58,7 @@ final class TrustedPolicyLoaderTest extends TestCase
         $this->expectException(InvalidTrustedPolicyException::class);
         $this->expectExceptionCode(9804);
         $this->expectExceptionMessage('Owner document integrity check failed.');
-        TrustedPolicyLoader::policy('{', str_repeat('0', 64));
+        TrustedPolicyLoader::policy('{', Sha256::from(str_repeat('0', 64)));
     }
 
     #[Group('fail-closed')]
@@ -67,7 +68,7 @@ final class TrustedPolicyLoaderTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage($message);
-        TrustedPolicyLoader::policy($bytes, hash('sha256', $bytes));
+        TrustedPolicyLoader::policy($bytes, Sha256::of($bytes));
     }
 
     /** @return iterable<string, array{string, string}> */

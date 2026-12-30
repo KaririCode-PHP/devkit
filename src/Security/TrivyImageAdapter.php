@@ -11,12 +11,13 @@ use KaririCode\Devkit\Exception\TrivyIncompleteScanException;
 use KaririCode\Devkit\Exception\TrivyInvalidReportException;
 use KaririCode\Devkit\Exception\TrivyUnauditableImageException;
 use KaririCode\Devkit\Exception\TrivyUnsupportedVersionException;
+use KaririCode\Devkit\ValueObject\Sha256;
 use stdClass;
 
 /**
- * Trivy vulnerability scan of one selected container image: a registry reference read from the registry,
- * without a container engine, or an image archive. Only the package, its version, the vulnerability
- * identifier and its classification are kept: never a title, a description or a link.
+ * Runs the vulnerability scan of Trivy over one selected container image and reads its report into findings. The image
+ * is a registry reference read from the registry, without a container engine, or an image archive. Only the package,
+ * its version, the vulnerability identifier and its classification are kept: never a title, a description or a link.
  *
  * @internal
  */
@@ -54,7 +55,7 @@ final class TrivyImageAdapter implements ScanProvider
 
     public function __construct(
         private readonly string $version,
-        private readonly string $sha256,
+        private readonly Sha256 $sha256,
         private readonly ImageSelection $image,
         private readonly TrivyFiles $files,
     ) {
@@ -209,7 +210,7 @@ final class TrivyImageAdapter implements ScanProvider
             return false;
         }
 
-        return array_any($digests, fn($digest): bool => \is_string($digest) && str_ends_with($digest, '@sha256:' . $this->image->sha256));
+        return array_any($digests, fn($digest): bool => \is_string($digest) && str_ends_with($digest, '@sha256:' . $this->image->sha256->digits));
     }
 
     /** @return list<ImageInventory> Every package inventory Trivy checked, in the order of the report */

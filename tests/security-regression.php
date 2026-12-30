@@ -15,6 +15,7 @@ use KaririCode\Devkit\Security\PolicyDecision;
 use KaririCode\Devkit\Security\ProviderPin;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\ReportOrigin;
+use KaririCode\Devkit\Security\RunId;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
@@ -22,6 +23,8 @@ use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityFinding;
 use KaririCode\Devkit\Security\SecurityFindingReader;
 use KaririCode\Devkit\Security\SecurityPolicyReader;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 require __DIR__ . '/../vendor/autoload.php';
 
@@ -60,11 +63,11 @@ require __DIR__ . '/../vendor/autoload.php';
     $policy = SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']);
     $revision = str_repeat('a', 40);
     $source = hash('sha256', 'synthetic source fixture');
-    $run = bin2hex(random_bytes(16));
-    $context = new EvidenceContext($configuration, $policy, new ScannedSource($revision, $source, false), $run);
+    $run = RunId::random();
+    $context = new EvidenceContext($configuration, $policy, new ScannedSource(GitRevision::from($revision), Sha256::from($source), false), $run);
     $scope = SecurityEvidence::scope($context);
     $executor = new PinnedProviderExecutor();
-    $runFixture = (static fn(string $code, int $timeout = 5000, int $budget = 4096, ?string $digest = null): ExecutableAdmission|BoundedResult => $executor->execute(new ProviderPin($path, $digest ?? $pin, new ExecutionBudget($timeout, $budget)), ['-n', '-r', $code], __DIR__, []));
+    $runFixture = (static fn(string $code, int $timeout = 5000, int $budget = 4096, ?string $digest = null): ExecutableAdmission|BoundedResult => $executor->execute(new ProviderPin($path, Sha256::from($digest ?? $pin), new ExecutionBudget($timeout, $budget)), ['-n', '-r', $code], __DIR__, []));
     $finding = static fn(string $severity): SecurityFinding => SecurityFindingReader::read([
         'schema_version' => '1.0', 'provider' => 'fixture', 'provider_version' => '1.0', 'provider_sha256' => $pin,
         'rule' => 'fixture-rule', 'category' => 'sast', 'subject_kind' => 'source', 'subject' => 'src/Fixture.php',
@@ -89,10 +92,10 @@ require __DIR__ . '/../vendor/autoload.php';
             }
         }
 
-        return new ProviderScanReport(new ReportOrigin('fixture', '1.0', $pin, $scope), $status, $findings);
+        return new ProviderScanReport(new ReportOrigin('fixture', '1.0', Sha256::from($pin), $scope), $status, $findings);
     };
     $create = static fn(array $reports): string => SecurityEvidence::create($context, $reports);
-    $verify = static fn(string $bytes, string $digest): PolicyDecision => SecurityEvidence::verify($bytes, $digest, $context);
+    $verify = static fn(string $bytes, string $digest): PolicyDecision => SecurityEvidence::verify($bytes, Sha256::from($digest), $context);
     $clean = $adapt($runFixture('echo "[]";'));
     $check(ScanStatus::Complete === $clean->status, 'clean fixture admitted and executed');
     $bytes = $create([$clean]);
@@ -130,6 +133,6 @@ require __DIR__ . '/../vendor/autoload.php';
     $reject(static fn(): PolicyDecision => $verify($bytes . ' ', $digest), 'changed bytes rejected');
     $forged = str_replace('"passed":true', '"passed":false', $bytes);
     $reject(static fn(): PolicyDecision => $verify($forged, hash('sha256', $forged)), 'forged verdict rejected with new digest');
-    $reject(static fn(): PolicyDecision => SecurityEvidence::verify($bytes, $digest, new EvidenceContext($configuration, $policy, new ScannedSource($revision, $source, false), str_repeat('0', 32))), 'different run rejected');
+    $reject(static fn(): PolicyDecision => SecurityEvidence::verify($bytes, Sha256::from($digest), new EvidenceContext($configuration, $policy, new ScannedSource(GitRevision::from($revision), Sha256::from($source), false), RunId::random())), 'different run rejected');
     fwrite(STDOUT, sprintf("Security integration preflight: %d checks passed (%s).\n", $checks, PHP_VERSION));
 })();

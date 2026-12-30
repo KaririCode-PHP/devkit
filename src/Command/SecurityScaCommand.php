@@ -24,8 +24,9 @@ use Override;
 use Throwable;
 
 /**
- * Messages are fixed text: nothing read from the tool is printed. The one exception is a refused devkit.php,
- * whose message names the setting and the type it expects, never the value.
+ * Audits the packages of the project lock or of the toolchain lock with a pinned Composer, and prints the evidence.
+ * Messages are fixed text: nothing read from the tool is printed. The one exception is a refused devkit.php, whose
+ * message names the setting and the type it expects, never the value.
  *
  * @internal
  */
@@ -43,7 +44,9 @@ final class SecurityScaCommand extends AbstractCommand
 
     private const int TIMEOUT_MS = 120_000;
     private const int OUTPUT_BYTES = 4_194_304;
-    private const string SCOPE = '/\A(?:project|toolchain)\z/';
+    private const string PROJECT = 'project';
+    private const string TOOLCHAIN = 'toolchain';
+    private const string SCOPE = '/\A(?:' . self::PROJECT . '|' . self::TOOLCHAIN . ')\z/';
 
     #[Override]
     public function name(): string
@@ -85,9 +88,9 @@ final class SecurityScaCommand extends AbstractCommand
         }
         $adapter = new ComposerAuditAdapter(
             version: $options['composer-version'],
-            sha256: $options['composer-sha256'],
+            sha256: Sha256::from($options['composer-sha256']),
             root: $root,
-            toolchain: 'toolchain' === $options['scope'],
+            toolchain: self::TOOLCHAIN === $options['scope'],
         );
         $refusal = $adapter->refusal();
         if (null !== $refusal) {
@@ -107,7 +110,7 @@ final class SecurityScaCommand extends AbstractCommand
             $scan = new SecurityOrchestrator()->run(
                 $configuration,
                 $policy,
-                ScannedSource::declared($options['revision'], $options['source-sha256'], $options['state']),
+                ScannedSource::declared(GitRevision::from($options['revision']), Sha256::from($options['source-sha256']), $options['state']),
                 new ExecutionPlan(
                     $root,
                     [$adapter],
@@ -173,7 +176,7 @@ final class SecurityScaCommand extends AbstractCommand
             }
             $options[$key] = $value;
         }
-        $options['scope'] ??= 'project';
+        $options['scope'] ??= self::PROJECT;
 
         return \count($options) === \count(self::OPTIONS) + 1 ? $options : null;
     }

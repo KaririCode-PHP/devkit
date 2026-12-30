@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
-use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
 use KaririCode\Devkit\Security\ArtifactAttestation;
 use KaririCode\Devkit\Security\ArtifactFile;
 use KaririCode\Devkit\Security\DependencyInventory;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\ExpectedBuild;
+use KaririCode\Devkit\Security\OwnerFile;
 use KaririCode\Devkit\Security\ProvenanceEvidence;
 use KaririCode\Devkit\Security\ReleaseAdmission;
 use KaririCode\Devkit\Security\ReleaseAdmissionRecord;
@@ -19,20 +18,17 @@ use KaririCode\Devkit\Security\ReleaseArtifact;
 use KaririCode\Devkit\Security\ReleaseProvenance;
 use KaririCode\Devkit\Security\ReleaseRecords;
 use KaririCode\Devkit\Security\ScanEvidence;
-use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
-use KaririCode\Devkit\Security\SecurityPolicy;
-use KaririCode\Devkit\Security\TrustedPolicyLoader;
 use KaririCode\Devkit\ValueObject\GitRevision;
 use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 use Throwable;
 
 /**
- * Release admission of one built artifact: checksum, build provenance, scan evidence, dependency inventory
- * and license review, as one decision. It publishes nothing and signs nothing; the attestation is verified
- * by a pinned GitHub CLI against the Sigstore trust roots. Everything printed is fixed text, a digest or a
- * validated field: never what a tool, a file or an exception wrote.
+ * Decides the release admission of one built artifact from its checksum, build provenance, scan evidence, dependency
+ * inventory and license review. It publishes nothing and signs nothing; the attestation is verified by a pinned GitHub
+ * CLI against the Sigstore trust roots. Everything printed is fixed text, a digest or a validated field: never what a
+ * tool, a file or an exception wrote.
  *
  * @internal
  */
@@ -118,24 +114,25 @@ final class SecurityReleaseCommand extends AbstractCommand
     private function admission(array $options): ReleaseAdmission
     {
         $file = $this->artifact($options['artifact']);
-        $expected = new ExpectedBuild(repository: $options['repository'], revision: $options['revision'], ref: $options['ref'], workflow: $options['workflow']);
+        $expected = new ExpectedBuild(repository: $options['repository'], revision: GitRevision::from($options['revision']), ref: $options['ref'], workflow: $options['workflow']);
         $bundle = DocumentFile::read($options['provenance'], self::PROVENANCE_BYTES);
+        $tool = Sha256::from($options['gh-sha256']);
 
         return ReleaseAdmission::evaluate(new ReleaseArtifact(basename($options['artifact']), $file), $expected, new ReleaseRecords(
             DocumentFile::read($options['checksum'], self::CHECKSUM_BYTES),
             new ProvenanceEvidence(
-                toolSha256: $options['gh-sha256'],
-                bundleSha256: null === $bundle ? null : hash('sha256', $bundle),
+                toolSha256: $tool,
+                bundleSha256: null === $bundle ? null : Sha256::of($bundle),
                 verification: ! $file instanceof ArtifactFile || null === $bundle
                     ? null
-                    : new ReleaseProvenance()->verify($options['gh'], $options['gh-sha256'], new ArtifactAttestation($file->path, $file->sha256, $bundle), $expected),
+                    : new ReleaseProvenance()->verify($options['gh'], $tool, new ArtifactAttestation($file->path, $file->sha256, $bundle), $expected),
             ),
             DocumentFile::read($options['sbom'], DependencyInventory::MAX_BYTES),
             new ScanEvidence(
                 bytes: DocumentFile::read($options['evidence'], SecurityEvidence::MAX_BYTES),
-                sha256: $options['evidence-sha256'],
-                configuration: $this->configuration($options['config'], $options['config-sha256']),
-                policy: $this->policy($options['policy'], $options['policy-sha256']),
+                sha256: Sha256::from($options['evidence-sha256']),
+                configuration: new OwnerFile($options['config'], Sha256::from($options['config-sha256']))->configuration(),
+                policy: new OwnerFile($options['policy'], Sha256::from($options['policy-sha256']))->policy(),
             ),
         ));
     }
@@ -147,28 +144,10 @@ final class SecurityReleaseCommand extends AbstractCommand
         if (false === $path || ! is_file($path)) {
             return null;
         }
-        $digest = @hash_file('sha256', $path);
+        $digest = Sha256::ofFile($path);
         $size = @filesize($path);
 
-        return false === $digest || false === $size ? null : new ArtifactFile($path, $digest, $size);
-    }
-
-    private function configuration(string $path, string $digest): ?SecurityConfiguration
-    {
-        try {
-            return TrustedPolicyLoader::configuration(DocumentFile::read($path, TrustedPolicyLoader::MAX_BYTES) ?? throw UnreadableScanDocumentException::ownerDocument(), $digest);
-        } catch (InvalidArgumentException) {
-            return null;
-        }
-    }
-
-    private function policy(string $path, string $digest): ?SecurityPolicy
-    {
-        try {
-            return TrustedPolicyLoader::policy(DocumentFile::read($path, TrustedPolicyLoader::MAX_BYTES) ?? throw UnreadableScanDocumentException::ownerDocument(), $digest);
-        } catch (InvalidArgumentException) {
-            return null;
-        }
+        return ! $digest instanceof Sha256 || false === $size ? null : new ArtifactFile($path, $digest, $size);
     }
 
     /**

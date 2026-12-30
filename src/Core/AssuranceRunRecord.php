@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Security\PackageVersion;
+use KaririCode\Devkit\Security\ScannedSource;
 
 /**
  * Projects an assurance run into the fields of its summary, schema 1.0. The console report of `kcode assure --json` uses
@@ -26,7 +27,7 @@ final class AssuranceRunRecord
         return [
             'schema_version' => '1.0',
             'project' => ['name' => $run->project],
-            'context' => ['revision' => $run->source->revision, 'source_sha256' => $run->source->sha256, 'dirty' => $run->source->dirty],
+            'context' => self::source($run->source),
             'profile' => $run->plan->profile->value,
             'policy' => self::policy($run->plan),
             'results' => self::results($run->results),
@@ -34,6 +35,12 @@ final class AssuranceRunRecord
             'decision' => self::decision($run->decision()),
             'limitations' => self::LIMITATIONS,
         ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function source(ScannedSource $source): array
+    {
+        return ['revision' => $source->revision->digits, 'source_sha256' => $source->sha256->digits, 'dirty' => $source->dirty];
     }
 
     /** @return array<string, mixed> */
@@ -64,7 +71,7 @@ final class AssuranceRunRecord
             'reason' => $result->reason->value,
             'exit_code' => $result->exitCode,
             'duration_ms' => $result->durationMs,
-            'evidence' => array_map(static fn(RecordedReport $report): array => ['file' => $report->file->value, 'sha256' => $report->sha256, 'bytes' => $report->bytes], $result->evidence),
+            'evidence' => array_map(static fn(RecordedReport $report): array => ['file' => $report->file->value, 'sha256' => $report->sha256->digits, 'bytes' => $report->bytes], $result->evidence),
         ], $results);
     }
 
@@ -84,7 +91,7 @@ final class AssuranceRunRecord
             'kcode' => $tools->kcode,
             'php' => $tools->php,
             'execution' => $tools->execution->value,
-            'toolchain_lock_sha256' => $tools->toolchainLockSha256,
+            'toolchain_lock_sha256' => $tools->toolchainLockSha256?->digits,
             'packages' => array_map(static fn(PackageVersion $package): array => ['name' => $package->name, 'version' => $package->version], $tools->packages),
         ];
     }

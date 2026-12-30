@@ -30,12 +30,10 @@ final class TrustedExecutionContextTest extends TestCase
         'runId' => 'run-1',
     ];
 
-    private const array SIGNER = [
-        'repository' => 'owner/trusted',
-        'revision' => 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-        'ref' => 'refs/heads/main',
-        'workflow' => '.github/workflows/assessment.yml',
-    ];
+    private function signer(): ExpectedBuild
+    {
+        return new ExpectedBuild('owner/trusted', GitRevision::from(str_repeat('a', 40)), 'refs/heads/main', '.github/workflows/assessment.yml');
+    }
 
     /** Another valid value of each pin. */
     private const array OTHERS = [
@@ -51,13 +49,18 @@ final class TrustedExecutionContextTest extends TestCase
     {
         $context = $this->context(self::PINS);
 
-        self::assertTrue($context->accepts($this->expected(self::PINS), new ExpectedBuild(...self::SIGNER)));
+        self::assertTrue($context->accepts($this->expected(self::PINS), $this->signer()));
         foreach (self::OTHERS as $field => $other) {
             $tampered = $this->expected([...self::PINS, $field => $other]);
-            self::assertFalse($context->accepts($tampered, new ExpectedBuild(...self::SIGNER)), $field);
+            self::assertFalse($context->accepts($tampered, $this->signer()), $field);
         }
-        foreach (array_keys(self::SIGNER) as $field) {
-            $other = new ExpectedBuild(...[...self::SIGNER, $field => 'refs/heads/untrusted']);
+        $signer = $this->signer();
+        foreach ([
+            'repository' => new ExpectedBuild('owner/other', $signer->revision, $signer->ref, $signer->workflow),
+            'revision' => new ExpectedBuild($signer->repository, GitRevision::from(str_repeat('b', 40)), $signer->ref, $signer->workflow),
+            'ref' => new ExpectedBuild($signer->repository, $signer->revision, 'refs/heads/untrusted', $signer->workflow),
+            'workflow' => new ExpectedBuild($signer->repository, $signer->revision, $signer->ref, '.github/workflows/other.yml'),
+        ] as $field => $other) {
             self::assertFalse($context->accepts($this->expected(self::PINS), $other), $field);
         }
     }
@@ -71,7 +74,7 @@ final class TrustedExecutionContextTest extends TestCase
             lockSha256: Sha256::from($pins['lockSha256']),
             environmentSha256: Sha256::from($pins['environmentSha256']),
             runId: $pins['runId'],
-            signer: new ExpectedBuild(...self::SIGNER),
+            signer: $this->signer(),
         );
     }
 

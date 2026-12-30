@@ -32,19 +32,11 @@ final readonly class TrustedExecutionContext
 
     public function accepts(ObservationContext $expected, ExpectedBuild $signer): bool
     {
-        return $this->matchesSigner($signer)
+        return $this->signer->equals($signer)
             && $this->repository === $expected->subject->repository
             && $this->revision->equals($expected->subject->revision)
             && $this->lockSha256->equals($expected->subject->lockSha256)
             && $this->environmentSha256->equals($expected->execution->environmentSha256)
             && $this->runId === $expected->execution->runId;
-    }
-
-    private function matchesSigner(ExpectedBuild $signer): bool
-    {
-        return $this->signer->repository === $signer->repository
-            && $this->signer->revision === $signer->revision
-            && $this->signer->ref === $signer->ref
-            && $this->signer->workflow === $signer->workflow;
     }
 }

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Architecture;
 
+use KaririCode\Devkit\Security\ArtifactAttestation;
 use KaririCode\Devkit\Security\DocumentFile;
-use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
  * Assesses observations that arrive as attested files: only the bytes that match their digest and that the expected
@@ -30,12 +30,11 @@ final readonly class AttestedAssessment
         $evidence = [];
         foreach ($entries as $entry) {
             $attestation = $entry->attestation;
-            $digest = Sha256::tryFrom($attestation->sha256);
-            $bytes = $digest instanceof Sha256 ? $this->readBounded($attestation->path, $digest) : null;
-            if ($digest instanceof Sha256 && null !== $bytes && $this->provenance->accepts(verifier: $verifier, artifact: $attestation, expected: $entry->signer)) {
+            $bytes = $this->readBounded($attestation);
+            if (null !== $bytes && $this->provenance->accepts(verifier: $verifier, artifact: $attestation, expected: $entry->signer)) {
                 $evidence[] = new DeliveredObservation(
                     bytes: $bytes,
-                    trustedDigest: $digest,
+                    trustedDigest: $attestation->sha256,
                     expected: $entry->expected,
                     artifacts: $entry->artifacts,
                 );
@@ -45,11 +44,11 @@ final readonly class AttestedAssessment
         return $this->pipeline->evaluate($required, $evidence)->withInvalidEvidence(\count($entries) - \count($evidence));
     }
 
-    /** The bytes of an observation; null when it cannot be read, is too large or does not have this digest. */
-    private function readBounded(string $path, Sha256 $digest): ?string
+    /** The bytes of an observation; null when it cannot be read, is too large or does not have its digest. */
+    private function readBounded(ArtifactAttestation $attestation): ?string
     {
-        $bytes = DocumentFile::read($path, AssessmentPipeline::MAX_OBSERVATION_BYTES);
+        $bytes = DocumentFile::read($attestation->path, AssessmentPipeline::MAX_OBSERVATION_BYTES);
 
-        return null !== $bytes && $digest->matches($bytes) ? $bytes : null;
+        return null !== $bytes && $attestation->sha256->matches($bytes) ? $bytes : null;
     }
 }

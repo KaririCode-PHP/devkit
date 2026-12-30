@@ -4,18 +4,15 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-use InvalidArgumentException;
-use JsonException;
 use KaririCode\Devkit\Core\Decoded;
-use KaririCode\Devkit\Exception\InvalidVerifiedAttestationException;
-use KaririCode\Devkit\Exception\UnsupportedReleaseVerificationOutputException;
 use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Verification of a GitHub artifact attestation (SLSA build provenance in a Sigstore bundle) with a pinned
- * GitHub CLI. The CLI fetches the Sigstore trust roots and verifies the signature for the artifact and the
- * repository; this class then compares the signing certificate the CLI reports with the source the caller
- * expects. Nothing the CLI writes is repeated: a result is a fixed reason and validated certificate fields.
+ * Verifies the GitHub attestation of an artifact (SLSA build provenance in a Sigstore bundle) with a pinned GitHub CLI.
+ * The CLI fetches the Sigstore trust roots and verifies the signature for the artifact and the repository; this class
+ * then compares the signing certificate the CLI reports with the source the caller expects. Nothing the CLI writes is
+ * repeated: a result is a fixed reason and validated certificate fields.
  *
  * @internal
  */
@@ -50,7 +47,7 @@ final readonly class ReleaseProvenance
      * did not hold, or why the check could not be made.
      * @param string $tool GitHub CLI executable, admitted by its SHA-256 before each of its two runs
      */
-    public function verify(string $tool, string $toolDigest, ArtifactAttestation $attestation, ExpectedBuild $expected): ProvenanceVerification
+    public function verify(string $tool, Sha256 $toolDigest, ArtifactAttestation $attestation, ExpectedBuild $expected): ProvenanceVerification
     {
         if ('Linux' !== PHP_OS_FAMILY) {
             return new ProvenanceVerification(ReleaseReason::UnsupportedPlatform);
@@ -140,11 +137,10 @@ final readonly class ReleaseProvenance
      * What a verification the CLI completed comes to: verified by the first attestation that meets every
      * expectation, otherwise the first expectation the first attestation does not meet.
      */
-    private function outcome(string $output, string $artifactDigest, ExpectedBuild $expected): ProvenanceVerification
+    private function outcome(string $output, Sha256 $artifactDigest, ExpectedBuild $expected): ProvenanceVerification
     {
-        try {
-            $attestations = $this->attestations($output);
-        } catch (InvalidArgumentException) {
+        $attestations = $this->attestations($output);
+        if (null === $attestations) {
             return new ProvenanceVerification(ReleaseReason::UnsupportedOutput);
         }
         $mismatch = null;
@@ -159,22 +155,24 @@ final readonly class ReleaseProvenance
         return $mismatch;
     }
 
-    /** @return non-empty-list<VerifiedAttestation> The verified attestations of `gh attestation verify --format json` */
-    private function attestations(string $output): array
+    /**
+     * The verified attestations of `gh attestation verify --format json`; null when the output has another form.
+     *
+     * @return non-empty-list<VerifiedAttestation>|null
+     */
+    private function attestations(string $output): ?array
     {
-        try {
-            $entries = Decoded::array(json_decode($output, true, self::MAX_DEPTH, JSON_THROW_ON_ERROR));
-        } catch (JsonException $exception) {
-            throw UnsupportedReleaseVerificationOutputException::malformedJson($exception);
+        $entries = Decoded::array(json_decode($output, true, self::MAX_DEPTH)) ?? [];
+        if (! array_is_list($entries) || \count($entries) > self::MAX_ATTESTATIONS) {
+            return null;
         }
-        if (null === $entries || ! array_is_list($entries) || [] === $entries || \count($entries) > self::MAX_ATTESTATIONS) {
-            throw UnsupportedReleaseVerificationOutputException::invalidEntryList();
-        }
+        $attestations = array_values(array_filter(array_map($this->attestation(...), $entries), static fn(?VerifiedAttestation $attestation): bool => $attestation instanceof VerifiedAttestation));
 
-        return array_map($this->attestation(...), $entries);
+        return [] === $attestations || \count($attestations) < \count($entries) ? null : $attestations;
     }
 
-    private function attestation(mixed $entry): VerifiedAttestation
+    /** The attestation of one entry; null when the entry has another form. */
+    private function attestation(mixed $entry): ?VerifiedAttestation
     {
         $result = Decoded::array($this->member($entry, 'verificationResult'));
         $certificate = Decoded::array($this->member($this->member($result, 'signature'), 'certificate'));
@@ -182,13 +180,12 @@ final readonly class ReleaseProvenance
         $predicate = Decoded::string($this->member($statement, 'predicateType'));
         $subjects = Decoded::array($this->member($statement, 'subject'));
         if (null === $certificate || null === $predicate) {
-            throw InvalidVerifiedAttestationException::missingCertificateOrPredicate();
-        }
-        if (null === $subjects || \count($subjects) > self::MAX_SUBJECTS) {
-            throw InvalidVerifiedAttestationException::invalidSubjects();
+            return null;
         }
 
-        return new VerifiedAttestation($this->certificate($certificate), $predicate, $this->digests($subjects));
+        return null === $subjects || \count($subjects) > self::MAX_SUBJECTS
+            ? null
+            : new VerifiedAttestation($this->certificate($certificate), $predicate, $this->digests($subjects));
     }
 
     /** @param array<array-key, mixed> $fields */
@@ -224,7 +221,7 @@ final readonly class ReleaseProvenance
     }
 
     /** The first expectation the verified attestation does not meet. */
-    private function mismatch(VerifiedAttestation $attestation, string $artifactDigest, ExpectedBuild $expected): ?ReleaseReason
+    private function mismatch(VerifiedAttestation $attestation, Sha256 $artifactDigest, ExpectedBuild $expected): ?ReleaseReason
     {
         $certificate = $attestation->certificate;
         // GitHub compares owner and repository names without regard to case; everything else is exact.
@@ -232,10 +229,10 @@ final readonly class ReleaseProvenance
 
         return match (true) {
             self::PREDICATE !== $attestation->predicate => ReleaseReason::PredicateMismatch,
-            ! \in_array($artifactDigest, $attestation->subjects, true) => ReleaseReason::SubjectMismatch,
+            ! \in_array($artifactDigest->digits, $attestation->subjects, true) => ReleaseReason::SubjectMismatch,
             self::ISSUER !== $certificate->issuer => ReleaseReason::IssuerMismatch,
             0 !== strcasecmp($certificate->repository ?? '', $repository) => ReleaseReason::RepositoryMismatch,
-            $expected->revision !== $certificate->revision => ReleaseReason::RevisionMismatch,
+            $expected->revision->digits !== $certificate->revision => ReleaseReason::RevisionMismatch,
             $expected->ref !== $certificate->ref => ReleaseReason::RefMismatch,
             ! $this->signed($certificate, $repository, $expected) => ReleaseReason::WorkflowMismatch,
             self::HOSTED_RUNNER !== $certificate->runner => ReleaseReason::RunnerMismatch,
@@ -253,14 +250,14 @@ final readonly class ReleaseProvenance
 
         return 0 === strncasecmp($signer, $repository, \strlen($repository))
             && substr($signer, \strlen($repository)) === '/' . $expected->workflow . '@' . $expected->ref
-            && $expected->revision === $certificate->signerRevision;
+            && $expected->revision->digits === $certificate->signerRevision;
     }
 
     /** What the verified certificate says, for the report; a value that is not of the expected form is left out. */
     private function attested(SigningCertificate $certificate): AttestedBuild
     {
         return new AttestedBuild(
-            revision: $this->shown($certificate->revision, GitRevision::SHA1_PATTERN),
+            revision: GitRevision::trySha1($certificate->revision ?? ''),
             ref: $this->shown($certificate->ref, self::REF),
             signer: $this->shown($certificate->signer, self::SIGNER),
             run: $this->shown($certificate->run, self::RUN),

@@ -11,11 +11,12 @@ use KaririCode\Devkit\Exception\InvalidComposerAuditJsonException;
 use KaririCode\Devkit\Exception\InvalidComposerAuditReportException;
 use KaririCode\Devkit\Exception\UnauditableComposerLockException;
 use KaririCode\Devkit\Exception\UnsupportedComposerAuditVersionException;
+use KaririCode\Devkit\ValueObject\Sha256;
 use stdClass;
 
 /**
- * Composer JSON audit protocol; never exports descriptions, URLs or raw output.
- * The project lock and the DevKit toolchain lock are separate providers, so their findings never merge.
+ * Runs `composer audit` over one lock file and reads its JSON report into findings: never a description, a URL or the
+ * raw output. The project lock and the DevKit toolchain lock are separate providers, so their findings never merge.
  *
  * @internal
  */
@@ -40,7 +41,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
      * @param string $root Project root; Composer runs there
      * @param bool $toolchain Audit `.kcode/composer.lock`, the resolved toolchain lock, instead of the project lock
      */
-    public function __construct(private string $version, private string $sha256, private string $root, private bool $toolchain = false)
+    public function __construct(private string $version, private Sha256 $sha256, private string $root, private bool $toolchain = false)
     {
         if (! self::supports($version)) {
             throw UnsupportedComposerAuditVersionException::unsupported();

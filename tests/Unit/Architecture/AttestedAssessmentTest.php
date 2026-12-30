@@ -34,8 +34,8 @@ final class AttestedAssessmentTest extends TestCase
         $digest = Sha256::from(str_repeat('a', 64));
         $revision = GitRevision::from(str_repeat('a', 40));
         $entry = new AttestedObservation(
-            attestation: new ArtifactAttestation(path: '/nonexistent/observation.json', sha256: $digest->digits, bundle: '{}'),
-            signer: new ExpectedBuild(repository: 'owner/repo', revision: $revision->digits, ref: 'refs/heads/main', workflow: '.github/workflows/assessment.yml'),
+            attestation: new ArtifactAttestation(path: '/nonexistent/observation.json', sha256: $digest, bundle: '{}'),
+            signer: new ExpectedBuild(repository: 'owner/repo', revision: $revision, ref: 'refs/heads/main', workflow: '.github/workflows/assessment.yml'),
             expected: new ObservationContext(
                 'I1',
                 new ObservationSubject('owner/repo', $revision, $digest, $digest),

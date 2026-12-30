@@ -11,12 +11,15 @@ use KaririCode\Devkit\Security\EvidenceContext;
 use KaririCode\Devkit\Security\PolicyOutcome;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\SecurityEvidence;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * The versioned summary of one `kcode assure` run: the declared source, the effective policy, the result of
- * every control and the digests of the reports the controls left beside it.
- * The summary holds statuses and digests only, never the output of a tool. A digest is a consistency
- * check, not a signature.
+ * Writes and verifies the versioned summary of one `kcode assure` run: the declared source, the effective policy, the
+ * result of every control and the digests of the reports the controls left beside it.
+ *
+ * The summary holds statuses and digests only, never the output of a tool. A digest is a consistency check, not a
+ * signature.
  *
  * @internal
  */
@@ -53,21 +56,21 @@ final readonly class AssuranceSummary
      * @param OwnerDocuments|null $documents What security evidence is verified against; null when the consumer has none
      * @return AssuranceDecision|SummaryRefusal The decision the summary records, or why it does not verify
      */
-    public static function verify(string $directory, string $digest, ScannedSource $expected, ?OwnerDocuments $documents): AssuranceDecision|SummaryRefusal
+    public static function verify(string $directory, Sha256 $digest, ScannedSource $expected, ?OwnerDocuments $documents): AssuranceDecision|SummaryRefusal
     {
         $bytes = DocumentFile::read($directory . '/' . self::FILE, self::MAX_BYTES);
         if (null === $bytes) {
             return SummaryRefusal::SummaryMissing;
         }
-        if (! hash_equals($digest, hash('sha256', $bytes))) {
+        if (! $digest->matches($bytes)) {
             return SummaryRefusal::SummaryDigestMismatch;
         }
         $document = Decoded::array(json_decode($bytes, true, self::MAX_DEPTH)) ?? [];
-        $run = self::admit($bytes, $document);
+        $run = self::admit($bytes, $document, $expected);
         if (! $run instanceof AssuranceRun) {
             return SummaryRefusal::SummaryNotAdmitted;
         }
-        if (! self::sameSource($run->source, $expected)) {
+        if (AssuranceRunRecord::source($expected) !== $document['context']) {
             return SummaryRefusal::ContextMismatch;
         }
         $decision = $run->decision();
@@ -79,20 +82,34 @@ final readonly class AssuranceSummary
     }
 
     /**
-     * The run of a summary, when the bytes are exactly the ones create() writes for it, whatever decision they record.
-     * Exact bytes reject every other spelling of the same values, such as a field given twice.
+     * The run of a summary, when the bytes are exactly the ones create() writes for it, whatever source they name and
+     * whatever decision they record: verify() compares those two. Exact bytes reject every other spelling of the same
+     * values, such as a field given twice.
      *
      * @param array<array-key, mixed> $document The decoded bytes
      */
-    private static function admit(string $bytes, array $document): ?AssuranceRun
+    private static function admit(string $bytes, array $document, ScannedSource $expected): ?AssuranceRun
     {
-        $run = AssuranceRunReader::read($document);
+        $run = AssuranceRunReader::read($document, $expected);
+        $source = Decoded::array($document['context'] ?? null) ?? [];
         $decision = Decoded::array($document['decision'] ?? null) ?? [];
-        if (! $run instanceof AssuranceRun || ! \is_string($decision['outcome'] ?? null) || null === Decoded::stringList($decision['reasons'] ?? null)) {
+        if (! $run instanceof AssuranceRun || ! self::isSource($source) || ! self::isDecision($decision)) {
             return null;
         }
 
-        return self::encode([...AssuranceRunRecord::fields($run), 'decision' => ['outcome' => $decision['outcome'], 'reasons' => $decision['reasons']]]) === $bytes ? $run : null;
+        return self::encode([...AssuranceRunRecord::fields($run), 'context' => $source, 'decision' => $decision]) === $bytes ? $run : null;
+    }
+
+    /** @param array<array-key, mixed> $source */
+    private static function isSource(array $source): bool
+    {
+        return ['revision', 'source_sha256', 'dirty'] === array_keys($source) && \is_string($source['revision']) && \is_string($source['source_sha256']) && \is_bool($source['dirty']);
+    }
+
+    /** @param array<array-key, mixed> $decision */
+    private static function isDecision(array $decision): bool
+    {
+        return ['outcome', 'reasons'] === array_keys($decision) && \is_string($decision['outcome']) && null !== Decoded::stringList($decision['reasons']);
     }
 
     /**
@@ -127,19 +144,13 @@ final readonly class AssuranceSummary
         }
 
         // The size is compared first, so a file that grew is not hashed.
-        $digest = filesize($path) === $report->bytes ? hash_file('sha256', $path) : false;
+        $digest = filesize($path) === $report->bytes ? Sha256::ofFile($path) : null;
 
-        return false !== $digest && hash_equals($report->sha256, $digest) ? null : SummaryRefusal::EvidenceDigestMismatch;
-    }
-
-    /** Whether both are the same revision, digest and state of the working tree. */
-    private static function sameSource(ScannedSource $one, ScannedSource $other): bool
-    {
-        return $one->revision === $other->revision && $one->sha256 === $other->sha256 && $one->dirty === $other->dirty;
+        return $digest instanceof Sha256 && $digest->equals($report->sha256) ? null : SummaryRefusal::EvidenceDigestMismatch;
     }
 
     /** The status the scan evidence supports, or why it is refused: it has to be the one of the declared source. */
-    private static function scan(string $path, string $digest, ScannedSource $source, ?OwnerDocuments $documents): AssuranceStatus|SummaryRefusal
+    private static function scan(string $path, Sha256 $digest, ScannedSource $source, ?OwnerDocuments $documents): AssuranceStatus|SummaryRefusal
     {
         if (! $documents instanceof OwnerDocuments) {
             return SummaryRefusal::OwnerDocumentsNotAdmitted;
@@ -151,7 +162,7 @@ final readonly class AssuranceSummary
 
         try {
             $declared = SecurityEvidence::declaredContext($bytes);
-            if (! self::sameSource($declared->source, $source)) {
+            if (! $declared->source->equals($source)) {
                 return SummaryRefusal::EvidenceContextMismatch;
             }
             $decision = SecurityEvidence::verify($bytes, $digest, new EvidenceContext($documents->configuration, $documents->policy, $declared->source, $declared->runId));
@@ -171,13 +182,13 @@ final readonly class AssuranceSummary
      * The export is read again to be inspected, so the digest is checked on the bytes inspected: the file could
      * have been replaced since it was hashed.
      */
-    private static function knowledge(string $path, string $sha256, string $revision): AssuranceStatus|SummaryRefusal
+    private static function knowledge(string $path, Sha256 $sha256, GitRevision $revision): AssuranceStatus|SummaryRefusal
     {
         $bytes = DocumentFile::read($path, ReportFile::MAX_BYTES);
         if (null === $bytes || ! DocumentFile::fits(\strlen($bytes), self::MEMORY_FACTOR)) {
             return SummaryRefusal::EvidenceNotVerified;
         }
-        if (! hash_equals($sha256, hash('sha256', $bytes))) {
+        if (! $sha256->matches($bytes)) {
             return SummaryRefusal::EvidenceDigestMismatch;
         }
         $inspection = new DocumentationKnowledgeIntegrity()->inspect($bytes);
@@ -185,7 +196,7 @@ final readonly class AssuranceSummary
         if (! $inspection->passed && $inspection->issues !== self::issues($bytes)) {
             return SummaryRefusal::EvidenceNotVerified;
         }
-        if (null !== $inspection->revision && $inspection->revision !== $revision) {
+        if (null !== $inspection->revision && $inspection->revision !== $revision->digits) {
             return SummaryRefusal::EvidenceContextMismatch;
         }
 

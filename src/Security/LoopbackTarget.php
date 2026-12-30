@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
+use KaririCode\Devkit\ValueObject\Sha256;
+
 /**
  * The one application an active scan was asked for: an HTTP origin on the loopback interface of this host.
  * Nothing else can be selected, so no option value and no name resolution can point a scan at another machine.
@@ -26,9 +28,9 @@ final readonly class LoopbackTarget
     /**
      * @param string $origin The origin as it was given, such as `http://127.0.0.1:8080`
      * @param int<1024, 65535> $port Its port
-     * @param string $sha256 SHA-256 of the origin, which the evidence of its scan is bound to
+     * @param Sha256 $sha256 Digest of the origin, which the evidence of its scan is bound to
      */
-    private function __construct(public string $origin, public int $port, public string $sha256) {}
+    private function __construct(public string $origin, public int $port, public Sha256 $sha256) {}
 
     /**
      * Null when the value is not the origin of a loopback address with an explicit port from 1024 to 65535.
@@ -50,7 +52,7 @@ final readonly class LoopbackTarget
             }
         }
 
-        return new self($origin, $port, hash('sha256', $origin));
+        return new self($origin, $port, Sha256::of($origin));
     }
 
     /** Whether a URL belongs to this origin: the origin itself, or a path or a query under it. */

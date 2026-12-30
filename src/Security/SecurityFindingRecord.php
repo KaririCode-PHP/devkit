@@ -26,7 +26,7 @@ final class SecurityFindingRecord
             'line' => $finding->line,
             'occurrence' => $finding->occurrence,
             'provider' => $finding->provider,
-            'provider_sha256' => $finding->providerSha256,
+            'provider_sha256' => $finding->providerSha256->digits,
             'provider_version' => $finding->providerVersion,
             'rule' => $finding->rule,
             'schema_version' => '1.0',

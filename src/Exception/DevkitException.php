@@ -8,7 +8,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Abstract catch family for the named DevKit exceptions.
+ * Lets a caller catch every failure that Devkit names, whatever its kind.
  *
  * @internal
  */

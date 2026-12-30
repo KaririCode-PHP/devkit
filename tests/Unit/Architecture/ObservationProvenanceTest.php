@@ -8,6 +8,7 @@ use KaririCode\Devkit\Architecture\ObservationProvenance;
 use KaririCode\Devkit\Architecture\PinnedVerifier;
 use KaririCode\Devkit\Security\ArtifactAttestation;
 use KaririCode\Devkit\Security\ExpectedBuild;
+use KaririCode\Devkit\ValueObject\GitRevision;
 use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -26,10 +27,10 @@ final class ObservationProvenanceTest extends TestCase
 
         self::assertFalse(new ObservationProvenance()->accepts(
             verifier: new PinnedVerifier('/nonexistent/kcode-gh', $digest),
-            artifact: new ArtifactAttestation(path: '/nonexistent/observation.json', sha256: $digest->digits, bundle: '{}'),
+            artifact: new ArtifactAttestation(path: '/nonexistent/observation.json', sha256: $digest, bundle: '{}'),
             expected: new ExpectedBuild(
                 repository: 'owner/repo',
-                revision: str_repeat('a', 40),
+                revision: GitRevision::from(str_repeat('a', 40)),
                 ref: 'refs/heads/main',
                 workflow: '.github/workflows/assessment.yml',
             ),

@@ -45,7 +45,7 @@ final class ExecutableAdmissionGateTest extends TestCase
             runId: 'run-1',
             signer: new ExpectedBuild(
                 repository: 'owner/trusted',
-                revision: str_repeat('a', 40),
+                revision: GitRevision::from(str_repeat('a', 40)),
                 ref: 'refs/heads/main',
                 workflow: '.github/workflows/assessment.yml',
             ),

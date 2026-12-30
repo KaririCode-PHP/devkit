@@ -48,11 +48,15 @@ of `kariricode/contract` that it implements, the only runtime dependency
 autoloader, not the dependency graph of the QA tools.
 
 A result with named fields is a `final readonly` type, not an array, and a value
-of a closed set is an enum. Two kinds of types handle arrays at the edges: a
-`…Reader` types foreign input, such as decoded JSON or a Composer file, and a
-`…Record` writes a published document field by field. The
-conformance suite keeps these rules, and every PHP type is `@internal`
-([ADR-045](adr/ADR-045-php-types-are-internal.md)).
+of a closed set is an enum. Arrays whose values nobody has typed stay at the
+edges. `Decoded`, `DocumentationJsonFields` and each `…Reader` type foreign input,
+such as decoded JSON or a Composer file, `DevkitConfig` reads what a project writes
+in `devkit.php`, and a `…Record` writes a published document field by field. Every
+PHP type is `@internal` ([ADR-045](adr/ADR-045-php-types-are-internal.md)).
+
+The conformance suite (`tests/Conformance`) refuses an array with named fields, an
+untyped array that any other type hands out, and one that a type takes without
+being listed there. Whether a set of values is closed is a question for the review.
 
 ## Provisioning lifecycle
 

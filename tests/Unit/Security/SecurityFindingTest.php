@@ -42,8 +42,8 @@ final class SecurityFindingTest extends TestCase
         $first = SecurityFindingReader::read($input);
         $second = SecurityFindingReader::read(array_reverse($input, true));
         $this->assertSame(SecurityFindingRecord::canonicalJson($first), SecurityFindingRecord::canonicalJson($second));
-        $this->assertSame($first->fingerprint(), $second->fingerprint());
-        $this->assertMatchesRegularExpression('/\A[0-9a-f]{64}\z/', $first->fingerprint());
+        $this->assertSame($first->fingerprint()->digits, $second->fingerprint()->digits);
+        $this->assertMatchesRegularExpression('/\A[0-9a-f]{64}\z/', $first->fingerprint()->digits);
         $this->assertSame(SecurityFindingRecord::fields($first), SecurityFindingRecord::fields(SecurityFindingReader::read(SecurityFindingRecord::fields($first))));
     }
 
@@ -56,7 +56,7 @@ final class SecurityFindingTest extends TestCase
             '{"category":"sast","confidence":"unknown","cve":null,"cvss_tenths":null,"cvss_vector":null,"cwe":"CWE-89","line":1,"occurrence":"case-1","provider":"psalm","provider_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","provider_version":"6.0","rule":"TaintedSql","schema_version":"1.0","severity":"high","subject":"src/Http/Query.php","subject_kind":"source"}',
             SecurityFindingRecord::canonicalJson($finding),
         );
-        $this->assertSame('8cacf65df83ac93b3524219cb91060072336a2bac91bf11071347e45199788c9', $finding->fingerprint());
+        $this->assertSame('8cacf65df83ac93b3524219cb91060072336a2bac91bf11071347e45199788c9', $finding->fingerprint()->digits);
     }
 
     #[Test]
@@ -68,10 +68,10 @@ final class SecurityFindingTest extends TestCase
         $other = SecurityFindingReader::read(array_replace($input, ['provider' => 'other']));
         $occurrence = SecurityFindingReader::read(array_replace($input, ['occurrence' => 'case-2']));
         $upgraded = SecurityFindingReader::read(array_replace($input, ['provider_version' => '6.1', 'provider_sha256' => str_repeat('b', 64)]));
-        $this->assertSame($base->fingerprint(), $conflict->fingerprint());
-        $this->assertSame($base->fingerprint(), $upgraded->fingerprint());
-        $this->assertNotSame($base->fingerprint(), $other->fingerprint());
-        $this->assertNotSame($base->fingerprint(), $occurrence->fingerprint());
+        $this->assertSame($base->fingerprint()->digits, $conflict->fingerprint()->digits);
+        $this->assertSame($base->fingerprint()->digits, $upgraded->fingerprint()->digits);
+        $this->assertNotSame($base->fingerprint()->digits, $other->fingerprint()->digits);
+        $this->assertNotSame($base->fingerprint()->digits, $occurrence->fingerprint()->digits);
         $items = [$base, SecurityFindingReader::read($input), $conflict, $other, $occurrence, $upgraded];
         $this->assertCount(5, FindingSet::normalize($items));
         $encode = static fn(SecurityFinding $finding): string => SecurityFindingRecord::canonicalJson($finding);
@@ -196,7 +196,7 @@ final class SecurityFindingTest extends TestCase
         yield 'severity that is not text' => [['severity' => null], 'Invalid finding classification.'];
         yield 'vulnerability as a number' => [['cve' => 1], 'Invalid vulnerability identifier.'];
         yield 'vector that is not text' => [['cvss_vector' => 3], 'Invalid reported CVSS metadata.'];
-        yield 'identity before origin' => [['provider' => '', 'provider_sha256' => 'bad'], 'Invalid finding identity.'];
+        yield 'malformed members before identity' => [['provider' => '', 'provider_sha256' => 'bad'], 'Invalid finding origin.'];
         yield 'origin before subject' => [['category' => 'bad', 'subject' => ''], 'Invalid finding origin.'];
         // The members of the classification are read before the subject they are about is checked.
         yield 'classification before subject' => [['subject' => '', 'severity' => 'severe'], 'Invalid finding classification.'];

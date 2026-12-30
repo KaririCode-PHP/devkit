@@ -41,12 +41,12 @@ final class PublicProvenanceReaderTest extends TestCase
         $record = PublicProvenanceReader::read();
 
         $this->assertInstanceOf(PublicProvenanceRecord::class, $record);
-        $this->assertSame($source['project_manifest_sha256'], $record->manifestSha256);
+        $this->assertSame($source['project_manifest_sha256'], $record->manifestSha256->digits);
         $this->assertCount(3, $record->occurrences);
         foreach ($record->occurrences as $index => $occurrence) {
             $expected = $source['occurrences'][$index];
             [$start, $end] = $expected['columns'];
-            $this->assertSame([$expected['path'], $expected['line'], $expected['source_sha256']], [$occurrence->path, $occurrence->line, $occurrence->sourceSha256]);
+            $this->assertSame([$expected['path'], $expected['line'], $expected['source_sha256']], [$occurrence->path, $occurrence->line, $occurrence->sourceSha256->digits]);
             $this->assertSame("{$expected['line']}:{$start}-{$expected['line']}:{$end}", $occurrence->position);
             $this->assertSame(str_replace(['{revision}', '{catalog_digest}'], [$source['revision'], $source['catalog_digest']], $expected['assignment']), $occurrence->text);
         }

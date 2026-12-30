@@ -18,6 +18,7 @@ use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\GitleaksAdapter;
 use KaririCode\Devkit\Security\PublicValkeyProvenance;
 use KaririCode\Devkit\Security\SecurityFindingRecord;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -63,7 +64,7 @@ final class GitleaksAdapterTest extends TestCase
             $this->assertFalse(GitleaksAdapter::supports($version), $version);
         }
         $this->expectException(GitleaksUnsupportedVersionException::class);
-        new GitleaksAdapter('8.24.3', str_repeat('a', 64), $this->root, $this->workspace);
+        new GitleaksAdapter('8.24.3', Sha256::from(str_repeat('a', 64)), $this->root, $this->workspace);
     }
 
     #[Test]
@@ -106,7 +107,7 @@ final class GitleaksAdapterTest extends TestCase
     public function doesNotRunWithoutAWorkspace(): void
     {
         $this->expectException(GitleaksUnauditableProjectException::class);
-        new GitleaksAdapter('8.30.1', str_repeat('a', 64), $this->root, $this->workspace . '/missing')->arguments();
+        new GitleaksAdapter('8.30.1', Sha256::from(str_repeat('a', 64)), $this->root, $this->workspace . '/missing')->arguments();
     }
 
     #[Test]
@@ -249,7 +250,7 @@ final class GitleaksAdapterTest extends TestCase
 
     private function adapter(): GitleaksAdapter
     {
-        return new GitleaksAdapter('8.30.1', str_repeat('a', 64), $this->root, $this->workspace);
+        return new GitleaksAdapter('8.30.1', Sha256::from(str_repeat('a', 64)), $this->root, $this->workspace);
     }
 
     /** @return array<string, mixed> */

@@ -6,17 +6,18 @@ namespace KaririCode\Devkit\Command;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
-use KaririCode\Devkit\Exception\UnreadableDependencyReviewInputException;
 use KaririCode\Devkit\Security\DependencyInventory;
 use KaririCode\Devkit\Security\DependencyReview;
 use KaririCode\Devkit\Security\DependencyReviewRecord;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\SecurityEvidence;
+use KaririCode\Devkit\ValueObject\Refusal;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 
 /**
- * Dependency and license review: the packages of an SBOM by scope, the licenses they declare and the
- * audit findings recorded for them. It reports; the blocking decision on findings stays with security:scan.
+ * Reviews the packages of an SBOM: their scopes, the licenses they declare and the audit findings recorded for them. It
+ * reports; the blocking decision on findings stays with security:scan.
  *
  * @internal
  */
@@ -51,8 +52,8 @@ final class SecurityDependenciesCommand extends AbstractCommand
             return 2;
         }
         $review = $this->review($options);
-        if (\is_string($review)) {
-            $this->error($review);
+        if ($review instanceof Refusal) {
+            $this->error($review->reason);
 
             return 2;
         }
@@ -68,28 +69,34 @@ final class SecurityDependenciesCommand extends AbstractCommand
 
     /**
      * The review of the SBOM the options name, with the findings of the evidence when they name one; otherwise
-     * the fixed reason the SBOM or the evidence is not admitted.
+     * why the SBOM or the evidence is not admitted.
      *
      * @param array<string, string> $options
      */
-    private function review(array $options): DependencyReview|string
+    private function review(array $options): DependencyReview|Refusal
     {
         $sbom = DocumentFile::read($options['sbom'], DependencyInventory::MAX_BYTES);
-
-        try {
-            if (null === $sbom) {
-                throw UnreadableDependencyReviewInputException::sbom();
-            }
-            $inventory = DependencyInventory::fromCycloneDx($sbom);
-        } catch (InvalidArgumentException) {
-            return 'The SBOM was not admitted: it must be a CycloneDX 1.5 file written by kcode sbom of this DevKit release, of at most 16 MiB.';
+        $inventory = null === $sbom ? null : $this->inventory($sbom);
+        if (null === $sbom || ! $inventory instanceof DependencyInventory) {
+            return new Refusal('The SBOM was not admitted: it must be a CycloneDX 1.5 file written by kcode sbom of this DevKit release, of at most 16 MiB.');
         }
         $evidence = isset($options['evidence']) ? DocumentFile::read($options['evidence'], SecurityEvidence::MAX_BYTES) : null;
+        $refusal = new Refusal('The evidence was not admitted: it must be the evidence JSON of kcode security:scan or security:sca, of at most 8 MiB.');
 
         try {
-            return DependencyReview::create($inventory, hash('sha256', $sbom), isset($options['evidence']) ? $evidence ?? throw UnreadableDependencyReviewInputException::evidence() : null);
+            return null === $evidence && isset($options['evidence']) ? $refusal : DependencyReview::create($inventory, Sha256::of($sbom), $evidence);
         } catch (InvalidArgumentException) {
-            return 'The evidence was not admitted: it must be the evidence JSON of kcode security:scan or security:sca, of at most 8 MiB.';
+            return $refusal;
+        }
+    }
+
+    /** The packages an SBOM lists; null when it is not one that `kcode sbom` writes. */
+    private function inventory(string $sbom): ?DependencyInventory
+    {
+        try {
+            return DependencyInventory::fromCycloneDx($sbom);
+        } catch (InvalidArgumentException) {
+            return null;
         }
     }
 

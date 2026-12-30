@@ -4,15 +4,13 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
-use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
 use KaririCode\Devkit\Security\DistributionRelease;
-use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\ExecutionBudget;
 use KaririCode\Devkit\Security\ExecutionPlan;
 use KaririCode\Devkit\Security\ImageSelection;
 use KaririCode\Devkit\Security\InspectedImage;
+use KaririCode\Devkit\Security\OwnerFile;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanStatus;
@@ -22,17 +20,17 @@ use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\SecurityReport;
 use KaririCode\Devkit\Security\TrivyFiles;
 use KaririCode\Devkit\Security\TrivyImageAdapter;
-use KaririCode\Devkit\Security\TrustedPolicyLoader;
 use KaririCode\Devkit\Security\Workspace;
 use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Refusal;
 use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 use Throwable;
 
 /**
- * Vulnerability scan of one explicitly selected container image with a pinned Trivy executable.
- * Nothing else starts it: no other command scans an image, and it needs no container engine.
- * Everything printed is fixed text, a value of the command line or a normalized report field.
+ * Scans one explicitly selected container image for vulnerabilities with a pinned Trivy executable. Nothing else starts
+ * it: no other command scans an image, and it needs no container engine. Everything printed is fixed text, a value of
+ * the command line or a normalized report field.
  *
  * @internal
  */
@@ -96,12 +94,11 @@ final class SecurityImageCommand extends AbstractSecurityScanCommand
             return 2;
         }
         $admitted = $this->admit($options);
-        if (\is_string($admitted)) {
-            $this->error($admitted);
+        if ($admitted instanceof Refusal) {
+            $this->error($admitted->reason);
 
             return 2;
         }
-        [$policy, $image] = $admitted;
         $workspace = Workspace::create('kcode-image-', ['home', 'tmp', 'work']);
         if (null === $workspace) {
             $this->error('The image scan could not be started; verify the temporary directory.');
@@ -110,7 +107,7 @@ final class SecurityImageCommand extends AbstractSecurityScanCommand
         }
 
         try {
-            return $this->scan($options, $policy, $image, $workspace);
+            return $this->scan($options, $admitted, $workspace);
         } catch (Throwable) {
             $this->error('The image scan could not be started; verify the supplied values and the temporary directory.');
 
@@ -122,26 +119,26 @@ final class SecurityImageCommand extends AbstractSecurityScanCommand
 
     /**
      * The policy and the image, once the policy, the image selection and the Trivy version are admitted;
-     * otherwise the fixed reason one of them is not.
+     * otherwise why one of them is not.
      *
      * @param array<string, string> $options
-     * @return array{SecurityPolicy, ImageSelection}|string
      */
-    private function admit(array $options): array|string
+    private function admit(array $options): AdmittedImageScan|Refusal
     {
-        try {
-            $policy = TrustedPolicyLoader::policy(DocumentFile::read($options['policy'], TrustedPolicyLoader::MAX_BYTES) ?? throw UnreadableScanDocumentException::policy(), $options['policy-sha256']);
-        } catch (InvalidArgumentException) {
-            return 'The policy was not admitted: the file must exist, hold at most 64 KiB, match its SHA-256 and follow its schema.';
+        $policy = new OwnerFile($options['policy'], Sha256::from($options['policy-sha256']))->policy();
+        if (! $policy instanceof SecurityPolicy) {
+            return new Refusal('The policy was not admitted: the file must exist, hold at most 64 KiB, match its SHA-256 and follow its schema.');
         }
         $image = isset($options['image']) ? ImageSelection::reference($options['image']) : ImageSelection::archive($options['archive']);
         if (! $image instanceof ImageSelection) {
-            return isset($options['image'])
+            return new Refusal(isset($options['image'])
                 ? 'The image reference is not valid: select the image by digest, as <repository>@sha256:<64 hexadecimal characters>. A tag is not accepted, because it can name another image later.'
-                : 'The image archive must be an existing regular file given by its canonical path.';
+                : 'The image archive must be an existing regular file given by its canonical path.');
         }
 
-        return TrivyImageAdapter::supports($options['trivy-version']) ? [$policy, $image] : 'Unsupported Trivy version: a stable 0.x release, 0.71.1 or newer, is required.';
+        return TrivyImageAdapter::supports($options['trivy-version'])
+            ? new AdmittedImageScan($policy, $image)
+            : new Refusal('Unsupported Trivy version: a stable 0.x release, 0.71.1 or newer, is required.');
     }
 
     /**
@@ -149,9 +146,10 @@ final class SecurityImageCommand extends AbstractSecurityScanCommand
      *
      * @param array<string, string> $options
      */
-    private function scan(array $options, SecurityPolicy $policy, ImageSelection $image, string $workspace): int
+    private function scan(array $options, AdmittedImageScan $admitted, string $workspace): int
     {
-        $adapter = new TrivyImageAdapter($options['trivy-version'], $options['trivy-sha256'], $image, new TrivyFiles($options['trivy-cache'], $workspace . '/report.json'));
+        $image = $admitted->image;
+        $adapter = new TrivyImageAdapter($options['trivy-version'], Sha256::from($options['trivy-sha256']), $image, new TrivyFiles($options['trivy-cache'], $workspace . '/report.json'));
         $refusal = $adapter->refusal();
         if (null !== $refusal) {
             $this->error($refusal);
@@ -160,9 +158,9 @@ final class SecurityImageCommand extends AbstractSecurityScanCommand
         }
         $scan = new SecurityOrchestrator()->run(
             $this->configuration($options),
-            $policy,
+            $admitted->policy,
             // The evidence is bound to the image: its registry digest, or the SHA-256 of its archive.
-            ScannedSource::declared($options['revision'], $image->sha256, $options['state']),
+            ScannedSource::declared(GitRevision::from($options['revision']), $image->sha256, $options['state']),
             new ExecutionPlan(
                 // Trivy runs in an empty private directory: a trivy.yaml or .trivyignore of the project cannot reach it.
                 $workspace . '/work',
@@ -173,7 +171,7 @@ final class SecurityImageCommand extends AbstractSecurityScanCommand
         );
         $notes = $this->notes($scan->reports, $adapter);
         $this->describe($image, $adapter);
-        $this->line(rtrim(SecurityReport::summary($scan, $policy, [TrivyImageAdapter::ID => $options['trivy-version']], $notes)));
+        $this->line(rtrim(SecurityReport::summary($scan, $admitted->policy, [TrivyImageAdapter::ID => $options['trivy-version']], $notes)));
 
         return $this->record($options, $scan);
     }
@@ -216,7 +214,7 @@ final class SecurityImageCommand extends AbstractSecurityScanCommand
     /** Name the image, and what Trivy found it to be when it could inspect it. */
     private function describe(ImageSelection $image, TrivyImageAdapter $adapter): void
     {
-        $this->line($image->archive ? 'Image archive, SHA-256 ' . $image->sha256 : 'Image ' . $image->target);
+        $this->line($image->archive ? 'Image archive, SHA-256 ' . $image->sha256->digits : 'Image ' . $image->target);
         $inspected = $adapter->inspected();
         if ($inspected instanceof InspectedImage) {
             $release = $inspected->release;

@@ -9,7 +9,8 @@ use KaririCode\Devkit\Exception\InvalidSecurityConfigurationException;
 use stdClass;
 
 /**
- * Explicit owner declaration for Composer audit transport (configuration 1.1). No network resolution.
+ * Says how a Composer audit reaches the advisories: directly, or through the one proxy the owner names (configuration
+ * 1.1). The endpoint is checked by its form alone; no host name is resolved.
  *
  * @internal
  */

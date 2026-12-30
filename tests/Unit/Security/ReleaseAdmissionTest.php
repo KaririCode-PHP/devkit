@@ -21,6 +21,7 @@ use KaririCode\Devkit\Security\ReleaseReason;
 use KaririCode\Devkit\Security\ReleaseRecords;
 use KaririCode\Devkit\Security\ReleaseVerdict;
 use KaririCode\Devkit\Security\ReportOrigin;
+use KaririCode\Devkit\Security\RunId;
 use KaririCode\Devkit\Security\ScanEvidence;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanStatus;
@@ -31,6 +32,8 @@ use KaririCode\Devkit\Security\SecurityFindingReader;
 use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\SecurityPolicyReader;
 use KaririCode\Devkit\Security\VerifiedEvidence;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -75,7 +78,7 @@ final class ReleaseAdmissionTest extends TestCase
         $evidence = self::evidence();
         $sbom = self::sbom();
 
-        $admission = ReleaseAdmission::evaluate(self::artifact(), self::expected(), new ReleaseRecords(self::DIGEST . "  kcode.phar\n", $this->provenance(), $sbom, $evidence));
+        $admission = ReleaseAdmission::evaluate(self::artifact(), self::expected(), new ReleaseRecords(self::DIGEST . "  kcode.phar\n", $this->provenance(self::verified()), $sbom, $evidence));
 
         $this->assertSame(ReleaseVerdict::Admitted, $admission->result);
         $this->assertSame(0, $admission->exitCode());
@@ -99,7 +102,7 @@ final class ReleaseAdmissionTest extends TestCase
                     'bundle_sha256' => self::BUNDLE,
                     'attested' => ['revision' => self::REVISION, 'ref' => 'refs/heads/main', 'signer' => self::SIGNER, 'run' => self::RUN],
                 ],
-                'evidence' => ['sha256' => $evidence->sha256, 'findings' => 0, 'blocking' => 0],
+                'evidence' => ['sha256' => $evidence->sha256->digits, 'findings' => 0, 'blocking' => 0],
                 'inventory' => [
                     'sbom_sha256' => hash('sha256', $sbom),
                     'subject' => ['name' => 'acme/shop', 'version' => '1.0.0'],
@@ -196,7 +199,7 @@ final class ReleaseAdmissionTest extends TestCase
 
     private function officialAdmission(ScanEvidence $evidence, ?string $sbom = null): ReleaseAdmission
     {
-        $attested = new AttestedBuild(self::REVISION, 'refs/heads/main', 'https://github.com/KaririCode-PHP/devkit/.github/workflows/ci.yml@refs/heads/main', 'https://github.com/KaririCode-PHP/devkit/actions/runs/48110666323/attempts/1');
+        $attested = new AttestedBuild(GitRevision::from(self::REVISION), 'refs/heads/main', 'https://github.com/KaririCode-PHP/devkit/.github/workflows/ci.yml@refs/heads/main', 'https://github.com/KaririCode-PHP/devkit/actions/runs/48110666323/attempts/1');
         $records = new ReleaseRecords(self::DIGEST . "  kcode.phar\n", $this->provenance(new ProvenanceVerification(ReleaseReason::Verified, $attested)), $sbom ?? self::sbom(), $evidence);
 
         return ReleaseAdmission::evaluate(self::artifact(), self::expected('kArIrIcOdE-pHp/devkit'), $records);
@@ -209,7 +212,7 @@ final class ReleaseAdmissionTest extends TestCase
         $sbom = self::sbom();
         $revision = self::REVISION;
         $artifactDigest = self::DIGEST;
-        $evidenceDigest = $evidence->sha256;
+        $evidenceDigest = $evidence->sha256->digits;
         $sbomDigest = hash('sha256', $sbom);
         $signer = self::SIGNER;
         $run = self::RUN;
@@ -240,7 +243,7 @@ final class ReleaseAdmissionTest extends TestCase
             complete under the owner policy. It is not proof of security, the license review is not a statement
             of compliance, and no SLSA level is claimed.
 
-            TEXT, ReleaseAdmission::evaluate(self::artifact(), self::expected(), new ReleaseRecords(self::DIGEST . "  kcode.phar\n", $this->provenance(), $sbom, $evidence))->summary());
+            TEXT, ReleaseAdmission::evaluate(self::artifact(), self::expected(), new ReleaseRecords(self::DIGEST . "  kcode.phar\n", $this->provenance(self::verified()), $sbom, $evidence))->summary());
     }
 
     #[Group('fail-closed')]
@@ -322,7 +325,7 @@ final class ReleaseAdmissionTest extends TestCase
     #[DataProvider('verifications')]
     public function takesTheResultOfTheProvenanceVerification(string $status, ReleaseReason $reason, ReleaseVerdict $result, string $advice): void
     {
-        $attested = new AttestedBuild(str_repeat('1', 40), null, self::SIGNER, null);
+        $attested = new AttestedBuild(GitRevision::from(str_repeat('1', 40)), null, self::SIGNER, null);
 
         $admission = $this->admission(provenance: new ProvenanceVerification($reason, 'failed' === $status ? $attested : null));
 
@@ -367,9 +370,9 @@ final class ReleaseAdmissionTest extends TestCase
 
         $this->assertSame(ReleaseVerdict::Rejected, $admission->result);
         $this->assertSame(array_replace(self::PASSED, ['security-scan' => 'failed blocking-findings']), $this->controls($admission));
-        $this->assertSame(['sha256' => $evidence->sha256, 'findings' => 3, 'blocking' => 2], ReleaseAdmissionRecord::fields($admission)['evidence']);
+        $this->assertSame(['sha256' => $evidence->sha256->digits, 'findings' => 3, 'blocking' => 2], ReleaseAdmissionRecord::fields($admission)['evidence']);
         $summary = $admission->summary();
-        $this->assertStringContainsString(\sprintf("\nEvidence: SHA-256 %s, 3 finding(s), 2 blocking.\n", $evidence->sha256), $summary);
+        $this->assertStringContainsString(\sprintf("\nEvidence: SHA-256 %s, 3 finding(s), 2 blocking.\n", $evidence->sha256->digits), $summary);
         $this->assertStringContainsString("\n  runtime             1            1             0          0             1  complete\n", $summary);
         $this->assertStringContainsString("\n  security-scan: The scan holds findings that block under the policy.", $summary);
     }
@@ -382,7 +385,7 @@ final class ReleaseAdmissionTest extends TestCase
         $admission = $this->admission(evidence: $evidence);
 
         $this->assertSame(ReleaseVerdict::Admitted, $admission->result);
-        $this->assertSame(['sha256' => $evidence->sha256, 'findings' => 1, 'blocking' => 0], ReleaseAdmissionRecord::fields($admission)['evidence']);
+        $this->assertSame(['sha256' => $evidence->sha256->digits, 'findings' => 1, 'blocking' => 0], ReleaseAdmissionRecord::fields($admission)['evidence']);
     }
 
     #[Group('fail-closed')]
@@ -415,14 +418,14 @@ final class ReleaseAdmissionTest extends TestCase
         yield 'no evidence' => [new ScanEvidence(null, $valid->sha256, $valid->configuration, $valid->policy), ReleaseReason::EvidenceMissing, 'No scan evidence was read.'];
         yield 'no configuration' => [new ScanEvidence($valid->bytes, $valid->sha256, null, $valid->policy), ReleaseReason::OwnerDocumentsNotAdmitted, 'The configuration or the policy was not admitted'];
         yield 'no policy' => [new ScanEvidence($valid->bytes, $valid->sha256, $valid->configuration, null), ReleaseReason::OwnerDocumentsNotAdmitted, 'The configuration or the policy was not admitted'];
-        yield 'another digest' => [new ScanEvidence($valid->bytes, str_repeat('0', 64), $valid->configuration, $valid->policy), ReleaseReason::EvidenceDigestMismatch, 'The evidence file is not the one --evidence-sha256 names.'];
+        yield 'another digest' => [new ScanEvidence($valid->bytes, Sha256::from(str_repeat('0', 64)), $valid->configuration, $valid->policy), ReleaseReason::EvidenceDigestMismatch, 'The evidence file is not the one --evidence-sha256 names.'];
         yield 'changed after the digest was taken' => [new ScanEvidence($valid->bytes . ' ', $valid->sha256, $valid->configuration, $valid->policy), ReleaseReason::EvidenceDigestMismatch, 'The evidence file is not the one --evidence-sha256 names.'];
         yield 'another revision' => [$other, ReleaseReason::EvidenceRevisionMismatch, 'The evidence was produced for another revision than --revision.'];
         yield 'uncommitted changes' => [$dirty, ReleaseReason::EvidenceUncommittedChanges, 'The evidence was produced for a checkout with uncommitted changes.'];
         yield 'another policy' => [new ScanEvidence($valid->bytes, $valid->sha256, $valid->configuration, $lenient->policy), ReleaseReason::EvidenceNotVerified, 'The evidence does not verify under this configuration and policy'];
         yield 'another configuration' => [new ScanEvidence($valid->bytes, $valid->sha256, self::evidence(required: ['composer-audit'])->configuration, $valid->policy), ReleaseReason::EvidenceNotVerified, 'The evidence does not verify under this configuration and policy'];
-        yield 'no evidence document' => [new ScanEvidence('{"reports":[]}', hash('sha256', '{"reports":[]}'), $valid->configuration, $valid->policy), ReleaseReason::EvidenceNotVerified, 'The evidence does not verify under this configuration and policy'];
-        yield 'not JSON' => [new ScanEvidence('evidence', hash('sha256', 'evidence'), $valid->configuration, $valid->policy), ReleaseReason::EvidenceNotVerified, 'The evidence does not verify under this configuration and policy'];
+        yield 'no evidence document' => [new ScanEvidence('{"reports":[]}', Sha256::of('{"reports":[]}'), $valid->configuration, $valid->policy), ReleaseReason::EvidenceNotVerified, 'The evidence does not verify under this configuration and policy'];
+        yield 'not JSON' => [new ScanEvidence('evidence', Sha256::of('evidence'), $valid->configuration, $valid->policy), ReleaseReason::EvidenceNotVerified, 'The evidence does not verify under this configuration and policy'];
         yield 'a required audit that did not complete' => [self::evidence(statuses: $error), ReleaseReason::ScanIncomplete, 'A required provider of the scan is missing or did not complete.', true];
         yield 'a required provider that did not report' => [self::evidence(['composer-audit' => []], required: ['composer-audit', 'composer-audit-toolchain']), ReleaseReason::ScanIncomplete, 'A required provider of the scan is missing or did not complete.', true];
         yield 'an optional audit that did not complete' => [self::evidence(statuses: $error, required: ['composer-audit']), ReleaseReason::ScanIncomplete, 'A required provider of the scan is missing or did not complete.', true];
@@ -437,8 +440,8 @@ final class ReleaseAdmissionTest extends TestCase
             'severity' => 'critical', 'confidence' => 'unknown', 'cve' => null, 'cwe' => null, 'cvss_tenths' => null, 'cvss_vector' => null,
         ])];
         yield 'no evidence and no configuration' => [new ScanEvidence(null, $valid->sha256, null, $valid->policy), ReleaseReason::EvidenceMissing, 'No scan evidence was read.'];
-        yield 'no policy and another digest' => [new ScanEvidence($valid->bytes, str_repeat('0', 64), $valid->configuration, null), ReleaseReason::OwnerDocumentsNotAdmitted, 'The configuration or the policy was not admitted'];
-        yield 'another digest of evidence of another revision' => [new ScanEvidence($other->bytes, str_repeat('0', 64), $other->configuration, $other->policy), ReleaseReason::EvidenceDigestMismatch, 'The evidence file is not the one --evidence-sha256 names.'];
+        yield 'no policy and another digest' => [new ScanEvidence($valid->bytes, Sha256::from(str_repeat('0', 64)), $valid->configuration, null), ReleaseReason::OwnerDocumentsNotAdmitted, 'The configuration or the policy was not admitted'];
+        yield 'another digest of evidence of another revision' => [new ScanEvidence($other->bytes, Sha256::from(str_repeat('0', 64)), $other->configuration, $other->policy), ReleaseReason::EvidenceDigestMismatch, 'The evidence file is not the one --evidence-sha256 names.'];
         yield 'another revision with uncommitted changes' => [self::evidence(revision: str_repeat('1', 40), dirty: true), ReleaseReason::EvidenceRevisionMismatch, 'The evidence was produced for another revision than --revision.'];
         yield 'uncommitted changes under another policy' => [new ScanEvidence($dirty->bytes, $dirty->sha256, $dirty->configuration, $lenient->policy), ReleaseReason::EvidenceUncommittedChanges, 'The evidence was produced for a checkout with uncommitted changes.'];
         yield 'blocking findings of a scan whose required audit did not complete' => [
@@ -591,30 +594,33 @@ final class ReleaseAdmissionTest extends TestCase
 
     private static function artifact(): ReleaseArtifact
     {
-        return new ReleaseArtifact('kcode.phar', new ArtifactFile('/build/kcode.phar', self::DIGEST, 1_048_576));
+        return new ReleaseArtifact('kcode.phar', new ArtifactFile('/build/kcode.phar', Sha256::from(self::DIGEST), 1_048_576));
     }
 
     private static function expected(string $repository = 'acme/shop'): ExpectedBuild
     {
-        return new ExpectedBuild($repository, self::REVISION, 'refs/heads/main', '.github/workflows/ci.yml');
+        return new ExpectedBuild($repository, GitRevision::from(self::REVISION), 'refs/heads/main', '.github/workflows/ci.yml');
     }
 
     private function admission(
         ?ReleaseArtifact $artifact = null,
         ?string $checksum = self::DIGEST . "  kcode.phar\n",
-        ?ProvenanceVerification $provenance = new ProvenanceVerification(ReleaseReason::Verified, new AttestedBuild(self::REVISION, 'refs/heads/main', self::SIGNER, self::RUN)),
+        ProvenanceVerification|string|null $provenance = 'verified',
         ?string $bundle = self::BUNDLE,
         ?string $sbom = '',
         ?ScanEvidence $evidence = null,
     ): ReleaseAdmission {
-        return ReleaseAdmission::evaluate($artifact ?? self::artifact(), self::expected(), new ReleaseRecords($checksum, $this->provenance($provenance, $bundle), '' === $sbom ? self::sbom() : $sbom, $evidence ?? self::evidence()));
+        return ReleaseAdmission::evaluate($artifact ?? self::artifact(), self::expected(), new ReleaseRecords($checksum, $this->provenance('verified' === $provenance ? self::verified() : $provenance, $bundle), '' === $sbom ? self::sbom() : $sbom, $evidence ?? self::evidence()));
     }
 
-    private function provenance(
-        ?ProvenanceVerification $verification = new ProvenanceVerification(ReleaseReason::Verified, new AttestedBuild(self::REVISION, 'refs/heads/main', self::SIGNER, self::RUN)),
-        ?string $bundle = self::BUNDLE,
-    ): ProvenanceEvidence {
-        return new ProvenanceEvidence(self::TOOL, $bundle, $verification);
+    private static function verified(): ProvenanceVerification
+    {
+        return new ProvenanceVerification(ReleaseReason::Verified, new AttestedBuild(GitRevision::from(self::REVISION), 'refs/heads/main', self::SIGNER, self::RUN));
+    }
+
+    private function provenance(?ProvenanceVerification $verification, ?string $bundle = self::BUNDLE): ProvenanceEvidence
+    {
+        return new ProvenanceEvidence(Sha256::from(self::TOOL), null === $bundle ? null : Sha256::from($bundle), $verification);
     }
 
     /** @return array<string, string> Status and reason by control, in the order of the report */
@@ -622,7 +628,7 @@ final class ReleaseAdmissionTest extends TestCase
     {
         $controls = [];
         foreach ($admission->controls as $control) {
-            $controls[$control->id] = $control->reason->status()->value . ' ' . $control->reason->value;
+            $controls[$control->id->value] = $control->reason->status()->value . ' ' . $control->reason->value;
         }
 
         return $controls;
@@ -643,15 +649,15 @@ final class ReleaseAdmissionTest extends TestCase
         );
         $configuration = SecurityConfiguration::fromJson(json_encode(['schema_version' => '1.0', 'required' => $required ?? array_keys($findings), 'providers' => $entries], JSON_THROW_ON_ERROR));
         $policy = SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => $severity]);
-        $context = new EvidenceContext($configuration, $policy, new ScannedSource($revision, str_repeat('b', 64), $dirty), str_repeat('c', 32));
+        $context = new EvidenceContext($configuration, $policy, new ScannedSource(GitRevision::from($revision), Sha256::from(str_repeat('b', 64)), $dirty), RunId::random());
         $scope = SecurityEvidence::scope($context);
         $reports = [];
         foreach ($findings as $id => $list) {
-            $reports[] = new ProviderScanReport(new ReportOrigin($id, '1.0.0', str_repeat('a', 64), $scope), $statuses[$id] ?? ScanStatus::Complete, $list);
+            $reports[] = new ProviderScanReport(new ReportOrigin($id, '1.0.0', Sha256::from(str_repeat('a', 64)), $scope), $statuses[$id] ?? ScanStatus::Complete, $list);
         }
         $bytes = SecurityEvidence::create($context, $reports);
 
-        return new ScanEvidence($bytes, hash('sha256', $bytes), $configuration, $policy);
+        return new ScanEvidence($bytes, Sha256::of($bytes), $configuration, $policy);
     }
 
     private function finding(string $provider, string $package, string $rule, string $severity): SecurityFinding

@@ -8,7 +8,8 @@ use KaririCode\Devkit\Exception\InvalidSecurityFindingException;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Normalized metadata only; never pass raw scanner messages or secret values.
+ * Describes one finding of a provider: what it is, where it is and how it is classified. It holds normalized metadata
+ * only, never the message of a scanner or the value of a secret.
  *
  * @internal
  */
@@ -24,7 +25,7 @@ final readonly class SecurityFinding
     public function __construct(
         public string $provider,
         public string $providerVersion,
-        public string $providerSha256,
+        public Sha256 $providerSha256,
         public FindingCategory $category,
         public SubjectKind $subjectKind,
         public string $subject,
@@ -38,10 +39,10 @@ final readonly class SecurityFinding
     }
 
     /** Provider-scoped identity; not proof that two findings are equivalent. */
-    public function fingerprint(): string
+    public function fingerprint(): Sha256
     {
         // The key order is part of the published fingerprint.
-        return hash('sha256', json_encode([
+        return Sha256::of(json_encode([
             'category' => $this->category->value, 'line' => $this->line, 'occurrence' => $this->occurrence,
             'provider' => $this->provider, 'rule' => $this->rule, 'schema_version' => '1.0',
             'subject' => $this->subject, 'subject_kind' => $this->subjectKind->value,
@@ -86,9 +87,6 @@ final readonly class SecurityFinding
             if (1 !== preg_match('/\A[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}\z/', $value)) {
                 throw InvalidSecurityFindingException::invalidIdentity();
             }
-        }
-        if (1 !== preg_match(Sha256::PATTERN, $this->providerSha256)) {
-            throw InvalidSecurityFindingException::invalidOrigin();
         }
     }
 

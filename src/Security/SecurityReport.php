@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 /**
- * Readable summary and SARIF 2.1.0 rendering of one scan.
- * Both are built from normalized reports alone, so neither can carry a tool message, a matched text or a secret.
+ * Renders one scan for its readers: a summary for the console and a SARIF 2.1.0 log for other tools. Both are built
+ * from normalized reports alone, so neither can carry a tool message, a matched text or a secret.
  *
  * @internal
  */
@@ -37,7 +37,7 @@ final readonly class SecurityReport
         }
         $blocking = self::blocking($findings);
         $lines = [
-            \sprintf('Security scan of revision %s (%s)', $scan->source->revision, $scan->source->dirty ? 'with uncommitted changes' : 'clean'),
+            \sprintf('Security scan of revision %s (%s)', $scan->source->revision->digits, $scan->source->dirty ? 'with uncommitted changes' : 'clean'),
             \sprintf('Policy: a finding of severity %s or higher blocks; a finding of unknown severity always blocks.', $policy->minimumBlockingSeverity->value),
             '',
             \sprintf('  %-26s %-12s %-12s %8s %8s', 'PROVIDER', 'VERSION', 'STATUS', 'FINDINGS', 'BLOCKING'),
@@ -46,7 +46,7 @@ final readonly class SecurityReport
             ...self::notes($notes),
             '',
             self::verdict($scan->decision, $blocking),
-            'Evidence SHA-256: ' . $scan->evidenceSha256,
+            'Evidence SHA-256: ' . $scan->evidenceSha256->digits,
         ];
 
         return implode("\n", $lines) . "\n";

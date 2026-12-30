@@ -11,18 +11,18 @@ use KaririCode\Devkit\ValueObject\Sha256;
 /**
  * Reads the run an assurance summary describes, and refuses one that contradicts itself. It does not look for fields that
  * are missing, unknown or out of place: AssuranceSummary compares the bytes of the document with the ones of the run.
+ * Nor does it read the source the document names: AssuranceSummary compares that one with the source its caller expects.
  *
  * @internal
  */
 final class AssuranceRunReader
 {
     /** @param array<array-key, mixed> $input */
-    public static function read(array $input): ?AssuranceRun
+    public static function read(array $input, ScannedSource $source): ?AssuranceRun
     {
-        $source = self::source(self::section($input, 'context'));
         $plan = self::plan(self::text($input, 'profile'), self::section($input, 'policy'));
         $tools = self::tools(self::section($input, 'tools'));
-        if (! $source instanceof ScannedSource || ! $plan instanceof AssurancePlan || ! $tools instanceof AssuranceTools) {
+        if (! $plan instanceof AssurancePlan || ! $tools instanceof AssuranceTools) {
             return null;
         }
         $results = self::results(Decoded::arrays($input['results'] ?? null), $plan->controls);
@@ -50,14 +50,6 @@ final class AssuranceRunReader
     private static function text(array $input, string $field): string
     {
         return Decoded::string($input[$field] ?? null) ?? '';
-    }
-
-    /** @param array<array-key, mixed> $input */
-    private static function source(array $input): ?ScannedSource
-    {
-        $dirty = Decoded::bool($input['dirty'] ?? null);
-
-        return null === $dirty ? null : new ScannedSource(self::text($input, 'revision'), self::text($input, 'source_sha256'), $dirty);
     }
 
     /** @param array<array-key, mixed> $policy */
@@ -175,9 +167,9 @@ final class AssuranceRunReader
     private static function report(array $entry): ?RecordedReport
     {
         $file = ReportFile::tryFrom(self::text($entry, 'file'));
-        $sha256 = self::text($entry, 'sha256');
+        $sha256 = Sha256::tryFrom(self::text($entry, 'sha256'));
         $bytes = Decoded::int($entry['bytes'] ?? null);
-        if (! $file instanceof ReportFile || 1 !== preg_match(Sha256::PATTERN, $sha256) || null === $bytes || $bytes < 0 || $bytes > ReportFile::MAX_BYTES) {
+        if (! $file instanceof ReportFile || ! $sha256 instanceof Sha256 || null === $bytes || $bytes < 0 || $bytes > ReportFile::MAX_BYTES) {
             return null;
         }
 
@@ -188,8 +180,9 @@ final class AssuranceRunReader
     private static function tools(array $input): ?AssuranceTools
     {
         $execution = AssuranceExecution::tryFrom(self::text($input, 'execution'));
-        $lock = Decoded::string($input['toolchain_lock_sha256'] ?? null);
-        if (! $execution instanceof AssuranceExecution || (null !== $lock && 1 !== preg_match(Sha256::PATTERN, $lock))) {
+        $stated = Decoded::string($input['toolchain_lock_sha256'] ?? null);
+        $lock = null === $stated ? null : Sha256::tryFrom($stated);
+        if (! $execution instanceof AssuranceExecution || (null !== $stated && ! $lock instanceof Sha256)) {
             return null;
         }
 

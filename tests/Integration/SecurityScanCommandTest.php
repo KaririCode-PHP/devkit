@@ -8,13 +8,18 @@ use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
 use KaririCode\Devkit\Command\AbstractSecurityScanCommand;
+use KaririCode\Devkit\Command\AdmittedSourceScan;
 use KaririCode\Devkit\Command\SecurityScanCommand;
+use KaririCode\Devkit\Command\SupportedProvider;
 use KaririCode\Devkit\Security\EvidenceContext;
+use KaririCode\Devkit\Security\RunId;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityPolicyReader;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -26,6 +31,8 @@ use PHPUnit\Framework\Attributes\Test;
  */
 #[CoversClass(AbstractSecurityScanCommand::class)]
 #[CoversClass(SecurityScanCommand::class)]
+#[CoversClass(AdmittedSourceScan::class)]
+#[CoversClass(SupportedProvider::class)]
 final class SecurityScanCommandTest extends KcodeTestCase
 {
     private const array VERSIONS = [
@@ -136,12 +143,12 @@ final class SecurityScanCommandTest extends KcodeTestCase
         // The file holds the canonical bytes, so the owner can verify it with the documents the run was given.
         $this->assertTrue(SecurityEvidence::verify(
             $bytes,
-            hash('sha256', $bytes),
+            Sha256::of($bytes),
             new EvidenceContext(
                 SecurityConfiguration::fromJson((string) file_get_contents($this->directory . '/config.json')),
                 SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']),
-                new ScannedSource(self::REVISION, self::SOURCE, false),
-                $evidence['context']['run_id'],
+                new ScannedSource(GitRevision::from(self::REVISION), Sha256::from(self::SOURCE), false),
+                RunId::tryFrom($evidence['context']['run_id']) ?? $this->fail('The evidence names no run.'),
             ),
         )->passed);
 

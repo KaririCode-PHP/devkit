@@ -24,7 +24,7 @@ final readonly class ObservationProvenance
 
     public function accepts(PinnedVerifier $verifier, ArtifactAttestation $artifact, ExpectedBuild $expected): bool
     {
-        $verification = $this->provenance->verify(tool: $verifier->path, toolDigest: $verifier->sha256->digits, attestation: $artifact, expected: $expected);
+        $verification = $this->provenance->verify(tool: $verifier->path, toolDigest: $verifier->sha256, attestation: $artifact, expected: $expected);
 
         return ControlStatus::Passed === $verification->reason->status();
     }

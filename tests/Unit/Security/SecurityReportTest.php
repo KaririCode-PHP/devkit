@@ -9,6 +9,7 @@ use KaririCode\Devkit\Security\PolicyReason;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\RankedFinding;
 use KaririCode\Devkit\Security\ReportOrigin;
+use KaririCode\Devkit\Security\RunId;
 use KaririCode\Devkit\Security\SarifRecord;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanResult;
@@ -18,6 +19,8 @@ use KaririCode\Devkit\Security\SecurityFindingReader;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\SecurityPolicyReader;
 use KaririCode\Devkit\Security\SecurityReport;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -276,21 +279,21 @@ final class SecurityReportTest extends TestCase
                     'ruleId' => 'kcode.php.weak-password-hash', 'ruleIndex' => 1, 'level' => 'warning',
                     'message' => ['text' => 'semgrep: kcode.php.weak-password-hash in src/B.php:9 (severity medium, CWE-916).'],
                     'locations' => [['physicalLocation' => ['artifactLocation' => ['uri' => 'src/B.php', 'uriBaseId' => '%SRCROOT%'], 'region' => ['startLine' => 9]]]],
-                    'partialFingerprints' => ['kcodeFinding/v1' => $first->fingerprint()],
+                    'partialFingerprints' => ['kcodeFinding/v1' => $first->fingerprint()->digits],
                     'properties' => ['category' => 'sast', 'severity' => 'medium', 'confidence' => 'medium', 'cwe' => 'CWE-916'],
                 ],
                 [
                     'ruleId' => 'kcode.php.eval-of-dynamic-code', 'ruleIndex' => 0, 'level' => 'error',
                     'message' => ['text' => 'semgrep: kcode.php.eval-of-dynamic-code in src/B.php:4 (severity high, CWE-95).'],
                     'locations' => [['physicalLocation' => ['artifactLocation' => ['uri' => 'src/B.php', 'uriBaseId' => '%SRCROOT%'], 'region' => ['startLine' => 4]]]],
-                    'partialFingerprints' => ['kcodeFinding/v1' => $second->fingerprint()],
+                    'partialFingerprints' => ['kcodeFinding/v1' => $second->fingerprint()->digits],
                     'properties' => ['category' => 'sast', 'severity' => 'high', 'confidence' => 'medium', 'cwe' => 'CWE-95'],
                 ],
                 [
                     'ruleId' => 'kcode.php.eval-of-dynamic-code', 'ruleIndex' => 0, 'level' => 'note',
                     'message' => ['text' => 'semgrep: kcode.php.eval-of-dynamic-code in src/A.php:30 (severity info).'],
                     'locations' => [['physicalLocation' => ['artifactLocation' => ['uri' => 'src/A.php', 'uriBaseId' => '%SRCROOT%'], 'region' => ['startLine' => 30]]]],
-                    'partialFingerprints' => ['kcodeFinding/v1' => $third->fingerprint()],
+                    'partialFingerprints' => ['kcodeFinding/v1' => $third->fingerprint()->digits],
                     'properties' => ['category' => 'sast', 'severity' => 'info', 'confidence' => 'medium'],
                 ],
             ],
@@ -304,7 +307,7 @@ final class SecurityReportTest extends TestCase
                 'physicalLocation' => ['artifactLocation' => ['uri' => 'composer.lock', 'uriBaseId' => '%SRCROOT%']],
                 'logicalLocations' => [['name' => 'acme/http@1.2.0', 'kind' => 'package']],
             ]],
-            'partialFingerprints' => ['kcodeFinding/v1' => $advisory->fingerprint()],
+            'partialFingerprints' => ['kcodeFinding/v1' => $advisory->fingerprint()->digits],
             'properties' => ['category' => 'sca', 'severity' => 'unknown', 'confidence' => 'medium', 'cwe' => 'CWE-79', 'cve' => 'CVE-2024-12345', 'cvssTenths' => 75, 'cvssVector' => 'CVSS:3.1/AV:N/AC:L'],
         ]], $document['runs'][1]['results']);
 
@@ -338,7 +341,7 @@ final class SecurityReportTest extends TestCase
     /** @param list<ProviderScanReport> $reports */
     private function scan(array $reports, PolicyDecision $decision = new PolicyDecision([]), bool $dirty = false): ScanResult
     {
-        return new ScanResult(str_repeat('e', 32), new ScannedSource(self::REVISION, self::SOURCE, $dirty), '{}', self::DIGEST, $reports, $decision);
+        return new ScanResult(RunId::random(), new ScannedSource(GitRevision::from(self::REVISION), Sha256::from(self::SOURCE), $dirty), '{}', Sha256::from(self::DIGEST), $reports, $decision);
     }
 
     private function blocks(string $provider): PolicyReason
@@ -349,7 +352,7 @@ final class SecurityReportTest extends TestCase
     /** @param list<SecurityFinding> $findings */
     private function report(string $provider, string $version, ScanStatus $status = ScanStatus::Complete, array $findings = []): ProviderScanReport
     {
-        return new ProviderScanReport(new ReportOrigin($provider, $version, self::PIN, self::SOURCE), $status, $findings);
+        return new ProviderScanReport(new ReportOrigin($provider, $version, Sha256::from(self::PIN), Sha256::from(self::SOURCE)), $status, $findings);
     }
 
     private function source(string $provider, string $rule, string $file, int $line, string $severity, ?string $weakness, string $category = 'sast'): SecurityFinding

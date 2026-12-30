@@ -56,14 +56,14 @@ $policy = (string) $read(__DIR__ . '/policy-proposal.json');
 $catalog = (string) $read(__DIR__ . '/component-catalog.json');
 $signer = new ExpectedBuild(
     repository: 'KaririCode-PHP/devkit',
-    revision: $signerRevision->digits,
+    revision: $signerRevision,
     ref: $options['signer-ref'],
     workflow: '.github/workflows/configurator-pilot.yml',
 );
 $report = new AttestedAdmissionReport()->execute(
     plan: new PinnedPlan(policyBytes: $policy, policyDigest: $policyDigest, catalogBytes: $catalog),
     entries: [new AttestedObservation(
-        attestation: new ArtifactAttestation(path: (string) realpath($options['observation']), sha256: Sha256::of($observation)->digits, bundle: $bundle),
+        attestation: new ArtifactAttestation(path: (string) realpath($options['observation']), sha256: Sha256::of($observation), bundle: $bundle),
         signer: $signer,
         expected: new ObservationContext(
             requirementId: 'KC-CFG-SEALED-ALIASES-01',

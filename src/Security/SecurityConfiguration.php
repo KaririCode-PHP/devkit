@@ -11,7 +11,8 @@ use KaririCode\Devkit\ValueObject\Sha256;
 use stdClass;
 
 /**
- * Owner-supplied declarative configuration; no checkout discovery or merging.
+ * Holds the providers an owner approves for the scans of a project, each with its pin, and the ones a scan requires. It
+ * is read from the one document the owner gives: nothing in the scanned project adds to it or changes it.
  *
  * @internal
  */
@@ -134,7 +135,7 @@ final readonly class SecurityConfiguration
             self::text($entry->version, '/\A[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}\z/'),
             new ProviderPin(
                 self::executablePath($entry->path),
-                self::text($entry->sha256, Sha256::PATTERN),
+                self::digest($entry->sha256),
                 new ExecutionBudget(self::limit($entry->timeout_ms, ExecutionBudget::MAX_TIMEOUT_MS), self::limit($entry->output_bytes, ExecutionBudget::MAX_OUTPUT_BYTES)),
             ),
         );
@@ -151,6 +152,11 @@ final readonly class SecurityConfiguration
         }
 
         return $value;
+    }
+
+    private static function digest(mixed $value): Sha256
+    {
+        return (\is_string($value) ? Sha256::tryFrom($value) : null) ?? throw InvalidProviderSpecificationException::invalidProviderText();
     }
 
     /** A provider path: absolute, of at most 4096 bytes, without control characters or `.` and `..` segments. */

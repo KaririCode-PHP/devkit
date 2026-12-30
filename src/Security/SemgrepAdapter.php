@@ -9,15 +9,17 @@ use KaririCode\Devkit\Exception\SemgrepIncompleteScanException;
 use KaririCode\Devkit\Exception\SemgrepInvalidReportException;
 use KaririCode\Devkit\Exception\SemgrepUnauditableScopeException;
 use KaririCode\Devkit\Exception\SemgrepUnsupportedVersionException;
+use KaririCode\Devkit\ValueObject\Sha256;
 use stdClass;
 
 /**
- * Semgrep scan with the rules shipped with the DevKit. The scope decides the provider: the PHP files of the
- * declared source directories are scanned as `semgrep` with the PHP rules, the configuration files of the
- * project as `semgrep-config` with the configuration rules.
- * Every file is named on the command line: Semgrep then scans it whatever a `.semgrepignore`, a `.gitignore`
- * or its default ignore patterns say. Only rule, location and classification are kept: never the message
- * or the matched code.
+ * Runs Semgrep or OpenGrep with the rules shipped with the DevKit, and reads the report into findings. The scope
+ * decides the rules: the PHP files of the declared source directories are scanned with the PHP rules, the configuration
+ * files of the project with the configuration rules. The engine and the scope together are the provider, such as
+ * `semgrep` and `opengrep-config`.
+ *
+ * Every file is named on the command line: Semgrep then scans it whatever a `.semgrepignore`, a `.gitignore` or its
+ * default ignore patterns say. Only rule, location and classification are kept: never the message or the matched code.
  *
  * @internal
  */
@@ -39,7 +41,7 @@ final readonly class SemgrepAdapter implements ScanProvider
     private const int MAX_DEPTH = 64;
 
     /** @param string $workspace Private directory of this run; the rules are copied there for Semgrep to read */
-    public function __construct(private string $version, private string $sha256, private SourceScope|ConfigurationScope $scope, private string $workspace, private RuleEngine $engine = RuleEngine::Semgrep)
+    public function __construct(private string $version, private Sha256 $sha256, private SourceScope|ConfigurationScope $scope, private string $workspace, private RuleEngine $engine = RuleEngine::Semgrep)
     {
         if (! $engine->supports($version)) {
             throw SemgrepUnsupportedVersionException::unsupported();

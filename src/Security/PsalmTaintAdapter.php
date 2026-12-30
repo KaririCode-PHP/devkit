@@ -9,12 +9,14 @@ use KaririCode\Devkit\Exception\PsalmIncompleteScanException;
 use KaririCode\Devkit\Exception\PsalmInvalidReportException;
 use KaririCode\Devkit\Exception\PsalmUnauditableSourceException;
 use KaririCode\Devkit\Exception\PsalmUnsupportedVersionException;
+use KaririCode\Devkit\ValueObject\Sha256;
 use ParseError;
 use stdClass;
 
 /**
- * Psalm taint analysis over the declared source directories, with a configuration written for this run.
- * Only issue type and location are kept: never the message, the code snippet or the taint trace.
+ * Runs the taint analysis of Psalm over the declared source directories, with a configuration written for this run, and
+ * reads its report into findings. Only issue type and location are kept: never the message, the code snippet or the
+ * taint trace.
  *
  * @internal
  */
@@ -29,7 +31,7 @@ final readonly class PsalmTaintAdapter implements ScanProvider
     private const int MAX_DEPTH = 64;
 
     /** @param string $workspace Private directory of this run; the generated Psalm configuration is written there */
-    public function __construct(private string $version, private string $sha256, private SourceScope $scope, private string $workspace)
+    public function __construct(private string $version, private Sha256 $sha256, private SourceScope $scope, private string $workspace)
     {
         if (! self::supports($version)) {
             throw PsalmUnsupportedVersionException::unsupported();

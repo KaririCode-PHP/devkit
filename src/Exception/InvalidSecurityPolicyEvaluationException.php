@@ -8,7 +8,7 @@ use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
 /**
- * The policy engine received a malformed scope or more reports than one run may hold.
+ * The policy engine received more reports than one run may hold, or something other than a list of them.
  *
  * @internal
  */
@@ -19,7 +19,7 @@ final class InvalidSecurityPolicyEvaluationException extends InvalidArgumentExce
         parent::__construct('Invalid policy evaluation input.', 9927);
     }
 
-    public static function malformedScopeOrReportList(): self
+    public static function malformedReportList(): self
     {
         return new self();
     }

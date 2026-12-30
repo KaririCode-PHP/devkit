@@ -14,6 +14,6 @@ final readonly class DeclaredContext
 {
     public function __construct(
         public ScannedSource $source,
-        public string $runId,
+        public RunId $runId,
     ) {}
 }
