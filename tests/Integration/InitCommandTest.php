@@ -57,7 +57,7 @@ final class InitCommandTest extends KcodeTestCase
         mkdir($this->projectRoot . '/.kcode/phpstan.neon', 0o777, true);
         $result = $this->kcode(['init', '--skip-install', '--config']);
 
-        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $this->assertStringNotContainsString('Generated', $result['stdout']);
         $this->assertSame("✗ Cannot write to \"{$this->projectRoot}/.kcode/phpstan.neon\". Check filesystem permissions.\n", $result['stderr']);
         $this->assertFileDoesNotExist($this->projectRoot . '/devkit.php');

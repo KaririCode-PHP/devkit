@@ -41,7 +41,7 @@ final class DocumentationExtractCommand extends AbstractCommand
         if ([] !== $arguments) {
             $this->error('Unexpected documentation extraction arguments.');
 
-            return 1;
+            return 2;
         }
 
         $root = $devkit->context()->projectRoot;

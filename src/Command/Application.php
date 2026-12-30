@@ -106,7 +106,7 @@ final class Application
         } catch (Throwable $exception) {
             TerminalOutput::write(STDERR, "\033[31m✗\033[0m " . self::failureText($exception) . PHP_EOL);
 
-            return $command->failed($argv, 1);
+            return $command->failed($argv, 2);
         }
     }
 

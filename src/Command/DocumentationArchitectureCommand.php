@@ -45,7 +45,7 @@ final class DocumentationArchitectureCommand extends AbstractCommand
         $boundaries = new DocumentationArchitectureBoundaries();
         $rules = $boundaries->parse($arguments);
         if ($rules instanceof Refusal) {
-            return $this->refuse($rules, 1);
+            return $this->refuse($rules, 2);
         }
 
         $symbols = new DocumentationSymbols()->extract($devkit->context()->projectRoot)->symbols;

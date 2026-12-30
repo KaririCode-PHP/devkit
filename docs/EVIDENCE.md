@@ -132,6 +132,7 @@ script.
 | `verify-manifest` | `bundle` |
 | `skip-audit` | `inventory profile correlation validation output --timeout seconds` |
 | `coverage-overlap` | `profile coverage output` |
+| `mutation-applicability` (unreleased) | `repository revision admitted-phar trusted-sha256 output --candidate-version 3.0.0` |
 | `mutation-orchestrator` | See the [experimental protocol](mutation-orchestration.md) |
 | `self-test` | No arguments: runs the tests of the scripts |
 

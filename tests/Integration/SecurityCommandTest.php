@@ -21,9 +21,32 @@ final class SecurityCommandTest extends KcodeTestCase
     public function printsItsUsageAndDescription(): void
     {
         $this->assertSame(
-            "Usage: kcode security [composer audit options...]\n\nRun composer audit for security vulnerabilities\n",
+            "Usage: kcode security [--json] [composer audit options...]\n\nRun composer audit for security vulnerabilities\n",
             $this->kcode(['security', '--help'])['stdout'],
         );
+    }
+
+    #[Test]
+    public function wrapsComposerInOneJsonDocument(): void
+    {
+        $result = $this->audit(\dirname($this->projectRoot) . '/bin', ['--json', '--locked']);
+        $this->assertSame(0, $result['exitCode']);
+        $this->assertSame('security', json_decode($result['stdout'], true, 32, \JSON_THROW_ON_ERROR)['command']);
+        $this->assertSame("composer audit --format=plain --no-ansi --locked\n", $this->composerCalls());
+    }
+
+    #[Test]
+    public function distinguishesAuditFindingsFromTransportFailureInJson(): void
+    {
+        $directory = \dirname($this->projectRoot) . '/audit';
+        mkdir($directory);
+        foreach ([1 => 1, 2 => 1, 3 => 1, 100 => 2] as $exit => $expected) {
+            file_put_contents($directory . '/composer', "#!/bin/sh\nexit {$exit}\n");
+            chmod($directory . '/composer', 0o755);
+            $result = $this->audit($directory, ['--json']);
+            $this->assertSame($expected, $result['exitCode']);
+            $this->assertSame($expected, json_decode($result['stdout'], true, 32, \JSON_THROW_ON_ERROR)['exit_code']);
+        }
     }
 
     #[Test]

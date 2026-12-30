@@ -50,6 +50,14 @@ final class SecurityScaCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function printsTheOutcomeByDefault(): void
+    {
+        $result = $this->kcode(['security:sca', ...$this->arguments()]);
+        $this->assertSame(0, $result['exitCode']);
+        $this->assertSame("Composer audit: passed\n", $result['stdout']);
+    }
+
+    #[Test]
     public function passesACleanAuditAndPrintsCanonicalEvidence(): void
     {
         $result = $this->sca();
@@ -384,7 +392,7 @@ final class SecurityScaCommandTest extends KcodeTestCase
      */
     private function sca(array $overrides = [], array $environment = []): array
     {
-        return $this->kcode(['security:sca', ...$this->arguments($overrides)], null, $environment);
+        return $this->kcode(['security:sca', '--json', ...$this->arguments($overrides)], null, $environment);
     }
 
     /**

@@ -38,7 +38,7 @@ final class DocumentationCommand extends AbstractCommand
         if ([] !== $arguments) {
             $this->error('Unexpected documentation command arguments.');
 
-            return 1;
+            return 2;
         }
 
         $inventory = new DocumentationInventory()->discover($devkit->context()->projectRoot);

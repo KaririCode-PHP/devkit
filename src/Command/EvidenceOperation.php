@@ -23,6 +23,7 @@ enum EvidenceOperation: string
     case SkipAudit = 'skip-audit';
     case CoverageOverlap = 'coverage-overlap';
     case MutationOrchestrator = 'mutation-orchestrator';
+    case MutationApplicability = 'mutation-applicability';
 
     /** Runs the tests of the other operations. */
     case SelfTest = 'self-test';
@@ -46,6 +47,7 @@ enum EvidenceOperation: string
         'test-coverage-overlap-contracts.py',
         'test-mutation-orchestrator.py',
         'test-mutation-runtime-profile.py',
+        'test-mutation-applicability.py',
     ];
 
     /** @return list<string> The bundled Python scripts it runs, in their order */
@@ -64,6 +66,7 @@ enum EvidenceOperation: string
             self::SkipAudit => ['mutation-skip-audit.py'],
             self::CoverageOverlap => ['coverage-overlap.py'],
             self::MutationOrchestrator => ['mutation-orchestrator.py'],
+            self::MutationApplicability => ['mutation-applicability.py'],
             self::SelfTest => self::TESTS,
             self::ArchitecturePolicyCheck => [],
         };

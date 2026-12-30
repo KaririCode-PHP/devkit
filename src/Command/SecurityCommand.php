@@ -32,7 +32,7 @@ final class SecurityCommand extends AbstractCommand
     #[Override]
     protected function usage(): string
     {
-        return 'kcode security [composer audit options...]';
+        return 'kcode security [--json] [composer audit options...]';
     }
 
     /** composer audit needs no .kcode/ tools, but must reach the container in --docker mode. */
@@ -43,11 +43,37 @@ final class SecurityCommand extends AbstractCommand
     }
 
     #[Override]
+    public function supportsJson(): bool
+    {
+        return true;
+    }
+
+    #[Override]
+    public function failed(array $arguments, int $status): int
+    {
+        return \in_array('--json', $arguments, true)
+            ? $this->printToolReport($this->name(), 2, [], [$this->name() => 'Check could not complete. See standard error.'])
+            : 2;
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        $this->banner('KaririCode Devkit — Security Audit');
+        $json = $this->hasFlag($arguments, '--json');
+        if (! $json) {
+            $this->banner('KaririCode Devkit — Security Audit');
+        }
 
-        $result = $devkit->run(QualityTool::ComposerAudit, $arguments);
+        $result = $devkit->run(QualityTool::ComposerAudit, $this->passthrough($arguments, ['--json']));
+        if ($json) {
+            $status = match ($result->exitCode) {
+                0 => 0,
+                1, 2, 3 => 1,
+                default => 2,
+            };
+
+            return $this->printToolReport($this->name(), $status, [$result]);
+        }
 
         $this->line($result->output());
         $this->line();

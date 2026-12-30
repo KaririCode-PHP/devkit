@@ -47,11 +47,11 @@ final class DocumentationPortalContentCommand extends AbstractCommand
         if (1 !== \count($arguments)) {
             $this->error('Expected one knowledge artifact file.');
 
-            return 1;
+            return 2;
         }
         $artifacts = DocumentationArtifactFiles::read($arguments);
         if ($artifacts instanceof Refusal) {
-            return $this->refuse($artifacts, 1);
+            return $this->refuse($artifacts, 2);
         }
         $content = new DocumentationPortalContent()->build($devkit->context()->projectRoot, $artifacts[0], ! $preview);
         $this->line(json_encode(PortalContentRecord::fields($content), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));

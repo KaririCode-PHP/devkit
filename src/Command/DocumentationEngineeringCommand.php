@@ -46,7 +46,7 @@ final class DocumentationEngineeringCommand extends AbstractCommand
         if ([] !== $arguments && ['--strict'] !== $arguments) {
             $this->error('Expected --strict or no arguments.');
 
-            return 1;
+            return 2;
         }
         $root = $devkit->context()->projectRoot;
         $strict = [] !== $arguments;

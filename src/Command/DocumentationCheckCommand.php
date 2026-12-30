@@ -41,7 +41,7 @@ final class DocumentationCheckCommand extends AbstractCommand
         if ([] !== $arguments) {
             $this->error('Unexpected documentation check arguments.');
 
-            return 1;
+            return 2;
         }
 
         $root = $devkit->context()->projectRoot;

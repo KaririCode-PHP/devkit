@@ -54,7 +54,7 @@ final class DocumentationQualityCommand extends AbstractCommand
         if ([] !== $arguments && ['--require-complete'] !== $arguments) {
             $this->error('Expected --require-complete or no arguments.');
 
-            return 1;
+            return 2;
         }
         $verification = new DocumentationQuality()->verifyExamples($root, [] !== $arguments);
         $this->line(json_encode(ExampleVerificationRecord::fields($verification), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
@@ -69,7 +69,7 @@ final class DocumentationQualityCommand extends AbstractCommand
         if ([] !== $arguments && ! $minimum instanceof CoverageMinimum) {
             $this->error('Expected --min=0..100 or no arguments.');
 
-            return 1;
+            return 2;
         }
         $coverage = new DocumentationQuality()->coverage($root, $minimum);
         $this->line(json_encode(ApiCoverageRecord::fields($coverage), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));

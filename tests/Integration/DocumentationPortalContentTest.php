@@ -89,7 +89,7 @@ final class DocumentationPortalContentTest extends KcodeTestCase
             foreach ($invocations as $arguments) {
                 $result = $this->kcode(['docs:portal:content', ...$arguments]);
 
-                $this->assertSame(1, $result['exitCode'], implode(' ', $arguments));
+                $this->assertSame(2, $result['exitCode'], implode(' ', $arguments));
                 $this->assertSame('', $result['stdout']);
                 $this->assertStringContainsString($message, $result['stderr']);
             }

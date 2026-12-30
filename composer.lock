@@ -4,20 +4,20 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4311273b82d3ed477d01e79b7d16cc2b",
+    "content-hash": "86702793dd0b8f890a119ff93b22fa0e",
     "packages": [
         {
             "name": "kariricode/contract",
-            "version": "v2.17.4",
+            "version": "v3.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/KaririCode-PHP/contract.git",
-                "reference": "6b29e4867a790b0f839bce9e68ac81180f7e7f8a"
+                "reference": "5fc537e0eeb9166702a9f7b7cfa3472e7358254a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/KaririCode-PHP/contract/zipball/6b29e4867a790b0f839bce9e68ac81180f7e7f8a",
-                "reference": "6b29e4867a790b0f839bce9e68ac81180f7e7f8a",
+                "url": "https://api.github.com/repos/KaririCode-PHP/contract/zipball/5fc537e0eeb9166702a9f7b7cfa3472e7358254a",
+                "reference": "5fc537e0eeb9166702a9f7b7cfa3472e7358254a",
                 "shasum": ""
             },
             "require": {
@@ -34,10 +34,10 @@
                         "level": 1,
                         "version": "5.0"
                     },
-                    "spec": "4.11.0"
+                    "spec": "4.12.0"
                 },
                 "branch-alias": {
-                    "dev-main": "2.x-dev"
+                    "dev-main": "3.x-dev"
                 }
             },
             "autoload": {
@@ -71,8 +71,8 @@
                 "issues": "https://github.com/KaririCode-PHP/contract/issues",
                 "source": "https://github.com/KaririCode-PHP/contract"
             },
-            "time": "2026-12-28T18:31:06+00:00",
-            "published-time": "2026-12-28T18:35:47+00:00"
+            "time": "2026-12-30T17:37:17+00:00",
+            "published-time": "2026-12-30T17:40:01+00:00"
         }
     ],
     "packages-dev": [

@@ -33,7 +33,7 @@ final class QualityScriptTest extends TestCase
     public static function scripts(): iterable
     {
         yield 'complexity' => [QualityScript::complexity(), 'complexity', 'complexity.php', true, true, true];
-        yield 'secret:scan' => [QualityScript::secretScan(), 'secret:scan', 'secret-scan.php', false, false, false];
+        yield 'secret:scan' => [QualityScript::secretScan(), 'secret:scan', 'secret-scan.php', false, true, false];
         yield 'sbom' => [QualityScript::sbom(), 'sbom', 'sbom.php', false, false, false];
         yield 'config:providers' => [QualityScript::configProviders(), 'config:providers', 'config-providers.php', false, true, false];
         yield 'coverage:evidence' => [QualityScript::coverageEvidence(), 'coverage:evidence', 'coverage-evidence.php', true, false, false];

@@ -83,7 +83,7 @@ final class DocumentationTraceabilityTest extends KcodeTestCase
     {
         $result = $this->kcode(['docs:traceability', '--strict']);
 
-        $this->assertSame(1, $result['exitCode']);
+        $this->assertSame(2, $result['exitCode']);
         $this->assertSame('', $result['stdout']);
         $this->assertStringContainsString('Expected --require-manifest or no arguments.', $result['stderr']);
     }

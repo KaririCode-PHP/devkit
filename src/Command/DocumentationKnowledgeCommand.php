@@ -53,11 +53,11 @@ final class DocumentationKnowledgeCommand extends AbstractCommand
         if ([] === $arguments || (! $this->federation && 1 !== \count($arguments))) {
             $this->error('Expected knowledge artifact file paths.');
 
-            return 1;
+            return 2;
         }
         $artifacts = DocumentationArtifactFiles::read($arguments);
         if ($artifacts instanceof Refusal) {
-            return $this->refuse($artifacts, 1);
+            return $this->refuse($artifacts, 2);
         }
         if ($this->federation) {
             $federation = new DocumentationKnowledgeFederation()->build($artifacts, $publication);

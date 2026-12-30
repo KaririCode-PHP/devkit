@@ -132,7 +132,7 @@ final class ProvisioningTest extends KcodeTestCase
         $result = $this->kcode(['test']);
 
         $this->assertSame(
-            [1, "✗ Cannot read \"{$this->projectRoot}/devkit.lock\". Check filesystem permissions.\n"],
+            [2, "✗ Cannot read \"{$this->projectRoot}/devkit.lock\". Check filesystem permissions.\n"],
             [$result['exitCode'], $result['stderr']],
         );
         $this->assertSame('', $this->composerCalls());
@@ -154,7 +154,7 @@ final class ProvisioningTest extends KcodeTestCase
 
             foreach ($results as $tool => $result) {
                 $this->assertSame(
-                    [1, "✗ Cannot read \"{$bin}/{$tool}\". Check filesystem permissions.\n"],
+                    [2, "✗ Cannot read \"{$bin}/{$tool}\". Check filesystem permissions.\n"],
                     [$result['exitCode'], $result['stderr']],
                     $result['stdout'],
                 );

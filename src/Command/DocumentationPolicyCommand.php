@@ -60,7 +60,7 @@ final class DocumentationPolicyCommand extends AbstractCommand
 
         $policy = $this->policy($arguments);
         if ($policy instanceof Refusal) {
-            return $this->refuse($policy, 1);
+            return $this->refuse($policy, 2);
         }
         $quality = new DocumentationQuality();
         $report = new QualityReport(
@@ -86,7 +86,7 @@ final class DocumentationPolicyCommand extends AbstractCommand
         if ([] !== $arguments) {
             $this->error('Unexpected reference check arguments.');
 
-            return 1;
+            return 2;
         }
         $report = new DocumentationReferences()->check($root);
         $this->line(json_encode(AnchorRecord::fields($report), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));

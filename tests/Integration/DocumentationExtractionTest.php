@@ -676,7 +676,7 @@ final class DocumentationExtractionTest extends KcodeTestCase
         foreach (['docs:extract', 'docs:examples'] as $command) {
             $result = $this->kcode([$command, 'src']);
 
-            $this->assertSame(1, $result['exitCode'], $command);
+            $this->assertSame(2, $result['exitCode'], $command);
             $this->assertSame('', $result['stdout'], $command);
             $this->assertStringContainsString('Unexpected documentation extraction arguments.', $result['stderr']);
         }

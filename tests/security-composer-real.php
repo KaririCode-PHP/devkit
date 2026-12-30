@@ -64,7 +64,7 @@ declare(strict_types=1);
             $write($project . '/.kcode', $toolchain['fixture'], $toolchain['manifest'] ?? [], null);
         }
         $command = [
-            PHP_BINARY, $launcher, '--no-docker', 'security:sca',
+            PHP_BINARY, $launcher, '--no-docker', 'security:sca', '--json',
             '--composer=' . $composer, '--composer-version=' . $version, '--composer-sha256=' . ($pin ?? $digest),
             '--composer-home=' . $sandbox . '/home', '--revision=' . str_repeat('a', 40),
             '--source-sha256=' . hash_file('sha256', $project . '/composer.lock'), '--state=dirty',

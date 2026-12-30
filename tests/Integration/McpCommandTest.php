@@ -104,7 +104,7 @@ final class McpCommandTest extends KcodeTestCase
         $this->assertSame(0, $result['exitCode'], $result['stderr']);
         [, $quality, $commands] = $this->responses($result['stdout']);
         // The command that needs a project is started all the same, in the directory of the server, and says why it stops.
-        $this->assertSame([1, false], [$quality['result']['structuredContent']['exit_code'], $quality['result']['structuredContent']['passed']]);
+        $this->assertSame([2, false], [$quality['result']['structuredContent']['exit_code'], $quality['result']['structuredContent']['passed']]);
         $this->assertStringContainsString(\sprintf('No composer.json found in "%s". Run from a PHP project root.', $outside), $quality['result']['structuredContent']['output']);
         $this->assertSame(0, $commands['result']['structuredContent']['exit_code']);
         $this->assertContains('mcp', array_column($commands['result']['structuredContent']['report']['commands'], 'name'));

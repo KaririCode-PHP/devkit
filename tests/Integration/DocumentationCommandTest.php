@@ -48,7 +48,7 @@ final class DocumentationCommandTest extends KcodeTestCase
         $this->assertSame(1, $result['exitCode']);
         $this->assertStringContainsString('Missing required source: README.md', $result['stdout']);
         $this->assertSame(0, $this->kcode(['docs:discover'])['exitCode']);
-        $this->assertSame(1, $this->kcode(['docs:verify', '--unknown'])['exitCode']);
+        $this->assertSame(2, $this->kcode(['docs:verify', '--unknown'])['exitCode']);
     }
 
     #[Test]
@@ -59,7 +59,7 @@ final class DocumentationCommandTest extends KcodeTestCase
         }
 
         $result = $this->kcode(['docs:discover']);
-        $this->assertSame(1, $result['exitCode']);
+        $this->assertSame(2, $result['exitCode']);
         $this->assertSame('✗ Documentation source cannot be a symbolic link: ' . $this->projectRoot . "/README.md\n", $result['stderr']);
     }
 
@@ -75,7 +75,7 @@ final class DocumentationCommandTest extends KcodeTestCase
         foreach (['docs:discover', 'docs:lint', 'docs:extract'] as $command) {
             $result = $this->kcode([$command]);
 
-            $this->assertSame(1, $result['exitCode'], $command);
+            $this->assertSame(2, $result['exitCode'], $command);
             $this->assertSame('', $result['stdout'], $command);
             $this->assertSame("✗ Cannot hash documentation source: README.md\n", $result['stderr'], $command);
         }
@@ -91,7 +91,7 @@ final class DocumentationCommandTest extends KcodeTestCase
 
         $result = $this->kcode(['docs:discover']);
 
-        $this->assertSame(1, $result['exitCode']);
+        $this->assertSame(2, $result['exitCode']);
         $this->assertSame("✗ Documentation source cannot be a symbolic link.\n", $result['stderr']);
     }
 

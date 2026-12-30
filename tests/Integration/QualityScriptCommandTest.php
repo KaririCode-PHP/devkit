@@ -26,6 +26,24 @@ use PHPUnit\Framework\Attributes\TestWith;
 final class QualityScriptCommandTest extends KcodeTestCase
 {
     #[Test]
+    public function secretScanReportsEachStatusAsOneDocument(): void
+    {
+        foreach ([0, 1, 2] as $status) {
+            $arguments = ['secret:scan', '--json'];
+            if (1 === $status) {
+                file_put_contents($this->projectRoot . '/planted.env', 'AWS_KEY=AKIA' . str_repeat('Z', 16));
+            }
+            if (2 === $status) {
+                $arguments[] = '--invalid';
+            }
+            $result = $this->kcode($arguments);
+            $this->assertSame($status, $result['exitCode']);
+            $this->assertSame($status, json_decode($result['stdout'], true, 32, JSON_THROW_ON_ERROR)['exit_code']);
+            $this->assertStringNotContainsString(str_repeat('Z', 16), $result['stdout']);
+        }
+    }
+
+    #[Test]
     public function secretScanUsesTheProjectRootAndPropagatesFailures(): void
     {
         $result = $this->kcode(['secret:scan', '--self-test']);
@@ -1013,7 +1031,7 @@ final class QualityScriptCommandTest extends KcodeTestCase
     public static function scripts(): iterable
     {
         yield 'complexity' => ['complexity', '[<source-dir> [<baseline.json>]] [--json]', 'Check architectural complexity budgets [source-dir [baseline.json]]'];
-        yield 'secret:scan' => ['secret:scan', '[--self-test]', 'Scan project files for credential patterns [--self-test]'];
+        yield 'secret:scan' => ['secret:scan', '[--self-test] [--json]', 'Scan project files for credential patterns [--self-test]'];
         yield 'sbom' => ['sbom', '[<output>]', 'Generate CycloneDX 1.5 from Composer locks [output]'];
         yield 'config:providers' => ['config:providers', '[<source-dir>] [--json]', 'Check that the configuration each ConfigProvider declares agrees with itself [source-dir]'];
         yield 'coverage:evidence' => ['coverage:evidence', '<coverage.php> <repository> <revision> <run_id> <output.json>', 'Export trusted PHPUnit line-coverage evidence'];

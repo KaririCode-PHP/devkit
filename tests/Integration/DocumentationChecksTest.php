@@ -96,7 +96,7 @@ final class DocumentationChecksTest extends KcodeTestCase
         foreach (['docs:lint', 'docs:provenance'] as $command) {
             $result = $this->kcode([$command, 'README.md']);
 
-            $this->assertSame(1, $result['exitCode'], $command);
+            $this->assertSame(2, $result['exitCode'], $command);
             $this->assertSame('', $result['stdout'], $command);
             $this->assertStringContainsString('Unexpected documentation check arguments.', $result['stderr']);
         }

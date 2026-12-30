@@ -40,7 +40,7 @@ final class DocumentationTraceabilityCommand extends AbstractCommand
         if ([] !== $arguments && ['--require-manifest'] !== $arguments) {
             $this->error('Expected --require-manifest or no arguments.');
 
-            return 1;
+            return 2;
         }
 
         $report = new DocumentationTraceability()->build($devkit->context()->projectRoot, [] !== $arguments);

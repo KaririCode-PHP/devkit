@@ -36,7 +36,7 @@
     ],
     "require": {
         "php": ">=8.4",
-        "kariricode/contract": "~2.17.2"
+        "kariricode/contract": "^3.0"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.64",
@@ -111,7 +111,7 @@
             "asvs": {
                 "level": 1
             },
-            "spec": "4.11.1"
+            "spec": "4.12.0"
         }
     },
     "minimum-stability": "stable",

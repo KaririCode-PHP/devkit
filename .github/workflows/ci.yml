@@ -685,7 +685,7 @@ jobs:
     name: Release Candidate Attestation
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    needs: [build-phar, quality, mutation, composer-transport-proof]
+    needs: [build-phar, quality, mutation, performance-proof, composer-transport-proof]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       id-token: write

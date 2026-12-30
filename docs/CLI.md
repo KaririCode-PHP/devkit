@@ -133,7 +133,7 @@ readiness: see [Evidence](EVIDENCE.md) and [Mutation testing](MUTATION.md).
 | Command | Behavior and options |
 |---|---|
 | `complexity [source-dir [baseline.json]] [--json]` | Check the complexity budgets of methods and classes; exit 1 on a hard violation. `--json` (since 1.16.0) emits the standard quality-tool report with exit 0 for a completed pass, 1 for findings, or 2 for an incomplete check. Since 1.5.0 an option, a third argument or a missing source directory exits 2. Since 1.6.0 the budgets come from the [bundled specification](#specification-conformance), and the summary names its version. Since 1.14.0 it also checks the cognitive complexity of each method and named function, which no baseline entry accepts ([ADR-040](adr/ADR-040-first-party-cognitive-complexity.md)). Since 1.9.0 a baseline entry whose reason is `hot-path:<benchmark>/<mode>` keeps a breach for a hot path (§13.5 of the specification) and passes only while `devkit.php` declares that lane of `perf:cachegrind`; when the `performance` entry cannot be read, such an entry exits 2 ([ADR-030](adr/ADR-030-hot-path-complexity-entries.md)). Since 1.16.1 a source file that does not parse, a baseline it cannot use or a missing toolchain is named in one line; earlier releases printed a PHP trace. |
-| `secret:scan` | Scan the project files for credential patterns; `--self-test` checks that a planted key is found. Since 1.5.0 any other argument exits 2. Exit 1 on a finding, and since 1.16.1 exit 2 when a file cannot be read or the scan cannot start, which earlier releases ended with a PHP error or with 1. |
+| `secret:scan` | Scan the project files for credential patterns; `--self-test` checks that a planted key is found. Use `--json` for a tool report (unreleased). Unknown arguments exit 2. Exit 1 on a finding, and since 1.16.1 exit 2 when a file cannot be read or the scan cannot start, which earlier releases ended with a PHP error or with 1. |
 | `sbom [output]` | Write a CycloneDX 1.5 document from the Composer locks. Since 1.4.0 it also records scopes, the dependency graph and unresolved requirements. Since 1.5.0 an option or a second argument exits 2 and writes nothing, where 1.4.0 and earlier wrote the document to a file of that name. Since 1.16.1 a manifest or a lock it cannot use, or an output it cannot write, exits 2 with one line that says what is wrong; earlier releases printed a PHP trace and exited 255, or passed. |
 | `config:providers [source-dir] [--json]` | (since 1.12.0) Build each class of `src/` that implements `KaririCode\Contract\Configuration\ConfigProvider` and check its namespace, defaults and schema against each other: one owner per namespace, no key written twice, a type for each default, a type that exists for each key and a default of that type or null, which `kariricode/configurator` accepts under any type. It runs the code of the project on the project's own `vendor/`. Exit 1 when a provider disagrees with itself, 2 when one could not be asked or, since 1.16.1, a source file cannot be read or `vendor/autoload.php` does not load. It does not boot the component, so a pass is not evidence that the component works with the configuration. `--json` (since 1.16.0) emits the standard quality-tool report with the same check outcome. |
 | `coverage:evidence <coverage.php> <repository> <revision> <run-id> <output.json>` | Export trusted PHPUnit line-coverage evidence. Exit 2 when the toolchain, the report or a line of it cannot be used. |
@@ -225,7 +225,7 @@ kcode spec:check --json > conformance.json
 
 | Command | Behavior |
 |---|---|
-| `security` | `composer audit` of the project. |
+| `security` | `composer audit` of the project. Use `--json` for a tool report (unreleased). JSON maps Composer statuses 1–3 to findings and other nonzero statuses to incomplete. Plain mode preserves Composer status for assure. |
 | `security:doctor` | Report the startup trust mode; reads no project and runs no check. `--help` does not list it. |
 | `security:sca` | [Pinned Composer audit](#pinned-composer-audit) of a lock. |
 | `security:scan` | [Unified security scan](#unified-security-scan) with the configured providers. |
@@ -333,14 +333,14 @@ sources.
 ## Pinned Composer audit
 
 ```bash
-kcode --no-docker security:sca \
+kcode --no-docker security:sca --json \
   --composer=/usr/local/bin/composer --composer-version=2.11.3 --composer-sha256=<sha256> \
   --composer-home=/var/lib/kcode/composer-home \
   --revision="$(git rev-parse HEAD)" --source-sha256="$(sha256sum composer.lock | cut -d' ' -f1)" --state=clean
 ```
 
 Audits `composer.lock` with a Composer executable you approved (stable 2.x, 2.8.0 or newer) and prints
-canonical evidence JSON. Every option shown is required. `--scope=toolchain` audits `.kcode/composer.lock`
+canonical evidence JSON. Without `--json` the command prints a human-readable outcome (unreleased). The other options shown are required. `--scope=toolchain` audits `.kcode/composer.lock`
 instead, as a separate provider. Exit 0: complete, no finding. Exit 1: complete, with advisories or
 abandoned packages. Exit 2: incomplete or refused. It runs on a trusted Linux host only and needs a
 dedicated Composer home and access to the advisory source. It does not replace `kcode security`.

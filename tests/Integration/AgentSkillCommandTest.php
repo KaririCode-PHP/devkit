@@ -88,7 +88,7 @@ final class AgentSkillCommandTest extends KcodeTestCase
     {
         $result = $this->kcode(['agent:skill'], \dirname($this->projectRoot), $this->withUnreadable(\dirname(__DIR__, 2) . '/resources'));
 
-        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $this->assertSame('', $result['stdout']);
         $this->assertStringContainsString('The bundled agent skill cannot be read.', $result['stderr']);
     }

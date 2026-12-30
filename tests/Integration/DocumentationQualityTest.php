@@ -42,7 +42,7 @@ final class DocumentationQualityTest extends KcodeTestCase
         $this->assertSame(66.67, $report['percentage']);
         $this->assertSame(['missing'], array_column($report['missing'], 'name'));
         $this->assertSame(1, $this->kcode(['docs:coverage', '--min=67'])['exitCode']);
-        $this->assertSame(1, $this->kcode(['docs:coverage', '--min=101'])['exitCode']);
+        $this->assertSame(2, $this->kcode(['docs:coverage', '--min=101'])['exitCode']);
     }
 
     #[Test]
@@ -100,7 +100,7 @@ final class DocumentationQualityTest extends KcodeTestCase
         foreach ([['--strict'], ['--require-complete', '--require-complete']] as $arguments) {
             $result = $this->kcode(['docs:examples:verify', ...$arguments]);
 
-            $this->assertSame(1, $result['exitCode'], implode(' ', $arguments));
+            $this->assertSame(2, $result['exitCode'], implode(' ', $arguments));
             $this->assertSame('', $result['stdout']);
             $this->assertStringContainsString('Expected --require-complete or no arguments.', $result['stderr']);
         }

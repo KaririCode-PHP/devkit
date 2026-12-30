@@ -46,11 +46,11 @@ final class DocumentationPortalCommand extends AbstractCommand
         if ([] === $arguments) {
             $this->error('Expected knowledge artifact file paths.');
 
-            return 1;
+            return 2;
         }
         $artifacts = DocumentationArtifactFiles::read($arguments);
         if ($artifacts instanceof Refusal) {
-            return $this->refuse($artifacts, 1);
+            return $this->refuse($artifacts, 2);
         }
         $catalog = new DocumentationPortalCatalog()->build($artifacts, ! $preview);
         $this->line(json_encode(PortalCatalogRecord::fields($catalog), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));

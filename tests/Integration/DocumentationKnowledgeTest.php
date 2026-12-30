@@ -113,7 +113,7 @@ final class DocumentationKnowledgeTest extends KcodeTestCase
 
         $result = $this->kcode(array_map(static fn(string $argument): string => str_replace('{root}', $root, $argument), $arguments));
 
-        $this->assertSame([1, '', '✗ ' . str_replace('{root}', $root, $message) . "\n"], [$result['exitCode'], $result['stdout'], $result['stderr']]);
+        $this->assertSame([2, '', '✗ ' . str_replace('{root}', $root, $message) . "\n"], [$result['exitCode'], $result['stdout'], $result['stderr']]);
     }
 
     /** @return iterable<string, array{non-empty-list<string>, string}> */

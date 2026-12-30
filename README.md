@@ -381,13 +381,13 @@ Declared in `composer.json` under `extra.kariricode`, and checked by
 
 | Standard | Declared |
 |---|---|
-| KaririCode Specification | 4.11.1 |
+| KaririCode Specification | 4.12.0 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 1 |
 
 [SECURITY.md](SECURITY.md#asvs-50-map) maps each level 1 requirement of the
 ASVS to the test that verifies it, or says why it does not apply. The
-[quality record](docs/quality/QD-V4111-COMPLIANCE.md) has the measured result of
+[quality record](docs/quality/QD-V4120-COMPLIANCE.md) has the measured result of
 each gate and the known divergences from the Specification. `kcode` checks other
 projects against the version of the Specification it bundles, whose tag, commit
 and digest are in
@@ -431,7 +431,7 @@ They delegate to the DevKit commands using the committed configuration.
 `composer security` (since 1.16.1) runs the security gate; it needs a clean checkout
 and the pinned Gitleaks and Semgrep.
 `composer test-conformance` (since 1.16.0) runs the source and test
-checks of §29.2 that are automated so far; the [quality record](docs/quality/QD-V4111-COMPLIANCE.md)
+checks of §29.2 that are automated so far; the [quality record](docs/quality/QD-V4120-COMPLIANCE.md)
 names the rules it does not cover.
 [Building](docs/BUILDING.md) describes the PHAR build, and [CI](docs/CI.md)
 the gates a pull request passes.

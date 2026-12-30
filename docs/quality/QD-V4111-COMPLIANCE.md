@@ -12,7 +12,7 @@ One commit follows that revision. It adds this record and changes no other file.
 
 **Standards:** Specification 4.11.1; ARFA 1.3 level 1; ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`).
 
-**Status: PASS.** Every automated gate passes. This is the first release that meets G1 and G5: the
+**Historical CI results only.** Release admission was not established. This is the first release that meets G1 and G5: the
 [record of 1.15.0](QD-V4110-COMPLIANCE.md) said FAIL for both, and 1.16.0 was published without a record.
 
 | Gate (§29.3) | Result | Decided by |
@@ -20,7 +20,7 @@ One commit follows that revision. It adds this record and changes no other file.
 | G1: all §29.1 checks pass | PASS | Each row [below](#gates-291) |
 | G4: ARFA and ASVS levels declared | PASS | `kcode spec:check` |
 | G5: no known antipattern (§18) | PASS | The conformance suite, and [a reviewer](#not-automated) for the rows of §18 that no test decides |
-| G6: the security gate (§24) ends `passed` | PASS | The security rows below |
+| G6: the security gate (§24) ends `passed` | NOT VERIFIED | Self-scan only. No independent receipt is established here. |
 
 ## Gates (§29.1)
 

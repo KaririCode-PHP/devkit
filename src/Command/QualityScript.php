@@ -60,7 +60,8 @@ final readonly class QualityScript
             command: 'secret:scan',
             file: 'secret-scan.php',
             description: 'Scan project files for credential patterns [--self-test]',
-            synopsis: '[--self-test]',
+            synopsis: '[--self-test] [--json]',
+            reports: true,
         );
     }
 

@@ -62,9 +62,24 @@ final class SecurityScaCommand extends AbstractCommand
     }
 
     #[Override]
+    public function supportsJson(): bool
+    {
+        return true;
+    }
+
+    #[Override]
+    public function failed(array $arguments, int $status): int
+    {
+        return \in_array('--json', $arguments, true)
+            ? $this->printToolReport($this->name(), 2, [], [$this->name() => 'Check could not complete. See standard error.'])
+            : 2;
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        $options = $this->options($arguments);
+        $json = $this->hasFlag($arguments, '--json');
+        $options = $this->options($this->passthrough($arguments, ['--json']));
         if (null === $options) {
             $this->error('Invalid arguments; see kcode security:sca --help.');
 
@@ -125,16 +140,16 @@ final class SecurityScaCommand extends AbstractCommand
             return 2;
         }
 
-        return $this->report($scan);
+        return $this->report($scan, $json);
     }
 
     /**
      * Print the evidence of the audit and why it is incomplete when it is, and give its exit status: 0 no
      * finding blocks, 1 a finding blocks, 2 the audit is incomplete.
      */
-    private function report(ScanResult $scan): int
+    private function report(ScanResult $scan, bool $json): int
     {
-        $this->line($scan->evidence);
+        $this->line($json ? $scan->evidence : 'Composer audit: ' . $scan->decision->outcome()->value);
         foreach ($scan->decision->reasons as $reason) {
             if (PolicyReasonKind::BlockingFinding !== $reason->kind) {
                 $this->error($this->explain($reason->status));
@@ -207,9 +222,9 @@ final class SecurityScaCommand extends AbstractCommand
         $this->line(<<<'TEXT'
             Usage: kcode [--no-docker] security:sca --composer=<path> --composer-version=<x.y.z> --composer-sha256=<sha256>
                      --composer-home=<dir> --revision=<commit> --source-sha256=<sha256> --state=<clean|dirty>
-                     [--scope=<project|toolchain>]
+                     [--scope=<project|toolchain>] [--json]
 
-            Audits a Composer lock with an independently approved Composer executable and prints canonical evidence JSON.
+            Audits a Composer lock with an independently approved Composer executable and prints canonical evidence with --json.
             Every option except --scope is required. Each is given once, as --name=value.
 
               --scope             project (default): composer.lock, reported by the composer-audit provider.

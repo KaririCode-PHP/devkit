@@ -129,6 +129,11 @@ final class EvidenceCommand extends AbstractCommand
                 throw EvidenceWorkspaceException::resourceUnavailable($script);
             }
         }
+
+        $helper = 'mutation-declarations.php';
+        if (! @copy(\dirname(__DIR__, 2) . '/resources/quality/' . $helper, $directory . '/' . $helper)) {
+            throw EvidenceWorkspaceException::resourceUnavailable($helper);
+        }
     }
 
     /** @return list<string> Every bundled file: what the operations run, the modules it imports, and the tests of both */

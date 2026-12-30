@@ -47,12 +47,12 @@ final class DocumentationExportCommand extends AbstractCommand
         } elseif ([] !== $arguments && ['--provenance'] !== $arguments) {
             $this->error('Expected --provenance, --release=TAG or no arguments.');
 
-            return 1;
+            return 2;
         }
 
         $export = new DocumentationKnowledgeExport()->build($devkit->context()->projectRoot, ['--provenance'] === $arguments, $tag);
         if ($export instanceof Refusal) {
-            return $this->refuse($export, 1);
+            return $this->refuse($export, 2);
         }
         $this->line(json_encode(KnowledgeExportRecord::fields($export), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 

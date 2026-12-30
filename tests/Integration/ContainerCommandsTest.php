@@ -78,7 +78,7 @@ final class ContainerCommandsTest extends KcodeTestCase
         chmod($this->projectRoot . '/.kcode/docker', 0o700);
 
         $this->assertSame(
-            [1, "✗ Cannot read \"{$this->projectRoot}/.kcode/docker/compose.yaml\". Check filesystem permissions.\n"],
+            [2, "✗ Cannot read \"{$this->projectRoot}/.kcode/docker/compose.yaml\". Check filesystem permissions.\n"],
             [$result['exitCode'], $result['stderr']],
         );
         $this->assertSame($started, $this->dockerCalls());

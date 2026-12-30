@@ -93,7 +93,7 @@ final class DocumentationExportTest extends KcodeTestCase
         foreach ([['--unknown'], ['--provenance', '--provenance'], ['--provenance', '--release=v1.2.3'], ['--release']] as $arguments) {
             $result = $this->kcode(['docs:export', ...$arguments]);
 
-            $this->assertSame(1, $result['exitCode'], implode(' ', $arguments));
+            $this->assertSame(2, $result['exitCode'], implode(' ', $arguments));
             $this->assertSame('', $result['stdout']);
             $this->assertStringContainsString('Expected --provenance, --release=TAG or no arguments.', $result['stderr']);
         }
@@ -133,7 +133,7 @@ final class DocumentationExportTest extends KcodeTestCase
 
         foreach (['', 'v1.2', 'latest', 'v1.2.3+build'] as $tag) {
             $result = $this->kcode(['docs:export', '--release=' . $tag]);
-            $this->assertSame([1, '', "✗ Expected a version tag such as v1.2.3.\n"], [$result['exitCode'], $result['stdout'], $result['stderr']], $tag);
+            $this->assertSame([2, '', "✗ Expected a version tag such as v1.2.3.\n"], [$result['exitCode'], $result['stdout'], $result['stderr']], $tag);
         }
     }
 

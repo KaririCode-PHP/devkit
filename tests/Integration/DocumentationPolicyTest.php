@@ -84,7 +84,7 @@ final class DocumentationPolicyTest extends KcodeTestCase
     {
         $result = $this->kcode($arguments);
 
-        $this->assertSame([1, '', '✗ ' . $message . "\n"], [$result['exitCode'], $result['stdout'], $result['stderr']]);
+        $this->assertSame([2, '', '✗ ' . $message . "\n"], [$result['exitCode'], $result['stdout'], $result['stderr']]);
     }
 
     /** @return iterable<string, array{non-empty-list<string>, string}> */
