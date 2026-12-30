@@ -83,10 +83,29 @@ final class PerfCachegrindCommandTest extends KcodeTestCase
         self::assertStringContainsString('not a schema 1.0 document', $bad['stderr']);
 
         unlink($path);
+        $absent = $this->gate([]);
+        self::assertSame([2, true], [$absent['exitCode'], str_contains($absent['stderr'], "✗ No instruction baseline at {$path}: run kcode perf:cachegrind --update-baseline")]);
+
         mkdir($path);
         $blocked = $this->gate(['--update-baseline']);
         self::assertSame(2, $blocked['exitCode']);
         self::assertStringContainsString('Cannot write the instruction baseline', $blocked['stderr']);
+    }
+
+    #[Test]
+    public function doesNotAskForANewBaselineInPlaceOfOneItCannotRead(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        $path = $this->projectRoot . '/instructions.json';
+        file_put_contents($path, '{}');
+        chmod($path, 0o000);
+        $result = $this->gate([]);
+
+        self::assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        self::assertStringEndsWith("✗ Cannot read the instruction baseline {$path}.\n", $result['stderr']);
+        self::assertStringNotContainsString('--update-baseline', $result['stderr']);
     }
 
     #[Test]

@@ -14,7 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 No command, option, setting, scanner rule or policy threshold changes. A pipeline can see what *Fixed* lists: the commands
 that passed although they could not read or write a file now name it, and most of them stop; a check that could not run ends
-with 2, incomplete, instead of another status; and one published schema accepts a document that it wrongly refused.
+with 2, incomplete, instead of another status; `kcode sbom` refuses packages and requirements that it cannot use, where it
+passed; and one published schema accepts a document that it wrongly refused.
 
 ### Added
 
@@ -66,13 +67,22 @@ with 2, incomplete, instead of another status; and one published schema accepts 
   Each command now stops at the path and ends with 1.
 - A command that generates `.kcode/` before its work stops as well when it cannot write a file there; 1.16.0 printed a
   warning of PHP and went on with the old file. `test`, `analyse`, `cs:fix`, `quality`, `run`, `rector` and `format` end
-  with 1, and with `--json` print no document. So do the commands that start a container and have to generate
-  `.kcode/docker/`. A check, such as `complexity`, `perf:audit` or `assure`, ends with 2.
-- A file of the project that cannot be read no longer counts as absent. With an unreadable `devkit.lock`, `kcode test` and
-  the other tool commands installed versions that the project does not pin. `kcode migrate` found nothing to migrate in an
-  unreadable `Makefile` or `.env.example`. An unreadable `composer.json` was reported as missing. These commands now stop
-  with `Cannot read "<path>"`, and so does `kcode init` for an unreadable `.gitignore`, where it ended with 0. `init` still
-  ends with 0, with a warning, when the unreadable file only matters to `kcode migrate`.
+  with 1, and with `--json` print no document. So do `up`, and `exec`, `shell`, `ps`, `logs` and `security --docker` when
+  they have to generate `.kcode/docker/`. A check, such as `complexity`, `perf:audit` or `assure`, ends with 2.
+- In the cases below, a file or a directory that `kcode` cannot read passed for an absent one. The command now names it:
+  - `devkit.lock`: `kcode test` and the other tool commands installed versions that the project does not pin. They stop.
+  - `composer.json`: it was reported as missing.
+  - `Makefile` and `.env.example`: `kcode migrate` found nothing to migrate in them, with 0, and ends with 1. `kcode init`,
+    which reads them only for a hint, still ends with 0, with a warning.
+  - `.gitignore`: `kcode init`, and each command that generates `.kcode/` before its work, such as `test`, `cs:fix --check`
+    and `up`, ended with 0 and end with 1; `assure` ends with 2.
+  - The lock and the manifest of the toolchain, in `.kcode/`: `kcode assure` recorded that there was none, and passed. It
+    records nothing and ends with 2.
+  - The baseline of `kcode perf:cachegrind`: the command asked for a new one in its place.
+  - The directory in which a command looks for a file of the toolchain, such as `.kcode/`: `kcode sbom` left the toolchain
+    out, `kcode down` had nothing to stop, and `kcode analyse`, `quality` and `format` skipped their tools. They ended with
+    0; `sbom` ends with 2, the others with 1. `kcode test` and `run` said that the tool is not installed, with 127, and end
+    with 1.
 - When `kcode` cannot open `.kcode/.provision.lock`, it goes on and now says that another `kcode` can provision at the same
   time.
 - `kcode assure` says what stopped a run, such as the path that it cannot write, before it says that nothing is recorded.
@@ -80,15 +90,19 @@ with 2, incomplete, instead of another status; and one published schema accepts 
   baseline or a lock that they could not use, a missing toolchain and an output that they could not write. They now say
   in one line what is wrong and end with 2, as do `kcode config:providers` for an autoloader that throws and
   `kcode coverage:evidence` without its toolchain or its report.
-- `kcode sbom` refuses, with 2, a manifest or a lock whose packages or requirements are neither an object nor a list. It
-  took `"require": "text"` for a requirement, and passed.
+- `kcode sbom` refuses, with 2, a manifest or a lock whose packages or requirements are neither an object nor a list, and
+  names the file and the member. It took `"require": "text"` for a requirement and `"packages": null` for no package, and
+  passed. It still reads `"packages-dev": null` as absent, as Composer does.
 - `kcode secret:scan`, `sbom` and `coverage:evidence` end with 2, not 1, when `kcode` cannot start their script: 1 says
   that a check found something. So do `perf:audit`, `perf:cachegrind`, `perf:profile` and `docs:examples:run` when `kcode`
   cannot prepare them; they ended with 1, or with the status of Composer or Docker.
 - A warning of PHP no longer goes before the message of `kcode`, or takes its place: `evidence`, `exec`, `shell`, `down`,
   `ps` and `logs` name the program that is not installed, and the `docs:*` commands name the source that they cannot read
-  and the one that is a symbolic link. A pipe that its reader closed, as in `kcode --help | head` or
-  `kcode secret:scan | head`, is no error.
+  and the one that is a symbolic link.
+- A pipe that its reader closed, as in `kcode --help | head` or `kcode secret:scan | head`, is no error for what `kcode`
+  prints; it printed a notice of PHP, and `kcode complexity` ended with 2. A program that `kcode` starts, such as PHPUnit
+  in `kcode run phpunit | head`, still answers for itself.
+- `kcode coverage:evidence` names the file in `Could not write coverage evidence: <path>`.
 - `kcode docs:examples:run` reported a failed example when it could not write the program of the example. The run is now
   incomplete, with 2.
 - A text of `cs_fixer_rules` in `devkit.php` keeps its parentheses in the generated PHP-CS-Fixer configuration: a header

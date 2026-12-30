@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use const E_NOTICE;
 use const STDERR;
 use const STDOUT;
 
@@ -18,6 +19,9 @@ use const STDOUT;
  */
 final readonly class StartupTrust
 {
+    /** How the notice of fwrite() names a pipe whose reader is gone (EPIPE). */
+    private const string BROKEN_PIPE = 'errno=32 ';
+
     /** @param list<string> $argv */
     public static function intercept(array $argv, string|false $environment): ?int
     {
@@ -47,10 +51,13 @@ final readonly class StartupTrust
 
         if (['security:doctor'] === $arguments) {
             $mode = $untrusted ? 'untrusted' : 'legacy-trusted';
+            // TerminalOutput does this for every other command, and no other file is loaded yet.
+            set_error_handler(static fn(int $level, string $message): bool => str_contains($message, self::BROKEN_PIPE), E_NOTICE);
             fwrite(STDOUT, \sprintf(
                 "Trust mode: %s\nProject execution: not performed\nSecurity checks: not performed\n",
                 $mode,
             ));
+            restore_error_handler();
 
             return 0;
         }

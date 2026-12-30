@@ -96,6 +96,32 @@ final class ProjectFilesTest extends TestCase
     }
 
     #[Test]
+    public function saysThatAFileIsAbsentOnlyWhereItCanLook(): void
+    {
+        mkdir($this->root . '/directory/deeper');
+        $there = array_map(fn(string $path): bool => ProjectFiles::exists($this->root . $path), ['/file', '/absent', '/directory', '/absent/deeper/file', '/directory/file']);
+        $this->assertSame([true, false, false, false, false], $there);
+
+        chmod($this->root . '/directory', 0o000);
+        clearstatcache();
+        $searchable = is_executable($this->root . '/directory');
+        $refused = [];
+        foreach (['/directory/file', '/directory/deeper/file'] as $path) {
+            try {
+                ProjectFiles::exists($this->root . $path);
+            } catch (UnreadableProjectFileException $exception) {
+                $refused[] = $exception->path;
+            }
+        }
+        chmod($this->root . '/directory', 0o700);
+
+        if ($searchable) {
+            $this->markTestSkipped('This run can search a directory whose mode closes it.');
+        }
+        $this->assertSame([$this->root . '/directory', $this->root . '/directory'], $refused);
+    }
+
+    #[Test]
     public function readsAFileAndNamesTheOneItCannotRead(): void
     {
         $this->assertSame('first', ProjectFiles::read($this->root . '/file'));

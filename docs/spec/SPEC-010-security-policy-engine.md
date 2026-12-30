@@ -30,7 +30,7 @@ The required providers come from `SecurityConfiguration` ([SPEC-008](SPEC-008-se
 
 ## 4. Provider report
 
-A `ProviderScanReport` holds `provider`, `version`, `sha256`, `scope`, `status` and `findings`. Its constructor takes the first four as one `ReportOrigin` (since 1.5.0; in 1.4.0 they were four arguments), then the status and the findings, and raises `InvalidArgumentException` unless the provider matches `[a-z][a-z0-9-]{0,63}`, the version matches `[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}`, `sha256` and `scope` are 64 lowercase hexadecimal characters, and `findings` is a list of at most 10000 `SecurityFinding` objects ([SPEC-009](SPEC-009-security-finding.md)).
+A `ProviderScanReport` holds `provider`, `version`, `sha256`, `scope`, `status` and `findings`. Its constructor takes the first four as one `ReportOrigin` (since 1.5.0; in 1.4.0 they were four arguments), then the status and the findings. The provider matches `[a-z][a-z0-9-]{0,63}`, and `findings` is a list of at most 10000 `SecurityFinding` objects ([SPEC-009](SPEC-009-security-finding.md)): the constructors of `ReportOrigin` and of the report raise `InvalidArgumentException` for anything else. The other three are values whose type holds the rule (since 1.16.1; before, the constructor of the report checked them): the version is a `ToolVersion`, which exists only for a text that matches `[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}`, and `sha256` and `scope` are `Sha256` values, which exist only for 64 lowercase hexadecimal characters.
 
 The status is an adapter-level value. It is not the exit code of a process and not a policy verdict:
 

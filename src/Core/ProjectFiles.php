@@ -21,6 +21,20 @@ final class ProjectFiles
     /** Read and enter for everyone, write for the owner. */
     private const int DIRECTORY_MODE = 0o755;
 
+    /**
+     * Whether there is such a file. A directory that may not be searched hides the answer, so that directory is refused
+     * and the file does not pass for absent.
+     */
+    public static function exists(string $path): bool
+    {
+        $directory = \dirname($path);
+        while (! is_dir($directory)) {
+            $directory = \dirname($directory);
+        }
+
+        return is_executable($directory) ? is_file($path) : throw UnreadableProjectFileException::atPath($directory);
+    }
+
     public static function read(string $path): string
     {
         $content = @file_get_contents($path);

@@ -853,6 +853,27 @@ final class AssureCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function doesNotRecordALockThatItCannotReadAsAbsent(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        $this->install();
+        foreach (['composer.lock', 'composer.json'] as $file) {
+            chmod($this->projectRoot . '/.kcode/' . $file, 0o000);
+            $result = $this->launch(['assure', '--profile=fast', '--evidence=' . $this->evidence, ...$this->source()], environment: ['KCODE_NO_PROVISION' => '1']);
+            chmod($this->projectRoot . '/.kcode/' . $file, 0o600);
+
+            $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+            $this->assertStringEndsWith(
+                "✗ Cannot read \"{$this->projectRoot}/.kcode/{$file}\". Check filesystem permissions.\n✗ The run could not be completed; nothing is recorded.\n",
+                $result['stderr'],
+            );
+            $this->assertNotContains('assurance.json', $this->entries($this->evidence));
+        }
+    }
+
+    #[Test]
     public function recordsNothingWhenItsSummaryWouldBeLargerThanAConsumerReads(): void
     {
         $this->install();

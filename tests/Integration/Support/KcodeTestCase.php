@@ -64,9 +64,10 @@ abstract class KcodeTestCase extends TestCase
      * @param list<string>          $arguments
      * @param array<string, string> $environment
      * @param string                $input       What the launcher reads on standard input before it closes
+     * @param bool                  $isRead      False closes the pipe of the output at once, as `head` does when it has enough
      * @return array{exitCode: int, stdout: string, stderr: string}
      */
-    protected function kcode(array $arguments, ?string $workingDirectory = null, array $environment = [], string $input = ''): array
+    protected function kcode(array $arguments, ?string $workingDirectory = null, array $environment = [], string $input = '', bool $isRead = true): array
     {
         $binary = \dirname(__DIR__, 3) . '/bin/kcode';
         $variables = array_replace(getenv(), [
@@ -101,9 +102,9 @@ abstract class KcodeTestCase extends TestCase
 
         fwrite($pipes[0], $input);
         fclose($pipes[0]);
-        $stdout = (string) stream_get_contents($pipes[1]);
-        $stderr = (string) stream_get_contents($pipes[2]);
+        $stdout = $isRead ? (string) stream_get_contents($pipes[1]) : '';
         fclose($pipes[1]);
+        $stderr = (string) stream_get_contents($pipes[2]);
         fclose($pipes[2]);
         $exitCode = proc_close($process);
         $coverage?->finish($this);
@@ -146,17 +147,19 @@ abstract class KcodeTestCase extends TestCase
             }
         }
         $readable = [...$readable, ...$instrumentation];
-        if (! is_dir($this->sandbox . '/ini')) {
-            mkdir($this->sandbox . '/ini', 0o700);
-        }
-        file_put_contents($this->sandbox . '/ini/unreadable.ini', \sprintf(
-            "open_basedir = \"%s\"\ndisplay_errors = Off\nlog_errors = Off\n",
-            implode(PATH_SEPARATOR, $readable),
-        ));
-        // After the directories PHP scans already; an empty entry stands for the one it was built with.
-        $scanned = getenv('PHP_INI_SCAN_DIR');
 
-        return ['PHP_INI_SCAN_DIR' => (false === $scanned ? '' : $scanned) . PATH_SEPARATOR . $this->sandbox . '/ini'];
+        return $this->withSettings(\sprintf("open_basedir = \"%s\"\ndisplay_errors = Off\nlog_errors = Off\n", implode(PATH_SEPARATOR, $readable)));
+    }
+
+    /**
+     * The environment of a run whose PHP writes its warnings and notices to standard error, whatever the php.ini of this
+     * host says.
+     *
+     * @return array<string, string>
+     */
+    protected function withNoticesOnStandardError(): array
+    {
+        return $this->withSettings("display_errors = stderr\nlog_errors = Off\n");
     }
 
     /**
@@ -207,6 +210,19 @@ abstract class KcodeTestCase extends TestCase
             copy($fixture . 'toolchain-manifest.json', $this->projectRoot . '/.kcode/composer.json');
             copy($fixture . 'toolchain-lock.json', $this->projectRoot . '/.kcode/composer.lock');
         }
+    }
+
+    /** @return array<string, string> The environment of a run whose PHP also reads these settings */
+    private function withSettings(string $ini): array
+    {
+        if (! is_dir($this->sandbox . '/ini')) {
+            mkdir($this->sandbox . '/ini', 0o700);
+        }
+        file_put_contents($this->sandbox . '/ini/test.ini', $ini);
+        // After the directories PHP scans already; an empty entry stands for the one it was built with.
+        $scanned = getenv('PHP_INI_SCAN_DIR');
+
+        return ['PHP_INI_SCAN_DIR' => (false === $scanned ? '' : $scanned) . PATH_SEPARATOR . $this->sandbox . '/ini'];
     }
 
     /** Stand-in docker: logs every call; `ps --quiet` prints an id only when marked running. */

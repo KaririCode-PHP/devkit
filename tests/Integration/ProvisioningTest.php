@@ -139,6 +139,27 @@ final class ProvisioningTest extends KcodeTestCase
     }
 
     #[Test]
+    public function aToolchainThatCannotBeSeenIsNotTakenForAbsent(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser searches every directory.');
+        }
+        $this->kcode(['test']);
+        chmod($this->projectRoot . '/.kcode', 0o000);
+        // Without the preparation that would stop first, analyse skips a tool that is not installed, and passes.
+        $results = array_map(fn(array $command): array => $this->kcode($command, environment: ['KCODE_NO_PROVISION' => '1']), [['analyse'], ['run', 'phpunit']]);
+        chmod($this->projectRoot . '/.kcode', 0o700);
+
+        foreach ($results as $result) {
+            $this->assertSame(
+                [1, "✗ Cannot read \"{$this->projectRoot}/.kcode\". Check filesystem permissions.\n"],
+                [$result['exitCode'], $result['stderr']],
+                $result['stdout'],
+            );
+        }
+    }
+
+    #[Test]
     public function saysThatItProvisionsWithoutTheLockItCouldNotTake(): void
     {
         mkdir($this->projectRoot . '/.kcode/.provision.lock', recursive: true);

@@ -223,6 +223,22 @@ final class SecurityScaCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function namesTheManifestThatItCannotRead(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        chmod($this->projectRoot . '/composer.json', 0o000);
+        $result = $this->sca();
+
+        $this->assertSame(
+            [2, '', "✗ Cannot read \"{$this->projectRoot}/composer.json\". Check filesystem permissions.\n"],
+            [$result['exitCode'], $result['stdout'], $result['stderr']],
+        );
+        $this->assertFileDoesNotExist($this->home . '/environment');
+    }
+
+    #[Test]
     public function requiresAProjectWithAManifestAndALock(): void
     {
         unlink($this->projectRoot . '/composer.lock');

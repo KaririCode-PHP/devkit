@@ -64,7 +64,7 @@ final readonly class ContainerRuntime
     /** Whether `.kcode/docker/compose.yaml` has been generated. */
     public function isConfigured(): bool
     {
-        return is_file($this->composeFile());
+        return ProjectFiles::exists($this->composeFile());
     }
 
     /** @return list<string> */

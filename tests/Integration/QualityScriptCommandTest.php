@@ -442,13 +442,14 @@ final class QualityScriptCommandTest extends KcodeTestCase
     }
 
     /**
+     * @param string               $place     What holds the section, with <root> for the directory of the project
      * @param array<string, mixed> $lock      What the project lock holds besides no package
      * @param array<string, mixed> $manifest  What composer.json holds besides the name
      * @param array<string, mixed> $toolchain What the toolchain lock holds
      */
     #[Test]
     #[DataProvider('unusableSections')]
-    public function sbomRefusesASectionThatIsNeitherAnObjectNorAList(string $name, array $lock, array $manifest = [], array $toolchain = []): void
+    public function sbomRefusesASectionThatIsNeitherAnObjectNorAList(string $name, string $place, array $lock, array $manifest = [], array $toolchain = []): void
     {
         $write = fn(string $file, array $document): int|false => file_put_contents($this->projectRoot . $file, json_encode($document, JSON_THROW_ON_ERROR));
         mkdir($this->projectRoot . '/.kcode', 0o700);
@@ -456,25 +457,61 @@ final class QualityScriptCommandTest extends KcodeTestCase
         $write('/composer.lock', ['packages' => [], 'packages-dev' => [], ...$lock]);
         $write('/.kcode/composer.lock', $toolchain);
 
-        $this->assertRefusal("sbom: \"{$name}\" is neither an object nor a list in a manifest or a lock.\n", ['sbom', 'report.json']);
+        $this->assertRefusal("sbom: \"{$name}\" of " . str_replace('<root>', $this->projectRoot, $place) . " is neither an object nor a list.\n", ['sbom', 'report.json']);
         $this->assertFileDoesNotExist($this->projectRoot . '/report.json');
     }
 
-    /** @return iterable<string, array{0: string, 1: array<string, mixed>, 2?: array<string, mixed>, 3?: array<string, mixed>}> */
+    /** @return iterable<string, array{0: string, 1: string, 2: array<string, mixed>, 3?: array<string, mixed>, 4?: array<string, mixed>}> */
     public static function unusableSections(): iterable
     {
         $package = ['name' => 'vendor/library', 'version' => '1.0.0'];
+        $locked = 'the package "vendor/library" in <root>/composer.lock';
 
-        yield 'packages of the project' => ['packages', ['packages' => 'vendor/library']];
-        yield 'development packages of the project' => ['packages-dev', ['packages-dev' => false]];
-        yield 'packages of the toolchain' => ['packages', [], [], ['packages' => 1]];
-        yield 'development packages of the toolchain' => ['packages-dev', [], [], ['packages-dev' => 'vendor/tool']];
-        yield 'requirements of the project' => ['require', [], ['require' => 'vendor/library']];
-        yield 'development requirements of the project' => ['require-dev', [], ['require-dev' => true]];
-        yield 'what the project replaces' => ['replace', [], ['replace' => 'vendor/library']];
-        yield 'what the project provides' => ['provide', [], ['provide' => 1.5]];
-        yield 'requirements of a package' => ['require', ['packages' => [[...$package, 'require' => 'php']]]];
-        yield 'what a package replaces' => ['replace', ['packages' => [[...$package, 'replace' => 'vendor/old']]]];
+        yield 'packages of the project' => ['packages', '<root>/composer.lock', ['packages' => 'vendor/library']];
+        yield 'development packages of the project' => ['packages-dev', '<root>/composer.lock', ['packages-dev' => false]];
+        yield 'packages of the toolchain' => ['packages', '<root>/.kcode/composer.lock', [], [], ['packages' => 1]];
+        yield 'development packages of the toolchain' => ['packages-dev', '<root>/.kcode/composer.lock', [], [], ['packages-dev' => 'vendor/tool']];
+        yield 'requirements of the project' => ['require', '<root>/composer.json', [], ['require' => 'vendor/library']];
+        yield 'development requirements of the project' => ['require-dev', '<root>/composer.json', [], ['require-dev' => true]];
+        yield 'what the project replaces' => ['replace', '<root>/composer.json', [], ['replace' => 'vendor/library']];
+        yield 'what the project provides' => ['provide', '<root>/composer.json', [], ['provide' => 1.5]];
+        yield 'requirements of a package' => ['require', $locked, ['packages' => [[...$package, 'require' => 'php']]]];
+        yield 'what a development package replaces' => ['replace', $locked, ['packages-dev' => [[...$package, 'replace' => 'vendor/old']]]];
+        // Composer writes none of these, and refuses a null in a manifest.
+        yield 'null for the packages' => ['packages', '<root>/composer.lock', ['packages' => null]];
+        yield 'null for the requirements of the project' => ['require', '<root>/composer.json', [], ['require' => null]];
+        yield 'null for what a package provides' => ['provide', $locked, ['packages' => [[...$package, 'provide' => null]]]];
+    }
+
+    #[Test]
+    public function sbomReadsALockThatDoesNotKnowItsDevelopmentPackages(): void
+    {
+        file_put_contents($this->projectRoot . '/composer.json', '{"name": "fixture/shop", "require-dev": {"vendor/tool": "^1.0"}}');
+        $results = [];
+        // Composer writes null there when it resolved no development packages, and reads it as absent.
+        foreach (['{"packages": [], "packages-dev": null}', '{"packages": []}'] as $lock) {
+            file_put_contents($this->projectRoot . '/composer.lock', $lock);
+            $result = $this->kcode(['sbom', 'report.json']);
+            $results[] = [$result['exitCode'], $result['stdout'], $result['stderr']];
+        }
+
+        $this->assertSame([0, ''], [$results[0][0], $results[0][2]]);
+        $this->assertStringContainsString(' 1 unresolved requirement(s)', $results[0][1]);
+        $this->assertSame($results[1], $results[0]);
+    }
+
+    #[Test]
+    public function sbomDoesNotTakeAToolchainItCannotSeeForAbsent(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser searches every directory.');
+        }
+        file_put_contents($this->projectRoot . '/composer.lock', '{"packages":[],"packages-dev":[]}');
+        mkdir($this->projectRoot . '/.kcode', 0o000);
+        $this->assertRefusal("sbom: {$this->projectRoot}/.kcode cannot be read.\n", ['sbom', 'report.json']);
+        chmod($this->projectRoot . '/.kcode', 0o700);
+
+        $this->assertFileDoesNotExist($this->projectRoot . '/report.json');
     }
 
     /**
@@ -483,22 +520,19 @@ final class QualityScriptCommandTest extends KcodeTestCase
      * @param list<string> $arguments
      */
     #[Test]
-    #[TestWith(['secret-scan.php', []])]
-    #[TestWith(['sbom.php', ['report.json']])]
-    #[TestWith(['config-providers.php', ['src']])]
-    public function aScriptWhoseReaderIsGoneEndsWithoutANotice(string $script, array $arguments): void
+    #[TestWith([['secret:scan']])]
+    #[TestWith([['sbom', 'report.json']])]
+    #[TestWith([['config:providers']])]
+    #[TestWith([['complexity']])]
+    public function aCheckWhoseReaderIsGoneKeepsItsStatusAndHasNothingToSay(array $arguments): void
     {
         mkdir($this->projectRoot . '/vendor');
         file_put_contents($this->projectRoot . '/vendor/autoload.php', '<?php');
         file_put_contents($this->projectRoot . '/composer.lock', '{"packages":[],"packages-dev":[]}');
-        $command = ['php', '-d', 'display_errors=stderr', \dirname(__DIR__, 2) . '/resources/quality/' . $script, ...$arguments];
-        $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $this->projectRoot);
-        $this->assertIsResource($process);
-        fclose($pipes[1]);
+        $this->writeBranchyClass(1);
+        $result = $this->kcode($arguments, environment: [...$this->useTheDevelopmentAutoloader(), ...$this->withNoticesOnStandardError()], isRead: false);
 
-        $this->assertSame('', stream_get_contents($pipes[2]));
-        fclose($pipes[2]);
-        $this->assertSame(0, proc_close($process));
+        $this->assertSame([0, ''], [$result['exitCode'], $result['stderr']]);
     }
 
     #[Test]

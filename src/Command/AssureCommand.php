@@ -626,8 +626,8 @@ final class AssureCommand extends AbstractCommand
     private function tools(Devkit $devkit): AssuranceTools
     {
         $context = $devkit->context();
-        $lock = DocumentFile::read($context->configPath('composer.lock'), LockedToolsReader::MAX_LOCK_BYTES);
-        $manifest = DocumentFile::read($context->configPath('composer.json'), LockedToolsReader::MAX_MANIFEST_BYTES);
+        $lock = self::toolchainFile($context->configPath('composer.lock'), LockedToolsReader::MAX_LOCK_BYTES);
+        $manifest = self::toolchainFile($context->configPath('composer.json'), LockedToolsReader::MAX_MANIFEST_BYTES);
 
         return new AssuranceTools(
             kcode: Devkit::version(),
@@ -636,6 +636,17 @@ final class AssureCommand extends AbstractCommand
             toolchainLockSha256: null === $lock ? null : Sha256::of($lock),
             packages: LockedToolsReader::read(self::decoded($lock), self::decoded($manifest)),
         );
+    }
+
+    /**
+     * The bytes of a file of the toolchain; null when there is none. A run does not record one that it could not read as
+     * absent.
+     *
+     * @param int<0, max> $limit
+     */
+    private static function toolchainFile(string $path, int $limit): ?string
+    {
+        return DocumentFile::read($path, $limit) ?? (is_file($path) ? throw UnreadableProjectFileException::atPath($path) : null);
     }
 
     /** @return array<array-key, mixed> Empty for a file that is missing or holds something else */

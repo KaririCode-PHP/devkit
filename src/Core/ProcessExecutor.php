@@ -195,13 +195,13 @@ final readonly class ProcessExecutor
         // Tier 1: .kcode/vendor/bin/ — tools installed by `kcode init`
         // This is the primary resolution path for the kcode toolchain.
         $kcodeBin = $this->workingDirectory . '/.kcode/vendor/bin/' . $basename;
-        if (is_file($kcodeBin) && is_executable($kcodeBin)) {
+        if (ProjectFiles::exists($kcodeBin) && is_executable($kcodeBin)) {
             return $kcodeBin;
         }
 
         // Tier 2: Project-local vendor binary (e.g. package has devkit as require-dev)
         $localBin = $this->workingDirectory . '/' . $vendorBin;
-        if (is_file($localBin) && is_executable($localBin)) {
+        if (ProjectFiles::exists($localBin) && is_executable($localBin)) {
             return $localBin;
         }
 

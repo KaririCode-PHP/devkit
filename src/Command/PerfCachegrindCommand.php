@@ -178,7 +178,9 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
         $file = $this->baselineFile($devkit, $plan);
         $bytes = DocumentFile::read($file, self::BASELINE_BYTES);
         if (null === $bytes) {
-            $this->error('No instruction baseline at ' . $file . ': run kcode perf:cachegrind --update-baseline and commit the file after review.');
+            $this->error(is_file($file)
+                ? 'Cannot read the instruction baseline ' . $file . '.'
+                : 'No instruction baseline at ' . $file . ': run kcode perf:cachegrind --update-baseline and commit the file after review.');
 
             return 2;
         }

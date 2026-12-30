@@ -265,7 +265,8 @@ fails. A failure names the source and the line of the example (`README.md:42`), 
 wrote.
 
 The result is passed (exit 0), failed (exit 1) or incomplete (exit 2: no `vendor/autoload.php`, no
-writable directory, or a PHP that cannot start). Unlike the other commands of this page, it runs the
+writable directory, a PHP that cannot start and, since 1.16.1, a container that `kcode` cannot start or
+a `composer.json` or `devkit.php` that it cannot use). Unlike the other commands of this page, it runs the
 project's code, as `kcode test` does, in the project container in Docker mode; run it on a checkout you
 trust. It is not part of `docs:quality` ([ADR-025](adr/ADR-025-documentation-examples-run.md)).
 

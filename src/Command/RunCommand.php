@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Command;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Core\ProjectContext;
+use KaririCode\Devkit\Core\ProjectFiles;
 use Override;
 
 /**
@@ -99,7 +100,7 @@ final class RunCommand extends AbstractCommand
         ];
 
         foreach ($candidates as $binary) {
-            if (is_file($binary) && is_executable($binary)) {
+            if (ProjectFiles::exists($binary) && is_executable($binary)) {
                 return $binary;
             }
         }

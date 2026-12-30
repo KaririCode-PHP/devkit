@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Command;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
+use KaririCode\Devkit\Exception\UnreadableProjectFileException;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
 use KaririCode\Devkit\Security\ExecutionPlan;
 use KaririCode\Devkit\Security\PolicyOutcome;
@@ -76,7 +77,7 @@ final class SecurityScaCommand extends AbstractCommand
             $refusal = $devkit->executor()->isContainerized()
                 ? 'security:sca runs on the trusted host only; pass --no-docker.'
                 : $this->refusal($options);
-        } catch (ConfigurationException $failure) {
+        } catch (ConfigurationException|UnreadableProjectFileException $failure) {
             $refusal = $failure->getMessage();
         } catch (DevkitException) {
             $refusal = 'No Composer project found: run inside a directory tree that has a valid composer.json.';

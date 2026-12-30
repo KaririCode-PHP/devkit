@@ -32,6 +32,9 @@ const PLATFORM_PACKAGE = '{\A(?:php(?:-64bit|-ipv6|-zts|-debug)?|hhvm|(?:ext|lib
 /** How the notice of fwrite() names a pipe whose reader is gone (EPIPE). */
 const BROKEN_PIPE = 'errno=32 ';
 
+/** The members of a manifest, a lock or a locked package that hold packages or requirements. */
+const SECTIONS = ['packages', 'packages-dev', 'require', 'require-dev', 'replace', 'provide'];
+
 /** What the inventory knows of the toolchain that kcode installs. */
 enum Toolchain: string
 {
@@ -147,7 +150,11 @@ function arguments(array $argv): array
     return \array_slice($argv, 1);
 }
 
-/** @return array<array-key, mixed> */
+/**
+ * A manifest or a lock whose packages and requirements have the form that Composer writes.
+ *
+ * @return array<array-key, mixed>
+ */
 function document(string $file): array
 {
     $json = @file_get_contents($file);
@@ -156,7 +163,40 @@ function document(string $file): array
     }
 
     // A text that is no JSON decodes to null.
-    return entries(json_decode($json, true)) ?? throw new RuntimeException($file . ' is not a JSON object.');
+    $document = entries(json_decode($json, true)) ?? throw new RuntimeException($file . ' is not a JSON object.');
+    refuseMalformed($document, $file);
+    foreach ([...packages($document, 'packages'), ...packages($document, 'packages-dev')] as $package) {
+        refuseMalformed($package, \sprintf('the package "%s" in %s', text($package['name'] ?? ''), $file));
+    }
+
+    return $document;
+}
+
+/**
+ * Refuses a member that is there and is neither an object nor a list, null included. Composer writes null only for the
+ * development packages that a lock does not know, and reads it as absent.
+ *
+ * @param array<array-key, mixed> $holder A manifest, a lock or a locked package
+ */
+function refuseMalformed(array $holder, string $place): void
+{
+    foreach (SECTIONS as $name) {
+        $isPresent = $name === 'packages-dev' ? isset($holder[$name]) : \array_key_exists($name, $holder);
+        if ($isPresent && ! \is_array($holder[$name])) {
+            throw new RuntimeException(\sprintf('"%s" of %s is neither an object nor a list.', $name, $place));
+        }
+    }
+}
+
+/** Whether there is such a file. A directory that may not be searched hides the answer, so it is refused. */
+function present(string $file): bool
+{
+    $directory = \dirname($file);
+    if (is_dir($directory) && ! is_executable($directory)) {
+        throw new RuntimeException($directory . ' cannot be read.');
+    }
+
+    return is_file($file);
 }
 
 /** @return array<array-key, mixed>|null The entries of an array; null for any other value */
@@ -166,7 +206,7 @@ function entries(mixed $value): ?array
 }
 
 /**
- * The entries of a member that Composer writes as an object or a list; none when the document leaves it out.
+ * The entries of a member that holds packages or requirements; none when the document leaves it out.
  *
  * @param array<array-key, mixed> $document A manifest, a lock or a locked package
  *
@@ -174,7 +214,7 @@ function entries(mixed $value): ?array
  */
 function section(array $document, string $name): array
 {
-    return entries($document[$name] ?? []) ?? throw new RuntimeException('"' . $name . '" is neither an object nor a list in a manifest or a lock.');
+    return entries($document[$name] ?? null) ?? [];
 }
 
 /**
@@ -331,7 +371,7 @@ $inventory->resolve(['runtime' => packages($lock, 'packages'), 'development' => 
 
 // The toolchain is installed by kcode (ADR-010) and resolved on its own: a second lock, a second set of versions.
 $toolchain = Toolchain::NotInventoried;
-if (is_file($root . '/.kcode/composer.lock')) {
+if (present($root . '/.kcode/composer.lock')) {
     $tools = document($root . '/.kcode/composer.lock');
     // The manifest names the tools the project asks for; without it only the packages are known.
     $toolchain = is_file($root . '/.kcode/composer.json') ? Toolchain::Inventoried : Toolchain::WithoutManifest;

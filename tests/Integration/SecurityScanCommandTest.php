@@ -886,6 +886,23 @@ final class SecurityScanCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function namesTheManifestThatItCannotRead(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        $this->configure();
+        chmod($this->projectRoot . '/composer.json', 0o000);
+        $result = $this->scan();
+
+        $this->assertSame(
+            [2, '', "✗ Cannot read \"{$this->projectRoot}/composer.json\". Check filesystem permissions.\n"],
+            [$result['exitCode'], $result['stdout'], $result['stderr']],
+        );
+        $this->assertSame([], $this->started());
+    }
+
+    #[Test]
     #[DataProvider('unusableManifests')]
     public function refusesAProjectWhoseManifestIsNotValidJson(string $manifest): void
     {

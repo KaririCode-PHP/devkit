@@ -109,6 +109,9 @@ const NESTERS = [
 const MANIFEST_DEPTH = 64;
 const LANES_DEPTH = 8;
 
+/** How the notice of fwrite() names a pipe whose reader is gone (EPIPE). */
+const BROKEN_PIPE = 'errno=32 ';
+
 const LANES_INVALID = 'The lanes kcode hands to the complexity script are not valid.';
 
 /** The budgets of a manifest: what one method may hold, by metric, and the two that are counted on their own. */
@@ -345,6 +348,9 @@ if (! is_dir($directory)) {
     fwrite(STDERR, \sprintf("complexity: the source directory %s does not exist.\n", $directory));
     exit(2);
 }
+// A reader that closed the pipe, as `head` does, has what it wants: the lines after that are not an error.
+set_error_handler(static fn(int $level, string $message): bool => str_contains($message, BROKEN_PIPE), E_NOTICE);
+
 $parser = new ParserFactory()->createForHostVersion();
 $transport = LegacyCognitiveTransport::load($workingDirectory, $manifest, $lanesFile);
 $accepted = isset($arguments[1]) ? baseline($arguments[1], $budgets->methods) : [];
@@ -395,7 +401,7 @@ foreach ($files as $file) {
                 $identity = isset($type->namespacedName) ? $type->namespacedName->toString() . '::' . $method->name->toString() : '';
                 if ($transport->accepts($file->getPathname(), $identity, $score) && ! isset($transported[$identity])) {
                     $transported[$identity] = true;
-                    echo \sprintf("E-100: %s cognitive %d (transported historical exception)\n", $identity, $score);
+                    fwrite(STDOUT, \sprintf("E-100: %s cognitive %d (transported historical exception)\n", $identity, $score));
                 } else {
                     $violations[] = \sprintf('%s cognitive %d > %d', $where, $score, $budgets->cognitive);
                 }
@@ -467,10 +473,10 @@ foreach ($violations as $violation) {
 }
 
 if ($functions > 0) {
-    echo \sprintf("complexity: %d named functions checked for cognitive complexity\n", $functions);
+    fwrite(STDOUT, \sprintf("complexity: %d named functions checked for cognitive complexity\n", $functions));
 }
 $acceptedCount = array_sum(array_map(count(...), $accepted)) + \count($transported);
-echo $violations === []
+fwrite(STDOUT, $violations === []
     ? \sprintf(
         "complexity: %d methods within the §13 budgets of the Specification %s; %d accepted breaches%s\n",
         $methods,
@@ -478,6 +484,6 @@ echo $violations === []
         $acceptedCount,
         $hotPaths > 0 ? \sprintf(', %d of them on a hot path', $hotPaths) : '',
     )
-    : \sprintf("complexity: %d violation(s)\n", \count($violations));
+    : \sprintf("complexity: %d violation(s)\n", \count($violations)));
 
 exit($violations === [] ? 0 : 1);

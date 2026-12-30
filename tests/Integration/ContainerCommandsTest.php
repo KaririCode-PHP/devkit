@@ -66,6 +66,25 @@ final class ContainerCommandsTest extends KcodeTestCase
     }
 
     #[Test]
+    public function downDoesNotTakeARuntimeItCannotSeeForAbsent(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser searches every directory.');
+        }
+        $this->kcode(['up']);
+        $started = $this->dockerCalls();
+        chmod($this->projectRoot . '/.kcode/docker', 0o000);
+        $result = $this->kcode(['down']);
+        chmod($this->projectRoot . '/.kcode/docker', 0o700);
+
+        $this->assertSame(
+            [1, "✗ Cannot read \"{$this->projectRoot}/.kcode/docker\". Check filesystem permissions.\n"],
+            [$result['exitCode'], $result['stderr']],
+        );
+        $this->assertSame($started, $this->dockerCalls());
+    }
+
+    #[Test]
     public function downRemovesTheContainersAndOptionallyVolumes(): void
     {
         $this->kcode(['up']);
