@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Add the E-102 declaration-only mutation applicability evidence operation for exactly Contract 3.0.0. It reexecutes the independent technical proof with a separately trusted DevKit checksum, retains Infection's raw nonzero exit status, and never computes an empty-denominator MSI or changes the normal mutation gate.
+
 ---
 
 ## [1.16.0] — 2026-12-29

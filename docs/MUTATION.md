@@ -15,6 +15,33 @@ Without source or mutation filters, the second command runs the whole configured
 
 For Infection 0.35.10, the conventional MSI counts kills by tests and by static analysis, errors, syntax errors and timeouts in the numerator, and excludes skipped and ignored mutants from the denominator. The covered MSI also excludes uncovered mutants. Strict scoring removes timeouts from the numerator. Track each status separately, and do not average the scores of shards.
 
+## Declaration-only applicability (E-102, unreleased)
+
+Specification 4.11.1 §19.4 narrowly governs the **Contract 3.0.0** candidate.
+An empty Infection campaign is not itself a pass. From an independently
+controlled, clean checkout, obtain the full candidate revision and intended
+version from the maintainer, and verify the admitted DevKit PHAR's signature,
+provenance and SHA-256 from a separate trusted source. Provision the exact
+committed lock using that PHAR. Then use the independently released verifier:
+
+```bash
+kcode --no-docker evidence mutation-applicability --help
+```
+
+The arguments are repository root, full revision, admitted PHAR path, separately
+trusted SHA-256, fresh evidence directory (outside the checkout or ignored),
+and the required `--candidate-version 3.0.0`. The verifier independently
+reconstructs the committed source and Git export inventory, rejects unexpected
+autoload paths, parses each source using the pinned parser, and reruns the
+actual tests, coverage export, analyzers and Infection. Its exact candidate
+and configuration digests, raw results and report hashes remain in the output.
+Exit 0 means the narrow technical proof verified; the result has
+`applicability: not_applicable`, `msi: null` and the actual Infection exit
+code. Exit 2 means refused or incomplete: perform the ordinary mutation gate.
+The reviewer must record the independent decision in the quality record.
+No general applicability exception, CI status, admission or release is granted
+by the command; ordinary `kcode run infection` semantics are unchanged.
+
 ## Distributed diagnostic (experimental)
 
 ```mermaid

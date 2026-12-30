@@ -34,6 +34,7 @@ final class EvidenceCommandTest extends KcodeTestCase
         'test-coverage-overlap-contracts.py',
         'test-mutation-orchestrator.py',
         'test-mutation-runtime-profile.py',
+        'test-mutation-applicability.py',
     ];
 
     /** Directory of the stand-in, its log and the temporary directory of a run. */
@@ -149,7 +150,7 @@ final class EvidenceCommandTest extends KcodeTestCase
         $this->assertSame(
             "Usage: kcode evidence <operation> [arguments...]\n"
             . 'Operations: inventory, execution-audit, duration-profile, correlation, validate, hotspots, baseline-regression, '
-            . "review-queue, verify-manifest, skip-audit, coverage-overlap, mutation-orchestrator, self-test, architecture-policy-check\n",
+            . "review-queue, verify-manifest, skip-audit, coverage-overlap, mutation-orchestrator, mutation-applicability, self-test, architecture-policy-check\n",
             $result['stdout'],
         );
         $this->assertSame([], $this->started());
@@ -165,7 +166,7 @@ final class EvidenceCommandTest extends KcodeTestCase
         $this->assertCount(1, $started);
         // Every bundled script is in the workspace when the first one starts, and the arguments follow the script.
         $this->assertMatchesRegularExpression(
-            '~\A27 -B ' . preg_quote($this->directory, '~') . '/tmp/kcode-evidence-[0-9a-f]{32}/mutation-inventory\.py --input=infection\.json --help\z~',
+            '~\A30 -B ' . preg_quote($this->directory, '~') . '/tmp/kcode-evidence-[0-9a-f]{32}/mutation-inventory\.py --input=infection\.json --help\z~',
             $started[0],
         );
         $this->assertSame([], $this->leftInTemporaryDirectory());

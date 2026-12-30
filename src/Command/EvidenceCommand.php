@@ -31,6 +31,7 @@ final class EvidenceCommand extends AbstractCommand
         'skip-audit' => 'mutation-skip-audit.py',
         'coverage-overlap' => 'coverage-overlap.py',
         'mutation-orchestrator' => 'mutation-orchestrator.py',
+        'mutation-applicability' => 'mutation-applicability.py',
     ];
 
     private const array SUPPORT = ['mutation_runtime_profile.py'];
@@ -50,6 +51,7 @@ final class EvidenceCommand extends AbstractCommand
         'test-coverage-overlap-contracts.py',
         'test-mutation-orchestrator.py',
         'test-mutation-runtime-profile.py',
+        'test-mutation-applicability.py',
     ];
 
     #[Override]
@@ -151,6 +153,11 @@ final class EvidenceCommand extends AbstractCommand
             if (! copy($resources . $script, $directory . '/' . $script)) {
                 throw EvidenceWorkspaceException::resourceUnavailable($script);
             }
+        }
+
+        $helper = 'mutation-declarations.php';
+        if (! copy(\dirname(__DIR__, 2) . '/resources/quality/' . $helper, $directory . '/' . $helper)) {
+            throw EvidenceWorkspaceException::resourceUnavailable($helper);
         }
     }
 
