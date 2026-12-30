@@ -27,6 +27,20 @@ use PHPUnit\Framework\TestCase;
 
 #[CoversClass(QualityReportRecord::class)]
 #[CoversClass(QualityReport::class)]
+#[CoversClass(AnchorRecord::class)]
+#[CoversClass(AnchorReport::class)]
+#[CoversClass(ApiCoverage::class)]
+#[CoversClass(ApiCoverageRecord::class)]
+#[CoversClass(ExampleVerification::class)]
+#[CoversClass(ExampleVerificationRecord::class)]
+#[CoversClass(GitHead::class)]
+#[CoversClass(Inventory::class)]
+#[CoversClass(InventoryRecord::class)]
+#[CoversClass(LintRecord::class)]
+#[CoversClass(LintReport::class)]
+#[CoversClass(Package::class)]
+#[CoversClass(ProvenanceRecord::class)]
+#[CoversClass(ProvenanceReport::class)]
 final class QualityReportRecordTest extends TestCase
 {
     #[Test]

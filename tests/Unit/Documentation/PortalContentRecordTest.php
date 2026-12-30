@@ -45,6 +45,12 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(PortalRoute::class)]
 #[CoversClass(PortalRouteRecord::class)]
 #[CoversClass(SectionReport::class)]
+#[CoversClass(AdmittedExport::class)]
+#[CoversClass(Inventory::class)]
+#[CoversClass(Package::class)]
+#[CoversClass(PortalPageKind::class)]
+#[CoversClass(RasterFormat::class)]
+#[CoversClass(Source::class)]
 final class PortalContentRecordTest extends TestCase
 {
     #[Test]

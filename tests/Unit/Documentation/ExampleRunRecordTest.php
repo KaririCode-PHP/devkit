@@ -17,6 +17,8 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(ExampleRunRecord::class)]
 #[CoversClass(ExampleRunReport::class)]
 #[CoversClass(ExampleRunStatus::class)]
+#[CoversClass(CodeExample::class)]
+#[CoversClass(ExampleOutcome::class)]
 final class ExampleRunRecordTest extends TestCase
 {
     #[Test]

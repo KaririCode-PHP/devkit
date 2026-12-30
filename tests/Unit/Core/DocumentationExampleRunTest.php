@@ -28,6 +28,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 #[CoversClass(ExampleProgram::class)]
 #[CoversClass(ExampleRunReport::class)]
 #[CoversClass(ExampleRunStatus::class)]
+#[CoversClass(ExampleRunRecord::class)]
 #[UsesClass(DocumentationExampleCollection::class)]
 #[UsesClass(DocumentationInventory::class)]
 #[UsesClass(MarkdownFences::class)]

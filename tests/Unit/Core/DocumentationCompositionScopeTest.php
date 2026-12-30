@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(DocumentationCompositionScope::class)]
+#[CoversClass(SymbolIndex::class)]
 final class DocumentationCompositionScopeTest extends TestCase
 {
     #[Test]

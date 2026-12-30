@@ -13,8 +13,8 @@ namespace KaririCode\Devkit\Documentation;
 final readonly class QualityPolicy
 {
     public function __construct(
-        public ?int $minimum = null,
-        public bool $requireComplete = false,
-        public bool $provenance = false,
+        public ?int $minimum,
+        public bool $requireComplete,
+        public bool $provenance,
     ) {}
 }
