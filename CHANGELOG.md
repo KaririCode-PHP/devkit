@@ -25,8 +25,8 @@ No command, option, exit status, setting, scanner rule, policy threshold or publ
   their declarations, exceptions built outside their named constructors or with a text the caller writes, two named
   constructors with the same text, state that changes outside the few services that keep a run or a session, inheritance
   deeper than two levels, a type without a summary or its `@internal` tag, a reference to an ADR or a specification that
-  does not exist, a §29.1 check without its Composer script, and a lock that does not belong to its manifest
-  (issue #123).
+  does not exist, a test that covers a class that does not exist, a §29.1 check without its Composer script, and a lock
+  that does not belong to its manifest (issue #123).
 
 ### Changed
 
