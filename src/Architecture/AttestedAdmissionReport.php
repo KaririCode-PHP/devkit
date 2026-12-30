@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Architecture;
 
 /**
- * Native integration boundary for the independent assessment orchestrator.
- * All policy pins, context and tool identity must be provisioned by that
- * orchestrator. Candidate-controlled configuration is not a trust source.
+ * Runs an assessment for the orchestrator that starts it, and gives back the exit status and the JSON report. The
+ * orchestrator must provide every pin, the context and the identity of the tool: a configuration that the candidate
+ * controls is not a source of trust.
  *
  * @internal
  */

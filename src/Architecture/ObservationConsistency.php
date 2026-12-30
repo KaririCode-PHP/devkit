@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Architecture;
 
 /**
- * Aggregates already validated observations for one trusted assessment context.
- * Never converts a passing sample into a proof.
+ * Reduces what several runs observed about each requirement to one state. The observations must have been validated
+ * already, and a sample that passes never becomes a proof.
  *
  * @internal
  */

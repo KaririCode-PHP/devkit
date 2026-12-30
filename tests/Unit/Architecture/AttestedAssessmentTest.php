@@ -16,6 +16,8 @@ use KaririCode\Devkit\Architecture\PinnedVerifier;
 use KaririCode\Devkit\Architecture\VerifierOutcome;
 use KaririCode\Devkit\Security\ArtifactAttestation;
 use KaririCode\Devkit\Security\ExpectedBuild;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -29,11 +31,11 @@ final class AttestedAssessmentTest extends TestCase
     #[Test]
     public function missingArtifactIsInconclusive(): void
     {
-        $digest = str_repeat('a', 64);
-        $revision = str_repeat('a', 40);
+        $digest = Sha256::from(str_repeat('a', 64));
+        $revision = GitRevision::from(str_repeat('a', 40));
         $entry = new AttestedObservation(
-            attestation: new ArtifactAttestation(path: '/nonexistent/observation.json', sha256: $digest, bundle: '{}'),
-            signer: new ExpectedBuild(repository: 'owner/repo', revision: $revision, ref: 'refs/heads/main', workflow: '.github/workflows/assessment.yml'),
+            attestation: new ArtifactAttestation(path: '/nonexistent/observation.json', sha256: $digest->digits, bundle: '{}'),
+            signer: new ExpectedBuild(repository: 'owner/repo', revision: $revision->digits, ref: 'refs/heads/main', workflow: '.github/workflows/assessment.yml'),
             expected: new ObservationContext(
                 'I1',
                 new ObservationSubject('owner/repo', $revision, $digest, $digest),

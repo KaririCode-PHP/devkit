@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Architecture;
 
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Decodes a policy of schema 0.2. A plan that names no obligation, leaves one without a registered verifier, or lacks
- * one that its experimental level needs is refused whole.
+ * Reads the policy of an assessment from its document, whose schema is version 0.2. A plan that names no obligation,
+ * leaves one without a registered verifier, or lacks one that its experimental level needs is refused whole.
  *
  * @internal
  */
@@ -33,13 +34,13 @@ final class TrustedPolicyReader
         if (! self::hasSupportedForm($input)) {
             return null;
         }
-        $catalogSha256 = Decoded::string($input['catalogSha256']) ?? '';
+        $catalogSha256 = Sha256::tryFrom(Decoded::string($input['catalogSha256']) ?? '');
         $required = self::obligations($input['required']);
         $verifiers = self::verifiers($input['verifiers']);
         $bindings = Decoded::stringMap($input['requirementVerifiers']) ?? [];
-        $complete = self::isDigest($catalogSha256) && [] !== $required && self::coversItsLevel($input, $required) && self::binds($bindings, $required, $verifiers);
+        $complete = [] !== $required && self::coversItsLevel($input, $required) && self::binds($bindings, $required, $verifiers);
 
-        return $complete ? new TrustedPolicy($catalogSha256, $required, $verifiers, $bindings) : null;
+        return $complete && $catalogSha256 instanceof Sha256 ? new TrustedPolicy($catalogSha256, $required, $verifiers, $bindings) : null;
     }
 
     /** @param array<array-key, mixed> $policy */
@@ -91,12 +92,19 @@ final class TrustedPolicyReader
         return $obligations;
     }
 
-    /** @return array<string, string> Empty when a verifier has no name or no digest */
+    /** @return array<string, Sha256> The digest of each verifier; empty when one has no name or no digest */
     private static function verifiers(mixed $value): array
     {
-        $verifiers = Decoded::stringMap($value) ?? [];
+        $verifiers = [];
+        foreach (Decoded::stringMap($value) ?? [] as $id => $digits) {
+            $digest = Sha256::tryFrom($digits);
+            if ('' === $id || ! $digest instanceof Sha256) {
+                return [];
+            }
+            $verifiers[$id] = $digest;
+        }
 
-        return array_all($verifiers, static fn(string $digest, string $id): bool => '' !== $id && self::isDigest($digest)) ? $verifiers : [];
+        return $verifiers;
     }
 
     /**
@@ -104,16 +112,11 @@ final class TrustedPolicyReader
      *
      * @param array<string, string> $bindings
      * @param array<string, bool>   $required
-     * @param array<string, string> $verifiers
+     * @param array<string, Sha256> $verifiers
      */
     private static function binds(array $bindings, array $required, array $verifiers): bool
     {
         return [] === array_diff_key($required, $bindings) && [] === array_diff_key($bindings, $required)
             && array_all($bindings, static fn(string $id): bool => isset($verifiers[$id]));
-    }
-
-    private static function isDigest(string $value): bool
-    {
-        return 1 === preg_match('/\\A[a-f0-9]{64}\\z/', $value);
     }
 }

@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Architecture;
 
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Decodes the fixed observation 0.1 wire format, not producer authenticity. A document with a field too many, too few
- * or out of form is refused whole, and so is a state that the outcome of the execution cannot support.
+ * Reads an observation from its document, whose format is version 0.1. A document with a field too many, too few or out
+ * of form is refused whole, and so is a state that the outcome of the execution cannot support. Who produced the
+ * document is not checked here.
  *
  * @internal
  */
@@ -36,27 +39,48 @@ final class ObservationReader
     private static function context(array $input): ?ObservationContext
     {
         $requirement = Decoded::string($input['requirementId']) ?? '';
-        $subject = self::strings($input['subject'], ['repository', 'revision', 'catalogSha256', 'lockSha256']);
-        $verifier = self::strings($input['verifier'], ['id', 'sha256']);
+        $subject = self::subject($input['subject']);
+        $verifier = self::verifier($input['verifier']);
         $execution = self::execution($input['execution']);
-        if ('' === $requirement || null === $subject || null === $verifier || ! $execution instanceof ObservationExecution) {
+        if ('' === $requirement || ! $subject instanceof ObservationSubject || ! $verifier instanceof ObservationVerifier || ! $execution instanceof ObservationExecution) {
             return null;
         }
 
-        return new ObservationContext(
-            $requirement,
-            new ObservationSubject($subject['repository'], $subject['revision'], $subject['catalogSha256'], $subject['lockSha256']),
-            new ObservationVerifier($verifier['id'], $verifier['sha256']),
-            $execution,
-        );
+        return new ObservationContext($requirement, $subject, $verifier, $execution);
+    }
+
+    private static function subject(mixed $value): ?ObservationSubject
+    {
+        $fields = self::strings($value, ['repository', 'revision', 'catalogSha256', 'lockSha256']);
+        $repository = $fields['repository'] ?? '';
+        $revision = GitRevision::trySha1($fields['revision'] ?? '');
+        $catalog = Sha256::tryFrom($fields['catalogSha256'] ?? '');
+        $lock = Sha256::tryFrom($fields['lockSha256'] ?? '');
+
+        return '' !== $repository && $revision instanceof GitRevision && $catalog instanceof Sha256 && $lock instanceof Sha256
+            ? new ObservationSubject($repository, $revision, $catalog, $lock)
+            : null;
+    }
+
+    private static function verifier(mixed $value): ?ObservationVerifier
+    {
+        $fields = self::strings($value, ['id', 'sha256']);
+        $id = $fields['id'] ?? '';
+        $digest = Sha256::tryFrom($fields['sha256'] ?? '');
+
+        return '' !== $id && $digest instanceof Sha256 ? new ObservationVerifier($id, $digest) : null;
     }
 
     private static function execution(mixed $value): ?ObservationExecution
     {
         $fields = self::strings($value, ['runId', 'outcome', 'environmentSha256'], ['seed']);
+        $run = $fields['runId'] ?? '';
         $outcome = VerifierOutcome::tryFrom($fields['outcome'] ?? '');
+        $environment = Sha256::tryFrom($fields['environmentSha256'] ?? '');
 
-        return null === $fields || ! $outcome instanceof VerifierOutcome ? null : new ObservationExecution($fields['runId'], $outcome, $fields['environmentSha256'], $fields['seed'] ?? null);
+        return '' !== $run && $outcome instanceof VerifierOutcome && $environment instanceof Sha256
+            ? new ObservationExecution($run, $outcome, $environment, $fields['seed'] ?? null)
+            : null;
     }
 
     /** @return list<ObservedArtifact>|null */
@@ -67,18 +91,27 @@ final class ObservationReader
         }
         $artifacts = [];
         foreach (array_keys($entries) as $index) {
-            $fields = self::strings($entries[$index], ['name', 'sha256']);
-            if (null === $fields) {
+            $artifact = self::artifact($entries[$index]);
+            if (! $artifact instanceof ObservedArtifact) {
                 return null;
             }
-            $artifacts[] = new ObservedArtifact($fields['name'], $fields['sha256']);
+            $artifacts[] = $artifact;
         }
 
         return $artifacts;
     }
 
+    private static function artifact(mixed $value): ?ObservedArtifact
+    {
+        $fields = self::strings($value, ['name', 'sha256']);
+        $name = $fields['name'] ?? '';
+        $digest = Sha256::tryFrom($fields['sha256'] ?? '');
+
+        return '' !== $name && $digest instanceof Sha256 ? new ObservedArtifact($name, $digest) : null;
+    }
+
     /**
-     * An object of these fields only, each a string in the form its name asks for.
+     * An object of these fields only, each a string.
      *
      * @param list<string> $required
      * @param list<string> $optional
@@ -89,7 +122,7 @@ final class ObservationReader
     {
         $fields = Decoded::stringMap($value);
 
-        return null !== $fields && self::shaped($fields, $required, $optional) && array_all($fields, self::hasItsForm(...)) ? $fields : null;
+        return null !== $fields && self::shaped($fields, $required, $optional) ? $fields : null;
     }
 
     /**
@@ -102,15 +135,5 @@ final class ObservationReader
         $fields = array_keys($value);
 
         return [] === array_diff($required, $fields) && [] === array_diff($fields, $required, $optional);
-    }
-
-    private static function hasItsForm(string $value, string $field): bool
-    {
-        return match (true) {
-            'revision' === $field => 1 === preg_match('/\\A[a-f0-9]{40}\\z/', $value),
-            'sha256' === $field || str_ends_with($field, 'Sha256') => 1 === preg_match('/\\A[a-f0-9]{64}\\z/', $value),
-            'seed' === $field => true,
-            default => '' !== $value,
-        };
     }
 }

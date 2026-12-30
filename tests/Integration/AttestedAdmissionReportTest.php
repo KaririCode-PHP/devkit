@@ -24,6 +24,8 @@ use KaririCode\Devkit\Architecture\VerifierOutcome;
 use KaririCode\Devkit\Security\ArtifactAttestation;
 use KaririCode\Devkit\Security\ExpectedBuild;
 use KaririCode\Devkit\Security\Workspace;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -84,6 +86,15 @@ final class AttestedAdmissionReportTest extends TestCase
         $entry = $this->expecting($this->entry(), runId: 'run-2');
         $this->assertReport(entries: [$entry], code: 2, verdict: 'inconclusive', invalid: 1, incomplete: ['I1']);
         self::assertFileDoesNotExist($this->directory . '/calls');
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function anEmptyPinAdmitsNothingEvenWhenTheObservationRepeatsIt(): void
+    {
+        foreach ([['repository' => ''], ['runId' => '']] as $empty) {
+            $this->assertReport(...$empty, entries: [$this->entry(...$empty)], code: 2, verdict: 'inconclusive', invalid: 1, incomplete: ['I1']);
+        }
     }
 
     #[Test]
@@ -184,18 +195,18 @@ final class AttestedAdmissionReportTest extends TestCase
         ), $entry->artifacts);
     }
 
-    private function entry(string $state = 'observed', ?string $attestedDigest = null, int $size = 0, string $requirement = 'I1', string $verifier = 'check'): AttestedObservation
+    private function entry(string $state = 'observed', ?string $attestedDigest = null, int $size = 0, string $requirement = 'I1', string $verifier = 'check', string $repository = 'owner/repo', string $runId = 'run-1'): AttestedObservation
     {
         $bytes = json_encode([
             'requirementId' => $requirement,
             'subject' => [
-                'repository' => 'owner/repo',
+                'repository' => $repository,
                 'revision' => str_repeat('a', 40),
                 'catalogSha256' => hash('sha256', self::CATALOG),
                 'lockSha256' => hash('sha256', 'lock'),
             ],
             'verifier' => ['id' => $verifier, 'sha256' => hash('sha256', 'verifier')],
-            'execution' => ['runId' => 'run-1', 'outcome' => 'completed', 'environmentSha256' => hash('sha256', 'environment')],
+            'execution' => ['runId' => $runId, 'outcome' => 'completed', 'environmentSha256' => hash('sha256', 'environment')],
             'schemaVersion' => '0.1',
             'observation' => $state,
             'artifacts' => [['name' => 'result', 'sha256' => hash('sha256', 'sample')]],
@@ -210,9 +221,9 @@ final class AttestedAdmissionReportTest extends TestCase
             signer: new ExpectedBuild(...self::SIGNER),
             expected: new ObservationContext(
                 $requirement,
-                new ObservationSubject('owner/repo', str_repeat('a', 40), hash('sha256', self::CATALOG), hash('sha256', 'lock')),
-                new ObservationVerifier($verifier, hash('sha256', 'verifier')),
-                new ObservationExecution('run-1', VerifierOutcome::Completed, hash('sha256', 'environment')),
+                new ObservationSubject($repository, GitRevision::from(str_repeat('a', 40)), Sha256::of(self::CATALOG), Sha256::of('lock')),
+                new ObservationVerifier($verifier, Sha256::of('verifier')),
+                new ObservationExecution($runId, VerifierOutcome::Completed, Sha256::of('environment')),
             ),
             artifacts: ['result' => 'sample'],
         );
@@ -244,7 +255,7 @@ final class AttestedAdmissionReportTest extends TestCase
      * @param list<string> $rejected
      * @param list<string> $incomplete
      */
-    private function assertReport(array $entries, int $code, string $verdict, int $invalid = 0, array $rejected = [], array $incomplete = [], string $requirement = 'I1'): void
+    private function assertReport(array $entries, int $code, string $verdict, int $invalid = 0, array $rejected = [], array $incomplete = [], string $requirement = 'I1', string $repository = 'owner/repo', string $runId = 'run-1'): void
     {
         $policy = json_encode([
             'schemaVersion' => '0.2',
@@ -256,16 +267,18 @@ final class AttestedAdmissionReportTest extends TestCase
             'requirementVerifiers' => [$requirement => 'I1' === $requirement ? 'check' : 'other'],
         ], JSON_THROW_ON_ERROR);
         $tool = $this->directory . '/gh';
+        $toolDigest = Sha256::ofFile($tool);
+        self::assertNotNull($toolDigest);
         $report = new AttestedAdmissionReport()->execute(
-            plan: new PinnedPlan($policy, hash('sha256', $policy), self::CATALOG),
+            plan: new PinnedPlan($policy, Sha256::of($policy), self::CATALOG),
             entries: $entries,
-            verifier: new PinnedVerifier($tool, (string) hash_file('sha256', $tool)),
+            verifier: new PinnedVerifier($tool, $toolDigest),
             context: new TrustedExecutionContext(
-                repository: 'owner/repo',
-                revision: str_repeat('a', 40),
-                lockSha256: hash('sha256', 'lock'),
-                environmentSha256: hash('sha256', 'environment'),
-                runId: 'run-1',
+                repository: $repository,
+                revision: GitRevision::from(str_repeat('a', 40)),
+                lockSha256: Sha256::of('lock'),
+                environmentSha256: Sha256::of('environment'),
+                runId: $runId,
                 signer: new ExpectedBuild(...self::SIGNER),
             ),
         );

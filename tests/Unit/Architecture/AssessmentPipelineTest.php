@@ -13,6 +13,8 @@ use KaririCode\Devkit\Architecture\ObservationExecution;
 use KaririCode\Devkit\Architecture\ObservationSubject;
 use KaririCode\Devkit\Architecture\ObservationVerifier;
 use KaririCode\Devkit\Architecture\VerifierOutcome;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -31,7 +33,7 @@ final class AssessmentPipelineTest extends TestCase
         $bytes = str_pad($entry->bytes, 8_388_608);
         self::assertSame(AdmissionVerdict::Admitted, $pipeline->evaluate(['I1' => true], [$this->delivered($entry, $bytes)])->verdict);
         $large = $this->delivered($entry, $bytes . ' ');
-        $wrongPin = new DeliveredObservation($entry->bytes, hash('sha256', 'other'), $entry->expected, $entry->artifacts);
+        $wrongPin = new DeliveredObservation($entry->bytes, Sha256::of('other'), $entry->expected, $entry->artifacts);
         foreach ([$large, $wrongPin] as $invalid) {
             $result = $pipeline->evaluate(['I1' => true], [$invalid]);
             self::assertSame(['I1'], $result->incomplete);
@@ -103,30 +105,30 @@ final class AssessmentPipelineTest extends TestCase
     /** The same entry with other bytes and the digest of those. */
     private function delivered(DeliveredObservation $entry, string $bytes): DeliveredObservation
     {
-        return new DeliveredObservation($bytes, hash('sha256', $bytes), $entry->expected, $entry->artifacts);
+        return new DeliveredObservation($bytes, Sha256::of($bytes), $entry->expected, $entry->artifacts);
     }
 
     private function entry(string $requirement, string $runId, string $state = 'observed', bool $reverseSubject = false): DeliveredObservation
     {
-        $hash = str_repeat('a', 64);
-        $revision = str_repeat('a', 40);
-        $subject = ['repository' => 'owner/repo', 'revision' => $revision, 'catalogSha256' => $hash, 'lockSha256' => $hash];
+        $digest = Sha256::from(str_repeat('a', 64));
+        $revision = GitRevision::from(str_repeat('a', 40));
+        $subject = ['repository' => 'owner/repo', 'revision' => $revision->digits, 'catalogSha256' => $digest->digits, 'lockSha256' => $digest->digits];
         $bytes = json_encode([
             'requirementId' => $requirement,
             'subject' => $reverseSubject ? array_reverse($subject, true) : $subject,
-            'verifier' => ['id' => 'fixture', 'sha256' => $hash],
-            'execution' => ['runId' => $runId, 'outcome' => 'completed', 'environmentSha256' => $hash],
+            'verifier' => ['id' => 'fixture', 'sha256' => $digest->digits],
+            'execution' => ['runId' => $runId, 'outcome' => 'completed', 'environmentSha256' => $digest->digits],
             'schemaVersion' => '0.1',
             'observation' => $state,
             'artifacts' => [['name' => 'result', 'sha256' => hash('sha256', 'sample')]],
         ], JSON_THROW_ON_ERROR);
         $expected = new ObservationContext(
             $requirement,
-            new ObservationSubject('owner/repo', $revision, $hash, $hash),
-            new ObservationVerifier('fixture', $hash),
-            new ObservationExecution($runId, VerifierOutcome::Completed, $hash),
+            new ObservationSubject('owner/repo', $revision, $digest, $digest),
+            new ObservationVerifier('fixture', $digest),
+            new ObservationExecution($runId, VerifierOutcome::Completed, $digest),
         );
 
-        return new DeliveredObservation($bytes, hash('sha256', $bytes), $expected, ['result' => 'sample']);
+        return new DeliveredObservation($bytes, Sha256::of($bytes), $expected, ['result' => 'sample']);
     }
 }

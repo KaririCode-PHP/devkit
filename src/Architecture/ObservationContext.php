@@ -12,6 +12,7 @@ namespace KaririCode\Devkit\Architecture;
  */
 final readonly class ObservationContext
 {
+    /** @param non-empty-string $requirementId */
     public function __construct(
         public string $requirementId,
         public ObservationSubject $subject,

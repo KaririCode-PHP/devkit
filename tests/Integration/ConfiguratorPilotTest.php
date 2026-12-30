@@ -16,6 +16,8 @@ use KaririCode\Devkit\Architecture\TrustedPolicyLoader;
 use KaririCode\Devkit\Architecture\VerifierOutcome;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Security\Workspace;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -145,6 +147,17 @@ final class ConfiguratorPilotTest extends TestCase
         }
     }
 
+    #[Group('fail-closed')]
+    #[Test]
+    public function anOptionThatIsNoDigestOrRevisionIsRefused(): void
+    {
+        foreach (['image-sha256', 'gh-sha256', 'policy-sha256', 'signer-revision'] as $name) {
+            $result = $this->start([PHP_BINARY, self::PILOT . '/admit.php', ...$this->flags([...$this->signed('candidate'), $name => 'latest'])]);
+            self::assertSame(2, $result->exitCode, $name);
+            self::assertSame('', $result->stdout, $name);
+        }
+    }
+
     /**
      * @param array<string, string> $changed
      * @return array{int, string, int} The exit code, the verdict and the invalid evidence
@@ -251,24 +264,24 @@ final class ConfiguratorPilotTest extends TestCase
     {
         $policyBytes = (string) file_get_contents(self::PILOT . '/policy-proposal.json');
         $catalogBytes = (string) file_get_contents(self::PILOT . '/component-catalog.json');
-        $policy = new TrustedPolicyLoader()->loadPlan(bytes: $policyBytes, trustedDigest: hash('sha256', $policyBytes), catalogBytes: $catalogBytes);
+        $policy = new TrustedPolicyLoader()->loadPlan(bytes: $policyBytes, trustedDigest: Sha256::of($policyBytes), catalogBytes: $catalogBytes);
         self::assertNotNull($policy);
         $verifier = $policy->requirementVerifiers[self::REQUIREMENT];
-        $environment = hash('sha256', 'image');
+        $environment = Sha256::of('image');
         $path = $this->directory . '/receipt.json';
         file_put_contents($path, $receipt);
-        $result = $this->start(['bash', self::PILOT . '/build-observation.sh', $path, $this->directory . '/stderr', (string) $code, self::REVISION, $this->directory . '/composer.lock', $environment, 'run-1']);
+        $result = $this->start(['bash', self::PILOT . '/build-observation.sh', $path, $this->directory . '/stderr', (string) $code, self::REVISION, $this->directory . '/composer.lock', $environment->digits, 'run-1']);
         self::assertSame(0, $result->exitCode, $result->stderr);
 
         $expected = new ObservationContext(
             self::REQUIREMENT,
-            new ObservationSubject('KaririCode-PHP/configurator', self::REVISION, $policy->catalogSha256, hash('sha256', '{}')),
+            new ObservationSubject('KaririCode-PHP/configurator', GitRevision::from(self::REVISION), $policy->catalogSha256, Sha256::of('{}')),
             new ObservationVerifier($verifier, $policy->verifiers[$verifier]),
             new ObservationExecution('run-1', $outcome, $environment),
         );
 
         return new AssessmentPipeline()->evaluate($policy->required, [
-            new DeliveredObservation($result->stdout, hash('sha256', $result->stdout), $expected, ['receipt.json' => $receipt]),
+            new DeliveredObservation($result->stdout, Sha256::of($result->stdout), $expected, ['receipt.json' => $receipt]),
         ]);
     }
 

@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Unit\Architecture;
 use KaririCode\Devkit\Architecture\TrustedPolicy;
 use KaririCode\Devkit\Architecture\TrustedPolicyLoader;
 use KaririCode\Devkit\Architecture\TrustedPolicyReader;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -37,17 +38,17 @@ final class TrustedPolicyLoaderTest extends TestCase
             $catalog = json_encode(['schemaVersion' => '0.1', 'requirements' => array_map(static fn(string $id): array => ['id' => $id], array_keys($required))], JSON_THROW_ON_ERROR);
             $base = ['experimentalLevel' => $level, 'catalogSha256' => hash('sha256', $catalog)];
             $policy = $this->policy($base + ['required' => $required]);
-            self::assertNotNull($loader->loadPlan(bytes: $policy, trustedDigest: hash('sha256', $policy), catalogBytes: $catalog));
+            self::assertNotNull($loader->loadPlan(bytes: $policy, trustedDigest: Sha256::of($policy), catalogBytes: $catalog));
             foreach (array_keys($required) as $id) {
                 $partial = $required;
                 unset($partial[$id]);
                 $policy = $this->policy($base + ['required' => $partial]);
-                self::assertNull($loader->loadPlan(bytes: $policy, trustedDigest: hash('sha256', $policy), catalogBytes: $catalog), $id);
+                self::assertNull($loader->loadPlan(bytes: $policy, trustedDigest: Sha256::of($policy), catalogBytes: $catalog), $id);
             }
         }
         foreach ([null, '1', 0, 4, true] as $invalid) {
             $policy = $this->policy(['experimentalLevel' => $invalid, 'required' => $required, 'catalogSha256' => hash('sha256', $catalog)]);
-            self::assertNull($loader->loadPlan(bytes: $policy, trustedDigest: hash('sha256', $policy), catalogBytes: $catalog));
+            self::assertNull($loader->loadPlan(bytes: $policy, trustedDigest: Sha256::of($policy), catalogBytes: $catalog));
         }
     }
 
@@ -57,17 +58,17 @@ final class TrustedPolicyLoaderTest extends TestCase
         $loader = new TrustedPolicyLoader();
         $catalog = '{"schemaVersion":"0.1","requirements":[{"id":"I1"}]}';
         $policy = $this->policy(['catalogSha256' => hash('sha256', $catalog)]);
-        $plan = $loader->loadPlan(bytes: $policy, trustedDigest: hash('sha256', $policy), catalogBytes: $catalog);
+        $plan = $loader->loadPlan(bytes: $policy, trustedDigest: Sha256::of($policy), catalogBytes: $catalog);
         self::assertEquals(new TrustedPolicy(
-            catalogSha256: hash('sha256', $catalog),
+            catalogSha256: Sha256::of($catalog),
             required: ['I1' => true],
-            verifiers: ['v' => str_repeat('a', 64)],
+            verifiers: ['v' => Sha256::from(str_repeat('a', 64))],
             requirementVerifiers: ['I1' => 'v'],
         ), $plan);
 
         $absent = $this->policy(['catalogSha256' => hash('sha256', $catalog), 'required' => ['I2' => true]]);
-        self::assertNull($loader->loadPlan(bytes: $absent, trustedDigest: hash('sha256', $absent), catalogBytes: $catalog));
-        self::assertNull($loader->loadPlan(bytes: $policy, trustedDigest: hash('sha256', $absent), catalogBytes: $catalog));
+        self::assertNull($loader->loadPlan(bytes: $absent, trustedDigest: Sha256::of($absent), catalogBytes: $catalog));
+        self::assertNull($loader->loadPlan(bytes: $policy, trustedDigest: Sha256::of($absent), catalogBytes: $catalog));
     }
 
     #[Test]
@@ -76,12 +77,12 @@ final class TrustedPolicyLoaderTest extends TestCase
         $loader = new TrustedPolicyLoader();
         $catalog = str_pad('{}', 8_388_608);
         $policy = str_pad($this->policy(['catalogSha256' => hash('sha256', $catalog)]), 1_048_576);
-        self::assertNotNull($loader->load(bytes: $policy, trustedDigest: hash('sha256', $policy), catalogBytes: $catalog));
+        self::assertNotNull($loader->load(bytes: $policy, trustedDigest: Sha256::of($policy), catalogBytes: $catalog));
         $large = $policy . ' ';
-        self::assertNull($loader->load(bytes: $large, trustedDigest: hash('sha256', $large), catalogBytes: $catalog));
+        self::assertNull($loader->load(bytes: $large, trustedDigest: Sha256::of($large), catalogBytes: $catalog));
         $catalog .= ' ';
         $policy = $this->policy(['catalogSha256' => hash('sha256', $catalog)]);
-        self::assertNull($loader->load(bytes: $policy, trustedDigest: hash('sha256', $policy), catalogBytes: $catalog));
+        self::assertNull($loader->load(bytes: $policy, trustedDigest: Sha256::of($policy), catalogBytes: $catalog));
     }
 
     #[Test]
@@ -89,7 +90,7 @@ final class TrustedPolicyLoaderTest extends TestCase
     {
         foreach ([['required' => ['' => true]], ['required' => [true]], ['required' => ['I1' => 1]], ['verifiers' => ['' => hash('sha256', 'v')], 'requirementVerifiers' => ['I1' => '']], ['verifiers' => []]] as $override) {
             $bytes = $this->policy($override);
-            self::assertNull(new TrustedPolicyLoader()->load(bytes: $bytes, trustedDigest: hash('sha256', $bytes), catalogBytes: '{}'));
+            self::assertNull(new TrustedPolicyLoader()->load(bytes: $bytes, trustedDigest: Sha256::of($bytes), catalogBytes: '{}'));
         }
     }
 
@@ -97,14 +98,14 @@ final class TrustedPolicyLoaderTest extends TestCase
     public function pinnedPolicyAndCatalogAreAccepted(): void
     {
         $bytes = $this->policy();
-        self::assertNotNull(new TrustedPolicyLoader()->load(bytes: $bytes, trustedDigest: hash('sha256', $bytes), catalogBytes: '{}'));
+        self::assertNotNull(new TrustedPolicyLoader()->load(bytes: $bytes, trustedDigest: Sha256::of($bytes), catalogBytes: '{}'));
     }
 
     #[Test]
     public function tamperedPolicyAndCatalogAreRejected(): void
     {
         $bytes = $this->policy();
-        $digest = hash('sha256', $bytes);
+        $digest = Sha256::of($bytes);
         $loader = new TrustedPolicyLoader();
         self::assertNull($loader->load(bytes: $bytes . ' ', trustedDigest: $digest, catalogBytes: '{}'));
         self::assertNull($loader->load(bytes: $bytes, trustedDigest: $digest, catalogBytes: '{"changed":true}'));
@@ -115,7 +116,7 @@ final class TrustedPolicyLoaderTest extends TestCase
     {
         $loader = new TrustedPolicyLoader();
         foreach (['{', '{}', $this->policy(['required' => []]), $this->policy(['specification' => '4.3.3']), $this->policy(['verifiers' => ['v' => 'invalid']]), $this->policy(['extra' => true])] as $bytes) {
-            self::assertNull($loader->load(bytes: $bytes, trustedDigest: hash('sha256', $bytes), catalogBytes: '{}'));
+            self::assertNull($loader->load(bytes: $bytes, trustedDigest: Sha256::of($bytes), catalogBytes: '{}'));
         }
     }
 
@@ -133,7 +134,7 @@ final class TrustedPolicyLoaderTest extends TestCase
             ['requirementVerifiers' => ['I1' => ['v']]],
         ] as $override) {
             $bytes = $this->policy($override);
-            self::assertNull($loader->load(bytes: $bytes, trustedDigest: hash('sha256', $bytes), catalogBytes: '{}'));
+            self::assertNull($loader->load(bytes: $bytes, trustedDigest: Sha256::of($bytes), catalogBytes: '{}'));
         }
     }
 

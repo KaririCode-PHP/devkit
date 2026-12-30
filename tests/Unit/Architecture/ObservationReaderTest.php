@@ -13,6 +13,8 @@ use KaririCode\Devkit\Architecture\ObservationSubject;
 use KaririCode\Devkit\Architecture\ObservationVerifier;
 use KaririCode\Devkit\Architecture\ObservedArtifact;
 use KaririCode\Devkit\Architecture\VerifierOutcome;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -56,12 +58,12 @@ final class ObservationReaderTest extends TestCase
         $expected = new Observation(
             new ObservationContext(
                 'ARFA-1.3-I1',
-                new ObservationSubject('owner/repo', str_repeat('a', 40), str_repeat('b', 64), str_repeat('c', 64)),
-                new ObservationVerifier('test', str_repeat('d', 64)),
-                new ObservationExecution('run', VerifierOutcome::Completed, str_repeat('e', 64), '7'),
+                new ObservationSubject('owner/repo', GitRevision::from(str_repeat('a', 40)), $this->digest('b'), $this->digest('c')),
+                new ObservationVerifier('test', $this->digest('d')),
+                new ObservationExecution('run', VerifierOutcome::Completed, $this->digest('e'), '7'),
             ),
             ObservationState::Observed,
-            [new ObservedArtifact('result', str_repeat('f', 64)), new ObservedArtifact('log', str_repeat('0', 64))],
+            [new ObservedArtifact('result', $this->digest('f')), new ObservedArtifact('log', $this->digest('0'))],
         );
         $complete = [...$fixture, 'execution' => [...$fixture['execution'], 'seed' => '7'], 'artifacts' => [...$fixture['artifacts'], ['name' => 'log', 'sha256' => str_repeat('0', 64)]]];
 
@@ -94,10 +96,17 @@ final class ObservationReaderTest extends TestCase
             [...$fixture, 'artifacts' => null],
             [...$fixture, 'artifacts' => ['result' => $fixture['artifacts'][0]]],
             [...$fixture, 'artifacts' => [['name' => 'result', 'sha256' => 42]]],
+            [...$fixture, 'artifacts' => [['name' => 'result', 'sha256' => 'bad']]],
+            [...$fixture, 'artifacts' => [['name' => '', 'sha256' => str_repeat('f', 64)]]],
+            [...$fixture, 'artifacts' => [...$fixture['artifacts'], 'result']],
             [...$fixture, 'execution' => [...$fixture['execution'], 'seed' => 42]],
             [...$fixture, 'execution' => [...$fixture['execution'], 'attempt' => '1']],
             [...$fixture, 'execution' => [...$fixture['execution'], 'runId' => '']],
+            [...$fixture, 'execution' => [...$fixture['execution'], 'environmentSha256' => 'bad']],
+            [...$fixture, 'subject' => [...$fixture['subject'], 'repository' => '']],
             [...$fixture, 'subject' => [...$fixture['subject'], 'revision' => 'main']],
+            [...$fixture, 'subject' => [...$fixture['subject'], 'revision' => str_repeat('a', 64)]],
+            [...$fixture, 'subject' => [...$fixture['subject'], 'catalogSha256' => strtoupper(str_repeat('b', 64))]],
             [...$fixture, 'subject' => [...$fixture['subject'], 'lockSha256' => str_repeat('a', 63)]],
             [...$fixture, 'verifier' => [...$fixture['verifier'], 'id' => '']],
             [...$fixture, 'execution' => [...$fixture['execution'], 'outcome' => 'timeout']],
@@ -106,6 +115,11 @@ final class ObservationReaderTest extends TestCase
         ] as $case => $invalid) {
             self::assertNull(ObservationReader::read($invalid), (string) $case);
         }
+    }
+
+    private function digest(string $digit): Sha256
+    {
+        return Sha256::from(str_repeat($digit, 64));
     }
 
     /** @return array{schemaVersion: string, requirementId: string, subject: array<string, string>, verifier: array<string, string>, execution: array<string, string>, observation: string, artifacts: list<array<string, string>>} */

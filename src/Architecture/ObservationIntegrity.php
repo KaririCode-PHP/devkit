@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Architecture;
 
+use KaririCode\Devkit\ValueObject\Sha256;
+
 /**
- * Experimental integrity check for schema-validated observations.
- * Expected context and artifact bytes must come from a trusted caller.
- * This does not authenticate the producer or evaluate architectural compliance.
+ * Compares an observation with the context and the artifacts that its assessment expects. Both must come from a trusted
+ * caller. Neither the producer of the observation nor what it says about the architecture is checked here.
  *
  * @internal
  */
@@ -16,26 +17,28 @@ final readonly class ObservationIntegrity
     /**
      * @param array<string, string> $artifacts Bytes by name
      *
-     * @return list<string> What does not hold; empty when the observation is the expected one
+     * @return list<ObservationMismatch> What does not hold; empty when the observation is the expected one
      */
     public function verify(Observation $observation, ObservationContext $expected, array $artifacts): array
     {
-        $observed = $observation->context;
-        $matches = [
-            'requirementId' => $expected->requirementId === $observed->requirementId,
-            'subject' => $this->same($expected->subject, $observed->subject),
-            'verifier' => $this->same($expected->verifier, $observed->verifier),
-            'execution' => $this->same($expected->execution, $observed->execution),
-        ];
-        $errors = array_map(static fn(string $field): string => 'context-mismatch:' . $field, array_keys($matches, false, true));
+        return [...$this->compareContexts($observation->context, $expected), ...$this->verifyArtifacts($observation->artifacts, $artifacts)];
+    }
 
-        return [...$errors, ...$this->verifyArtifacts($observation->artifacts, $artifacts)];
+    /** @return list<ObservationMismatch> */
+    private function compareContexts(ObservationContext $observed, ObservationContext $expected): array
+    {
+        return array_values(array_filter([
+            $expected->requirementId === $observed->requirementId ? null : ObservationMismatch::Requirement,
+            $expected->subject->equals($observed->subject) ? null : ObservationMismatch::Subject,
+            $expected->verifier->equals($observed->verifier) ? null : ObservationMismatch::Verifier,
+            $expected->execution->equals($observed->execution) ? null : ObservationMismatch::Execution,
+        ]));
     }
 
     /**
      * @param list<ObservedArtifact> $entries
      * @param array<string, string> $artifacts
-     * @return list<string>
+     * @return list<ObservationMismatch>
      */
     private function verifyArtifacts(array $entries, array $artifacts): array
     {
@@ -43,32 +46,26 @@ final readonly class ObservationIntegrity
         $seen = [];
         foreach ($entries as $entry) {
             if (isset($seen[$entry->name])) {
-                $errors[] = 'duplicate-artifact';
+                $errors[] = ObservationMismatch::DuplicateArtifact;
 
                 continue;
             }
             $seen[$entry->name] = true;
 
             if (! $this->matchingBytes($artifacts[$entry->name] ?? null, $entry->sha256)) {
-                $errors[] = 'artifact-mismatch';
+                $errors[] = ObservationMismatch::ArtifactBytes;
             }
         }
 
         if (array_diff_key($artifacts, $seen) !== []) {
-            $errors[] = 'unexpected-artifact';
+            $errors[] = ObservationMismatch::UnexpectedArtifact;
         }
 
         return $errors;
     }
 
-    private function matchingBytes(?string $bytes, string $digest): bool
+    private function matchingBytes(?string $bytes, Sha256 $digest): bool
     {
-        return null !== $bytes && hash_equals(hash('sha256', $bytes), $digest);
-    }
-
-    /** Field by field and strictly: `==` takes two different numeric texts for the same one. */
-    private function same(object $expected, object $observed): bool
-    {
-        return get_object_vars($expected) === get_object_vars($observed);
+        return null !== $bytes && $digest->matches($bytes);
     }
 }

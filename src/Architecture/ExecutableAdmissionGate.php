@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Architecture;
 
 /**
- * Experimental fail-closed gate for a trusted architecture assessment plan.
- * The caller owns the policy, signer identities and protected artifact paths.
- * This gate does not replace the existing security or release admission gates.
+ * Takes the decision of an assessment: it loads the pinned plan, holds back each observation whose context the plan or
+ * the orchestrator does not accept, and assesses the rest. A plan that cannot be loaded admits nothing. The caller owns
+ * the policy, the signer identities and the protected paths. The gate is experimental and does not replace the security
+ * and release admission gates.
  *
  * @internal
  */

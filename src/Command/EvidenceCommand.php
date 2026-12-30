@@ -11,6 +11,7 @@ use KaririCode\Devkit\Core\DirectoryTree;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Exception\EvidenceWorkspaceException;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 
 /**
@@ -197,7 +198,8 @@ final class EvidenceCommand extends AbstractCommand
             return 2;
         }
 
-        $policy = new TrustedPolicyLoader()->loadPlan(bytes: $policyBytes, trustedDigest: $digest, catalogBytes: $catalogBytes);
+        $trustedDigest = Sha256::tryFrom($digest);
+        $policy = $trustedDigest instanceof Sha256 ? new TrustedPolicyLoader()->loadPlan(bytes: $policyBytes, trustedDigest: $trustedDigest, catalogBytes: $catalogBytes) : null;
         if (! $policy instanceof TrustedPolicy) {
             $this->error('Architecture policy preflight failed.');
 

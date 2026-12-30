@@ -10,9 +10,9 @@ use KaririCode\Devkit\Security\ExpectedBuild;
 use KaririCode\Devkit\Security\ReleaseProvenance;
 
 /**
- * Experimental adapter for an observation emitted by a trusted assessment workflow.
- * The expected signer and revision must be selected outside the candidate checkout.
- * A valid attestation alone does not establish the correctness of the observation.
+ * Says whether an observation comes from the assessment workflow that has to have signed it, by its GitHub attestation.
+ * The expected signer and revision must be selected outside the candidate checkout. A valid attestation does not say
+ * that the observation is right.
  *
  * @internal
  */
@@ -24,7 +24,7 @@ final readonly class ObservationProvenance
 
     public function accepts(PinnedVerifier $verifier, ArtifactAttestation $artifact, ExpectedBuild $expected): bool
     {
-        $verification = $this->provenance->verify(tool: $verifier->path, toolDigest: $verifier->sha256, attestation: $artifact, expected: $expected);
+        $verification = $this->provenance->verify(tool: $verifier->path, toolDigest: $verifier->sha256->digits, attestation: $artifact, expected: $expected);
 
         return ControlStatus::Passed === $verification->reason->status();
     }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Architecture;
 
 /**
- * What the evidence says about the obligations of a plan.
+ * States what the evidence says about a candidate: the verdict, and the obligations that were disproved or lack evidence.
  *
  * @internal
  */
