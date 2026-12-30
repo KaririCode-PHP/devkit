@@ -427,8 +427,8 @@ The Specification §29.1 aliases (since 1.16.0) are `composer phpstan`, `compose
 `composer complexity`, `composer perf-audit`, `composer test` and `composer psalm`.
 They delegate to the DevKit commands using the committed configuration.
 `composer test-conformance` (since 1.16.0) runs the source and test
-checks of §29.2 that a syntax tree can decide; the [quality record](docs/quality/QD-V4111-COMPLIANCE.md)
-names the rules it leaves to a reviewer.
+checks of §29.2 that are automated so far; the [quality record](docs/quality/QD-V4111-COMPLIANCE.md)
+names the rules it does not cover.
 [Building](docs/BUILDING.md) describes the PHAR build, and [CI](docs/CI.md)
 the gates a pull request passes.
 

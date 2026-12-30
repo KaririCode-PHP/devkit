@@ -17,7 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The quality record of this release against Specification 4.11.1 (§29.4), `docs/quality/QD-V4111-COMPLIANCE.md`.
   1.16.0 was published without one.
 - The conformance suite (§29.2) also refuses conversions to or from arrays, accessors and mutators over stored
-  state, method names that contradict their declarations, exceptions built outside their named constructors, and
+  state, method and property names that contradict their declarations, exceptions built outside their named constructors, and
   inheritance deeper than two levels (issue #123).
 
 ### Changed

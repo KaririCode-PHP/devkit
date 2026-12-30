@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Conformance;
 
+use PhpParser\Node;
+use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\Node\Param;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
@@ -100,13 +103,32 @@ final class SourceConformanceTest extends TestCase
     }
 
     #[Test]
+    public function sourcePropertiesNamedAsQuestionsAreBooleans(): void
+    {
+        $finder = new NodeFinder();
+        foreach (self::sourceTypes() as $file => $type) {
+            foreach ($finder->findInstanceOf([$type], Property::class) as $property) {
+                foreach ($property->props as $item) {
+                    self::assertBooleanWhenNamedAsQuestion($item->name->toString(), $property->type, $file . ':' . $property->getStartLine());
+                }
+            }
+            foreach ($finder->findInstanceOf([$type], Param::class) as $parameter) {
+                if (0 !== $parameter->flags && $parameter->var instanceof Variable && \is_string($parameter->var->name)) {
+                    self::assertBooleanWhenNamedAsQuestion($parameter->var->name, $parameter->type, $file . ':' . $parameter->getStartLine());
+                }
+            }
+        }
+    }
+
+    #[Test]
     public function finalExceptionsAreBuiltOnlyByTheirNamedConstructors(): void
     {
         foreach (self::sourceTypes() as $file => $type) {
             $isException = str_contains($file, '/src/Exception/');
             foreach ($type->getMethods() as $method) {
-                $returns = $method->returnType instanceof Name ? $method->returnType->getLast() : '';
-                self::assertFalse(! $isException && str_ends_with($returns, 'Exception'), $file . ':' . $method->getStartLine());
+                foreach (new NodeFinder()->findInstanceOf([$method->returnType ?? new Identifier('mixed')], Name::class) as $returns) {
+                    self::assertFalse(! $isException && str_ends_with($returns->getLast(), 'Exception'), $file . ':' . $method->getStartLine());
+                }
             }
             if ($isException && $type instanceof Class_) {
                 self::assertTrue($type->isAbstract() || ($type->isFinal() && true === $type->getMethod('__construct')?->isPrivate()), $file);
@@ -176,6 +198,11 @@ final class SourceConformanceTest extends TestCase
                 }
             }
         }
+    }
+
+    private static function assertBooleanWhenNamedAsQuestion(string $name, ?Node $type, string $place): void
+    {
+        self::assertFalse(1 === preg_match('/^(?:is|has|can|should|was|needs)[A-Z]/', $name) && (! $type instanceof Identifier || 'bool' !== $type->toString()), $place);
     }
 
     private static function usesLegacyTestConvention(ClassMethod $method): bool
