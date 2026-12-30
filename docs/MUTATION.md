@@ -91,7 +91,7 @@ each process. Source, tests and temporary projects are never cached. The first r
 On the source of 1.16.0 the divided campaign ([run 52766017430](https://github.com/KaririCode-PHP/devkit/actions/runs/52766017430))
 took 8 min 45 s and the campaign of one job ([run 52626367520](https://github.com/KaririCode-PHP/devkit/actions/runs/52626367520))
 55 min 10 s, both on PHP 8.4.29 and `ubuntu-24.04`. They hold the same 16,204 mutants, compared by file, line, mutator and diff,
-and the same 673 uncovered ones; the strict MSI is 85.08% and 85.13%. 34 mutants ended otherwise, and each has a known cause:
+and the same 673 uncovered ones; the strict MSI is 85.08% and 85.13%. 35 mutants ended otherwise, and each has a known cause:
 
 | Mutants | Cause |
 | --- | --- |
@@ -100,3 +100,4 @@ and the same 673 uncovered ones; the strict MSI is 85.08% and 85.13%. 34 mutants
 | 7 | They reached the time limit with the slower PHP and end before it now |
 | 5 | A test asks whether pcov is on, and in the shards it is off for the mutants |
 | 3 | Endless recursion that ended at the memory limit ends at the time limit now |
+| 1 | The earlier campaign skipped it, because its tests together took longer than the time limit; the shard ran it |

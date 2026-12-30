@@ -20,6 +20,7 @@ named the versions of one run, and the next run of the same commit could use oth
 - `composer.lock` is committed. It pins what `composer install` puts into `vendor/`, the bundled
   `kariricode/contract` included.
 - A new version of a tool or of a dependency comes in a change of its own that updates the lock and passes the gates.
+  [Building](../BUILDING.md#update-a-lock) has the steps.
 
 This replaces what ADR-019, ADR-021, [ADR-022](ADR-022-coverage-of-launcher-processes.md) and
 [ADR-029](ADR-029-release-from-a-signed-tag.md) say about versions that CI resolves on each run. The workflows do
@@ -31,17 +32,6 @@ not change: `composer install` and `kcode init` use a lock that is there.
 - The SBOM of a release describes the committed locks, not the resolution of the run that wrote it.
 - A tool release that breaks a gate shows up when the lock is updated, no longer on the next run of CI.
 - Both locks are audited on each run as before. An advisory for a locked version fails CI until the lock is updated.
-
-## Update a lock
-
-For `composer.lock`, run `composer update`. For `devkit.lock`, set the new exact versions in `devkit.php`, then:
-
-```bash
-rm devkit.lock
-php bin/kcode init --lock
-```
-
-Without the file, `kcode init` resolves the graph again; with it, the graph stays the one it names.
 
 ## Alternatives
 

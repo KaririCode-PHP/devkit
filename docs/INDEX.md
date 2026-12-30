@@ -49,8 +49,8 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-038](adr/ADR-038-official-release-security-floor.md) | Enforce the official release security floor | Proposed |
 | [ADR-039](adr/ADR-039-asvs-component-minima.md) | ASVS component minima and expected repository | Accepted |
 | [ADR-040](adr/ADR-040-first-party-cognitive-complexity.md) | First-party cognitive-complexity measurement | Accepted |
-| [ADR-041](adr/ADR-041-public-valkey-catalog-provenance.md) | Classify exact verified public Valkey catalog provenance | Approved by the maintainer, in 1.14.2 |
-| [ADR-042](adr/ADR-042-compatibility-promise.md) | What a version number of kcode promises | Accepted |
+| [ADR-041](adr/ADR-041-public-valkey-catalog-provenance.md) | Classify exact verified public Valkey catalog provenance | Accepted, in 1.14.2 |
+| [ADR-042](adr/ADR-042-compatibility-promise.md) | What a version number of kcode promises | Accepted, amended |
 | [ADR-043](adr/ADR-043-pwned-passwords-range-query.md) | A Pwned Passwords range query is not a stored password hash | Accepted |
 | [ADR-045](adr/ADR-045-php-types-are-internal.md) | The PHP types of kcode are internal | Accepted |
 | [ADR-046](adr/ADR-046-committed-locks.md) | Devkit commits its locks | Accepted |
@@ -117,7 +117,7 @@ The JSON Schemas of the exported documents are in [schema](schema/).
 |---|---|
 | [composer.json](../composer.json) | Package definition and Composer scripts |
 | [Makefile](../Makefile) | Build and quality targets; `make help` lists them |
-| [ci.yml](../.github/workflows/ci.yml) | Quality pipeline, performance rule proof, PHAR build smoke test, release candidate attestation and admission |
+| [ci.yml](../.github/workflows/ci.yml) | Quality pipeline, full mutation campaign, Composer transport proof, performance rule proof, PHAR build smoke test, release candidate attestation and admission |
 | [code-quality.yml](../.github/workflows/code-quality.yml) | Dependency validation and security audit of the project lock |
 | [release.yml](../.github/workflows/release.yml) | Publishes the version in `src/Core/Devkit.php` from its signed tag once CI and Code Quality pass on `main`, if that version has no release yet, with the PHAR, its checksum, its attestation and its SBOM |
 | [CHANGELOG.md](../CHANGELOG.md) | Release history and the unreleased changes |

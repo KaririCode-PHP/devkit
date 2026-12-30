@@ -51,15 +51,15 @@ php bin/kcode run rector process --config=.kcode/rector.php --dry-run resources/
 ```
 
 The security gate audits both locks, scans for secrets, runs the `fail-closed` tests and scans the committed tree with
-the six providers of `kcode security:scan`. It needs a clean checkout, and the pinned Gitleaks and Semgrep that CI
-installs on the `PATH`:
+the six providers of `kcode security:scan`. It needs a clean checkout and, on the `PATH`, the releases of Gitleaks and
+Semgrep that [ci.yml](.github/workflows/ci.yml) pins:
 
 ```bash
 composer security
 ```
 
-`composer.lock` and `devkit.lock` are committed. Update them in a change of its own, as
-[ADR-046](docs/adr/ADR-046-committed-locks.md) says.
+`composer.lock` and `devkit.lock` are committed. Update a lock in a change of its own, with the steps in
+[Building](docs/BUILDING.md#update-a-lock).
 
 CI runs the tests with `--coverage` and pcov; without pcov or Xdebug, the test of `coverage:evidence` is
 skipped. The coverage counts the `bin/kcode` processes the integration tests start
