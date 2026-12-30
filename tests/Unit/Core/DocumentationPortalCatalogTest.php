@@ -9,12 +9,16 @@ use KaririCode\Devkit\Core\DocumentationPortalCatalog;
 use KaririCode\Devkit\Core\DocumentationPortalComponent;
 use KaririCode\Devkit\Core\DocumentationPortalPage;
 use KaririCode\Devkit\Documentation\AdmittedExport;
+use KaririCode\Devkit\Documentation\ExportedInventoryProblem;
+use KaririCode\Devkit\Documentation\Locale;
+use KaririCode\Devkit\Documentation\PackageName;
 use KaririCode\Devkit\Documentation\PortalCatalog;
 use KaririCode\Devkit\Documentation\PortalCatalogRecord;
 use KaririCode\Devkit\Documentation\PortalComponent;
 use KaririCode\Devkit\Documentation\PortalPageKind;
 use KaririCode\Devkit\Documentation\PortalRoute;
 use KaririCode\Devkit\Documentation\PortalRouteRecord;
+use KaririCode\Devkit\ValueObject\GitRevision;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
@@ -29,6 +33,9 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(PortalPageKind::class)]
 #[CoversClass(PortalRoute::class)]
 #[CoversClass(PortalRouteRecord::class)]
+#[CoversClass(PackageName::class)]
+#[CoversClass(Locale::class)]
+#[CoversClass(ExportedInventoryProblem::class)]
 final class DocumentationPortalCatalogTest extends DocumentationProjectTestCase
 {
     protected function setUp(): void
@@ -135,7 +142,7 @@ final class DocumentationPortalCatalogTest extends DocumentationProjectTestCase
 
         $refused = $catalog->build(['{', $preview, $preview], false);
         $this->assertSame(['Artifact 1: not admitted.', 'Invalid JSON.', 'Duplicate component: example/library'], $refused->issues);
-        $this->assertSame(['example/library'], array_map(static fn(PortalComponent $component): string => $component->export->package, $refused->components));
+        $this->assertSame(['example/library'], array_map(static fn(PortalComponent $component): string => $component->export->package->name, $refused->components));
         $this->assertCount(14, $refused->routes);
         $this->assertFalse($refused->passed);
 
@@ -162,8 +169,8 @@ final class DocumentationPortalCatalogTest extends DocumentationProjectTestCase
         $this->assertSame([], $catalog->issues);
         $this->assertSame('v1.2.3', $catalog->components[0]->version);
         $this->assertSame('/components/example/library/v1.2.3/', $catalog->components[0]->route);
-        $this->assertSame('v1.2.3', $catalog->components[0]->export->tag);
-        $this->assertIsString($catalog->components[0]->export->revision);
+        $this->assertSame('v1.2.3', $catalog->components[0]->export->tag?->name);
+        $this->assertInstanceOf(GitRevision::class, $catalog->components[0]->export->revision);
         $this->assertSame(['v1.2.3'], array_values(array_unique(array_column($catalog->routes, 'version'))));
     }
 

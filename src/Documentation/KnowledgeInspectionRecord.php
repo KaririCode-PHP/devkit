@@ -15,9 +15,9 @@ final class KnowledgeInspectionRecord
     public static function fields(KnowledgeInspection $inspection): array
     {
         return [
-            'package' => $inspection->package,
-            'revision' => $inspection->revision,
-            'tag' => $inspection->tag,
+            'package' => $inspection->package?->name,
+            'revision' => $inspection->statedRevision,
+            'tag' => $inspection->tag?->name,
             'passed' => $inspection->passed,
             'publicationEligible' => $inspection->publicationEligible,
             'symbols' => array_map(SymbolIdentityRecord::fields(...), $inspection->symbols),

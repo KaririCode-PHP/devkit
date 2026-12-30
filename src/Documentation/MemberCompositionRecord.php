@@ -17,7 +17,7 @@ final class MemberCompositionRecord
         return [
             'name' => $composition->name,
             'members' => array_map(self::member(...), $composition->members),
-            'issues' => $composition->issues,
+            'issues' => array_map(static fn(MemberCompositionIssue $issue): string => $issue->reason->value . ': ' . $issue->target, $composition->issues),
             'complete' => [] === $composition->issues,
         ];
     }
@@ -30,7 +30,7 @@ final class MemberCompositionRecord
             'name' => $member->member->name,
             'owner' => $member->owner->name,
             'path' => $member->owner->source->path,
-            'sha256' => $member->owner->source->sha256,
+            'sha256' => $member->owner->source->sha256->digits,
             'line' => $member->member->line,
             'visibility' => $member->member->prefix->visibility()->value,
             'origin' => $member->origin->value,

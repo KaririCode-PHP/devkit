@@ -6,8 +6,11 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationLint;
 use KaririCode\Devkit\Core\TextLines;
+use KaririCode\Devkit\Documentation\KnowledgeSection;
 use KaririCode\Devkit\Documentation\LintRecord;
 use KaririCode\Devkit\Documentation\LintReport;
+use KaririCode\Devkit\Documentation\MarkdownLink;
+use KaririCode\Devkit\Documentation\Prose;
 use KaririCode\Devkit\Documentation\Source;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -17,6 +20,9 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(LintReport::class)]
 #[CoversClass(Source::class)]
 #[CoversClass(TextLines::class)]
+#[CoversClass(MarkdownLink::class)]
+#[CoversClass(Prose::class)]
+#[CoversClass(KnowledgeSection::class)]
 final class DocumentationLintTest extends DocumentationProjectTestCase
 {
     #[Test]

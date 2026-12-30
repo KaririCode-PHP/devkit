@@ -11,7 +11,8 @@ use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
 /**
- * Writes the knowledge artifact of the project: the hashes of its documents, examples and declarations.
+ * Writes the knowledge export of a project, which other commands verify, join and turn into a portal: its sources,
+ * declarations, dependencies and traceability links, and the results of its checks.
  *
  * @internal
  */

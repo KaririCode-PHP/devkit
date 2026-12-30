@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * The methods a declaration has, by lower-case name: every one of them when there is no issue, and only
- * those it declares otherwise.
+ * The methods a declaration has, by lower-case name: every one of them when there is no issue, and otherwise only those
+ * it declares, or none when the project declares its name more than once.
  *
  * @internal
  */

@@ -196,7 +196,7 @@ final readonly class AssuranceSummary
         if (! $inspection->passed && $inspection->issues !== self::issues($bytes)) {
             return SummaryRefusal::EvidenceNotVerified;
         }
-        if (null !== $inspection->revision && $inspection->revision !== $revision->digits) {
+        if (null !== $inspection->statedRevision && $inspection->statedRevision !== $revision->digits) {
             return SummaryRefusal::EvidenceContextMismatch;
         }
 

@@ -18,7 +18,9 @@ use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Documentation\Symbol;
 use KaririCode\Devkit\Documentation\SymbolKind;
 use KaririCode\Devkit\Documentation\TraitAdaptation;
+use KaririCode\Devkit\Documentation\TraitAlias;
 use KaririCode\Devkit\Documentation\TypeResolutions;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -28,6 +30,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(ComposedMethod::class)]
 #[CoversClass(MethodCompositionRecord::class)]
 #[CoversClass(TraitAdaptation::class)]
+#[CoversClass(TraitAlias::class)]
 final class DocumentationTraitAdaptationsTest extends TestCase
 {
     /**
@@ -59,7 +62,7 @@ final class DocumentationTraitAdaptationsTest extends TestCase
     public static function adaptations(): iterable
     {
         $entry = static fn(string $owner, string $name, int $line, array $changes = []): array => [
-            'name' => $name, 'declaredName' => $name, 'owner' => 'Demo\\' . $owner, 'path' => 'src/Traits.php', 'sha256' => 'digest', 'line' => $line,
+            'name' => $name, 'declaredName' => $name, 'owner' => 'Demo\\' . $owner, 'path' => 'src/Traits.php', 'sha256' => hash('sha256', 'source'), 'line' => $line,
             'visibility' => 'public', 'abstract' => false, 'final' => false, 'static' => false, 'origin' => 'declared', ...$changes,
         ];
         $trait = ['origin' => 'trait'];
@@ -81,6 +84,7 @@ final class DocumentationTraitAdaptationsTest extends TestCase
         yield 'a repeated visibility' => ['{ Work::work insteadof Rival; Work::work as protected protected alt; }', $unresolved];
         yield 'an unchanged visibility' => ['{ Work::work insteadof Rival; Work::work as public; }', ['work' => $work, 'nested' => $nested]];
         yield 'an alias of two words' => ['{ Work::work insteadof Rival; Work::work as alt extra; }', $unresolved];
+        yield 'a modifier after the alias' => ['{ Work::work insteadof Rival; Work::work as alt final; }', $unresolved];
         yield 'an alias named after the method' => ['{ Work::work insteadof Rival; Work::work as Work; }', $unresolved];
         yield 'an alias taken twice' => ['{ Work::work insteadof Rival; Work::work as alt; Work::nested as ALT; }', $unresolved];
         yield 'a final change' => ['{ Work::work insteadof Rival; Work::work as final; }', ['work' => $entry('Work', 'work', 3, ['final' => true, ...$trait]), 'nested' => $nested]];
@@ -94,7 +98,7 @@ final class DocumentationTraitAdaptationsTest extends TestCase
         return new Symbol(
             name: 'Demo\\' . $name,
             kind: SymbolKind::Trait,
-            source: new Source('src/Traits.php', SourceRole::Implementation, 'digest'),
+            source: new Source('src/Traits.php', SourceRole::Implementation, Sha256::of('source')),
             line: 1,
             prefix: new DeclarationPrefix(),
             methods: [],

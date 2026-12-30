@@ -12,7 +12,8 @@ use KaririCode\Devkit\Exception\InvalidDocumentationLexicalStructureException;
 use PhpToken;
 
 /**
- * Resolve declared class-like names in their lexical namespace/import context.
+ * Gives the names of types in a PHP source their full form, by the namespace and the imports in force where they are
+ * written. Imports of functions and constants are left out.
  *
  * @internal
  */
@@ -35,16 +36,19 @@ final readonly class DocumentationNamespaceResolver
         for ($i = 0, $count = \count($this->tokens); $i < $count; ++$i) {
             $token = $this->tokens[$i];
             if ($token->is(T_NAMESPACE) && 0 === $depth) {
-                [$namespace, $i] = $this->namespaceDeclaration($i);
-                $namespaceDepth = $this->tokens[$i]->is(Punctuation::OPENING_BRACE) ? 1 : 0;
+                $end = $this->declarationEnd($i);
+                $namespace = $this->namespaceName($i, $end);
+                $namespaceDepth = $this->tokens[$end]->is(Punctuation::OPENING_BRACE) ? 1 : 0;
                 $depth = $namespaceDepth;
                 $imports = [];
+                $i = $end;
 
                 continue;
             }
             if ($depth === $namespaceDepth && $this->startsImport($i)) {
-                [$aliases, $i] = $this->imports($i);
-                $imports = array_replace($imports, $aliases);
+                $end = $this->importEnd($i);
+                $imports = array_replace($imports, $this->imports($i, $end));
+                $i = $end;
 
                 continue;
             }
@@ -98,21 +102,44 @@ final readonly class DocumentationNamespaceResolver
         return '' === $namespace ? $name : $namespace . '\\' . $name;
     }
 
-    /** @return array{string, int} The namespace, and the token that ends its declaration: a brace when it has a block */
-    private function namespaceDeclaration(int $index): array
+    /** The token that ends the declaration of a namespace: a brace when it has a block. */
+    private function declarationEnd(int $index): int
     {
-        $name = '';
+        return $this->next($index, [Punctuation::SEMICOLON, Punctuation::OPENING_BRACE]) ?? throw InvalidDocumentationLexicalStructureException::unclosedNamespaceDeclaration();
+    }
+
+    private function importEnd(int $index): int
+    {
+        return $this->next($index, [Punctuation::SEMICOLON]) ?? throw InvalidDocumentationLexicalStructureException::unclosedNamespaceImport();
+    }
+
+    /**
+     * The first token after the given one that is of one of the kinds; null when there is none.
+     *
+     * @param list<int> $kinds
+     */
+    private function next(int $index, array $kinds): ?int
+    {
         for ($i = $index + 1, $count = \count($this->tokens); $i < $count; ++$i) {
-            $token = $this->tokens[$i];
-            if ($token->is([Punctuation::SEMICOLON, Punctuation::OPENING_BRACE])) {
-                return [$name, $i];
-            }
-            if ($token->is([T_STRING, T_NAME_QUALIFIED])) {
-                $name = $token->text;
+            if ($this->tokens[$i]->is($kinds)) {
+                return $i;
             }
         }
 
-        throw InvalidDocumentationLexicalStructureException::unclosedNamespaceDeclaration();
+        return null;
+    }
+
+    /** The name in the declaration of a namespace; empty in one of the global namespace. */
+    private function namespaceName(int $index, int $end): string
+    {
+        $name = '';
+        for ($i = $index + 1; $i < $end; ++$i) {
+            if ($this->tokens[$i]->is([T_STRING, T_NAME_QUALIFIED])) {
+                $name = $this->tokens[$i]->text;
+            }
+        }
+
+        return $name;
     }
 
     /** Whether a use statement starts at the token: an import, not the variables of a closure. */
@@ -121,14 +148,14 @@ final readonly class DocumentationNamespaceResolver
         return $this->tokens[$index]->is(T_USE) && ! ($this->tokens[$index + 1] ?? null)?->is(Punctuation::OPENING_PARENTHESIS);
     }
 
-    /** @return array{array<string, string>, int} The names by lower-case alias, and the token that ends the statement */
-    private function imports(int $index): array
+    /** @return array<string, string> The names that a statement imports, by lower-case alias */
+    private function imports(int $index, int $end): array
     {
         $aliases = [];
         $prefix = '';
         $kind = '';
         $entry = [];
-        for ($i = $index + 1, $count = \count($this->tokens); $i < $count; ++$i) {
+        for ($i = $index + 1; $i <= $end; ++$i) {
             $token = $this->tokens[$i];
             if ($token->is(T_DOC_COMMENT)) {
                 continue;
@@ -145,9 +172,6 @@ final readonly class DocumentationNamespaceResolver
                 if ($token->is(Punctuation::CLOSING_BRACE)) {
                     $prefix = '';
                 }
-                if ($token->is(Punctuation::SEMICOLON)) {
-                    return [$aliases, $i];
-                }
 
                 continue;
             }
@@ -159,7 +183,7 @@ final readonly class DocumentationNamespaceResolver
             $entry[] = $this->entryText($token);
         }
 
-        throw InvalidDocumentationLexicalStructureException::unclosedNamespaceImport();
+        return $aliases;
     }
 
     /**

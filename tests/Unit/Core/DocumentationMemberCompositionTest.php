@@ -8,6 +8,8 @@ use KaririCode\Devkit\Core\DocumentationMemberComposition;
 use KaririCode\Devkit\Core\DocumentationSymbols;
 use KaririCode\Devkit\Documentation\ComposedMember;
 use KaririCode\Devkit\Documentation\MemberComposition;
+use KaririCode\Devkit\Documentation\MemberCompositionIssue;
+use KaririCode\Devkit\Documentation\MemberCompositionProblem;
 use KaririCode\Devkit\Documentation\MemberCompositionRecord;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -16,6 +18,8 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(ComposedMember::class)]
 #[CoversClass(MemberComposition::class)]
 #[CoversClass(MemberCompositionRecord::class)]
+#[CoversClass(MemberCompositionIssue::class)]
+#[CoversClass(MemberCompositionProblem::class)]
 final class DocumentationMemberCompositionTest extends DocumentationProjectTestCase
 {
     #[Test]
@@ -40,6 +44,7 @@ final class DocumentationMemberCompositionTest extends DocumentationProjectTestC
             class Sub extends User { public int $s = 1; }
             class Twin {}
             class Heir extends Twin { public int $h = 1; }
+            class Namesakes { public const same = 1; public int $same = 1; }
 
             PHP);
         $this->write('src/Other.php', "<?php\nnamespace Demo;\n\nclass TWIN { public int \$w = 1; }\n");
@@ -79,6 +84,7 @@ final class DocumentationMemberCompositionTest extends DocumentationProjectTestC
             $report('Sub', [$entry('property', 's', 'Sub', 16, 'public', 'declared')], 'trait-or-interface-members-unresolved: Demo\\User'),
             $report('Twin', [], 'cycle-or-ambiguous: Demo\\Twin'),
             $report('Heir', [$entry('property', 'h', 'Heir', 18, 'public', 'declared')], 'parent-unresolved: Demo\\Twin'),
+            $report('Namesakes', [$entry('constant', 'same', 'Namesakes', 19, 'public', 'declared'), $entry('property', 'same', 'Namesakes', 19, 'public', 'declared')]),
             $report('TWIN', [$entry('property', 'w', 'TWIN', 4, 'public', 'declared', 'src/Other.php')], 'cycle-or-ambiguous: Demo\\TWIN'),
         ], array_map(MemberCompositionRecord::fields(...), new DocumentationMemberComposition()->build(new DocumentationSymbols()->extract($this->root)->symbols)));
     }

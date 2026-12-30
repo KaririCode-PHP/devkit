@@ -8,9 +8,11 @@ use JsonException;
 use KaririCode\Devkit\Core\DocumentationTraceability;
 use KaririCode\Devkit\Documentation\Endpoint;
 use KaririCode\Devkit\Documentation\EndpointRecord;
+use KaririCode\Devkit\Documentation\KnowledgeSection;
 use KaririCode\Devkit\Documentation\Traceability;
 use KaririCode\Devkit\Documentation\TraceabilityRecord;
 use KaririCode\Devkit\Documentation\TraceLink;
+use KaririCode\Devkit\Documentation\TraceLinkProblem;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -22,6 +24,8 @@ use RuntimeException;
 #[CoversClass(Traceability::class)]
 #[CoversClass(TraceabilityRecord::class)]
 #[CoversClass(TraceLink::class)]
+#[CoversClass(KnowledgeSection::class)]
+#[CoversClass(TraceLinkProblem::class)]
 final class DocumentationTraceabilityTest extends DocumentationProjectTestCase
 {
     private const string MANIFEST = 'docs/traceability.json';
@@ -34,7 +38,7 @@ final class DocumentationTraceabilityTest extends DocumentationProjectTestCase
         $this->write('docs/quality/report.json', '{}');
         $this->write('docs/notes.md', '# Notes');
         $this->write('tests/Unit/ServiceTest.php', '<?php class ServiceTest {}');
-        $this->write('src/Service.php', '<?php namespace Demo; interface Contract {} class Service implements Contract {}');
+        $this->write('src/Service.php', '<?php namespace Demo; class Service implements Contract {} interface Contract {}');
         $this->write('src/Twin.php', '<?php namespace Demo; class Twin {}');
         $this->write('src/UpperTwin.php', '<?php namespace Demo; class TWIN {}');
     }

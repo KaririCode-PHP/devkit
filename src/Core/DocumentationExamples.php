@@ -6,13 +6,15 @@ namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Documentation\Example;
 use KaririCode\Devkit\Documentation\ExampleSyntax;
-use KaririCode\Devkit\Documentation\SourceRole;
+use KaririCode\Devkit\Documentation\SourceFolder;
 use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
+use KaririCode\Devkit\ValueObject\Sha256;
 use ParseError;
 use PhpToken;
 
 /**
- * Index PHP examples without running them.
+ * Lists the PHP examples of a project's documentation, each with the digest of its code and whether it parses. An
+ * example is a whole PHP file of docs/ or examples/, or a `php` fence of a Markdown source. None of them is run.
  *
  * @internal
  */
@@ -26,7 +28,7 @@ final readonly class DocumentationExamples
         $examples = [];
         foreach ($this->inventory->discover($root)->sources as $source) {
             $path = $source->path;
-            $program = 'php' === $source->extension() && (SourceRole::Example === $source->role || str_starts_with($path, 'docs/'));
+            $program = $source->isPhp() && \in_array($source->folder(), [SourceFolder::Documents, SourceFolder::Examples], true);
             if (! $program && ! $source->isMarkdown()) {
                 continue;
             }
@@ -61,7 +63,7 @@ final readonly class DocumentationExamples
 
     private function example(string $path, string $bytes, int $start, int $end): Example
     {
-        return new Example($path, $start, $end, hash('sha256', $bytes), $this->syntax($bytes));
+        return new Example($path, $start, $end, Sha256::of($bytes), $this->syntax($bytes));
     }
 
     private function syntax(string $bytes): ExampleSyntax

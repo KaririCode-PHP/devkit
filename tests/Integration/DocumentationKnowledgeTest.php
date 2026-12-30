@@ -11,6 +11,7 @@ use KaririCode\Devkit\Core\DocumentationKnowledgeFederation;
 use KaririCode\Devkit\Core\DocumentationKnowledgeIntegrity;
 use KaririCode\Devkit\Core\DocumentationReleaseIdentity;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Documentation\ExportedInventoryProblem;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -19,6 +20,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(DocumentationKnowledgeFederation::class)]
 #[CoversClass(DocumentationKnowledgeIntegrity::class)]
 #[CoversClass(DocumentationReleaseIdentity::class)]
+#[CoversClass(ExportedInventoryProblem::class)]
 final class DocumentationKnowledgeTest extends KcodeTestCase
 {
     #[Test]

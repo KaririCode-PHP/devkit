@@ -13,7 +13,8 @@ use KaririCode\Devkit\Documentation\BoundaryReportRecord;
 use Override;
 
 /**
- * Indexes the dependencies, coupling and cycles between the declarations of a project and refuses forbidden ones.
+ * Writes the dependencies, the coupling and the cycles between the PHP declarations of a project, and fails when a
+ * dependency crosses a forbidden boundary.
  *
  * @internal
  */

@@ -11,6 +11,7 @@ use KaririCode\Devkit\Core\DocumentationProvenance;
 use KaririCode\Devkit\Core\DocumentationQuality;
 use KaririCode\Devkit\Core\DocumentationReferences;
 use KaririCode\Devkit\Documentation\AnchorRecord;
+use KaririCode\Devkit\Documentation\CoverageMinimum;
 use KaririCode\Devkit\Documentation\QualityPolicy;
 use KaririCode\Devkit\Documentation\QualityReport;
 use KaririCode\Devkit\Documentation\QualityReportRecord;
@@ -19,7 +20,7 @@ use KaririCode\Devkit\Exception\UnexpectedDocumentationPolicyArgumentException;
 use Override;
 
 /**
- * Checks the anchors of the documents, or runs every documentation check as one policy.
+ * Checks the links to headings, or runs the documentation checks of a project together as one gate.
  *
  * @internal
  */
@@ -97,8 +98,9 @@ final class DocumentationPolicyCommand extends AbstractCommand
         $requireComplete = false;
         $provenance = false;
         foreach ($arguments as $argument) {
-            if (null === $minimum && 1 === preg_match('/^--min=(100|[1-9]?[0-9])$/D', $argument, $match)) {
-                $minimum = (int) $match[1];
+            $asked = CoverageMinimum::ofOption($argument);
+            if ($asked instanceof CoverageMinimum && ! $minimum instanceof CoverageMinimum) {
+                $minimum = $asked;
             } elseif ('--require-complete' === $argument && ! $requireComplete) {
                 $requireComplete = true;
             } elseif ('--provenance' === $argument && ! $provenance) {

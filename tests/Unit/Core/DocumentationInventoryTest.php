@@ -10,9 +10,11 @@ use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Devkit\Core\DocumentationInventory;
 use KaririCode\Devkit\Documentation\Inventory;
 use KaririCode\Devkit\Documentation\InventoryRecord;
+use KaririCode\Devkit\Documentation\KnowledgeSection;
 use KaririCode\Devkit\Documentation\Package;
 use KaririCode\Devkit\Documentation\RasterFormat;
 use KaririCode\Devkit\Documentation\Source;
+use KaririCode\Devkit\Documentation\SourceFolder;
 use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Exception\InvalidDocumentationSourceException;
 use KaririCode\Devkit\Exception\UnusableDocumentationSourceException;
@@ -28,6 +30,8 @@ use RuntimeException;
 #[CoversClass(RasterFormat::class)]
 #[CoversClass(Source::class)]
 #[CoversClass(SourceRole::class)]
+#[CoversClass(SourceFolder::class)]
+#[CoversClass(KnowledgeSection::class)]
 final class DocumentationInventoryTest extends DocumentationProjectTestCase
 {
     #[Test]
@@ -137,6 +141,14 @@ final class DocumentationInventoryTest extends DocumentationProjectTestCase
             'Missing or invalid Composer package name.',
             'Missing Composer PHP constraint.',
         ], $inventory->issues);
+    }
+
+    #[Test]
+    public function takesABlankPhpConstraintForAMissingOne(): void
+    {
+        $this->write('composer.json', '{"name": "example/library", "require": {"php": " "}}');
+
+        $this->assertSame(['Missing Composer PHP constraint.'], new DocumentationInventory()->discover($this->root)->issues);
     }
 
     #[Test]

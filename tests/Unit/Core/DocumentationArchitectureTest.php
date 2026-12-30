@@ -12,6 +12,7 @@ use KaririCode\Devkit\Documentation\ArchitectureRecord;
 use KaririCode\Devkit\Documentation\Dependency;
 use KaririCode\Devkit\Documentation\DependencyRecord;
 use KaririCode\Devkit\Documentation\DependencyStatus;
+use KaririCode\Devkit\Documentation\KnowledgeSection;
 use KaririCode\Devkit\Documentation\ReferenceGraph;
 use KaririCode\Devkit\Documentation\SymbolCoupling;
 use KaririCode\Devkit\Documentation\SymbolIndex;
@@ -28,6 +29,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(ReferenceGraph::class)]
 #[CoversClass(SymbolCoupling::class)]
 #[CoversClass(SymbolIndex::class)]
+#[CoversClass(KnowledgeSection::class)]
 final class DocumentationArchitectureTest extends DocumentationProjectTestCase
 {
     #[Test]

@@ -14,7 +14,7 @@ final readonly class MemberComposition
 {
     /**
      * @param list<ComposedMember> $members
-     * @param list<string> $issues
+     * @param list<MemberCompositionIssue> $issues
      */
     public function __construct(
         public string $name,

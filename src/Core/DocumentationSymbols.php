@@ -14,7 +14,8 @@ use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 use PhpToken;
 
 /**
- * Named PHP declaration inventory; does not load application code.
+ * Reads every class, interface, trait and enum that the PHP files of src/ declare by name, and works out what each of
+ * them reaches, has and shows. The files are parsed and never loaded, so no code of the project runs.
  *
  * @internal
  */

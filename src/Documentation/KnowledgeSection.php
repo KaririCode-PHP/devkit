@@ -21,7 +21,7 @@ enum KnowledgeSection: string
     case Provenance = 'provenance';
     case Release = 'release';
 
-    /** The version of the section that a consumer of the export can read. */
+    /** The schema version that Devkit writes the section with, and the only one that it reads. */
     public function version(): string
     {
         return match ($this) {

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * Encodes the dependency graph of a project as the document of `docs:architecture` (schema 1.1).
+ * Encodes the dependency graph of a project as the document of `docs:architecture`.
  *
  * @internal
  */
@@ -15,7 +15,7 @@ final class ArchitectureRecord
     public static function fields(Architecture $architecture): array
     {
         return [
-            'schemaVersion' => '1.1',
+            'schemaVersion' => KnowledgeSection::Architecture->version(),
             'nodes' => array_map(self::node(...), $architecture->nodes),
             'edges' => array_map(DependencyRecord::fields(...), $architecture->edges),
             'cycles' => $architecture->cycles,
@@ -39,7 +39,7 @@ final class ArchitectureRecord
             'abstract' => $symbol->isAbstract(),
             'path' => $symbol->source->path,
             'line' => $symbol->line,
-            'sha256' => $symbol->source->sha256,
+            'sha256' => $symbol->source->sha256->digits,
             'incoming' => $coupling->incoming,
             'outgoing' => $coupling->outgoing,
             'external' => $coupling->external,

@@ -12,7 +12,7 @@ namespace KaririCode\Devkit\Documentation;
 final readonly class ComponentCoupling
 {
     public function __construct(
-        public string $package,
+        public PackageName $package,
         public int $incoming,
         public int $outgoing,
     ) {}

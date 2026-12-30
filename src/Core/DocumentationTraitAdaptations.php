@@ -10,12 +10,14 @@ use KaririCode\Devkit\Documentation\Modifier;
 use KaririCode\Devkit\Documentation\NamespaceContext;
 use KaririCode\Devkit\Documentation\Origin;
 use KaririCode\Devkit\Documentation\TraitAdaptation;
+use KaririCode\Devkit\Documentation\TraitAlias;
 use KaririCode\Devkit\Documentation\TraitOperator;
 use KaririCode\Devkit\Documentation\Visibility;
 use PhpToken;
 
 /**
- * Select methods from one trait-use group using explicit adaptations.
+ * Chooses the methods that a PHP type takes from the traits of one `use` statement, by the rules of its adaptation
+ * block.
  *
  * @internal
  *
@@ -150,8 +152,9 @@ final readonly class DocumentationTraitAdaptations
             if (null === $trait) {
                 return false;
             }
-            [$adapted, $words] = $this->modifiers($original[$trait][$method], explode(' ', $rule->operand));
-            if ([] === $words) {
+            $change = new TraitAlias($rule->operand);
+            $adapted = $change->adapt($original[$trait][$method]);
+            if ([] === $change->names) {
                 if (! isset($selected[$trait][$method]) || isset($changed[$trait][$method])) {
                     return false;
                 }
@@ -160,11 +163,11 @@ final readonly class DocumentationTraitAdaptations
 
                 continue;
             }
-            $alias = $this->alias($words, $method, $aliases);
+            $alias = $this->alias($change->names, $method, $aliases);
             if (null === $alias) {
                 return false;
             }
-            $aliases[$alias] = $adapted->renamed($words[0]);
+            $aliases[$alias] = $adapted->renamed($change->names[0]);
         }
 
         return true;
@@ -181,34 +184,6 @@ final readonly class DocumentationTraitAdaptations
         $trait = $rule->trait ?? $this->uniqueProvider($original, $rule->method);
 
         return null !== $trait && isset($original[$trait][$rule->method]) ? $trait : null;
-    }
-
-    /**
-     * Apply the leading visibility and final modifiers of an alias rule to the method, each at most
-     * once, and keep the words that follow them.
-     *
-     * @param list<string> $words
-     * @return array{ComposedMethod, list<string>}
-     */
-    private function modifiers(ComposedMethod $method, array $words): array
-    {
-        $visibility = null;
-        $final = false;
-        $consumed = 0;
-        foreach ($words as $word) {
-            $modifier = strtolower($word);
-            $named = Visibility::tryFrom($modifier);
-            if ($named instanceof Visibility && ! $visibility instanceof Visibility) {
-                $visibility = $named;
-            } elseif (Modifier::Final->value === $modifier && ! $final) {
-                $final = true;
-            } else {
-                break;
-            }
-            ++$consumed;
-        }
-
-        return [$method->adapted($visibility ?? $method->visibility, $final || $method->final), \array_slice($words, $consumed)];
     }
 
     /**

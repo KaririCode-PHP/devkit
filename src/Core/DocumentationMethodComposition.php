@@ -15,7 +15,9 @@ use KaririCode\Devkit\Documentation\SymbolIndex;
 use KaririCode\Devkit\Documentation\Visibility;
 
 /**
- * Conservative method composition over inventoried declarations.
+ * Works out which methods each PHP type of a project has: its own, those of its traits and those it inherits. When a
+ * declaration is missing or a rule of PHP leaves one of them in doubt, the inherited and composed ones are left out,
+ * with the reasons.
  *
  * @internal
  */

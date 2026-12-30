@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationNamespaceResolver;
 use KaririCode\Devkit\Core\DocumentationTypeResolver;
+use KaririCode\Devkit\Documentation\ContextualName;
 use KaririCode\Devkit\Documentation\DeclarationPrefix;
 use KaririCode\Devkit\Documentation\Member;
 use KaririCode\Devkit\Documentation\MemberKind;
@@ -30,6 +31,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(TypeResolutions::class)]
 #[CoversClass(TypeResolutionsRecord::class)]
 #[CoversClass(MethodTypes::class)]
+#[CoversClass(ContextualName::class)]
 final class DocumentationTypeResolverTest extends TestCase
 {
     #[Test]
@@ -59,6 +61,11 @@ final class DocumentationTypeResolverTest extends TestCase
             'complete' => true,
         ], $this->fields($resolver->resolve('(Countable&Traversable)|null')));
         $this->assertSame(['expression' => 'callable', 'atoms' => [$this->builtin('callable')], 'complete' => true], $this->fields($resolver->resolve('callable')));
+        $this->assertSame([
+            'expression' => 'int|\\Demo\\Child',
+            'atoms' => [['raw' => 'INT', 'kind' => 'builtin', 'target' => 'int'], ['raw' => 'SELF', 'kind' => 'contextual', 'target' => 'Demo\\Child']],
+            'complete' => true,
+        ], $this->fields($resolver->resolve('INT|SELF')), 'PHP takes these names in any case.');
     }
 
     #[Test]

@@ -6,6 +6,8 @@ namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Documentation\ComposedMember;
 use KaririCode\Devkit\Documentation\MemberComposition;
+use KaririCode\Devkit\Documentation\MemberCompositionIssue;
+use KaririCode\Devkit\Documentation\MemberCompositionProblem;
 use KaririCode\Devkit\Documentation\Origin;
 use KaririCode\Devkit\Documentation\Symbol;
 use KaririCode\Devkit\Documentation\SymbolIndex;
@@ -13,7 +15,9 @@ use KaririCode\Devkit\Documentation\SymbolKind;
 use KaririCode\Devkit\Documentation\Visibility;
 
 /**
- * Bounded selection of explicitly declared properties and constants.
+ * Works out which properties, constants and enum cases each PHP type of a project has: its own and those of its parent
+ * classes. What a trait or an interface brings is not resolved: a type that has either, itself or through a parent, is
+ * listed with its own members only, and the reason.
  *
  * @internal
  */
@@ -39,38 +43,39 @@ final class DocumentationMemberComposition
     }
 
     /**
-     * @param list<string> $issues
+     * The members the declaration has, by kind and name; with an issue they are not all there.
+     *
+     * @param list<MemberCompositionIssue> $issues
      * @return array<string, ComposedMember>
      */
     private function select(Symbol $symbol, DocumentationCompositionScope $scope, array &$issues): array
     {
         $key = strtolower($symbol->name);
         if (isset($scope->active[$key]) || 1 !== \count($scope->index->named($symbol->name))) {
-            $issues[] = 'cycle-or-ambiguous: ' . $symbol->name;
+            $issues[] = new MemberCompositionIssue(MemberCompositionProblem::CycleOrAmbiguous, $symbol->name);
 
             return [];
         }
 
-        $own = $this->declared($symbol);
         if ($this->hasTraitOrInterfaceMembers($symbol)) {
-            $issues[] = 'trait-or-interface-members-unresolved: ' . $symbol->name;
+            $issues[] = new MemberCompositionIssue(MemberCompositionProblem::TraitOrInterfaceMembers, $symbol->name);
 
-            return $own;
+            return [];
         }
 
-        $scope = $scope->enter($key);
-        $selected = [];
-        foreach ($symbol->resolved->extends as $target) {
-            $parent = $scope->index->find($target, SymbolKind::Class_);
-            if (! $parent instanceof Symbol) {
-                $issues[] = 'parent-unresolved: ' . $target;
+        // Only an interface extends more than one type, and one that extends any stops above.
+        $target = $symbol->resolved->extends[0] ?? null;
+        if (null === $target) {
+            return $this->declared($symbol);
+        }
+        $parent = $scope->index->find($target, SymbolKind::Class_);
+        if (! $parent instanceof Symbol) {
+            $issues[] = new MemberCompositionIssue(MemberCompositionProblem::UnresolvedParent, $target);
 
-                continue;
-            }
-            $selected = array_replace($selected, $this->inherited($this->select($parent, $scope, $issues)));
+            return [];
         }
 
-        return array_replace($selected, $own);
+        return array_replace($this->inherited($this->select($parent, $scope->enter($key), $issues)), $this->declared($symbol));
     }
 
     /**

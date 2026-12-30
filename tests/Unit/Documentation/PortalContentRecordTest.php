@@ -12,8 +12,11 @@ use KaririCode\Devkit\Documentation\EvidenceIndex;
 use KaririCode\Devkit\Documentation\HydratedPage;
 use KaririCode\Devkit\Documentation\Inventory;
 use KaririCode\Devkit\Documentation\KnowledgeSection;
+use KaririCode\Devkit\Documentation\Locale;
 use KaririCode\Devkit\Documentation\MarkdownText;
 use KaririCode\Devkit\Documentation\Package;
+use KaririCode\Devkit\Documentation\PackageName;
+use KaririCode\Devkit\Documentation\PageFormat;
 use KaririCode\Devkit\Documentation\PortalAsset;
 use KaririCode\Devkit\Documentation\PortalCatalog;
 use KaririCode\Devkit\Documentation\PortalCatalogRecord;
@@ -24,9 +27,12 @@ use KaririCode\Devkit\Documentation\PortalPageKind;
 use KaririCode\Devkit\Documentation\PortalRoute;
 use KaririCode\Devkit\Documentation\PortalRouteRecord;
 use KaririCode\Devkit\Documentation\RasterFormat;
+use KaririCode\Devkit\Documentation\ReleaseTag;
 use KaririCode\Devkit\Documentation\SectionReport;
 use KaririCode\Devkit\Documentation\Source;
 use KaririCode\Devkit\Documentation\SourceRole;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -51,19 +57,24 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(PortalPageKind::class)]
 #[CoversClass(RasterFormat::class)]
 #[CoversClass(Source::class)]
+#[CoversClass(PackageName::class)]
+#[CoversClass(ReleaseTag::class)]
+#[CoversClass(PageFormat::class)]
 final class PortalContentRecordTest extends TestCase
 {
     #[Test]
     public function encodesTheDocumentOfThePortalContent(): void
     {
         $digest = str_repeat('a', 64);
-        $overview = new PortalRoute('/a/', 'example/library', 'v1.0.0', PortalPageKind::Overview, 'example/library');
-        $guide = new PortalRoute('/b/', 'example/library', 'v1.0.0', PortalPageKind::Document, 'docs/guide.md', 'docs/guide.md', $digest, locale: 'en');
-        $service = new PortalRoute('/c/', 'example/library', 'v1.0.0', PortalPageKind::ApiCandidate, 'Example\Service', 'src/Service.php', $digest, 7);
-        $catalog = new PortalCatalog(true, [new PortalComponent(new AdmittedExport('example/library', '{}', str_repeat('b', 40), 'v1.0.0'), 'v1.0.0', '/a/')], [$overview, $guide, $service], []);
+        $sha256 = Sha256::from($digest);
+        $package = $this->package();
+        $overview = new PortalRoute('/a/', $package, 'v1.0.0', PortalPageKind::Overview, 'example/library');
+        $guide = new PortalRoute('/b/', $package, 'v1.0.0', PortalPageKind::Document, 'docs/guide.md', 'docs/guide.md', $sha256, locale: Locale::English);
+        $service = new PortalRoute('/c/', $package, 'v1.0.0', PortalPageKind::ApiCandidate, 'Example\Service', 'src/Service.php', $sha256, 7);
+        $catalog = new PortalCatalog(true, [new PortalComponent(new AdmittedExport($package, '{}', GitRevision::from(str_repeat('b', 40)), ReleaseTag::from('v1.0.0')), 'v1.0.0', '/a/')], [$overview, $guide, $service], []);
         $inventory = new Inventory(new Package('example/library', '^8.4'), [
-            new Source('docs/guide.md', SourceRole::Document, $digest),
-            new Source('docs/quality/report.json', SourceRole::Evidence, $digest),
+            new Source('docs/guide.md', SourceRole::Document, $sha256),
+            new Source('docs/quality/report.json', SourceRole::Evidence, $sha256),
         ], []);
         $content = new PortalContent($catalog, [], [
             new HydratedPage($overview, null),
@@ -71,7 +82,7 @@ final class PortalContentRecordTest extends TestCase
             new HydratedPage($service, new ApiReference('Example\Service', 'class', '/** @api */', ['extends' => []], [new ApiMember('run', 'method', 9, ApiStatus::Candidate, 'function run(): void', null)], [new ApiMember('name', 'property', 8, ApiStatus::ExplicitApi, 'string', '/** Name. */')])),
             new HydratedPage($overview, new SectionReport(KnowledgeSection::Architecture, ['nodes' => []])),
             new HydratedPage($overview, new EvidenceIndex($inventory)),
-        ], [new PortalAsset(new Source('docs/assets/photo.jpeg', SourceRole::Asset, $digest), RasterFormat::Jpeg, 'bytes')]);
+        ], [new PortalAsset(new Source('docs/assets/photo.jpeg', SourceRole::Asset, $sha256), RasterFormat::Jpeg, 'bytes')]);
 
         $fields = PortalContentRecord::fields($content);
 
@@ -118,10 +129,10 @@ final class PortalContentRecordTest extends TestCase
     #[Test]
     public function aPortalWithAnIssueHasNoPagesAndNoAssets(): void
     {
-        $route = new PortalRoute('/a/', 'example/library', 'v1.0.0', PortalPageKind::Overview, 'example/library');
-        $catalog = new PortalCatalog(false, [new PortalComponent(new AdmittedExport('example/library', '{}'), 'v1.0.0', '/a/')], [$route], []);
+        $route = new PortalRoute('/a/', $this->package(), 'v1.0.0', PortalPageKind::Overview, 'example/library');
+        $catalog = new PortalCatalog(false, [new PortalComponent(new AdmittedExport($this->package(), '{}'), 'v1.0.0', '/a/')], [$route], []);
         $pages = [new HydratedPage($route, null)];
-        $assets = [new PortalAsset(new Source('docs/chart.png', SourceRole::Asset, str_repeat('a', 64)), RasterFormat::Png, 'bytes')];
+        $assets = [new PortalAsset(new Source('docs/chart.png', SourceRole::Asset, Sha256::of('bytes')), RasterFormat::Png, 'bytes')];
 
         $content = new PortalContent($catalog, ['Source inventory changed during portal hydration.'], $pages, $assets);
         $this->assertSame([], $content->pages);
@@ -134,5 +145,13 @@ final class PortalContentRecordTest extends TestCase
         $this->assertTrue($content->passed);
 
         $this->assertFalse(new PortalContent(new PortalCatalog(false, [], [], []), [])->passed, 'A catalog that did not pass has no content to publish.');
+    }
+
+    private function package(): PackageName
+    {
+        $package = PackageName::tryFrom('example/library');
+        $this->assertInstanceOf(PackageName::class, $package);
+
+        return $package;
     }
 }

@@ -146,16 +146,11 @@ final readonly class DocumentationExampleRun
     private function relocate(string $output, string $file, CodeExample $example, int $offset): string
     {
         // "file:12", "file on line 12" and the "file(12)" of a stack trace.
-        $pattern = '~' . preg_quote($file, '~') . '(?::(\d+)| on line (\d+)|\((\d+)\))?~';
+        $pattern = '~' . preg_quote($file, '~') . '(?:(?<before>:| on line |\((?=\d+\)))(?<line>\d+))?~';
         $output = preg_replace_callback($pattern, static function (array $match) use ($example, $offset): string {
-            $form = match (true) {
-                '' !== ($match[1] ?? '') => [':%d', $match[1]],
-                '' !== ($match[2] ?? '') => [' on line %d', $match[2]],
-                '' !== ($match[3] ?? '') => ['(%d)', $match[3]],
-                default => null,
-            };
+            $before = $match['before'] ?? '';
 
-            return $example->path . (null === $form ? '' : \sprintf($form[0], $example->line + max(0, (int) $form[1] - 1 - $offset)));
+            return $example->path . ('' === $before ? '' : \sprintf('%s%d', $before, $example->line + max(0, (int) ($match['line'] ?? '') - 1 - $offset)));
         }, $output) ?? $output;
 
         return str_replace(\dirname($file) . '/bootstrap.php', 'kcode-bootstrap.php', $output);

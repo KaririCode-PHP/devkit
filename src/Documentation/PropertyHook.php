@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * The header of a property hook; what its body does is not read.
+ * A hook of a property as its header declares it: the access it replaces, its signature and the form of its body. What
+ * the body does is not read.
  *
  * @internal
  */

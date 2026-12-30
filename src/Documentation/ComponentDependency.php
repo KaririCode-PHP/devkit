@@ -18,7 +18,7 @@ final readonly class ComponentDependency
 
     /** @param list<ComponentSymbol> $owners Every declaration that has the name the reference leads to */
     public function __construct(
-        public string $package,
+        public PackageName $package,
         public Reference $reference,
         array $owners,
     ) {
@@ -27,7 +27,7 @@ final readonly class ComponentDependency
         $this->status = match (true) {
             [] === $owners => ComponentDependencyStatus::Unresolved,
             ! $target instanceof ComponentSymbol => ComponentDependencyStatus::Ambiguous,
-            $target->package === $package => ComponentDependencyStatus::SameComponent,
+            $target->package->equals($package) => ComponentDependencyStatus::SameComponent,
             default => ComponentDependencyStatus::CrossComponent,
         };
     }

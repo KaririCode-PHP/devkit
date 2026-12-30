@@ -12,12 +12,16 @@ use KaririCode\Devkit\Documentation\ComponentSymbol;
 use KaririCode\Devkit\Documentation\DependencyStatus;
 use KaririCode\Devkit\Documentation\Federation;
 use KaririCode\Devkit\Documentation\FederationRecord;
+use KaririCode\Devkit\Documentation\PackageName;
 use KaririCode\Devkit\Documentation\Reference;
 use KaririCode\Devkit\Documentation\ReferenceCount;
 use KaririCode\Devkit\Documentation\ReferenceCountRecord;
 use KaririCode\Devkit\Documentation\ReferenceRecord;
+use KaririCode\Devkit\Documentation\ReleaseTag;
 use KaririCode\Devkit\Documentation\SymbolIdentity;
 use KaririCode\Devkit\Documentation\SymbolIdentityRecord;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -35,20 +39,24 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(ReferenceRecord::class)]
 #[CoversClass(SymbolIdentity::class)]
 #[CoversClass(SymbolIdentityRecord::class)]
+#[CoversClass(PackageName::class)]
+#[CoversClass(ReleaseTag::class)]
 final class FederationRecordTest extends TestCase
 {
     #[Test]
     public function encodesTheDocumentOfTheFederation(): void
     {
-        $contract = new ComponentSymbol('example/lib', new SymbolIdentity('Lib\Contract', 'src/Contract.php', str_repeat('a', 64), 7));
-        $twin = new ComponentSymbol('example/app', new SymbolIdentity('App\Contract', 'src/Twin.php', str_repeat('b', 64), 3));
+        $app = $this->package('example/app');
+        $lib = $this->package('example/lib');
+        $contract = new ComponentSymbol($lib, new SymbolIdentity('Lib\Contract', 'src/Contract.php', Sha256::from(str_repeat('a', 64)), 7));
+        $twin = new ComponentSymbol($app, new SymbolIdentity('App\Contract', 'src/Twin.php', Sha256::from(str_repeat('b', 64)), 3));
         $reference = new Reference('App\Service', 'Lib\Contract', 'implements', DependencyStatus::OutsideInventory, 'src/Service.php', 12);
         $federation = new Federation(
             true,
-            [new AdmittedExport('example/app', '{}', str_repeat('c', 40), 'v1.0.0'), new AdmittedExport('example/lib', '[]')],
+            [new AdmittedExport($app, '{}', GitRevision::from(str_repeat('c', 40)), ReleaseTag::from('v1.0.0')), new AdmittedExport($lib, '[]')],
             [$twin, $contract],
-            [new ComponentDependency('example/app', $reference, [$contract]), new ComponentDependency('example/lib', $reference, [])],
-            new ComponentGraph([new ComponentCoupling('example/app', 0, 1), new ComponentCoupling('example/lib', 1, 0)], [new ReferenceCount('example/app', 'example/lib', 1)], [['example/app', 'example/lib']]),
+            [new ComponentDependency($app, $reference, [$contract]), new ComponentDependency($lib, $reference, [])],
+            new ComponentGraph([new ComponentCoupling($app, 0, 1), new ComponentCoupling($lib, 1, 0)], [new ReferenceCount('example/app', 'example/lib', 1)], [['example/app', 'example/lib']]),
             ['Artifact 3: not admitted.'],
         );
 
@@ -89,15 +97,23 @@ final class FederationRecordTest extends TestCase
     public function aReferenceLeadsToTheOnlyDeclarationOfItsName(): void
     {
         $reference = new Reference('App\Service', 'Lib\Contract', 'implements', DependencyStatus::OutsideInventory, 'src/Service.php', 12);
-        $identity = new SymbolIdentity('Lib\Contract', 'src/Contract.php', str_repeat('a', 64), 7);
-        $here = new ComponentSymbol('example/app', $identity);
-        $there = new ComponentSymbol('example/lib', $identity);
+        $identity = new SymbolIdentity('Lib\Contract', 'src/Contract.php', Sha256::of('contract'), 7);
+        $here = new ComponentSymbol($this->package('example/app'), $identity);
+        $there = new ComponentSymbol($this->package('example/lib'), $identity);
 
         foreach ([['unresolved', null, []], ['ambiguous', null, [$here, $there]], ['same-component', $here, [$here]], ['cross-component', $there, [$there]]] as [$status, $target, $owners]) {
-            $dependency = new ComponentDependency('example/app', $reference, $owners);
+            $dependency = new ComponentDependency($this->package('example/app'), $reference, $owners);
 
             $this->assertSame($status, $dependency->status->value);
             $this->assertSame($target, $dependency->target, $status);
         }
+    }
+
+    private function package(string $name): PackageName
+    {
+        $package = PackageName::tryFrom($name);
+        $this->assertInstanceOf(PackageName::class, $package);
+
+        return $package;
     }
 }

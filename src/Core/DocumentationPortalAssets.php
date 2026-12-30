@@ -10,7 +10,8 @@ use KaririCode\Devkit\Documentation\Source;
 use KaririCode\Devkit\Documentation\SourceRole;
 
 /**
- * Hydrate explicitly inventoried, bounded raster resources only.
+ * Loads the images that a documentation portal carries, and refuses one that is too large, that changed since the
+ * inventory or that is not of the format its name says.
  *
  * @internal
  */
@@ -42,7 +43,7 @@ final class DocumentationPortalAssets
                 continue;
             }
             $bytes = file_get_contents($file);
-            $format = RasterFormat::ofExtension($source->extension());
+            $format = RasterFormat::ofPath($source->path);
             if (false === $bytes || ! $source->matches($bytes) || ! $format instanceof RasterFormat || ! $format->matches($bytes)) {
                 $issues[] = 'Invalid portal raster asset or digest: ' . $source->path;
 

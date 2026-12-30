@@ -18,7 +18,7 @@ final class ExampleRecord
             'path' => $example->path,
             'startLine' => $example->startLine,
             'endLine' => $example->endLine,
-            'sha256' => $example->sha256,
+            'sha256' => $example->sha256->digits,
             'syntax' => $example->syntax->value,
         ];
     }

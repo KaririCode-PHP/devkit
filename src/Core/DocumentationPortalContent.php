@@ -21,10 +21,14 @@ use KaririCode\Devkit\Documentation\PortalRoute;
 use KaririCode\Devkit\Documentation\SectionReport;
 use KaririCode\Devkit\Documentation\Visibility;
 use KaririCode\Devkit\Exception\InvalidDocumentationPortalArtifactException;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Hydrate a single admitted artifact against the exact local source inventory.
- * No PHP, Markdown or evidence payload is executed.
+ * Fills the pages of a documentation portal with the documents, the API and the images of one component, from its
+ * knowledge export and its source tree.
+ *
+ * The sources have to be the ones that the export lists, before and after they are read. No PHP is run and no Markdown
+ * is rendered.
  *
  * @internal
  */
@@ -44,7 +48,7 @@ final readonly class DocumentationPortalContent
         }
         $sections = $this->sections($bytes);
         $inventory = $this->inventory->discover($root);
-        if (InventoryRecord::fields($inventory) !== $sections->value('inventory')) {
+        if (InventoryRecord::fields($inventory) !== $sections->value(KnowledgeSection::Inventory->value)) {
             return new PortalContent($catalog, ['Local source inventory does not match the admitted artifact.']);
         }
 
@@ -52,7 +56,7 @@ final readonly class DocumentationPortalContent
         $pages = [];
         foreach ($catalog->routes as $route) {
             $pages[] = new HydratedPage($route, match (true) {
-                $route->kind->isDeclaration() => $this->reference($route, $sections->value('declarations'), $issues),
+                $route->kind->isDeclaration() => $this->reference($route, $sections->value(KnowledgeSection::Declarations->value), $issues),
                 null !== $route->source => $this->document($root, $route->source, $route->sha256, $issues),
                 default => $this->index($route->kind, $sections, $inventory),
             });
@@ -76,11 +80,16 @@ final readonly class DocumentationPortalContent
     private function index(PortalPageKind $kind, DocumentationJsonFields $sections, Inventory $inventory): EvidenceIndex|SectionReport|null
     {
         return match ($kind) {
-            PortalPageKind::Architecture => new SectionReport(KnowledgeSection::Architecture, $sections->value('architecture')),
-            PortalPageKind::Traceability => new SectionReport(KnowledgeSection::Traceability, $sections->value('traceability')),
+            PortalPageKind::Architecture => $this->report(KnowledgeSection::Architecture, $sections),
+            PortalPageKind::Traceability => $this->report(KnowledgeSection::Traceability, $sections),
             PortalPageKind::Evidence => new EvidenceIndex($inventory),
             default => null,
         };
+    }
+
+    private function report(KnowledgeSection $section, DocumentationJsonFields $sections): SectionReport
+    {
+        return new SectionReport($section, $sections->value($section->value));
     }
 
     /**
@@ -88,10 +97,10 @@ final readonly class DocumentationPortalContent
      *
      * @param list<string> $issues
      */
-    private function document(string $root, string $source, ?string $sha256, array &$issues): ?MarkdownText
+    private function document(string $root, string $source, ?Sha256 $sha256, array &$issues): ?MarkdownText
     {
         $bytes = file_get_contents($root . '/' . $source);
-        if (false === $bytes || hash('sha256', $bytes) !== $sha256) {
+        if (false === $bytes || true !== $sha256?->matches($bytes)) {
             $issues[] = 'Markdown source digest mismatch: ' . $source;
 
             return null;
@@ -135,7 +144,7 @@ final readonly class DocumentationPortalContent
     private function symbol(PortalRoute $route, array $symbols): ?DocumentationJsonFields
     {
         foreach (array_map(DocumentationJsonFields::of(...), $symbols) as $fields) {
-            if ($fields instanceof DocumentationJsonFields && $route->title === $fields->value('name') && $route->source === $fields->value('path') && $route->sha256 === $fields->value('sha256') && false === $fields->value('internal')) {
+            if ($fields instanceof DocumentationJsonFields && $route->title === $fields->value('name') && $route->source === $fields->value('path') && $route->sha256?->digits === $fields->value('sha256') && false === $fields->value('internal')) {
                 return $fields;
             }
         }

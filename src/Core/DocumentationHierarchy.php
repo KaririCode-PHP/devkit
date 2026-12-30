@@ -14,7 +14,9 @@ use KaririCode\Devkit\Documentation\SymbolIndex;
 use KaririCode\Devkit\Documentation\SymbolKind;
 
 /**
- * Reachability over inventoried, namespace-resolved class-like declarations.
+ * Follows what each PHP type of a project extends, implements and uses, to every class, interface and trait that it
+ * reaches. A relation that cannot be followed, such as one to a type of another package or one that closes a cycle, is
+ * reported with the reason.
  *
  * @internal
  */

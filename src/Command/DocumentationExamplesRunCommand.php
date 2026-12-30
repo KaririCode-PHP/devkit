@@ -21,17 +21,24 @@ use Override;
 use const PHP_BINARY;
 
 /**
- * `kcode docs:examples:run`: the PHP examples of the README, of docs/ (decision records excepted) and of the
- * docblocks of src/, each run in a fresh process, as the KaririCode Specification (§17.3) asks. Unlike the
- * other `docs:*` commands it runs the project's code, as `kcode test` does, inside the project container in
- * Docker mode. The result is passed (exit 0), failed (exit 1) or incomplete (exit 2): an example that
- * cannot run because the project has no autoloader, or because PHP cannot start, never passes.
+ * Runs the PHP examples of a project's documentation, each in a fresh process, as the KaririCode Specification (§17.3)
+ * asks: those of the README, of docs/ (decision records excepted) and of the docblocks of src/. Unlike the other
+ * `docs:*` commands it runs the project's code, as `kcode test` does, inside the project container in Docker mode. The
+ * result is passed (exit 0), failed (exit 1) or incomplete (exit 2): an example that cannot run because the project has
+ * no autoloader, or because PHP cannot start, never passes.
  *
  * @internal
  */
 final class DocumentationExamplesRunCommand extends AbstractCommand
 {
+    /** The longest time that `--timeout` can give an example. */
     private const int MAX_TIMEOUT_SECONDS = 300;
+
+    /** The programs hold the code of the project, so only the user who runs the command reads them. */
+    private const int DIRECTORY_MODE = 0o700;
+
+    /** The random bytes in the name of the directory of a run, which keep two runs apart. */
+    private const int RUN_ID_BYTES = 8;
 
     #[Override]
     public function name(): string
@@ -69,7 +76,7 @@ final class DocumentationExamplesRunCommand extends AbstractCommand
         $json = $this->hasFlag($arguments, '--json');
         $timeout = $this->timeout($arguments);
         if (null === $timeout) {
-            $this->error('Usage: ' . $this->usage() . ' (the timeout is 1 to 300 seconds, 30 by default)');
+            $this->error(\sprintf('Usage: %s (the timeout is 1 to %d seconds, %d by default)', $this->usage(), self::MAX_TIMEOUT_SECONDS, DocumentationExampleRun::DEFAULT_TIMEOUT_SECONDS));
 
             return ExampleRunStatus::Incomplete->exitCode();
         }
@@ -90,8 +97,8 @@ final class DocumentationExamplesRunCommand extends AbstractCommand
     }
 
     /**
-     * The time limit of one example from `--timeout=<seconds>`, 30 without it; null when the arguments are
-     * not `--json` and `--timeout` or the limit is outside 1 to 300 seconds.
+     * The time limit of one example from `--timeout=<seconds>`, or the default without it; null when an argument
+     * is neither `--json` nor `--timeout`, or when the limit is not between one second and the longest one.
      *
      * @param list<string> $arguments
      * @return positive-int|null
@@ -110,11 +117,11 @@ final class DocumentationExamplesRunCommand extends AbstractCommand
     /** A new directory for the programs: under the build directory in Docker mode, which the container sees. */
     private function workDirectory(string $parent): string
     {
-        $directory = rtrim($parent, '/') . '/kcode-examples-' . bin2hex(random_bytes(8));
+        $directory = rtrim($parent, '/') . '/kcode-examples-' . bin2hex(random_bytes(self::RUN_ID_BYTES));
         if (! is_dir($parent)) {
-            @mkdir($parent, 0o700, true);
+            @mkdir($parent, self::DIRECTORY_MODE, true);
         }
-        @mkdir($directory, 0o700);
+        @mkdir($directory, self::DIRECTORY_MODE);
 
         return $directory;
     }

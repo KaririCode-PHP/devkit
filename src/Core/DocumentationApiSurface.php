@@ -13,7 +13,8 @@ use KaririCode\Devkit\Documentation\Symbol;
 use KaririCode\Devkit\Documentation\Visibility;
 
 /**
- * Classify direct API candidates and measure PHPDoc presence.
+ * Works out what each PHP type of a project shows to its users: the type, its methods and its other members, each with
+ * its API status and whether it has a docblock. What a type inherits or takes from a trait is not listed.
  *
  * @internal
  */

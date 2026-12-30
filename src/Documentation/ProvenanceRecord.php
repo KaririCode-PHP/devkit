@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * Encodes a provenance report as the document of `docs:provenance` (schema 1.0).
+ * Encodes a provenance report as the document of `docs:provenance`.
  *
  * @internal
  */
@@ -15,8 +15,8 @@ final class ProvenanceRecord
     public static function fields(ProvenanceReport $report): array
     {
         return [
-            'schemaVersion' => '1.0',
-            'revision' => $report->head->revision,
+            'schemaVersion' => KnowledgeSection::Provenance->version(),
+            'revision' => $report->head->revision->digits,
             'objectFormat' => $report->head->format->value,
             'checked' => $report->checked,
             'issues' => $report->issues,

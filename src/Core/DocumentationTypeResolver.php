@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\ContextualName;
 use KaririCode\Devkit\Documentation\Member;
 use KaririCode\Devkit\Documentation\Method;
 use KaririCode\Devkit\Documentation\MethodTypes;
@@ -17,13 +18,17 @@ use KaririCode\Devkit\Documentation\TypeResolutions;
 use PhpToken;
 
 /**
- * Resolve native declaration type atoms without loading classes or evaluating PHPDoc.
+ * Gives the types that a PHP declaration states for its methods and members their full names. What a docblock says of a
+ * type is not read, and no class is loaded.
  *
  * @internal
  */
 final readonly class DocumentationTypeResolver
 {
     private const array BUILTINS = ['array', 'bool', 'callable', 'false', 'float', 'int', 'iterable', 'mixed', 'never', 'null', 'object', 'string', 'true', 'void'];
+
+    /** What joins and groups the names of a type. */
+    private const array PUNCTUATION = ['?', '|', '&', '(', ')'];
 
     public function __construct(
         private DocumentationNamespaceResolver $names,
@@ -61,7 +66,7 @@ final readonly class DocumentationTypeResolver
             if ($token->is([T_OPEN_TAG, T_WHITESPACE, T_COMMENT, T_DOC_COMMENT])) {
                 continue;
             }
-            if (\in_array($token->text, ['?', '|', '&', '(', ')'], true)) {
+            if (\in_array($token->text, self::PUNCTUATION, true)) {
                 $expression .= $token->text;
 
                 continue;
@@ -81,7 +86,6 @@ final readonly class DocumentationTypeResolver
         return new TypeResolution($expression, $atoms, $complete && [] !== $atoms);
     }
 
-    /** In a trait, `self` and `parent` belong to the type that uses it; `static` is known only at run time. */
     private function atom(string $raw): TypeAtom
     {
         $lower = strtolower($raw);
@@ -89,11 +93,23 @@ final readonly class DocumentationTypeResolver
             return new TypeAtom($raw, TypeAtomKind::Builtin, $lower);
         }
 
-        return match ($lower) {
-            'self' => new TypeAtom($raw, TypeAtomKind::Contextual, SymbolKind::Trait === $this->kind ? null : $this->owner),
-            'parent' => new TypeAtom($raw, TypeAtomKind::Contextual, SymbolKind::Class_ === $this->kind ? $this->parent : null),
-            'static' => new TypeAtom($raw, TypeAtomKind::Contextual, null),
-            default => new TypeAtom($raw, TypeAtomKind::ClassLike, $this->names->resolve($raw, $this->context)),
+        $name = ContextualName::tryFrom($lower);
+
+        return $name instanceof ContextualName
+            ? new TypeAtom($raw, TypeAtomKind::Contextual, $this->target($name))
+            : new TypeAtom($raw, TypeAtomKind::ClassLike, $this->names->resolve($raw, $this->context));
+    }
+
+    /**
+     * The type that a contextual name means in the declaration; null when only its use tells: in a trait, `self` and
+     * `parent` belong to the type that uses it, and `static` is known only at run time.
+     */
+    private function target(ContextualName $name): ?string
+    {
+        return match ($name) {
+            ContextualName::Self => SymbolKind::Trait === $this->kind ? null : $this->owner,
+            ContextualName::Parent => SymbolKind::Class_ === $this->kind ? $this->parent : null,
+            ContextualName::Static => null,
         };
     }
 }

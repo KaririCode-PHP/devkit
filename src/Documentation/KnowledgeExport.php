@@ -28,13 +28,13 @@ final readonly class KnowledgeExport
     ) {
         $issues = [];
         foreach ([
-            'inventory' => $inventory->issues,
-            'traceability' => $traceability->issues,
-            'examples' => $examples->issues,
-            'lint' => $lint->issues,
-            'references' => $references->issues,
-            'provenance' => $provenance->issues ?? [],
-            'release' => $release->issues ?? [],
+            KnowledgeSection::Inventory->value => $inventory->issues,
+            KnowledgeSection::Traceability->value => $traceability->issues,
+            KnowledgeSection::Examples->value => $examples->issues,
+            KnowledgeSection::Lint->value => $lint->issues,
+            KnowledgeSection::References->value => $references->issues,
+            KnowledgeSection::Provenance->value => $provenance->issues ?? [],
+            KnowledgeSection::Release->value => $release->issues ?? [],
         ] as $section => $messages) {
             foreach ($messages as $message) {
                 $issues[] = $section . ': ' . $message;

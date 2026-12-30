@@ -7,7 +7,8 @@ namespace KaririCode\Devkit\Core;
 use KaririCode\Devkit\Documentation\ReferenceGraph;
 
 /**
- * Strongly connected components of a graph of references.
+ * Finds the cycles in the graphs of declarations, namespaces and components: the groups of names that reach each other,
+ * and a name that refers to itself. They are the strongly connected components of the graph.
  *
  * @internal
  */

@@ -12,12 +12,15 @@ use KaririCode\Devkit\Exception\InvalidDocumentationLexicalStructureException;
 use PhpToken;
 
 /**
- * Extract explicitly declared parameter metadata without evaluating expressions.
+ * Reads the parameters that a method declares: the name, the type, the default, the modifiers and the attributes of
+ * each, as the source writes them. No default is evaluated.
  *
  * @internal
  */
 final readonly class DocumentationParameters
 {
+    private const array MODIFIERS = [T_PUBLIC, T_PROTECTED, T_PRIVATE, T_READONLY, T_FINAL, T_PUBLIC_SET, T_PROTECTED_SET, T_PRIVATE_SET];
+
     /** @param list<PhpToken> $tokens */
     public function __construct(private array $tokens, private string $bytes) {}
 
@@ -47,7 +50,8 @@ final readonly class DocumentationParameters
 
     private function parameter(int $start, int $end, int $position): Parameter
     {
-        [$prefix, $typeStart] = $this->prefix($start, $end);
+        $typeStart = $this->typeStart($start, $end);
+        $prefix = $this->prefix($start, $typeStart);
         $variable = $this->variable($typeStart, $end);
         $name = $this->tokens[$variable];
         $typeEnd = $variable - 1;
@@ -75,30 +79,35 @@ final readonly class DocumentationParameters
         );
     }
 
-    /** @return array{DeclarationPrefix, int} The attributes and modifiers of a parameter, and the token its type starts at */
-    private function prefix(int $start, int $end): array
+    /** The token after the attributes and the modifiers of a parameter, where its type starts if it has one. */
+    private function typeStart(int $start, int $end): int
+    {
+        $i = $this->nextCode($start, $end);
+        while ($i <= $end && $this->tokens[$i]->is([T_ATTRIBUTE, ...self::MODIFIERS])) {
+            $last = $this->tokens[$i]->is(T_ATTRIBUTE) ? $this->attributeEnd($i, $end) : $i;
+            $i = $this->nextCode($last + 1, $end);
+        }
+
+        return $i;
+    }
+
+    /** The attributes and the modifiers of a parameter, which are all its code before its type. */
+    private function prefix(int $start, int $typeStart): DeclarationPrefix
     {
         $attributes = [];
         $modifiers = [];
-        $i = $this->nextCode($start, $end);
-        while ($i <= $end) {
+        for ($i = $start; $i < $typeStart; ++$i) {
             $token = $this->tokens[$i];
             if ($token->is(T_ATTRIBUTE)) {
-                $last = $this->attributeEnd($i, $end);
+                $last = $this->attributeEnd($i, $typeStart);
                 $attributes[] = $this->slice($i, $last);
-                $i = $this->nextCode($last + 1, $end);
-
-                continue;
+                $i = $last;
+            } elseif ($token->is(self::MODIFIERS)) {
+                $modifiers[] = Modifier::from(strtolower($token->text));
             }
-            if (! $token->is([T_PUBLIC, T_PROTECTED, T_PRIVATE, T_READONLY, T_FINAL, T_PUBLIC_SET, T_PROTECTED_SET, T_PRIVATE_SET])) {
-                break;
-            }
-
-            $modifiers[] = Modifier::from(strtolower($token->text));
-            $i = $this->nextCode($i + 1, $end);
         }
 
-        return [new DeclarationPrefix($modifiers, $attributes), $i];
+        return new DeclarationPrefix($modifiers, $attributes);
     }
 
     private function attributeEnd(int $start, int $end): int

@@ -13,7 +13,8 @@ use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
 /**
- * Checks the documents of the project: their fences and links, or the Git blobs they come from.
+ * Checks the Markdown documents of a project, or whether its documentation sources are the ones of the commit checked
+ * out.
  *
  * @internal
  */

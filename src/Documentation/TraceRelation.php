@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * What a traceability link says that its origin does for its target.
+ * What the origin of a traceability link does for its target, in the words of the manifest.
  *
  * @internal
  */

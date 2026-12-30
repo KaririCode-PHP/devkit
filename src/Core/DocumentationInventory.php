@@ -7,27 +7,33 @@ namespace KaririCode\Devkit\Core;
 use FilesystemIterator;
 use KaririCode\Devkit\Documentation\Inventory;
 use KaririCode\Devkit\Documentation\Package;
-use KaririCode\Devkit\Documentation\RasterFormat;
+use KaririCode\Devkit\Documentation\PackageName;
 use KaririCode\Devkit\Documentation\Source;
+use KaririCode\Devkit\Documentation\SourceFolder;
 use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Exception\InvalidDocumentationSourceException;
 use KaririCode\Devkit\Exception\UnusableDocumentationSourceException;
+use KaririCode\Devkit\ValueObject\Sha256;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
 
 /**
- * Read-only, deterministic inventory of documentation sources.
+ * Finds the files that the documentation of a project is built from, gives each its role and its digest, and says which
+ * required ones are missing.
  *
- * Hashes identify working-tree content, not a Git commit or release.
- * No source, test, example or Markdown document is executed.
+ * A digest identifies a file as it is on disk, not as a commit or a release has it. A symbolic link among the sources
+ * is refused.
  *
  * @internal
  */
 final class DocumentationInventory
 {
+    private const string MANIFEST = 'composer.json';
+
+    /** The files of the project's root that are sources, and what each of them is. */
     private const array ROOT_FILES = [
-        'composer.json' => SourceRole::Package,
+        self::MANIFEST => SourceRole::Package,
         'README.md' => SourceRole::Overview,
         'README.pt-br.md' => SourceRole::Translation,
         'LICENSE' => SourceRole::License,
@@ -36,12 +42,7 @@ final class DocumentationInventory
         'CONTRIBUTING.md' => SourceRole::Contribution,
     ];
 
-    private const array DIRECTORIES = [
-        'docs' => ['md', 'adoc', 'rst', 'json', 'yaml', 'yml', 'php', 'csv', 'tsv', 'sh', 'png', 'jpg', 'jpeg', 'webp'],
-        'src' => ['php'],
-        'tests' => ['php'],
-        'examples' => ['php', 'md', 'json', 'yaml', 'yml'],
-    ];
+    private const array REQUIRED_FILES = [self::MANIFEST, 'README.md', 'LICENSE'];
 
     public function discover(string $root): Inventory
     {
@@ -51,24 +52,10 @@ final class DocumentationInventory
         return new Inventory($package, array_values($sources), $this->issues($sources, $package));
     }
 
+    /** Whether a file at the path is a documentation source of its project. */
     public function acceptsPath(string $path): bool
     {
-        if (isset(self::ROOT_FILES[$path])) {
-            return true;
-        }
-
-        $parts = explode('/', $path);
-        $directory = $parts[0];
-        if (! isset(self::DIRECTORIES[$directory]) || \count($parts) < 2) {
-            return false;
-        }
-
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-        if (RasterFormat::ofExtension($extension) instanceof RasterFormat) {
-            return str_starts_with($path, 'docs/assets/');
-        }
-
-        return \in_array($extension, self::DIRECTORIES[$directory], true);
+        return isset(self::ROOT_FILES[$path]) || true === SourceFolder::ofPath($path)?->accepts($path);
     }
 
     /** @return array<string, Source> The sources by path */
@@ -83,10 +70,10 @@ final class DocumentationInventory
             }
         }
 
-        foreach (self::DIRECTORIES as $directory => $extensions) {
-            foreach ($this->directoryFiles($root, $directory, $extensions) as $path) {
-                if ($this->acceptsPath($path)) {
-                    $sources[$path] = $this->source($root, $path, $this->role($path, $directory));
+        foreach (SourceFolder::cases() as $folder) {
+            foreach ($this->files($root, $folder) as $path) {
+                if ($folder->accepts($path)) {
+                    $sources[$path] = $this->source($root, $path, $folder->role($path));
                 }
             }
         }
@@ -96,12 +83,10 @@ final class DocumentationInventory
         return $sources;
     }
 
-    /** @param list<string> $extensions
-     *  @return iterable<string>
-     */
-    private function directoryFiles(string $root, string $directory, array $extensions): iterable
+    /** @return iterable<string> The path of every file of a folder; a symbolic link among them is refused */
+    private function files(string $root, SourceFolder $folder): iterable
     {
-        $base = $root . '/' . $directory;
+        $base = $root . '/' . $folder->value;
         $this->rejectLink($base);
         if (! is_dir($base)) {
             return;
@@ -117,7 +102,7 @@ final class DocumentationInventory
                 continue;
             }
             $this->rejectLink($file->getPathname());
-            if ($file->isFile() && \in_array(strtolower($file->getExtension()), $extensions, true)) {
+            if ($file->isFile()) {
                 yield str_replace('\\', '/', substr($file->getPathname(), \strlen($root) + 1));
             }
         }
@@ -132,37 +117,12 @@ final class DocumentationInventory
 
     private function source(string $root, string $path, SourceRole $role): Source
     {
-        $hash = hash_file('sha256', $root . '/' . $path);
-        if (false === $hash) {
-            throw UnusableDocumentationSourceException::hashUnavailable($path);
-        }
-
-        return new Source($path, $role, $hash);
-    }
-
-    private function role(string $path, string $directory): SourceRole
-    {
-        if ('docs' !== $directory) {
-            return match ($directory) {
-                'src' => SourceRole::Implementation,
-                'tests' => SourceRole::Test,
-                'examples' => SourceRole::Example,
-                default => SourceRole::Document,
-            };
-        }
-
-        return match (strtolower(explode('/', $path)[1] ?? '')) {
-            'adr' => SourceRole::Decision,
-            'spec' => SourceRole::Specification,
-            'quality' => SourceRole::Evidence,
-            'assets' => RasterFormat::ofExtension(strtolower(pathinfo($path, PATHINFO_EXTENSION))) instanceof RasterFormat ? SourceRole::Asset : SourceRole::Document,
-            default => SourceRole::Document,
-        };
+        return new Source($path, $role, Sha256::ofFile($root . '/' . $path) ?? throw UnusableDocumentationSourceException::hashUnavailable($path));
     }
 
     private function package(string $root): Package
     {
-        $content = file_get_contents($root . '/composer.json');
+        $content = file_get_contents($root . '/' . self::MANIFEST);
         if (false === $content) {
             throw UnusableDocumentationSourceException::manifestUnreadable();
         }
@@ -184,13 +144,13 @@ final class DocumentationInventory
     private function issues(array $sources, Package $package): array
     {
         $issues = [];
-        foreach (['composer.json', 'README.md', 'LICENSE'] as $required) {
+        foreach (self::REQUIRED_FILES as $required) {
             if (! isset($sources[$required])) {
                 $issues[] = 'Missing required source: ' . $required;
             }
         }
 
-        if (1 !== preg_match('~^[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*$~D', $package->name)) {
+        if (! PackageName::tryFrom($package->name) instanceof PackageName) {
             $issues[] = 'Missing or invalid Composer package name.';
         }
         if ('' === trim($package->php)) {

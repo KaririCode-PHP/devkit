@@ -14,8 +14,8 @@ use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
 /**
- * Verifies the pinned digests of the evidence files, or measures which contracts have an implementation and a
- * verification link.
+ * Checks the evidence files of a project against their pinned digests, or measures which specifications and interfaces
+ * are linked to an implementation and to a test.
  *
  * @internal
  */

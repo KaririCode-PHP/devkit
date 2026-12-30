@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * The result of every documentation check of a project, and which of them found an issue.
+ * The results of the checks that `docs:quality` runs on a project, and which of them found an issue.
  *
  * @internal
  */
 final readonly class QualityReport
 {
-    /** @var list<string> The names that the document gives to the failed checks */
+    /** @var list<QualityCheck> The checks that found an issue, in the order of the document */
     public array $failed;
 
     public function __construct(
@@ -22,13 +22,13 @@ final readonly class QualityReport
         public ExampleVerification $examples,
         public ?ProvenanceReport $provenance = null,
     ) {
-        $this->failed = array_keys(array_filter([
-            'structure' => $structure->issues,
-            'lint' => $lint->issues,
-            'references' => $references->issues,
-            'coverage' => $coverage->issues,
-            'examples' => $examples->issues,
-            'provenance' => $provenance->issues ?? [],
-        ]));
+        $this->failed = array_values(array_filter(QualityCheck::cases(), static fn(QualityCheck $check): bool => [] !== match ($check) {
+            QualityCheck::Structure => $structure->issues,
+            QualityCheck::Lint => $lint->issues,
+            QualityCheck::References => $references->issues,
+            QualityCheck::Coverage => $coverage->issues,
+            QualityCheck::Examples => $examples->issues,
+            QualityCheck::Provenance => $provenance->issues ?? [],
+        }));
     }
 }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * What a named PHP declaration is.
+ * The kinds of named type that PHP declares, by the names that the documents use.
  *
  * @internal
  */

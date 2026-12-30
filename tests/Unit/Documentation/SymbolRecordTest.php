@@ -12,6 +12,7 @@ use KaririCode\Devkit\Documentation\DeclarationPrefixRecord;
 use KaririCode\Devkit\Documentation\Declarations;
 use KaririCode\Devkit\Documentation\DeclarationsRecord;
 use KaririCode\Devkit\Documentation\HierarchyRecord;
+use KaririCode\Devkit\Documentation\KnowledgeSection;
 use KaririCode\Devkit\Documentation\Member;
 use KaririCode\Devkit\Documentation\MemberCompositionRecord;
 use KaririCode\Devkit\Documentation\MemberRecord;
@@ -45,6 +46,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(HierarchyRecord::class)]
 #[CoversClass(MemberCompositionRecord::class)]
 #[CoversClass(MethodCompositionRecord::class)]
+#[CoversClass(KnowledgeSection::class)]
 final class SymbolRecordTest extends DocumentationProjectTestCase
 {
     private const string PERSON = <<<'PHP'

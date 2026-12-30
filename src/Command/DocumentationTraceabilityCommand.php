@@ -11,7 +11,7 @@ use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
 /**
- * Verifies the explicit links between contracts, tests and documents, and the digests of their sources.
+ * Checks the links that docs/traceability.json declares between the documents, the code and the tests of a project.
  *
  * @internal
  */

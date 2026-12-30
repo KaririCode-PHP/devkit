@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Documentation\GitEntry;
+use KaririCode\Devkit\Documentation\GitFileMode;
 use KaririCode\Devkit\Documentation\GitHead;
 use KaririCode\Devkit\Documentation\ObjectFormat;
+use KaririCode\Devkit\Documentation\ObjectName;
 use KaririCode\Devkit\Documentation\ProvenanceReport;
 use KaririCode\Devkit\Documentation\Source;
 use KaririCode\Devkit\Exception\DocumentationProvenanceException;
@@ -14,8 +16,11 @@ use KaririCode\Devkit\Exception\InvalidDocumentationRepositoryException;
 use KaririCode\Devkit\ValueObject\GitRevision;
 
 /**
- * Compare inventory bytes to the exact Git tree of HEAD, without filters.
- * This establishes scoped provenance, not a release or correctness certificate.
+ * Checks that the documentation sources of a project are the ones of the commit it has checked out, and that none of
+ * that commit is missing.
+ *
+ * The bytes are compared as Git stores them, without its filters, so a checkout that converts line endings differs. It
+ * shows where the sources come from, not that they are right.
  *
  * @internal
  */
@@ -63,11 +68,8 @@ final readonly class DocumentationProvenance
         }
 
         $revision = trim($this->git($executor, ['rev-parse', '--verify', 'HEAD^{commit}']));
-        if (1 !== preg_match(GitRevision::PATTERN, $revision)) {
-            throw DocumentationProvenanceException::invalidRevision();
-        }
 
-        return new GitHead($revision, $format);
+        return new GitHead(GitRevision::tryFrom($revision) ?? throw DocumentationProvenanceException::invalidRevision(), $format);
     }
 
     /** @param list<string> $arguments */
@@ -82,17 +84,18 @@ final readonly class DocumentationProvenance
     }
 
     /** @return array<string, GitEntry> The entries of the tree of a revision, by path */
-    private function tree(ProcessExecutor $executor, string $revision): array
+    private function tree(ProcessExecutor $executor, GitRevision $revision): array
     {
         $entries = [];
-        foreach (explode("\0", $this->git($executor, ['ls-tree', '-r', '-z', '--full-tree', $revision])) as $entry) {
+        foreach (explode("\0", $this->git($executor, ['ls-tree', '-r', '-z', '--full-tree', $revision->digits])) as $entry) {
             if ('' === $entry) {
                 continue;
             }
-            if (1 !== preg_match('~^([0-9]+) [a-z]+ ([0-9a-f]+)\t(.+)$~sD', $entry, $parts)) {
+            if (1 !== preg_match('~\A(?<mode>[0-9]+) [a-z]+ (?<name>[0-9a-f]+)\t(?<path>.+)\z~s', $entry, $match)) {
                 throw DocumentationProvenanceException::malformedTreeEntry();
             }
-            $entries[$parts[3]] = new GitEntry($parts[1], $parts[2]);
+            $name = ObjectName::tryFrom($match['name']) ?? throw DocumentationProvenanceException::malformedTreeEntry();
+            $entries[$match['path']] = new GitEntry(GitFileMode::tryFrom($match['mode']), $name);
         }
 
         return $entries;
@@ -101,7 +104,7 @@ final readonly class DocumentationProvenance
     /** Whether the source is still the file the inventory hashed, and the one the tree records. */
     private function matches(string $root, Source $source, GitEntry $expected, ObjectFormat $format): bool
     {
-        if (! $expected->isFile()) {
+        if (! $expected->mode instanceof GitFileMode) {
             return false;
         }
 
@@ -114,6 +117,6 @@ final readonly class DocumentationProvenance
             return false;
         }
 
-        return $format->blob($bytes) === $expected->oid;
+        return ObjectName::ofFile($bytes, $format)->equals($expected->name);
     }
 }

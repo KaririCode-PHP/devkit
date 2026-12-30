@@ -13,13 +13,17 @@ use KaririCode\Devkit\Exception\UnreadableDocumentationEvidenceException;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Compare explicitly pinned evidence bytes to the source inventory.
+ * Checks the evidence files of a project against the digests that docs/evidence-manifest.json pins for them. The
+ * manifest can only pin a file that the inventory gives the role of evidence.
  *
  * @internal
  */
 final readonly class DocumentationEvidenceIntegrity
 {
     private const string MANIFEST = 'docs/evidence-manifest.json';
+
+    /** The only schema version of the manifest. */
+    private const string SCHEMA_VERSION = '1.0';
 
     public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}
 
@@ -73,7 +77,7 @@ final readonly class DocumentationEvidenceIntegrity
                 continue;
             }
             ++$checked;
-            if ($entry->sha256 !== $source->sha256) {
+            if (! $entry->sha256->equals($source->sha256)) {
                 $issues[] = 'Evidence digest mismatch: ' . $path;
             }
         }
@@ -94,27 +98,21 @@ final readonly class DocumentationEvidenceIntegrity
         }
         $manifest = DocumentationJsonFields::of(json_decode($bytes, true, flags: JSON_THROW_ON_ERROR));
         $artifacts = $manifest?->list('artifacts');
-        if ('1.0' !== $manifest?->value('schemaVersion') || null === $artifacts) {
+        if (self::SCHEMA_VERSION !== $manifest?->value('schemaVersion') || null === $artifacts) {
             throw InvalidDocumentationEvidenceManifestException::schemaMismatch();
         }
 
         return $artifacts;
     }
 
-    /**
-     * The path and the lowercase hexadecimal SHA-256 digest of a manifest entry; null for
-     * an invalid entry.
-     */
+    /** The file a manifest entry names and the digest it pins; null for an invalid entry. */
     private function entry(mixed $artifact): ?FileDigest
     {
         $fields = DocumentationJsonFields::of($artifact);
         $path = $fields?->string('path');
-        $sha256 = $fields?->string('sha256');
-        if (null === $path || null === $sha256 || 1 !== preg_match(Sha256::PATTERN, $sha256)) {
-            return null;
-        }
+        $sha256 = Sha256::tryFrom($fields?->string('sha256') ?? '');
 
-        return new FileDigest($path, $sha256);
+        return null === $path || ! $sha256 instanceof Sha256 ? null : new FileDigest($path, $sha256);
     }
 
     /**

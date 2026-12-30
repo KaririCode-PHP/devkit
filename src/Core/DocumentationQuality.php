@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Documentation\ApiCoverage;
+use KaririCode\Devkit\Documentation\CoverageMinimum;
 use KaririCode\Devkit\Documentation\ExampleSyntax;
 use KaririCode\Devkit\Documentation\ExampleVerification;
 use KaririCode\Devkit\Documentation\MissingPhpDoc;
 
 /**
- * Opt-in documentation gates. No example or application code is executed.
+ * Measures how much of the API of a project has a docblock, and checks that the PHP examples of its documentation
+ * parse. No example is run.
  *
  * @internal
  */
@@ -21,7 +23,7 @@ final readonly class DocumentationQuality
         private DocumentationExamples $examples = new DocumentationExamples(),
     ) {}
 
-    public function coverage(string $root, ?int $minimum = null): ApiCoverage
+    public function coverage(string $root, ?CoverageMinimum $minimum = null): ApiCoverage
     {
         $candidates = 0;
         $documented = 0;
@@ -45,16 +47,16 @@ final readonly class DocumentationQuality
      *
      * @return list<string>
      */
-    private function minimumIssues(int $candidates, int $documented, ?int $minimum): array
+    private function minimumIssues(int $candidates, int $documented, ?CoverageMinimum $minimum): array
     {
-        if (null === $minimum || $minimum <= 0) {
+        if (! $minimum instanceof CoverageMinimum || 0 === $minimum->percent) {
             return [];
         }
         if (0 === $candidates) {
             return ['No API candidates: coverage threshold cannot be established.'];
         }
 
-        return 100 * $documented < $minimum * $candidates ? ['PHPDoc presence is below the requested minimum.'] : [];
+        return $minimum->isMissedBy($documented, $candidates) ? ['PHPDoc presence is below the requested minimum.'] : [];
     }
 
     public function verifyExamples(string $root, bool $requireComplete = false): ExampleVerification

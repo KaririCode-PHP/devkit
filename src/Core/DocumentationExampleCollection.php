@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Documentation\CodeExample;
 use KaririCode\Devkit\Documentation\Source;
+use KaririCode\Devkit\Documentation\SourceFolder;
 use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 use PhpToken;
@@ -13,14 +14,14 @@ use PhpToken;
 use const T_DOC_COMMENT;
 
 /**
- * The PHP examples that the KaririCode Specification (§17.3) asks a project to run: the `php` fences of
- * README.md, of its translation README.pt-br.md and of the Markdown under docs/, decision records excepted
- * (a record keeps the code of the decision it records, and is not edited once accepted), and the `php`
- * fences inside the docblocks of src/. An example whose code starts with `// illustrative` is a sketch, not
- * run; a reason may follow the marker.
+ * Collects the PHP examples that the KaririCode Specification (§17.3) asks a project to run. They are the `php` fences
+ * of README.md, of its translation README.pt-br.md and of the Markdown under docs/, decision records excepted (a record
+ * keeps the code of the decision it records, and is not edited once accepted), and the `php` fences inside the
+ * docblocks of src/. An example whose code starts with `// illustrative` is a sketch, not run; a reason may follow the
+ * marker.
  *
- * Nothing is executed here: the bytes are read from the working tree, and a source whose bytes changed
- * since the inventory hashed them is refused.
+ * Nothing is executed here: the bytes are read from the working tree, and a source whose bytes changed since the
+ * inventory hashed them is refused.
  *
  * @internal
  */
@@ -61,7 +62,7 @@ final readonly class DocumentationExampleCollection
         return match ($source->role) {
             SourceRole::Overview, SourceRole::Translation => true,
             SourceRole::Decision => false,
-            default => str_starts_with($source->path, 'docs/'),
+            default => SourceFolder::Documents === $source->folder(),
         };
     }
 

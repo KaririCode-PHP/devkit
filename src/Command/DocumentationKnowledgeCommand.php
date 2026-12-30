@@ -14,7 +14,7 @@ use KaririCode\Devkit\Exception\UnreadableKnowledgeArtifactException;
 use Override;
 
 /**
- * Verifies one exported knowledge artifact, or joins several into one federation document.
+ * Inspects one knowledge export, or joins several into one federation.
  *
  * @internal
  */
