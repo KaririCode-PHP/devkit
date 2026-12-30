@@ -10,18 +10,19 @@ use const JSON_PRETTY_PRINT;
 use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
-use JsonException;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Exception\IncompletePerformanceScanException;
 use KaririCode\Devkit\Exception\InvalidPerformanceScanTargetException;
+use KaririCode\Devkit\Performance\AuditOutcome;
+use KaririCode\Devkit\Performance\AuditRequest;
+use KaririCode\Devkit\Performance\AuditScan;
+use KaririCode\Devkit\Performance\AuditScanReader;
 use KaririCode\Devkit\Performance\AuditScope;
 use KaririCode\Devkit\Performance\PerformanceEvidence;
-use KaririCode\Devkit\Performance\PerformanceFinding;
-use KaririCode\Devkit\Performance\PerformanceFindingReader;
 use KaririCode\Devkit\Performance\PerformancePolicyEngine;
-use KaririCode\Devkit\Performance\PerformanceReport;
+use KaririCode\Devkit\Performance\PerformanceSarifRecord;
 use KaririCode\Devkit\Performance\PerformanceSettings;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\Workspace;
@@ -38,9 +39,6 @@ use RuntimeException;
  * could not run or a file does not parse.
  *
  * @internal
- *
- * @phpstan-type Options array{json: bool, baseline: ?string, sarif: ?string, paths: list<string>}
- * @phpstan-type Scan array{scope: list<string>, files_scanned: int, parse_errors: list<string>, duration_ms: int, findings: list<PerformanceFinding>}
  */
 final class PerfAuditCommand extends AbstractPerformanceCommand
 {
@@ -71,8 +69,8 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
     #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        $options = $this->options($arguments);
-        if (null === $options) {
+        $request = $this->request($arguments);
+        if (! $request instanceof AuditRequest) {
             $this->error('Usage: ' . $this->usage());
 
             return 2;
@@ -81,50 +79,29 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
         try {
             $context = $devkit->context();
             $policy = PerformanceSettings::policy($context->performance);
-            $baseline = $this->baseline($devkit, $options['baseline'] ?? $policy->baseline);
-            $scan = $this->scan($devkit, [] !== $options['paths'] ? $options['paths'] : $context->relativeSourceDirs());
+            $baseline = $this->baseline($devkit, $request->baseline ?? $policy->baseline);
+            $scan = $this->scan($devkit, [] !== $request->paths ? $request->paths : $context->relativeSourceDirs());
         } catch (DevkitException|InvalidArgumentException|RuntimeException $exception) {
             $this->error($exception->getMessage());
 
             return 2;
         }
 
-        $evaluation = new PerformancePolicyEngine()->evaluate($policy, $scan['findings'], $baseline, new AuditScope($scan['scope'], $scan['parse_errors']));
-        $status = match (true) {
-            [] !== $scan['parse_errors'] => 'incomplete',
-            $evaluation['passed'] => 'passed',
-            default => 'failed',
-        };
-        $evidence = new PerformanceEvidence(
-            'perf:audit',
-            $this->revision($devkit),
-            $status,
-            $evaluation['blocking'],
-            [
-                'scope' => $scan['scope'],
-                'files_scanned' => $scan['files_scanned'],
-                'duration_ms' => $scan['duration_ms'],
-                'accepted_by_baseline' => $evaluation['suppressed'],
-                'stale_baseline' => $evaluation['stale_baseline'],
-                'parse_errors' => $scan['parse_errors'],
-            ],
-        );
+        $evaluation = new PerformancePolicyEngine()->evaluate($policy, $scan->findings, $baseline, new AuditScope($scan->scope, $scan->parseErrors));
+        $outcome = new AuditOutcome($scan, $evaluation);
+        $evidence = new PerformanceEvidence($this->revision($devkit), $outcome);
 
-        if (null !== $options['sarif'] && ! DocumentFile::write($options['sarif'], json_encode(PerformanceReport::sarifDocument($evidence, Devkit::version()), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n")) {
-            $this->error('Cannot write the SARIF report ' . $options['sarif'] . '.');
+        if (null !== $request->sarif && ! DocumentFile::write($request->sarif, json_encode(PerformanceSarifRecord::fields($outcome, Devkit::version()), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n")) {
+            $this->error('Cannot write the SARIF report ' . $request->sarif . '.');
 
             return 2;
         }
 
-        return $options['json'] ? $this->printEvidence($evidence) : $this->summary($evidence, $evaluation['stale_baseline']);
+        return $request->json ? $this->printEvidence($evidence) : $this->summary($outcome);
     }
 
-    /**
-     * @param list<string> $arguments
-     *
-     * @return Options|null
-     */
-    private function options(array $arguments): ?array
+    /** @param list<string> $arguments */
+    private function request(array $arguments): ?AuditRequest
     {
         $baseline = $this->option($arguments, 'baseline');
         $sarif = $this->option($arguments, 'sarif');
@@ -132,7 +109,7 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
         $known = [...$paths, '--json', '--baseline=' . ($baseline ?? ''), '--sarif=' . ($sarif ?? '')];
 
         return [] === array_diff($arguments, $known) && $this->acceptable($baseline, $sarif)
-            ? ['json' => \in_array('--json', $arguments, true), 'baseline' => $baseline, 'sarif' => $sarif, 'paths' => $paths]
+            ? new AuditRequest($paths, $baseline, $sarif, json: \in_array('--json', $arguments, true))
             : null;
     }
 
@@ -156,12 +133,8 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
         return PerformancePolicyEngine::loadBaseline(str_starts_with($file, '/') ? $file : $devkit->context()->rootPath($file));
     }
 
-    /**
-     * @param list<string> $paths
-     *
-     * @return Scan
-     */
-    private function scan(Devkit $devkit, array $paths): array
+    /** @param list<string> $paths */
+    private function scan(Devkit $devkit, array $paths): AuditScan
     {
         $resource = \dirname(__DIR__, 2) . '/resources/quality/perf-audit.php';
         $source = (string) file_get_contents($resource);
@@ -184,27 +157,12 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
             throw IncompletePerformanceScanException::executionFailed($result->exitCode);
         }
 
-        $document = $this->document($result->stdout);
-        if ([] === $document) {
+        $report = Decoded::map(json_decode($result->stdout, true, 8)) ?? [];
+        if ([] === $report) {
             $this->refuseUnreportedScan($result, $paths);
         }
 
-        return $this->scanned($document, $result->exitCode);
-    }
-
-    /**
-     * @param array<string, mixed> $scan
-     * @return Scan
-     */
-    private function scanned(array $scan, int $exitCode): array
-    {
-        return [
-            'scope' => Decoded::stringList($scan['scope'] ?? null) ?? throw IncompletePerformanceScanException::invalidReport($exitCode),
-            'files_scanned' => Decoded::int($scan['files_scanned'] ?? null) ?? throw IncompletePerformanceScanException::invalidReport($exitCode),
-            'parse_errors' => Decoded::stringList($scan['parse_errors'] ?? null) ?? throw IncompletePerformanceScanException::invalidReport($exitCode),
-            'duration_ms' => Decoded::int($scan['duration_ms'] ?? null) ?? throw IncompletePerformanceScanException::invalidReport($exitCode),
-            'findings' => array_map(PerformanceFindingReader::read(...), Decoded::arrays($scan['findings'] ?? null)),
-        ];
+        return AuditScanReader::read($report, $result->exitCode);
     }
 
     /** @param list<string> $paths */
@@ -229,49 +187,30 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
         throw IncompletePerformanceScanException::invalidReport($result->exitCode);
     }
 
-    /**
-     * The JSON object the scanner printed; empty when it printed something else.
-     *
-     * @return array<string, mixed>
-     */
-    private function document(string $json): array
+    private function summary(AuditOutcome $outcome): int
     {
-        try {
-            return Decoded::map(json_decode($json, true, 8, JSON_THROW_ON_ERROR)) ?? [];
-        } catch (JsonException) {
-            return [];
-        }
-    }
-
-    private function headline(PerformanceEvidence $evidence): string
-    {
-        $metrics = $evidence->metrics;
-
-        return \sprintf(
+        $status = $outcome->status();
+        $scan = $outcome->scan;
+        $evaluation = $outcome->evaluation;
+        $this->line(\sprintf(
             'perf:audit %s: %d file(s) in %d ms, %d finding(s), %d accepted by the baseline',
-            $evidence->status,
-            Decoded::int($metrics['files_scanned'] ?? null) ?? 0,
-            Decoded::int($metrics['duration_ms'] ?? null) ?? 0,
-            \count($evidence->findings),
-            Decoded::int($metrics['accepted_by_baseline'] ?? null) ?? 0,
-        );
-    }
-
-    /** @param list<string> $stale */
-    private function summary(PerformanceEvidence $evidence, array $stale): int
-    {
-        $this->line($this->headline($evidence));
-        foreach ($evidence->findings as $finding) {
+            $status->value,
+            $scan->filesScanned,
+            $scan->durationMs,
+            \count($evaluation->blocking),
+            $evaluation->accepted,
+        ));
+        foreach ($evaluation->blocking as $finding) {
             $this->line(\sprintf('  %s:%d %s: %s', $finding->subject, $finding->line, $finding->rule->value, $finding->rule->summary()));
             $this->line('      ' . $finding->rule->remedy());
         }
-        foreach ($stale as $key) {
+        foreach ($evaluation->staleBaseline as $key) {
             $this->error('Stale baseline entry, remove it: ' . $key);
         }
-        foreach (Decoded::strings($evidence->metrics['parse_errors'] ?? null) as $file) {
+        foreach ($scan->parseErrors as $file) {
             $this->error('Does not parse: ' . $file);
         }
 
-        return $evidence->exitCode();
+        return $status->exitCode();
     }
 }

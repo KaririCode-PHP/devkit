@@ -16,8 +16,6 @@ use KaririCode\Devkit\Security\DocumentFile;
  * unnoticed. A finding of a disabled rule blocks nothing, and the entry that accepts it stays.
  *
  * @internal
- *
- * @phpstan-type Evaluation array{passed: bool, exit_code: int, blocking: list<PerformanceFinding>, suppressed: int, stale_baseline: list<string>}
  */
 final readonly class PerformancePolicyEngine
 {
@@ -28,10 +26,8 @@ final readonly class PerformancePolicyEngine
      * @param list<PerformanceFinding> $findings
      * @param array<string, string>    $baseline Reasons by baseline key
      * @param AuditScope|null          $scope    The files the run judged; every file when null
-     *
-     * @return Evaluation
      */
-    public function evaluate(PerformancePolicy $policy, array $findings, array $baseline = [], ?AuditScope $scope = null): array
+    public function evaluate(PerformancePolicy $policy, array $findings, array $baseline = [], ?AuditScope $scope = null): AuditEvaluation
     {
         $blocking = [];
         $used = [];
@@ -44,10 +40,7 @@ final readonly class PerformancePolicyEngine
             }
         }
 
-        $stale = $this->stale($baseline, $used, $scope);
-        $passed = [] === $blocking && [] === $stale;
-
-        return ['passed' => $passed, 'exit_code' => $passed ? 0 : 1, 'blocking' => $blocking, 'suppressed' => \count($used), 'stale_baseline' => $stale];
+        return new AuditEvaluation($blocking, \count($used), $this->stale($baseline, $used, $scope));
     }
 
     /**
