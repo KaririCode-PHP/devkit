@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Documentation\CodeExample;
 use KaririCode\Devkit\Documentation\Source;
+use KaririCode\Devkit\Documentation\SourceFolder;
 use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 use PhpToken;
@@ -61,7 +62,7 @@ final readonly class DocumentationExampleCollection
         return match ($source->role) {
             SourceRole::Overview, SourceRole::Translation => true,
             SourceRole::Decision => false,
-            default => str_starts_with($source->path, 'docs/'),
+            default => SourceFolder::Documents === $source->folder(),
         };
     }
 

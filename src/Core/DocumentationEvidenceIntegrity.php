@@ -21,6 +21,9 @@ final readonly class DocumentationEvidenceIntegrity
 {
     private const string MANIFEST = 'docs/evidence-manifest.json';
 
+    /** The only schema version of the manifest. */
+    private const string SCHEMA_VERSION = '1.0';
+
     public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}
 
     public function verify(string $root, bool $required = false): EvidenceReport
@@ -94,7 +97,7 @@ final readonly class DocumentationEvidenceIntegrity
         }
         $manifest = DocumentationJsonFields::of(json_decode($bytes, true, flags: JSON_THROW_ON_ERROR));
         $artifacts = $manifest?->list('artifacts');
-        if ('1.0' !== $manifest?->value('schemaVersion') || null === $artifacts) {
+        if (self::SCHEMA_VERSION !== $manifest?->value('schemaVersion') || null === $artifacts) {
             throw InvalidDocumentationEvidenceManifestException::schemaMismatch();
         }
 

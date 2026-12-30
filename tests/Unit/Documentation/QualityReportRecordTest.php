@@ -14,12 +14,15 @@ use KaririCode\Devkit\Documentation\ExampleVerificationRecord;
 use KaririCode\Devkit\Documentation\GitHead;
 use KaririCode\Devkit\Documentation\Inventory;
 use KaririCode\Devkit\Documentation\InventoryRecord;
+use KaririCode\Devkit\Documentation\KnowledgeSection;
 use KaririCode\Devkit\Documentation\LintRecord;
 use KaririCode\Devkit\Documentation\LintReport;
 use KaririCode\Devkit\Documentation\ObjectFormat;
 use KaririCode\Devkit\Documentation\Package;
+use KaririCode\Devkit\Documentation\Percentage;
 use KaririCode\Devkit\Documentation\ProvenanceRecord;
 use KaririCode\Devkit\Documentation\ProvenanceReport;
+use KaririCode\Devkit\Documentation\QualityCheck;
 use KaririCode\Devkit\Documentation\QualityReport;
 use KaririCode\Devkit\Documentation\QualityReportRecord;
 use KaririCode\Devkit\ValueObject\GitRevision;
@@ -44,6 +47,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(ProvenanceRecord::class)]
 #[CoversClass(ProvenanceReport::class)]
 #[CoversClass(CoverageMinimum::class)]
+#[CoversClass(QualityCheck::class)]
+#[CoversClass(Percentage::class)]
+#[CoversClass(KnowledgeSection::class)]
 final class QualityReportRecordTest extends TestCase
 {
     #[Test]

@@ -19,10 +19,10 @@ final readonly class Source
         public Sha256 $sha256,
     ) {}
 
-    /** The extension of the path, in lower case. */
-    public function extension(): string
+    /** The folder of the project that holds the file; null for a file of the project's root. */
+    public function folder(): ?SourceFolder
     {
-        return strtolower(pathinfo($this->path, PATHINFO_EXTENSION));
+        return SourceFolder::ofPath($this->path);
     }
 
     public function isMarkdown(): bool
@@ -30,9 +30,19 @@ final readonly class Source
         return 'md' === $this->extension();
     }
 
+    public function isPhp(): bool
+    {
+        return 'php' === $this->extension();
+    }
+
     /** Whether the bytes are the ones the inventory hashed. */
     public function matches(string $bytes): bool
     {
         return $this->sha256->matches($bytes);
+    }
+
+    private function extension(): string
+    {
+        return strtolower(pathinfo($this->path, PATHINFO_EXTENSION));
     }
 }

@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 use KaririCode\Devkit\Core\DocumentationTraceabilityCoverage;
 use KaririCode\Devkit\Documentation\Endpoint;
 use KaririCode\Devkit\Documentation\EndpointRecord;
+use KaririCode\Devkit\Documentation\Percentage;
 use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Documentation\SymbolKind;
 use KaririCode\Devkit\Documentation\Traceability;
@@ -28,6 +29,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(EndpointRecord::class)]
 #[CoversClass(Traceability::class)]
 #[CoversClass(TraceLink::class)]
+#[CoversClass(Percentage::class)]
 final class DocumentationTraceabilityCoverageTest extends TestCase
 {
     #[Test]
@@ -83,8 +85,8 @@ final class DocumentationTraceabilityCoverageTest extends TestCase
             'Missing explicit implementation or verification link: Demo\\Other',
         ], $strict['issues']);
         $this->assertSame(array_diff_key($report, ['issues' => true]), array_diff_key($strict, ['issues' => true]));
-        $this->assertSame(33.33, $coverage->build(new Traceability(Sha256::of('manifest'), [$linked, $partial], [$other], $links, []))->percentage);
-        $this->assertSame(66.67, $coverage->build(new Traceability(Sha256::of('manifest'), [$linked, $linked, $partial], [], $links, []))->percentage);
+        $this->assertSame(33.33, $coverage->build(new Traceability(Sha256::of('manifest'), [$linked, $partial], [$other], $links, []))->percentage?->value);
+        $this->assertSame(66.67, $coverage->build(new Traceability(Sha256::of('manifest'), [$linked, $linked, $partial], [], $links, []))->percentage?->value);
     }
 
     #[Test]

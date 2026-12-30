@@ -15,7 +15,7 @@ final class ArchitectureRecord
     public static function fields(Architecture $architecture): array
     {
         return [
-            'schemaVersion' => '1.1',
+            'schemaVersion' => KnowledgeSection::Architecture->version(),
             'nodes' => array_map(self::node(...), $architecture->nodes),
             'edges' => array_map(DependencyRecord::fields(...), $architecture->edges),
             'cycles' => $architecture->cycles,

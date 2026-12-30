@@ -19,7 +19,7 @@ final class ApiCoverageRecord
             'candidates' => $coverage->candidates,
             'documented' => $coverage->documented,
             'undocumented' => $coverage->candidates - $coverage->documented,
-            'percentage' => $coverage->percentage,
+            'percentage' => $coverage->percentage?->value,
             'minimum' => $coverage->minimum?->percent,
             'missing' => array_map(self::missing(...), $coverage->missing),
             'issues' => $coverage->issues,

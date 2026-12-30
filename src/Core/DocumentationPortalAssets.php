@@ -42,7 +42,7 @@ final class DocumentationPortalAssets
                 continue;
             }
             $bytes = file_get_contents($file);
-            $format = RasterFormat::ofExtension($source->extension());
+            $format = RasterFormat::ofPath($source->path);
             if (false === $bytes || ! $source->matches($bytes) || ! $format instanceof RasterFormat || ! $format->matches($bytes)) {
                 $issues[] = 'Invalid portal raster asset or digest: ' . $source->path;
 

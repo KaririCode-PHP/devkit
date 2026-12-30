@@ -12,9 +12,11 @@ use KaririCode\Devkit\Documentation\EvidenceIndex;
 use KaririCode\Devkit\Documentation\HydratedPage;
 use KaririCode\Devkit\Documentation\Inventory;
 use KaririCode\Devkit\Documentation\KnowledgeSection;
+use KaririCode\Devkit\Documentation\Locale;
 use KaririCode\Devkit\Documentation\MarkdownText;
 use KaririCode\Devkit\Documentation\Package;
 use KaririCode\Devkit\Documentation\PackageName;
+use KaririCode\Devkit\Documentation\PageFormat;
 use KaririCode\Devkit\Documentation\PortalAsset;
 use KaririCode\Devkit\Documentation\PortalCatalog;
 use KaririCode\Devkit\Documentation\PortalCatalogRecord;
@@ -57,6 +59,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Source::class)]
 #[CoversClass(PackageName::class)]
 #[CoversClass(ReleaseTag::class)]
+#[CoversClass(PageFormat::class)]
 final class PortalContentRecordTest extends TestCase
 {
     #[Test]
@@ -66,7 +69,7 @@ final class PortalContentRecordTest extends TestCase
         $sha256 = Sha256::from($digest);
         $package = $this->package();
         $overview = new PortalRoute('/a/', $package, 'v1.0.0', PortalPageKind::Overview, 'example/library');
-        $guide = new PortalRoute('/b/', $package, 'v1.0.0', PortalPageKind::Document, 'docs/guide.md', 'docs/guide.md', $sha256, locale: 'en');
+        $guide = new PortalRoute('/b/', $package, 'v1.0.0', PortalPageKind::Document, 'docs/guide.md', 'docs/guide.md', $sha256, locale: Locale::English);
         $service = new PortalRoute('/c/', $package, 'v1.0.0', PortalPageKind::ApiCandidate, 'Example\Service', 'src/Service.php', $sha256, 7);
         $catalog = new PortalCatalog(true, [new PortalComponent(new AdmittedExport($package, '{}', GitRevision::from(str_repeat('b', 40)), ReleaseTag::from('v1.0.0')), 'v1.0.0', '/a/')], [$overview, $guide, $service], []);
         $inventory = new Inventory(new Package('example/library', '^8.4'), [

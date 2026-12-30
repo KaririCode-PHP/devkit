@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\Locale;
 use KaririCode\Devkit\Documentation\PortalPageKind;
 use KaririCode\Devkit\ValueObject\Sha256;
 
@@ -22,6 +23,6 @@ final readonly class DocumentationPortalPage
         public ?string $source = null,
         public ?Sha256 $sha256 = null,
         public ?int $line = null,
-        public ?string $locale = null,
+        public ?Locale $locale = null,
     ) {}
 }

@@ -10,6 +10,7 @@ use KaririCode\Devkit\Documentation\ApiReference;
 use KaririCode\Devkit\Documentation\EvidenceIndex;
 use KaririCode\Devkit\Documentation\HydratedPage;
 use KaririCode\Devkit\Documentation\MarkdownText;
+use KaririCode\Devkit\Documentation\PageFormat;
 use KaririCode\Devkit\Documentation\PortalContent;
 use KaririCode\Devkit\Documentation\PortalContentRecord;
 use KaririCode\Devkit\Documentation\PortalPageKind;
@@ -27,6 +28,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(PortalContentRecord::class)]
 #[CoversClass(PortalPageKind::class)]
 #[CoversClass(SectionReport::class)]
+#[CoversClass(PageFormat::class)]
 final class DocumentationPortalContentTest extends DocumentationProjectTestCase
 {
     protected function setUp(): void

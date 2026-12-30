@@ -45,7 +45,7 @@ final readonly class DocumentationPortalContent
         }
         $sections = $this->sections($bytes);
         $inventory = $this->inventory->discover($root);
-        if (InventoryRecord::fields($inventory) !== $sections->value('inventory')) {
+        if (InventoryRecord::fields($inventory) !== $sections->value(KnowledgeSection::Inventory->value)) {
             return new PortalContent($catalog, ['Local source inventory does not match the admitted artifact.']);
         }
 
@@ -53,7 +53,7 @@ final readonly class DocumentationPortalContent
         $pages = [];
         foreach ($catalog->routes as $route) {
             $pages[] = new HydratedPage($route, match (true) {
-                $route->kind->isDeclaration() => $this->reference($route, $sections->value('declarations'), $issues),
+                $route->kind->isDeclaration() => $this->reference($route, $sections->value(KnowledgeSection::Declarations->value), $issues),
                 null !== $route->source => $this->document($root, $route->source, $route->sha256, $issues),
                 default => $this->index($route->kind, $sections, $inventory),
             });
@@ -77,11 +77,16 @@ final readonly class DocumentationPortalContent
     private function index(PortalPageKind $kind, DocumentationJsonFields $sections, Inventory $inventory): EvidenceIndex|SectionReport|null
     {
         return match ($kind) {
-            PortalPageKind::Architecture => new SectionReport(KnowledgeSection::Architecture, $sections->value('architecture')),
-            PortalPageKind::Traceability => new SectionReport(KnowledgeSection::Traceability, $sections->value('traceability')),
+            PortalPageKind::Architecture => $this->report(KnowledgeSection::Architecture, $sections),
+            PortalPageKind::Traceability => $this->report(KnowledgeSection::Traceability, $sections),
             PortalPageKind::Evidence => new EvidenceIndex($inventory),
             default => null,
         };
+    }
+
+    private function report(KnowledgeSection $section, DocumentationJsonFields $sections): SectionReport
+    {
+        return new SectionReport($section, $sections->value($section->value));
     }
 
     /**

@@ -14,6 +14,6 @@ final class AnchorRecord
     /** @return array<string, mixed> */
     public static function fields(AnchorReport $report): array
     {
-        return ['schemaVersion' => '1.0', 'checked' => $report->checked, 'skipped' => $report->skipped, 'issues' => $report->issues];
+        return ['schemaVersion' => KnowledgeSection::References->version(), 'checked' => $report->checked, 'skipped' => $report->skipped, 'issues' => $report->issues];
     }
 }

@@ -15,7 +15,7 @@ final class DeclarationsRecord
     public static function fields(Declarations $declarations): array
     {
         return [
-            'schemaVersion' => '1.11',
+            'schemaVersion' => KnowledgeSection::Declarations->version(),
             'symbols' => array_map(SymbolRecord::fields(...), $declarations->symbols),
             'hierarchies' => array_map(HierarchyRecord::fields(...), $declarations->hierarchies),
             'methodCompositions' => array_map(MethodCompositionRecord::fields(...), $declarations->methodCompositions),

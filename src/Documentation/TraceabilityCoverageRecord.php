@@ -21,7 +21,7 @@ final class TraceabilityCoverageRecord
             'implemented' => $coverage->implemented,
             'verified' => $coverage->verified,
             'linked' => $coverage->linked,
-            'percentage' => $coverage->percentage,
+            'percentage' => $coverage->percentage?->value,
             'issues' => $coverage->issues,
         ];
     }

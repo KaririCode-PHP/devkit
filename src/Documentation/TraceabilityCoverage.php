@@ -17,8 +17,8 @@ final readonly class TraceabilityCoverage
     /** How many targets have both. */
     public int $linked;
 
-    /** The share of the targets that have both, rounded to two places; null without a target. */
-    public ?float $percentage;
+    /** The share of the targets that have both; null without a target. */
+    public ?Percentage $percentage;
 
     /**
      * @param list<TraceTarget> $targets
@@ -31,6 +31,6 @@ final readonly class TraceabilityCoverage
         $this->implemented = \count(array_filter($targets, static fn(TraceTarget $target): bool => $target->implemented));
         $this->verified = \count(array_filter($targets, static fn(TraceTarget $target): bool => $target->verified));
         $this->linked = \count(array_filter($targets, static fn(TraceTarget $target): bool => $target->isLinked()));
-        $this->percentage = [] === $targets ? null : round(100.0 * (float) $this->linked / (float) \count($targets), 2);
+        $this->percentage = Percentage::of($this->linked, \count($targets));
     }
 }

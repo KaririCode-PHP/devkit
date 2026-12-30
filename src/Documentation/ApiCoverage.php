@@ -11,8 +11,8 @@ namespace KaririCode\Devkit\Documentation;
  */
 final readonly class ApiCoverage
 {
-    /** The share of the candidates that is documented, rounded to two places; null without a candidate. */
-    public ?float $percentage;
+    /** The share of the candidates that is documented; null without a candidate. */
+    public ?Percentage $percentage;
 
     /**
      * @param list<MissingPhpDoc> $missing
@@ -25,6 +25,6 @@ final readonly class ApiCoverage
         public array $missing,
         public array $issues,
     ) {
-        $this->percentage = 0 === $candidates ? null : round(100.0 * (float) $documented / (float) $candidates, 2);
+        $this->percentage = Percentage::of($documented, $candidates);
     }
 }

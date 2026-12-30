@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationReleaseIdentity;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Documentation\KnowledgeSection;
 use KaririCode\Devkit\Documentation\ReleaseRecord;
 use KaririCode\Devkit\Documentation\ReleaseReport;
 use KaririCode\Devkit\Documentation\ReleaseTag;
@@ -16,6 +17,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(DocumentationReleaseIdentity::class)]
 #[CoversClass(ReleaseRecord::class)]
 #[CoversClass(ReleaseReport::class)]
+#[CoversClass(KnowledgeSection::class)]
 final class DocumentationReleaseIdentityTest extends DocumentationProjectTestCase
 {
     #[Test]

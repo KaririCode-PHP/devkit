@@ -11,6 +11,7 @@ use KaririCode\Devkit\Documentation\DeclarationPrefix;
 use KaririCode\Devkit\Documentation\Dependency;
 use KaririCode\Devkit\Documentation\DependencyRelation;
 use KaririCode\Devkit\Documentation\DependencyStatus;
+use KaririCode\Devkit\Documentation\KnowledgeSection;
 use KaririCode\Devkit\Documentation\Modifier;
 use KaririCode\Devkit\Documentation\NamespaceContext;
 use KaririCode\Devkit\Documentation\NamespaceGraph;
@@ -36,6 +37,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(ReferenceCount::class)]
 #[CoversClass(ReferenceCountRecord::class)]
 #[CoversClass(ReferenceGraph::class)]
+#[CoversClass(KnowledgeSection::class)]
 final class DocumentationNamespaceGraphTest extends TestCase
 {
     #[Test]

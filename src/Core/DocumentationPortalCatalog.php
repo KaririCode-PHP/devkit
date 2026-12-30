@@ -6,6 +6,8 @@ namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Documentation\AdmittedExport;
 use KaririCode\Devkit\Documentation\ApiStatus;
+use KaririCode\Devkit\Documentation\KnowledgeSection;
+use KaririCode\Devkit\Documentation\Locale;
 use KaririCode\Devkit\Documentation\PortalCatalog;
 use KaririCode\Devkit\Documentation\PortalComponent;
 use KaririCode\Devkit\Documentation\PortalPageKind;
@@ -77,7 +79,7 @@ final class DocumentationPortalCatalog
             return $pages;
         }
 
-        return [...$pages, ...$this->documents($sections->value('inventory'), $export, $component->prefix), ...$this->api($sections->value('declarations'), $export, $component->prefix)];
+        return [...$pages, ...$this->documents($sections->value(KnowledgeSection::Inventory->value), $export, $component->prefix), ...$this->api($sections->value(KnowledgeSection::Declarations->value), $export, $component->prefix)];
     }
 
     /** @return list<DocumentationPortalPage> */
@@ -107,17 +109,7 @@ final class DocumentationPortalCatalog
             return null;
         }
 
-        return new DocumentationPortalPage($prefix . '/documents/' . Sha256::of($source->path)->digits . '/', $kind, $source->path, source: $source->path, sha256: $source->sha256, locale: $this->locale($source->path));
-    }
-
-    /** The locale a document path names, if any. */
-    private function locale(string $path): ?string
-    {
-        return match ($path) {
-            'README.md' => 'en',
-            'README.pt-br.md' => 'pt-BR',
-            default => str_ends_with(strtolower($path), '.pt-br.md') ? 'pt-BR' : (str_ends_with(strtolower($path), '.en.md') ? 'en' : null),
-        };
+        return new DocumentationPortalPage($prefix . '/documents/' . Sha256::of($source->path)->digits . '/', $kind, $source->path, source: $source->path, sha256: $source->sha256, locale: Locale::ofDocument($source->path));
     }
 
     /** @return list<DocumentationPortalPage> */

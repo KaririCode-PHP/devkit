@@ -14,14 +14,17 @@ use KaririCode\Devkit\ValueObject\Sha256;
  */
 final class KnowledgeExportRecord
 {
+    /** The schema version of the envelope around the sections. */
+    public const string SCHEMA_VERSION = '1.0';
+
     /** @return array<string, mixed> */
     public static function fields(KnowledgeExport $export): array
     {
         $inventory = InventoryRecord::fields($export->inventory);
-        $sections = ['inventory' => $inventory, ...self::sections($export)];
+        $sections = [KnowledgeSection::Inventory->value => $inventory, ...self::sections($export)];
 
         return [
-            'schemaVersion' => '1.0',
+            'schemaVersion' => self::SCHEMA_VERSION,
             'package' => $inventory['package'],
             'revision' => $export->provenance?->head->revision->digits,
             'provenanceRequested' => $export->provenance instanceof ProvenanceReport,
@@ -39,18 +42,18 @@ final class KnowledgeExportRecord
     private static function sections(KnowledgeExport $export): array
     {
         $sections = [
-            'declarations' => DeclarationsRecord::fields($export->declarations),
-            'architecture' => ArchitectureRecord::fields($export->architecture),
-            'traceability' => TraceabilityRecord::fields($export->traceability),
-            'examples' => ExampleVerificationRecord::fields($export->examples),
-            'lint' => LintRecord::fields($export->lint),
-            'references' => AnchorRecord::fields($export->references),
+            KnowledgeSection::Declarations->value => DeclarationsRecord::fields($export->declarations),
+            KnowledgeSection::Architecture->value => ArchitectureRecord::fields($export->architecture),
+            KnowledgeSection::Traceability->value => TraceabilityRecord::fields($export->traceability),
+            KnowledgeSection::Examples->value => ExampleVerificationRecord::fields($export->examples),
+            KnowledgeSection::Lint->value => LintRecord::fields($export->lint),
+            KnowledgeSection::References->value => AnchorRecord::fields($export->references),
         ];
         if ($export->provenance instanceof ProvenanceReport) {
-            $sections['provenance'] = ProvenanceRecord::fields($export->provenance);
+            $sections[KnowledgeSection::Provenance->value] = ProvenanceRecord::fields($export->provenance);
         }
         if ($export->release instanceof ReleaseReport) {
-            $sections['release'] = ReleaseRecord::fields($export->release);
+            $sections[KnowledgeSection::Release->value] = ReleaseRecord::fields($export->release);
         }
 
         return $sections;

@@ -15,7 +15,7 @@ final class ExampleVerificationRecord
     public static function fields(ExampleVerification $verification): array
     {
         return [
-            'schemaVersion' => '1.0',
+            'schemaVersion' => KnowledgeSection::Examples->version(),
             'parsed' => $verification->count(ExampleSyntax::Parsed),
             'invalid' => $verification->count(ExampleSyntax::Invalid),
             'fragments' => $verification->count(ExampleSyntax::Fragment),

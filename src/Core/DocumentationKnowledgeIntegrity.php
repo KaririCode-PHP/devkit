@@ -9,6 +9,7 @@ use KaririCode\Devkit\Documentation\AdmittedExport;
 use KaririCode\Devkit\Documentation\DependencyStatus;
 use KaririCode\Devkit\Documentation\ExportedInventory;
 use KaririCode\Devkit\Documentation\FileDigest;
+use KaririCode\Devkit\Documentation\KnowledgeExportRecord;
 use KaririCode\Devkit\Documentation\KnowledgeInspection;
 use KaririCode\Devkit\Documentation\KnowledgeSection;
 use KaririCode\Devkit\Documentation\PackageName;
@@ -66,12 +67,12 @@ final class DocumentationKnowledgeIntegrity
         }
         $sections = Decoded::array($envelope?->value('sections'));
         $manifest = Decoded::array($envelope?->value('manifest'));
-        if (! $envelope instanceof DocumentationJsonFields || '1.0' !== $envelope->value('schemaVersion') || null === $sections || null === $manifest) {
+        if (! $envelope instanceof DocumentationJsonFields || KnowledgeExportRecord::SCHEMA_VERSION !== $envelope->value('schemaVersion') || null === $sections || null === $manifest) {
             return new KnowledgeInspection(['Unsupported knowledge envelope.']);
         }
 
         $issues = $this->manifestIssues($sections, $manifest, $envelope->value('sectionsSha256'));
-        $inventory = $this->inventory($envelope, $sections['inventory'] ?? null, $issues);
+        $inventory = $this->inventory($envelope, $sections[KnowledgeSection::Inventory->value] ?? null, $issues);
         if (\is_string($inventory)) {
             return new KnowledgeInspection([$inventory]);
         }
@@ -214,7 +215,7 @@ final class DocumentationKnowledgeIntegrity
      */
     private function symbols(array $sections, array $sources, array &$issues): array
     {
-        $rows = DocumentationJsonFields::of($sections['declarations'] ?? null)?->list('symbols');
+        $rows = DocumentationJsonFields::of($sections[KnowledgeSection::Declarations->value] ?? null)?->list('symbols');
         if (null === $rows) {
             $issues[] = 'Invalid declaration index.';
 
@@ -261,7 +262,7 @@ final class DocumentationKnowledgeIntegrity
      */
     private function references(array $sections, array $sources, array $symbols, array &$issues): array
     {
-        $rows = DocumentationJsonFields::of($sections['architecture'] ?? null)?->list('edges');
+        $rows = DocumentationJsonFields::of($sections[KnowledgeSection::Architecture->value] ?? null)?->list('edges');
         if (null === $rows) {
             $issues[] = 'Invalid architectural edge index.';
 
@@ -378,9 +379,9 @@ final class DocumentationKnowledgeIntegrity
     {
         $requested = $envelope->value('provenanceRequested');
         if (true === $requested) {
-            return $this->provenanceHolds($sections['provenance'] ?? null, $revision, $checked) ? [] : ['Invalid provenance identity.'];
+            return $this->provenanceHolds($sections[KnowledgeSection::Provenance->value] ?? null, $revision, $checked) ? [] : ['Invalid provenance identity.'];
         }
-        if (false !== $requested || null !== $envelope->value('revision') || \array_key_exists('provenance', $sections)) {
+        if (false !== $requested || null !== $envelope->value('revision') || \array_key_exists(KnowledgeSection::Provenance->value, $sections)) {
             return ['Unexpected provenance state.'];
         }
 
@@ -406,10 +407,10 @@ final class DocumentationKnowledgeIntegrity
      */
     private function releaseTag(DocumentationJsonFields $envelope, array $sections, array &$issues): ?ReleaseTag
     {
-        if (! \array_key_exists('release', $sections)) {
+        if (! \array_key_exists(KnowledgeSection::Release->value, $sections)) {
             return null;
         }
-        $release = DocumentationJsonFields::of($sections['release']);
+        $release = DocumentationJsonFields::of($sections[KnowledgeSection::Release->value]);
         $tag = ReleaseTag::tryFrom($release?->string('tag') ?? '');
         if (true !== $envelope->value('provenanceRequested') || ! $tag instanceof ReleaseTag || $envelope->value('revision') !== $release?->value('revision')) {
             $issues[] = 'Invalid release identity.';

@@ -23,6 +23,6 @@ final readonly class PortalRoute
         public ?string $source = null,
         public ?Sha256 $sha256 = null,
         public ?int $line = null,
-        public ?string $locale = null,
+        public ?Locale $locale = null,
     ) {}
 }

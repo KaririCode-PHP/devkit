@@ -6,7 +6,7 @@ namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Documentation\Example;
 use KaririCode\Devkit\Documentation\ExampleSyntax;
-use KaririCode\Devkit\Documentation\SourceRole;
+use KaririCode\Devkit\Documentation\SourceFolder;
 use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 use KaririCode\Devkit\ValueObject\Sha256;
 use ParseError;
@@ -27,7 +27,7 @@ final readonly class DocumentationExamples
         $examples = [];
         foreach ($this->inventory->discover($root)->sources as $source) {
             $path = $source->path;
-            $program = 'php' === $source->extension() && (SourceRole::Example === $source->role || str_starts_with($path, 'docs/'));
+            $program = $source->isPhp() && \in_array($source->folder(), [SourceFolder::Documents, SourceFolder::Examples], true);
             if (! $program && ! $source->isMarkdown()) {
                 continue;
             }

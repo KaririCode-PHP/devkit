@@ -6,6 +6,8 @@ namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Documentation\ComposedMember;
 use KaririCode\Devkit\Documentation\MemberComposition;
+use KaririCode\Devkit\Documentation\MemberCompositionIssue;
+use KaririCode\Devkit\Documentation\MemberCompositionProblem;
 use KaririCode\Devkit\Documentation\Origin;
 use KaririCode\Devkit\Documentation\Symbol;
 use KaririCode\Devkit\Documentation\SymbolIndex;
@@ -39,21 +41,21 @@ final class DocumentationMemberComposition
     }
 
     /**
-     * @param list<string> $issues
+     * @param list<MemberCompositionIssue> $issues
      * @return array<string, ComposedMember>
      */
     private function select(Symbol $symbol, DocumentationCompositionScope $scope, array &$issues): array
     {
         $key = strtolower($symbol->name);
         if (isset($scope->active[$key]) || 1 !== \count($scope->index->named($symbol->name))) {
-            $issues[] = 'cycle-or-ambiguous: ' . $symbol->name;
+            $issues[] = new MemberCompositionIssue(MemberCompositionProblem::CycleOrAmbiguous, $symbol->name);
 
             return [];
         }
 
         $own = $this->declared($symbol);
         if ($this->hasTraitOrInterfaceMembers($symbol)) {
-            $issues[] = 'trait-or-interface-members-unresolved: ' . $symbol->name;
+            $issues[] = new MemberCompositionIssue(MemberCompositionProblem::TraitOrInterfaceMembers, $symbol->name);
 
             return $own;
         }
@@ -63,7 +65,7 @@ final class DocumentationMemberComposition
         foreach ($symbol->resolved->extends as $target) {
             $parent = $scope->index->find($target, SymbolKind::Class_);
             if (! $parent instanceof Symbol) {
-                $issues[] = 'parent-unresolved: ' . $target;
+                $issues[] = new MemberCompositionIssue(MemberCompositionProblem::UnresolvedParent, $target);
 
                 continue;
             }

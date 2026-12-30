@@ -21,6 +21,7 @@ use KaririCode\Devkit\Documentation\ExampleVerificationRecord;
 use KaririCode\Devkit\Documentation\InventoryRecord;
 use KaririCode\Devkit\Documentation\KnowledgeExport;
 use KaririCode\Devkit\Documentation\KnowledgeExportRecord;
+use KaririCode\Devkit\Documentation\KnowledgeSection;
 use KaririCode\Devkit\Documentation\LintRecord;
 use KaririCode\Devkit\Documentation\ReleaseTag;
 use KaririCode\Devkit\Documentation\TraceabilityRecord;
@@ -33,6 +34,7 @@ use RuntimeException;
 #[CoversClass(KnowledgeExport::class)]
 #[CoversClass(KnowledgeExportRecord::class)]
 #[CoversClass(ReleaseTag::class)]
+#[CoversClass(KnowledgeSection::class)]
 final class DocumentationKnowledgeExportTest extends DocumentationProjectTestCase
 {
     private const array SECTIONS = ['inventory', 'declarations', 'architecture', 'traceability', 'examples', 'lint', 'references'];

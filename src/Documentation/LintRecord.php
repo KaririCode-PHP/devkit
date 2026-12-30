@@ -14,6 +14,6 @@ final class LintRecord
     /** @return array<string, mixed> */
     public static function fields(LintReport $report): array
     {
-        return ['schemaVersion' => '1.0', 'checked' => $report->checked, 'issues' => $report->issues];
+        return ['schemaVersion' => KnowledgeSection::Lint->version(), 'checked' => $report->checked, 'issues' => $report->issues];
     }
 }

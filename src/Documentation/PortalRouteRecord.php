@@ -23,7 +23,7 @@ final class PortalRouteRecord
             'source' => $route->source,
             'sha256' => $route->sha256?->digits,
             'line' => $route->line,
-            'locale' => $route->locale,
+            'locale' => $route->locale?->value,
         ];
     }
 }

@@ -8,6 +8,8 @@ use KaririCode\Devkit\Core\DocumentationMemberComposition;
 use KaririCode\Devkit\Core\DocumentationSymbols;
 use KaririCode\Devkit\Documentation\ComposedMember;
 use KaririCode\Devkit\Documentation\MemberComposition;
+use KaririCode\Devkit\Documentation\MemberCompositionIssue;
+use KaririCode\Devkit\Documentation\MemberCompositionProblem;
 use KaririCode\Devkit\Documentation\MemberCompositionRecord;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -16,6 +18,8 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(ComposedMember::class)]
 #[CoversClass(MemberComposition::class)]
 #[CoversClass(MemberCompositionRecord::class)]
+#[CoversClass(MemberCompositionIssue::class)]
+#[CoversClass(MemberCompositionProblem::class)]
 final class DocumentationMemberCompositionTest extends DocumentationProjectTestCase
 {
     #[Test]

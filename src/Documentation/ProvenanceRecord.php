@@ -15,7 +15,7 @@ final class ProvenanceRecord
     public static function fields(ProvenanceReport $report): array
     {
         return [
-            'schemaVersion' => '1.0',
+            'schemaVersion' => KnowledgeSection::Provenance->version(),
             'revision' => $report->head->revision->digits,
             'objectFormat' => $report->head->format->value,
             'checked' => $report->checked,

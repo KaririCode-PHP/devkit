@@ -21,6 +21,10 @@ use KaririCode\Devkit\Core\DocumentationRelationships;
 use KaririCode\Devkit\Core\DocumentationSymbols;
 use KaririCode\Devkit\Core\DocumentationTraitAdaptations;
 use KaririCode\Devkit\Core\DocumentationTypeResolver;
+use KaririCode\Devkit\Documentation\ContextualName;
+use KaririCode\Devkit\Documentation\MemberCompositionIssue;
+use KaririCode\Devkit\Documentation\MemberCompositionProblem;
+use KaririCode\Devkit\Documentation\SourceFolder;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -42,6 +46,10 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(DocumentationSymbols::class)]
 #[CoversClass(DocumentationTraitAdaptations::class)]
 #[CoversClass(DocumentationTypeResolver::class)]
+#[CoversClass(SourceFolder::class)]
+#[CoversClass(ContextualName::class)]
+#[CoversClass(MemberCompositionIssue::class)]
+#[CoversClass(MemberCompositionProblem::class)]
 final class DocumentationExtractionTest extends KcodeTestCase
 {
     #[Test]

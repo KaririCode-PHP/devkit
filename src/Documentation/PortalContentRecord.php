@@ -34,10 +34,10 @@ final class PortalContentRecord
             'route' => PortalRouteRecord::fields($page->route),
             'content' => match (true) {
                 $content instanceof ApiReference => self::reference($content),
-                $content instanceof EvidenceIndex => ['format' => 'evidence-index', 'sources' => array_map(self::evidence(...), $content->sources)],
-                $content instanceof MarkdownText => ['format' => 'markdown', 'text' => $content->text],
+                $content instanceof EvidenceIndex => ['format' => PageFormat::EvidenceIndex->value, 'sources' => array_map(self::evidence(...), $content->sources)],
+                $content instanceof MarkdownText => ['format' => PageFormat::Markdown->value, 'text' => $content->text],
                 $content instanceof SectionReport => ['format' => $content->section->value, 'report' => $content->report],
-                default => ['format' => 'navigation'],
+                default => ['format' => PageFormat::Navigation->value],
             },
         ];
     }
@@ -46,7 +46,7 @@ final class PortalContentRecord
     private static function reference(ApiReference $reference): array
     {
         return [
-            'format' => 'api-reference',
+            'format' => PageFormat::ApiReference->value,
             'name' => $reference->name,
             'kind' => $reference->kind,
             'phpDoc' => $reference->phpDoc,

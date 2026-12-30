@@ -17,7 +17,7 @@ final class MemberCompositionRecord
         return [
             'name' => $composition->name,
             'members' => array_map(self::member(...), $composition->members),
-            'issues' => $composition->issues,
+            'issues' => array_map(static fn(MemberCompositionIssue $issue): string => $issue->reason->value . ': ' . $issue->target, $composition->issues),
             'complete' => [] === $composition->issues,
         ];
     }

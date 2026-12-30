@@ -8,6 +8,7 @@ use JsonException;
 use KaririCode\Devkit\Core\DocumentationTraceability;
 use KaririCode\Devkit\Documentation\Endpoint;
 use KaririCode\Devkit\Documentation\EndpointRecord;
+use KaririCode\Devkit\Documentation\KnowledgeSection;
 use KaririCode\Devkit\Documentation\Traceability;
 use KaririCode\Devkit\Documentation\TraceabilityRecord;
 use KaririCode\Devkit\Documentation\TraceLink;
@@ -22,6 +23,7 @@ use RuntimeException;
 #[CoversClass(Traceability::class)]
 #[CoversClass(TraceabilityRecord::class)]
 #[CoversClass(TraceLink::class)]
+#[CoversClass(KnowledgeSection::class)]
 final class DocumentationTraceabilityTest extends DocumentationProjectTestCase
 {
     private const string MANIFEST = 'docs/traceability.json';

@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationNamespaceResolver;
 use KaririCode\Devkit\Core\DocumentationTypeResolver;
+use KaririCode\Devkit\Documentation\ContextualName;
 use KaririCode\Devkit\Documentation\DeclarationPrefix;
 use KaririCode\Devkit\Documentation\Member;
 use KaririCode\Devkit\Documentation\MemberKind;
@@ -30,6 +31,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(TypeResolutions::class)]
 #[CoversClass(TypeResolutionsRecord::class)]
 #[CoversClass(MethodTypes::class)]
+#[CoversClass(ContextualName::class)]
 final class DocumentationTypeResolverTest extends TestCase
 {
     #[Test]

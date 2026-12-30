@@ -17,7 +17,7 @@ final class TraceabilityRecord
     public static function fields(Traceability $traceability): array
     {
         return [
-            'schemaVersion' => '1.0',
+            'schemaVersion' => KnowledgeSection::Traceability->version(),
             'configured' => $traceability->manifestSha256 instanceof Sha256,
             'manifestSha256' => $traceability->manifestSha256?->digits,
             'sources' => array_map(EndpointRecord::fields(...), $traceability->sources),

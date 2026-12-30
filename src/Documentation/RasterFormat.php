@@ -15,9 +15,11 @@ enum RasterFormat: string
     case Jpeg = 'jpg';
     case Webp = 'webp';
 
-    /** The format that a file extension in lower case names, or null when it names none of them. */
-    public static function ofExtension(string $extension): ?self
+    /** The format that the extension of a path names, or null when it names none of them. */
+    public static function ofPath(string $path): ?self
     {
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
         return 'jpeg' === $extension ? self::Jpeg : self::tryFrom($extension);
     }
 
@@ -27,7 +29,7 @@ enum RasterFormat: string
         return match ($this) {
             self::Png => str_starts_with($bytes, "\x89PNG\r\n\x1a\n"),
             self::Jpeg => str_starts_with($bytes, "\xff\xd8\xff"),
-            self::Webp => str_starts_with($bytes, 'RIFF') && 'WEBP' === substr($bytes, 8, 4),
+            self::Webp => 1 === preg_match('/\ARIFF.{4}WEBP/s', $bytes),
         };
     }
 }

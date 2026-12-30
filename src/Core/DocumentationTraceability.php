@@ -26,6 +26,9 @@ final readonly class DocumentationTraceability
 {
     private const string MANIFEST = 'docs/traceability.json';
 
+    /** The only schema version of the manifest. */
+    private const string SCHEMA_VERSION = '1.0';
+
     /** The roles of the files that a link can name by their purpose. */
     private const array ROLES = [SourceRole::Specification, SourceRole::Decision, SourceRole::Evidence, SourceRole::Test];
 
@@ -67,7 +70,7 @@ final readonly class DocumentationTraceability
         }
         $manifest = DocumentationJsonFields::of(json_decode($bytes, true, flags: JSON_THROW_ON_ERROR));
         $links = $manifest?->list('links');
-        if ('1.0' !== $manifest?->value('schemaVersion') || null === $links) {
+        if (self::SCHEMA_VERSION !== $manifest?->value('schemaVersion') || null === $links) {
             throw InvalidDocumentationTraceabilityManifestException::schemaMismatch();
         }
 

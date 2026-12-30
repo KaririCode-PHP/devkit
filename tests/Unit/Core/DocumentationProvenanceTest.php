@@ -9,6 +9,7 @@ use KaririCode\Devkit\Core\DocumentationProvenance;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Documentation\GitEntry;
 use KaririCode\Devkit\Documentation\GitHead;
+use KaririCode\Devkit\Documentation\KnowledgeSection;
 use KaririCode\Devkit\Documentation\ObjectFormat;
 use KaririCode\Devkit\Documentation\ObjectName;
 use KaririCode\Devkit\Documentation\ProvenanceRecord;
@@ -26,6 +27,7 @@ use RuntimeException;
 #[CoversClass(ProvenanceRecord::class)]
 #[CoversClass(ProvenanceReport::class)]
 #[CoversClass(ObjectName::class)]
+#[CoversClass(KnowledgeSection::class)]
 final class DocumentationProvenanceTest extends DocumentationProjectTestCase
 {
     #[Test]
