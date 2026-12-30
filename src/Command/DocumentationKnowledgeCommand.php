@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\DocumentationArtifactFiles;
 use KaririCode\Devkit\Core\DocumentationKnowledgeFederation;
 use KaririCode\Devkit\Core\DocumentationKnowledgeIntegrity;
 use KaririCode\Devkit\Documentation\FederationRecord;
 use KaririCode\Devkit\Documentation\KnowledgeInspectionRecord;
-use KaririCode\Devkit\Exception\MissingDocumentationArtifactArgumentException;
-use KaririCode\Devkit\Exception\UnreadableKnowledgeArtifactException;
+use KaririCode\Devkit\ValueObject\Refusal;
 use Override;
 
 /**
@@ -49,7 +49,16 @@ final class DocumentationKnowledgeCommand extends AbstractCommand
         if ($publication) {
             array_shift($arguments);
         }
-        $artifacts = $this->artifacts($arguments);
+        // One artifact to verify, one or more to federate.
+        if ([] === $arguments || (! $this->federation && 1 !== \count($arguments))) {
+            $this->error('Expected knowledge artifact file paths.');
+
+            return 1;
+        }
+        $artifacts = DocumentationArtifactFiles::read($arguments);
+        if ($artifacts instanceof Refusal) {
+            return $this->refuse($artifacts, 1);
+        }
         if ($this->federation) {
             $federation = new DocumentationKnowledgeFederation()->build($artifacts, $publication);
             $document = FederationRecord::fields($federation);
@@ -62,29 +71,5 @@ final class DocumentationKnowledgeCommand extends AbstractCommand
         $this->line(json_encode($document, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
         return $passed ? 0 : 1;
-    }
-
-    /**
-     * Read the artifact files in order: exactly one to verify, one or more to federate.
-     *
-     * @param list<string> $paths
-     *
-     * @return non-empty-list<string>
-     */
-    private function artifacts(array $paths): array
-    {
-        if ([] === $paths || (! $this->federation && 1 !== \count($paths))) {
-            throw MissingDocumentationArtifactArgumentException::withArtifactPaths();
-        }
-
-        $artifacts = [];
-        foreach ($paths as $path) {
-            if (! is_file($path) || false === ($bytes = @file_get_contents($path))) {
-                throw UnreadableKnowledgeArtifactException::fileCannotBeRead($path);
-            }
-            $artifacts[] = $bytes;
-        }
-
-        return $artifacts;
     }
 }

@@ -16,8 +16,6 @@ use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\TerminalOutput;
 use KaririCode\Devkit\Exception\DevkitException;
-use KaririCode\Devkit\Exception\NoConfiguredBenchmarkException;
-use KaririCode\Devkit\Exception\ValgrindUnavailableException;
 use KaririCode\Devkit\Performance\BenchmarkPlan;
 use KaririCode\Devkit\Performance\BenchmarkPlanReader;
 use KaririCode\Devkit\Performance\InstructionBaselineReader;
@@ -32,6 +30,7 @@ use KaririCode\Devkit\Performance\SteadyPass;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\DocumentWrite;
 use KaririCode\Devkit\Security\Workspace;
+use KaririCode\Devkit\ValueObject\Refusal;
 use Override;
 use RuntimeException;
 
@@ -58,6 +57,8 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
     /** The longest that Valgrind may take to say its version. */
     private const int VERSION_SECONDS = 60;
 
+    private const string UPDATE = '--update-baseline';
+
     #[Override]
     public function name(): string
     {
@@ -79,42 +80,62 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
     #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        $json = \in_array('--json', $arguments, true);
-        $update = \in_array('--update-baseline', $arguments, true);
-        $mode = $this->option($arguments, 'mode');
-        if ([] !== array_diff($arguments, ['--json', '--update-baseline', '--mode=' . ($mode ?? '')]) || '' === $mode) {
-            $this->error('Usage: ' . $this->usage());
-
-            return 2;
-        }
-        if ($update && ['--update-baseline'] !== $arguments) {
-            $this->error('--update-baseline takes no other option: the baseline holds every mode of performance.modes, measured in one run.');
-
-            return 2;
+        $modes = $this->option($arguments, 'mode');
+        $misuse = $this->misuse($arguments, $modes);
+        if ($misuse instanceof Refusal) {
+            return $this->refuse($misuse, 2);
         }
 
         try {
-            $context = $devkit->context();
-            $plan = BenchmarkPlanReader::read($context->performance, $context->projectRoot, Specification::bundled()->performance);
-            $plan = null === $mode ? $plan : $plan->withModes(BenchmarkPlanReader::modes(explode(',', $mode)));
-            $measured = $this->measure($devkit, $plan);
+            $plan = $this->plan($devkit, $modes);
+            $measured = $plan instanceof Refusal ? $plan : $this->measure($devkit, $plan);
         } catch (DevkitException|InvalidArgumentException|RuntimeException $exception) {
             $this->error($exception->getMessage());
 
             return 2;
         }
+        if ($plan instanceof Refusal || $measured instanceof Refusal) {
+            return $this->refuse($plan instanceof Refusal ? $plan : $measured, 2);
+        }
 
-        return $update ? $this->record($plan, $measured, $this->baselineFile($devkit, $plan)) : $this->check($devkit, $plan, $measured, $json);
+        return [self::UPDATE] === $arguments
+            ? $this->record($plan, $measured, $this->baselineFile($devkit, $plan))
+            : $this->check($devkit, $plan, $measured, json: \in_array('--json', $arguments, true));
     }
 
-    /** @return array<string, SteadyPass> By lane */
-    private function measure(Devkit $devkit, BenchmarkPlan $plan): array
+    /**
+     * Why the command cannot do what the arguments ask for; null when it can.
+     *
+     * @param list<string> $arguments
+     */
+    private function misuse(array $arguments, ?string $modes): ?Refusal
+    {
+        if ([] !== array_diff($arguments, ['--json', self::UPDATE, '--mode=' . ($modes ?? '')]) || '' === $modes) {
+            return new Refusal('Usage: ' . $this->usage());
+        }
+
+        return \in_array(self::UPDATE, $arguments, true) && [self::UPDATE] !== $arguments
+            ? new Refusal(self::UPDATE . ' takes no other option: the baseline holds every mode of performance.modes, measured in one run.')
+            : null;
+    }
+
+    /** What devkit.php declares, limited to the modes that --mode names. */
+    private function plan(Devkit $devkit, ?string $modes): BenchmarkPlan|Refusal
+    {
+        $context = $devkit->context();
+        $plan = BenchmarkPlanReader::read($context->performance, $context->projectRoot, Specification::bundled()->performance);
+
+        return null === $modes ? $plan : $plan->withModes($modes);
+    }
+
+    /** @return array<string, SteadyPass>|Refusal By lane; why nothing is measured, when there is nothing to measure it with */
+    private function measure(Devkit $devkit, BenchmarkPlan $plan): array|Refusal
     {
         if ([] === $plan->benchmarks) {
-            throw NoConfiguredBenchmarkException::notDeclared();
+            return new Refusal('Declare the benchmarks in the performance entry of devkit.php: performance.benchmarks.');
         }
         if (! $devkit->executor()->execute('valgrind', ['valgrind', '--version'], timeoutSeconds: self::VERSION_SECONDS)->success) {
-            throw ValgrindUnavailableException::notInstalled();
+            return new Refusal('Valgrind is not installed where PHP runs: install it (apt-get install valgrind), or add it to the container image.');
         }
 
         $workspace = $this->privateDirectory($devkit);

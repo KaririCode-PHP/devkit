@@ -10,8 +10,10 @@ use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DevkitConfig;
 use KaririCode\Devkit\Core\GitIgnoreChange;
 use KaririCode\Devkit\Core\MigrationDetector;
+use KaririCode\Devkit\Core\ProjectContext;
 use KaririCode\Devkit\Core\ProjectFiles;
 use KaririCode\Devkit\Core\ToolsPin;
+use KaririCode\Devkit\Exception\UnreadableProjectFileException;
 use Override;
 
 use const PHP_EOL;
@@ -105,6 +107,19 @@ final class InitCommand extends AbstractCommand
         }
 
         // ── Phase 4: Hint about redundant legacy configs ──────────────────
+        try {
+            $this->hintAtMigration($context);
+        } catch (UnreadableProjectFileException $unreadable) {
+            // What init was asked for is done; only the hint is missing.
+            $this->warning($unreadable->getMessage());
+        }
+
+        return 0;
+    }
+
+    /** Say which root configs are in use, and what kcode replaces in the project. */
+    private function hintAtMigration(ProjectContext $context): void
+    {
         // With root_configs enabled, root tool configs are in use, not redundant.
         $migration = $this->detector->detect($context->projectRoot, $context->rootConfigs);
 
@@ -124,8 +139,6 @@ final class InitCommand extends AbstractCommand
             ));
             $this->line("  Run \033[1mkcode migrate\033[0m to review and clean up.");
         }
-
-        return 0;
     }
 
     /** Say what changed in .gitignore, and nothing when a line already ignored .kcode/. */

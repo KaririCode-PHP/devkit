@@ -8,6 +8,7 @@ use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Exception\InvalidProviderSpecificationException;
 use KaririCode\Devkit\Exception\InvalidSecurityConfigurationException;
 use KaririCode\Devkit\ValueObject\Sha256;
+use KaririCode\Devkit\ValueObject\ToolVersion;
 use stdClass;
 
 /**
@@ -23,6 +24,10 @@ final readonly class SecurityConfiguration
      * empty segment or a `.` or `..` segment. The commands that take one check their option with it.
      */
     public const string EXECUTABLE_PATH = '~\A(?=[^\x00-\x1f\x7f]{1,4096}\z)(?:/(?!\.\.?(?:/|\z))[^/\x00-\x1f\x7f]+)+\z~';
+
+    /** The version of a configuration, and the one of a configuration that also says how a Composer audit reaches the advisories. */
+    public const string VERSION = '1.0';
+    public const string VERSION_WITH_TRANSPORT = '1.1';
 
     /** The most providers one scan may have, which is also the most reports its evidence may hold. */
     public const int MAX_PROVIDERS = 64;
@@ -76,10 +81,10 @@ final readonly class SecurityConfiguration
     {
         $base = ['schema_version', 'required', 'providers'];
         $version = Decoded::string($root->schema_version ?? null);
-        if ('1.0' === $version && self::hasKeys($root, $base)) {
+        if (self::VERSION === $version && self::hasKeys($root, $base)) {
             return null;
         }
-        if ('1.1' === $version && self::hasKeys($root, [...$base, 'composer_transport'])) {
+        if (self::VERSION_WITH_TRANSPORT === $version && self::hasKeys($root, [...$base, 'composer_transport'])) {
             return ComposerTransport::fromDecoded($root->composer_transport);
         }
 
@@ -131,8 +136,8 @@ final readonly class SecurityConfiguration
         }
 
         return new ConfiguredProvider(
-            self::text($entry->id, '/\A[a-z][a-z0-9-]{0,63}\z/'),
-            self::text($entry->version, '/\A[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}\z/'),
+            self::id($entry->id),
+            self::version($entry->version),
             new ProviderPin(
                 self::executablePath($entry->path),
                 self::digest($entry->sha256),
@@ -141,17 +146,18 @@ final readonly class SecurityConfiguration
         );
     }
 
-    /**
-     * A provider value that is text of the pattern.
-     * @param non-empty-string $pattern
-     */
-    private static function text(mixed $value, string $pattern): string
+    private static function id(mixed $value): string
     {
-        if (! \is_string($value) || 1 !== preg_match($pattern, $value)) {
+        if (! \is_string($value) || 1 !== preg_match(ConfiguredProvider::ID, $value)) {
             throw InvalidProviderSpecificationException::invalidProviderText();
         }
 
         return $value;
+    }
+
+    private static function version(mixed $value): ToolVersion
+    {
+        return (\is_string($value) ? ToolVersion::tryFrom($value) : null) ?? throw InvalidProviderSpecificationException::invalidProviderText();
     }
 
     private static function digest(mixed $value): Sha256

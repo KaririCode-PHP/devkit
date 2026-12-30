@@ -28,8 +28,8 @@ final readonly class MethodComplexityRule implements Rule
 
     public function __construct(private int $ceiling)
     {
-        if ($ceiling < 1 || $ceiling > 15) {
-            throw new InvalidArgumentException('Cognitive complexity ceiling must be between 1 and 15.');
+        if ($ceiling < 1 || $ceiling > CognitiveComplexity::LIMIT) {
+            throw new InvalidArgumentException(\sprintf('Cognitive complexity ceiling must be between 1 and %d.', CognitiveComplexity::LIMIT));
         }
         $this->transport = LegacyCognitiveTransport::load(\dirname(__DIR__, 2), __DIR__ . '/legacy-manifest.json', __DIR__ . '/legacy-lanes.json');
     }

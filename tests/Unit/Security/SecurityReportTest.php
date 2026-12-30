@@ -19,6 +19,7 @@ use KaririCode\Devkit\Security\SecurityFindingReader;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\SecurityPolicyReader;
 use KaririCode\Devkit\Security\SecurityReport;
+use KaririCode\Devkit\Tests\Unit\Support\Versions;
 use KaririCode\Devkit\ValueObject\GitRevision;
 use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -352,7 +353,7 @@ final class SecurityReportTest extends TestCase
     /** @param list<SecurityFinding> $findings */
     private function report(string $provider, string $version, ScanStatus $status = ScanStatus::Complete, array $findings = []): ProviderScanReport
     {
-        return new ProviderScanReport(new ReportOrigin($provider, $version, Sha256::from(self::PIN), Sha256::from(self::SOURCE)), $status, $findings);
+        return new ProviderScanReport(new ReportOrigin($provider, Versions::of($version), Sha256::from(self::PIN), Sha256::from(self::SOURCE)), $status, $findings);
     }
 
     private function source(string $provider, string $rule, string $file, int $line, string $severity, ?string $weakness, string $category = 'sast'): SecurityFinding

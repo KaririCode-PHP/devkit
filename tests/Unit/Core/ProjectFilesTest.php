@@ -8,6 +8,7 @@ use Closure;
 use KaririCode\Devkit\Core\DirectoryTree;
 use KaririCode\Devkit\Core\ProjectFiles;
 use KaririCode\Devkit\Exception\DevkitDirectoryNotWritableException;
+use KaririCode\Devkit\Exception\UnreadableProjectFileException;
 use KaririCode\Devkit\Tests\Unit\Support\SeesWarnings;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -16,6 +17,7 @@ use PHPUnit\Framework\TestCase;
 
 #[CoversClass(ProjectFiles::class)]
 #[CoversClass(DevkitDirectoryNotWritableException::class)]
+#[CoversClass(UnreadableProjectFileException::class)]
 final class ProjectFilesTest extends TestCase
 {
     use SeesWarnings;
@@ -93,12 +95,37 @@ final class ProjectFilesTest extends TestCase
         $this->assertSame([$this->root . '/directory', $this->root . '/link'], $refused);
     }
 
+    #[Test]
+    public function readsAFileAndNamesTheOneItCannotRead(): void
+    {
+        $this->assertSame('first', ProjectFiles::read($this->root . '/file'));
+
+        $refusals = [];
+        $warnings = $this->warningsOf(function () use (&$refusals): void {
+            foreach ([
+                fn(): string => ProjectFiles::read($this->root . '/absent'),
+                fn(): null => ProjectFiles::copy($this->root . '/absent', $this->root . '/copy'),
+            ] as $attempt) {
+                try {
+                    $attempt();
+                } catch (UnreadableProjectFileException $exception) {
+                    $refusals[] = [$exception->path, $exception->getMessage(), $exception->getCode()];
+                }
+            }
+        });
+
+        $refusal = [$this->root . '/absent', 'Cannot read "' . $this->root . '/absent". Check filesystem permissions.', 9915];
+        $this->assertSame([$refusal, $refusal], $refusals);
+        $this->assertSame([], $warnings);
+        $this->assertFileDoesNotExist($this->root . '/copy');
+    }
+
     /** @return iterable<string, array{string, Closure(string): void}> */
     public static function changesTheSystemRefuses(): iterable
     {
         yield 'writing over a directory' => ['/directory', static fn(string $root) => ProjectFiles::write($root . '/directory', 'x')];
         yield 'writing in a missing directory' => ['/absent/file', static fn(string $root) => ProjectFiles::write($root . '/absent/file', 'x')];
-        yield 'copying a missing file' => ['/copy', static fn(string $root) => ProjectFiles::copy($root . '/absent', $root . '/copy')];
+        yield 'copying over a directory' => ['/directory', static fn(string $root) => ProjectFiles::copy($root . '/file', $root . '/directory')];
         yield 'a directory where a file is' => ['/file', static fn(string $root) => ProjectFiles::makeDirectory($root . '/file')];
         yield 'a directory under a file' => ['/file/under', static fn(string $root) => ProjectFiles::makeDirectory($root . '/file/under')];
         yield 'removing a missing file' => ['/absent', static fn(string $root) => ProjectFiles::removeFile($root . '/absent')];

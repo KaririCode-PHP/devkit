@@ -32,6 +32,8 @@ holds, with the same surfaces and the same promise.
   moves: it passes each result to the encoder in `src/Documentation/` that writes the same document,
   `KnowledgeExportRecord`, `KnowledgeInspectionRecord`, `ProvenanceRecord`, `PortalContentRecord` or
   `FederationRecord`.
+- An accepted ADR keeps the names it was written with. [ADR-028](ADR-028-performance-rules-from-the-specification.md)
+  names `BenchmarkPlan::fromArray()`, which is `BenchmarkPlanReader::read()` since 1.16.1.
 - A PHP API of Devkit, if one is ever wanted, starts with a decision that gives its types `@api`.
 
 ## Alternatives

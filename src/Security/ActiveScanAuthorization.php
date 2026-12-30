@@ -18,6 +18,8 @@ use KaririCode\Devkit\Exception\InvalidActiveScanAuthorizationException;
  */
 final readonly class ActiveScanAuthorization
 {
+    private const string VERSION = '1.0';
+
     private const int MAX_TARGETS = 16;
 
     /** The deepest nesting that is decoded. */
@@ -50,7 +52,7 @@ final readonly class ActiveScanAuthorization
             $authorized[] = $target;
         }
         // Exact canonical representation rejects another property, duplicate names and noncanonical input.
-        $canonical = json_encode(['authorized_targets' => $authorized, 'schema_version' => '1.0'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        $canonical = json_encode(['authorized_targets' => $authorized, 'schema_version' => self::VERSION], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         if (! hash_equals($canonical, $json)) {
             throw InvalidActiveScanAuthorizationException::nonCanonicalDocument();
         }
@@ -67,7 +69,7 @@ final readonly class ActiveScanAuthorization
     {
         $document = Decoded::array($data);
         $targets = Decoded::array($document['authorized_targets'] ?? null);
-        if (null === $document || '1.0' !== ($document['schema_version'] ?? null)
+        if (null === $document || self::VERSION !== ($document['schema_version'] ?? null)
             || null === $targets || ! array_is_list($targets) || [] === $targets || \count($targets) > self::MAX_TARGETS) {
             throw InvalidActiveScanAuthorizationException::invalidDocument();
         }

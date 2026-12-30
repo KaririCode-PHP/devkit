@@ -18,6 +18,9 @@ final class TrustedPolicyReader
     /** The fields of a policy; `experimentalLevel` may stand beside them. */
     private const array FIELDS = ['schemaVersion', 'specification', 'arfa', 'catalogSha256', 'required', 'verifiers', 'requirementVerifiers'];
 
+    /** What a policy says of its own format, and of the specification and the ARFA level it is written for. */
+    private const array SUPPORTED = ['schemaVersion' => '0.2', 'specification' => '4.8.1', 'arfa' => '1.3'];
+
     /** What each level of the experimental catalog adds to the one below it, at specification e457f38. */
     private const array OBLIGATIONS = [
         1 => ['I1', 'I2', 'I3', 'I4', 'A2', 'A3', 'L1-DPO', 'L1-SYNC', 'L1-PROTOCOL'],
@@ -49,7 +52,7 @@ final class TrustedPolicyReader
         $fields = array_keys($policy);
 
         return [] === array_diff(self::FIELDS, $fields) && [] === array_diff($fields, self::FIELDS, ['experimentalLevel'])
-            && '0.2' === $policy['schemaVersion'] && '4.8.1' === $policy['specification'] && '1.3' === $policy['arfa'];
+            && array_all(self::SUPPORTED, static fn(string $value, string $field): bool => $value === $policy[$field]);
     }
 
     /**

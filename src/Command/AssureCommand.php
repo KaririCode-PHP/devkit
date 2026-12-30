@@ -9,6 +9,7 @@ use KaririCode\Devkit\Core\AssuranceControl;
 use KaririCode\Devkit\Core\AssuranceDecision;
 use KaririCode\Devkit\Core\AssuranceExecution;
 use KaririCode\Devkit\Core\AssurancePlan;
+use KaririCode\Devkit\Core\AssuranceProfile;
 use KaririCode\Devkit\Core\AssuranceRun;
 use KaririCode\Devkit\Core\AssuranceStatus;
 use KaririCode\Devkit\Core\AssuranceSummary;
@@ -29,6 +30,7 @@ use KaririCode\Devkit\Core\TerminalOutput;
 use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Exception\InvalidAssurancePlanException;
+use KaririCode\Devkit\Exception\UnreadableProjectFileException;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\DocumentWrite;
 use KaririCode\Devkit\Security\OwnerFile;
@@ -181,9 +183,12 @@ final class AssureCommand extends AbstractCommand
 
         try {
             return $this->assure($devkit, $plan, $options, $directory) ?? $incomplete;
-        } catch (Throwable) {
+        } catch (Throwable $failure) {
             if (null !== $directory) {
                 @unlink($directory . '/' . AssuranceSummary::FILE);
+            }
+            if ($failure instanceof DevkitException) {
+                $this->error($failure->getMessage());
             }
             $this->error('The run could not be completed; nothing is recorded.');
 
@@ -197,8 +202,16 @@ final class AssureCommand extends AbstractCommand
      */
     private function resolvePlan(Devkit $devkit, array $options): ?AssurancePlan
     {
+        $profile = AssuranceProfile::tryFrom($options['profile'] ?? '');
+
         try {
-            return AssurancePlan::resolve($devkit->context()->assurance, $options['profile'] ?? null);
+            $plan = AssurancePlan::resolve($devkit->context()->assurance, $profile);
+            if ($profile instanceof AssuranceProfile || ! isset($options['profile'])) {
+                return $plan;
+            }
+            $this->error('Unknown profile: the profiles are fast and standard.');
+        } catch (UnreadableProjectFileException $unreadable) {
+            $this->error($unreadable->getMessage());
         } catch (ConfigurationException $refusal) {
             $this->error($refusal->getMessage());
         } catch (DevkitException) {

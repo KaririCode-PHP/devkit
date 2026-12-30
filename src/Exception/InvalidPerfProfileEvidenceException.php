@@ -19,11 +19,6 @@ final class InvalidPerfProfileEvidenceException extends RuntimeException impleme
         parent::__construct(message: $message, code: 9709);
     }
 
-    public static function workloadChanged(): self
-    {
-        return new self('The workload changed during collection; evidence is incomplete.');
-    }
-
     public static function unusableRecord(): self
     {
         return new self('Excimer did not produce a usable profile record.');

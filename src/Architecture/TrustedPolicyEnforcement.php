@@ -15,6 +15,9 @@ use KaririCode\Devkit\Core\Decoded;
  */
 final readonly class TrustedPolicyEnforcement
 {
+    /** The version of the catalog that a policy is checked against. */
+    private const string CATALOG_VERSION = '0.1';
+
     /** The deepest nesting that is decoded. */
     private const int MAX_DEPTH = 32;
 
@@ -36,7 +39,7 @@ final readonly class TrustedPolicyEnforcement
     private function catalogIds(array $catalog): ?array
     {
         $requirements = Decoded::array($catalog['requirements'] ?? null);
-        if ('0.1' !== ($catalog['schemaVersion'] ?? null) || null === $requirements || ! array_is_list($requirements)) {
+        if (self::CATALOG_VERSION !== ($catalog['schemaVersion'] ?? null) || null === $requirements || ! array_is_list($requirements)) {
             return null;
         }
 

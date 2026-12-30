@@ -11,7 +11,6 @@ use const FILE_APPEND;
 
 use KaririCode\Devkit\Contract\ConfigGenerator;
 use KaririCode\Devkit\Contract\ToolRunner;
-use KaririCode\Devkit\Exception\DevkitDirectoryNotWritableException;
 use KaririCode\Devkit\Exception\UnknownDevkitToolException;
 use KaririCode\Devkit\ValueObject\QualityReport;
 use KaririCode\Devkit\ValueObject\QualityTool;
@@ -300,10 +299,13 @@ final class Devkit
         }
 
         $this->ensureDirectories($context);
-        $lock = @fopen($context->configPath('.provision.lock'), 'c');
+        $lockFile = $context->configPath('.provision.lock');
+        $lock = @fopen($lockFile, 'c');
 
         if (\is_resource($lock)) {
             flock($lock, LOCK_EX);
+        } else {
+            $notify("Cannot write to \"{$lockFile}\": another kcode can provision at the same time.");
         }
 
         try {
@@ -514,11 +516,7 @@ final class Devkit
             return GitIgnoreChange::Created;
         }
 
-        $content = @file_get_contents($gitignore);
-
-        if (false === $content) {
-            throw DevkitDirectoryNotWritableException::atPath($gitignore);
-        }
+        $content = ProjectFiles::read($gitignore);
 
         if (1 === preg_match('~^/?\.kcode/?[ \t\r]*$~m', $content)) {
             return GitIgnoreChange::Unchanged;

@@ -105,6 +105,10 @@ const NESTERS = [
     Do_::class, Switch_::class, TryCatch::class, Match_::class,
 ];
 
+/** The deepest nesting that is decoded of the manifest, and of the lanes. */
+const MANIFEST_DEPTH = 64;
+const LANES_DEPTH = 8;
+
 const LANES_INVALID = 'The lanes kcode hands to the complexity script are not valid.';
 
 /** The budgets of a manifest: what one method may hold, by metric, and the two that are counted on their own. */
@@ -208,7 +212,7 @@ function isParameterObjectConstructor(ClassLike $type, ClassMethod $method): boo
 function budgets(string $manifest): Budgets
 {
     $raw = file_get_contents($manifest);
-    $data = entries(json_decode($raw === false ? '' : $raw, true, 64, JSON_THROW_ON_ERROR));
+    $data = entries(json_decode($raw === false ? '' : $raw, true, MANIFEST_DEPTH, JSON_THROW_ON_ERROR));
     $rules = entries(entries($data['rules'] ?? null)['complexity'] ?? null);
     $budgets = [];
 
@@ -279,7 +283,7 @@ function baseline(string $file, array $budgets): array
 function lanes(string $file): DeclaredLanes
 {
     $raw = file_get_contents($file);
-    $data = entries(json_decode($raw === false ? '' : $raw, true, 8, JSON_THROW_ON_ERROR));
+    $data = entries(json_decode($raw === false ? '' : $raw, true, LANES_DEPTH, JSON_THROW_ON_ERROR));
     $lanes = entries($data['lanes'] ?? null);
     $problem = text($data['problem'] ?? null);
     if (! \is_array($data['lanes'] ?? null) || ($problem === null && isset($data['problem']))) {

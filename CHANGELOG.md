@@ -12,9 +12,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [1.16.1] — 2026-12-30
 
-No command, option, setting, scanner rule or policy threshold changes. A command that cannot read or write a file now names
-it, where some passed, some reported a change they had not made and some printed a PHP trace, and one published schema accepts
-a document that it wrongly refused; both are under *Fixed*.
+No command, option, setting, scanner rule or policy threshold changes. A pipeline can see what *Fixed* lists: the commands
+that passed although they could not read or write a file now name it, and most of them stop; a check that could not run ends
+with 2, incomplete, instead of another status; and one published schema accepts a document that it wrongly refused.
 
 ### Added
 
@@ -37,20 +37,21 @@ a document that it wrongly refused; both are under *Fixed*.
 - Inside `src/`, a result with named fields is a typed object instead of an array, and a value of a closed set is an
   enum instead of a string (§18, issue #123). A SHA-256 digest and a Git revision have a type of their own and are checked
   once, where they are read. Foreign input is typed where it is read, and dedicated encoders write the documents. The
-  evidence, SARIF, fingerprints and digests are byte for byte those of 1.16.0 (ADR-042). Each limit has a name, kept by
-  the type it belongs to.
+  evidence, SARIF, fingerprints and digests are byte for byte those of 1.16.0 (ADR-042). The limits on sizes, depths and
+  times are named constants.
 - Each PHP type of `src/` says what it is for and is marked `@internal`
   ([ADR-045](docs/adr/ADR-045-php-types-are-internal.md)): the compatibility promise covers the command line, the
   settings and the documents. A script that loads the classes from the source gets typed results where it got arrays;
   that record names the encoders.
-- Each rule that an internal exception reports has a text of its own, and a refusal that a command prints is a value, not
-  an exception. The messages that the commands print stay those of 1.16.0, except where *Fixed* says otherwise. Exception
-  types without a use are gone.
+- Each rule that an internal exception reports has a text of its own, and exception types without a use are gone. Several
+  commands return a refusal, such as that of an unknown argument, where they threw an exception. The messages that the
+  commands print stay those of 1.16.0, except where *Fixed* says otherwise.
 - `composer.lock` and `devkit.lock` are committed, and `devkit.php` pins the exact version of each tool, so a run of the
   gates can be repeated ([ADR-046](docs/adr/ADR-046-committed-locks.md)).
 - The scripts that `kcode` bundles, the PHAR builder and the launcher meet the gate of `src/`: Psalm at `errorLevel` 1,
   the cognitive-complexity rule in PHPStan, the method budgets and the rules of `kcode perf:audit`
-  ([ADR-047](docs/adr/ADR-047-scripts-meet-the-gate.md)). What they print and write stays that of 1.16.0.
+  ([ADR-047](docs/adr/ADR-047-scripts-meet-the-gate.md)). What they print and write stays that of 1.16.0, except where
+  *Fixed* says otherwise.
 - CI of this repository takes minutes instead of an hour. It divides the full mutation campaign over six runners and
   starts the mutants with a lean PHP. `Full Mutation Campaign` still decides: it refuses an incomplete campaign and
   applies the unchanged thresholds to the sum of all mutants. The performance proof runs in two jobs. The PHAR smoke test
@@ -61,18 +62,33 @@ a document that it wrongly refused; both are under *Fixed*.
 - `kcode perf:audit` and `kcode config:providers` passed when they could not read a source file, and `kcode secret:scan`
   ended with an uncaught PHP error and 255. Each now names the file and ends with 2, incomplete.
 - `kcode init` counted the configuration files that it could not write, and `init --config`, `clean` and `migrate` reported
-  their changes in the same way. `init --lock` gave a wrong reason for a `devkit.lock` that it could not write, and passed;
-  one that could not be copied let Composer install versions that the project does not pin. Each command now stops at the
-  path and ends with 1.
+  their changes in the same way. `init --lock` gave a wrong reason for a `devkit.lock` that it could not write, and passed.
+  Each command now stops at the path and ends with 1.
+- A command that generates `.kcode/` before its work stops as well when it cannot write a file there; 1.16.0 printed a
+  warning of PHP and went on with the old file. `test`, `analyse`, `cs:fix`, `quality`, `run`, `rector` and `format` end
+  with 1, and with `--json` print no document. So do the commands that start a container and have to generate
+  `.kcode/docker/`. A check, such as `complexity`, `perf:audit` or `assure`, ends with 2.
+- A file of the project that cannot be read no longer counts as absent. With an unreadable `devkit.lock`, `kcode test` and
+  the other tool commands installed versions that the project does not pin. `kcode migrate` found nothing to migrate in an
+  unreadable `Makefile` or `.env.example`. An unreadable `composer.json` was reported as missing. These commands now stop
+  with `Cannot read "<path>"`, and so does `kcode init` for an unreadable `.gitignore`, where it ended with 0. `init` still
+  ends with 0, with a warning, when the unreadable file only matters to `kcode migrate`.
+- When `kcode` cannot open `.kcode/.provision.lock`, it goes on and now says that another `kcode` can provision at the same
+  time.
+- `kcode assure` says what stopped a run, such as the path that it cannot write, before it says that nothing is recorded.
 - `kcode complexity` and `kcode sbom` printed a PHP trace, `sbom` with 255, for a source file with a syntax error, a
   baseline or a lock that they could not use, a missing toolchain and an output that they could not write. They now say
   in one line what is wrong and end with 2, as do `kcode config:providers` for an autoloader that throws and
   `kcode coverage:evidence` without its toolchain or its report.
+- `kcode sbom` refuses, with 2, a manifest or a lock whose packages or requirements are neither an object nor a list. It
+  took `"require": "text"` for a requirement, and passed.
 - `kcode secret:scan`, `sbom` and `coverage:evidence` end with 2, not 1, when `kcode` cannot start their script: 1 says
-  that a check found something.
+  that a check found something. So do `perf:audit`, `perf:cachegrind`, `perf:profile` and `docs:examples:run` when `kcode`
+  cannot prepare them; they ended with 1, or with the status of Composer or Docker.
 - A warning of PHP no longer goes before the message of `kcode`, or takes its place: `evidence`, `exec`, `shell`, `down`,
-  `ps` and `logs` name the program that is not installed, the `docs:*` commands name the source that they cannot read and
-  the one that is a symbolic link, and a pipe that its reader closed, as in `kcode --help | head`, is no error.
+  `ps` and `logs` name the program that is not installed, and the `docs:*` commands name the source that they cannot read
+  and the one that is a symbolic link. A pipe that its reader closed, as in `kcode --help | head` or
+  `kcode secret:scan | head`, is no error.
 - `kcode docs:examples:run` reported a failed example when it could not write the program of the example. The run is now
   incomplete, with 2.
 - A text of `cs_fixer_rules` in `devkit.php` keeps its parentheses in the generated PHP-CS-Fixer configuration: a header

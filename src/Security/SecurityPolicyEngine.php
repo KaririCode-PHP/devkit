@@ -50,7 +50,7 @@ final readonly class SecurityPolicyEngine
         $provider = $configuration->providers[$id] ?? null;
         if (null === $provider) {
             $reasons[] = PolicyReason::unregistered($id);
-        } elseif ($provider->version !== $report->version || ! $provider->pin->sha256->equals($report->sha256)) {
+        } elseif (! $provider->version->equals($report->version) || ! $provider->pin->sha256->equals($report->sha256)) {
             $reasons[] = PolicyReason::pinMismatch($id);
         }
         if (! $scope->equals($report->scope)) {
@@ -72,7 +72,7 @@ final readonly class SecurityPolicyEngine
         $id = $report->provider;
         $reasons = [];
         foreach ($report->findings as $finding) {
-            if ($id !== $finding->provider || $report->version !== $finding->providerVersion || ! $report->sha256->equals($finding->providerSha256)) {
+            if ($id !== $finding->provider || $report->version->text !== $finding->providerVersion || ! $report->sha256->equals($finding->providerSha256)) {
                 $reasons[] = PolicyReason::findingOriginMismatch($id);
             }
             if ($policy->blocks($finding->classification->severity)) {

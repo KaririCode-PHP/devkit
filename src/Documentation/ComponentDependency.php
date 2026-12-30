@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Documentation;
 
+use KaririCode\Devkit\ValueObject\PackageName;
+
 /**
  * A reference that leaves the inventory of its component, and the declaration of the federation it leads to.
  *

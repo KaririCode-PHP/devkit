@@ -11,6 +11,8 @@ namespace KaririCode\Devkit\Security;
  */
 final class SecurityFindingRecord
 {
+    public const string VERSION = '1.0';
+
     /** @return array<string, string|int|null> The fields in the lexical order of the canonical record */
     public static function fields(SecurityFinding $finding): array
     {
@@ -19,17 +21,17 @@ final class SecurityFindingRecord
         return [
             'category' => $finding->category->value,
             'confidence' => $classification->confidence->value,
-            'cve' => $classification->cve,
+            'cve' => $classification->cve?->id,
             'cvss_tenths' => $classification->cvss?->tenths,
             'cvss_vector' => $classification->cvss?->vector,
-            'cwe' => $classification->cwe,
+            'cwe' => $classification->cwe?->id,
             'line' => $finding->line,
             'occurrence' => $finding->occurrence,
             'provider' => $finding->provider,
             'provider_sha256' => $finding->providerSha256->digits,
             'provider_version' => $finding->providerVersion,
             'rule' => $finding->rule,
-            'schema_version' => '1.0',
+            'schema_version' => self::VERSION,
             'severity' => $classification->severity->value,
             'subject' => $finding->subject,
             'subject_kind' => $finding->subjectKind->value,

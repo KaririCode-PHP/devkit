@@ -82,7 +82,7 @@ final class ProjectDetectorTest extends TestCase
                 $this->detector->detect($this->tmpDir);
                 $this->fail('A manifest that cannot be read was accepted.');
             } catch (DevkitException $exception) {
-                $this->assertSame(\sprintf('No composer.json found in "%s". Run from a PHP project root.', $this->tmpDir), $exception->getMessage());
+                $this->assertSame(\sprintf('Cannot read "%s/composer.json". Check filesystem permissions.', $this->tmpDir), $exception->getMessage());
             }
         });
         $this->assertSame([], $warnings);

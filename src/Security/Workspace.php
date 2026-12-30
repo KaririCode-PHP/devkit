@@ -14,7 +14,7 @@ use KaririCode\Devkit\Core\DirectoryTree;
 final readonly class Workspace
 {
     /** Read, write and enter: nobody but the owner. */
-    private const int OWNER_ONLY = 0o700;
+    public const int OWNER_ONLY = 0o700;
 
     /** Random bytes of a name, so that no other run has the same one. */
     private const int NAME_BYTES = 8;

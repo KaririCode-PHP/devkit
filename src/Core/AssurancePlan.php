@@ -26,13 +26,13 @@ final readonly class AssurancePlan
 
     /**
      * @param array<array-key, mixed> $settings The `assurance` entry of devkit.php
-     * @param string|null $profile The profile the caller asks for; the project default applies without one
+     * @param AssuranceProfile|null $profile The profile the caller asks for; the project default applies without one
      * @throws InvalidAssurancePlanException With fixed text that names the entry that is not accepted
      */
-    public static function resolve(array $settings, ?string $profile = null): self
+    public static function resolve(array $settings, ?AssuranceProfile $profile = null): self
     {
         $configured = AssuranceSettingsReader::read($settings);
-        $selected = null === $profile ? $configured->profile : AssuranceProfile::tryFrom($profile) ?? throw InvalidAssurancePlanException::unknownProfile();
+        $selected = $profile ?? $configured->profile;
         $controls = [];
         $disabled = [];
         foreach (AssuranceControl::cases() as $control) {

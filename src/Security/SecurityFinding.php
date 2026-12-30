@@ -58,7 +58,7 @@ final readonly class SecurityFinding
             : $this->subject . ':' . $this->line;
         $facts = 'severity ' . $this->classification->severity->value;
         foreach ([$this->classification->cwe, $this->classification->cve] as $identifier) {
-            $facts .= null === $identifier ? '' : ', ' . $identifier;
+            $facts .= null === $identifier ? '' : ', ' . $identifier->id;
         }
 
         return \sprintf('%s: %s in %s (%s)', $this->provider, $this->rule, $where, $facts);

@@ -14,10 +14,11 @@ declare(strict_types=1);
  * Usage: php perf-audit.php --root=<project> [--provider-sha256=<hex>] [--provider-version=<v>] <path>...
  *
  * Reads nikic/php-parser from the project's .kcode/vendor/ toolchain and prints one JSON document:
- * the paths scanned and the number of files read, the files that do not parse, and the findings
- * (rule, file, line, occurrence), never an excerpt of the source. A path outside the project root is
- * refused. A file whose path is not UTF-8 or holds a control character is not read and counts as a
- * file that does not parse, its path escaped. Exit 0 when every file parsed, 2 otherwise.
+ * the paths scanned and the number of files, the files that were not judged and which of them cannot
+ * be read, and the findings (rule, file, line, occurrence), never an excerpt of the source. A path
+ * outside the project root is refused. A file whose path is not UTF-8 or holds a control character
+ * counts as a file that does not parse, its path escaped. Exit 0 when every file was judged, 2
+ * otherwise.
  */
 use PhpParser\Error as PhpParserError;
 use PhpParser\Node;
@@ -544,6 +545,7 @@ $parser = new ParserFactory()->createForHostVersion();
 $scanner = new PerfAuditScanner();
 $findings = [];
 $parseErrors = [];
+$unreadable = [];
 $selection = perfAuditFiles($options->root, $options->targets);
 
 foreach ($selection->files as $subject) {
@@ -556,6 +558,7 @@ foreach ($selection->files as $subject) {
     if (false === $source) {
         // A file that was not read was not audited.
         $parseErrors[] = $subject;
+        $unreadable[] = $subject;
 
         continue;
     }
@@ -588,6 +591,7 @@ echo json_encode([
     'scope' => $selection->scope,
     'files_scanned' => count($selection->files),
     'parse_errors' => $parseErrors,
+    'unreadable' => $unreadable,
     'duration_ms' => intdiv(hrtime(true) - $started, 1_000_000),
     'findings' => $findings,
 ], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES) . "\n";

@@ -32,6 +32,7 @@ use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\SecurityPolicyReader;
 use KaririCode\Devkit\Security\ToolchainInventory;
 use KaririCode\Devkit\Security\UnresolvedRequirement;
+use KaririCode\Devkit\Tests\Unit\Support\Versions;
 use KaririCode\Devkit\ValueObject\GitRevision;
 use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -369,7 +370,7 @@ final class DependencyReviewTest extends TestCase
         $scope = SecurityEvidence::scope($context);
         $reports = [];
         foreach ($findings as $id => $list) {
-            $reports[] = new ProviderScanReport(new ReportOrigin($id, '1.0.0', Sha256::from(str_repeat('a', 64)), $scope), $statuses[$id] ?? ScanStatus::Complete, $list);
+            $reports[] = new ProviderScanReport(new ReportOrigin($id, Versions::of('1.0.0'), Sha256::from(str_repeat('a', 64)), $scope), $statuses[$id] ?? ScanStatus::Complete, $list);
         }
 
         return SecurityEvidence::create($context, $reports);

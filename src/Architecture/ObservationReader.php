@@ -17,12 +17,14 @@ use KaririCode\Devkit\ValueObject\Sha256;
  */
 final class ObservationReader
 {
+    private const string VERSION = '0.1';
+
     private const array FIELDS = ['schemaVersion', 'requirementId', 'subject', 'verifier', 'execution', 'observation', 'artifacts'];
 
     /** @param array<array-key, mixed> $input */
     public static function read(array $input): ?Observation
     {
-        if (! self::shaped($input, self::FIELDS) || '0.1' !== $input['schemaVersion']) {
+        if (! self::shaped($input, self::FIELDS) || self::VERSION !== $input['schemaVersion']) {
             return null;
         }
         $context = self::context($input);

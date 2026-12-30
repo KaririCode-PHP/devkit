@@ -19,6 +19,7 @@ use KaririCode\Devkit\Core\ToolsPin;
 use KaririCode\Devkit\Exception\DevkitDirectoryNotWritableException;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Exception\UnknownDevkitToolException;
+use KaririCode\Devkit\Exception\UnreadableProjectFileException;
 use KaririCode\Devkit\Tests\Unit\Support\SeesWarnings;
 use KaririCode\Devkit\ValueObject\QualityReport;
 use KaririCode\Devkit\ValueObject\QualityTool;
@@ -548,7 +549,17 @@ final class DevkitTest extends TestCase
             $this->markTestSkipped('This run reads a file whose mode lets nobody read it.');
         }
 
-        $this->assertSame([], $this->warningsOf(fn() => $this->assertRefusesToWrite('/.gitignore', fn(): GitIgnoreChange => $this->devkit->ignoreToolchainDirectory($this->tmpDir))));
+        $refused = null;
+        $warnings = $this->warningsOf(function () use (&$refused): void {
+            try {
+                $this->devkit->ignoreToolchainDirectory($this->tmpDir);
+            } catch (UnreadableProjectFileException $exception) {
+                $refused = $exception->path;
+            }
+        });
+
+        $this->assertSame(realpath($this->tmpDir) . '/.gitignore', $refused);
+        $this->assertSame([], $warnings);
     }
 
     #[Test]

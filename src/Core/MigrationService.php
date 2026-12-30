@@ -108,12 +108,7 @@ final readonly class MigrationService
             return $none;
         }
 
-        $raw = @file_get_contents($composerManifestPath);
-
-        if (false === $raw) {
-            return $none;
-        }
-
+        $raw = ProjectFiles::read($composerManifestPath);
         $composer = json_decode($raw, false, flags: JSON_THROW_ON_ERROR);
 
         if (! $composer instanceof stdClass) {

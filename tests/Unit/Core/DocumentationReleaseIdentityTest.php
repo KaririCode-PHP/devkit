@@ -26,7 +26,10 @@ final class DocumentationReleaseIdentityTest extends DocumentationProjectTestCas
         $this->commit('v1.0.0');
         $head = trim(new ProcessExecutor($this->root)->execute('git', ['git', 'rev-parse', 'HEAD'], false)->stdout);
         $revision = GitRevision::from($head);
-        $tag = ReleaseTag::from('v1.0.0');
+        $tag = ReleaseTag::tryFrom('v1.0.0');
+        $other = ReleaseTag::tryFrom('v1.0.1');
+        $this->assertInstanceOf(ReleaseTag::class, $tag);
+        $this->assertInstanceOf(ReleaseTag::class, $other);
         $identity = new DocumentationReleaseIdentity();
 
         $this->assertSame(['schemaVersion' => '1.0', 'tag' => 'v1.0.0', 'revision' => $head, 'issues' => []], ReleaseRecord::fields($identity->verify($this->root, $tag, $revision)));
@@ -36,7 +39,7 @@ final class DocumentationReleaseIdentityTest extends DocumentationProjectTestCas
         );
         $this->assertSame(
             ['Local release tag does not resolve to the inspected revision: v1.0.1'],
-            $identity->verify($this->root, ReleaseTag::from('v1.0.1'), $revision)->issues,
+            $identity->verify($this->root, $other, $revision)->issues,
         );
     }
 }

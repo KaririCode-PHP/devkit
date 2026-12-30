@@ -176,7 +176,7 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
                 $notes[$report->provider] = $this->providerRefusal($configuration, $adapter) ?? self::INCOMPLETE[$report->status->value] ?? 'the scan did not complete.';
             }
         }
-        $versions = array_map(static fn(ConfiguredProvider $provider): string => $provider->version, $configuration->providers);
+        $versions = array_map(static fn(ConfiguredProvider $provider): string => $provider->version->text, $configuration->providers);
         $this->line(rtrim(SecurityReport::summary($scan, $admitted->policy, $versions, $notes)));
 
         return $this->record($options, $scan, $this->artifacts($adapters));
@@ -216,7 +216,7 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
 
     private function adapter(ConfiguredProvider $provider, SourceScope $scope, string $workspace): ScanProvider
     {
-        $version = $provider->version;
+        $version = $provider->version->text;
         $sha256 = $provider->pin->sha256;
 
         return match (SupportedProvider::from($provider->id)) {
@@ -265,7 +265,7 @@ final class SecurityScanCommand extends AbstractSecurityScanCommand
     {
         foreach ($admitted->providers() as $id => $provider) {
             $supported = SupportedProvider::from($id);
-            if (! $supported->supports($provider->version)) {
+            if (! $supported->supports($provider->version->text)) {
                 return new Refusal(\sprintf('The configuration pins a version of %s this command does not support: %s is required.', $id, $supported->requirement()));
             }
         }

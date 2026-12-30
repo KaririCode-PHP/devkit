@@ -25,7 +25,6 @@ use KaririCode\Devkit\Documentation\ContextualName;
 use KaririCode\Devkit\Documentation\MemberCompositionIssue;
 use KaririCode\Devkit\Documentation\MemberCompositionProblem;
 use KaririCode\Devkit\Documentation\SourceFolder;
-use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -51,7 +50,6 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(ContextualName::class)]
 #[CoversClass(MemberCompositionIssue::class)]
 #[CoversClass(MemberCompositionProblem::class)]
-#[CoversClass(InvalidDocumentationCommandArgumentsException::class)]
 final class DocumentationExtractionTest extends KcodeTestCase
 {
     #[Test]

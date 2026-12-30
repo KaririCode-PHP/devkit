@@ -121,6 +121,39 @@ final class ProvisioningTest extends KcodeTestCase
     }
 
     #[Test]
+    public function aDevkitLockThatCannotBeReadIsNotTakenForAbsent(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        file_put_contents($this->projectRoot . '/devkit.lock', '{"pinned": true}');
+        chmod($this->projectRoot . '/devkit.lock', 0o000);
+
+        $result = $this->kcode(['test']);
+
+        $this->assertSame(
+            [1, "✗ Cannot read \"{$this->projectRoot}/devkit.lock\". Check filesystem permissions.\n"],
+            [$result['exitCode'], $result['stderr']],
+        );
+        $this->assertSame('', $this->composerCalls());
+    }
+
+    #[Test]
+    public function saysThatItProvisionsWithoutTheLockItCouldNotTake(): void
+    {
+        mkdir($this->projectRoot . '/.kcode/.provision.lock', recursive: true);
+
+        $result = $this->kcode(['test']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringContainsString(
+            "Cannot write to \"{$this->projectRoot}/.kcode/.provision.lock\": another kcode can provision at the same time.\n",
+            $result['stdout'],
+        );
+        $this->assertStringContainsString('Installing the toolchain into .kcode/vendor/', $result['stdout']);
+    }
+
+    #[Test]
     public function initWithLockWritesDevkitLock(): void
     {
         $result = $this->kcode(['init', '--lock']);

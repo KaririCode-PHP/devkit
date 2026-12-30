@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
-use KaririCode\Devkit\Documentation\PackageName;
+use KaririCode\Devkit\ValueObject\PackageName;
 
 /**
  * An admitted component of the portal: its package, the version it is shown at and the prefix of its routes.

@@ -25,6 +25,7 @@ use KaririCode\Devkit\Security\SecurityFindingReader;
 use KaririCode\Devkit\Security\SecurityPolicyReader;
 use KaririCode\Devkit\ValueObject\GitRevision;
 use KaririCode\Devkit\ValueObject\Sha256;
+use KaririCode\Devkit\ValueObject\ToolVersion;
 
 require __DIR__ . '/../vendor/autoload.php';
 
@@ -92,7 +93,7 @@ require __DIR__ . '/../vendor/autoload.php';
             }
         }
 
-        return new ProviderScanReport(new ReportOrigin('fixture', '1.0', Sha256::from($pin), $scope), $status, $findings);
+        return new ProviderScanReport(new ReportOrigin('fixture', ToolVersion::tryFrom('1.0') ?? throw new LogicException('Not a version.'), Sha256::from($pin), $scope), $status, $findings);
     };
     $create = static fn(array $reports): string => SecurityEvidence::create($context, $reports);
     $verify = static fn(string $bytes, string $digest): PolicyDecision => SecurityEvidence::verify($bytes, Sha256::from($digest), $context);

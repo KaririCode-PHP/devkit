@@ -18,7 +18,7 @@ final readonly class AuditOutcome
         public AuditEvaluation $evaluation,
     ) {}
 
-    /** A file that does not parse was not judged, so the audit is incomplete whatever else it found. */
+    /** With a file that was not judged, the audit is incomplete whatever else it found. */
     public function status(): CheckOutcome
     {
         return match (true) {

@@ -7,7 +7,6 @@ namespace KaririCode\Devkit\Command;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationTraceability;
 use KaririCode\Devkit\Documentation\TraceabilityRecord;
-use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
 /**
@@ -39,7 +38,9 @@ final class DocumentationTraceabilityCommand extends AbstractCommand
     public function execute(Devkit $devkit, array $arguments): int
     {
         if ([] !== $arguments && ['--require-manifest'] !== $arguments) {
-            throw InvalidDocumentationCommandArgumentsException::withManifest();
+            $this->error('Expected --require-manifest or no arguments.');
+
+            return 1;
         }
 
         $report = new DocumentationTraceability()->build($devkit->context()->projectRoot, [] !== $arguments);

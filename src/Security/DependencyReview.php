@@ -132,7 +132,7 @@ final readonly class DependencyReview
     {
         $found = [];
         foreach (ScanStatus::Complete === $audit->status ? $audit->findings : [] as $finding) {
-            $found[strtolower($finding->subject)][] = new PackageFinding($audit->provider, $finding->rule, $finding->classification->cve, $finding->classification->severity);
+            $found[strtolower($finding->subject)][] = new PackageFinding($audit->provider, $finding->rule, $finding->classification->cve?->id, $finding->classification->severity);
         }
 
         return $found;

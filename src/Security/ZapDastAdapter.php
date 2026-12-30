@@ -36,6 +36,9 @@ final class ZapDastAdapter implements ScanProvider
     /** Memory reserved for reading and decoding a report, as a multiple of its size: the factor of the Trivy reports, also mostly text. */
     private const int MEMORY_FACTOR = 5;
 
+    /** The rule for cross-site scripting in the DOM. */
+    private const int BROWSER_RULE = 40026;
+
     /** How often another free port is asked for, when the one given is that of the target. */
     private const int PORT_ATTEMPTS = 8;
 
@@ -154,7 +157,7 @@ final class ZapDastAdapter implements ScanProvider
                 [
                     'type' => 'activeScan', 'parameters' => ['context' => self::CONTEXT],
                     // The one rule that drives a browser: a browser makes requests of its own, and outlives a stopped scan.
-                    'policyDefinition' => ['rules' => [['id' => 40026, 'name' => 'DOM XSS', 'threshold' => 'Off']]],
+                    'policyDefinition' => ['rules' => [['id' => self::BROWSER_RULE, 'name' => 'DOM XSS', 'threshold' => 'Off']]],
                 ],
                 ['type' => 'passiveScan-wait', 'parameters' => new stdClass()],
                 ['type' => 'report', 'parameters' => ['template' => 'traditional-json', 'reportDir' => $this->runtime->workspace, 'reportFile' => 'report.json']],
@@ -317,12 +320,13 @@ final class ZapDastAdapter implements ScanProvider
         $confidence = match ($this->member($alert, 'confidence')) {
             '1' => Confidence::Low, '2' => Confidence::Medium, '3', '4' => Confidence::High, default => null,
         };
+        // ZAP writes -1 or 0 for an alert without a weakness.
         $weakness = $this->member($alert, 'cweid');
         if (null === $severity || null === $confidence || ! \is_string($weakness) || 1 !== preg_match('/\A(?:-1|0|[1-9][0-9]{0,8})\z/', $weakness)) {
             return null;
         }
 
-        return new FindingClassification($severity, $confidence, cwe: \in_array($weakness, ['-1', '0'], true) ? null : 'CWE-' . $weakness);
+        return new FindingClassification($severity, $confidence, cwe: CweId::tryFrom('CWE-' . $weakness));
     }
 
     /** The subject of a request the alert names: its method, its path and the name of its input. */

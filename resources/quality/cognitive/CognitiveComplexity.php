@@ -47,6 +47,9 @@ final class CognitiveComplexity
 {
     public const string REFERENCE_VERSION = '1.3.0';
 
+    /** The highest score that the Specification allows a method; a project may only ask for less. */
+    public const int LIMIT = 15;
+
     private const array NESTED_DECISIONS = [
         If_::class, For_::class, Foreach_::class, While_::class, Do_::class,
         Switch_::class, Match_::class, Catch_::class, Ternary::class,

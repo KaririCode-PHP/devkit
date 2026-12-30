@@ -109,7 +109,7 @@ final readonly class BenchmarkPlanReader
     }
 
     /** @return list<RunMode> */
-    public static function modes(mixed $value): array
+    private static function modes(mixed $value): array
     {
         $modes = [];
         foreach (Decoded::stringList($value) ?? [] as $mode) {

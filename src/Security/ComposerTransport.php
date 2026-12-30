@@ -16,6 +16,10 @@ use stdClass;
  */
 final readonly class ComposerTransport
 {
+    /** The modes of the document: without a proxy, and through the one that its endpoint names. */
+    public const string DIRECT = 'direct';
+    public const string PROXY = 'proxy';
+
     private const int MAX_ENDPOINT_BYTES = 320;
 
     /** The longest name DNS allows. */
@@ -29,11 +33,11 @@ final readonly class ComposerTransport
             throw InvalidSecurityConfigurationException::invalidProperty();
         }
         $mode = Decoded::string($value->mode ?? null);
-        if ('direct' === $mode && 1 === \count(get_object_vars($value))) {
+        if (self::DIRECT === $mode && 1 === \count(get_object_vars($value))) {
             return new self(null);
         }
         $endpoint = Decoded::string($value->endpoint ?? null);
-        if ('proxy' !== $mode || 2 !== \count(get_object_vars($value)) || null === $endpoint || ! self::validEndpoint($endpoint)) {
+        if (self::PROXY !== $mode || 2 !== \count(get_object_vars($value)) || null === $endpoint || ! self::validEndpoint($endpoint)) {
             throw InvalidSecurityConfigurationException::invalidProperty();
         }
 

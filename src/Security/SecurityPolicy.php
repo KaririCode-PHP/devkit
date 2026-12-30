@@ -13,6 +13,9 @@ use KaririCode\Devkit\Exception\InvalidSecurityPolicyException;
  */
 final readonly class SecurityPolicy
 {
+    /** The version of the document that holds a policy. */
+    public const string VERSION = '1.0';
+
     public function __construct(public Severity $minimumBlockingSeverity)
     {
         if (Severity::Unknown === $minimumBlockingSeverity) {

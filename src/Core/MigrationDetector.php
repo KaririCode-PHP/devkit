@@ -164,13 +164,7 @@ final readonly class MigrationDetector
             return [];
         }
 
-        $raw = @file_get_contents($composerPath);
-
-        if (false === $raw) {
-            return [];
-        }
-
-        return Decoded::array(json_decode($raw, true, flags: JSON_THROW_ON_ERROR)) ?? [];
+        return Decoded::array(json_decode(ProjectFiles::read($composerPath), true, flags: JSON_THROW_ON_ERROR)) ?? [];
     }
 
     /**
@@ -228,15 +222,13 @@ final readonly class MigrationDetector
     /** True when every variable belongs to the legacy docker-compose template. */
     private function isLegacyEnvExample(string $path): bool
     {
-        $lines = is_file($path) ? @file($path, \FILE_IGNORE_NEW_LINES | \FILE_SKIP_EMPTY_LINES) : false;
-
-        if (false === $lines) {
+        if (! is_file($path)) {
             return false;
         }
 
         $variables = [];
 
-        foreach ($lines as $line) {
+        foreach (explode("\n", ProjectFiles::read($path)) as $line) {
             $line = trim($line);
 
             if ('' === $line || str_starts_with($line, '#')) {
@@ -253,12 +245,11 @@ final readonly class MigrationDetector
     /** True for the Makefile template that wrapped docker-compose (make up, make test, …). */
     private function isLegacyDockerMakefile(string $path): bool
     {
-        $content = is_file($path) ? @file_get_contents($path) : false;
-
-        if (false === $content) {
+        if (! is_file($path)) {
             return false;
         }
 
+        $content = ProjectFiles::read($path);
         $drivesCompose = str_contains($content, 'docker-compose') || str_contains($content, 'docker compose');
 
         return $drivesCompose && (str_contains($content, 'EXEC_PHP') || str_contains($content, 'vendor/bin/phpunit'));

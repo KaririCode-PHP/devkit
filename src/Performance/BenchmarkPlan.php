@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
-use KaririCode\Devkit\Exception\InvalidBenchmarkModeException;
+use KaririCode\Devkit\ValueObject\PrintableText;
+use KaririCode\Devkit\ValueObject\Refusal;
 
 /**
  * Tells `kcode perf:cachegrind` what to measure and how to judge it: the benchmarks, the modes each runs in, the
@@ -28,22 +29,21 @@ final readonly class BenchmarkPlan
         public string $baseline = self::DEFAULT_BASELINE,
     ) {}
 
-    /**
-     * The plan restricted to typed modes, each of which the plan has.
-     *
-     * @param list<RunMode> $modes
-     */
-    public function withModes(array $modes): self
+    /** The plan restricted to the modes that `--mode` names, separated by commas, each of which the plan has. */
+    public function withModes(string $names): self|Refusal
     {
-        if ([] === $modes) {
-            throw InvalidBenchmarkModeException::missing();
-        }
         $selected = [];
-        foreach ($modes as $mode) {
-            if (! \in_array($mode, $this->modes, true)) {
-                throw InvalidBenchmarkModeException::notInPlan($mode);
+        foreach (explode(',', $names) as $name) {
+            $mode = RunMode::tryFrom($name);
+            if (! $mode instanceof RunMode) {
+                return new Refusal('performance.modes: ' . PrintableText::ofIdentifier($name)->text . ' is not plain, opcache or jit.');
             }
-            $selected[$mode->value] = $mode;
+            $selected[$name] = $mode;
+        }
+        foreach ($selected as $name => $mode) {
+            if (! \in_array($mode, $this->modes, true)) {
+                return new Refusal('--mode: ' . $name . ' is not one of performance.modes.');
+            }
         }
 
         return new self($this->benchmarks, array_values($selected), $this->tolerance, $this->baseline);

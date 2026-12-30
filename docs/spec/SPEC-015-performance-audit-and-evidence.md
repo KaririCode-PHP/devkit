@@ -2,7 +2,7 @@
 
 **Version:** 1.0
 **Status:** Normative
-**Date:** 2026-12-11 (revised 2026-12-17)
+**Date:** 2026-12-11 (revised 2026-12-30)
 
 ## 1. Purpose
 
@@ -183,6 +183,8 @@ and changes no file of the project.
 - A path outside the project root is refused with exit 2.
 - A file whose path is not UTF-8 or holds a control character is not read. It counts as a file that
   does not parse, with its path escaped as JSON escapes it.
+- A file that cannot be read was not judged either: the command names it, as it names a file that does not
+  parse, and exits 2.
 
 The audit baseline is a JSON object that maps a key `<rule>:<file>:<line>:<occurrence>` to a non-empty
 reason. A key of another form is refused with exit 2. A finding whose key is in the baseline is
@@ -196,7 +198,7 @@ finding of a disabled rule blocks nothing, and the entry that accepts it is not 
 |---:|---|
 | 0 | no finding outside the baseline and no stale entry |
 | 1 | a finding outside the baseline, or a stale entry |
-| 2 | invalid options or configuration, an unreadable baseline, a file that does not parse, or a scanner failure |
+| 2 | invalid options or configuration, an unreadable baseline, a file that does not parse or cannot be read, or a scanner failure |
 
 `--sarif` writes SARIF 2.1.0 with the summary and the remedy of each rule. The partial fingerprint
 `kcodePerformanceFinding/v1` is the SHA-256 of the baseline key.
@@ -240,7 +242,8 @@ sealed by `evidence_sha256`, the SHA-256 of the compact JSON of the other fields
 metrics are:
 
 - `scope`, the scanned paths relative to the project root (`""` for the root itself);
-- `files_scanned`, `duration_ms`, `accepted_by_baseline`, `stale_baseline` and `parse_errors`.
+- `files_scanned`, `duration_ms`, `accepted_by_baseline` and `stale_baseline`;
+- `parse_errors`, the files that do not parse or cannot be read.
 
 For `perf:cachegrind` the metrics are:
 

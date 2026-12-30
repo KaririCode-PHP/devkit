@@ -830,6 +830,29 @@ final class AssureCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function namesTheProjectFileThatItCannotRead(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        $this->install();
+        // The settings are read before the plan, and the state of the toolchain when it is prepared.
+        foreach (['composer.json' => '', '.kcode/state.json' => "✗ The run could not be completed; nothing is recorded.\n"] as $file => $rest) {
+            chmod($this->projectRoot . '/' . $file, 0o000);
+            $result = $this->launch(['assure', '--profile=fast', '--evidence=' . $this->evidence, ...$this->source()]);
+            chmod($this->projectRoot . '/' . $file, 0o600);
+
+            $this->assertSame(
+                [2, "✗ Cannot read \"{$this->projectRoot}/{$file}\". Check filesystem permissions.\n" . $rest],
+                [$result['exitCode'], $result['stderr']],
+                $result['stdout'],
+            );
+        }
+        $this->assertSame([], $this->entries($this->evidence));
+        $this->assertSame([], $this->started());
+    }
+
+    #[Test]
     public function recordsNothingWhenItsSummaryWouldBeLargerThanAConsumerReads(): void
     {
         $this->install();

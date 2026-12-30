@@ -14,12 +14,14 @@ use JsonException;
 use KaririCode\Devkit\Core\AdoptionComparisonRecord;
 use KaririCode\Devkit\Core\AdoptionEvidenceReader;
 use KaririCode\Devkit\Core\AdoptionPlanRecord;
+use KaririCode\Devkit\Core\AdoptionProfile;
+use KaririCode\Devkit\Core\AdoptionScenario;
 use KaririCode\Devkit\Core\AdoptionScenarioReader;
 use KaririCode\Devkit\Core\AdoptionVerdict;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\TerminalOutput;
-use KaririCode\Devkit\Exception\AdoptionReviewDocumentException;
+use KaririCode\Devkit\ValueObject\Refusal;
 use Override;
 
 use const STDOUT;
@@ -71,11 +73,18 @@ final class AdoptionReviewCommand extends AbstractCommand
         }
 
         try {
-            $scenario = AdoptionScenarioReader::read(self::read($request->scenario), $request->profile);
+            $scenario = self::scenario($request);
+            if ($scenario instanceof Refusal) {
+                return $this->refuse($scenario, 2);
+            }
             if (null === $request->evidence) {
                 return self::print(AdoptionPlanRecord::fields($scenario), 0);
             }
-            $comparison = $scenario->compare(AdoptionEvidenceReader::read(self::read($request->evidence), $scenario));
+            $evidence = self::read($request->evidence);
+            if ($evidence instanceof Refusal) {
+                return $this->refuse($evidence, 2);
+            }
+            $comparison = $scenario->compare(AdoptionEvidenceReader::read($evidence, $scenario));
 
             return self::print(AdoptionComparisonRecord::fields($comparison), AdoptionVerdict::Match === $comparison->verdict() ? 0 : 1);
         } catch (InvalidArgumentException|JsonException $error) {
@@ -105,19 +114,35 @@ final class AdoptionReviewCommand extends AbstractCommand
             : null;
     }
 
-    /** @return array<string, mixed> */
-    private static function read(string $path): array
+    private static function scenario(AdoptionReviewRequest $request): AdoptionScenario|Refusal
+    {
+        $document = self::read($request->scenario);
+        if ($document instanceof Refusal) {
+            return $document;
+        }
+        $profile = AdoptionProfile::tryFrom($request->profile);
+
+        return $profile instanceof AdoptionProfile
+            ? AdoptionScenarioReader::read($document, $profile)
+            : new Refusal('Unsupported scenario version or profile.');
+    }
+
+    /** @return array<string, mixed>|Refusal */
+    private static function read(string $path): array|Refusal
     {
         // Reject stream wrappers, special files and documents over the limit.
         if (str_contains($path, '://') || ! is_file($path)) {
-            throw AdoptionReviewDocumentException::notLocalFile();
+            return new Refusal('Expected a local JSON file.');
         }
         $contents = @file_get_contents($path, false, null, 0, self::MAX_BYTES + 1);
         if (false === $contents || \strlen($contents) > self::MAX_BYTES) {
-            throw AdoptionReviewDocumentException::unreadableOrOversized();
+            return new Refusal('JSON file is unreadable or larger than 256 KiB.');
         }
 
-        return Decoded::map(json_decode($contents, true, self::MAX_DEPTH, JSON_THROW_ON_ERROR))
-            ?? throw AdoptionReviewDocumentException::notJsonObject();
+        try {
+            return Decoded::map(json_decode($contents, true, self::MAX_DEPTH, JSON_THROW_ON_ERROR)) ?? new Refusal('Expected a JSON object.');
+        } catch (JsonException $invalid) {
+            return new Refusal($invalid->getMessage());
+        }
     }
 }

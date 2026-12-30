@@ -12,8 +12,9 @@ declare(strict_types=1);
  * and the component is declared incomplete, never silently dropped.
  *
  * Usage: kcode sbom [output]; an option or a second argument exits 2 and
- * writes nothing, and so does a manifest or a lock that cannot be read or
- * holds a package without a name or a version. The version comes from
+ * writes nothing, and so does a manifest or a lock that cannot be read, holds
+ * a package without a name or a version, or holds its packages or requirements
+ * in another form than an object or a list. The version comes from
  * COMPOSER_ROOT_VERSION (a leading "v" is dropped) and defaults to dev-main.
  */
 
@@ -27,6 +28,20 @@ const PACKAGE_NAME = '~\A[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*\z
 
 /** Composer's platform packages (PHP, extensions, system libraries, Composer itself) are not components. */
 const PLATFORM_PACKAGE = '{\A(?:php(?:-64bit|-ipv6|-zts|-debug)?|hhvm|(?:ext|lib)-[a-z0-9](?:[_.-]?[a-z0-9]+)*|composer(?:-(?:plugin|runtime)-api)?)\z}';
+
+/** How the notice of fwrite() names a pipe whose reader is gone (EPIPE). */
+const BROKEN_PIPE = 'errno=32 ';
+
+/** What the inventory knows of the toolchain that kcode installs. */
+enum Toolchain: string
+{
+    case Inventoried = 'inventoried';
+
+    /** The packages are known, but not which of them the project asks for. */
+    case WithoutManifest = 'inventoried-without-manifest';
+
+    case NotInventoried = 'not-inventoried';
+}
 
 /** The packages of the locks as CycloneDX components, with what requires each of them. */
 final class Inventory
@@ -49,7 +64,7 @@ final class Inventory
     /**
      * Inventories one lock, by scope, and links its packages and the manifest that requires them.
      *
-     * @param array<string, mixed>    $sections   The package lists of the lock, by scope
+     * @param array<string, list<array<array-key, mixed>>> $sections The packages of the lock, by scope
      * @param array<array-key, mixed> $manifest   The composer.json that requires the packages
      * @param array<string, string>   $references The references known before the lock is read, by lowercase package name
      * @param string|null             $owner      The component that answers for what the manifest replaces or provides
@@ -57,7 +72,7 @@ final class Inventory
     public function resolve(array $sections, array $manifest, array $references, ?string $owner): void
     {
         $packages = [];
-        foreach (array_map(records(...), $sections) as $scope => $locked) {
+        foreach ($sections as $scope => $locked) {
             $found = [];
             foreach ($locked as $package) {
                 $found[packageKey($package)] = $this->add($package, $scope);
@@ -73,9 +88,9 @@ final class Inventory
             }
         }
         foreach ($packages as $package) {
-            $this->link($references[packageKey($package)], names($package['require'] ?? []), $references, $providers);
+            $this->link($references[packageKey($package)], names(section($package, 'require')), $references, $providers);
         }
-        $this->link($this->self, names([...(array) ($manifest['require'] ?? []), ...(array) ($manifest['require-dev'] ?? [])]), $references, $providers);
+        $this->link($this->self, names([...section($manifest, 'require'), ...section($manifest, 'require-dev')]), $references, $providers);
     }
 
     /**
@@ -150,10 +165,28 @@ function entries(mixed $value): ?array
     return \is_array($value) ? $value : null;
 }
 
-/** @return list<array<array-key, mixed>> The entries of a list, each as an array */
-function records(mixed $value): array
+/**
+ * The entries of a member that Composer writes as an object or a list; none when the document leaves it out.
+ *
+ * @param array<array-key, mixed> $document A manifest, a lock or a locked package
+ *
+ * @return array<array-key, mixed>
+ */
+function section(array $document, string $name): array
 {
-    return array_map(static fn(mixed $entry): array => (array) $entry, array_values((array) $value));
+    return entries($document[$name] ?? []) ?? throw new RuntimeException('"' . $name . '" is neither an object nor a list in a manifest or a lock.');
+}
+
+/**
+ * The packages that a lock holds in a member. One that is no object has no name, which add() refuses.
+ *
+ * @param array<array-key, mixed> $lock
+ *
+ * @return list<array<array-key, mixed>>
+ */
+function packages(array $lock, string $name): array
+{
+    return array_map(static fn(mixed $entry): array => entries($entry) ?? [], array_values(section($lock, $name)));
 }
 
 function text(mixed $value): string
@@ -161,10 +194,16 @@ function text(mixed $value): string
     return \is_scalar($value) ? (string) $value : '';
 }
 
-/** @return list<string> The lowercase package names that a map such as "require" holds as its keys */
-function names(mixed $map): array
+/**
+ * The lowercase package names that a map such as "require" holds as its keys.
+ *
+ * @param array<array-key, mixed> $map
+ *
+ * @return list<string>
+ */
+function names(array $map): array
 {
-    return array_map(static fn(int|string $name): string => strtolower((string) $name), array_keys((array) $map));
+    return array_map(static fn(int|string $name): string => strtolower((string) $name), array_keys($map));
 }
 
 /**
@@ -176,7 +215,7 @@ function names(mixed $map): array
  */
 function offers(array $manifest): array
 {
-    return [...names($manifest['replace'] ?? []), ...names($manifest['provide'] ?? [])];
+    return [...names(section($manifest, 'replace')), ...names(section($manifest, 'provide'))];
 }
 
 /** @param array<array-key, mixed> $package */
@@ -262,6 +301,9 @@ set_exception_handler(static function (Throwable $failure): never {
     exit(2);
 });
 
+// A reader that closed the pipe, as `head` does, has what it wants: the line it does not read is not an error.
+set_error_handler(static fn(int $level, string $message): bool => str_contains($message, BROKEN_PIPE), E_NOTICE);
+
 // The only argument is the output file: an option or a second argument is a mistake, never a file name.
 $arguments = arguments($argv);
 if (\count($arguments) > 1 || str_starts_with($arguments[0] ?? '', '-')) {
@@ -285,17 +327,17 @@ $self = $named ? purl($name, $version) : 'root';
 $inventory = new Inventory($self);
 
 // The project itself answers for its own name and for what it replaces or provides.
-$inventory->resolve(['runtime' => $lock['packages'] ?? [], 'development' => $lock['packages-dev'] ?? []], $composer, $named ? [strtolower($name) => $self] : [], $self);
+$inventory->resolve(['runtime' => packages($lock, 'packages'), 'development' => packages($lock, 'packages-dev')], $composer, $named ? [strtolower($name) => $self] : [], $self);
 
 // The toolchain is installed by kcode (ADR-010) and resolved on its own: a second lock, a second set of versions.
-$toolchain = 'not-inventoried';
+$toolchain = Toolchain::NotInventoried;
 if (is_file($root . '/.kcode/composer.lock')) {
     $tools = document($root . '/.kcode/composer.lock');
     // The manifest names the tools the project asks for; without it only the packages are known.
-    $toolchain = is_file($root . '/.kcode/composer.json') ? 'inventoried' : 'inventoried-without-manifest';
+    $toolchain = is_file($root . '/.kcode/composer.json') ? Toolchain::Inventoried : Toolchain::WithoutManifest;
     $inventory->resolve(
-        ['toolchain' => [...(array) ($tools['packages'] ?? []), ...(array) ($tools['packages-dev'] ?? [])]],
-        $toolchain === 'inventoried' ? document($root . '/.kcode/composer.json') : [],
+        ['toolchain' => [...packages($tools, 'packages'), ...packages($tools, 'packages-dev')]],
+        $toolchain === Toolchain::Inventoried ? document($root . '/.kcode/composer.json') : [],
         [],
         null,
     );
@@ -344,7 +386,7 @@ foreach ([$self, ...array_keys($inventory->components)] as $reference) {
 
 // Unless the toolchain lock and its manifest were read, the tools the project asks for are not all known.
 $incomplete = array_keys($inventory->unresolved);
-if ($toolchain !== 'inventoried' && ! \in_array($self, $incomplete, true)) {
+if ($toolchain !== Toolchain::Inventoried && ! \in_array($self, $incomplete, true)) {
     $incomplete[] = $self;
 }
 sort($incomplete, SORT_STRING);
@@ -362,7 +404,7 @@ $bom = [
         'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
         'tools' => ['components' => [['type' => 'application', 'author' => 'KaririCode', 'name' => 'kcode sbom']]],
         'component' => $main,
-        'properties' => [property('kariricode:devkit:toolchain', $toolchain)],
+        'properties' => [property('kariricode:devkit:toolchain', $toolchain->value)],
     ],
     'components' => $components,
     'dependencies' => $dependencies,
@@ -386,7 +428,7 @@ fwrite(STDOUT, \sprintf(
     $count['toolchain'],
     $edgeCount,
     array_sum(array_map(static fn(array $names): int => \count(array_unique($names)), $inventory->unresolved)),
-    $toolchain === 'inventoried' ? '' : ', toolchain ' . str_replace('-', ' ', $toolchain),
+    $toolchain === Toolchain::Inventoried ? '' : ', toolchain ' . str_replace('-', ' ', $toolchain->value),
 ));
 
 /** The license identifiers of the CycloneDX 1.5 schema (spdx.schema.json), in its spelling. */

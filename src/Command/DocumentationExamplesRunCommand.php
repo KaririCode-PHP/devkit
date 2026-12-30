@@ -70,6 +70,13 @@ final class DocumentationExamplesRunCommand extends AbstractCommand
         return true;
     }
 
+    /** No example ran: 1 would say that one failed. */
+    #[Override]
+    public function failed(array $arguments, int $status): int
+    {
+        return ExampleRunStatus::Incomplete->exitCode();
+    }
+
     #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {

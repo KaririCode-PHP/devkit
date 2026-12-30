@@ -20,6 +20,7 @@ use KaririCode\Devkit\Security\SecurityFinding;
 use KaririCode\Devkit\Security\SecurityFindingReader;
 use KaririCode\Devkit\Security\SecurityPolicyReader;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
+use KaririCode\Devkit\Tests\Unit\Support\Versions;
 use KaririCode\Devkit\ValueObject\GitRevision;
 use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -537,7 +538,7 @@ final class SecurityReleaseCommandTest extends KcodeTestCase
         $scope = SecurityEvidence::scope($context);
         $reports = [];
         foreach ($findings as $id => $list) {
-            $reports[] = new ProviderScanReport(new ReportOrigin($id, '2.11.3', Sha256::from(str_repeat('a', 64)), $scope), ScanStatus::Complete, $list);
+            $reports[] = new ProviderScanReport(new ReportOrigin($id, Versions::of('2.11.3'), Sha256::from(str_repeat('a', 64)), $scope), ScanStatus::Complete, $list);
         }
         file_put_contents($this->candidate . '/configuration.json', $json);
         file_put_contents($this->candidate . '/evidence.json', SecurityEvidence::create($context, $reports));

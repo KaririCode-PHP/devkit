@@ -36,7 +36,7 @@ final class AssurancePlanTest extends TestCase
      * @param array<array-key, mixed> $settings
      * @return array<string, PlannedControl> By the name of the control
      */
-    private function controls(array $settings, ?string $profile = null): array
+    private function controls(array $settings, ?AssuranceProfile $profile = null): array
     {
         $controls = [];
         foreach (AssurancePlan::resolve($settings, $profile)->controls as $planned) {
@@ -71,7 +71,7 @@ final class AssurancePlanTest extends TestCase
     #[Test]
     public function theFastProfileSelectsTheStyleCheckAndTheStaticAnalysis(): void
     {
-        $plan = AssurancePlan::resolve([], 'fast');
+        $plan = AssurancePlan::resolve([], AssuranceProfile::Fast);
 
         $this->assertSame(AssuranceProfile::Fast, $plan->profile);
         $this->assertSame([], $plan->disabled);
@@ -87,7 +87,7 @@ final class AssurancePlanTest extends TestCase
         $settings = ['profile' => 'fast'];
 
         $this->assertSame(AssuranceProfile::Fast, AssurancePlan::resolve($settings)->profile);
-        $this->assertSame(AssuranceProfile::Standard, AssurancePlan::resolve($settings, 'standard')->profile);
+        $this->assertSame(AssuranceProfile::Standard, AssurancePlan::resolve($settings, AssuranceProfile::Standard)->profile);
     }
 
     #[Test]
@@ -104,13 +104,13 @@ final class AssurancePlanTest extends TestCase
             ],
         ]];
 
-        $fast = $this->controls($settings, 'fast');
+        $fast = $this->controls($settings, AssuranceProfile::Fast);
         $this->assertSame(['style', 'static-analysis', 'tests'], array_keys($fast));
         $this->assertEquals(new PlannedControl(AssuranceControl::Tests, ['test', '--suite=Unit'], required: true, origin: ControlOrigin::Project), $fast['tests']);
         $this->assertSame(ControlOrigin::Profile, $fast['style']->origin);
 
-        $plan = AssurancePlan::resolve($settings, 'standard');
-        $standard = $this->controls($settings, 'standard');
+        $plan = AssurancePlan::resolve($settings, AssuranceProfile::Standard);
+        $standard = $this->controls($settings, AssuranceProfile::Standard);
         $this->assertSame([AssuranceControl::Dependencies], $plan->disabled);
         $this->assertSame(['style', 'static-analysis', 'tests', 'mutation', 'architecture', 'security-scan'], array_keys($standard));
         $this->assertEquals(new PlannedControl(AssuranceControl::SecurityScan, ['security:scan'], required: true, origin: ControlOrigin::Project), $standard['security-scan']);
@@ -126,18 +126,18 @@ final class AssurancePlanTest extends TestCase
     public function theOrderOfARunDoesNotDependOnTheOrderOfTheConfiguration(): void
     {
         $entries = array_fill_keys(self::CONTROLS, true);
-        $forward = AssurancePlan::resolve(['profiles' => ['fast' => $entries]], 'fast');
-        $backward = AssurancePlan::resolve(['profiles' => ['fast' => array_reverse($entries, true)]], 'fast');
+        $forward = AssurancePlan::resolve(['profiles' => ['fast' => $entries]], AssuranceProfile::Fast);
+        $backward = AssurancePlan::resolve(['profiles' => ['fast' => array_reverse($entries, true)]], AssuranceProfile::Fast);
 
         $this->assertSame(self::CONTROLS, $this->names($forward));
         $this->assertEquals($forward->controls, $backward->controls);
-        $this->assertEquals($forward, AssurancePlan::resolve(['profiles' => ['fast' => $entries]], 'fast'));
+        $this->assertEquals($forward, AssurancePlan::resolve(['profiles' => ['fast' => $entries]], AssuranceProfile::Fast));
     }
 
     #[Test]
     public function removingAControlTheProfileDoesNotSelectChangesNothing(): void
     {
-        $plan = AssurancePlan::resolve(['profiles' => ['fast' => ['mutation' => false, 'tests' => false]]], 'fast');
+        $plan = AssurancePlan::resolve(['profiles' => ['fast' => ['mutation' => false, 'tests' => false]]], AssuranceProfile::Fast);
 
         $this->assertSame([], $plan->disabled);
         $this->assertSame(['style', 'static-analysis'], $this->names($plan));
@@ -146,8 +146,8 @@ final class AssurancePlanTest extends TestCase
     #[Test]
     public function noControlStartsAnActiveScanOrAnImageScan(): void
     {
-        foreach (['fast', 'standard'] as $profile) {
-            $plan = AssurancePlan::resolve(['profiles' => [$profile => array_fill_keys(self::CONTROLS, true)]], $profile);
+        foreach (AssuranceProfile::cases() as $profile) {
+            $plan = AssurancePlan::resolve(['profiles' => [$profile->value => array_fill_keys(self::CONTROLS, true)]], $profile);
             $commands = array_map(static fn(PlannedControl $planned): string => $planned->command[0], $plan->controls);
 
             $this->assertCount(\count(self::CONTROLS), $commands);
@@ -171,7 +171,7 @@ final class AssurancePlanTest extends TestCase
         $this->assertSame(array_fill(0, \count($limits), \count(self::CONTROLS)), array_column($limits, 'maxItems'));
     }
 
-    /** @return iterable<string, array{array<array-key, mixed>, string|null, string}> */
+    /** @return iterable<string, array{array<array-key, mixed>, AssuranceProfile|null, string}> */
     public static function refusedSettings(): iterable
     {
         yield 'unknown entry' => [['profil' => 'fast'], null, 'assurance: unknown entry'];
@@ -184,7 +184,7 @@ final class AssurancePlanTest extends TestCase
         yield 'control that does not exist' => [['profiles' => ['standard' => ['security:dast' => true]]], null, 'assurance.profiles.standard: unknown entry'];
         yield 'explicit null profile' => [['profile' => null], null, 'assurance: "profile" is fast or standard'];
         yield 'explicit null profiles' => [['profiles' => null], null, 'assurance: "profile" is fast or standard'];
-        yield 'explicit null unselected profile' => [['profiles' => ['fast' => null]], 'standard', 'assurance.profiles.fast: expected an array of controls'];
+        yield 'explicit null unselected profile' => [['profiles' => ['fast' => null]], AssuranceProfile::Standard, 'assurance.profiles.fast: expected an array of controls'];
         yield 'control that is neither a switch nor an array' => [['profiles' => ['fast' => ['tests' => 'yes']]], null, 'assurance.profiles.fast.tests: expected true, false or an array'];
         yield 'unknown setting of a control' => [['profiles' => ['fast' => ['tests' => ['requried' => false]]]], null, 'assurance.profiles.fast.tests: unknown entry'];
         yield 'required that is not a boolean' => [['profiles' => ['fast' => ['tests' => ['required' => 0]]]], null, 'assurance.profiles.fast.tests.required: expected true or false'];
@@ -195,14 +195,13 @@ final class AssurancePlanTest extends TestCase
         yield 'argument with a control character' => [['profiles' => ['fast' => ['tests' => ['arguments' => ["--x\e[2J"]]]]], null, 'assurance.profiles.fast.tests.arguments: each argument'];
         yield 'argument that is not UTF-8' => [['profiles' => ['fast' => ['tests' => ['arguments' => ["--x=\xff"]]]]], null, 'assurance.profiles.fast.tests.arguments: each argument'];
         yield 'argument that is too long' => [['profiles' => ['fast' => ['tests' => ['arguments' => [str_repeat('x', 1025)]]]]], null, 'assurance.profiles.fast.tests.arguments: each argument'];
-        yield 'a mistake in the profile that is not selected' => [['profiles' => ['fast' => ['unknown' => true]]], 'standard', 'assurance.profiles.fast: unknown entry'];
-        yield 'profile the caller asks for and that does not exist' => [[], 'strict', 'Unknown profile'];
+        yield 'a mistake in the profile that is not selected' => [['profiles' => ['fast' => ['unknown' => true]]], AssuranceProfile::Standard, 'assurance.profiles.fast: unknown entry'];
     }
 
     /** @param array<array-key, mixed> $settings */
     #[Test]
     #[DataProvider('refusedSettings')]
-    public function settingsThatAreNotUnderstoodAreRefusedWithTheirPlace(array $settings, ?string $profile, string $message): void
+    public function settingsThatAreNotUnderstoodAreRefusedWithTheirPlace(array $settings, ?AssuranceProfile $profile, string $message): void
     {
         try {
             AssurancePlan::resolve($settings, $profile);

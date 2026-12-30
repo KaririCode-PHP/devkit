@@ -16,12 +16,12 @@ final class SecurityConfigurationRecord
     {
         $transport = $configuration->composerTransport;
         $record = [
-            'schema_version' => $transport instanceof ComposerTransport ? '1.1' : '1.0',
+            'schema_version' => $transport instanceof ComposerTransport ? SecurityConfiguration::VERSION_WITH_TRANSPORT : SecurityConfiguration::VERSION,
             'required' => $configuration->required,
             'providers' => array_map(self::provider(...), $configuration->providers),
         ];
         if ($transport instanceof ComposerTransport) {
-            $record['composer_transport'] = null === $transport->endpoint ? ['mode' => 'direct'] : ['mode' => 'proxy', 'endpoint' => $transport->endpoint];
+            $record['composer_transport'] = null === $transport->endpoint ? ['mode' => ComposerTransport::DIRECT] : ['mode' => ComposerTransport::PROXY, 'endpoint' => $transport->endpoint];
         }
 
         return $record;
@@ -31,7 +31,7 @@ final class SecurityConfigurationRecord
     private static function provider(ConfiguredProvider $provider): array
     {
         return [
-            'version' => $provider->version,
+            'version' => $provider->version->text,
             'path' => $provider->pin->path,
             'sha256' => $provider->pin->sha256->digits,
             'timeout_ms' => $provider->pin->budget->timeoutMs,

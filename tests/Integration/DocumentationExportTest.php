@@ -7,14 +7,12 @@ namespace KaririCode\Devkit\Tests\Integration;
 use KaririCode\Devkit\Command\DocumentationExportCommand;
 use KaririCode\Devkit\Core\DocumentationKnowledgeExport;
 use KaririCode\Devkit\Core\ProcessExecutor;
-use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationExportCommand::class)]
 #[CoversClass(DocumentationKnowledgeExport::class)]
-#[CoversClass(InvalidDocumentationCommandArgumentsException::class)]
 final class DocumentationExportTest extends KcodeTestCase
 {
     #[Test]
@@ -132,6 +130,11 @@ final class DocumentationExportTest extends KcodeTestCase
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
         $this->assertFalse($report['passed']);
         $this->assertContains('release: Local release tag does not resolve to the inspected revision: v9.9.9', $report['issues']);
+
+        foreach (['', 'v1.2', 'latest', 'v1.2.3+build'] as $tag) {
+            $result = $this->kcode(['docs:export', '--release=' . $tag]);
+            $this->assertSame([1, '', "✗ Expected a version tag such as v1.2.3.\n"], [$result['exitCode'], $result['stdout'], $result['stderr']], $tag);
+        }
     }
 
     private function fixture(): void

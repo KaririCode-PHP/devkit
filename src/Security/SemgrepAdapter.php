@@ -275,10 +275,10 @@ final readonly class SemgrepAdapter implements ScanProvider
     }
 
     /** Rules name a CWE as "CWE-89: title", alone or first in a list; anything else stays unclassified. */
-    private function cwe(mixed $declared): ?string
+    private function cwe(mixed $declared): ?CweId
     {
         $first = Decoded::string(\is_array($declared) ? ($declared[0] ?? null) : $declared);
 
-        return null !== $first && 1 === preg_match('/\ACWE-[1-9][0-9]{0,8}(?![0-9])/', $first, $match) ? $match[0] : null;
+        return null === $first ? null : CweId::leading($first);
     }
 }

@@ -8,7 +8,7 @@ use KaririCode\Devkit\Documentation\Boundary;
 use KaririCode\Devkit\Documentation\BoundaryReport;
 use KaririCode\Devkit\Documentation\BoundaryViolation;
 use KaririCode\Devkit\Documentation\Dependency;
-use KaririCode\Devkit\Exception\InvalidDocumentationBoundaryException;
+use KaririCode\Devkit\ValueObject\Refusal;
 
 /**
  * Checks the dependencies of a project against the directions between namespaces that `docs:architecture --forbid`
@@ -23,18 +23,18 @@ final class DocumentationArchitectureBoundaries
 
     /**
      * @param list<string> $arguments
-     * @return list<Boundary>
+     * @return list<Boundary>|Refusal Why there are no boundaries, when an argument is none
      */
-    public function parse(array $arguments): array
+    public function parse(array $arguments): array|Refusal
     {
         $rules = [];
         foreach ($arguments as $argument) {
             if (! str_starts_with($argument, self::OPTION)) {
-                throw InvalidDocumentationBoundaryException::invalidOption();
+                return new Refusal('Expected --forbid=SourceNamespace:TargetNamespace.');
             }
             $parts = explode(':', substr($argument, \strlen(self::OPTION)));
             if (2 !== \count($parts) || ! $this->valid($parts[0]) || ! $this->valid($parts[1])) {
-                throw InvalidDocumentationBoundaryException::invalidNamespacePair($argument);
+                return new Refusal('Invalid namespace boundary.');
             }
             $rules[] = new Boundary(strtolower($parts[0]), strtolower($parts[1]));
         }

@@ -11,7 +11,6 @@ use KaririCode\Devkit\Core\DocumentationPortalPage;
 use KaririCode\Devkit\Documentation\AdmittedExport;
 use KaririCode\Devkit\Documentation\ExportedInventoryProblem;
 use KaririCode\Devkit\Documentation\Locale;
-use KaririCode\Devkit\Documentation\PackageName;
 use KaririCode\Devkit\Documentation\PortalCatalog;
 use KaririCode\Devkit\Documentation\PortalCatalogRecord;
 use KaririCode\Devkit\Documentation\PortalComponent;
@@ -19,6 +18,7 @@ use KaririCode\Devkit\Documentation\PortalPageKind;
 use KaririCode\Devkit\Documentation\PortalRoute;
 use KaririCode\Devkit\Documentation\PortalRouteRecord;
 use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\PackageName;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 

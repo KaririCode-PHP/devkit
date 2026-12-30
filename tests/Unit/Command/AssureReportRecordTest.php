@@ -10,6 +10,7 @@ use KaririCode\Devkit\Command\AssureReportRecord;
 use KaririCode\Devkit\Core\AssuranceControl;
 use KaririCode\Devkit\Core\AssuranceDecision;
 use KaririCode\Devkit\Core\AssurancePlan;
+use KaririCode\Devkit\Core\AssuranceProfile;
 use KaririCode\Devkit\Core\CheckOutcome;
 use KaririCode\Devkit\Core\ControlReason;
 use KaririCode\Devkit\Core\ControlResult;
@@ -42,7 +43,7 @@ final class AssureReportRecordTest extends TestCase
     #[Test]
     public function aRunIsReportedWithItsPlanItsResultsAndItsDecision(): void
     {
-        $plan = AssurancePlan::resolve(['profiles' => ['fast' => ['style' => false]]], 'fast');
+        $plan = AssurancePlan::resolve(['profiles' => ['fast' => ['style' => false]]], AssuranceProfile::Fast);
         $results = [new ControlResult(AssuranceControl::StaticAnalysis, ControlReason::Findings, 1, 250)];
         $report = new AssureReport(AssureMode::Run, CheckOutcome::Failed, $plan, $results, AssuranceDecision::of($plan->controls, $results), Sha256::from(str_repeat('d', 64)));
 
@@ -65,7 +66,7 @@ final class AssureReportRecordTest extends TestCase
     #[Test]
     public function aPlanThatWasShownIsPlannedAndNotPassed(): void
     {
-        $fields = AssureReportRecord::fields(new AssureReport(AssureMode::Plan, CheckOutcome::Passed, AssurancePlan::resolve([], 'fast')));
+        $fields = AssureReportRecord::fields(new AssureReport(AssureMode::Plan, CheckOutcome::Passed, AssurancePlan::resolve([], AssuranceProfile::Fast)));
 
         $this->assertSame([...self::NOTHING, 'mode' => 'plan', 'outcome' => 'planned', 'exit_code' => 0, 'profile' => 'fast', 'controls' => [
             ['id' => 'style', 'category' => 'quality', 'command' => ['cs:fix', '--check'], 'required' => true, 'origin' => 'profile'],

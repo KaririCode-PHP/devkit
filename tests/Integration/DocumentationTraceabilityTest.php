@@ -7,7 +7,6 @@ namespace KaririCode\Devkit\Tests\Integration;
 use KaririCode\Devkit\Command\DocumentationTraceabilityCommand;
 use KaririCode\Devkit\Core\DocumentationTraceability;
 use KaririCode\Devkit\Documentation\TraceLinkProblem;
-use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -15,7 +14,6 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(DocumentationTraceabilityCommand::class)]
 #[CoversClass(DocumentationTraceability::class)]
 #[CoversClass(TraceLinkProblem::class)]
-#[CoversClass(InvalidDocumentationCommandArgumentsException::class)]
 final class DocumentationTraceabilityTest extends KcodeTestCase
 {
     #[Test]

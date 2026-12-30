@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Core;
 
 use Closure;
 use KaririCode\Devkit\Exception\QualityScriptWorkspaceException;
+use KaririCode\Devkit\Security\Workspace;
 
 /**
  * Gives a PHP process the quality scripts kcode bundles. The CLI cannot execute phar:// files directly, so
@@ -38,7 +39,7 @@ final readonly class BundledFiles
     public function with(array $contents, Closure $work): mixed
     {
         $directory = $this->executor->isContainerized() ? $this->context->devkitDir : sys_get_temp_dir();
-        if (! is_dir($directory) && ! @mkdir($directory, 0o700, true) && ! is_dir($directory)) {
+        if (! is_dir($directory) && ! @mkdir($directory, Workspace::OWNER_ONLY, true) && ! is_dir($directory)) {
             throw QualityScriptWorkspaceException::directoryUnavailable();
         }
         $files = [];

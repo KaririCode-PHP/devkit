@@ -22,7 +22,7 @@ final class PerformanceFindingRecord
         return [
             'schema_version' => self::SCHEMA_VERSION,
             'provider' => self::PROVIDER,
-            'provider_version' => $finding->providerVersion,
+            'provider_version' => $finding->providerVersion->text,
             'provider_sha256' => $finding->providerSha256->digits,
             'rule' => $finding->rule->value,
             'subject' => $finding->subject,

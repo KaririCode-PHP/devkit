@@ -19,6 +19,7 @@ use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\SecurityPolicyEngine;
 use KaririCode\Devkit\Security\SecurityPolicyReader;
 use KaririCode\Devkit\Security\Severity;
+use KaririCode\Devkit\Tests\Unit\Support\Versions;
 use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -64,7 +65,7 @@ final class SecurityPolicyEngineTest extends TestCase
     /** @param list<SecurityFinding> $findings */
     private function report(string $id = 'audit', ScanStatus $status = ScanStatus::Complete, array $findings = [], string $version = '1.0', ?string $digest = null, ?string $scope = null): ProviderScanReport
     {
-        return new ProviderScanReport(new ReportOrigin($id, $version, Sha256::from($digest ?? $this->pin()), Sha256::from($scope ?? $this->scope())), $status, $findings);
+        return new ProviderScanReport(new ReportOrigin($id, Versions::of($version), Sha256::from($digest ?? $this->pin()), Sha256::from($scope ?? $this->scope())), $status, $findings);
     }
 
     private function finding(string $severity, string $provider = 'audit'): SecurityFinding
@@ -193,42 +194,38 @@ final class SecurityPolicyEngineTest extends TestCase
     /** @param array<int, mixed> $findings */
     #[Test]
     #[DataProvider('invalidReports')]
-    public function namesTheFirstCheckAnInvalidReportFails(string $provider, string $version, array $findings, string $message): void
+    public function namesTheFirstCheckAnInvalidReportFails(string $provider, array $findings, string $message): void
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage($message);
-        new ProviderScanReport(new ReportOrigin($provider, $version, Sha256::from($this->pin()), Sha256::from($this->scope())), ScanStatus::Complete, $findings);
+        new ProviderScanReport(new ReportOrigin($provider, Versions::of('1.0'), Sha256::from($this->pin()), Sha256::from($this->scope())), ScanStatus::Complete, $findings);
     }
 
-    /** @return iterable<string, array{string, string, array<int, mixed>, string}> */
+    /** @return iterable<string, array{string, array<int, mixed>, string}> */
     public static function invalidReports(): iterable
     {
         $metadata = 'Invalid provider report metadata.';
-        yield 'empty provider' => ['', '1.0', [], $metadata];
-        yield 'provider with a capital' => ['Audit', '1.0', [], $metadata];
-        yield 'provider starting with a digit' => ['1audit', '1.0', [], $metadata];
-        yield 'provider longer than 64 characters' => ['a' . str_repeat('b', 64), '1.0', [], $metadata];
-        yield 'provider with a final line break' => ["audit\n", '1.0', [], $metadata];
-        yield 'empty version' => ['audit', '', [], $metadata];
-        yield 'version starting with a dot' => ['audit', '.1', [], $metadata];
-        yield 'version with a space' => ['audit', '1 0', [], $metadata];
-        yield 'version longer than 64 characters' => ['audit', '1' . str_repeat('0', 64), [], $metadata];
-        yield 'findings that are not a list' => ['audit', '1.0', [1 => 'finding'], $metadata];
-        yield 'metadata before findings' => ['Audit', '1.0', ['finding'], $metadata];
-        yield 'a finding that is not a finding' => ['audit', '1.0', ['finding'], 'Invalid finding in provider report.'];
+        yield 'empty provider' => ['', [], $metadata];
+        yield 'provider with a capital' => ['Audit', [], $metadata];
+        yield 'provider starting with a digit' => ['1audit', [], $metadata];
+        yield 'provider longer than 64 characters' => ['a' . str_repeat('b', 64), [], $metadata];
+        yield 'provider with a final line break' => ["audit\n", [], $metadata];
+        yield 'findings that are not a list' => ['audit', [1 => 'finding'], $metadata];
+        yield 'metadata before findings' => ['Audit', ['finding'], $metadata];
+        yield 'a finding that is not a finding' => ['audit', ['finding'], 'Invalid finding in provider report.'];
     }
 
     #[Test]
     public function holdsAtMostTheFindingBudgetAndTheLongestNames(): void
     {
         $finding = $this->finding('low');
-        $long = new ProviderScanReport(new ReportOrigin('a' . str_repeat('b', 63), '1' . str_repeat('0', 63), Sha256::from($this->pin()), Sha256::from($this->scope())), ScanStatus::Complete, array_fill(0, ProviderScanReport::MAX_FINDINGS, $finding));
+        $long = new ProviderScanReport(new ReportOrigin('a' . str_repeat('b', 63), Versions::of('1' . str_repeat('0', 63)), Sha256::from($this->pin()), Sha256::from($this->scope())), ScanStatus::Complete, array_fill(0, ProviderScanReport::MAX_FINDINGS, $finding));
         $this->assertCount(ProviderScanReport::MAX_FINDINGS, $long->findings);
-        $this->assertSame(['a' . str_repeat('b', 63), '1' . str_repeat('0', 63), $this->pin(), $this->scope(), ScanStatus::Complete], [$long->provider, $long->version, $long->sha256->digits, $long->scope->digits, $long->status]);
+        $this->assertSame(['a' . str_repeat('b', 63), '1' . str_repeat('0', 63), $this->pin(), $this->scope(), ScanStatus::Complete], [$long->provider, $long->version->text, $long->sha256->digits, $long->scope->digits, $long->status]);
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Invalid provider report metadata.');
-        new ProviderScanReport(new ReportOrigin('audit', '1.0', Sha256::from($this->pin()), Sha256::from($this->scope())), ScanStatus::Complete, array_fill(0, ProviderScanReport::MAX_FINDINGS + 1, $finding));
+        new ProviderScanReport(new ReportOrigin('audit', Versions::of('1.0'), Sha256::from($this->pin()), Sha256::from($this->scope())), ScanStatus::Complete, array_fill(0, ProviderScanReport::MAX_FINDINGS + 1, $finding));
     }
 
     #[Group('fail-closed')]

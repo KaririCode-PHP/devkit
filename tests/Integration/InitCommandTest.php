@@ -144,6 +144,25 @@ final class InitCommandTest extends KcodeTestCase
         $this->assertStringNotContainsString('redundant', $inUse);
     }
 
+    #[Test]
+    public function generatesTheToolchainAndNamesTheFileThatHidesItsHint(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        touch($this->projectRoot . '/Makefile');
+        chmod($this->projectRoot . '/Makefile', 0o000);
+
+        $result = $this->kcode(['init', '--skip-install']);
+
+        $this->assertSame([0, ''], [$result['exitCode'], $result['stderr']]);
+        $this->assertStringEndsWith(
+            "⚠ Cannot read \"{$this->projectRoot}/Makefile\". Check filesystem permissions.\n",
+            $this->plain($result['stdout']),
+        );
+        $this->assertFileExists($this->projectRoot . '/.kcode/phpstan.neon');
+    }
+
     /** A stand-in Composer that installs nothing and runs a shell script body; returns its path. */
     private function composer(string $body): string
     {

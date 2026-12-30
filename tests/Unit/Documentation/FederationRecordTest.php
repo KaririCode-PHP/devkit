@@ -12,7 +12,6 @@ use KaririCode\Devkit\Documentation\ComponentSymbol;
 use KaririCode\Devkit\Documentation\DependencyStatus;
 use KaririCode\Devkit\Documentation\Federation;
 use KaririCode\Devkit\Documentation\FederationRecord;
-use KaririCode\Devkit\Documentation\PackageName;
 use KaririCode\Devkit\Documentation\Reference;
 use KaririCode\Devkit\Documentation\ReferenceCount;
 use KaririCode\Devkit\Documentation\ReferenceCountRecord;
@@ -21,6 +20,7 @@ use KaririCode\Devkit\Documentation\ReleaseTag;
 use KaririCode\Devkit\Documentation\SymbolIdentity;
 use KaririCode\Devkit\Documentation\SymbolIdentityRecord;
 use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\PackageName;
 use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -53,7 +53,7 @@ final class FederationRecordTest extends TestCase
         $reference = new Reference('App\Service', 'Lib\Contract', 'implements', DependencyStatus::OutsideInventory, 'src/Service.php', 12);
         $federation = new Federation(
             true,
-            [new AdmittedExport($app, '{}', GitRevision::from(str_repeat('c', 40)), ReleaseTag::from('v1.0.0')), new AdmittedExport($lib, '[]')],
+            [new AdmittedExport($app, '{}', GitRevision::from(str_repeat('c', 40)), ReleaseTag::tryFrom('v1.0.0')), new AdmittedExport($lib, '[]')],
             [$twin, $contract],
             [new ComponentDependency($app, $reference, [$contract]), new ComponentDependency($lib, $reference, [])],
             new ComponentGraph([new ComponentCoupling($app, 0, 1), new ComponentCoupling($lib, 1, 0)], [new ReferenceCount('example/app', 'example/lib', 1)], [['example/app', 'example/lib']]),

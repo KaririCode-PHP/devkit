@@ -7,7 +7,7 @@ namespace KaririCode\Devkit\Command;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationKnowledgeExport;
 use KaririCode\Devkit\Documentation\KnowledgeExportRecord;
-use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
+use KaririCode\Devkit\ValueObject\Refusal;
 use Override;
 
 /**
@@ -45,10 +45,15 @@ final class DocumentationExportCommand extends AbstractCommand
         if (1 === \count($arguments) && str_starts_with($arguments[0], self::RELEASE)) {
             $tag = substr($arguments[0], \strlen(self::RELEASE));
         } elseif ([] !== $arguments && ['--provenance'] !== $arguments) {
-            throw InvalidDocumentationCommandArgumentsException::duringExport();
+            $this->error('Expected --provenance, --release=TAG or no arguments.');
+
+            return 1;
         }
 
         $export = new DocumentationKnowledgeExport()->build($devkit->context()->projectRoot, ['--provenance'] === $arguments, $tag);
+        if ($export instanceof Refusal) {
+            return $this->refuse($export, 1);
+        }
         $this->line(json_encode(KnowledgeExportRecord::fields($export), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
         return [] === $export->issues ? 0 : 1;

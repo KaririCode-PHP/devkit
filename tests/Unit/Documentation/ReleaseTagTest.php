@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Documentation;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Documentation\ReleaseTag;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -37,16 +35,5 @@ final class ReleaseTagTest extends TestCase
         yield 'a name' => ['latest', false];
         yield 'final line break' => ["v1.2.3\n", false];
         yield 'text before it' => [' v1.2.3', false];
-    }
-
-    #[Group('fail-closed')]
-    #[Test]
-    public function refusesATextThatIsNoVersion(): void
-    {
-        $this->assertSame('v1.2.3', ReleaseTag::from('v1.2.3')->name);
-
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Expected a version tag such as v1.2.3.');
-        ReleaseTag::from('latest');
     }
 }

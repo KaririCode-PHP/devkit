@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\DocumentationArtifactFiles;
 use KaririCode\Devkit\Core\DocumentationPortalCatalog;
 use KaririCode\Devkit\Documentation\PortalCatalogRecord;
-use KaririCode\Devkit\Exception\MissingDocumentationArtifactArgumentException;
-use KaririCode\Devkit\Exception\UnreadableKnowledgeArtifactException;
+use KaririCode\Devkit\ValueObject\Refusal;
 use Override;
 
 /**
@@ -44,14 +44,13 @@ final class DocumentationPortalCommand extends AbstractCommand
             array_shift($arguments);
         }
         if ([] === $arguments) {
-            throw MissingDocumentationArtifactArgumentException::withArtifactPaths();
+            $this->error('Expected knowledge artifact file paths.');
+
+            return 1;
         }
-        $artifacts = [];
-        foreach ($arguments as $path) {
-            if (! is_file($path) || false === ($bytes = @file_get_contents($path))) {
-                throw UnreadableKnowledgeArtifactException::fileCannotBeRead($path);
-            }
-            $artifacts[] = $bytes;
+        $artifacts = DocumentationArtifactFiles::read($arguments);
+        if ($artifacts instanceof Refusal) {
+            return $this->refuse($artifacts, 1);
         }
         $catalog = new DocumentationPortalCatalog()->build($artifacts, ! $preview);
         $this->line(json_encode(PortalCatalogRecord::fields($catalog), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));

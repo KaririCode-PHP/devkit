@@ -8,6 +8,7 @@ use const JSON_PRETTY_PRINT;
 use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
+use KaririCode\Devkit\Core\CheckOutcome;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\PerformanceWorkspaceException;
 use KaririCode\Devkit\Performance\PerformanceEvidence;
@@ -42,6 +43,13 @@ abstract class AbstractPerformanceCommand extends AbstractCommand
         return true;
     }
 
+    /** Nothing was measured: 1 would say that the check ran and found something. */
+    #[Override]
+    public function failed(array $arguments, int $status): int
+    {
+        return CheckOutcome::Incomplete->exitCode();
+    }
+
     /** The commit of the project; null when git cannot tell it. */
     protected function revision(Devkit $devkit): ?GitRevision
     {
@@ -65,7 +73,7 @@ abstract class AbstractPerformanceCommand extends AbstractCommand
     protected function privateDirectory(Devkit $devkit): string
     {
         $parent = $devkit->executor()->isContainerized() ? $devkit->context()->devkitDir : sys_get_temp_dir();
-        if (! is_dir($parent) && ! @mkdir($parent, 0o700, true) && ! is_dir($parent)) {
+        if (! is_dir($parent) && ! @mkdir($parent, Workspace::OWNER_ONLY, true) && ! is_dir($parent)) {
             throw PerformanceWorkspaceException::parentDirectoryFailed($parent);
         }
 

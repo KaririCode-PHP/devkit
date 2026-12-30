@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Exception\BundledSpecificationException;
+use KaririCode\Devkit\ValueObject\PackageName;
 
 /**
  * Gives the lowest ASVS level that the specification accepts for a package (§22), as its manifest states it: one level

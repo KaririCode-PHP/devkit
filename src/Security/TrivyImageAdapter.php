@@ -282,17 +282,18 @@ final class TrivyImageAdapter implements ScanProvider
     {
         return new FindingClassification(
             $severity,
-            cve: 1 === preg_match('/\ACVE-[0-9]{4}-[0-9]{4,16}\z/', $id) ? $id : null,
+            cve: CveId::tryFrom($id),
             cwe: $this->weakness($vulnerability->CweIDs ?? []),
             cvss: $this->cvss($vulnerability),
         );
     }
 
     /** The first well-formed CWE identifier Trivy lists for a vulnerability. */
-    private function weakness(mixed $weaknesses): ?string
+    private function weakness(mixed $weaknesses): ?CweId
     {
-        foreach (Decoded::strings($weaknesses) as $weakness) {
-            if (1 === preg_match('/\ACWE-[1-9][0-9]{0,8}\z/', $weakness)) {
+        foreach (Decoded::strings($weaknesses) as $text) {
+            $weakness = CweId::tryFrom($text);
+            if ($weakness instanceof CweId) {
                 return $weakness;
             }
         }

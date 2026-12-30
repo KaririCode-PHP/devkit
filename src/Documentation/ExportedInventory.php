@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Documentation;
 
+use KaririCode\Devkit\ValueObject\PackageName;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**

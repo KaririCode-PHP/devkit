@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Performance;
 
 use KaririCode\Devkit\Exception\InvalidPerformanceFindingException;
 use KaririCode\Devkit\ValueObject\Sha256;
+use KaririCode\Devkit\ValueObject\ToolVersion;
 
 /**
  * Tells where the performance scanner found a loop that a rule flags: the file relative to the project root, the line
@@ -20,13 +21,12 @@ final readonly class PerformanceFinding
         public string $subject,
         public int $line,
         public int $occurrence,
-        public string $providerVersion,
+        public ToolVersion $providerVersion,
         public Sha256 $providerSha256,
     ) {
         self::subject($subject);
         self::positive($line);
         self::positive($occurrence);
-        self::version($providerVersion);
     }
 
     /** The key of the finding in a baseline: rule, file, line and occurrence. */
@@ -59,13 +59,6 @@ final readonly class PerformanceFinding
     {
         if ($value < 1) {
             throw InvalidPerformanceFindingException::invalidPosition();
-        }
-    }
-
-    private static function version(string $value): void
-    {
-        if (1 !== preg_match('/\A[A-Za-z0-9][A-Za-z0-9._+-]{0,63}\z/', $value)) {
-            throw InvalidPerformanceFindingException::invalidField();
         }
     }
 }

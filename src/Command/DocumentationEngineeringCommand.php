@@ -10,7 +10,6 @@ use KaririCode\Devkit\Core\DocumentationTraceability;
 use KaririCode\Devkit\Core\DocumentationTraceabilityCoverage;
 use KaririCode\Devkit\Documentation\EvidenceRecord;
 use KaririCode\Devkit\Documentation\TraceabilityCoverageRecord;
-use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
 /**
@@ -45,7 +44,9 @@ final class DocumentationEngineeringCommand extends AbstractCommand
     public function execute(Devkit $devkit, array $arguments): int
     {
         if ([] !== $arguments && ['--strict'] !== $arguments) {
-            throw InvalidDocumentationCommandArgumentsException::withStrictMode();
+            $this->error('Expected --strict or no arguments.');
+
+            return 1;
         }
         $root = $devkit->context()->projectRoot;
         $strict = [] !== $arguments;

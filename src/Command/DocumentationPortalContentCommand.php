@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\DocumentationArtifactFiles;
 use KaririCode\Devkit\Core\DocumentationPortalContent;
 use KaririCode\Devkit\Documentation\PortalContentRecord;
-use KaririCode\Devkit\Exception\MissingDocumentationArtifactArgumentException;
-use KaririCode\Devkit\Exception\UnreadableKnowledgeArtifactException;
+use KaririCode\Devkit\ValueObject\Refusal;
 use Override;
 
 /**
@@ -45,13 +45,15 @@ final class DocumentationPortalContentCommand extends AbstractCommand
             array_shift($arguments);
         }
         if (1 !== \count($arguments)) {
-            throw MissingDocumentationArtifactArgumentException::withOneArtifact();
+            $this->error('Expected one knowledge artifact file.');
+
+            return 1;
         }
-        $path = $arguments[0];
-        if (! is_file($path) || false === ($bytes = @file_get_contents($path))) {
-            throw UnreadableKnowledgeArtifactException::fileCannotBeRead($path);
+        $artifacts = DocumentationArtifactFiles::read($arguments);
+        if ($artifacts instanceof Refusal) {
+            return $this->refuse($artifacts, 1);
         }
-        $content = new DocumentationPortalContent()->build($devkit->context()->projectRoot, $bytes, ! $preview);
+        $content = new DocumentationPortalContent()->build($devkit->context()->projectRoot, $artifacts[0], ! $preview);
         $this->line(json_encode(PortalContentRecord::fields($content), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
         return $content->passed ? 0 : 1;

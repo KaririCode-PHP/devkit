@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 use FilesystemIterator;
 use KaririCode\Devkit\Core\ComposerScriptRewriter;
 use KaririCode\Devkit\Core\MigrationDetector;
+use KaririCode\Devkit\Exception\UnreadableProjectFileException;
 use KaririCode\Devkit\Tests\Unit\Support\SeesWarnings;
 use KaririCode\Devkit\ValueObject\MigrationReport;
 use KaririCode\Devkit\ValueObject\ScriptRewrite;
@@ -141,25 +142,30 @@ final class MigrationDetectorTest extends TestCase
         self::assertSame([], $report->scriptRewrites);
     }
 
+    /** What was not read is no evidence that nothing is redundant. */
     #[Test]
-    public function detectFindsNothingInAComposerJsonItCannotRead(): void
+    public function detectNamesTheFileItCannotRead(): void
     {
         if (0 === posix_getuid()) {
             $this->markTestSkipped('The superuser reads every file.');
         }
-        file_put_contents($this->tmpDir . '/composer.json', json_encode([
-            'require-dev' => ['phpstan/phpstan' => '^2.0'],
-            'scripts' => ['test' => 'phpunit'],
-        ]));
-        chmod($this->tmpDir . '/composer.json', 0o000);
-        $report = null;
-        $warnings = $this->warningsOf(function () use (&$report): void {
-            $report = $this->detector->detect($this->tmpDir);
+        file_put_contents($this->tmpDir . '/composer.json', '{}');
+        $refused = [];
+        $warnings = $this->warningsOf(function () use (&$refused): void {
+            foreach (['Makefile', '.env.example', 'composer.json'] as $name) {
+                file_put_contents($this->tmpDir . '/' . $name, '{}');
+                chmod($this->tmpDir . '/' . $name, 0o000);
+
+                try {
+                    $this->detector->detect($this->tmpDir);
+                } catch (UnreadableProjectFileException $exception) {
+                    $refused[] = $exception->path;
+                }
+                chmod($this->tmpDir . '/' . $name, 0o600);
+            }
         });
 
-        $this->assertInstanceOf(MigrationReport::class, $report);
-        $this->assertSame([], $report->redundantPackages);
-        $this->assertSame([], $report->scriptRewrites);
+        $this->assertSame([$this->tmpDir . '/Makefile', $this->tmpDir . '/.env.example', $this->tmpDir . '/composer.json'], $refused);
         $this->assertSame([], $warnings);
     }
 

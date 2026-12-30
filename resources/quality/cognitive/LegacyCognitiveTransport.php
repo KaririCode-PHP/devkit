@@ -32,6 +32,12 @@ final readonly class LegacyCognitiveTransport
 {
     public const string BASELINE = 'tools/complexity-baseline.json';
 
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 64;
+
+    /** The tolerance of the benchmark that the exceptions were signed with. */
+    private const float SIGNED_TOLERANCE = 0.01;
+
     /** @param array<string, TransportedMethod> $accepted */
     private function __construct(private array $accepted) {}
 
@@ -86,7 +92,7 @@ final readonly class LegacyCognitiveTransport
     /** @return array<array-key, mixed> */
     private static function document(string $bytes): array
     {
-        return self::map(json_decode($bytes, true, 64, JSON_THROW_ON_ERROR));
+        return self::map(json_decode($bytes, true, self::MAX_DEPTH, JSON_THROW_ON_ERROR));
     }
 
     /** @return array<array-key, mixed> */
@@ -104,7 +110,7 @@ final readonly class LegacyCognitiveTransport
         // The committed JSON may be indented, but must use canonical string
         // escaping. A duplicate object key cannot survive this round trip.
         $compact = preg_replace('~"(?:[^"\\\\]|\\\\.)*"(*SKIP)(*F)|\\s+~s', '', $raw);
-        $encoded = json_encode(json_decode($raw, false, 64, JSON_THROW_ON_ERROR), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $encoded = json_encode(json_decode($raw, false, self::MAX_DEPTH, JSON_THROW_ON_ERROR), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if ($compact !== $encoded) {
             throw new RuntimeException('E-100: baseline has duplicate keys or noncanonical JSON encoding.');
         }
@@ -159,7 +165,7 @@ final readonly class LegacyCognitiveTransport
             'warmup' => 1,
             'reference' => null,
             'baseline' => $transport['baseline'] ?? null,
-            'tolerance' => 0.01,
+            'tolerance' => self::SIGNED_TOLERANCE,
         ];
         if (($lanes['legacy'] ?? null) !== $expected || ! \array_key_exists('problem', $lanes) || $lanes['problem'] !== null) {
             throw new RuntimeException('E-100: historical benchmark configuration changed.');
@@ -233,7 +239,7 @@ final readonly class LegacyCognitiveTransport
     {
         $relative = $reference['path'] ?? null;
         $ceiling = $reference['referenceCeiling'] ?? null;
-        if (! \is_string($relative) || ! \is_int($ceiling) || $ceiling <= 15) {
+        if (! \is_string($relative) || ! \is_int($ceiling) || $ceiling <= CognitiveComplexity::LIMIT) {
             throw new RuntimeException('E-100: invalid reference row.');
         }
         $path = self::exactPath($root, $relative);

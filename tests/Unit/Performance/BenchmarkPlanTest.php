@@ -20,6 +20,7 @@ use KaririCode\Devkit\Performance\PerformancePolicy;
 use KaririCode\Devkit\Performance\PerformanceSettings;
 use KaririCode\Devkit\Performance\RunMode;
 use KaririCode\Devkit\Performance\Workload;
+use KaririCode\Devkit\ValueObject\Refusal;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -94,30 +95,36 @@ final class BenchmarkPlanTest extends TestCase
         $this->assertSame([RunMode::Plain, RunMode::Jit], $plan->modes);
         $this->assertSame(0.3, $plan->tolerance);
         $this->assertSame('perf/instructions.json', $plan->baseline);
-        $this->assertSame([RunMode::Jit], $plan->withModes([RunMode::Jit])->modes);
     }
 
     #[Test]
-    public function modeSelectionIsImmutableAndDeduplicated(): void
+    public function selectsTheModesThatTheOptionNamesOnceEachAndKeepsThePlan(): void
     {
         $plan = BenchmarkPlanReader::read(['modes' => ['plain', 'jit']], $this->root, $this->standard());
-        $selected = $plan->withModes([RunMode::Jit, RunMode::Jit]);
+        $selected = $plan->withModes('jit,jit');
+
+        $this->assertInstanceOf(BenchmarkPlan::class, $selected);
         $this->assertSame([RunMode::Jit], $selected->modes);
         $this->assertSame([RunMode::Plain, RunMode::Jit], $plan->modes);
     }
 
     #[Test]
-    public function anEmptyTypedSelectionIsRefused(): void
+    #[DataProvider('refusedSelections')]
+    public function saysWhyItSelectsNoMode(string $names, string $reason): void
     {
-        $this->expectExceptionMessage('expected a non-empty list');
-        BenchmarkPlanReader::read([], $this->root, $this->standard())->withModes([]);
+        $refusal = BenchmarkPlanReader::read([], $this->root, $this->standard())->withModes($names);
+
+        $this->assertInstanceOf(Refusal::class, $refusal);
+        $this->assertSame($reason, $refusal->reason);
     }
 
-    #[Test]
-    public function aModeOutsideThePlanIsRefused(): void
+    /** @return iterable<string, array{string, string}> */
+    public static function refusedSelections(): iterable
     {
-        $this->expectExceptionMessage('--mode: jit is not one of performance.modes.');
-        BenchmarkPlanReader::read([], $this->root, $this->standard())->withModes([RunMode::Plain, RunMode::Jit]);
+        yield 'a mode that the plan does not have' => ['plain,jit', '--mode: jit is not one of performance.modes.'];
+        yield 'a mode that does not exist' => ['tracing', 'performance.modes: tracing is not plain, opcache or jit.'];
+        yield 'a mode that does not exist after one the plan does not have' => ['jit,tracing', 'performance.modes: tracing is not plain, opcache or jit.'];
+        yield 'nothing after a comma' => ['plain,', 'performance.modes: (invalid identifier) is not plain, opcache or jit.'];
     }
 
     #[Test]

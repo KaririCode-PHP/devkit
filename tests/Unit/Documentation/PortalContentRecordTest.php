@@ -15,7 +15,6 @@ use KaririCode\Devkit\Documentation\KnowledgeSection;
 use KaririCode\Devkit\Documentation\Locale;
 use KaririCode\Devkit\Documentation\MarkdownText;
 use KaririCode\Devkit\Documentation\Package;
-use KaririCode\Devkit\Documentation\PackageName;
 use KaririCode\Devkit\Documentation\PageFormat;
 use KaririCode\Devkit\Documentation\PortalAsset;
 use KaririCode\Devkit\Documentation\PortalCatalog;
@@ -32,6 +31,7 @@ use KaririCode\Devkit\Documentation\SectionReport;
 use KaririCode\Devkit\Documentation\Source;
 use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\PackageName;
 use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -71,7 +71,7 @@ final class PortalContentRecordTest extends TestCase
         $overview = new PortalRoute('/a/', $package, 'v1.0.0', PortalPageKind::Overview, 'example/library');
         $guide = new PortalRoute('/b/', $package, 'v1.0.0', PortalPageKind::Document, 'docs/guide.md', 'docs/guide.md', $sha256, locale: Locale::English);
         $service = new PortalRoute('/c/', $package, 'v1.0.0', PortalPageKind::ApiCandidate, 'Example\Service', 'src/Service.php', $sha256, 7);
-        $catalog = new PortalCatalog(true, [new PortalComponent(new AdmittedExport($package, '{}', GitRevision::from(str_repeat('b', 40)), ReleaseTag::from('v1.0.0')), 'v1.0.0', '/a/')], [$overview, $guide, $service], []);
+        $catalog = new PortalCatalog(true, [new PortalComponent(new AdmittedExport($package, '{}', GitRevision::from(str_repeat('b', 40)), ReleaseTag::tryFrom('v1.0.0')), 'v1.0.0', '/a/')], [$overview, $guide, $service], []);
         $inventory = new Inventory(new Package('example/library', '^8.4'), [
             new Source('docs/guide.md', SourceRole::Document, $sha256),
             new Source('docs/quality/report.json', SourceRole::Evidence, $sha256),

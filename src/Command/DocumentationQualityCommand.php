@@ -9,7 +9,6 @@ use KaririCode\Devkit\Core\DocumentationQuality;
 use KaririCode\Devkit\Documentation\ApiCoverageRecord;
 use KaririCode\Devkit\Documentation\CoverageMinimum;
 use KaririCode\Devkit\Documentation\ExampleVerificationRecord;
-use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
 /**
@@ -53,7 +52,9 @@ final class DocumentationQualityCommand extends AbstractCommand
     private function verifyExamples(string $root, array $arguments): int
     {
         if ([] !== $arguments && ['--require-complete'] !== $arguments) {
-            throw InvalidDocumentationCommandArgumentsException::withCompletionRequirement();
+            $this->error('Expected --require-complete or no arguments.');
+
+            return 1;
         }
         $verification = new DocumentationQuality()->verifyExamples($root, [] !== $arguments);
         $this->line(json_encode(ExampleVerificationRecord::fields($verification), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
@@ -66,7 +67,9 @@ final class DocumentationQualityCommand extends AbstractCommand
     {
         $minimum = 1 === \count($arguments) ? CoverageMinimum::ofOption($arguments[0]) : null;
         if ([] !== $arguments && ! $minimum instanceof CoverageMinimum) {
-            throw InvalidDocumentationCommandArgumentsException::withPercentageMinimum();
+            $this->error('Expected --min=0..100 or no arguments.');
+
+            return 1;
         }
         $coverage = new DocumentationQuality()->coverage($root, $minimum);
         $this->line(json_encode(ApiCoverageRecord::fields($coverage), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));

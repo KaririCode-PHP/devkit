@@ -18,7 +18,7 @@ final class SecurityPolicyReader
     public static function read(array $input): SecurityPolicy
     {
         ksort($input, SORT_STRING);
-        if (['minimum_blocking_severity', 'schema_version'] !== array_keys($input) || '1.0' !== $input['schema_version']) {
+        if (['minimum_blocking_severity', 'schema_version'] !== array_keys($input) || SecurityPolicy::VERSION !== $input['schema_version']) {
             throw InvalidSecurityPolicyException::schemaOrSeverityIsInvalid();
         }
 

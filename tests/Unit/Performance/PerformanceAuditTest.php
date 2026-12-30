@@ -26,6 +26,7 @@ use KaririCode\Devkit\Performance\PerformancePolicyEngine;
 use KaririCode\Devkit\Performance\PerformanceRule;
 use KaririCode\Devkit\Performance\PerformanceSarifRecord;
 use KaririCode\Devkit\Performance\PerformanceSettings;
+use KaririCode\Devkit\Tests\Unit\Support\Versions;
 use KaririCode\Devkit\ValueObject\GitRevision;
 use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -106,7 +107,7 @@ final class PerformanceAuditTest extends TestCase
     public function typedConstructionAlsoRejectsAnInvalidPosition(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        new PerformanceFinding(PerformanceRule::ShiftDrainedQueue, 'src/Queue.php', 0, 1, '1.0', Sha256::from(str_repeat('a', 64)));
+        new PerformanceFinding(PerformanceRule::ShiftDrainedQueue, 'src/Queue.php', 0, 1, Versions::of('1.0'), Sha256::from(str_repeat('a', 64)));
     }
 
     #[Test]
@@ -278,7 +279,8 @@ final class PerformanceAuditTest extends TestCase
 
         $this->assertSame(['src'], $scan->scope);
         $this->assertSame(4, $scan->filesScanned);
-        $this->assertSame(['src/Broken.php'], $scan->parseErrors);
+        $this->assertSame(['src/Broken.php', 'src/Hidden.php'], $scan->parseErrors);
+        $this->assertSame(['src/Hidden.php'], $scan->unreadable);
         $this->assertSame(12, $scan->durationMs);
         $this->assertEquals([PerformanceFindingReader::read($this->record())], $scan->findings);
     }
@@ -304,6 +306,7 @@ final class PerformanceAuditTest extends TestCase
         yield 'scope with a number' => [['scope' => ['src', 1]]];
         yield 'files as text' => [['files_scanned' => '4']];
         yield 'parse errors by name' => [['parse_errors' => ['src/Broken.php' => 'syntax']]];
+        yield 'no list of unreadable files' => [['unreadable' => null]];
         yield 'no duration' => [['duration_ms' => null]];
         yield 'before its findings are read' => [['duration_ms' => null, 'findings' => [['rule' => 'KC-PERF-026']]]];
     }
@@ -416,7 +419,7 @@ final class PerformanceAuditTest extends TestCase
      */
     private function audit(array $blocking, array $parseErrors = [], array $stale = []): AuditOutcome
     {
-        return new AuditOutcome(new AuditScan(['src'], 4, $parseErrors, 12, $blocking), new AuditEvaluation($blocking, 3, $stale));
+        return new AuditOutcome(new AuditScan(['src'], 4, $parseErrors, [], 12, $blocking), new AuditEvaluation($blocking, 3, $stale));
     }
 
     /** @return array<string, mixed> What the scanner prints */
@@ -426,7 +429,8 @@ final class PerformanceAuditTest extends TestCase
             'schema_version' => '1.0',
             'scope' => ['src'],
             'files_scanned' => 4,
-            'parse_errors' => ['src/Broken.php'],
+            'parse_errors' => ['src/Broken.php', 'src/Hidden.php'],
+            'unreadable' => ['src/Hidden.php'],
             'duration_ms' => 12,
             'findings' => [$this->record()],
         ];

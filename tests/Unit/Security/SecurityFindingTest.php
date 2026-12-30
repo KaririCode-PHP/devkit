@@ -202,7 +202,7 @@ final class SecurityFindingTest extends TestCase
         yield 'classification before subject' => [['subject' => '', 'severity' => 'severe'], 'Invalid finding classification.'];
         yield 'classification before location' => [['line' => 0, 'severity' => 'severe'], 'Invalid finding classification.'];
         yield 'classification before identifiers' => [['confidence' => 'certain', 'cwe' => 'CWE-0'], 'Invalid finding classification.'];
-        yield 'scores before identifiers' => [['cve' => 'CVE-foo', 'cvss_tenths' => 101], 'Invalid reported CVSS metadata.'];
+        yield 'identifiers before scores' => [['cve' => 'CVE-foo', 'cvss_tenths' => 101], 'Invalid vulnerability identifier.'];
     }
 
     #[Test]
@@ -212,6 +212,14 @@ final class SecurityFindingTest extends TestCase
             $record = SecurityFindingRecord::fields(SecurityFindingReader::read(array_replace($this->fixture(), ['cvss_tenths' => $score, 'cvss_vector' => $vector])));
             $this->assertSame([$score, $vector], [$record['cvss_tenths'], $record['cvss_vector']]);
         }
+    }
+
+    #[Test]
+    public function admitsAFindingThatNoIdentifierClassifies(): void
+    {
+        $record = SecurityFindingRecord::fields(SecurityFindingReader::read(array_replace($this->fixture(), ['cwe' => null])));
+
+        $this->assertSame([null, null], [$record['cve'], $record['cwe']]);
     }
 
     /** @return array<string, string|int|null> */

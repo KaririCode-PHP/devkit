@@ -10,6 +10,7 @@ use KaririCode\Devkit\Core\AssuranceControl;
 use KaririCode\Devkit\Core\AssuranceDecision;
 use KaririCode\Devkit\Core\AssuranceExecution;
 use KaririCode\Devkit\Core\AssurancePlan;
+use KaririCode\Devkit\Core\AssuranceProfile;
 use KaririCode\Devkit\Core\AssuranceRun;
 use KaririCode\Devkit\Core\AssuranceRunReader;
 use KaririCode\Devkit\Core\AssuranceRunRecord;
@@ -39,6 +40,7 @@ use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityFindingReader;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\SecurityPolicyReader;
+use KaririCode\Devkit\Tests\Unit\Support\Versions;
 use KaririCode\Devkit\ValueObject\GitRevision;
 use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -93,7 +95,7 @@ final class AssuranceSummaryTest extends TestCase
     /** @param array<string, mixed> $changes What the project changes in the fast profile */
     private function plan(array $changes = []): AssurancePlan
     {
-        return AssurancePlan::resolve(['profiles' => ['fast' => $changes]], 'fast');
+        return AssurancePlan::resolve(['profiles' => ['fast' => $changes]], AssuranceProfile::Fast);
     }
 
     /** @param list<RecordedReport> $evidence */
@@ -190,7 +192,7 @@ final class AssuranceSummaryTest extends TestCase
             'category' => 'sast', 'subject_kind' => 'source', 'subject' => 'src/File.php', 'line' => 1, 'occurrence' => 'case-1', 'severity' => 'critical',
             'confidence' => 'low', 'cwe' => null, 'cve' => null, 'cvss_tenths' => null, 'cvss_vector' => null,
         ]);
-        $report = new ProviderScanReport(new ReportOrigin('audit', '1.0', Sha256::from(str_repeat('a', 64)), $scope), 'incomplete' === $outcome ? ScanStatus::Unavailable : ScanStatus::Complete, 'failed' === $outcome ? [$finding] : []);
+        $report = new ProviderScanReport(new ReportOrigin('audit', Versions::of('1.0'), Sha256::from(str_repeat('a', 64)), $scope), 'incomplete' === $outcome ? ScanStatus::Unavailable : ScanStatus::Complete, 'failed' === $outcome ? [$finding] : []);
 
         return SecurityEvidence::create($evidence, [$report]);
     }

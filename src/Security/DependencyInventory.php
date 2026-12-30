@@ -20,6 +20,10 @@ final readonly class DependencyInventory
     /** The largest SBOM that is read: 16 MiB. */
     public const int MAX_BYTES = 16_777_216;
 
+    /** The document that `kcode sbom` writes. */
+    private const string FORMAT = 'CycloneDX';
+    private const string FORMAT_VERSION = '1.5';
+
     /** The deepest nesting that is decoded. */
     private const int MAX_DEPTH = 32;
 
@@ -73,7 +77,7 @@ final readonly class DependencyInventory
         } catch (JsonException $failure) {
             throw InvalidDependencyInventoryException::invalidJson($failure);
         }
-        if (! \is_array($document) || 'CycloneDX' !== ($document['bomFormat'] ?? null) || '1.5' !== ($document['specVersion'] ?? null)) {
+        if (! \is_array($document) || self::FORMAT !== ($document['bomFormat'] ?? null) || self::FORMAT_VERSION !== ($document['specVersion'] ?? null)) {
             throw InvalidDependencyInventoryException::unsupportedDocument();
         }
 

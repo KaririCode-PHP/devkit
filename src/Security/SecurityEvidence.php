@@ -18,6 +18,7 @@ use KaririCode\Devkit\Exception\InvalidProviderScanReportException;
 use KaririCode\Devkit\Exception\NoncanonicalEvidenceException;
 use KaririCode\Devkit\ValueObject\GitRevision;
 use KaririCode\Devkit\ValueObject\Sha256;
+use KaririCode\Devkit\ValueObject\ToolVersion;
 
 /**
  * Writes and verifies the evidence of one scan: its context, the reports of the providers and the decision of the owner
@@ -63,7 +64,7 @@ final readonly class SecurityEvidence
             $findings = array_map(SecurityFindingRecord::canonicalJson(...), $report->findings);
             sort($findings, SORT_STRING);
             $records[] = self::encode([
-                'provider' => $report->provider, 'version' => $report->version, 'sha256' => $report->sha256->digits,
+                'provider' => $report->provider, 'version' => $report->version->text, 'sha256' => $report->sha256->digits,
                 'scope' => $report->scope->digits, 'status' => $report->status->value,
                 'findings' => array_map(static fn(string $finding): mixed => json_decode($finding, true, self::DEPTH, JSON_THROW_ON_ERROR), $findings),
             ]);
@@ -199,7 +200,7 @@ final readonly class SecurityEvidence
     {
         $identity = static fn(string $key): string => self::text($record, $key) ?? throw InvalidEvidenceReportException::identityIsMalformed();
         $digest = static fn(string $key): Sha256 => Sha256::tryFrom($identity($key)) ?? throw InvalidProviderScanReportException::malformedMetadata();
-        $origin = new ReportOrigin($identity('provider'), $identity('version'), $digest('sha256'), $digest('scope'));
+        $origin = new ReportOrigin($identity('provider'), ToolVersion::tryFrom($identity('version')) ?? throw InvalidProviderScanReportException::malformedMetadata(), $digest('sha256'), $digest('scope'));
         $status = ScanStatus::tryFrom($identity('status'));
         $findings = Decoded::array($record['findings'] ?? null);
         if (null === $status || null === $findings || ! array_is_list($findings)) {

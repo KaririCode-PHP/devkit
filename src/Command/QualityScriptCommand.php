@@ -61,12 +61,9 @@ final class QualityScriptCommand extends AbstractCommand
         return $this->script->reports;
     }
 
-    /**
-     * The status of a script that did not run: 1 would say that it ran and found something.
-     *
-     * @param list<string> $arguments
-     */
-    public function incomplete(array $arguments): int
+    /** A script that did not run is incomplete: 1 would say that it ran and found something. */
+    #[Override]
+    public function failed(array $arguments, int $status): int
     {
         return $this->supportsJson() && \in_array('--json', $arguments, true)
             ? $this->printToolReport($this->script->command, 2, [], [$this->script->command => 'Check could not complete. See standard error.'])

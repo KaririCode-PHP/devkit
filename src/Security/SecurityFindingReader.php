@@ -20,7 +20,7 @@ final class SecurityFindingReader
     public static function read(array $input): SecurityFinding
     {
         ksort($input, SORT_STRING);
-        if (array_keys($input) !== self::KEYS || '1.0' !== $input['schema_version']) {
+        if (array_keys($input) !== self::KEYS || SecurityFindingRecord::VERSION !== $input['schema_version']) {
             throw InvalidSecurityFindingException::invalidEnvelope();
         }
 
@@ -37,8 +37,8 @@ final class SecurityFindingReader
             classification: new FindingClassification(
                 severity: Severity::tryFrom(self::grade($input['severity'])) ?? throw InvalidSecurityFindingException::invalidClassification(),
                 confidence: Confidence::tryFrom(self::grade($input['confidence'])) ?? throw InvalidSecurityFindingException::invalidClassification(),
-                cve: self::identifier($input['cve']),
-                cwe: self::identifier($input['cwe']),
+                cve: self::cve($input['cve']),
+                cwe: self::cwe($input['cwe']),
                 cvss: self::cvss($input['cvss_vector'], $input['cvss_tenths']),
             ),
         );
@@ -68,9 +68,22 @@ final class SecurityFindingReader
         return \is_string($value) ? $value : throw InvalidSecurityFindingException::invalidClassification();
     }
 
-    private static function identifier(mixed $value): ?string
+    private static function cve(mixed $value): ?CveId
     {
-        return null === $value || \is_string($value) ? $value : throw InvalidSecurityFindingException::invalidVulnerabilityIdentifier();
+        if (null === $value) {
+            return null;
+        }
+
+        return CveId::tryFrom(\is_string($value) ? $value : '') ?? throw InvalidSecurityFindingException::invalidVulnerabilityIdentifier();
+    }
+
+    private static function cwe(mixed $value): ?CweId
+    {
+        if (null === $value) {
+            return null;
+        }
+
+        return CweId::tryFrom(\is_string($value) ? $value : '') ?? throw InvalidSecurityFindingException::invalidVulnerabilityIdentifier();
     }
 
     private static function cvss(mixed $vector, mixed $tenths): ?CvssRating

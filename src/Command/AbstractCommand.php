@@ -11,6 +11,7 @@ use const JSON_UNESCAPED_UNICODE;
 
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\TerminalOutput;
+use KaririCode\Devkit\ValueObject\Refusal;
 use KaririCode\Devkit\ValueObject\ToolResult;
 
 use const PHP_EOL;
@@ -74,6 +75,18 @@ abstract class AbstractCommand
     }
 
     /**
+     * The exit status when kcode could not prepare what the command needs, or when the command threw an exception. A
+     * command whose status 1 says that a check found something gives 2 instead: it is incomplete.
+     *
+     * @param list<string> $arguments Raw CLI arguments after command name.
+     * @param int          $status    The status of what failed
+     */
+    public function failed(array $arguments, int $status): int
+    {
+        return $status;
+    }
+
+    /**
      * Print what `kcode <command> --help` shows: the usage line and the description. Application calls it
      * instead of execute() whenever the arguments ask for help, before it prepares a toolchain or a container,
      * so asking for help never runs the command.
@@ -115,6 +128,14 @@ abstract class AbstractCommand
     protected function error(string $message): void
     {
         TerminalOutput::write(STDERR, "\033[31m✗\033[0m {$message}" . PHP_EOL);
+    }
+
+    /** Prints why the command does not do what it was asked, and returns the status it ends with. */
+    protected function refuse(Refusal $refusal, int $exitCode): int
+    {
+        $this->error($refusal->reason);
+
+        return $exitCode;
     }
 
     protected function line(string $message = ''): void

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Security\PackageVersion;
+use KaririCode\Devkit\ValueObject\PackageName;
+use KaririCode\Devkit\ValueObject\ToolVersion;
 
 /**
  * Reads which version the lock of the toolchain resolves for each package its manifest requires.
@@ -19,8 +21,8 @@ final class LockedToolsReader
     /** The largest composer.json of a toolchain that is read: 1 MiB. */
     public const int MAX_MANIFEST_BYTES = 1_048_576;
 
-    private const string NAME = '~\A[a-z0-9][a-z0-9_.-]{0,99}/[a-z0-9][a-z0-9_.-]{0,99}\z~';
-    private const string VERSION = '/\A[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}\z/';
+    /** The longest vendor and the longest project of a package that the assurance summary may hold. */
+    private const int MAX_NAME_PART = 100;
 
     /**
      * @param array<array-key, mixed> $lock     The decoded composer.lock
@@ -46,9 +48,12 @@ final class LockedToolsReader
     /** @param array<array-key, mixed> $entry */
     private static function package(array $entry): ?PackageVersion
     {
-        $name = Decoded::string($entry['name'] ?? null) ?? '';
-        $version = Decoded::string($entry['version'] ?? null) ?? '';
+        $package = PackageName::tryFrom(Decoded::string($entry['name'] ?? null) ?? '');
+        $version = ToolVersion::tryFrom(Decoded::string($entry['version'] ?? null) ?? '');
+        if (! $package instanceof PackageName || ! $version instanceof ToolVersion) {
+            return null;
+        }
 
-        return 1 === preg_match(self::NAME, $name) && 1 === preg_match(self::VERSION, $version) ? new PackageVersion($name, $version) : null;
+        return max(\strlen($package->vendor), \strlen($package->project)) > self::MAX_NAME_PART ? null : new PackageVersion($package->name, $version->text);
     }
 }

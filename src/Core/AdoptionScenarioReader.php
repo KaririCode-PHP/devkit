@@ -15,19 +15,18 @@ use KaririCode\Devkit\ValueObject\GitRevision;
 final readonly class AdoptionScenarioReader
 {
     /** @param array<string, mixed> $input The decoded scenario document */
-    public static function read(array $input, string $profile): AdoptionScenario
+    public static function read(array $input, AdoptionProfile $profile): AdoptionScenario
     {
-        $known = AdoptionProfile::tryFrom($profile);
-        if (AdoptionScenario::VERSION !== ($input['version'] ?? null) || ! $known instanceof AdoptionProfile) {
-            throw InvalidAdoptionScenarioException::unsupportedVersionOrProfile();
+        if (AdoptionScenario::VERSION !== ($input['version'] ?? null)) {
+            throw InvalidAdoptionScenarioException::unsupportedVersion();
         }
 
         return new AdoptionScenario(
             id: self::text($input['id'] ?? null, 'scenario id'),
             revision: self::revision($input['revision'] ?? null),
             entry: self::text($input['entry'] ?? null, 'entry point'),
-            profile: $known,
-            tasks: self::tasks($input['profiles'] ?? null, $known),
+            profile: $profile,
+            tasks: self::tasks($input['profiles'] ?? null, $profile),
             expected: self::run($input['check'] ?? null),
         );
     }

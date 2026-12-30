@@ -95,11 +95,7 @@ final class ProjectDetector
             throw ProjectManifestNotFoundException::atPath($workingDirectory);
         }
 
-        $raw = @file_get_contents($composerPath);
-
-        if (false === $raw) {
-            throw ProjectManifestNotFoundException::atPath($workingDirectory);
-        }
+        $raw = ProjectFiles::read($composerPath);
 
         try {
             return Decoded::map(json_decode($raw, true, flags: JSON_THROW_ON_ERROR)) ?? throw InvalidProjectManifestException::atPath($workingDirectory);

@@ -31,6 +31,9 @@ use RuntimeException;
 use SplFileInfo;
 use Throwable;
 
+/** How the notice of fwrite() names a pipe whose reader is gone (EPIPE). */
+const BROKEN_PIPE = 'errno=32 ';
+
 const SCALAR_TYPES = ['string', 'int', 'integer', 'float', 'double', 'bool', 'boolean', 'array', 'numeric', 'scalar'];
 
 /** A class or an interface of the project, with the short names it extends or implements. */
@@ -409,6 +412,8 @@ foreach ($names as $name) {
     }
     $status = max($status, $problems === [] ? 0 : 1);
 }
+// A reader that closed the pipe, as `head` does, has what it wants: the line it does not read is not an error.
+set_error_handler(static fn(int $level, string $message): bool => str_contains($message, BROKEN_PIPE), E_NOTICE);
 fwrite(STDOUT, 'config-providers: ' . \count($owners) . " namespace(s) declared; the component was not booted\n");
 \define('CONFIG_PROVIDERS_FINISHED', true);
 exit($status);

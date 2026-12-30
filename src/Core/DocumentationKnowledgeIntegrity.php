@@ -13,11 +13,11 @@ use KaririCode\Devkit\Documentation\FileDigest;
 use KaririCode\Devkit\Documentation\KnowledgeExportRecord;
 use KaririCode\Devkit\Documentation\KnowledgeInspection;
 use KaririCode\Devkit\Documentation\KnowledgeSection;
-use KaririCode\Devkit\Documentation\PackageName;
 use KaririCode\Devkit\Documentation\Reference;
 use KaririCode\Devkit\Documentation\ReleaseTag;
 use KaririCode\Devkit\Documentation\SymbolIdentity;
 use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\PackageName;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**

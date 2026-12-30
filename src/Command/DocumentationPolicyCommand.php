@@ -15,8 +15,7 @@ use KaririCode\Devkit\Documentation\CoverageMinimum;
 use KaririCode\Devkit\Documentation\QualityPolicy;
 use KaririCode\Devkit\Documentation\QualityReport;
 use KaririCode\Devkit\Documentation\QualityReportRecord;
-use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
-use KaririCode\Devkit\Exception\UnexpectedDocumentationPolicyArgumentException;
+use KaririCode\Devkit\ValueObject\Refusal;
 use Override;
 
 /**
@@ -26,6 +25,9 @@ use Override;
  */
 final class DocumentationPolicyCommand extends AbstractCommand
 {
+    /** An argument that its refusal repeats: an option without a value, or a minimum. */
+    private const string NAMEABLE = '/\A(?:--[a-z][a-z0-9-]{0,40}|--min=[0-9]{0,3})\z/';
+
     public function __construct(private readonly bool $referencesOnly) {}
 
     #[Override]
@@ -57,6 +59,9 @@ final class DocumentationPolicyCommand extends AbstractCommand
         }
 
         $policy = $this->policy($arguments);
+        if ($policy instanceof Refusal) {
+            return $this->refuse($policy, 1);
+        }
         $quality = new DocumentationQuality();
         $report = new QualityReport(
             structure: new DocumentationInventory()->discover($root),
@@ -79,7 +84,9 @@ final class DocumentationPolicyCommand extends AbstractCommand
     private function references(string $root, array $arguments): int
     {
         if ([] !== $arguments) {
-            throw InvalidDocumentationCommandArgumentsException::duringReferenceCheck();
+            $this->error('Unexpected reference check arguments.');
+
+            return 1;
         }
         $report = new DocumentationReferences()->check($root);
         $this->line(json_encode(AnchorRecord::fields($report), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
@@ -92,7 +99,7 @@ final class DocumentationPolicyCommand extends AbstractCommand
      *
      * @param list<string> $arguments
      */
-    private function policy(array $arguments): QualityPolicy
+    private function policy(array $arguments): QualityPolicy|Refusal
     {
         $minimum = null;
         $requireComplete = false;
@@ -106,7 +113,7 @@ final class DocumentationPolicyCommand extends AbstractCommand
             } elseif ('--provenance' === $argument && ! $provenance) {
                 $provenance = true;
             } else {
-                throw UnexpectedDocumentationPolicyArgumentException::unexpectedOrDuplicate($argument);
+                return new Refusal('Unexpected or duplicate documentation policy argument' . (1 === preg_match(self::NAMEABLE, $argument) ? ': ' . $argument : '.'));
             }
         }
 

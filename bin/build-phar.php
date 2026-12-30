@@ -11,6 +11,11 @@ declare(strict_types=1);
  * into .kcode/vendor/ of the target project via composer.
  */
 
+/** Everyone may read and run it, and only its owner may change it. */
+const READABLE_BY_ALL = 0o755;
+
+const MEGABYTE = 1_048_576;
+
 $root = dirname(__DIR__);
 $output = $root . '/build/kcode.phar';
 
@@ -18,7 +23,7 @@ if (file_exists($output)) {
     unlink($output);
 }
 
-@mkdir($root . '/build', 0o755, true);
+@mkdir($root . '/build', READABLE_BY_ALL, true);
 
 $phar = new Phar($output, 0, 'kcode.phar');
 $phar->startBuffering();
@@ -167,12 +172,12 @@ echo "  + stub (bin/kcode entry point)\n";
 // ── 5. Finalize ─────────────────────────────────────────────
 $phar->stopBuffering();
 $phar->compressFiles(Phar::GZ);
-chmod($output, 0o755);
+chmod($output, READABLE_BY_ALL);
 
 $bytes = filesize($output);
 if ($bytes === false) {
     throw new RuntimeException('Cannot read the size of ' . $output);
 }
-$size = round($bytes / 1_048_576, 2);
+$size = round($bytes / MEGABYTE, 2);
 echo "\n✅ Built: $output ($size MB)\n";
 echo "   Files: " . count($phar) . "\n";

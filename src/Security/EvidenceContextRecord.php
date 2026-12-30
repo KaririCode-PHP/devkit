@@ -23,7 +23,7 @@ final class EvidenceContextRecord
             'dirty' => $context->source->dirty,
             'run_id' => $context->runId->digits,
             'configuration_sha256' => self::digest(SecurityConfigurationRecord::fields($context->configuration)),
-            'policy_sha256' => self::digest(['schema_version' => '1.0', 'minimum_blocking_severity' => $context->policy->minimumBlockingSeverity->value]),
+            'policy_sha256' => self::digest(['schema_version' => SecurityPolicy::VERSION, 'minimum_blocking_severity' => $context->policy->minimumBlockingSeverity->value]),
         ];
     }
 

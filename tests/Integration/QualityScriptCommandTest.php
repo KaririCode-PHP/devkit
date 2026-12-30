@@ -441,6 +441,66 @@ final class QualityScriptCommandTest extends KcodeTestCase
         yield 'name that is not text' => [['name' => ['vendor/library'], 'version' => '1.0.0']];
     }
 
+    /**
+     * @param array<string, mixed> $lock      What the project lock holds besides no package
+     * @param array<string, mixed> $manifest  What composer.json holds besides the name
+     * @param array<string, mixed> $toolchain What the toolchain lock holds
+     */
+    #[Test]
+    #[DataProvider('unusableSections')]
+    public function sbomRefusesASectionThatIsNeitherAnObjectNorAList(string $name, array $lock, array $manifest = [], array $toolchain = []): void
+    {
+        $write = fn(string $file, array $document): int|false => file_put_contents($this->projectRoot . $file, json_encode($document, JSON_THROW_ON_ERROR));
+        mkdir($this->projectRoot . '/.kcode', 0o700);
+        $write('/composer.json', ['name' => 'fixture/shop', ...$manifest]);
+        $write('/composer.lock', ['packages' => [], 'packages-dev' => [], ...$lock]);
+        $write('/.kcode/composer.lock', $toolchain);
+
+        $this->assertRefusal("sbom: \"{$name}\" is neither an object nor a list in a manifest or a lock.\n", ['sbom', 'report.json']);
+        $this->assertFileDoesNotExist($this->projectRoot . '/report.json');
+    }
+
+    /** @return iterable<string, array{0: string, 1: array<string, mixed>, 2?: array<string, mixed>, 3?: array<string, mixed>}> */
+    public static function unusableSections(): iterable
+    {
+        $package = ['name' => 'vendor/library', 'version' => '1.0.0'];
+
+        yield 'packages of the project' => ['packages', ['packages' => 'vendor/library']];
+        yield 'development packages of the project' => ['packages-dev', ['packages-dev' => false]];
+        yield 'packages of the toolchain' => ['packages', [], [], ['packages' => 1]];
+        yield 'development packages of the toolchain' => ['packages-dev', [], [], ['packages-dev' => 'vendor/tool']];
+        yield 'requirements of the project' => ['require', [], ['require' => 'vendor/library']];
+        yield 'development requirements of the project' => ['require-dev', [], ['require-dev' => true]];
+        yield 'what the project replaces' => ['replace', [], ['replace' => 'vendor/library']];
+        yield 'what the project provides' => ['provide', [], ['provide' => 1.5]];
+        yield 'requirements of a package' => ['require', ['packages' => [[...$package, 'require' => 'php']]]];
+        yield 'what a package replaces' => ['replace', ['packages' => [[...$package, 'replace' => 'vendor/old']]]];
+    }
+
+    /**
+     * What a reader such as `head` leaves in the pipe is not an error.
+     *
+     * @param list<string> $arguments
+     */
+    #[Test]
+    #[TestWith(['secret-scan.php', []])]
+    #[TestWith(['sbom.php', ['report.json']])]
+    #[TestWith(['config-providers.php', ['src']])]
+    public function aScriptWhoseReaderIsGoneEndsWithoutANotice(string $script, array $arguments): void
+    {
+        mkdir($this->projectRoot . '/vendor');
+        file_put_contents($this->projectRoot . '/vendor/autoload.php', '<?php');
+        file_put_contents($this->projectRoot . '/composer.lock', '{"packages":[],"packages-dev":[]}');
+        $command = ['php', '-d', 'display_errors=stderr', \dirname(__DIR__, 2) . '/resources/quality/' . $script, ...$arguments];
+        $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $this->projectRoot);
+        $this->assertIsResource($process);
+        fclose($pipes[1]);
+
+        $this->assertSame('', stream_get_contents($pipes[2]));
+        fclose($pipes[2]);
+        $this->assertSame(0, proc_close($process));
+    }
+
     #[Test]
     public function missingInputOrUnwritableDestinationFailsClosed(): void
     {

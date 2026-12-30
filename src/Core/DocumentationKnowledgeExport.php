@@ -8,6 +8,7 @@ use KaririCode\Devkit\Documentation\InventoryRecord;
 use KaririCode\Devkit\Documentation\KnowledgeExport;
 use KaririCode\Devkit\Documentation\ReleaseTag;
 use KaririCode\Devkit\Exception\ChangedDocumentationInventoryException;
+use KaririCode\Devkit\ValueObject\Refusal;
 
 /**
  * Collects what `docs:export` publishes of a project: its sources, declarations, dependencies and traceability links,
@@ -23,8 +24,9 @@ final readonly class DocumentationKnowledgeExport
     /**
      * @param ?string $releaseTag The tag as the command line gives it. It is read here, once the provenance is known,
      *                            because its refusal comes after those of the sources and of the provenance.
+     * @return ($releaseTag is null ? KnowledgeExport : KnowledgeExport|Refusal) Why there is no export, when the tag names no version
      */
-    public function build(string $root, bool $verifyProvenance = false, ?string $releaseTag = null): KnowledgeExport
+    public function build(string $root, bool $verifyProvenance = false, ?string $releaseTag = null): KnowledgeExport|Refusal
     {
         $inventory = $this->inventory->discover($root);
         $declarations = new DocumentationSymbols()->extract($root);
@@ -37,7 +39,11 @@ final readonly class DocumentationKnowledgeExport
         $release = null;
         if ($verifyProvenance || null !== $releaseTag) {
             $provenance = new DocumentationProvenance()->verify($root);
-            $release = null === $releaseTag ? null : new DocumentationReleaseIdentity()->verify($root, ReleaseTag::from($releaseTag), $provenance->head->revision);
+            $tag = ReleaseTag::tryFrom($releaseTag ?? '');
+            if (null !== $releaseTag && ! $tag instanceof ReleaseTag) {
+                return new Refusal('Expected a version tag such as v1.2.3.');
+            }
+            $release = $tag instanceof ReleaseTag ? new DocumentationReleaseIdentity()->verify($root, $tag, $provenance->head->revision) : null;
         }
 
         if (InventoryRecord::fields($inventory) !== InventoryRecord::fields($this->inventory->discover($root))) {

@@ -50,6 +50,9 @@ php bin/kcode run psalm --config=.kcode/psalm.xml --no-progress resources/qualit
 php bin/kcode run rector process --config=.kcode/rector.php --dry-run resources/quality bin/build-phar.php bin/kcode
 ```
 
+The Psalm command needs the Excimer extension, whose classes `resources/quality/perf-profile.php` uses. Without it Psalm
+reports them as undefined and ends with 2.
+
 The security gate audits both locks, scans for secrets, runs the `fail-closed` tests and scans the committed tree with
 the six providers of `kcode security:scan`. It needs a clean checkout and, on the `PATH`, the releases of Gitleaks and
 Semgrep that [ci.yml](.github/workflows/ci.yml) pins:

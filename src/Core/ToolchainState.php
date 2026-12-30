@@ -129,14 +129,9 @@ final readonly class ToolchainState
         }
     }
 
+    /** What a file holds; nothing when there is no such file. One that cannot be read is refused, never taken for absent. */
     private function read(string $path): string
     {
-        if (! is_file($path)) {
-            return '';
-        }
-
-        $content = @file_get_contents($path);
-
-        return false === $content ? '' : $content;
+        return is_file($path) ? ProjectFiles::read($path) : '';
     }
 }

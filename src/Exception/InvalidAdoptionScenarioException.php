@@ -19,7 +19,7 @@ final class InvalidAdoptionScenarioException extends InvalidArgumentException im
         parent::__construct($message, 9750);
     }
 
-    public static function unsupportedVersionOrProfile(): self
+    public static function unsupportedVersion(): self
     {
         return new self('Unsupported scenario version or profile.', null);
     }

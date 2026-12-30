@@ -34,7 +34,7 @@ final class SarifRecord
 
         return [
             'tool' => ['driver' => [
-                'name' => $report->provider, 'version' => $report->version,
+                'name' => $report->provider, 'version' => $report->version->text,
                 'rules' => array_map(static fn(string $rule): array => ['id' => $rule], $rules),
             ]],
             'invocations' => [self::invocation($report)],
@@ -67,7 +67,7 @@ final class SarifRecord
         $classification = $finding->classification;
         $properties = [
             'category' => $finding->category->value, 'severity' => $classification->severity->value, 'confidence' => $classification->confidence->value,
-            'cwe' => $classification->cwe, 'cve' => $classification->cve, 'cvssTenths' => $classification->cvss?->tenths, 'cvssVector' => $classification->cvss?->vector,
+            'cwe' => $classification->cwe?->id, 'cve' => $classification->cve?->id, 'cvssTenths' => $classification->cvss?->tenths, 'cvssVector' => $classification->cvss?->vector,
         ];
 
         return [

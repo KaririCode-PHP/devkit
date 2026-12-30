@@ -7,7 +7,6 @@ namespace KaririCode\Devkit\Command;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationInventory;
 use KaririCode\Devkit\Documentation\InventoryRecord;
-use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
 /**
@@ -37,7 +36,9 @@ final class DocumentationCommand extends AbstractCommand
     public function execute(Devkit $devkit, array $arguments): int
     {
         if ([] !== $arguments) {
-            throw InvalidDocumentationCommandArgumentsException::duringInventory();
+            $this->error('Unexpected documentation command arguments.');
+
+            return 1;
         }
 
         $inventory = new DocumentationInventory()->discover($devkit->context()->projectRoot);

@@ -11,6 +11,7 @@ use KaririCode\Devkit\Core\DirectoryTree;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Exception\EvidenceWorkspaceException;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\Workspace;
 use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 
@@ -89,7 +90,7 @@ final class EvidenceCommand extends AbstractCommand
         }
 
         $directory = sys_get_temp_dir() . '/kcode-evidence-' . bin2hex(random_bytes(16));
-        if (! @mkdir($directory, 0o700)) {
+        if (! @mkdir($directory, Workspace::OWNER_ONLY)) {
             throw EvidenceWorkspaceException::allocationFailed();
         }
 

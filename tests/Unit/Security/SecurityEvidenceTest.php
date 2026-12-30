@@ -35,6 +35,7 @@ use KaririCode\Devkit\Security\SecurityFindingReader;
 use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\SecurityPolicyReader;
+use KaririCode\Devkit\Tests\Unit\Support\Versions;
 use KaririCode\Devkit\ValueObject\GitRevision;
 use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -104,7 +105,7 @@ final class SecurityEvidenceTest extends TestCase
     /** @param list<SecurityFinding> $findings */
     private function report(string $id = 'audit', ScanStatus $status = ScanStatus::Complete, array $findings = []): ProviderScanReport
     {
-        return new ProviderScanReport(new ReportOrigin($id, '1.0', Sha256::from(str_repeat('a', 64)), $this->scope()), $status, $findings);
+        return new ProviderScanReport(new ReportOrigin($id, Versions::of('1.0'), Sha256::from(str_repeat('a', 64)), $this->scope()), $status, $findings);
     }
 
     private function finding(string $severity): SecurityFinding
@@ -214,7 +215,7 @@ final class SecurityEvidenceTest extends TestCase
         $reports = SecurityEvidence::reports($bytes);
 
         $this->assertCount(2, $reports);
-        $this->assertSame(['audit', '1.0', str_repeat('a', 64), $this->scope()->digits, ScanStatus::Complete], [$reports[0]->provider, $reports[0]->version, $reports[0]->sha256->digits, $reports[0]->scope->digits, $reports[0]->status]);
+        $this->assertSame(['audit', '1.0', str_repeat('a', 64), $this->scope()->digits, ScanStatus::Complete], [$reports[0]->provider, $reports[0]->version->text, $reports[0]->sha256->digits, $reports[0]->scope->digits, $reports[0]->status]);
         $this->assertSame(['low', 'medium'], array_map(static fn(SecurityFinding $finding): mixed => SecurityFindingRecord::fields($finding)['severity'], $reports[0]->findings));
         $this->assertSame(['optional', ScanStatus::Timeout, []], [$reports[1]->provider, $reports[1]->status, $reports[1]->findings]);
         $this->assertSame($bytes, $this->create($reports));

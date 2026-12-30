@@ -54,7 +54,7 @@ final class AdoptionScenarioTest extends TestCase
     #[Test]
     public function readsTheTasksOfOneProfileAndWritesThePacketWithoutTheExpectedRun(): void
     {
-        $scenario = AdoptionScenarioReader::read(self::SCENARIO, 'mid');
+        $scenario = AdoptionScenarioReader::read(self::SCENARIO, AdoptionProfile::Mid);
 
         $this->assertSame(AdoptionProfile::Mid, $scenario->profile);
         $this->assertEquals(new AdoptionRun(['php', 'demo.php'], 0, "paid\n"), $scenario->expected);
@@ -76,7 +76,7 @@ final class AdoptionScenarioTest extends TestCase
     #[DataProvider('recordedRuns')]
     public function namesTheFieldsOfTheRecordedRunThatDiffer(array $run, string $comparison, array $mismatches): void
     {
-        $scenario = AdoptionScenarioReader::read(self::SCENARIO, 'mid');
+        $scenario = AdoptionScenarioReader::read(self::SCENARIO, AdoptionProfile::Mid);
         $result = $scenario->compare(AdoptionEvidenceReader::read(['run' => [...self::EVIDENCE['run'], ...$run]] + self::EVIDENCE, $scenario));
 
         $this->assertSame($comparison, $result->verdict()->value);
@@ -104,25 +104,24 @@ final class AdoptionScenarioTest extends TestCase
     /** @param array<string, mixed> $changes */
     #[Test]
     #[DataProvider('invalidScenarios')]
-    public function refusesAScenarioItCannotType(array $changes, string $profile, string $message): void
+    public function refusesAScenarioItCannotType(array $changes, string $message): void
     {
         $this->expectException(InvalidAdoptionScenarioException::class);
         $this->expectExceptionMessage($message);
 
-        AdoptionScenarioReader::read($changes + self::SCENARIO, $profile);
+        AdoptionScenarioReader::read($changes + self::SCENARIO, AdoptionProfile::Mid);
     }
 
-    /** @return iterable<string, array{array<string, mixed>, string, string}> */
+    /** @return iterable<string, array{array<string, mixed>, string}> */
     public static function invalidScenarios(): iterable
     {
-        yield 'another version' => [['version' => 2], 'mid', 'Unsupported scenario version or profile'];
-        yield 'an unknown profile' => [[], 'principal', 'Unsupported scenario version or profile'];
-        yield 'a blank id' => [['id' => ' '], 'mid', 'non-empty adoption scenario field'];
-        yield 'a short revision' => [['revision' => 'cdbcc39'], 'mid', 'full Git SHA'];
-        yield 'no tasks for the profile' => [['profiles' => ['junior' => ['run it']]], 'mid', 'non-empty string list'];
-        yield 'an empty command' => [['check' => ['command' => []] + self::SCENARIO['check']], 'mid', 'non-empty string list'];
-        yield 'an exit status in quotes' => [['check' => ['exit' => '0'] + self::SCENARIO['check']], 'mid', 'integer exit status'];
-        yield 'no output' => [['check' => ['stdout' => null] + self::SCENARIO['check']], 'mid', 'stdout as a string'];
+        yield 'another version' => [['version' => 2], 'Unsupported scenario version or profile'];
+        yield 'a blank id' => [['id' => ' '], 'non-empty adoption scenario field'];
+        yield 'a short revision' => [['revision' => 'cdbcc39'], 'full Git SHA'];
+        yield 'no tasks for the profile' => [['profiles' => ['junior' => ['run it']]], 'non-empty string list'];
+        yield 'an empty command' => [['check' => ['command' => []] + self::SCENARIO['check']], 'non-empty string list'];
+        yield 'an exit status in quotes' => [['check' => ['exit' => '0'] + self::SCENARIO['check']], 'integer exit status'];
+        yield 'no output' => [['check' => ['stdout' => null] + self::SCENARIO['check']], 'stdout as a string'];
     }
 
     /** @param array<string, mixed> $changes */
@@ -130,7 +129,7 @@ final class AdoptionScenarioTest extends TestCase
     #[DataProvider('invalidEvidence')]
     public function refusesEvidenceOfAnotherExerciseOrWithoutARun(array $changes, string $message, ?string $field): void
     {
-        $scenario = AdoptionScenarioReader::read(self::SCENARIO, 'mid');
+        $scenario = AdoptionScenarioReader::read(self::SCENARIO, AdoptionProfile::Mid);
 
         try {
             AdoptionEvidenceReader::read($changes + self::EVIDENCE, $scenario);

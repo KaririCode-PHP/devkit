@@ -8,6 +8,8 @@ use const JSON_PARTIAL_OUTPUT_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 
+use KaririCode\Devkit\ValueObject\PackageName;
+
 /**
  * Checks the declarations a component makes in its composer.json against the specification that kcode bundles (§4 of
  * the KaririCode Specification, gate G4).
@@ -137,8 +139,8 @@ final readonly class SpecificationDeclarations
                 : $result;
         }
 
-        $package = null === $name ? null : PackageName::tryFrom($name);
-        if (! $package instanceof PackageName || ! \is_int($level)) {
+        $package = PackageName::tryFrom($name ?? '');
+        if (true !== $package?->isCanonical() || ! \is_int($level)) {
             return SpecificationResult::incomplete($check, 'A valid canonical Composer package and declared ASVS level are required');
         }
 

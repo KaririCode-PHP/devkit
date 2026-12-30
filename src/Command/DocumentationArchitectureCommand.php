@@ -10,6 +10,7 @@ use KaririCode\Devkit\Core\DocumentationArchitectureBoundaries;
 use KaririCode\Devkit\Core\DocumentationSymbols;
 use KaririCode\Devkit\Documentation\ArchitectureRecord;
 use KaririCode\Devkit\Documentation\BoundaryReportRecord;
+use KaririCode\Devkit\ValueObject\Refusal;
 use Override;
 
 /**
@@ -43,6 +44,9 @@ final class DocumentationArchitectureCommand extends AbstractCommand
     {
         $boundaries = new DocumentationArchitectureBoundaries();
         $rules = $boundaries->parse($arguments);
+        if ($rules instanceof Refusal) {
+            return $this->refuse($rules, 1);
+        }
 
         $symbols = new DocumentationSymbols()->extract($devkit->context()->projectRoot)->symbols;
         $architecture = new DocumentationArchitecture()->build($symbols);

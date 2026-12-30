@@ -52,7 +52,7 @@ final readonly class TrustedPolicyLoader
             throw InvalidTrustedPolicyException::invalidDocument();
         }
         $policy = SecurityPolicyReader::read(Decoded::map($data) ?? throw InvalidTrustedPolicyException::invalidProperty());
-        $canonical = json_encode(['minimum_blocking_severity' => $policy->minimumBlockingSeverity->value, 'schema_version' => '1.0'], JSON_THROW_ON_ERROR);
+        $canonical = json_encode(['minimum_blocking_severity' => $policy->minimumBlockingSeverity->value, 'schema_version' => SecurityPolicy::VERSION], JSON_THROW_ON_ERROR);
         // Exact canonical representation rejects duplicate names and noncanonical input.
         if (! hash_equals($canonical, $bytes)) {
             throw InvalidTrustedPolicyException::nonCanonicalDocument();

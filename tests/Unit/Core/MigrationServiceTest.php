@@ -14,6 +14,7 @@ use KaririCode\Devkit\Core\DevkitConfig;
 use KaririCode\Devkit\Core\DevkitConfigWriter;
 use KaririCode\Devkit\Core\MigrationService;
 use KaririCode\Devkit\Exception\DevkitException;
+use KaririCode\Devkit\Exception\UnreadableProjectFileException;
 use KaririCode\Devkit\Tests\Unit\Support\SeesWarnings;
 use KaririCode\Devkit\ValueObject\ManifestChanges;
 use KaririCode\Devkit\ValueObject\MigrationReport;
@@ -313,20 +314,24 @@ final class MigrationServiceTest extends TestCase
     }
 
     #[Test]
-    public function leavesAManifestItCannotReadUntouched(): void
+    public function namesAManifestItCannotReadAndLeavesItUntouched(): void
     {
         if (0 === posix_getuid()) {
             $this->markTestSkipped('The superuser reads every file.');
         }
         file_put_contents($this->tmpDir . '/composer.json', "{\"require-dev\": {\"vimeo/psalm\": \"^6.0\"}}\n");
         chmod($this->tmpDir . '/composer.json', 0o000);
-        $removed = null;
-        $warnings = $this->warningsOf(function () use (&$removed): void {
-            $removed = $this->service->removePackagesFromComposer($this->psalmReport());
+        $refused = null;
+        $warnings = $this->warningsOf(function () use (&$refused): void {
+            try {
+                $this->service->removePackagesFromComposer($this->psalmReport());
+            } catch (UnreadableProjectFileException $exception) {
+                $refused = $exception->path;
+            }
         });
         chmod($this->tmpDir . '/composer.json', 0o600);
 
-        $this->assertSame([], $removed);
+        $this->assertSame($this->tmpDir . '/composer.json', $refused);
         $this->assertSame("{\"require-dev\": {\"vimeo/psalm\": \"^6.0\"}}\n", file_get_contents($this->tmpDir . '/composer.json'));
         $this->assertSame([], $warnings);
     }

@@ -11,6 +11,7 @@ use KaririCode\Devkit\Exception\InvalidComposerAuditJsonException;
 use KaririCode\Devkit\Exception\InvalidComposerAuditReportException;
 use KaririCode\Devkit\Exception\UnauditableComposerLockException;
 use KaririCode\Devkit\Exception\UnsupportedComposerAuditVersionException;
+use KaririCode\Devkit\ValueObject\PackageName;
 use KaririCode\Devkit\ValueObject\Sha256;
 use stdClass;
 
@@ -31,8 +32,11 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     /** The largest composer.json that is read: 1 MiB. */
     private const int MANIFEST_BYTES = 1_048_576;
 
-    /** The deepest nesting that is decoded. */
+    /** The deepest nesting of a manifest that is decoded. */
     private const int MAX_DEPTH = 64;
+
+    /** The deepest nesting of a report that is decoded. */
+    private const int REPORT_DEPTH = 32;
 
     /** The highest exit status of a process: Composer before 2.8.4 ends with the number of packages, up to this. */
     private const int MAX_EXIT_CODE = 255;
@@ -207,7 +211,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     private function report(string $stdout): stdClass
     {
         try {
-            $report = Decoded::object(json_decode($stdout, associative: false, depth: 32, flags: JSON_THROW_ON_ERROR));
+            $report = Decoded::object(json_decode($stdout, associative: false, depth: self::REPORT_DEPTH, flags: JSON_THROW_ON_ERROR));
         } catch (JsonException $failure) {
             throw InvalidComposerAuditJsonException::decodingFailed($failure);
         }
@@ -262,13 +266,13 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     }
 
     /** The CVE an advisory names, if any; anything but a CVE identifier is refused. */
-    private function cve(mixed $declared): ?string
+    private function cve(mixed $declared): ?CveId
     {
-        if (null !== $declared && (! \is_string($declared) || 1 !== preg_match('/\ACVE-[0-9]{4}-[0-9]{4,16}\z/', $declared))) {
-            throw InvalidComposerAuditReportException::invalidAdvisoryCve();
+        if (null === $declared) {
+            return null;
         }
 
-        return $declared;
+        return CveId::tryFrom(\is_string($declared) ? $declared : '') ?? throw InvalidComposerAuditReportException::invalidAdvisoryCve();
     }
 
     /**
@@ -340,7 +344,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
         $entries = (array) $value;
         // The array cast turns a numeric JSON object name into an integer key; reject it as a package name.
         foreach (array_keys($entries) as $package) {
-            if (! \is_string($package) || 1 !== preg_match('~\A[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*\z~', $package)) {
+            if (! \is_string($package) || ! PackageName::tryFrom($package) instanceof PackageName) {
                 throw InvalidComposerAuditReportException::invalidPackageName();
             }
         }

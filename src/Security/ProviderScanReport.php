@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Security;
 
 use KaririCode\Devkit\Exception\InvalidProviderScanReportException;
 use KaririCode\Devkit\ValueObject\Sha256;
+use KaririCode\Devkit\ValueObject\ToolVersion;
 
 /**
  * What one provider reported about one scope: its status and its normalized findings, never its raw output.
@@ -18,7 +19,7 @@ final readonly class ProviderScanReport
     public const int MAX_FINDINGS = 10_000;
 
     public string $provider;
-    public string $version;
+    public ToolVersion $version;
     public Sha256 $sha256;
     public Sha256 $scope;
 

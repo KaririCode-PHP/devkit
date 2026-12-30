@@ -15,7 +15,6 @@ use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Exception\IncompletePerformanceScanException;
-use KaririCode\Devkit\Exception\InvalidPerformanceScanTargetException;
 use KaririCode\Devkit\Performance\AcceptedFinding;
 use KaririCode\Devkit\Performance\AuditOutcome;
 use KaririCode\Devkit\Performance\AuditRequest;
@@ -29,6 +28,8 @@ use KaririCode\Devkit\Performance\PerformanceSettings;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\DocumentWrite;
 use KaririCode\Devkit\Security\Workspace;
+use KaririCode\Devkit\ValueObject\PrintableText;
+use KaririCode\Devkit\ValueObject\Refusal;
 use KaririCode\Devkit\ValueObject\Sha256;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use Override;
@@ -40,7 +41,7 @@ use RuntimeException;
  * (ADR-027); the audit reads the source and changes nothing.
  *
  * Exit 0 passed, 1 a finding the baseline does not accept or a stale baseline entry, 2 the audit
- * could not run or a file does not parse.
+ * could not run, or a file cannot be read or does not parse.
  *
  * @internal
  */
@@ -52,8 +53,18 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
     /** The longest that a scan may take: 15 minutes. */
     private const int SCAN_SECONDS = 900;
 
-    /** How a scan that ended exits: 2 when a file does not parse, which its report names. */
+    /** How a scan that ended exits: 2 when its report names a file that it did not judge. */
     private const array ENDED = [0, 2];
+
+    /** What the scanner writes before the reason why it scans nothing, and what the command writes there. */
+    private const string SCANNER = 'perf-audit: ';
+    private const string NOT_SCANNED = 'The performance scanner did not complete: ';
+
+    /** The reason of the scanner when the toolchain of the project is incomplete. */
+    private const string WITHOUT_PARSER = 'nikic/php-parser is not installed in .kcode/vendor; run kcode init first.';
+
+    /** The reasons that the scanner gives before the path they are about. */
+    private const array ABOUT_A_PATH = ['no such path: ', 'outside the project root: '];
 
     #[Override]
     public function name(): string
@@ -98,6 +109,9 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
             $this->error($exception->getMessage());
 
             return 2;
+        }
+        if ($scan instanceof Refusal) {
+            return $this->refuse($scan, 2);
         }
 
         $evaluation = new PerformancePolicyEngine()->evaluate($policy, $scan->findings, $baseline, new AuditScope($scan->scope, $scan->parseErrors));
@@ -147,7 +161,7 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
     }
 
     /** @param list<string> $paths */
-    private function scan(Devkit $devkit, array $paths): AuditScan
+    private function scan(Devkit $devkit, array $paths): AuditScan|Refusal
     {
         $source = BundledFiles::script('perf-audit.php');
         $workspace = $this->privateDirectory($devkit);
@@ -170,29 +184,27 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
         }
 
         $report = Decoded::map(json_decode($result->stdout, true, self::MAX_DEPTH)) ?? [];
-        if ([] === $report) {
-            $this->refuseUnreportedScan($result, $paths);
-        }
 
-        return AuditScanReader::read($report, $result->exitCode);
+        return [] === $report ? $this->notScanned($result, $paths) : AuditScanReader::read($report, $result->exitCode);
     }
 
-    /** @param list<string> $paths */
-    private function refuseUnreportedScan(ToolResult $result, array $paths): never
+    /**
+     * Why the scanner wrote no report. Only a reason it is known to give, about a path it was given, is repeated: the
+     * rest of what a process writes is not.
+     *
+     * @param list<string> $paths
+     */
+    private function notScanned(ToolResult $result, array $paths): Refusal
     {
         $diagnostic = rtrim($result->stderr, "\r\n");
-        if ('perf-audit: nikic/php-parser is not installed in .kcode/vendor; run kcode init first.' === $diagnostic) {
-            throw InvalidPerformanceScanTargetException::toolchainMissing($result->exitCode);
+        if (self::SCANNER . self::WITHOUT_PARSER === $diagnostic) {
+            return new Refusal(self::NOT_SCANNED . self::WITHOUT_PARSER);
         }
-
-        // Only translate a documented diagnostic for a path actually passed to the scanner.
-        // Do not repeat arbitrary process output in the CLI error.
         foreach ($paths as $path) {
-            if ('perf-audit: no such path: ' . $path === $diagnostic) {
-                throw InvalidPerformanceScanTargetException::missingPath($result->exitCode, $path);
-            }
-            if ('perf-audit: outside the project root: ' . $path === $diagnostic) {
-                throw InvalidPerformanceScanTargetException::outsideProject($result->exitCode, $path);
+            foreach (self::ABOUT_A_PATH as $reason) {
+                if (self::SCANNER . $reason . $path === $diagnostic) {
+                    return new Refusal(self::NOT_SCANNED . $reason . PrintableText::ofPath($path)->text);
+                }
             }
         }
 
@@ -220,7 +232,7 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
             $this->error('Stale baseline entry, remove it: ' . $key);
         }
         foreach ($scan->parseErrors as $file) {
-            $this->error('Does not parse: ' . $file);
+            $this->error((\in_array($file, $scan->unreadable, true) ? 'Cannot read: ' : 'Does not parse: ') . $file);
         }
 
         return $status->exitCode();

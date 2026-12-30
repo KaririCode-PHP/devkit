@@ -7,7 +7,6 @@ namespace KaririCode\Devkit\Tests\Integration;
 use KaririCode\Devkit\Command\DocumentationEngineeringCommand;
 use KaririCode\Devkit\Core\DocumentationEvidenceIntegrity;
 use KaririCode\Devkit\Core\DocumentationTraceabilityCoverage;
-use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -15,7 +14,6 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(DocumentationEngineeringCommand::class)]
 #[CoversClass(DocumentationEvidenceIntegrity::class)]
 #[CoversClass(DocumentationTraceabilityCoverage::class)]
-#[CoversClass(InvalidDocumentationCommandArgumentsException::class)]
 final class DocumentationEngineeringTest extends KcodeTestCase
 {
     #[Test]

@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Exception;
 
-use InvalidArgumentException;
-use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Contract\Exception\Runtime;
-use KaririCode\Devkit\Exception\AdoptionReviewDocumentException;
 use KaririCode\Devkit\Exception\QualityScriptWorkspaceException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -17,7 +14,6 @@ use ReflectionClass;
 use RuntimeException;
 use Throwable;
 
-#[CoversClass(AdoptionReviewDocumentException::class)]
 #[CoversClass(QualityScriptWorkspaceException::class)]
 final class CommandBoundaryExceptionTest extends TestCase
 {
@@ -43,9 +39,6 @@ final class CommandBoundaryExceptionTest extends TestCase
     /** @return iterable<string, array{Throwable, class-string, class-string, int, string}> */
     public static function commandFailures(): iterable
     {
-        yield 'AdoptionReviewDocumentException::notLocalFile' => [AdoptionReviewDocumentException::notLocalFile(), InvalidArgumentException::class, Configuration::class, 9861, 'Expected a local JSON file.'];
-        yield 'AdoptionReviewDocumentException::unreadableOrOversized' => [AdoptionReviewDocumentException::unreadableOrOversized(), InvalidArgumentException::class, Configuration::class, 9861, 'JSON file is unreadable or larger than 256 KiB.'];
-        yield 'AdoptionReviewDocumentException::notJsonObject' => [AdoptionReviewDocumentException::notJsonObject(), InvalidArgumentException::class, Configuration::class, 9861, 'Expected a JSON object.'];
         yield 'QualityScriptWorkspaceException::directoryUnavailable' => [QualityScriptWorkspaceException::directoryUnavailable(), RuntimeException::class, Runtime::class, 9863, 'Cannot create quality-script directory.'];
         yield 'QualityScriptWorkspaceException::fileAllocationFailed' => [QualityScriptWorkspaceException::fileAllocationFailed(), RuntimeException::class, Runtime::class, 9863, 'Cannot allocate quality-script file.'];
         yield 'QualityScriptWorkspaceException::fileOutsideDirectory' => [QualityScriptWorkspaceException::fileOutsideDirectory(), RuntimeException::class, Runtime::class, 9863, 'Quality-script allocation escaped its requested directory.'];

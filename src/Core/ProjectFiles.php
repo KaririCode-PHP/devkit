@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Exception\DevkitDirectoryNotWritableException;
+use KaririCode\Devkit\Exception\UnreadableProjectFileException;
 
 /**
- * Changes the files of a project, or refuses with the path of the one it cannot change: a change that was not made is
- * never reported as made, and no warning of PHP, which names a line of kcode, goes before the refusal.
+ * Reads and changes the files of a project, or refuses with the path of the one it cannot read or change: a file that
+ * was not read never passes for an empty one, a change that was not made is never reported as made, and no warning of
+ * PHP, which names a line of kcode, goes before the refusal.
  *
  * @internal
  *
@@ -19,6 +21,13 @@ final class ProjectFiles
     /** Read and enter for everyone, write for the owner. */
     private const int DIRECTORY_MODE = 0o755;
 
+    public static function read(string $path): string
+    {
+        $content = @file_get_contents($path);
+
+        return false === $content ? throw UnreadableProjectFileException::atPath($path) : $content;
+    }
+
     /** @param int $flags The flags of file_put_contents(), such as FILE_APPEND */
     public static function write(string $path, string $content, int $flags = 0): void
     {
@@ -27,7 +36,7 @@ final class ProjectFiles
 
     public static function copy(string $from, string $to): void
     {
-        self::confirm(@copy($from, $to), $to);
+        self::write($to, self::read($from));
     }
 
     /** Creates the directory and those above it; one that exists stays as it is. */
