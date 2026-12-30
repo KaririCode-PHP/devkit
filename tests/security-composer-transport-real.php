@@ -10,6 +10,7 @@ declare(strict_types=1);
  */
 
 use KaririCode\Devkit\Security\EvidenceContext;
+use KaririCode\Devkit\Security\RunId;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
@@ -219,7 +220,7 @@ require __DIR__ . '/../vendor/autoload.php';
                 TrustedPolicyLoader::configuration($document, Sha256::from($digest)),
                 TrustedPolicyLoader::policy($policy, Sha256::of($policy)),
                 new ScannedSource(GitRevision::from($report['revision']), Sha256::from($source), true),
-                $data['context']['run_id'],
+                RunId::tryFrom($data['context']['run_id']) ?? throw new RuntimeException('The evidence names no run.'),
             );
             $decision = SecurityEvidence::verify($bytes, Sha256::of($bytes), $context);
             $check(1 === count($data['reports']) && $provider === $data['reports'][0]['provider'], $label . ' exact provider identity');
