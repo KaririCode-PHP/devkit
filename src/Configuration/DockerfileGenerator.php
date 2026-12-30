@@ -11,7 +11,7 @@ use Override;
 use const PHP_EOL;
 
 /**
- * Generates `.kcode/docker/Dockerfile` — the shared PHP CLI image.
+ * Generates `.kcode/docker/Dockerfile`, the PHP image that the container of the project runs.
  *
  * Replaces the per-component `.docker/php/Dockerfile`. The image carries
  * PHP, the configured extensions (installed by install-php-extensions,

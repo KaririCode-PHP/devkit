@@ -15,7 +15,7 @@ use Override;
 use const PHP_EOL;
 
 /**
- * Generates all config files inside `.kcode/` and installs dev tools.
+ * Sets up a project for kcode: generates the files of `.kcode/` and installs the tools.
  *
  * On `kcode init`, writes all tool configs (phpunit.xml.dist, phpstan.neon, etc.)
  * to `.kcode/` via the registered generators, then runs `composer install

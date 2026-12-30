@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Architecture;
 
 /**
- * What an assessment says about admitting a candidate, and the exit status that says so.
+ * Says whether an assessment admits a candidate, and with which exit status.
  *
  * @internal
  */

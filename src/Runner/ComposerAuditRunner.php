@@ -11,12 +11,10 @@ use KaririCode\Devkit\ValueObject\QualityTool;
 use Override;
 
 /**
- * Runs `composer audit` for known vulnerability scanning.
+ * Runs `composer audit`, which says whether a dependency of the project has a known vulnerability.
  *
- * Unlike other runners, this invokes the `composer` binary directly
- * and does not require a generated config file. On the host it runs the
- * Composer that `COMPOSER_BINARY` names, then `composer` on PATH, then
- * the vendor binary (ADR-023).
+ * Composer needs no generated configuration. On the host it is the one that `COMPOSER_BINARY` names, then `composer` on
+ * PATH, then the binary of a vendor directory (ADR-023).
  *
  * @internal
  *

@@ -7,7 +7,7 @@ namespace KaririCode\Devkit\Command;
 use KaririCode\Devkit\Core\ComponentRepository;
 
 /**
- * What the command line of `kcode spec:check` asks for.
+ * Holds what the command line of `kcode spec:check` asks for.
  *
  * @internal
  */

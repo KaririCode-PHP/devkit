@@ -23,10 +23,11 @@ use Override;
 use RuntimeException;
 
 /**
- * `kcode spec:check`: a project against the KaririCode Specification that kcode bundles. It reads the
- * declarations of composer.json and the configuration committed at the root, runs no tool and writes no
- * file. The verdict is passed, failed or incomplete, with the exit status the specification gives each;
- * a warning does not fail, and incomplete wins over failed.
+ * Checks a project against the KaririCode Specification that kcode bundles (`kcode spec:check`).
+ *
+ * It reads the declarations of composer.json and the configuration committed at the root, runs no tool and writes no
+ * file. The verdict is passed, failed or incomplete, with the exit status the specification gives each; a warning does
+ * not fail, and incomplete wins over failed.
  *
  * @internal
  */

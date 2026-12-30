@@ -13,13 +13,11 @@ use KaririCode\Devkit\Exception\InvalidProjectManifestException;
 use KaririCode\Devkit\Exception\ProjectManifestNotFoundException;
 
 /**
- * Builds a ProjectContext by scanning filesystem and merging overrides.
+ * Finds out what kcode needs to know about a project, from its composer.json, its directories and its devkit.php.
  *
- * Detection strategy:
- *   1. Parse composer.json for namespace, name, PHP version, PSR-4 paths
- *   2. Detect test suite directories from standard layout
- *   3. Load `devkit.php` overrides from project root via DevkitConfig
- *   4. Merge overrides onto detected defaults
+ * composer.json gives the name, the namespace, the PHP version and the PSR-4 directories, and the usual layout of the
+ * test directories gives the suites. A setting of devkit.php takes the place of what was detected, and its
+ * `cs_fixer_rules` are merged with the rules of the quality profile.
  *
  * @internal
  *

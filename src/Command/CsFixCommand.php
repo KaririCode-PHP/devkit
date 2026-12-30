@@ -9,7 +9,7 @@ use KaririCode\Devkit\ValueObject\QualityTool;
 use Override;
 
 /**
- * Runs PHP-CS-Fixer. Default: fix. Pass `--check` for dry-run.
+ * Fixes the code style of the project with PHP-CS-Fixer, or with `--check` only reports it.
  *
  * @internal
  *

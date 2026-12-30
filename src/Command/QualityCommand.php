@@ -10,7 +10,8 @@ use KaririCode\Devkit\ValueObject\ToolResult;
 use Override;
 
 /**
- * Full quality pipeline: cs-check → phpstan → psalm → phpunit.
+ * Runs every quality tool on the project as one verdict: the code style, PHPStan, Psalm, the check of the configuration
+ * providers and PHPUnit.
  *
  * @internal
  *

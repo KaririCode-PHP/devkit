@@ -8,10 +8,10 @@ use KaririCode\Devkit\Core\Devkit;
 use Override;
 
 /**
- * Removes `.kcode/build/` directory (caches, coverage, reports).
+ * Empties `.kcode/build/`: the caches, the coverage and the reports of the tools.
  *
- * `--all` removes the whole `.kcode/` directory — configs, the installed
- * toolchain and build output. kcode recreates it on the next run.
+ * `--all` removes the whole `.kcode/` directory: the configurations, the installed toolchain and the build output.
+ * kcode creates it again on the next run.
  *
  * @internal
  *

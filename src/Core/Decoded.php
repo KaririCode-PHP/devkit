@@ -7,8 +7,8 @@ namespace KaririCode\Devkit\Core;
 use stdClass;
 
 /**
- * Typed reads of a value decoded from JSON or loaded from PHP. A value of another type reads as null, or
- * as nothing in a list, so the caller refuses it instead of trusting it.
+ * Reads a value decoded from JSON or loaded from PHP as the type its caller expects. A value of another type reads as
+ * null, or as nothing in a list, so the caller refuses it instead of trusting it.
  *
  * @internal
  */

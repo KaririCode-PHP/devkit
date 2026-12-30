@@ -8,7 +8,7 @@ use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Devkit\ValueObject\QualityTool;
 
 /**
- * No tool of the devkit has the requested name.
+ * A command asked for a tool that has no runner in this run of kcode.
  *
  * @internal
  */

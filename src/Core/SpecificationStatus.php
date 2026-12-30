@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * How one check of a project against the specification ended.
+ * Says how one check of a project against the specification ended.
  *
  * @internal
  */

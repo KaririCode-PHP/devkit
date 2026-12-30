@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Performance;
 
 /**
- * What the instruction gate says about one lane.
+ * Names what the instruction gate can say about one lane.
  *
  * @internal
  */

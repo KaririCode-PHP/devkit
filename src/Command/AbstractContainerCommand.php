@@ -9,10 +9,8 @@ use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\ProcessExecutor;
 
 /**
- * Base for the commands that manage the project's PHP container
- * (`up`, `down`, `shell`, `exec`, `ps`, `logs`).
- *
- * They always act on the container, with or without `--docker`.
+ * Gives the commands that manage the PHP container of the project (`up`, `down`, `shell`, `exec`, `ps`, `logs`) the
+ * container they act on, with or without `--docker`.
  *
  * @internal
  *

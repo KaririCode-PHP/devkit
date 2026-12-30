@@ -11,20 +11,16 @@ use const STDIN;
 use const STDOUT;
 
 /**
- * Generic process executor used by all tool runners via composition.
+ * Runs the programs that kcode calls, on the host or in the container of the project, and captures what they answer.
  *
- * Handles process spawning, stdout/stderr capture, timing, and
- * exit-code collection. Binary resolution follows a three-tier
- * strategy:
- *
+ * It finds the binary of a tool in this order:
  *   1. `.kcode/vendor/bin/` (toolchain installed by kcode)
  *   2. Project-local `vendor/bin/` (composer-installed tools)
  *   3. Global PATH (system-wide tool installations; host mode only)
  *
- * When built with a ContainerRuntime (`--docker`), every command runs
- * through `docker compose exec` in the project's PHP container. The
- * project is mounted at the same absolute path, so commands need no
- * path translation.
+ * When built with a ContainerRuntime (`--docker`), a command runs through `docker compose exec` in the PHP container,
+ * unless its caller keeps it on the host. The project is mounted at the same absolute path, so commands need no path
+ * translation.
  *
  * @internal
  *

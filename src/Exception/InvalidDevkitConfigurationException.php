@@ -8,7 +8,7 @@ use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Devkit\ValueObject\ConfigurationValueShape;
 
 /**
- * Raised when an override of devkit.php, an on/off environment variable or a generated config is invalid.
+ * An override of devkit.php, an on/off environment variable or a generated configuration is invalid.
  *
  * @internal
  *

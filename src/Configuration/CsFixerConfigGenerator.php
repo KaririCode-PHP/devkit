@@ -9,10 +9,9 @@ use KaririCode\Devkit\Core\ProjectContext;
 use Override;
 
 /**
- * Generates `.kcode/php-cs-fixer.php`.
+ * Generates `.kcode/php-cs-fixer.php`, the code style that `kcode cs:fix` applies to the source and the tests.
  *
- * KaririCode coding style: PSR-12 + PHP 8.4 migration + strict types +
- * compiler-optimized native function invocations.
+ * The rules are those of the quality profile, changed by `cs_fixer_rules` of devkit.php (ProjectDetector).
  *
  * @internal
  *

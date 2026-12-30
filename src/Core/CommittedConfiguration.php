@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * The configuration of one tool that a project commits at its root, as text.
+ * Hands `kcode spec:check` the configuration of one tool that a project commits at its root, as text.
  *
  * @internal
  */

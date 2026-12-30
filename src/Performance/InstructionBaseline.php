@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Performance;
 
 /**
- * The committed instruction counts `kcode perf:cachegrind` compares against: per lane
- * (`<benchmark>/<mode>`) the instructions of one steady pass and, for a benchmark with a
- * reference, their ratio to the reference's. Counts belong to one PHP build, so the file names
- * the PHP version that measured it. Only a reviewed commit changes it.
+ * Holds the committed instruction counts that `kcode perf:cachegrind` compares against: per lane (`<benchmark>/<mode>`)
+ * the instructions of one steady pass and, for a benchmark with a reference, their ratio to the reference's. Counts
+ * belong to one PHP build, so the file names the PHP version that measured it. Only a reviewed commit changes it.
  *
  * @internal
  */

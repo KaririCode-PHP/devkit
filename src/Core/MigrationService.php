@@ -19,15 +19,11 @@ use const PHP_EOL;
 use stdClass;
 
 /**
- * Executes the I/O side-effects of a migration: removes files,
- * cache paths, Docker scaffolding, redundant packages and rewrites
- * Composer scripts.
+ * Applies a migration to a project: removes the files, the caches and the Docker scaffolding that Devkit replaces, and
+ * updates composer.json and devkit.php.
  *
- * Extracted from MigrationReport to preserve the Value Object's
- * immutability (ARFA 1.3 S7) and enforce Single Responsibility (S1).
- *
- * composer.json is decoded into objects, so empty objects such as
- * `"require-dev": {}` or `"extra": {}` survive the rewrite.
+ * composer.json is decoded into objects, so empty objects such as `"require-dev": {}` or `"extra": {}` survive the
+ * rewrite.
  *
  * @internal
  *

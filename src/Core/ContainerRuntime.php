@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * Builds `docker compose` command lines for a project's PHP container.
+ * Builds the `docker compose` command lines that start, stop and use the PHP container of a project.
  *
  * The container is defined by the generated `.kcode/docker/compose.yaml`.
  * This class only assembles argument vectors; ProcessExecutor runs them.

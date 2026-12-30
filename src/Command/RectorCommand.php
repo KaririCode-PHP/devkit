@@ -9,7 +9,7 @@ use KaririCode\Devkit\ValueObject\QualityTool;
 use Override;
 
 /**
- * Runs Rector. Default: dry-run preview. Pass `--fix` to apply changes.
+ * Shows what Rector would change in the project, or with `--fix` applies it.
  *
  * @internal
  *

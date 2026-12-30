@@ -9,7 +9,7 @@ use KaririCode\Devkit\ValueObject\QualityTool;
 use Override;
 
 /**
- * Applies all formatting: CS-Fixer fix + Rector apply.
+ * Formats the project: fixes its code style with PHP-CS-Fixer, then applies the changes of Rector.
  *
  * @internal
  *

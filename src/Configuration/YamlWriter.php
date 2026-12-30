@@ -10,7 +10,7 @@ use const JSON_UNESCAPED_UNICODE;
 use const PHP_EOL;
 
 /**
- * Minimal, dependency-free YAML emitter for generated Compose files.
+ * Writes the generated Compose file as YAML, so that kcode needs no YAML library.
  *
  * Supports exactly what `.kcode/docker/compose.yaml` needs: nested maps,
  * lists and scalars. Strings are emitted as JSON strings, which are valid

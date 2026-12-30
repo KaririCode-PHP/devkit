@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Performance;
 
 /**
- * What the performance policy makes of the findings of a scan. It passes when nothing blocks and no entry of the
+ * Holds what the performance policy makes of the findings of a scan. It passes when nothing blocks and no entry of the
  * baseline is stale.
  *
  * @internal

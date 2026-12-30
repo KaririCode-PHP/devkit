@@ -17,7 +17,7 @@ use RecursiveIteratorIterator;
 use SplFileInfo;
 
 /**
- * Runs the check of `kcode config:providers` as a step of `kcode quality`: what each ConfigProvider of the
+ * Runs the check of `kcode config:providers` as a step of `kcode quality`: whether what each ConfigProvider of the
  * project declares agrees with itself (KaririCode Specification §31.1).
  *
  * The step applies to a project with a source file that implements the contract. Reading the files decides

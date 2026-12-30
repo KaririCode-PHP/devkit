@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * What keeping `.kcode/` out of version control changed in the project's `.gitignore`.
+ * Says what keeping `.kcode/` out of version control changed in the `.gitignore` of the project.
  *
  * @internal
  */

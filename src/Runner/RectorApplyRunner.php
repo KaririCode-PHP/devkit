@@ -9,10 +9,10 @@ use KaririCode\Devkit\ValueObject\QualityTool;
 use Override;
 
 /**
- * Runs Rector without --dry-run, applying all changes.
+ * Applies to the project what Rector changes, for `kcode rector --fix` and `kcode format`.
  *
- * Used by FormatCommand and RectorCommand (with --fix) to actually write
- * the changes to disk, as opposed to RectorRunner which only previews.
+ * Its configuration is the generated `.kcode/rector.php`, unless devkit.php sets `root_configs` and the project has one
+ * at its root (ADR-009).
  *
  * @internal
  *

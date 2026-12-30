@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\ValueObject;
 
 /**
- * Immutable result of a single tool execution.
+ * Holds how one run of a tool ended: its exit status, what it printed and how long it took.
  *
  * @internal
  *

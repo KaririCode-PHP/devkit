@@ -13,8 +13,8 @@ use KaririCode\Devkit\Performance\ComplexityLaneContext;
 use Override;
 
 /**
- * Materializes the first-party PHPStan extension for explicitly migrated root
- * configurations, through the existing toolchain configuration lifecycle.
+ * Puts one file of the first-party PHPStan extension for cognitive complexity in `.kcode/cognitive/`, where the PHPStan
+ * configuration at the root of a project can include it (ADR-040).
  *
  * @internal
  */

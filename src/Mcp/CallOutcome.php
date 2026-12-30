@@ -9,7 +9,7 @@ use KaririCode\Devkit\Core\TerminalOutput;
 use KaririCode\Devkit\ValueObject\ToolResult;
 
 /**
- * How the command of a call ended, and what it printed, within the sizes an agent can read.
+ * Holds how the command of a call ended and what it printed, within the sizes an agent can read.
  *
  * @internal
  */

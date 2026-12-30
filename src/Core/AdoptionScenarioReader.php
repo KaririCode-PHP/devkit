@@ -8,7 +8,7 @@ use KaririCode\Devkit\Exception\InvalidAdoptionScenarioException;
 use KaririCode\Devkit\ValueObject\GitRevision;
 
 /**
- * Types the scenario of an adoption exercise, for one of its profiles.
+ * Reads an adoption exercise from its document, for one of its profiles.
  *
  * @internal
  */

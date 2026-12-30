@@ -7,7 +7,7 @@ namespace KaririCode\Devkit\Core;
 use KaririCode\Devkit\Exception\InvalidAdoptionEvidenceException;
 
 /**
- * Types the run a participant recorded, once its evidence names the scenario it is compared with.
+ * Reads the run a participant recorded from its document, once the document names the exercise it is compared with.
  *
  * @internal
  */

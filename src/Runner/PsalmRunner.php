@@ -9,7 +9,10 @@ use KaririCode\Devkit\ValueObject\QualityTool;
 use Override;
 
 /**
- * Runs Psalm with the root config when present, else the generated `.kcode/psalm.xml`.
+ * Analyses the source of the project with Psalm.
+ *
+ * Its configuration is the generated `.kcode/psalm.xml`, unless devkit.php sets `root_configs` and the project has one
+ * at its root (ADR-009).
  *
  * @internal
  *

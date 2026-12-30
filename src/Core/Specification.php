@@ -12,14 +12,13 @@ use KaririCode\Devkit\ValueObject\GitRevision;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * The KaririCode Specification that this build of kcode checks against.
+ * Gives kcode the rules of the KaririCode Specification that this build checks against.
  *
- * The specification repository generates manifest.json from its own text. kcode bundles that file byte
- * for byte, at the commit that pin.json names, in resources/specification/, and keeps no copy of the text
- * and no rule of its own: the complexity budgets, the declarations of a component, the quality gate and
- * the performance rules with the defaults of the instruction gate come from the manifest. The manifest
- * is checked against the SHA-256 of its pin before anything reads it, and a manifest that differs from
- * its pin, or that lacks a rule kcode reads, stops the command.
+ * The specification repository generates manifest.json from its own text. kcode bundles that file byte for byte, at the
+ * commit that pin.json names, in resources/specification/, and keeps no copy of the text and no rule of its own: the
+ * complexity budgets, the declarations of a component, the quality gate and the performance rules with the defaults of
+ * the instruction gate come from the manifest. The manifest is checked against the SHA-256 of its pin before anything
+ * reads it, and a manifest that differs from its pin, or that lacks a rule kcode reads, stops the command.
  *
  * @internal
  */

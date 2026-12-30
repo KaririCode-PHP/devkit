@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Performance;
 
 /**
- * One measured lane against the baseline.
+ * Says how one measured lane compares with the baseline, and what the instruction gate decides about it.
  *
  * @internal
  */

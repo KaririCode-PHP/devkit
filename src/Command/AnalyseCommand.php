@@ -10,7 +10,7 @@ use KaririCode\Devkit\ValueObject\ToolResult;
 use Override;
 
 /**
- * Runs static analysis: PHPStan + Psalm (both optional).
+ * Analyses the source of the project with PHPStan and Psalm, and skips one that is not installed.
  *
  * @internal
  *

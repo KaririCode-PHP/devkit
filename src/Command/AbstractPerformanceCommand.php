@@ -17,9 +17,11 @@ use KaririCode\Devkit\ValueObject\GitRevision;
 use Override;
 
 /**
- * What `kcode perf:audit` and `kcode perf:cachegrind` share: they run where the project's PHP runs,
- * print their evidence as JSON on request, and write the files they need in a private directory
- * that the container sees too (ADR-027): no other user can read them, or plant the record a run writes back.
+ * Gives the `perf:*` commands what they share: the revision they checked, their evidence as JSON and a private
+ * directory for the files that a measured run reads and writes.
+ *
+ * The PHP that runs the workload sees that directory too, in the container as on the host (ADR-027). No other user can
+ * read the files in it, or plant the record a run writes back.
  *
  * @internal
  */

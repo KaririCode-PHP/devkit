@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Performance;
 
 /**
- * How PHP executes a measured workload: without OPcache, with OPcache, or with OPcache and the
- * tracing JIT. A run proves its mode through the runtime record it leaves (RuntimeRecord): a
- * configuration that PHP refuses, such as the JIT next to an extension that replaces the executor,
- * otherwise passes unnoticed.
+ * Names how PHP executes a measured workload: without OPcache, with OPcache, or with OPcache and the tracing JIT. A run
+ * proves its mode through the runtime record it leaves (RuntimeRecord): a configuration that PHP refuses, such as the
+ * JIT next to an extension that replaces the executor, otherwise passes unnoticed.
  *
  * @internal
  */

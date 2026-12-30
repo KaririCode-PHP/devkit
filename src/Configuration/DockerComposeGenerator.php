@@ -13,7 +13,7 @@ use Override;
 use const PHP_EOL;
 
 /**
- * Generates `.kcode/docker/compose.yaml` — the per-project container runtime.
+ * Generates `.kcode/docker/compose.yaml`, which describes the PHP container of the project and the services beside it.
  *
  * Replaces the per-component `docker-compose.yml`, `.env.example` and the
  * Docker targets of the legacy Makefile. Key properties:

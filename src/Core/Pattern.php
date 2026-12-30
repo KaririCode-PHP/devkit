@@ -7,8 +7,8 @@ namespace KaririCode\Devkit\Core;
 use KaririCode\Devkit\Exception\PatternFailureException;
 
 /**
- * A replacement by regular expression that gives the new text or fails. PCRE gives null when it stops at one of
- * its limits, and an empty text in its place would pass for a result.
+ * Replaces text by a regular expression, or fails where PCRE gives up. PCRE gives null when it stops at one of its
+ * limits, and an empty text in its place would pass for a result.
  *
  * @internal
  */

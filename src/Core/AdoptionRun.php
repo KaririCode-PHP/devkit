@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * One run of a command: the one a scenario expects, or the one a participant recorded. Devkit executes neither.
+ * Records one run of a command: the one an adoption exercise expects, or the one a participant made. Devkit executes
+ * neither.
  *
  * @internal
  */

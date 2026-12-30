@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * How a recorded run compares with the one its scenario expects.
+ * Says whether the run a participant recorded is the one the adoption exercise expects, and which parts of it differ.
  *
  * @internal
  */

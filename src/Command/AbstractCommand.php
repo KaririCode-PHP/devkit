@@ -19,7 +19,8 @@ use const STDIN;
 use const STDOUT;
 
 /**
- * Base command with output formatting, option parsing, and exit-code handling.
+ * Gives the commands of kcode what they share: how they present themselves, how they print and how they read their
+ * options.
  *
  * @internal
  *

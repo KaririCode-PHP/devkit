@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Architecture;
 
 /**
- * What a verifier says about a requirement.
+ * Names what a verifier can say about a requirement.
  *
  * @internal
  */

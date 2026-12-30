@@ -9,9 +9,10 @@ use KaririCode\Devkit\ValueObject\QualityTool;
 use Override;
 
 /**
- * Runs PHPUnit via the devkit runner.
+ * Runs the tests of the project with PHPUnit.
  *
- * Supports `--coverage`, `--suite=Name`, and passthrough arguments.
+ * `--coverage` writes the HTML report to `.kcode/build/coverage/`, `--suite=<name>` selects a suite, and any other
+ * argument goes to PHPUnit.
  *
  * @internal
  *

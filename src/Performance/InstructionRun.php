@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Performance;
 
 /**
- * The instructions Valgrind counted in one run of a workload, and what the process reported about itself.
+ * Holds the instructions that Valgrind counted in one run of a workload, and what the process reported about itself.
  *
  * @internal
  */

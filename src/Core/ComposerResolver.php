@@ -5,16 +5,14 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * Resolves the Composer binary path from the environment.
+ * Finds the Composer that kcode runs on the host.
  *
- * Searches in order:
+ * It searches in order:
  *   1. `COMPOSER_BINARY` environment variable (explicit override)
  *   2. `composer` on PATH, searched without a shell (ExecutableSearch)
  *   3. Common installation paths (`/usr/local/bin/composer`, `/usr/bin/composer`)
  *   4. Composer PHAR in `HOME/.composer/composer`
  *   5. Fallback literal `composer` (assumes it is on the PATH at runtime)
- *
- * Extracted from `Devkit` as a standalone service to honour SRP.
  *
  * @internal
  *

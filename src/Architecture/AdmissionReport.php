@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Architecture;
 
 /**
- * What the orchestrator of an assessment gets back: the exit status to end with and the JSON report to publish.
+ * Gives the orchestrator of an assessment the exit status to end with and the JSON report to publish.
  *
  * @internal
  */

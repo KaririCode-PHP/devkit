@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\ValueObject;
 
 /**
- * Immutable snapshot of redundant items detected in a project
- * that the devkit replaces.
+ * Lists what Devkit replaces in a project: the packages, configurations, caches, Docker files and Composer scripts that
+ * `kcode migrate` removes, moves or rewrites.
  *
- * Pure Value Object — no I/O side-effects. To apply the migration,
- * pass this report to {@see \KaririCode\Devkit\Core\MigrationService}.
+ * It changes nothing itself: {@see \KaririCode\Devkit\Core\MigrationService} applies it.
  *
  * @internal
  *

@@ -7,9 +7,8 @@ namespace KaririCode\Devkit\Core;
 use KaririCode\Devkit\Exception\BundledSpecificationException;
 
 /**
- * Mandatory ASVS floors extracted from §22 by the specification's manifest generator.
- * A repository identity supplied by an independent owner is compared with the candidate package name,
- * not inferred from mutable candidate metadata. The caller must authenticate the expected repository.
+ * Gives the lowest ASVS level that the specification accepts for a package (§22), as its manifest states it: one level
+ * for every package, and a higher one for each component that the manifest names.
  *
  * @internal
  */

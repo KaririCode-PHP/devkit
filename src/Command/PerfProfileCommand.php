@@ -23,8 +23,11 @@ use Override;
 use RuntimeException;
 
 /**
- * Collects bounded wall-clock stack samples in a trusted local PHP workload using Excimer.
- * The result is a CLI workload profile, not a Valgrind baseline or request/span attribution.
+ * Shows where a PHP script of the project spends its time, from the wall-clock stack samples that Excimer collects
+ * (`kcode perf:profile`).
+ *
+ * The script has to be trusted, and its run has a time limit. The result describes one run on the command line: it is
+ * no Valgrind baseline, and attributes nothing to a request or a span.
  *
  * @internal
  */

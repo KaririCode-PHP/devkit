@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * The rule of an assurance decision that a control does not meet. The value starts the reason a summary records.
+ * Names the rule of an assurance decision that a control does not meet. The value starts the reason a summary records.
  *
  * @internal
  */

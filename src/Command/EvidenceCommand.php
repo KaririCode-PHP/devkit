@@ -15,8 +15,11 @@ use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 
 /**
- * Reusable evidence analysis for Infection and PHPUnit artifacts.
- * Python 3 is optional and required only by this explicit host-mode command.
+ * Analyses what Infection and PHPUnit left of their runs, with the Python scripts that kcode bundles (`kcode
+ * evidence`).
+ *
+ * Only this command needs Python 3, and it runs on the host, not in the container. The preflight of an architecture
+ * policy runs without it.
  *
  * @internal
  */

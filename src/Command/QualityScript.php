@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 /**
- * One quality script bundled with kcode: how its command presents it, and what the script needs to run.
+ * Describes a quality script that kcode bundles: how its command presents it, and what the script needs to run.
  *
  * @internal
  */

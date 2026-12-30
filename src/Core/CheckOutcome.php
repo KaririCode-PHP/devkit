@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * How a check that gives a verdict ended, and the exit status its command returns for it.
+ * Says how a check that gives a verdict ended, and which exit status its command returns for it.
  *
  * @internal
  */

@@ -22,11 +22,10 @@ use const LOCK_UN;
 use const PHP_EOL;
 
 /**
- * Top-level orchestrator for all devkit operations.
+ * Does the work that the commands of kcode share: generates `.kcode/`, installs the toolchain, starts the container and
+ * runs the tools.
  *
- * Wired in `bin/kcode`. Holds config generators, tool runners,
- * and the project context. Every public method is a high-level
- * operation exposed through the CLI.
+ * `bin/kcode` registers the generators and the runners it works with.
  *
  * @internal
  *

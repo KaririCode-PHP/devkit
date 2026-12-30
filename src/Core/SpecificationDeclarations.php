@@ -9,11 +9,12 @@ use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 
 /**
- * The declarations a component makes in its composer.json, checked against the specification that kcode
- * bundles (§4 of the KaririCode Specification, gate G4). The manifest says under which key they live and
- * which paths are required or recommended. A required declaration that is missing or invalid fails, a
- * recommended one only warns, and a declaration made beside the key instead of under it fails: nothing
- * reads it there. The ARFA level and version, the ASVS level and the version of the specification are
+ * Checks the declarations a component makes in its composer.json against the specification that kcode bundles (§4 of
+ * the KaririCode Specification, gate G4).
+ *
+ * The manifest says under which key they live and which paths are required or recommended. A required declaration that
+ * is missing or invalid fails, a recommended one only warns, and a declaration made beside the key instead of under it
+ * fails: nothing reads it there. The ARFA level and version, the ASVS level and the version of the specification are
  * checked against the manifest; any other path the manifest names only has to be present.
  *
  * @internal

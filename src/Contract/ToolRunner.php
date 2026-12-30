@@ -8,11 +8,9 @@ use KaririCode\Devkit\ValueObject\QualityTool;
 use KaririCode\Devkit\ValueObject\ToolResult;
 
 /**
- * Executes an external quality tool and captures structured output.
+ * Runs one quality tool on a project and gives back what it answered.
  *
- * Handles binary resolution (PHAR-internal → project vendor → global),
- * argument building, and exit-code interpretation. Never modifies
- * config files — consumes whatever `.kcode/` provides.
+ * An implementation finds what it runs and adds the arguments of the tool. It changes no configuration file.
  *
  * @internal
  *

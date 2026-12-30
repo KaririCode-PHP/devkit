@@ -12,12 +12,12 @@ use KaririCode\Devkit\Performance\ComplexityLaneContext;
 use Override;
 
 /**
- * Exposes versioned quality scripts bundled with kcode in the target project.
- * A script that applies rules of the KaririCode Specification, such as the
- * complexity budgets, gets the bundled specification manifest as its first
- * argument, once the manifest matches its pin. The complexity script also gets
- * the lanes of the instruction gate that devkit.php declares, against which it
- * checks a baseline entry kept for a hot path (§13.5).
+ * Runs one of the quality scripts that kcode bundles, as a command of its own.
+ *
+ * A script that applies rules of the KaririCode Specification, such as the complexity budgets, gets the bundled
+ * specification manifest as its first argument, once the manifest matches its pin. The complexity script also gets the
+ * lanes of the instruction gate that devkit.php declares, against which it checks a baseline entry kept for a hot path
+ * (§13.5).
  *
  * @internal
  */

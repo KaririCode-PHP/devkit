@@ -21,11 +21,12 @@ use const STDOUT;
 use Throwable;
 
 /**
- * Zero-dependency CLI application router.
+ * Runs the command that the command line names, once the toolchain or the container it needs is ready, and returns its
+ * exit status.
  *
- * Parses `argv`, resolves command by name, and dispatches execution.
- * Handles `--help`, `--version`, and unknown-command fallback. After a
- * command name, `--help` prints that command's help and runs nothing.
+ * It also answers `--help`, `--version` and a command it does not know. After the name of a command, `--help` prints
+ * the help of that command and runs nothing; a command that forwards its arguments to another program takes it only as
+ * the first of them.
  *
  * @internal
  *

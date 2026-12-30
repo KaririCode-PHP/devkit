@@ -11,9 +11,10 @@ use KaririCode\Devkit\ValueObject\ToolResult;
 use Override;
 
 /**
- * Base runner: resolves binary via three-tier strategy and delegates
- * execution to ProcessExecutor. Subclasses define tool identity and
- * default arguments.
+ * Runs one quality tool of the project: finds its binary, puts the arguments of the tool before those of the caller and
+ * captures what it answers.
+ *
+ * A subclass names the tool, its binary and its arguments.
  *
  * @internal
  *

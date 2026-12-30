@@ -8,10 +8,11 @@ use const STDERR;
 use const STDOUT;
 
 /**
- * Pre-autoload execution admission for an independently trusted launcher.
+ * Decides whether kcode may go on, before the autoloader or a file of the project is loaded: untrusted mode refuses
+ * every command but `security:doctor`.
  *
- * Untrusted mode is a refusal boundary, not a sandbox or scanner.
- * This file must have no dependencies or project-dependent initialization.
+ * Untrusted mode is a refusal boundary, not a sandbox or scanner. This file must have no dependencies or
+ * project-dependent initialization.
  *
  * @internal
  */

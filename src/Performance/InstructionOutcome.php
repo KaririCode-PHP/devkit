@@ -7,8 +7,8 @@ namespace KaririCode\Devkit\Performance;
 use KaririCode\Devkit\Core\CheckOutcome;
 
 /**
- * What `kcode perf:cachegrind` found: each measured lane against the baseline, the PHP version behind each side
- * and the tolerance that separates a change from noise.
+ * Decides how `kcode perf:cachegrind` ended, from each measured lane against the baseline. It also names the PHP
+ * version behind each side, and the tolerance that separates a change from noise.
  *
  * @internal
  */

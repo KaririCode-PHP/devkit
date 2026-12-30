@@ -8,7 +8,7 @@ use KaririCode\Devkit\Security\ArtifactAttestation;
 use KaririCode\Devkit\Security\ExpectedBuild;
 
 /**
- * One observation handed over for assessment, with everything it is held to: the build that has to have signed it, the
+ * Hands over one observation for assessment, with everything it is held to: the build that has to have signed it, the
  * context it has to be about and the bytes of the artifacts it names.
  *
  * @internal

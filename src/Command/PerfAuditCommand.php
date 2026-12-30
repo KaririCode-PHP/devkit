@@ -34,9 +34,9 @@ use Override;
 use RuntimeException;
 
 /**
- * `kcode perf:audit`: reports the loops whose cost grows with the square of the array they work on,
- * with the bundled scanner (resources/quality/perf-audit.php) and nikic/php-parser from the
- * toolchain. Each rule rests on a measurement (ADR-027); the audit reads the source and changes nothing.
+ * Reports the loops whose cost grows with the square of the array they work on (`kcode perf:audit`), with the bundled
+ * scanner (resources/quality/perf-audit.php) and nikic/php-parser from the toolchain. Each rule rests on a measurement
+ * (ADR-027); the audit reads the source and changes nothing.
  *
  * Exit 0 passed, 1 a finding the baseline does not accept or a stale baseline entry, 2 the audit
  * could not run or a file does not parse.

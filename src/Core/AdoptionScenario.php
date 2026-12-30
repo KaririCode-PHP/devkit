@@ -7,7 +7,8 @@ namespace KaririCode\Devkit\Core;
 use KaririCode\Devkit\ValueObject\GitRevision;
 
 /**
- * A blind adoption exercise on one revision of a project, with the tasks of one profile.
+ * Describes a blind adoption exercise: the revision of a project, the tasks of one profile and the run they should lead
+ * to.
  *
  * @internal
  */

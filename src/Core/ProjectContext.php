@@ -9,10 +9,11 @@ use const DIRECTORY_SEPARATOR;
 use KaririCode\Devkit\ValueObject\DockerSettings;
 
 /**
- * Immutable snapshot of a project's structure and devkit configuration.
+ * Tells the generators, the runners and the commands about the project they work on: where its files are and what its
+ * devkit.php sets.
  *
- * Built once by ProjectDetector and consumed by all generators and
- * runners. All directory paths stored here are absolute.
+ * ProjectDetector builds it once. The root and `.kcode/` are absolute paths, and so are the source and test directories
+ * that were detected; a path that devkit.php sets stays as it is written there.
  *
  * @internal
  *
