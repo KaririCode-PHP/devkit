@@ -16,6 +16,11 @@ use KaririCode\Devkit\Documentation\SourceRole;
  */
 final class DocumentationPortalAssets
 {
+    private const int MAX_ASSET_BYTES = 2_000_000;
+
+    /** What all the assets of a portal may add up to. */
+    private const int MAX_PORTAL_BYTES = 20_000_000;
+
     /**
      * @param list<Source> $sources
      * @param list<string> $issues
@@ -31,7 +36,7 @@ final class DocumentationPortalAssets
             }
             $file = $root . '/' . $source->path;
             $size = filesize($file);
-            if (false === $size || $size > 2_000_000 || $total + $size > 20_000_000) {
+            if (false === $size || $size > self::MAX_ASSET_BYTES || $total + $size > self::MAX_PORTAL_BYTES) {
                 $issues[] = 'Portal asset size limit exceeded: ' . $source->path;
 
                 continue;
