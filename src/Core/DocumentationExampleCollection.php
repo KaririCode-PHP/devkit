@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\CodeExample;
+use KaririCode\Devkit\Documentation\Source;
+use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 use PhpToken;
 
@@ -20,8 +23,6 @@ use const T_DOC_COMMENT;
  * since the inventory hashed them is refused.
  *
  * @internal
- *
- * @phpstan-type Example array{path: string, line: int, code: string, runs: bool}
  */
 final readonly class DocumentationExampleCollection
 {
@@ -29,45 +30,38 @@ final readonly class DocumentationExampleCollection
 
     public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}
 
-    /**
-     * The examples of a project, in the order of their sources and lines. `line` is the first line of an
-     * example's code in its source.
-     *
-     * @return list<Example>
-     */
+    /** @return list<CodeExample> The examples of a project, in the order of their sources and lines */
     public function collect(string $root): array
     {
         $examples = [];
-        foreach ($this->inventory->discover($root)['sources'] as $source) {
-            $kind = $this->kind($source['path'], $source['role']);
-            if (null === $kind) {
+        foreach ($this->inventory->discover($root)->sources as $source) {
+            $document = $this->isDocument($source);
+            if (! $document && SourceRole::Implementation !== $source->role) {
                 continue;
             }
 
-            $bytes = file_get_contents($root . '/' . $source['path']);
-            if (false === $bytes || hash('sha256', $bytes) !== $source['sha256']) {
-                throw UnreadableDocumentationSourceException::exampleUnreadable($source['path']);
+            $bytes = file_get_contents($root . '/' . $source->path);
+            if (false === $bytes || ! $source->matches($bytes)) {
+                throw UnreadableDocumentationSourceException::exampleUnreadable($source->path);
             }
 
-            $found = 'markdown' === $kind ? $this->fenced(explode("\n", $bytes), 1) : $this->docblocks($bytes);
-            foreach ($found as [$line, $code]) {
-                $examples[] = ['path' => $source['path'], 'line' => $line, 'code' => $code, 'runs' => ! str_starts_with(ltrim($code), self::ILLUSTRATIVE)];
-            }
+            array_push($examples, ...$document ? $this->fenced($source->path, explode("\n", $bytes), 1) : $this->docblocks($source->path, $bytes));
         }
 
         return $examples;
     }
 
-    /** Where a source's examples are: Markdown fences, docblock fences, or none. */
-    private function kind(string $path, string $role): ?string
+    /** Whether a source is Markdown whose fences the Specification asks to run. */
+    private function isDocument(Source $source): bool
     {
-        $markdown = str_ends_with(strtolower($path), '.md');
+        if ('md' !== $source->extension()) {
+            return false;
+        }
 
-        return match (true) {
-            $markdown && \in_array($role, ['overview', 'translation'], true) => 'markdown',
-            $markdown && str_starts_with($path, 'docs/') && 'decision' !== $role => 'markdown',
-            'implementation' === $role => 'docblock',
-            default => null,
+        return match ($source->role) {
+            SourceRole::Overview, SourceRole::Translation => true,
+            SourceRole::Decision => false,
+            default => str_starts_with($source->path, 'docs/'),
         };
     }
 
@@ -75,14 +69,15 @@ final readonly class DocumentationExampleCollection
      * The `php` fences of Markdown lines that start at the given line of their source.
      *
      * @param list<string> $lines
-     * @return list<array{int, string}> The first line of each example's code, and the code
+     * @return list<CodeExample>
      */
-    private function fenced(array $lines, int $firstLine): array
+    private function fenced(string $path, array $lines, int $firstLine): array
     {
         $examples = [];
         foreach (MarkdownFences::blocks($lines) as $block) {
-            if ('php' === MarkdownFences::language($block['info']) && [] !== $block['body']) {
-                $examples[] = [$firstLine + $block['start'] - 1, implode("\n", $block['body'])];
+            if ('php' === MarkdownFences::language($block->info) && [] !== $block->body) {
+                $code = implode("\n", $block->body);
+                $examples[] = new CodeExample($path, $firstLine + $block->start - 1, $code, ! str_starts_with(ltrim($code), self::ILLUSTRATIVE));
             }
         }
 
@@ -92,9 +87,9 @@ final readonly class DocumentationExampleCollection
     /**
      * The `php` fences of the docblocks of a PHP source, without the comment frame.
      *
-     * @return list<array{int, string}>
+     * @return list<CodeExample>
      */
-    private function docblocks(string $bytes): array
+    private function docblocks(string $path, string $bytes): array
     {
         $examples = [];
         foreach (PhpToken::tokenize($bytes) as $token) {
@@ -103,7 +98,7 @@ final readonly class DocumentationExampleCollection
                     static fn(string $line): string => preg_replace('~^\s*(?:/\*\*|\*/|\*(?!/))\s?~', '', rtrim($line)) ?? $line,
                     explode("\n", $token->text),
                 );
-                array_push($examples, ...$this->fenced($lines, $token->line));
+                array_push($examples, ...$this->fenced($path, $lines, $token->line));
             }
         }
 

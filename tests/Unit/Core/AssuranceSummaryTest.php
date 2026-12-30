@@ -10,6 +10,7 @@ use KaririCode\Devkit\Core\AssurancePlan;
 use KaririCode\Devkit\Core\AssuranceSummary;
 use KaririCode\Devkit\Core\DocumentationKnowledgeExport;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Documentation\KnowledgeExportRecord;
 use KaririCode\Devkit\Security\EvidenceContext;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\ReportOrigin;
@@ -162,7 +163,7 @@ final class AssuranceSummaryTest extends TestCase
         file_put_contents($root . '/LICENSE', 'MIT');
         file_put_contents($root . '/src/Service.php', '<?php /** Service. */ class Service {}');
 
-        return json_encode(new DocumentationKnowledgeExport()->build($root, $provenance), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+        return json_encode(KnowledgeExportRecord::fields(new DocumentationKnowledgeExport()->build($root, $provenance)), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
     }
 
     #[Test]
@@ -484,7 +485,7 @@ final class AssuranceSummaryTest extends TestCase
         $recorded = $this->knowledge();
         $digest = $this->summary($this->plan(['documentation' => true]), [$this->recorded('style'), $this->recorded('static-analysis'), $this->recorded('documentation', 'passed', [$this->file('knowledge.json', $recorded)])]);
         file_put_contents($this->directory . '/project/README.md', "# Example\n\nA guide that changed after the run.\n");
-        $replacement = json_encode(new DocumentationKnowledgeExport()->build($this->directory . '/project', false), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+        $replacement = json_encode(KnowledgeExportRecord::fields(new DocumentationKnowledgeExport()->build($this->directory . '/project', false)), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
         $verify = fn(string $bytes): string => AssuranceSummary::verify(ReplacedFileStream::serve($this->directory, 'knowledge.json', $bytes), $digest, $this->context(), [null, null])['reason'];
 
         try {

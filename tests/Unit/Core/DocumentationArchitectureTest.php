@@ -7,11 +7,27 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 use KaririCode\Devkit\Core\DocumentationArchitecture;
 use KaririCode\Devkit\Core\DocumentationDependencySite;
 use KaririCode\Devkit\Core\DocumentationSymbols;
+use KaririCode\Devkit\Documentation\Architecture;
+use KaririCode\Devkit\Documentation\ArchitectureRecord;
+use KaririCode\Devkit\Documentation\Dependency;
+use KaririCode\Devkit\Documentation\DependencyRecord;
+use KaririCode\Devkit\Documentation\DependencyStatus;
+use KaririCode\Devkit\Documentation\ReferenceGraph;
+use KaririCode\Devkit\Documentation\SymbolCoupling;
+use KaririCode\Devkit\Documentation\SymbolIndex;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationArchitecture::class)]
 #[CoversClass(DocumentationDependencySite::class)]
+#[CoversClass(Architecture::class)]
+#[CoversClass(ArchitectureRecord::class)]
+#[CoversClass(Dependency::class)]
+#[CoversClass(DependencyRecord::class)]
+#[CoversClass(DependencyStatus::class)]
+#[CoversClass(ReferenceGraph::class)]
+#[CoversClass(SymbolCoupling::class)]
+#[CoversClass(SymbolIndex::class)]
 final class DocumentationArchitectureTest extends DocumentationProjectTestCase
 {
     #[Test]
@@ -47,7 +63,7 @@ final class DocumentationArchitectureTest extends DocumentationProjectTestCase
             'incoming' => $incoming, 'outgoing' => $outgoing, 'external' => $external, 'ambiguous' => $ambiguous,
         ];
 
-        $report = new DocumentationArchitecture()->build(new DocumentationSymbols()->extract($this->root)['symbols']);
+        $report = ArchitectureRecord::fields(new DocumentationArchitecture()->build(new DocumentationSymbols()->extract($this->root)->symbols));
 
         $this->assertSame(['schemaVersion', 'nodes', 'edges', 'cycles', 'ambiguous', 'namespaces'], array_keys($report));
         $this->assertSame('1.1', $report['schemaVersion']);

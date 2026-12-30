@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\LintReport;
 use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 
 /**
@@ -15,28 +16,25 @@ final readonly class DocumentationLint
 {
     public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}
 
-    /** @return array{schemaVersion: string, checked: int, issues: list<string>} */
-    public function check(string $root): array
+    public function check(string $root): LintReport
     {
-        $report = $this->inventory->discover($root);
         $issues = [];
         $checked = 0;
-        foreach ($report['sources'] as $source) {
-            $path = $source['path'];
-            if ('md' !== strtolower(pathinfo($path, PATHINFO_EXTENSION))) {
+        foreach ($this->inventory->discover($root)->sources as $source) {
+            if ('md' !== $source->extension()) {
                 continue;
             }
 
-            $text = file_get_contents($root . '/' . $path);
-            if (false === $text || hash('sha256', $text) !== $source['sha256']) {
-                throw UnreadableDocumentationSourceException::markdownUnreadable($path);
+            $text = file_get_contents($root . '/' . $source->path);
+            if (false === $text || ! $source->matches($text)) {
+                throw UnreadableDocumentationSourceException::markdownUnreadable($source->path);
             }
 
             ++$checked;
-            array_push($issues, ...$this->documentIssues($root, $path, $text));
+            array_push($issues, ...$this->documentIssues($root, $source->path, $text));
         }
 
-        return ['schemaVersion' => '1.0', 'checked' => $checked, 'issues' => $issues];
+        return new LintReport($checked, $issues);
     }
 
     /** @return list<string> */
@@ -47,58 +45,19 @@ final readonly class DocumentationLint
             throw UnreadableDocumentationSourceException::markdownCannotBeSplit($path);
         }
 
-        $prose = $this->prose($lines);
+        $prose = MarkdownFences::prose($lines);
         $issues = [];
-        foreach ($prose['lines'] as $number => $line) {
+        foreach ($prose->lines as $number => $line) {
             array_push($issues, ...$this->linkIssues($root, $path, $line, $number));
         }
-        if ($prose['unclosed']) {
+        if ($prose->unclosed) {
             $issues[] = $path . ': unclosed fenced code block';
         }
-        if (\in_array($path, ['README.md', 'README.pt-br.md'], true) && 1 !== $this->headings($prose['lines'])) {
+        if (\in_array($path, ['README.md', 'README.pt-br.md'], true) && 1 !== $this->headings($prose->lines)) {
             $issues[] = $path . ': expected exactly one ATX level-one heading';
         }
 
         return $issues;
-    }
-
-    /**
-     * The lines outside fenced code blocks, by line number, and whether the last fence is
-     * left open.
-     *
-     * @param list<string> $lines
-     * @return array{lines: array<int, string>, unclosed: bool}
-     */
-    private function prose(array $lines): array
-    {
-        $prose = [];
-        $fence = '';
-        foreach ($lines as $index => $line) {
-            if (1 === preg_match('~^ {0,3}(' . \chr(96) . '{3,}|\\x7e{3,})(.*)$~', $line, $match)) {
-                $fence = $this->fence($fence, $match[1], $match[2]);
-
-                continue;
-            }
-            if ('' === $fence) {
-                $prose[$index + 1] = $line;
-            }
-        }
-
-        return ['lines' => $prose, 'unclosed' => '' !== $fence];
-    }
-
-    /**
-     * The fence that is open after a fence line. The line opens a fence when none is open,
-     * and closes the open one when it repeats its character at least as many times and
-     * carries no info string.
-     */
-    private function fence(string $open, string $marker, string $info): string
-    {
-        if ('' === $open) {
-            return $marker;
-        }
-
-        return $open[0] === $marker[0] && \strlen($marker) >= \strlen($open) && '' === trim($info) ? '' : $open;
     }
 
     /**

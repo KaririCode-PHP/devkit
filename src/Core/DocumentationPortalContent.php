@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\InventoryRecord;
 use KaririCode\Devkit\Exception\InvalidDocumentationPortalArtifactException;
 
 /**
@@ -60,7 +61,8 @@ final readonly class DocumentationPortalContent
     private function hydrate(string $root, array $sections, array $routes, array &$issues): array
     {
         $inventory = $this->inventory->discover($root);
-        if ($inventory !== ($sections['inventory'] ?? null)) {
+        $admitted = InventoryRecord::fields($inventory);
+        if ($admitted !== ($sections['inventory'] ?? null)) {
             $issues[] = 'Local source inventory does not match the admitted artifact.';
 
             return ['pages' => [], 'assets' => []];
@@ -69,8 +71,8 @@ final readonly class DocumentationPortalContent
         foreach ($routes as $route) {
             $pages[] = ['route' => $route, 'content' => $this->content($root, $route, $sections, $issues)];
         }
-        $assets = new DocumentationPortalAssets()->hydrate($root, $inventory['sources'], $issues);
-        if ($inventory !== $this->inventory->discover($root)) {
+        $assets = new DocumentationPortalAssets()->hydrate($root, $inventory->sources, $issues);
+        if ($admitted !== InventoryRecord::fields($this->inventory->discover($root))) {
             $issues[] = 'Source inventory changed during portal hydration.';
         }
 

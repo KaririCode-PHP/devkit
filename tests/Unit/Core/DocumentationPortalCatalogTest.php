@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
+use KaririCode\Devkit\Core\DocumentationKnowledgeIntegrity;
 use KaririCode\Devkit\Core\DocumentationPortalCatalog;
 use KaririCode\Devkit\Core\DocumentationPortalComponent;
 use KaririCode\Devkit\Core\DocumentationPortalPage;
+use KaririCode\Devkit\Documentation\AdmittedExport;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationPortalCatalog::class)]
 #[CoversClass(DocumentationPortalComponent::class)]
 #[CoversClass(DocumentationPortalPage::class)]
+#[CoversClass(DocumentationKnowledgeIntegrity::class)]
+#[CoversClass(AdmittedExport::class)]
 final class DocumentationPortalCatalogTest extends DocumentationProjectTestCase
 {
     protected function setUp(): void

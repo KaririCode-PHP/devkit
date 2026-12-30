@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Command;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationKnowledgeFederation;
 use KaririCode\Devkit\Core\DocumentationKnowledgeIntegrity;
+use KaririCode\Devkit\Documentation\FederationRecord;
+use KaririCode\Devkit\Documentation\KnowledgeInspectionRecord;
 use KaririCode\Devkit\Exception\MissingDocumentationArtifactArgumentException;
 use KaririCode\Devkit\Exception\UnreadableKnowledgeArtifactException;
 use Override;
@@ -49,13 +51,15 @@ final class DocumentationKnowledgeCommand extends AbstractCommand
         }
         $artifacts = $this->artifacts($arguments);
         if ($this->federation) {
-            $report = new DocumentationKnowledgeFederation()->build($artifacts, $publication);
-            $passed = true === $report['passed'];
+            $federation = new DocumentationKnowledgeFederation()->build($artifacts, $publication);
+            $document = FederationRecord::fields($federation);
+            $passed = $federation->passed;
         } else {
-            $report = new DocumentationKnowledgeIntegrity()->inspect($artifacts[0]);
-            $passed = $report['passed'] && (! $publication || $report['publicationEligible']);
+            $inspection = new DocumentationKnowledgeIntegrity()->inspect($artifacts[0]);
+            $document = KnowledgeInspectionRecord::fields($inspection);
+            $passed = $publication ? $inspection->publicationEligible : $inspection->passed;
         }
-        $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $this->line(json_encode($document, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
         return $passed ? 0 : 1;
     }

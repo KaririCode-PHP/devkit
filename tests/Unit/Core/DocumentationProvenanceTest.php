@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Devkit\Core\DocumentationProvenance;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Documentation\GitEntry;
+use KaririCode\Devkit\Documentation\GitHead;
+use KaririCode\Devkit\Documentation\ObjectFormat;
+use KaririCode\Devkit\Documentation\ProvenanceRecord;
+use KaririCode\Devkit\Documentation\ProvenanceReport;
 use KaririCode\Devkit\Exception\DocumentationProvenanceException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -14,6 +19,11 @@ use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 
 #[CoversClass(DocumentationProvenance::class)]
+#[CoversClass(GitEntry::class)]
+#[CoversClass(GitHead::class)]
+#[CoversClass(ObjectFormat::class)]
+#[CoversClass(ProvenanceRecord::class)]
+#[CoversClass(ProvenanceReport::class)]
 final class DocumentationProvenanceTest extends DocumentationProjectTestCase
 {
     #[Test]
@@ -29,7 +39,7 @@ final class DocumentationProvenanceTest extends DocumentationProjectTestCase
         $revision = trim(new ProcessExecutor($this->root)->execute('git', ['git', 'rev-parse', 'HEAD'], false)->stdout);
         $provenance = new DocumentationProvenance();
 
-        $this->assertSame(['schemaVersion' => '1.0', 'revision' => $revision, 'objectFormat' => 'sha1', 'checked' => 7, 'issues' => []], $provenance->verify($this->root));
+        $this->assertSame(['schemaVersion' => '1.0', 'revision' => $revision, 'objectFormat' => 'sha1', 'checked' => 7, 'issues' => []], ProvenanceRecord::fields($provenance->verify($this->root)));
 
         $this->write('README.md', "# Changed\n");
         $this->write('docs/untracked.md', "# Untracked\n");
@@ -44,7 +54,7 @@ final class DocumentationProvenanceTest extends DocumentationProjectTestCase
                 'Source does not match revision: docs/untracked.md',
                 'Tracked source missing from inventory: docs/gone.md',
             ],
-        ], $provenance->verify($this->root));
+        ], ProvenanceRecord::fields($provenance->verify($this->root)));
     }
 
     #[Test]
@@ -125,6 +135,6 @@ final class DocumentationProvenanceTest extends DocumentationProjectTestCase
         unlink($this->root . '/docs/guide.md');
         $this->write('docs/guide.md', '../README.md');
 
-        $this->assertSame(['Source does not match revision: docs/guide.md'], new DocumentationProvenance()->verify($this->root)['issues']);
+        $this->assertSame(['Source does not match revision: docs/guide.md'], new DocumentationProvenance()->verify($this->root)->issues);
     }
 }

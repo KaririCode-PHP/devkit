@@ -7,11 +7,13 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 use KaririCode\Devkit\Core\DocumentationExampleCollection;
 use KaririCode\Devkit\Core\DocumentationInventory;
 use KaririCode\Devkit\Core\MarkdownFences;
+use KaririCode\Devkit\Documentation\CodeExample;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
 
 #[CoversClass(DocumentationExampleCollection::class)]
+#[CoversClass(CodeExample::class)]
 #[UsesClass(DocumentationInventory::class)]
 #[UsesClass(MarkdownFences::class)]
 final class DocumentationExampleCollectionTest extends DocumentationProjectTestCase
@@ -43,11 +45,11 @@ final class DocumentationExampleCollectionTest extends DocumentationProjectTestC
 
         $examples = new DocumentationExampleCollection()->collect($this->root);
 
-        $this->assertSame([
-            ['path' => 'README.md', 'line' => 4, 'code' => 'echo 1;', 'runs' => true],
-            ['path' => 'README.pt-br.md', 'line' => 3, 'code' => 'echo 2;', 'runs' => true],
-            ['path' => 'docs/guide.md', 'line' => 3, 'code' => "// illustrative: needs a database\n\$db->query();", 'runs' => false],
-            ['path' => 'src/Greeter.php', 'line' => 7, 'code' => "echo new Greeter()->greet();\n    \$indented = true;", 'runs' => true],
+        $this->assertEquals([
+            new CodeExample('README.md', 4, 'echo 1;', true),
+            new CodeExample('README.pt-br.md', 3, 'echo 2;', true),
+            new CodeExample('docs/guide.md', 3, "// illustrative: needs a database\n\$db->query();", false),
+            new CodeExample('src/Greeter.php', 7, "echo new Greeter()->greet();\n    \$indented = true;", true),
         ], $examples);
     }
 

@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 use FilesystemIterator;
 use KaririCode\Devkit\Core\DocumentationKnowledgeExport;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Documentation\KnowledgeExportRecord;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -55,7 +56,7 @@ abstract class DocumentationProjectTestCase extends TestCase
      */
     protected function export(bool $provenance = false, ?string $tag = null): array
     {
-        $export = json_decode($this->encode(new DocumentationKnowledgeExport()->build($this->root, $provenance, $tag)), true, 512, JSON_THROW_ON_ERROR);
+        $export = json_decode($this->encode(KnowledgeExportRecord::fields(new DocumentationKnowledgeExport()->build($this->root, $provenance, $tag))), true, 512, JSON_THROW_ON_ERROR);
         $this->assertIsArray($export);
 
         return $export;

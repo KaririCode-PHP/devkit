@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\EvidenceReport;
+use KaririCode\Devkit\Documentation\FileDigest;
+use KaririCode\Devkit\Documentation\Source;
+use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Exception\InvalidDocumentationEvidenceManifestException;
 use KaririCode\Devkit\Exception\UnreadableDocumentationEvidenceException;
 
@@ -11,8 +15,6 @@ use KaririCode\Devkit\Exception\UnreadableDocumentationEvidenceException;
  * Compare explicitly pinned evidence bytes to the source inventory.
  *
  * @internal
- *
- * @phpstan-type Source array{path: string, role: string, sha256: string}
  */
 final readonly class DocumentationEvidenceIntegrity
 {
@@ -20,41 +22,43 @@ final readonly class DocumentationEvidenceIntegrity
 
     public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}
 
-    /** @return array{schemaVersion: string, configured: bool, manifestSha256: ?string, checked: int, issues: list<string>} */
-    public function verify(string $root, bool $required = false): array
+    public function verify(string $root, bool $required = false): EvidenceReport
     {
         $sources = [];
-        foreach ($this->inventory->discover($root)['sources'] as $source) {
-            $sources[$source['path']] = $source;
+        foreach ($this->inventory->discover($root)->sources as $source) {
+            $sources[$source->path] = $source;
         }
         $manifest = $sources[self::MANIFEST] ?? null;
-        $result = match (true) {
-            null !== $manifest => $this->check($root, $manifest['sha256'], $sources, $required),
-            $required => ['checked' => 0, 'issues' => ['Missing required evidence manifest: ' . self::MANIFEST]],
-            default => ['checked' => 0, 'issues' => []],
-        };
+        if (null === $manifest) {
+            return new EvidenceReport(null, 0, $required ? ['Missing required evidence manifest: ' . self::MANIFEST] : []);
+        }
+        $issues = [];
+        $checked = $this->check($this->artifacts($root, $manifest), $sources, $issues);
+        if ($required && 0 === $checked) {
+            $issues[] = 'No evidence artifacts checked.';
+        }
 
-        return ['schemaVersion' => '1.0', 'configured' => null !== $manifest, 'manifestSha256' => $manifest['sha256'] ?? null, 'checked' => $result['checked'], 'issues' => $result['issues']];
+        return new EvidenceReport($manifest->sha256, $checked, $issues);
     }
 
     /**
-     * Check each artifact the manifest pins, in order, against the inventory.
+     * Check each artifact the manifest pins, in order, against the inventory, and count those compared.
      *
+     * @param list<mixed> $artifacts
      * @param array<string, Source> $sources
-     * @return array{checked: int, issues: list<string>}
+     * @param list<string> $issues
      */
-    private function check(string $root, string $sha256, array $sources, bool $required): array
+    private function check(array $artifacts, array $sources, array &$issues): int
     {
-        $issues = [];
         $seen = [];
         $checked = 0;
-        foreach (array_map($this->entry(...), $this->artifacts($root, $sha256)) as $index => $entry) {
-            if (null === $entry) {
+        foreach (array_map($this->entry(...), $artifacts) as $index => $entry) {
+            if (! $entry instanceof FileDigest) {
                 $issues[] = 'Invalid evidence entry: ' . ($index + 1);
 
                 continue;
             }
-            $path = $entry['path'];
+            $path = $entry->path;
             if (isset($seen[$path])) {
                 $issues[] = 'Duplicate evidence entry: ' . $path;
 
@@ -62,21 +66,18 @@ final readonly class DocumentationEvidenceIntegrity
             }
             $seen[$path] = true;
             $source = $this->evidence($sources, $path);
-            if (null === $source) {
+            if (! $source instanceof Source) {
                 $issues[] = 'Evidence source outside scope: ' . $path;
 
                 continue;
             }
             ++$checked;
-            if ($entry['sha256'] !== $source['sha256']) {
+            if ($entry->sha256 !== $source->sha256) {
                 $issues[] = 'Evidence digest mismatch: ' . $path;
             }
         }
-        if ($required && 0 === $checked) {
-            $issues[] = 'No evidence artifacts checked.';
-        }
 
-        return ['checked' => $checked, 'issues' => $issues];
+        return $checked;
     }
 
     /**
@@ -84,10 +85,10 @@ final readonly class DocumentationEvidenceIntegrity
      *
      * @return list<mixed>
      */
-    private function artifacts(string $root, string $sha256): array
+    private function artifacts(string $root, Source $source): array
     {
         $bytes = file_get_contents($root . '/' . self::MANIFEST);
-        if (false === $bytes || hash('sha256', $bytes) !== $sha256) {
+        if (false === $bytes || ! $source->matches($bytes)) {
             throw UnreadableDocumentationEvidenceException::manifestUnreadable();
         }
         $manifest = DocumentationJsonFields::of(json_decode($bytes, true, 512, JSON_THROW_ON_ERROR));
@@ -102,10 +103,8 @@ final readonly class DocumentationEvidenceIntegrity
     /**
      * The path and the lowercase hexadecimal SHA-256 digest of a manifest entry; null for
      * an invalid entry.
-     *
-     * @return array{path: string, sha256: string}|null
      */
-    private function entry(mixed $artifact): ?array
+    private function entry(mixed $artifact): ?FileDigest
     {
         $fields = DocumentationJsonFields::of($artifact);
         $path = $fields?->string('path');
@@ -114,19 +113,18 @@ final readonly class DocumentationEvidenceIntegrity
             return null;
         }
 
-        return ['path' => $path, 'sha256' => $sha256];
+        return new FileDigest($path, $sha256);
     }
 
     /**
      * The inventory source at the path when its role is evidence.
      *
      * @param array<string, Source> $sources
-     * @return Source|null
      */
-    private function evidence(array $sources, string $path): ?array
+    private function evidence(array $sources, string $path): ?Source
     {
         $source = $sources[$path] ?? null;
 
-        return null !== $source && 'evidence' === $source['role'] ? $source : null;
+        return SourceRole::Evidence === $source?->role ? $source : null;
     }
 }

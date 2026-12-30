@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationDeclarationDetails;
+use KaririCode\Devkit\Documentation\DeclarationPrefix;
+use KaririCode\Devkit\Documentation\DeclarationPrefixRecord;
+use KaririCode\Devkit\Documentation\Method;
+use KaririCode\Devkit\Documentation\Modifier;
 use PhpToken;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -13,6 +17,9 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 #[CoversClass(DocumentationDeclarationDetails::class)]
+#[CoversClass(DeclarationPrefix::class)]
+#[CoversClass(DeclarationPrefixRecord::class)]
+#[CoversClass(Method::class)]
 final class DocumentationDeclarationDetailsTest extends TestCase
 {
     private const string EXAMPLE = <<<'PHP'
@@ -46,7 +53,7 @@ final class DocumentationDeclarationDetailsTest extends TestCase
             'attributes' => ["#[Entity, Table('example')]", '#[Immutable([1, 2])]'],
             'phpDoc' => '/** Example. @internal */',
             'internal' => true,
-        ], $details->metadata($class));
+        ], DeclarationPrefixRecord::fields($details->prefix($class)));
     }
 
     #[Test]
@@ -54,7 +61,7 @@ final class DocumentationDeclarationDetailsTest extends TestCase
     {
         [$details, $class] = $this->parse("<?php\nfinal class Example {}\n");
 
-        $this->assertSame(['modifiers' => ['final'], 'attributes' => [], 'phpDoc' => null, 'internal' => false], $details->metadata($class));
+        $this->assertSame(['modifiers' => ['final'], 'attributes' => [], 'phpDoc' => null, 'internal' => false], DeclarationPrefixRecord::fields($details->prefix($class)));
     }
 
     #[Test]
@@ -62,20 +69,20 @@ final class DocumentationDeclarationDetailsTest extends TestCase
     {
         [$details, $class] = $this->parse(self::EXAMPLE);
 
-        $methods = array_map(static fn(array $method): array => [
-            $method['name'],
-            $method['line'],
-            $method['visibility'],
-            $method['signature'],
-            $method['parameters'],
-            \count($method['parameterDetails']),
-            $method['returnType'],
-            $method['returnsByReference'],
-            $method['modifiers'],
-            $method['attributes'],
+        $methods = array_map(static fn(Method $method): array => [
+            $method->name,
+            $method->line,
+            $method->prefix->visibility()->value,
+            $method->signature,
+            $method->parameterList,
+            \count($method->parameters),
+            $method->returnType,
+            $method->returnsByReference,
+            array_map(static fn(Modifier $modifier): string => $modifier->value, $method->prefix->modifiers),
+            $method->prefix->attributes,
             // A doc comment between `function` and the name is skipped to find the name. PHP takes it for the
             // doc comment of the method; whether Devkit should is not settled here, so it is not compared.
-            'named' === $method['name'] ? 'not compared' : $method['phpDoc'],
+            'named' === $method->name ? 'not compared' : $method->prefix->phpDoc?->text,
         ], $details->methods($class + 1));
 
         $this->assertSame([
@@ -103,7 +110,7 @@ final class DocumentationDeclarationDetailsTest extends TestCase
     {
         [$details, $class] = $this->parse($code, parse: false);
 
-        $this->assertSame(['modifiers' => ['final'], 'attributes' => [], 'phpDoc' => null, 'internal' => false], $details->metadata($class));
+        $this->assertSame(['modifiers' => ['final'], 'attributes' => [], 'phpDoc' => null, 'internal' => false], DeclarationPrefixRecord::fields($details->prefix($class)));
     }
 
     /** @return iterable<string, array{string}> */

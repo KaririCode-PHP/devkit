@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationInventory;
+use KaririCode\Devkit\Documentation\InventoryRecord;
 use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
@@ -39,9 +40,9 @@ final class DocumentationCommand extends AbstractCommand
             throw InvalidDocumentationCommandArgumentsException::duringInventory();
         }
 
-        $report = new DocumentationInventory()->discover($devkit->context()->projectRoot);
-        $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $inventory = new DocumentationInventory()->discover($devkit->context()->projectRoot);
+        $this->line(json_encode(InventoryRecord::fields($inventory), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
-        return $this->verify && [] !== $report['issues'] ? 1 : 0;
+        return $this->verify && [] !== $inventory->issues ? 1 : 0;
     }
 }

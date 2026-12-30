@@ -4,35 +4,32 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\ReferenceGraph;
+
 /**
- * Strongly connected components of the internal declaration graph.
+ * Strongly connected components of a graph of references.
  *
  * @internal
  */
 final class DocumentationDependencyCycles
 {
     /**
+     * The groups of names that refer to each other, each in name order. The graph holds the names in lower case.
+     *
      * @param list<string> $names
-     * @param array<string, array<string, true>> $edges
      * @return list<list<string>>
      */
-    public function find(array $names, array $edges): array
+    public function find(array $names, ReferenceGraph $graph): array
     {
         $labels = [];
         foreach ($names as $name) {
             $labels[strtolower($name)] = $name;
         }
-        $reverse = [];
-        foreach ($edges as $from => $targets) {
-            foreach ($targets as $to => $present) {
-                $reverse[$to][$from] = $present;
-            }
-        }
 
         $visited = [];
         $order = [];
         foreach (array_keys($labels) as $key) {
-            $this->finish($key, $edges, $visited, $order);
+            $this->finish($key, $graph->targets, $visited, $order);
         }
 
         $visited = [];
@@ -42,8 +39,8 @@ final class DocumentationDependencyCycles
                 continue;
             }
             $component = [];
-            $this->finish($key, $reverse, $visited, $component);
-            if (\count($component) < 2 && ! isset($edges[$key][$key])) {
+            $this->finish($key, $graph->sources, $visited, $component);
+            if (\count($component) < 2 && ! isset($graph->targets[$key][$key])) {
                 continue;
             }
             sort($component, SORT_STRING);
@@ -62,7 +59,7 @@ final class DocumentationDependencyCycles
     }
 
     /**
-     * @param array<string, array<string, true>> $edges
+     * @param array<string, array<string, int>> $edges
      * @param array<string, true> $visited
      * @param list<string> $order
      */

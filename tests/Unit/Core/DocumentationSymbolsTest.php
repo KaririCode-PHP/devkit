@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationSymbols;
+use KaririCode\Devkit\Documentation\Symbol;
+use KaririCode\Devkit\Documentation\SymbolRecord;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationSymbols::class)]
+#[CoversClass(Symbol::class)]
+#[CoversClass(SymbolRecord::class)]
 final class DocumentationSymbolsTest extends DocumentationProjectTestCase
 {
     #[Test]
@@ -39,7 +43,7 @@ final class DocumentationSymbolsTest extends DocumentationProjectTestCase
 
             PHP);
         $symbols = [];
-        foreach (new DocumentationSymbols()->extract($this->root)['symbols'] as $symbol) {
+        foreach (array_map(SymbolRecord::fields(...), new DocumentationSymbols()->extract($this->root)->symbols) as $symbol) {
             $symbols[] = [
                 $symbol['name'],
                 $symbol['kind'],

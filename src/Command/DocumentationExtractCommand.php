@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Command;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationExamples;
 use KaririCode\Devkit\Core\DocumentationSymbols;
+use KaririCode\Devkit\Documentation\DeclarationsRecord;
+use KaririCode\Devkit\Documentation\ExampleIndexRecord;
 use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
@@ -41,10 +43,10 @@ final class DocumentationExtractCommand extends AbstractCommand
         }
 
         $root = $devkit->context()->projectRoot;
-        $report = $this->examples
-            ? new DocumentationExamples()->extract($root)
-            : new DocumentationSymbols()->extract($root);
-        $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $document = $this->examples
+            ? ExampleIndexRecord::fields(new DocumentationExamples()->extract($root))
+            : DeclarationsRecord::fields(new DocumentationSymbols()->extract($root));
+        $this->line(json_encode($document, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
         return 0;
     }

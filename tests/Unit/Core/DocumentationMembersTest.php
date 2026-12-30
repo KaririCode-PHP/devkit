@@ -6,6 +6,9 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationMembers;
 use KaririCode\Devkit\Core\DocumentationSymbols;
+use KaririCode\Devkit\Documentation\DeclarationPrefix;
+use KaririCode\Devkit\Documentation\Member;
+use KaririCode\Devkit\Documentation\Modifier;
 use PhpToken;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -13,6 +16,8 @@ use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 
 #[CoversClass(DocumentationMembers::class)]
+#[CoversClass(Member::class)]
+#[CoversClass(DeclarationPrefix::class)]
 final class DocumentationMembersTest extends DocumentationProjectTestCase
 {
     #[Test]
@@ -48,9 +53,10 @@ final class DocumentationMembersTest extends DocumentationProjectTestCase
 
             PHP);
         $prefixes = [];
-        foreach (new DocumentationSymbols()->extract($this->root)['symbols'] as $symbol) {
-            foreach ($symbol['members'] as $member) {
-                $prefixes[] = [$member['kind'], $member['name'], $member['type'], $member['modifiers'], $member['attributes'], $member['phpDoc'], $member['internal']];
+        foreach (new DocumentationSymbols()->extract($this->root)->symbols as $symbol) {
+            foreach ($symbol->members as $member) {
+                $modifiers = array_map(static fn(Modifier $modifier): string => $modifier->value, $member->prefix->modifiers);
+                $prefixes[] = [$member->kind->value, $member->name, $member->type, $modifiers, $member->prefix->attributes, $member->prefix->phpDoc?->text, $member->prefix->isInternal()];
             }
         }
 
@@ -74,7 +80,7 @@ final class DocumentationMembersTest extends DocumentationProjectTestCase
     {
         $members = $this->members('<?php class Example { use Shared; ; public; public function run() {}; public const LIMIT = 3; }');
 
-        $this->assertSame([['constant', 'LIMIT', '3']], array_map(static fn(array $member): array => [$member['kind'], $member['name'], $member['valueExpression']], $members));
+        $this->assertSame([['constant', 'LIMIT', '3']], array_map(static fn(Member $member): array => [$member->kind->value, $member->name, $member->value], $members));
     }
 
     /** Code that does not parse, read token by token: a declaration cut short is refused, not read past its end. */
@@ -98,7 +104,7 @@ final class DocumentationMembersTest extends DocumentationProjectTestCase
     /**
      * The members of the class a source declares, read from its tokens as they are, without parsing them.
      *
-     * @return list<array<string, mixed>>
+     * @return list<Member>
      */
     private function members(string $code): array
     {
