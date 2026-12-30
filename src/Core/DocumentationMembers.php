@@ -81,11 +81,8 @@ final readonly class DocumentationMembers
      */
     private function declaration(int $start, int $delimiter, int $end): array
     {
-        $segments = $this->segments($start, $delimiter);
-        if ([] === $segments) {
-            return [];
-        }
-        [$first] = $segments[0];
+        $ends = $this->ends($start, $delimiter);
+        $first = $this->topLevel($start, $ends[0] ?? $delimiter);
         $kind = $this->kind($first);
         if (! $kind instanceof MemberKind) {
             return [];
@@ -98,7 +95,9 @@ final readonly class DocumentationMembers
         $hookBlock = MemberKind::Property === $kind && $end > $delimiter ? $this->slice($delimiter, $end) : null;
         $hooks = new DocumentationPropertyHooks()->extract($hookBlock);
         $members = [];
-        foreach ($segments as [$top, $last]) {
+        $from = $start;
+        foreach ($ends as $stop) {
+            $top = $this->topLevel($from, $stop);
             $token = $this->tokens[$this->nameIndex($top, $kind)];
             $equals = $this->equals($top);
             $members[] = new Member(
@@ -107,40 +106,47 @@ final readonly class DocumentationMembers
                 line: $token->line,
                 type: $type,
                 prefix: $prefix,
-                value: null !== $equals ? $this->slice($equals + 1, $last) : null,
+                value: null !== $equals ? $this->slice($equals + 1, $stop - 1) : null,
                 declaration: $declaration,
                 hookBlock: $hookBlock,
                 hooks: $hooks,
             );
+            $from = $stop + 1;
         }
 
         return $members;
     }
 
-    /** @return list<array{list<int>, int}> For each name of a statement, its tokens outside any bracket, and its last token */
-    private function segments(int $start, int $delimiter): array
+    /** @return list<int> The token that ends each name of a statement: the comma after it, or the delimiter after the last one */
+    private function ends(int $start, int $delimiter): array
     {
-        $segments = [];
-        $top = [];
+        $ends = [];
+        $from = $start;
         $depth = 0;
         for ($i = $start; $i < $delimiter; ++$i) {
-            $token = $this->tokens[$i];
-            if (0 === $depth && $token->is(Punctuation::COMMA)) {
-                $segments[] = [$top, $i - 1];
-                $top = [];
-
-                continue;
+            if (0 === $depth && $this->tokens[$i]->is(Punctuation::COMMA)) {
+                $ends[] = $i;
+                $from = $i + 1;
             }
+            $depth += Punctuation::depthChange($this->tokens[$i]);
+        }
+
+        return $from < $delimiter ? [...$ends, $delimiter] : $ends;
+    }
+
+    /** @return list<int> The tokens before the end that are outside any bracket */
+    private function topLevel(int $start, int $end): array
+    {
+        $top = [];
+        $depth = 0;
+        for ($i = $start; $i < $end; ++$i) {
             if (0 === $depth) {
                 $top[] = $i;
             }
-            $depth += Punctuation::depthChange($token);
-        }
-        if ([] !== $top) {
-            $segments[] = [$top, $delimiter - 1];
+            $depth += Punctuation::depthChange($this->tokens[$i]);
         }
 
-        return $segments;
+        return $top;
     }
 
     /** @param list<int> $top */

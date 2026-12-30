@@ -57,8 +57,10 @@ final readonly class DocumentationRelationships
                 return $uses;
             }
             if (0 === $depth && $token->is(T_USE)) {
-                [$use, $i] = $this->traitUse($i);
-                $uses[] = $use;
+                $delimiter = $this->delimiter($i);
+                $end = $this->tokens[$delimiter]->is(Punctuation::OPENING_BRACE) ? $this->adaptationEnd($delimiter) : $delimiter;
+                $uses[] = $this->traitUse($i, $delimiter, $end);
+                $i = $end;
 
                 continue;
             }
@@ -68,23 +70,30 @@ final readonly class DocumentationRelationships
         throw InvalidDocumentationDeclarationException::unclosedRelationshipBody();
     }
 
-    /** @return array{TraitUse, int} */
-    private function traitUse(int $start): array
+    /** The token after the names of a `use` statement: a brace when an adaptation block follows them. */
+    private function delimiter(int $start): int
     {
-        $names = [];
         for ($i = $start + 1, $count = \count($this->tokens); $i < $count; ++$i) {
-            $token = $this->tokens[$i];
-            if ($this->isName($token)) {
-                $names[] = $token->text;
-            } elseif ($token->is([Punctuation::SEMICOLON, Punctuation::OPENING_BRACE])) {
-                $end = $token->is(Punctuation::OPENING_BRACE) ? $this->adaptationEnd($i) : $i;
-                $adaptations = $end !== $i ? substr($this->bytes, $token->pos, $this->tokens[$end]->pos + 1 - $token->pos) : null;
-
-                return [new TraitUse($names, $this->tokens[$start]->line, $adaptations), $end];
+            if ($this->tokens[$i]->is([Punctuation::SEMICOLON, Punctuation::OPENING_BRACE])) {
+                return $i;
             }
         }
 
         throw InvalidDocumentationDeclarationException::unclosedTraitUse();
+    }
+
+    private function traitUse(int $start, int $delimiter, int $end): TraitUse
+    {
+        $names = [];
+        for ($i = $start + 1; $i < $delimiter; ++$i) {
+            if ($this->isName($this->tokens[$i])) {
+                $names[] = $this->tokens[$i]->text;
+            }
+        }
+        $opening = $this->tokens[$delimiter]->pos;
+        $adaptations = $end > $delimiter ? substr($this->bytes, $opening, $this->tokens[$end]->pos + 1 - $opening) : null;
+
+        return new TraitUse($names, $this->tokens[$start]->line, $adaptations);
     }
 
     private function adaptationEnd(int $start): int

@@ -18,6 +18,7 @@ use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Documentation\Symbol;
 use KaririCode\Devkit\Documentation\SymbolKind;
 use KaririCode\Devkit\Documentation\TraitAdaptation;
+use KaririCode\Devkit\Documentation\TraitAlias;
 use KaririCode\Devkit\Documentation\TypeResolutions;
 use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -29,6 +30,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(ComposedMethod::class)]
 #[CoversClass(MethodCompositionRecord::class)]
 #[CoversClass(TraitAdaptation::class)]
+#[CoversClass(TraitAlias::class)]
 final class DocumentationTraitAdaptationsTest extends TestCase
 {
     /**

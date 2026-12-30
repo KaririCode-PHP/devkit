@@ -32,11 +32,19 @@ final class DocumentationPropertyHooks
         $start = 1;
         $count = \count($tokens);
         while ($start < $count && ! $tokens[$start]->is(Punctuation::CLOSING_BRACE)) {
-            $header = $this->header($block, $tokens, $start);
-            if (null === $header) {
+            $name = $this->name($tokens, $start);
+            $delimiter = null === $name ? null : $this->delimiter($tokens, $name);
+            if (null === $name || null === $delimiter) {
                 break;
             }
-            [$hook, $delimiter] = $header;
+            $words = $this->wordsBefore($tokens, $start, $name);
+            $hook = new PropertyHook(
+                kind: HookKind::from(strtolower($tokens[$name]->text)),
+                signature: trim(substr($block, $tokens[$start]->pos - \strlen(self::OPENING_TAG), $tokens[$delimiter]->pos - $tokens[$start]->pos)),
+                body: $this->body($tokens[$delimiter]),
+                final: \in_array('final', $words, true),
+                returnsByReference: \in_array('&', $words, true),
+            );
             $hooks[] = $hook;
             $start = $this->next($tokens, $delimiter, $hook->body);
         }
@@ -45,34 +53,60 @@ final class DocumentationPropertyHooks
     }
 
     /**
-     * The hook that starts at a token: its name, get or set, and before it, in any order, `final` and the
-     * by-reference marker; null when the block ends first.
+     * The token that names the hook, get or set; null when the block ends first.
      *
      * @param list<PhpToken> $tokens
-     *
-     * @return array{PropertyHook, int}|null The hook, and the token that ends its header
      */
-    private function header(string $block, array $tokens, int $start): ?array
+    private function name(array $tokens, int $start): ?int
     {
         $depth = 0;
-        $kind = null;
-        $words = [];
         for ($i = $start, $count = \count($tokens); $i < $count; ++$i) {
-            $token = $tokens[$i];
-            if (0 === $depth && $kind instanceof HookKind && $token->is([T_DOUBLE_ARROW, Punctuation::OPENING_BRACE, Punctuation::SEMICOLON])) {
-                $signature = trim(substr($block, $tokens[$start]->pos - \strlen(self::OPENING_TAG), $token->pos - $tokens[$start]->pos));
-
-                return [new PropertyHook($kind, $signature, $this->body($token), isset($words['final']), isset($words['&'])), $i];
+            if (0 === $depth && HookKind::tryFrom(strtolower($tokens[$i]->text)) instanceof HookKind) {
+                return $i;
             }
-            if (0 === $depth && null === $kind) {
-                $word = strtolower($token->text);
-                $kind = HookKind::tryFrom($word);
-                $words[$word] = true;
-            }
-            $depth += Punctuation::depthChange($token);
+            $depth += Punctuation::depthChange($tokens[$i]);
         }
 
         return null;
+    }
+
+    /**
+     * The token that ends the header of a hook, after its name; null when the block ends first.
+     *
+     * @param list<PhpToken> $tokens
+     */
+    private function delimiter(array $tokens, int $name): ?int
+    {
+        $depth = 0;
+        for ($i = $name, $count = \count($tokens); $i < $count; ++$i) {
+            if (0 === $depth && $tokens[$i]->is([T_DOUBLE_ARROW, Punctuation::OPENING_BRACE, Punctuation::SEMICOLON])) {
+                return $i;
+            }
+            $depth += Punctuation::depthChange($tokens[$i]);
+        }
+
+        return null;
+    }
+
+    /**
+     * The words before the name of a hook, outside any bracket and in lower case. In any order, they can be `final`
+     * and the by-reference marker.
+     *
+     * @param list<PhpToken> $tokens
+     * @return list<string>
+     */
+    private function wordsBefore(array $tokens, int $start, int $name): array
+    {
+        $words = [];
+        $depth = 0;
+        for ($i = $start; $i < $name; ++$i) {
+            if (0 === $depth) {
+                $words[] = strtolower($tokens[$i]->text);
+            }
+            $depth += Punctuation::depthChange($tokens[$i]);
+        }
+
+        return $words;
     }
 
     /** The body that the token after the header of a hook starts. */
