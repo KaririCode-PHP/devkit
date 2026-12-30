@@ -5,10 +5,28 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationPortalContent;
+use KaririCode\Devkit\Documentation\ApiMember;
+use KaririCode\Devkit\Documentation\ApiReference;
+use KaririCode\Devkit\Documentation\EvidenceIndex;
+use KaririCode\Devkit\Documentation\HydratedPage;
+use KaririCode\Devkit\Documentation\MarkdownText;
+use KaririCode\Devkit\Documentation\PortalContent;
+use KaririCode\Devkit\Documentation\PortalContentRecord;
+use KaririCode\Devkit\Documentation\PortalPageKind;
+use KaririCode\Devkit\Documentation\SectionReport;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationPortalContent::class)]
+#[CoversClass(ApiMember::class)]
+#[CoversClass(ApiReference::class)]
+#[CoversClass(EvidenceIndex::class)]
+#[CoversClass(HydratedPage::class)]
+#[CoversClass(MarkdownText::class)]
+#[CoversClass(PortalContent::class)]
+#[CoversClass(PortalContentRecord::class)]
+#[CoversClass(PortalPageKind::class)]
+#[CoversClass(SectionReport::class)]
 final class DocumentationPortalContentTest extends DocumentationProjectTestCase
 {
     protected function setUp(): void
@@ -71,7 +89,7 @@ final class DocumentationPortalContentTest extends DocumentationProjectTestCase
     public function projectsEachRouteOfAnAdmittedExport(): void
     {
         $export = $this->export();
-        $content = new DocumentationPortalContent()->build($this->root, $this->encode($export), false);
+        $content = PortalContentRecord::fields(new DocumentationPortalContent()->build($this->root, $this->encode($export), false));
 
         $this->assertTrue($content['passed']);
         $this->assertSame([], $content['issues']);
@@ -144,7 +162,7 @@ final class DocumentationPortalContentTest extends DocumentationProjectTestCase
         $export = self::with($export, [...$declaration, 'members', 3, 'type'], null);
         $members = self::listAt($export, [...$declaration, 'members']);
         $export = self::with($export, [...$declaration, 'members'], [...$members, ['kind' => 7, 'name' => 'NAME', 'line' => 8, 'modifiers' => ['public'], 'internal' => false], 'not a member']);
-        $content = new DocumentationPortalContent()->build($this->root, $this->encode($this->reseal($export)), false);
+        $content = PortalContentRecord::fields(new DocumentationPortalContent()->build($this->root, $this->encode($this->reseal($export)), false));
 
         $this->assertSame([], $content['issues']);
         $service = $this->pages($content)['Example\\Service'];
@@ -163,7 +181,7 @@ final class DocumentationPortalContentTest extends DocumentationProjectTestCase
         $export = self::with($export, [...$declaration, 'methods'], 'run, create');
         $export = self::with($export, [...$declaration, 'members', 0, 'line'], '8');
         $export = self::with($export, [...$declaration, 'members', 2, 'name'], ['name']);
-        $content = new DocumentationPortalContent()->build($this->root, $this->encode($this->reseal($export)), false);
+        $content = PortalContentRecord::fields(new DocumentationPortalContent()->build($this->root, $this->encode($this->reseal($export)), false));
 
         $this->assertSame([], $content['issues']);
         $service = $this->pages($content)['Example\\Service'];
@@ -181,11 +199,11 @@ final class DocumentationPortalContentTest extends DocumentationProjectTestCase
         $export = self::with($export, ['sections', 'declarations', 'apiSurfaces', $surface, 'name'], 'EXAMPLE\\MODE');
         $content = new DocumentationPortalContent()->build($this->root, $this->encode($this->reseal($export)), false);
 
-        $this->assertTrue($content['catalog']['passed']);
-        $this->assertContains('EXAMPLE\\MODE', array_column($content['catalog']['routes'], 'title'));
-        $this->assertSame(['Cannot project API declaration: EXAMPLE\\MODE'], $content['issues']);
-        $this->assertSame([], $content['pages']);
-        $this->assertFalse($content['passed']);
+        $this->assertTrue($content->catalog->passed);
+        $this->assertContains('EXAMPLE\\MODE', array_column($content->catalog->routes, 'title'));
+        $this->assertSame(['Cannot project API declaration: EXAMPLE\\MODE'], $content->issues);
+        $this->assertSame([], $content->pages);
+        $this->assertFalse($content->passed);
     }
 
     #[Test]
@@ -195,16 +213,16 @@ final class DocumentationPortalContentTest extends DocumentationProjectTestCase
         $this->write('README.md', "# Changed\n");
         $content = new DocumentationPortalContent()->build($this->root, $bytes, false);
 
-        $this->assertTrue($content['catalog']['passed']);
-        $this->assertSame(['Local source inventory does not match the admitted artifact.'], $content['issues']);
-        $this->assertSame([], $content['pages']);
-        $this->assertSame([], $content['assets']);
-        $this->assertFalse($content['passed']);
+        $this->assertTrue($content->catalog->passed);
+        $this->assertSame(['Local source inventory does not match the admitted artifact.'], $content->issues);
+        $this->assertSame([], $content->pages);
+        $this->assertSame([], $content->assets);
+        $this->assertFalse($content->passed);
 
         $content = new DocumentationPortalContent()->build($this->root, $bytes);
-        $this->assertSame(['Artifact 1: not admitted.'], $content['issues']);
-        $this->assertSame([], $content['pages']);
-        $this->assertFalse($content['passed']);
+        $this->assertSame(['Artifact 1: not admitted.'], $content->issues);
+        $this->assertSame([], $content->pages);
+        $this->assertFalse($content->passed);
     }
 
     /**

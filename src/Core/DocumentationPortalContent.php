@@ -4,7 +4,22 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\ApiMember;
+use KaririCode\Devkit\Documentation\ApiReference;
+use KaririCode\Devkit\Documentation\ApiStatus;
+use KaririCode\Devkit\Documentation\EvidenceIndex;
+use KaririCode\Devkit\Documentation\HydratedPage;
+use KaririCode\Devkit\Documentation\Inventory;
 use KaririCode\Devkit\Documentation\InventoryRecord;
+use KaririCode\Devkit\Documentation\KnowledgeSection;
+use KaririCode\Devkit\Documentation\MarkdownText;
+use KaririCode\Devkit\Documentation\MemberKind;
+use KaririCode\Devkit\Documentation\Modifier;
+use KaririCode\Devkit\Documentation\PortalContent;
+use KaririCode\Devkit\Documentation\PortalPageKind;
+use KaririCode\Devkit\Documentation\PortalRoute;
+use KaririCode\Devkit\Documentation\SectionReport;
+use KaririCode\Devkit\Documentation\Visibility;
 use KaririCode\Devkit\Exception\InvalidDocumentationPortalArtifactException;
 
 /**
@@ -12,146 +27,115 @@ use KaririCode\Devkit\Exception\InvalidDocumentationPortalArtifactException;
  * No PHP, Markdown or evidence payload is executed.
  *
  * @internal
- *
- * @phpstan-import-type Route from DocumentationPortalCatalog
- * @phpstan-type Member array{name: string, kind: string, line: int, signature: ?string, phpDoc: ?string}
- * @phpstan-type MemberRow array{name: string, kind: string, line: int, status: string, signature: ?string, phpDoc: ?string}
  */
 final readonly class DocumentationPortalContent
 {
     public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}
 
-    /** @return array<string, mixed> */
-    public function build(string $root, string $bytes, bool $publication = true): array
-    {
-        $catalog = new DocumentationPortalCatalog()->build([$bytes], $publication);
-        $issues = $catalog['issues'];
-        $hydrated = $catalog['passed'] ? $this->hydrate($root, $this->sections($bytes), $catalog['routes'], $issues) : ['pages' => [], 'assets' => []];
-
-        return [
-            'schemaVersion' => '1.0',
-            'catalog' => $catalog,
-            'pages' => [] === $issues ? $hydrated['pages'] : [],
-            'assets' => [] === $issues ? $hydrated['assets'] : [],
-            'passed' => $catalog['passed'] && [] === $issues,
-            'issues' => $issues,
-        ];
-    }
-
-    /** @return array<array-key, mixed> */
-    private function sections(string $bytes): array
-    {
-        $sections = DocumentationJsonFields::of(json_decode($bytes, true, 512, JSON_THROW_ON_ERROR))?->array('sections');
-        if (null === $sections) {
-            throw InvalidDocumentationPortalArtifactException::artifactRejected();
-        }
-
-        return $sections;
-    }
-
     /**
      * The content of every route and the assets, read from a source tree that must
      * match the admitted inventory before and after it is read.
-     *
-     * @param array<array-key, mixed> $sections
-     * @param list<Route> $routes
-     * @param list<string> $issues
-     * @return array{pages: list<array{route: Route, content: array<string, mixed>}>, assets: list<array{path: string, sha256: string, extension: string, base64: string}>}
      */
-    private function hydrate(string $root, array $sections, array $routes, array &$issues): array
+    public function build(string $root, string $bytes, bool $publication = true): PortalContent
     {
-        $inventory = $this->inventory->discover($root);
-        $admitted = InventoryRecord::fields($inventory);
-        if ($admitted !== ($sections['inventory'] ?? null)) {
-            $issues[] = 'Local source inventory does not match the admitted artifact.';
-
-            return ['pages' => [], 'assets' => []];
+        $catalog = new DocumentationPortalCatalog()->build([$bytes], $publication);
+        if (! $catalog->passed) {
+            return new PortalContent($catalog, $catalog->issues);
         }
+        $sections = $this->sections($bytes);
+        $inventory = $this->inventory->discover($root);
+        if (InventoryRecord::fields($inventory) !== $sections->value('inventory')) {
+            return new PortalContent($catalog, ['Local source inventory does not match the admitted artifact.']);
+        }
+
+        $issues = [];
         $pages = [];
-        foreach ($routes as $route) {
-            $pages[] = ['route' => $route, 'content' => $this->content($root, $route, $sections, $issues)];
+        foreach ($catalog->routes as $route) {
+            $pages[] = new HydratedPage($route, match (true) {
+                $route->kind->isDeclaration() => $this->reference($route, $sections->value('declarations'), $issues),
+                null !== $route->source => $this->document($root, $route->source, $route->sha256, $issues),
+                default => $this->index($route->kind, $sections, $inventory),
+            });
         }
         $assets = new DocumentationPortalAssets()->hydrate($root, $inventory->sources, $issues);
-        if ($admitted !== InventoryRecord::fields($this->inventory->discover($root))) {
+        if (InventoryRecord::fields($inventory) !== InventoryRecord::fields($this->inventory->discover($root))) {
             $issues[] = 'Source inventory changed during portal hydration.';
         }
 
-        return ['pages' => $pages, 'assets' => $assets];
+        return new PortalContent($catalog, $issues, $pages, $assets);
+    }
+
+    private function sections(string $bytes): DocumentationJsonFields
+    {
+        $artifact = DocumentationJsonFields::of(json_decode($bytes, true, 512, JSON_THROW_ON_ERROR));
+
+        return DocumentationJsonFields::of($artifact?->value('sections')) ?? throw InvalidDocumentationPortalArtifactException::artifactRejected();
+    }
+
+    /** What an index shows beside its links; null when it only leads to other pages. */
+    private function index(PortalPageKind $kind, DocumentationJsonFields $sections, Inventory $inventory): EvidenceIndex|SectionReport|null
+    {
+        return match ($kind) {
+            PortalPageKind::Architecture => new SectionReport(KnowledgeSection::Architecture, $sections->value('architecture')),
+            PortalPageKind::Traceability => new SectionReport(KnowledgeSection::Traceability, $sections->value('traceability')),
+            PortalPageKind::Evidence => new EvidenceIndex($inventory),
+            default => null,
+        };
     }
 
     /**
-     * @param Route $route
-     * @param array<array-key, mixed> $sections
+     * The text of a document; null, with an issue, when it is not the text the route was generated from.
+     *
      * @param list<string> $issues
-     * @return array<string, mixed>
      */
-    private function content(string $root, array $route, array $sections, array &$issues): array
+    private function document(string $root, string $source, ?string $sha256, array &$issues): ?MarkdownText
     {
-        if (str_starts_with($route['kind'], 'api-')) {
-            return $this->api($route, $sections['declarations'] ?? null, $issues);
-        }
-        if (null !== $route['source']) {
-            $file = $root . '/' . $route['source'];
-            $bytes = file_get_contents($file);
-            if (false === $bytes || hash('sha256', $bytes) !== $route['sha256']) {
-                $issues[] = 'Markdown source digest mismatch: ' . $route['source'];
+        $bytes = file_get_contents($root . '/' . $source);
+        if (false === $bytes || hash('sha256', $bytes) !== $sha256) {
+            $issues[] = 'Markdown source digest mismatch: ' . $source;
 
-                return [];
-            }
-
-            return ['format' => 'markdown', 'text' => $bytes];
+            return null;
         }
 
-        return match ($route['kind']) {
-            'architecture' => ['format' => 'architecture', 'report' => $sections['architecture'] ?? null],
-            'traceability' => ['format' => 'traceability', 'report' => $sections['traceability'] ?? null],
-            'evidence' => ['format' => 'evidence-index', 'sources' => $this->evidence($sections['inventory'] ?? null)],
-            default => ['format' => 'navigation'],
-        };
+        return new MarkdownText($bytes);
     }
 
     /**
      * The API reference of the declaration a route was generated from, with the members
      * its surface lists as API.
      *
-     * @param Route $route
      * @param list<string> $issues
-     * @return array<string, mixed>
      */
-    private function api(array $route, mixed $section, array &$issues): array
+    private function reference(PortalRoute $route, mixed $declarations, array &$issues): ?ApiReference
     {
-        $fields = DocumentationJsonFields::of($section);
-        $symbols = $fields?->array('symbols');
-        $surfaces = $fields?->array('apiSurfaces');
-        $symbol = null === $symbols ? null : $this->declaration($route, $symbols);
-        $items = null === $surfaces ? null : $this->surfaceItems($route['title'], $surfaces);
+        $fields = DocumentationJsonFields::of($declarations);
+        $symbol = $this->symbol($route, Decoded::array($fields?->value('symbols')) ?? []);
+        $items = $this->surfaceItems($route->title, Decoded::array($fields?->value('apiSurfaces')) ?? []);
         if (! $symbol instanceof DocumentationJsonFields || null === $items) {
-            $issues[] = 'Cannot project API declaration: ' . $route['title'];
+            $issues[] = 'Cannot project API declaration: ' . $route->title;
 
-            return [];
+            return null;
         }
 
-        return [
-            'format' => 'api-reference',
-            'name' => $route['title'],
-            'kind' => $symbol->value('kind'),
-            'phpDoc' => $symbol->value('phpDoc'),
-            'relationships' => $symbol->value('resolvedRelationships'),
-            'methods' => $this->members($symbol->value('methods'), $items, true),
-            'members' => $this->members($symbol->value('members'), $items, false),
-        ];
+        return new ApiReference(
+            name: $route->title,
+            kind: $symbol->value('kind'),
+            phpDoc: $symbol->value('phpDoc'),
+            relationships: $symbol->value('resolvedRelationships'),
+            methods: $this->members($symbol->value('methods'), $items, true),
+            members: $this->members($symbol->value('members'), $items, false),
+        );
     }
 
     /**
      * The first public declaration with the name, file and digest of the route.
      *
-     * @param Route $route
      * @param array<array-key, mixed> $symbols
      */
-    private function declaration(array $route, array $symbols): ?DocumentationJsonFields
+    private function symbol(PortalRoute $route, array $symbols): ?DocumentationJsonFields
     {
         foreach (array_map(DocumentationJsonFields::of(...), $symbols) as $fields) {
-            if ($fields instanceof DocumentationJsonFields && $route['title'] === $fields->value('name') && $route['source'] === $fields->value('path') && $route['sha256'] === $fields->value('sha256') && false === $fields->value('internal')) {
+            if ($fields instanceof DocumentationJsonFields && $route->title === $fields->value('name') && $route->source === $fields->value('path') && $route->sha256 === $fields->value('sha256') && false === $fields->value('internal')) {
                 return $fields;
             }
         }
@@ -163,14 +147,14 @@ final readonly class DocumentationPortalContent
      * The items of the first API surface with the given name.
      *
      * @param array<array-key, mixed> $surfaces
-     * @return array<array-key, mixed>|null
+     * @return list<DocumentationJsonFields>|null
      */
     private function surfaceItems(string $name, array $surfaces): ?array
     {
         foreach (array_map(DocumentationJsonFields::of(...), $surfaces) as $fields) {
-            $items = $fields?->array('items');
+            $items = Decoded::array($fields?->value('items'));
             if (null !== $items && $name === $fields?->value('name')) {
-                return $items;
+                return array_map(static fn(array $item): DocumentationJsonFields => new DocumentationJsonFields($item), Decoded::arrays($items));
             }
         }
 
@@ -181,106 +165,72 @@ final readonly class DocumentationPortalContent
      * The methods, or the other members, that the surface items list as explicit API or
      * as candidates.
      *
-     * @param array<array-key, mixed> $items
-     * @return list<MemberRow>
+     * @param list<DocumentationJsonFields> $items
+     * @return list<ApiMember>
      */
     private function members(mixed $declarations, array $items, bool $methods): array
     {
-        $rows = [];
-        if (! \is_array($declarations)) {
-            return $rows;
-        }
-        foreach (array_map(fn(mixed $declaration): ?array => $this->shownMember($declaration, $methods), $declarations) as $member) {
-            $status = null === $member ? null : $this->listedStatus($items, $member);
-            if (null === $member || null === $status) {
-                continue;
-            }
-            $rows[] = [
-                'name' => $member['name'],
-                'kind' => $member['kind'],
-                'line' => $member['line'],
-                'status' => $status,
-                'signature' => $member['signature'],
-                'phpDoc' => $member['phpDoc'],
-            ];
-        }
-
-        return $rows;
+        return array_values(array_filter(array_map(fn(mixed $declaration): ?ApiMember => $this->member($declaration, $items, $methods), Decoded::array($declarations) ?? [])));
     }
 
     /**
-     * A declared member that is published and has a name, a kind and a line; null for
+     * A member that is published, has a name, a kind and a line, and is listed as API; null for
      * any other member.
      *
-     * @return Member|null
+     * @param list<DocumentationJsonFields> $items
      */
-    private function shownMember(mixed $declaration, bool $methods): ?array
+    private function member(mixed $declaration, array $items, bool $method): ?ApiMember
     {
-        $member = DocumentationJsonFields::of($declaration);
-        $kind = $methods ? 'method' : $member?->string('kind');
-        if (! $member instanceof DocumentationJsonFields || null === $kind || ! $this->published($member, $methods)) {
+        $fields = DocumentationJsonFields::of($declaration);
+        $kind = $method ? MemberKind::Method->value : $fields?->string('kind');
+        $name = $fields?->string('name');
+        $line = $fields?->int('line');
+        if (! $fields instanceof DocumentationJsonFields || null === $kind || null === $name || null === $line || ! $this->published($fields, $method)) {
             return null;
         }
-        $name = $member->string('name');
-        $line = $member->int('line');
-        if (null === $name || null === $line) {
+        $status = $this->listedStatus($items, $kind, $name, $line);
+        if (! $status instanceof ApiStatus) {
             return null;
         }
 
-        return ['name' => $name, 'kind' => $kind, 'line' => $line, 'signature' => $member->string($methods ? 'signature' : 'type'), 'phpDoc' => $member->string('phpDoc')];
+        return new ApiMember($name, $kind, $line, $status, $fields->string($method ? 'signature' : 'type'), $fields->string('phpDoc'));
     }
 
     /**
      * Whether a member is not internal and is public: a method of public visibility, or
      * another member without the private or protected modifier.
      */
-    private function published(DocumentationJsonFields $member, bool $methods): bool
+    private function published(DocumentationJsonFields $member, bool $method): bool
     {
         if (false !== $member->value('internal')) {
             return false;
         }
-        if ($methods) {
-            return 'public' === $member->value('visibility');
+        if ($method) {
+            return Visibility::Public->value === $member->value('visibility');
         }
-        $modifiers = $member->array('modifiers');
+        $modifiers = Decoded::array($member->value('modifiers'));
 
-        return null !== $modifiers && ! \in_array('private', $modifiers, true) && ! \in_array('protected', $modifiers, true);
+        return null !== $modifiers && ! \in_array(Modifier::Private->value, $modifiers, true) && ! \in_array(Modifier::Protected->value, $modifiers, true);
     }
 
     /**
      * The status of the first surface item that lists the member as explicit API or as
      * a candidate.
      *
-     * @param array<array-key, mixed> $items
-     * @param Member $member
+     * @param list<DocumentationJsonFields> $items
      */
-    private function listedStatus(array $items, array $member): ?string
+    private function listedStatus(array $items, string $kind, string $name, int $line): ?ApiStatus
     {
-        foreach (array_map(DocumentationJsonFields::of(...), $items) as $fields) {
-            if (! $fields instanceof DocumentationJsonFields || $member['kind'] !== $fields->value('kind') || $member['name'] !== $fields->value('name') || $member['line'] !== $fields->value('line')) {
+        foreach ($items as $item) {
+            if ($kind !== $item->value('kind') || $name !== $item->value('name') || $line !== $item->value('line')) {
                 continue;
             }
-            $status = $fields->string('status');
-            if ('candidate' === $status || 'explicit-api' === $status) {
+            $status = ApiStatus::tryFrom($item->string('status') ?? '');
+            if (true === $status?->isApi()) {
                 return $status;
             }
         }
 
         return null;
-    }
-
-    /** @return list<array{path: string, sha256: string}> */
-    private function evidence(mixed $inventory): array
-    {
-        $evidence = [];
-        foreach (array_map(DocumentationJsonFields::of(...), DocumentationJsonFields::of($inventory)?->array('sources') ?? []) as $fields) {
-            $path = $fields?->string('path');
-            $sha256 = $fields?->string('sha256');
-            if ('evidence' === $fields?->value('role') && null !== $path && null !== $sha256) {
-                $evidence[] = ['path' => $path, 'sha256' => $sha256];
-            }
-        }
-
-        return $evidence;
     }
 }

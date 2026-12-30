@@ -37,8 +37,7 @@ final class DocumentationJsonFieldsTest extends TestCase
         $this->assertSame('example/library', $fields->value('name'));
         $this->assertSame('example/library', $fields->string('name'));
         $this->assertSame(12, $fields->int('line'));
-        $this->assertSame(['inventory' => []], $fields->array('sections'));
-        $this->assertSame(['stable', 'api'], $fields->array('tags'));
+        $this->assertSame(['inventory' => []], $fields->value('sections'));
         $this->assertSame(['stable', 'api'], $fields->list('tags'));
         $this->assertNull($fields->value('nothing'));
     }
@@ -53,7 +52,6 @@ final class DocumentationJsonFieldsTest extends TestCase
         $this->assertNull($fields->string('size'));
         $this->assertNull($fields->int('line'));
         $this->assertNull($fields->int('size'));
-        $this->assertNull($fields->array('name'));
         $this->assertNull($fields->list('name'));
         $this->assertNull($fields->list('missing'));
         $this->assertNull($fields->list('sections'), 'An object is not a list.');

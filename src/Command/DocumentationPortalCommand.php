@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationPortalCatalog;
+use KaririCode\Devkit\Documentation\PortalCatalogRecord;
 use KaririCode\Devkit\Exception\MissingDocumentationArtifactArgumentException;
 use KaririCode\Devkit\Exception\UnreadableKnowledgeArtifactException;
 use Override;
@@ -52,9 +53,9 @@ final class DocumentationPortalCommand extends AbstractCommand
             }
             $artifacts[] = $bytes;
         }
-        $report = new DocumentationPortalCatalog()->build($artifacts, ! $preview);
-        $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $catalog = new DocumentationPortalCatalog()->build($artifacts, ! $preview);
+        $this->line(json_encode(PortalCatalogRecord::fields($catalog), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
-        return $report['passed'] ? 0 : 1;
+        return $catalog->passed ? 0 : 1;
     }
 }

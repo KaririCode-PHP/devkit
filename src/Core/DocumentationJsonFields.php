@@ -36,12 +36,6 @@ final readonly class DocumentationJsonFields
         return Decoded::int($this->value($key));
     }
 
-    /** @return array<array-key, mixed>|null */
-    public function array(string $key): ?array
-    {
-        return Decoded::array($this->value($key));
-    }
-
     /** @return list<mixed>|null */
     public function list(string $key): ?array
     {
