@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Quality;
 
 use PhpParser\Node;
 use PhpParser\Node\Expr;
+use PhpParser\Node\Name;
 use PhpParser\Node\Stmt;
 use PhpParser\ParserFactory;
 use PhpParser\PhpVersion;
@@ -30,7 +31,7 @@ function demand(bool $condition, string $reason): void
 }
 function literal(?Node $node): bool
 {
-    return $node === null
+    return ! $node instanceof Node
         || $node instanceof Node\Scalar\Int_
         || ($node instanceof Expr\ConstFetch && \in_array(strtolower($node->name->toString()), ['null', 'true', 'false'], true))
         || ($node instanceof Expr\Array_ && $node->items === []);
@@ -81,7 +82,7 @@ function inspect(string $source): array
 
             continue;
         }
-        demand($node instanceof Stmt\Namespace_ && $node->name !== null && ($node->name->toString() === 'KaririCode\\Contract' || str_starts_with($node->name->toString(), 'KaririCode\\Contract\\')), 'unknown top-level syntax');
+        demand($node instanceof Stmt\Namespace_ && $node->name instanceof Name && ($node->name->toString() === 'KaririCode\\Contract' || str_starts_with($node->name->toString(), 'KaririCode\\Contract\\')), 'unknown top-level syntax');
         foreach ($node->stmts as $member) {
             if ($member instanceof Stmt\Use_ || $member instanceof Stmt\Nop) {
                 continue;
