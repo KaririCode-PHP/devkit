@@ -9,10 +9,11 @@ declare(strict_types=1);
  * executables and pins each by the SHA-256 it has now; CI installs Gitleaks and Semgrep from downloads
  * it checks against pinned digests first.
  *
- * Usage: php tests/security-self-scan.php --composer=<file> --psalm=<file> --gitleaks=<file> --semgrep=<file>
+ * Usage: php tests/security-self-scan.php [--composer=<file>] [--psalm=<file>] [--gitleaks=<file>] [--semgrep=<file>]
  *            [--kcode=<launcher>] [--report=<directory>]
  *
- * The launcher defaults to bin/kcode. With --report the configuration (security-config.json), the policy
+ * Psalm defaults to the one in vendor/, the other tools to the ones on the PATH; a tool that is not there leaves the
+ * gate incomplete. The launcher defaults to bin/kcode. With --report the configuration (security-config.json), the policy
  * (security-policy.json), the evidence JSON (security-evidence.json) and the SARIF report (security.sarif)
  * are written to that directory, so that `kcode security:release` can check the evidence against them.
  * The exit status is the scan's: 0 passed, 1 failed, 2 incomplete.
@@ -30,16 +31,30 @@ require __DIR__ . '/../vendor/autoload.php';
         }
     }
     $usage = static function (): never {
-        fwrite(STDERR, "Usage: php tests/security-self-scan.php --composer=<file> --psalm=<file> --gitleaks=<file> --semgrep=<file> [--kcode=<launcher>] [--report=<directory>] (Linux)\n");
+        fwrite(STDERR, "Usage: php tests/security-self-scan.php [--composer=<file>] [--psalm=<file>] [--gitleaks=<file>] [--semgrep=<file>] [--kcode=<launcher>] [--report=<directory>] (Linux)\n");
         exit(2);
     };
     $path = static fn(string $file): string => realpath($file) ?: $usage();
     if ('Linux' !== PHP_OS_FAMILY || count($options) !== count($argv) - 1) {
         $usage();
     }
+    $installed = static function (string $name): string {
+        foreach (explode(PATH_SEPARATOR, (string) getenv('PATH')) as $directory) {
+            $file = realpath($directory . '/' . $name);
+            if (false !== $file && is_file($file) && is_executable($file)) {
+                return $file;
+            }
+        }
+        fwrite(STDERR, "The security gate is incomplete: {$name} is not on the PATH. Name it with --{$name}=<file>.\n");
+        exit(2);
+    };
     $tools = [];
     foreach (['composer', 'psalm', 'gitleaks', 'semgrep'] as $name) {
-        $tools[$name] = $path($options[$name] ?? '');
+        $tools[$name] = match (true) {
+            isset($options[$name]) => $path($options[$name]),
+            'psalm' === $name => $path(__DIR__ . '/../vendor/vimeo/psalm/psalm'),
+            default => $installed($name),
+        };
     }
     $launcher = $path($options['kcode'] ?? __DIR__ . '/../bin/kcode');
     $report = isset($options['report']) ? $path($options['report']) : null;

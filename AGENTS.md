@@ -50,12 +50,16 @@ php bin/kcode run psalm --config=.kcode/psalm.xml --no-progress resources/qualit
 php bin/kcode run rector process --config=.kcode/rector.php --dry-run resources/quality bin/build-phar.php bin/kcode
 ```
 
-The security gate scans the committed tree with the six providers of `kcode security:scan`; it needs a
-clean checkout and the pinned Gitleaks and Semgrep that CI installs:
+The security gate audits both locks, scans for secrets, runs the `fail-closed` tests and scans the committed tree with
+the six providers of `kcode security:scan`. It needs a clean checkout, and the pinned Gitleaks and Semgrep that CI
+installs on the `PATH`:
 
 ```bash
-php tests/security-self-scan.php --composer=<file> --psalm=vendor/vimeo/psalm/psalm --gitleaks=<file> --semgrep=<file>
+composer security
 ```
+
+`composer.lock` and `devkit.lock` are committed. Update them in a change of its own, as
+[ADR-046](docs/adr/ADR-046-committed-locks.md) says.
 
 CI runs the tests with `--coverage` and pcov; without pcov or Xdebug, the test of `coverage:evidence` is
 skipped. The coverage counts the `bin/kcode` processes the integration tests start
@@ -81,6 +85,8 @@ change that makes it.
   `InternalMethod` on `testsPerLine()` in `resources/quality/coverage-evidence.php`, which reads data
   that php-code-coverage marks internal and that no public API of it gives
   ([ADR-021](docs/adr/ADR-021-devkit-gates-itself.md)). Do not add another to make a change pass.
+- Return a typed object, not an array with named fields, and use an enum for a closed set
+  ([Architecture](docs/ARCHITECTURE.md)). Mark each PHP type `@internal` and say in one sentence what it is for.
 - Keep `kcode spec:check` passing, and map a security requirement you claim in `SECURITY.md` to the test
   that verifies it. A test that injects a fault into a security path and expects a denial belongs to the
   PHPUnit group `fail-closed`.

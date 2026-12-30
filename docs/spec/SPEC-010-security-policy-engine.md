@@ -59,10 +59,10 @@ The status is an adapter-level value. It is not the exit code of a process and n
 
 ```php
 // illustrative: an excerpt, not a program
-public function evaluate(SecurityConfiguration $configuration, SecurityPolicy $policy, string $scope, array $reports): array
+public function evaluate(SecurityConfiguration $configuration, SecurityPolicy $policy, string $scope, array $reports): PolicyDecision
 ```
 
-The result is `['passed' => bool, 'reasons' => list<string>]`, and `passed` is `true` only when `reasons` is empty.
+The result is a `PolicyDecision` (since 1.16.1; an array before that). `passed` is `true` only when `reasons` is empty. Each reason is a `PolicyReason`, and evidence records its text:
 
 | Reason | Cause |
 |---|---|

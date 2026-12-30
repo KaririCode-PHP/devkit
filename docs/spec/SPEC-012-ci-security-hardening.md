@@ -2,7 +2,7 @@
 
 **Version:** 1.0
 **Status:** Normative
-**Date:** 2026-12-08 (revised 2026-12-11)
+**Date:** 2026-12-08 (revised 2026-12-30)
 
 ## 1. Purpose
 
@@ -63,7 +63,7 @@ The `composer install` steps pass `--no-scripts --no-plugins` (CI-04). `Code Qua
 
 `Code Quality` runs only these checks: the validation of `composer.json`, the platform requirements and the audit of the project lock. `CI` runs the style check, static analysis and every other check on the code (CI-10). Until 2026-12-10, `Code Quality` also ran the style check and static analysis, which `CI` already ran.
 
-No Composer lock is committed, so a generated lock describes the resolution of that run only. `kcode init`, which the workflows also run, installs the toolchain through the provisioning of Devkit. This specification does not assert that this installation runs without Composer plugins.
+Both locks are committed since 1.16.1 ([ADR-046](../adr/ADR-046-committed-locks.md)): `composer install` installs what `composer.lock` names, and `kcode init` what `devkit.lock` names. `kcode init`, which the workflows also run, installs the toolchain through the provisioning of Devkit. This specification does not assert that this installation runs without Composer plugins.
 
 ### 4.5 PHAR smoke tests
 
@@ -99,7 +99,6 @@ The jobs `Quality Pipeline` and `PHAR Build Smoke Test` of `CI`, and `Dependency
 - GitHub verifies the signature of a tag against the keys of the GitHub account of its tagger. The
   workflow does not restrict which account signs: a ruleset that limits who may create `v*` tags is a
   setting of the repository.
-- No Composer lock is committed, so the SBOM describes the resolution of the release run.
 
 ## 6. Acceptance
 

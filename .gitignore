@@ -14,9 +14,6 @@
 # PHAR artefacts
 *.phar
 
-# composer.lock (library — callers pin versions)
-composer.lock
-
 # Environment files
 .env
 .env.*.local

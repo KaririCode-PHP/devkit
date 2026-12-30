@@ -1,6 +1,6 @@
 # ADR-022: The coverage counts the launcher processes the tests start
 
-**Status:** Accepted
+**Status:** Accepted — amended by [ADR-046](ADR-046-committed-locks.md): PHPUnit comes from the committed lock
 **Date:** 2026-12-10
 
 ## Context

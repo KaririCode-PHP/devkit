@@ -7,5 +7,13 @@ declare(strict_types=1);
 // fails on any risky test, warning, notice or deprecation (ADR-026).
 return [
     'root_configs' => true,
-    'tools' => ['infection/infection' => '0.35.10'],
+    // The exact versions the gates passed with; devkit.lock adds the graph of their dependencies (§19.6, ADR-046).
+    'tools' => [
+        'phpunit' => '12.5.52',
+        'phpstan' => '2.4.1',
+        'psalm' => '6.24.0',
+        'php-cs-fixer' => '3.95.33',
+        'rector' => '2.9.8',
+        'infection/infection' => '0.35.10',
+    ],
 ];

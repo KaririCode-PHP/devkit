@@ -174,11 +174,10 @@ archives of the [corpus](../../tests/Fixtures/security-corpus/README.md#configur
 | `composer.json` with `"disable-tls": true` | reported and blocking | as expected |
 | Dockerfile in a directory whose name holds a space | provider `error` with the reason, exit 2 | as expected |
 
-PHPUnit covers what needs no tool: `ConfigurationScopeTest` (15 tests) for the file selection, the
-excluded directories, symbolic links, unsupported names and limits; `SemgrepAdapterTest` (81 tests, 10
-of them for the configuration provider) for the arguments, the two rule files and the report checks;
-`SecurityScanCommandTest` (85 tests, 11 of them for the configuration provider and the malformed
-manifest) for the command with a stand-in executable.
+PHPUnit covers what needs no tool: `ConfigurationScopeTest` for the file selection, the excluded
+directories, symbolic links, unsupported names and limits; `SemgrepAdapterTest` for the arguments, the
+two rule files and the report checks; `SecurityScanCommandTest` for the command with a stand-in
+executable, with the configuration provider and the malformed manifest among its cases.
 
 ## P3.2 — Container image scan
 
@@ -217,10 +216,10 @@ which includes the download of the database (145 MiB, 1.96 GB on disk). The evid
 of the runs are valid against `docs/schema/security-evidence-1.0.schema.json` and the SARIF 2.1.0
 schema.
 
-PHPUnit covers what needs no tool: `ImageSelectionTest` (32 tests) for the reference grammar and the
-measurement of an archive; `TrivyImageAdapterTest` (82 tests) for the arguments, the report checks, the
+PHPUnit covers what needs no tool: `ImageSelectionTest` for the reference grammar and the
+measurement of an archive; `TrivyImageAdapterTest` for the arguments, the report checks, the
 normalization and the limits, with report shapes taken from the output of both releases;
-`SecurityImageCommandTest` (57 tests) for the command with a stand-in executable, among them the
+`SecurityImageCommandTest` for the command with a stand-in executable, among them the
 explicit environment, the empty private working directory, eleven kinds of tool failure and the reports
 that are too large to list.
 
@@ -301,11 +300,11 @@ In earlier runs of 2026-12-08 and 2026-12-09 a scan took 20 to 26 seconds. A sca
 connections to the application with weaknesses and 1,816 to 1,835 to the safe one, which has one more
 form field. The private directory of a run held 185 MB after a scan.
 
-PHPUnit covers what needs no tool: `LoopbackTargetTest` (36 tests) for the target grammar and for what
-belongs to an origin; `ActiveScanAuthorizationTest` (31 tests) for the authorization document, its
-admission by digest and its published schema; `ZapDastAdapterTest` (106 tests) for the arguments, the
+PHPUnit covers what needs no tool: `LoopbackTargetTest` for the target grammar and for what
+belongs to an origin; `ActiveScanAuthorizationTest` for the authorization document, its
+admission by digest and its published schema; `ZapDastAdapterTest` for the arguments, the
 plan, the environment, the installation checks, the report checks, the normalization and the limits,
-with report shapes taken from real ZAP output; `SecurityDastCommandTest` (62 tests) for the command
+with report shapes taken from real ZAP output; `SecurityDastCommandTest` for the command
 with a stand-in launcher, among them the explicit environment, the time limit, twelve kinds of run
 that give no admissible report, the reports that name another site, and that no other command and no
 other source file can start the scan.
@@ -343,9 +342,9 @@ python3 tests/json-schema-check.py docs/schema/assurance-summary-1.0.schema.json
 ```
 
 The PHPUnit classes cover [`kcode assure`](../CLI.md#unified-assurance-run) without a real
-tool: `AssurancePlanTest` (30 tests) for the two profiles and the settings of `devkit.php`,
-`AssuranceSummaryTest` (70 tests) for the decision, the summary and its verification, and
-`AssureCommandTest` (58 tests) for the command with stand-in tools: every exit status of every
+tool: `AssurancePlanTest` for the two profiles and the settings of `devkit.php`,
+`AssuranceSummaryTest` for the decision, the summary and its verification, and
+`AssureCommandTest` for the command with stand-in tools: every exit status of every
 control, missing tools, missing scan inputs, refused settings and arguments, the files of an evidence
 directory, every refusal of the verification and the container mode.
 
