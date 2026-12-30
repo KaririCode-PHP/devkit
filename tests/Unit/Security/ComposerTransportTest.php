@@ -46,7 +46,7 @@ final class ComposerTransportTest extends TestCase
         $document = self::document(['mode' => 'direct']);
         $transport = TrustedPolicyLoader::configuration($document, hash('sha256', $document))->composerTransport;
         self::assertInstanceOf(ComposerTransport::class, $transport);
-        self::assertSame(['mode' => 'direct'], $transport->canonicalRecord());
+        self::assertNull($transport->endpoint);
         self::assertSame([], $transport->environment());
     }
 
@@ -57,7 +57,7 @@ final class ComposerTransportTest extends TestCase
         $document = self::document(['mode' => 'proxy', 'endpoint' => $endpoint]);
         $transport = TrustedPolicyLoader::configuration($document, hash('sha256', $document))->composerTransport;
         self::assertInstanceOf(ComposerTransport::class, $transport);
-        self::assertSame(['mode' => 'proxy', 'endpoint' => $endpoint], $transport->canonicalRecord());
+        self::assertSame($endpoint, $transport->endpoint);
         self::assertSame(['http_proxy' => $endpoint, 'https_proxy' => $endpoint], $transport->environment());
     }
 

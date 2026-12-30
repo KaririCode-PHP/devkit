@@ -34,12 +34,6 @@ final readonly class ComposerTransport
         return new self($endpoint);
     }
 
-    /** @return array{mode: 'direct'}|array{mode: 'proxy', endpoint: string} */
-    public function canonicalRecord(): array
-    {
-        return null === $this->endpoint ? ['mode' => 'direct'] : ['mode' => 'proxy', 'endpoint' => $this->endpoint];
-    }
-
     /** @return array<string, string> */
     public function environment(): array
     {

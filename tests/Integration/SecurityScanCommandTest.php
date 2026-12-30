@@ -134,7 +134,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
         $this->assertSame(['complete'], array_values(array_unique(array_column($evidence['reports'], 'status'))));
         $this->assertSame([self::REVISION, self::SOURCE, false], [$evidence['context']['revision'], $evidence['context']['source_sha256'], $evidence['context']['dirty']]);
         // The file holds the canonical bytes, so the owner can verify it with the documents the run was given.
-        $this->assertSame(['passed' => true, 'reasons' => []], SecurityEvidence::verify(
+        $this->assertTrue(SecurityEvidence::verify(
             $bytes,
             hash('sha256', $bytes),
             new EvidenceContext(
@@ -143,7 +143,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
                 new ScannedSource(self::REVISION, self::SOURCE, false),
                 $evidence['context']['run_id'],
             ),
-        ));
+        )->passed);
 
         $document = $this->decode((string) file_get_contents($sarif));
         $this->assertSame('2.1.0', $document['version']);

@@ -9,11 +9,10 @@ use JsonException;
 use KaririCode\Devkit\Exception\AssuranceSummaryBudgetException;
 use KaririCode\Devkit\Security\DocumentFile;
 use KaririCode\Devkit\Security\EvidenceContext;
-use KaririCode\Devkit\Security\ScannedSource;
+use KaririCode\Devkit\Security\PolicyOutcome;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityPolicy;
-use KaririCode\Devkit\Security\SecurityReport;
 
 /**
  * The decision of one `kcode assure` run and its versioned summary: the declared source, the effective
@@ -462,15 +461,22 @@ final readonly class AssuranceSummary
 
         try {
             $declared = SecurityEvidence::declaredContext($bytes);
-            if (! self::sameSource($declared, $context)) {
+            $source = $declared->source;
+            if (! self::sameSource(['revision' => $source->revision, 'source_sha256' => $source->sha256, 'dirty' => $source->dirty], $context)) {
                 return 'evidence-context-mismatch';
             }
-            $decision = SecurityEvidence::verify($bytes, $digest, new EvidenceContext($configuration, $policy, new ScannedSource($declared['revision'], $declared['source_sha256'], $declared['dirty']), $declared['run_id']));
+            $decision = SecurityEvidence::verify($bytes, $digest, new EvidenceContext($configuration, $policy, $source, $declared->runId));
         } catch (InvalidArgumentException) {
             return 'evidence-not-verified';
         }
 
-        return $status === ['passed' => 'passed', 'failed' => 'failed', 'incomplete' => 'error'][SecurityReport::outcome($decision)] ? null : 'evidence-inconsistent';
+        $expected = match ($decision->outcome()) {
+            PolicyOutcome::Passed => 'passed',
+            PolicyOutcome::Failed => 'failed',
+            PolicyOutcome::Incomplete => 'error',
+        };
+
+        return $status === $expected ? null : 'evidence-inconsistent';
     }
 
     /**

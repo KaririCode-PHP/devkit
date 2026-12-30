@@ -237,16 +237,18 @@ final readonly class ComposerAuditAdapter implements ScanProvider
         if (! $advisory instanceof stdClass || ($advisory->packageName ?? null) !== $package || null === $id) {
             throw InvalidComposerAuditReportException::invalidAdvisoryIdentity();
         }
-        $severity = $this->severity($advisory->severity ?? 'unknown');
+        $severity = $this->severity($advisory->severity ?? null);
         $cve = $this->cve($advisory->cve ?? null);
 
-        return $this->finding($package, $id, $severity, $cve);
+        return $this->finding($package, $id, new FindingClassification($severity, cve: $cve));
     }
 
     /** Composer grades an advisory from low to critical; any other grade is unknown. */
-    private function severity(mixed $declared): string
+    private function severity(mixed $declared): Severity
     {
-        return \is_string($declared) && \in_array($declared, ['low', 'medium', 'high', 'critical', 'unknown'], true) ? $declared : 'unknown';
+        $severity = Severity::tryFrom(Decoded::string($declared) ?? '');
+
+        return null === $severity || Severity::Info === $severity ? Severity::Unknown : $severity;
     }
 
     /** The CVE an advisory names, if any; anything but a CVE identifier is refused. */
@@ -270,7 +272,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
             if (null !== $replacement && ! \is_string($replacement)) {
                 throw InvalidComposerAuditReportException::invalidAbandonedPackage();
             }
-            $findings[] = $this->finding($package, 'composer-abandoned', 'unknown', null);
+            $findings[] = $this->finding($package, 'composer-abandoned', new FindingClassification(Severity::Unknown));
         }
 
         return $findings;
@@ -336,14 +338,19 @@ final readonly class ComposerAuditAdapter implements ScanProvider
         return Decoded::map($entries) ?? [];
     }
 
-    private function finding(string $package, string $rule, string $severity, ?string $cve): SecurityFinding
+    private function finding(string $package, string $rule, FindingClassification $classification): SecurityFinding
     {
-        return SecurityFindingReader::read([
-            'schema_version' => '1.0', 'provider' => $this->id(), 'provider_version' => $this->version,
-            'provider_sha256' => $this->sha256, 'category' => 'sca', 'subject_kind' => 'package',
-            'subject' => $package, 'line' => null, 'rule' => $rule, 'occurrence' => $rule,
-            'severity' => $severity, 'confidence' => 'unknown', 'cve' => $cve, 'cwe' => null,
-            'cvss_tenths' => null, 'cvss_vector' => null,
-        ]);
+        return new SecurityFinding(
+            provider: $this->id(),
+            providerVersion: $this->version,
+            providerSha256: $this->sha256,
+            category: FindingCategory::Sca,
+            subjectKind: SubjectKind::Package,
+            subject: $package,
+            line: null,
+            rule: $rule,
+            occurrence: $rule,
+            classification: $classification,
+        );
     }
 }

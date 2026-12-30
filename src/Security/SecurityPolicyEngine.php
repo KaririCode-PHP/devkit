@@ -13,11 +13,8 @@ use KaririCode\Devkit\Exception\InvalidSecurityPolicyEvaluationException;
  */
 final readonly class SecurityPolicyEngine
 {
-    /**
-     * @param list<ProviderScanReport> $reports
-     * @return array{passed: bool, reasons: list<string>}
-     */
-    public function evaluate(SecurityConfiguration $configuration, SecurityPolicy $policy, string $scope, array $reports): array
+    /** @param list<ProviderScanReport> $reports */
+    public function evaluate(SecurityConfiguration $configuration, SecurityPolicy $policy, string $scope, array $reports): PolicyDecision
     {
         if (1 !== preg_match('/\A[0-9a-f]{64}\z/', $scope) || ! array_is_list($reports) || \count($reports) > 64) {
             throw InvalidSecurityPolicyEvaluationException::malformedScopeOrReportList();
@@ -26,41 +23,39 @@ final readonly class SecurityPolicyEngine
         $reasons = [];
         foreach ($reports as $report) {
             if (isset($seen[$report->provider])) {
-                $reasons[] = 'duplicate:' . $report->provider;
+                $reasons[] = PolicyReason::duplicate($report->provider);
             }
             $seen[$report->provider] = true;
             array_push($reasons, ...$this->inspect($report, $configuration, $policy, $scope));
         }
         foreach ($configuration->required as $id) {
             if (! isset($seen[$id])) {
-                $reasons[] = 'missing:' . $id;
+                $reasons[] = PolicyReason::missing($id);
             }
         }
-        $reasons = array_values(array_unique($reasons));
-        sort($reasons, SORT_STRING);
 
-        return ['passed' => [] === $reasons, 'reasons' => $reasons];
+        return new PolicyDecision($reasons);
     }
 
     /**
      * The reasons one report fails the policy: its pin, its scope, its status and its findings.
-     * @return list<string>
+     * @return list<PolicyReason>
      */
     private function inspect(ProviderScanReport $report, SecurityConfiguration $configuration, SecurityPolicy $policy, string $scope): array
     {
         $id = $report->provider;
         $reasons = [];
-        $pin = $configuration->providers[$id] ?? null;
-        if (null === $pin) {
-            $reasons[] = 'unregistered:' . $id;
-        } elseif ($pin['version'] !== $report->version || ! hash_equals($pin['sha256'], $report->sha256)) {
-            $reasons[] = 'pin_mismatch:' . $id;
+        $provider = $configuration->providers[$id] ?? null;
+        if (null === $provider) {
+            $reasons[] = PolicyReason::unregistered($id);
+        } elseif ($provider->version !== $report->version || ! hash_equals($provider->pin->sha256, $report->sha256)) {
+            $reasons[] = PolicyReason::pinMismatch($id);
         }
         if (! hash_equals($scope, $report->scope)) {
-            $reasons[] = 'scope_mismatch:' . $id;
+            $reasons[] = PolicyReason::scopeMismatch($id);
         }
         if (ScanStatus::Complete !== $report->status) {
-            $reasons[] = 'incomplete:' . $id . ':' . $report->status->value;
+            $reasons[] = PolicyReason::incomplete($id, $report->status);
         }
 
         return [...$reasons, ...$this->inspectFindings($report, $policy)];
@@ -68,7 +63,7 @@ final readonly class SecurityPolicyEngine
 
     /**
      * The reasons the findings of one report give: a finding of another provider or pin, and a finding the policy blocks.
-     * @return list<string>
+     * @return list<PolicyReason>
      */
     private function inspectFindings(ProviderScanReport $report, SecurityPolicy $policy): array
     {
@@ -76,10 +71,10 @@ final readonly class SecurityPolicyEngine
         $reasons = [];
         foreach ($report->findings as $finding) {
             if ($id !== $finding->provider || $report->version !== $finding->providerVersion || $report->sha256 !== $finding->providerSha256) {
-                $reasons[] = 'finding_origin_mismatch:' . $id;
+                $reasons[] = PolicyReason::findingOriginMismatch($id);
             }
-            if ($policy->blocks($finding->severity)) {
-                $reasons[] = 'blocking_finding:' . $id . ':' . hash('sha256', SecurityFindingRecord::canonicalJson($finding));
+            if ($policy->blocks($finding->classification->severity)) {
+                $reasons[] = PolicyReason::blockingFinding($id, $finding);
             }
         }
 

@@ -5,10 +5,17 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use KaririCode\Devkit\Security\ArtifactAttestation;
+use KaririCode\Devkit\Security\AttestedBuild;
 use KaririCode\Devkit\Security\BoundedExecutor;
+use KaririCode\Devkit\Security\ControlStatus;
 use KaririCode\Devkit\Security\ExecutableVerifier;
+use KaririCode\Devkit\Security\ExpectedBuild;
 use KaririCode\Devkit\Security\PinnedProviderExecutor;
+use KaririCode\Devkit\Security\ProvenanceVerification;
 use KaririCode\Devkit\Security\ReleaseProvenance;
+use KaririCode\Devkit\Security\ReleaseReason;
+use KaririCode\Devkit\Security\SigningCertificate;
+use KaririCode\Devkit\Security\VerifiedAttestation;
 use KaririCode\Devkit\Security\Workspace;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -22,6 +29,11 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(ReleaseProvenance::class)]
 #[CoversClass(ArtifactAttestation::class)]
 #[CoversClass(Workspace::class)]
+#[CoversClass(AttestedBuild::class)]
+#[CoversClass(ExpectedBuild::class)]
+#[CoversClass(ProvenanceVerification::class)]
+#[CoversClass(SigningCertificate::class)]
+#[CoversClass(VerifiedAttestation::class)]
 final class ReleaseProvenanceTest extends TestCase
 {
     private const string REVISION = 'eb14bc4cb0cf759a6d22870cbfe545a08c69852e';
@@ -29,7 +41,6 @@ final class ReleaseProvenanceTest extends TestCase
     private const string REPOSITORY = 'https://github.com/KaririCode-PHP/devkit';
     private const string SIGNER = self::REPOSITORY . '/.github/workflows/ci.yml@refs/heads/main';
     private const string RUN = self::REPOSITORY . '/actions/runs/48110666323/attempts/1';
-    private const array EXPECTED = ['repository' => 'KaririCode-PHP/devkit', 'revision' => self::REVISION, 'ref' => 'refs/heads/main', 'workflow' => '.github/workflows/ci.yml'];
     private const array ATTESTED = ['revision' => self::REVISION, 'ref' => 'refs/heads/main', 'signer' => self::SIGNER, 'run' => self::RUN];
 
     private string $directory;
@@ -84,7 +95,7 @@ final class ReleaseProvenanceTest extends TestCase
     #[Test]
     public function passesAnAttestationOfTheExpectedSourceAndReportsWhatItsCertificateSays(): void
     {
-        $this->assertSame(['status' => 'passed', 'reason' => 'verified', 'attested' => self::ATTESTED], $this->verify());
+        $this->assertSame([ReleaseReason::Verified, self::ATTESTED], $this->verify());
     }
 
     #[Test]
@@ -149,7 +160,7 @@ final class ReleaseProvenanceTest extends TestCase
     {
         $this->answer('', 1);
 
-        $this->assertSame(['status' => 'failed', 'reason' => 'not-verified', 'attested' => null], $this->verify());
+        $this->assertSame([ReleaseReason::NotVerified, null], $this->verify());
     }
 
     /**
@@ -158,64 +169,62 @@ final class ReleaseProvenanceTest extends TestCase
      */
     #[Test]
     #[DataProvider('otherSources')]
-    public function failsWhenTheVerifiedAttestationNamesAnotherSource(string $reason, array $certificate, array $statement = []): void
+    public function failsWhenTheVerifiedAttestationNamesAnotherSource(ReleaseReason $reason, array $certificate, array $statement = []): void
     {
         $this->answer($this->attestation($certificate, $statement));
 
-        $result = $this->verify();
+        [$actual, $attested] = $this->verify();
 
-        $this->assertSame(['failed', $reason], [$result['status'], $result['reason']]);
-        $this->assertIsArray($result['attested']);
+        $this->assertSame($reason, $actual);
+        $this->assertIsArray($attested);
     }
 
-    /** @return iterable<string, array{0: string, 1: array<string, string|null>, 2?: array<string, mixed>}> */
+    /** @return iterable<string, array{0: ReleaseReason, 1: array<string, string|null>, 2?: array<string, mixed>}> */
     public static function otherSources(): iterable
     {
         $other = str_repeat('1', 40);
 
-        yield 'another predicate type' => ['predicate-mismatch', [], ['predicateType' => 'https://cyclonedx.org/bom']];
-        yield 'other subjects' => ['subject-mismatch', [], ['subject' => [['name' => 'kcode.phar', 'digest' => ['sha256' => str_repeat('2', 64)]]]]];
-        yield 'a subject without a SHA-256' => ['subject-mismatch', [], ['subject' => [['name' => 'kcode.phar', 'digest' => ['sha512' => self::DIGEST]], 'kcode.phar']]];
-        yield 'another issuer' => ['issuer-mismatch', ['issuer' => 'https://gitlab.com']];
-        yield 'no issuer' => ['issuer-mismatch', ['issuer' => null]];
-        yield 'another repository' => ['repository-mismatch', ['sourceRepositoryURI' => 'https://github.com/KaririCode-PHP/devkit-fork']];
-        yield 'another revision' => ['revision-mismatch', ['sourceRepositoryDigest' => $other]];
-        yield 'another ref' => ['ref-mismatch', ['sourceRepositoryRef' => 'refs/heads/feature']];
-        yield 'another workflow' => ['workflow-mismatch', ['subjectAlternativeName' => self::REPOSITORY . '/.github/workflows/other.yml@refs/heads/main']];
-        yield 'a workflow of another repository' => ['workflow-mismatch', ['subjectAlternativeName' => 'https://github.com/KaririCode-PHP/shared/.github/workflows/ci.yml@refs/heads/main']];
-        yield 'a repository whose name only starts alike' => ['workflow-mismatch', ['subjectAlternativeName' => self::REPOSITORY . '-fork/.github/workflows/ci.yml@refs/heads/main']];
-        yield 'the workflow at another ref' => ['workflow-mismatch', ['subjectAlternativeName' => self::REPOSITORY . '/.github/workflows/ci.yml@refs/tags/v1']];
-        yield 'the workflow at another revision' => ['workflow-mismatch', ['buildSignerDigest' => $other]];
-        yield 'no signer' => ['workflow-mismatch', ['subjectAlternativeName' => null]];
-        yield 'the workflow file in another case' => ['workflow-mismatch', ['subjectAlternativeName' => self::REPOSITORY . '/.github/workflows/CI.yml@refs/heads/main']];
-        yield 'a self-hosted runner' => ['runner-mismatch', ['runnerEnvironment' => 'self-hosted']];
-        yield 'no runner environment' => ['runner-mismatch', ['runnerEnvironment' => null]];
-        yield 'a subject whose digest is text' => ['subject-mismatch', [], ['subject' => [['name' => 'kcode.phar', 'digest' => 'sha256:' . self::DIGEST]]]];
-        yield 'a subject whose SHA-256 is no text' => ['subject-mismatch', [], ['subject' => [['name' => 'kcode.phar', 'digest' => ['sha256' => 7]]]]];
-        yield 'no certificate field' => ['issuer-mismatch', array_fill_keys([
+        yield 'another predicate type' => [ReleaseReason::PredicateMismatch, [], ['predicateType' => 'https://cyclonedx.org/bom']];
+        yield 'other subjects' => [ReleaseReason::SubjectMismatch, [], ['subject' => [['name' => 'kcode.phar', 'digest' => ['sha256' => str_repeat('2', 64)]]]]];
+        yield 'a subject without a SHA-256' => [ReleaseReason::SubjectMismatch, [], ['subject' => [['name' => 'kcode.phar', 'digest' => ['sha512' => self::DIGEST]], 'kcode.phar']]];
+        yield 'another issuer' => [ReleaseReason::IssuerMismatch, ['issuer' => 'https://gitlab.com']];
+        yield 'no issuer' => [ReleaseReason::IssuerMismatch, ['issuer' => null]];
+        yield 'another repository' => [ReleaseReason::RepositoryMismatch, ['sourceRepositoryURI' => 'https://github.com/KaririCode-PHP/devkit-fork']];
+        yield 'another revision' => [ReleaseReason::RevisionMismatch, ['sourceRepositoryDigest' => $other]];
+        yield 'another ref' => [ReleaseReason::RefMismatch, ['sourceRepositoryRef' => 'refs/heads/feature']];
+        yield 'another workflow' => [ReleaseReason::WorkflowMismatch, ['subjectAlternativeName' => self::REPOSITORY . '/.github/workflows/other.yml@refs/heads/main']];
+        yield 'a workflow of another repository' => [ReleaseReason::WorkflowMismatch, ['subjectAlternativeName' => 'https://github.com/KaririCode-PHP/shared/.github/workflows/ci.yml@refs/heads/main']];
+        yield 'a repository whose name only starts alike' => [ReleaseReason::WorkflowMismatch, ['subjectAlternativeName' => self::REPOSITORY . '-fork/.github/workflows/ci.yml@refs/heads/main']];
+        yield 'the workflow at another ref' => [ReleaseReason::WorkflowMismatch, ['subjectAlternativeName' => self::REPOSITORY . '/.github/workflows/ci.yml@refs/tags/v1']];
+        yield 'the workflow at another revision' => [ReleaseReason::WorkflowMismatch, ['buildSignerDigest' => $other]];
+        yield 'no signer' => [ReleaseReason::WorkflowMismatch, ['subjectAlternativeName' => null]];
+        yield 'the workflow file in another case' => [ReleaseReason::WorkflowMismatch, ['subjectAlternativeName' => self::REPOSITORY . '/.github/workflows/CI.yml@refs/heads/main']];
+        yield 'a self-hosted runner' => [ReleaseReason::RunnerMismatch, ['runnerEnvironment' => 'self-hosted']];
+        yield 'no runner environment' => [ReleaseReason::RunnerMismatch, ['runnerEnvironment' => null]];
+        yield 'a subject whose digest is text' => [ReleaseReason::SubjectMismatch, [], ['subject' => [['name' => 'kcode.phar', 'digest' => 'sha256:' . self::DIGEST]]]];
+        yield 'a subject whose SHA-256 is no text' => [ReleaseReason::SubjectMismatch, [], ['subject' => [['name' => 'kcode.phar', 'digest' => ['sha256' => 7]]]]];
+        yield 'no certificate field' => [ReleaseReason::IssuerMismatch, array_fill_keys([
             'certificateIssuer', 'subjectAlternativeName', 'issuer', 'githubWorkflowTrigger', 'buildSignerURI', 'buildSignerDigest', 'runnerEnvironment',
             'sourceRepositoryURI', 'sourceRepositoryDigest', 'sourceRepositoryRef', 'runInvocationURI', 'sourceRepositoryVisibilityAtSigning',
         ], null)];
         // The first expectation that is not met names the mismatch.
-        yield 'another predicate type and another issuer' => ['predicate-mismatch', ['issuer' => 'https://gitlab.com'], ['predicateType' => 'https://cyclonedx.org/bom']];
-        yield 'other subjects and another issuer' => ['subject-mismatch', ['issuer' => 'https://gitlab.com'], ['subject' => []]];
-        yield 'another issuer and another repository' => ['issuer-mismatch', ['issuer' => 'https://gitlab.com', 'sourceRepositoryURI' => 'https://github.com/KaririCode-PHP/devkit-fork']];
-        yield 'another repository and another revision' => ['repository-mismatch', ['sourceRepositoryURI' => 'https://github.com/KaririCode-PHP/devkit-fork', 'sourceRepositoryDigest' => $other]];
-        yield 'another revision and another ref' => ['revision-mismatch', ['sourceRepositoryDigest' => $other, 'sourceRepositoryRef' => 'refs/heads/feature']];
-        yield 'another ref and another workflow' => ['ref-mismatch', ['sourceRepositoryRef' => 'refs/heads/feature', 'subjectAlternativeName' => self::REPOSITORY . '/.github/workflows/other.yml@refs/heads/main']];
-        yield 'another workflow and a self-hosted runner' => ['workflow-mismatch', ['buildSignerDigest' => $other, 'runnerEnvironment' => 'self-hosted']];
+        yield 'another predicate type and another issuer' => [ReleaseReason::PredicateMismatch, ['issuer' => 'https://gitlab.com'], ['predicateType' => 'https://cyclonedx.org/bom']];
+        yield 'other subjects and another issuer' => [ReleaseReason::SubjectMismatch, ['issuer' => 'https://gitlab.com'], ['subject' => []]];
+        yield 'another issuer and another repository' => [ReleaseReason::IssuerMismatch, ['issuer' => 'https://gitlab.com', 'sourceRepositoryURI' => 'https://github.com/KaririCode-PHP/devkit-fork']];
+        yield 'another repository and another revision' => [ReleaseReason::RepositoryMismatch, ['sourceRepositoryURI' => 'https://github.com/KaririCode-PHP/devkit-fork', 'sourceRepositoryDigest' => $other]];
+        yield 'another revision and another ref' => [ReleaseReason::RevisionMismatch, ['sourceRepositoryDigest' => $other, 'sourceRepositoryRef' => 'refs/heads/feature']];
+        yield 'another ref and another workflow' => [ReleaseReason::RefMismatch, ['sourceRepositoryRef' => 'refs/heads/feature', 'subjectAlternativeName' => self::REPOSITORY . '/.github/workflows/other.yml@refs/heads/main']];
+        yield 'another workflow and a self-hosted runner' => [ReleaseReason::WorkflowMismatch, ['buildSignerDigest' => $other, 'runnerEnvironment' => 'self-hosted']];
     }
 
     #[Test]
     public function comparesTheRepositoryNameWithoutRegardToCase(): void
     {
-        $result = $this->verify(expected: ['repository' => 'kariricode-php/DEVKIT'] + self::EXPECTED);
-
-        $this->assertSame(['passed', 'verified'], [$result['status'], $result['reason']]);
+        $this->assertSame(ReleaseReason::Verified, $this->verify(repository: 'kariricode-php/DEVKIT')[0]);
 
         $signer = 'https://github.com/kariricode-php/DEVKIT/.github/workflows/ci.yml@refs/heads/main';
         $this->answer($this->attestation(['subjectAlternativeName' => $signer, 'sourceRepositoryURI' => 'https://github.com/KARIRICODE-PHP/devkit']));
-        $this->assertSame(['status' => 'passed', 'reason' => 'verified', 'attested' => array_replace(self::ATTESTED, ['signer' => $signer])], $this->verify());
+        $this->assertSame([ReleaseReason::Verified, array_replace(self::ATTESTED, ['signer' => $signer])], $this->verify());
     }
 
     #[Test]
@@ -223,11 +232,11 @@ final class ReleaseProvenanceTest extends TestCase
     {
         $entry = self::entry([], ['subject' => ['first' => ['name' => 'kcode.phar', 'digest' => ['sha256' => self::DIGEST]]]]);
         $this->answer(json_encode([$entry], JSON_THROW_ON_ERROR));
-        $this->assertSame(['status' => 'passed', 'reason' => 'verified', 'attested' => self::ATTESTED], $this->verify());
+        $this->assertSame([ReleaseReason::Verified, self::ATTESTED], $this->verify());
 
         $entry['verificationResult']['signature']['certificate']['issuer'] = 7;
         $this->answer(json_encode([$entry], JSON_THROW_ON_ERROR));
-        $this->assertSame(['status' => 'failed', 'reason' => 'issuer-mismatch', 'attested' => self::ATTESTED], $this->verify());
+        $this->assertSame([ReleaseReason::IssuerMismatch, self::ATTESTED], $this->verify());
     }
 
     #[Test]
@@ -237,10 +246,10 @@ final class ReleaseProvenanceTest extends TestCase
         $other = self::entry(['runnerEnvironment' => 'self-hosted']);
         $this->answer(json_encode([...array_fill(0, 63, $other), self::entry([], ['subject' => $subjects])], JSON_THROW_ON_ERROR));
 
-        $this->assertSame(['status' => 'passed', 'reason' => 'verified', 'attested' => self::ATTESTED], $this->verify());
+        $this->assertSame([ReleaseReason::Verified, self::ATTESTED], $this->verify());
 
         $this->answer(json_encode([self::entry([], ['subject' => [...$subjects, $subjects[0]]])], JSON_THROW_ON_ERROR));
-        $this->assertSame(['status' => 'incomplete', 'reason' => 'unsupported-output', 'attested' => null], $this->verify());
+        $this->assertSame([ReleaseReason::UnsupportedOutput, null], $this->verify());
     }
 
     #[Test]
@@ -250,12 +259,11 @@ final class ReleaseProvenanceTest extends TestCase
         $third = self::entry(['runnerEnvironment' => 'self-hosted']);
         $this->answer(json_encode([$other, self::entry(), $third], JSON_THROW_ON_ERROR));
 
-        $this->assertSame(['status' => 'passed', 'reason' => 'verified', 'attested' => self::ATTESTED], $this->verify());
+        $this->assertSame([ReleaseReason::Verified, self::ATTESTED], $this->verify());
 
         $this->answer(json_encode([$third, $other], JSON_THROW_ON_ERROR));
-        $result = $this->verify();
 
-        $this->assertSame(['failed', 'runner-mismatch'], [$result['status'], $result['reason']]);
+        $this->assertSame(ReleaseReason::RunnerMismatch, $this->verify()[0]);
     }
 
     #[Test]
@@ -268,10 +276,10 @@ final class ReleaseProvenanceTest extends TestCase
             'runInvocationURI' => 'https://example.org/actions/runs/1/attempts/1',
         ]));
 
-        $result = $this->verify();
+        [$reason, $attested] = $this->verify();
 
-        $this->assertSame('failed', $result['status']);
-        $this->assertSame(['revision' => null, 'ref' => null, 'signer' => null, 'run' => null], $result['attested']);
+        $this->assertSame(ControlStatus::Failed, $reason->status());
+        $this->assertSame(['revision' => null, 'ref' => null, 'signer' => null, 'run' => null], $attested);
     }
 
     #[Test]
@@ -288,12 +296,12 @@ final class ReleaseProvenanceTest extends TestCase
     public function isIncompleteWhenTheTrustRootsCannotBeFetched(): void
     {
         file_put_contents($this->directory . '/roots.status', '1');
-        $this->assertSame(['status' => 'incomplete', 'reason' => 'trust-roots-unavailable', 'attested' => null], $this->verify());
+        $this->assertSame([ReleaseReason::TrustRootsUnavailable, null], $this->verify());
         $this->assertSame("attestation trusted-root\n", file_get_contents($this->directory . '/calls'));
 
         unlink($this->directory . '/roots.status');
         touch($this->directory . '/roots.empty');
-        $this->assertSame(['status' => 'incomplete', 'reason' => 'trust-roots-unavailable', 'attested' => null], $this->verify());
+        $this->assertSame([ReleaseReason::TrustRootsUnavailable, null], $this->verify());
     }
 
     #[Test]
@@ -302,14 +310,14 @@ final class ReleaseProvenanceTest extends TestCase
         // The stand-in leaves a directory in the working directory where the copy of the bundle goes.
         touch($this->directory . '/bundle.blocked');
 
-        $this->assertSame(['status' => 'incomplete', 'reason' => 'tool-error', 'attested' => null], $this->verify());
+        $this->assertSame([ReleaseReason::ToolError, null], $this->verify());
         $this->assertSame("attestation trusted-root\n", file_get_contents($this->directory . '/calls'));
     }
 
     #[Test]
     public function isIncompleteWhenTheToolIsNotTheOneThatWasPinned(): void
     {
-        $refused = ['status' => 'incomplete', 'reason' => 'tool-not-admitted', 'attested' => null];
+        $refused = [ReleaseReason::ToolNotAdmitted, null];
 
         $this->assertSame($refused, $this->verify(digest: str_repeat('0', 64)));
         $this->assertSame($refused, $this->verify(tool: $this->directory . '/absent'));
@@ -328,14 +336,14 @@ final class ReleaseProvenanceTest extends TestCase
 
         $result = $this->verify(provenance: new ReleaseProvenance(timeoutMs: 300));
 
-        $this->assertSame(['status' => 'incomplete', 'reason' => 'tool-timeout', 'attested' => null], $result);
+        $this->assertSame([ReleaseReason::ToolTimeout, null], $result);
         $this->assertLessThan(4.0, (hrtime(true) - $started) / 1e9);
     }
 
     #[Test]
     public function isIncompleteWhenTheToolEndsInAnyOtherWay(): void
     {
-        $failed = ['status' => 'incomplete', 'reason' => 'tool-error', 'attested' => null];
+        $failed = [ReleaseReason::ToolError, null];
         foreach ([2, 4, 127] as $status) {
             $this->answer($this->attestation(), $status);
             $this->assertSame($failed, $this->verify());
@@ -351,7 +359,7 @@ final class ReleaseProvenanceTest extends TestCase
     {
         $this->answer($output);
 
-        $this->assertSame(['status' => 'incomplete', 'reason' => 'unsupported-output', 'attested' => null], $this->verify());
+        $this->assertSame([ReleaseReason::UnsupportedOutput, null], $this->verify());
     }
 
     /** @return iterable<string, array{string}> */
@@ -379,19 +387,19 @@ final class ReleaseProvenanceTest extends TestCase
         yield 'a matching attestation before one it cannot read' => [$encode([$entry, ['attestation' => []]])];
     }
 
-    /**
-     * @param array<string, string> $expected
-     * @return array{status: string, reason: string, attested: array<string, string|null>|null}
-     */
-    private function verify(string $bundle = '{}', ?string $tool = null, ?string $digest = null, array $expected = self::EXPECTED, ?ReleaseProvenance $provenance = null): array
+    /** @return array{ReleaseReason, array<string, string|null>|null} The reason, and what the certificate says */
+    private function verify(string $bundle = '{}', ?string $tool = null, ?string $digest = null, string $repository = 'KaririCode-PHP/devkit', ?ReleaseProvenance $provenance = null): array
     {
         @unlink($this->directory . '/calls');
-        $expected = [
-            'repository' => $expected['repository'] ?? '', 'revision' => $expected['revision'] ?? '',
-            'ref' => $expected['ref'] ?? '', 'workflow' => $expected['workflow'] ?? '',
-        ];
+        $verification = ($provenance ?? new ReleaseProvenance())->verify(
+            $tool ?? $this->tool,
+            $digest ?? $this->digest,
+            new ArtifactAttestation($this->directory . '/artifact', self::DIGEST, $bundle),
+            new ExpectedBuild($repository, self::REVISION, 'refs/heads/main', '.github/workflows/ci.yml'),
+        );
+        $attested = $verification->attested;
 
-        return ($provenance ?? new ReleaseProvenance())->verify($tool ?? $this->tool, $digest ?? $this->digest, new ArtifactAttestation($this->directory . '/artifact', self::DIGEST, $bundle), $expected);
+        return [$verification->reason, $attested instanceof AttestedBuild ? get_object_vars($attested) : null];
     }
 
     /** What the stand-in prints for `attestation verify`, and the status it ends with. */

@@ -11,6 +11,7 @@ use KaririCode\Devkit\Security\ExecutionBudget;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\FindingSet;
 use KaririCode\Devkit\Security\PinnedProviderExecutor;
+use KaririCode\Devkit\Security\PolicyDecision;
 use KaririCode\Devkit\Security\ProviderPin;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\ReportOrigin;
@@ -91,12 +92,12 @@ require __DIR__ . '/../vendor/autoload.php';
         return new ProviderScanReport(new ReportOrigin('fixture', '1.0', $pin, $scope), $status, $findings);
     };
     $create = static fn(array $reports): string => SecurityEvidence::create($context, $reports);
-    $verify = static fn(string $bytes, string $digest): array => SecurityEvidence::verify($bytes, $digest, $context);
+    $verify = static fn(string $bytes, string $digest): PolicyDecision => SecurityEvidence::verify($bytes, $digest, $context);
     $clean = $adapt($runFixture('echo "[]";'));
     $check(ScanStatus::Complete === $clean->status, 'clean fixture admitted and executed');
     $bytes = $create([$clean]);
     $digest = hash('sha256', $bytes);
-    $check(true === $verify($bytes, $digest)['passed'], 'clean evidence passes');
+    $check($verify($bytes, $digest)->passed, 'clean evidence passes');
     foreach ([
         ['echo \'["high"]\';', ScanStatus::Complete, 'high finding'],
         ['echo \'["unknown"]\';', ScanStatus::Complete, 'unknown severity'],
@@ -107,28 +108,28 @@ require __DIR__ . '/../vendor/autoload.php';
         $report = $adapt($runFixture($code));
         $check($status === $report->status, $name . ' status');
         $failed = $create([$report]);
-        $check(false === $verify($failed, hash('sha256', $failed))['passed'], $name . ' blocks');
+        $check(false === $verify($failed, hash('sha256', $failed))->passed, $name . ' blocks');
     }
     $timeout = $adapt($runFixture('usleep(2000000);', 100));
     $check(ScanStatus::Timeout === $timeout->status, 'timeout status');
     $failed = $create([$timeout]);
-    $check(false === $verify($failed, hash('sha256', $failed))['passed'], 'timeout blocks');
+    $check(false === $verify($failed, hash('sha256', $failed))->passed, 'timeout blocks');
     $overflow = $runFixture('echo str_repeat("x",4097);');
     $check($overflow instanceof BoundedResult && ExecutionOutcome::OutputLimit === $overflow->outcome && '' === $overflow->stdout, 'output overflow discards partial data');
     $failed = $create([$adapt($overflow)]);
-    $check(false === $verify($failed, hash('sha256', $failed))['passed'], 'overflow blocks');
+    $check(false === $verify($failed, hash('sha256', $failed))->passed, 'overflow blocks');
     $denied = $runFixture('echo "[]";', digest: str_repeat('0', 64));
     $check(ExecutableAdmission::DigestMismatch === $denied, 'wrong executable pin denied');
     $failed = $create([$adapt($denied)]);
-    $check(false === $verify($failed, hash('sha256', $failed))['passed'], 'denied executable blocks');
+    $check(false === $verify($failed, hash('sha256', $failed))->passed, 'denied executable blocks');
     foreach ([[], [$clean, $clean]] as $reports) {
         $failed = $create($reports);
-        $check(false === $verify($failed, hash('sha256', $failed))['passed'], [] === $reports ? 'missing required report blocks' : 'duplicate report blocks');
+        $check(false === $verify($failed, hash('sha256', $failed))->passed, [] === $reports ? 'missing required report blocks' : 'duplicate report blocks');
     }
     $check(2 === count(FindingSet::normalize([$finding('high'), $finding('high'), $finding('low')])), 'dedup preserves conflicting classification');
-    $reject(static fn(): array => $verify($bytes . ' ', $digest), 'changed bytes rejected');
+    $reject(static fn(): PolicyDecision => $verify($bytes . ' ', $digest), 'changed bytes rejected');
     $forged = str_replace('"passed":true', '"passed":false', $bytes);
-    $reject(static fn(): array => $verify($forged, hash('sha256', $forged)), 'forged verdict rejected with new digest');
-    $reject(static fn(): array => SecurityEvidence::verify($bytes, $digest, new EvidenceContext($configuration, $policy, new ScannedSource($revision, $source, false), str_repeat('0', 32))), 'different run rejected');
+    $reject(static fn(): PolicyDecision => $verify($forged, hash('sha256', $forged)), 'forged verdict rejected with new digest');
+    $reject(static fn(): PolicyDecision => SecurityEvidence::verify($bytes, $digest, new EvidenceContext($configuration, $policy, new ScannedSource($revision, $source, false), str_repeat('0', 32))), 'different run rejected');
     fwrite(STDOUT, sprintf("Security integration preflight: %d checks passed (%s).\n", $checks, PHP_VERSION));
 })();

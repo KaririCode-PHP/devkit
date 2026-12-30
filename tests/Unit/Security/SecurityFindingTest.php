@@ -6,10 +6,16 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Exception\InvalidSecurityFindingException;
+use KaririCode\Devkit\Security\Confidence;
+use KaririCode\Devkit\Security\CvssRating;
+use KaririCode\Devkit\Security\FindingCategory;
+use KaririCode\Devkit\Security\FindingClassification;
 use KaririCode\Devkit\Security\FindingSet;
 use KaririCode\Devkit\Security\SecurityFinding;
 use KaririCode\Devkit\Security\SecurityFindingReader;
 use KaririCode\Devkit\Security\SecurityFindingRecord;
+use KaririCode\Devkit\Security\Severity;
+use KaririCode\Devkit\Security\SubjectKind;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -21,6 +27,12 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(SecurityFindingRecord::class)]
 #[CoversClass(InvalidSecurityFindingException::class)]
 #[CoversClass(FindingSet::class)]
+#[CoversClass(Confidence::class)]
+#[CoversClass(CvssRating::class)]
+#[CoversClass(FindingCategory::class)]
+#[CoversClass(FindingClassification::class)]
+#[CoversClass(Severity::class)]
+#[CoversClass(SubjectKind::class)]
 final class SecurityFindingTest extends TestCase
 {
     #[Test]
@@ -173,10 +185,11 @@ final class SecurityFindingTest extends TestCase
         yield 'vector that is not text' => [['cvss_vector' => 3], 'Invalid reported CVSS metadata.'];
         yield 'identity before origin' => [['provider' => '', 'provider_sha256' => 'bad'], 'Invalid finding identity.'];
         yield 'origin before subject' => [['category' => 'bad', 'subject' => ''], 'Invalid finding origin.'];
-        yield 'subject before classification' => [['subject' => '', 'severity' => 'severe'], 'Invalid finding subject.'];
-        yield 'location before classification' => [['line' => 0, 'severity' => 'severe'], 'Invalid source location.'];
+        // The members of the classification are read before the subject they are about is checked.
+        yield 'classification before subject' => [['subject' => '', 'severity' => 'severe'], 'Invalid finding classification.'];
+        yield 'classification before location' => [['line' => 0, 'severity' => 'severe'], 'Invalid finding classification.'];
         yield 'classification before identifiers' => [['confidence' => 'certain', 'cwe' => 'CWE-0'], 'Invalid finding classification.'];
-        yield 'identifiers before scores' => [['cve' => 'CVE-foo', 'cvss_tenths' => 101], 'Invalid vulnerability identifier.'];
+        yield 'scores before identifiers' => [['cve' => 'CVE-foo', 'cvss_tenths' => 101], 'Invalid reported CVSS metadata.'];
     }
 
     #[Test]

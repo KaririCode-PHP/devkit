@@ -7,23 +7,21 @@ namespace KaririCode\Devkit\Security;
 use KaririCode\Devkit\Exception\InvalidSecurityPolicyException;
 
 /**
- * The severity from which a finding blocks. A severity outside the ranked ones, `unknown` included, always blocks.
+ * The severity from which a finding blocks. A finding whose severity nobody graded always blocks.
  *
  * @internal
  */
 final readonly class SecurityPolicy
 {
-    private const array RANK = ['info' => 0, 'low' => 1, 'medium' => 2, 'high' => 3, 'critical' => 4];
-
-    public function __construct(public string $minimumBlockingSeverity)
+    public function __construct(public Severity $minimumBlockingSeverity)
     {
-        if (! isset(self::RANK[$minimumBlockingSeverity])) {
+        if (Severity::Unknown === $minimumBlockingSeverity) {
             throw InvalidSecurityPolicyException::schemaOrSeverityIsInvalid();
         }
     }
 
-    public function blocks(string $severity): bool
+    public function blocks(Severity $severity): bool
     {
-        return ! isset(self::RANK[$severity]) || self::RANK[$severity] >= self::RANK[$this->minimumBlockingSeverity];
+        return Severity::Unknown === $severity || $severity->rank() >= $this->minimumBlockingSeverity->rank();
     }
 }

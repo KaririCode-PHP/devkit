@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Exception\InvalidTrustedPolicyException;
+use KaririCode\Devkit\Security\Severity;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -31,7 +32,7 @@ final class TrustedPolicyLoaderTest extends TestCase
         $configuration = TrustedPolicyLoader::configuration($bytes, hash('sha256', $bytes));
 
         $this->assertSame(['audit'], $configuration->required);
-        $this->assertSame('/opt/audit', $configuration->providers['audit']['path']);
+        $this->assertSame('/opt/audit', $configuration->providers['audit']->pin->path);
 
         $this->expectException(InvalidTrustedPolicyException::class);
         $this->expectExceptionCode(9804);
@@ -44,9 +45,9 @@ final class TrustedPolicyLoaderTest extends TestCase
     {
         $policy = TrustedPolicyLoader::policy(self::POLICY, hash('sha256', self::POLICY));
 
-        $this->assertSame('high', $policy->minimumBlockingSeverity);
-        $this->assertTrue($policy->blocks('critical'));
-        $this->assertFalse($policy->blocks('medium'));
+        $this->assertSame(Severity::High, $policy->minimumBlockingSeverity);
+        $this->assertTrue($policy->blocks(Severity::Critical));
+        $this->assertFalse($policy->blocks(Severity::Medium));
     }
 
     #[Group('fail-closed')]

@@ -29,10 +29,6 @@ final class TrivyImageAdapter implements ScanProvider
     /** Exit status asked of Trivy for "vulnerabilities found"; it uses 1 for its own failures. */
     private const int FOUND = 3;
 
-    private const array SEVERITIES = ['UNKNOWN' => 'unknown', 'LOW' => 'low', 'MEDIUM' => 'medium', 'HIGH' => 'high', 'CRITICAL' => 'critical'];
-
-    private const string CVSS = '~\ACVSS:(?:3\.[01]|4\.0)(?:/[A-Z]{1,4}:[A-Z0-9]{1,4}){1,40}\z~';
-
     /**
      * Largest report that is read. Trivy writes 3.3 to 5.3 kilobytes for each vulnerability, most of it advisory
      * text, so the report of an ordinary image is larger than one bounded run may print: Trivy writes it to a
@@ -46,9 +42,7 @@ final class TrivyImageAdapter implements ScanProvider
      */
     private const int MEMORY_FACTOR = 5;
 
-    /** @var array{id: string, os: ?string, end_of_life: bool, inventories: list<string>}|null */
-    private ?array $inspected = null;
-
+    private ?InspectedImage $inspected = null;
     private bool $tooLarge = false;
 
     public function __construct(
@@ -118,30 +112,28 @@ final class TrivyImageAdapter implements ScanProvider
         }
         $report = $this->report($this->read());
         $id = $this->image($report);
-        [$findings, $inventories] = $this->results($report->Results ?? []);
+        $inventories = $this->inventories($report->Results ?? []);
+        $findings = array_merge(...array_map(static fn(ImageInventory $inventory): array => $inventory->findings, $inventories));
         // An image without a package inventory Trivy can read was not checked at all: that is not a clean result.
         if ([] === $inventories || (self::FOUND === $result->exitCode) !== ([] !== $findings)) {
             throw TrivyInvalidReportException::invalidInventoryOrExitCode();
         }
         $metadata = Decoded::object($report->Metadata ?? null) ?? throw TrivyInvalidReportException::unsupportedSchemaOrVersion();
-        [$release, $ended] = $this->release($metadata);
-        if (null !== $release && $ended) {
+        $release = $this->release($metadata);
+        if ($release instanceof DistributionRelease && $release->ended) {
             // Trivy grades no severity here; unknown always blocks.
-            $findings[] = $this->finding('os/' . str_replace(' ', '@', $release), self::END_OF_LIFE, new FindingClassification('unknown'));
+            $findings[] = $this->finding('os/' . str_replace(' ', '@', $release->name), self::END_OF_LIFE, new FindingClassification(Severity::Unknown));
         }
         $normalized = $this->admitted($findings);
-        sort($inventories, SORT_STRING);
-        $this->inspected = ['id' => $id, 'os' => $release, 'end_of_life' => $ended, 'inventories' => array_values(array_unique($inventories))];
+        $names = array_values(array_unique(array_map(static fn(ImageInventory $inventory): string => $inventory->name, $inventories)));
+        sort($names, SORT_STRING);
+        $this->inspected = new InspectedImage($id, $release, $names);
 
         return $normalized;
     }
 
-    /**
-     * What Trivy said it scanned, once a report was admitted: the image ID, the distribution release and
-     * the package inventories it checked. Null before that, and after a report that was not admitted.
-     * @return array{id: string, os: ?string, end_of_life: bool, inventories: list<string>}|null
-     */
-    public function inspected(): ?array
+    /** What Trivy said it scanned, once a report was admitted. Null before that, and after a report that was not admitted. */
+    public function inspected(): ?InspectedImage
     {
         return $this->inspected;
     }
@@ -213,31 +205,17 @@ final class TrivyImageAdapter implements ScanProvider
         return array_any($digests, fn($digest): bool => \is_string($digest) && str_ends_with($digest, '@sha256:' . $this->image->sha256));
     }
 
-    /**
-     * The findings of every package inventory Trivy checked, and the name of each inventory.
-     * @return array{list<SecurityFinding>, list<string>}
-     */
-    private function results(mixed $results): array
+    /** @return list<ImageInventory> Every package inventory Trivy checked, in the order of the report */
+    private function inventories(mixed $results): array
     {
         if (! \is_array($results) || ! array_is_list($results)) {
             throw TrivyInvalidReportException::invalidResults();
         }
-        $findings = [];
-        $inventories = [];
-        foreach (array_keys($results) as $position) {
-            [$type, $inventory, $vulnerabilities] = $this->inventory($results[$position]);
-            $inventories[] = $inventory;
-            array_push($findings, ...array_map(fn(mixed $vulnerability): SecurityFinding => $this->vulnerability($type, $vulnerability), $vulnerabilities));
-        }
 
-        return [$findings, $inventories];
+        return array_map($this->inventory(...), $results);
     }
 
-    /**
-     * The type of a package inventory Trivy checked, the name it is listed under, and the vulnerabilities found in it.
-     * @return array{string, string, list<mixed>}
-     */
-    private function inventory(mixed $entry): array
+    private function inventory(mixed $entry): ImageInventory
     {
         if (! $entry instanceof stdClass) {
             throw TrivyInvalidReportException::unsupportedResult();
@@ -250,18 +228,33 @@ final class TrivyImageAdapter implements ScanProvider
             throw TrivyInvalidReportException::unsupportedResult();
         }
 
-        return [$type, \sprintf('%s (%s)', $this->token($type), $class), $vulnerabilities];
+        return new ImageInventory(
+            \sprintf('%s (%s)', $this->token($type), $class),
+            array_map(fn(mixed $vulnerability): SecurityFinding => $this->vulnerability($type, $vulnerability), $vulnerabilities),
+        );
     }
 
     private function vulnerability(string $type, mixed $vulnerability): SecurityFinding
     {
         $id = $vulnerability instanceof stdClass ? ($vulnerability->VulnerabilityID ?? null) : null;
-        $severity = $vulnerability instanceof stdClass ? ($vulnerability->Severity ?? null) : null;
-        if (! $vulnerability instanceof stdClass || ! \is_string($id) || ! \is_string($severity) || ! isset(self::SEVERITIES[$severity])) {
+        if (! $vulnerability instanceof stdClass || ! \is_string($id)) {
             throw TrivyInvalidReportException::invalidVulnerability();
         }
+        $severity = $this->severity($vulnerability->Severity ?? null);
 
-        return $this->finding($this->package($type, $vulnerability), $id, $this->classification($id, self::SEVERITIES[$severity], $vulnerability));
+        return $this->finding($this->package($type, $vulnerability), $id, $this->classification($id, $severity, $vulnerability));
+    }
+
+    private function severity(mixed $declared): Severity
+    {
+        return match ($declared) {
+            'UNKNOWN' => Severity::Unknown,
+            'LOW' => Severity::Low,
+            'MEDIUM' => Severity::Medium,
+            'HIGH' => Severity::High,
+            'CRITICAL' => Severity::Critical,
+            default => throw TrivyInvalidReportException::invalidVulnerability(),
+        };
     }
 
     /** The package a vulnerability is reported for, as a subject: the inventory type, the package name and the installed version. */
@@ -277,16 +270,13 @@ final class TrivyImageAdapter implements ScanProvider
     }
 
     /** The severity of a vulnerability, its CVE, its first weakness and the CVSS of the source of the severity; Trivy grades no confidence. */
-    private function classification(string $id, string $severity, stdClass $vulnerability): FindingClassification
+    private function classification(string $id, Severity $severity, stdClass $vulnerability): FindingClassification
     {
-        [$tenths, $vector] = $this->cvss($vulnerability);
-
         return new FindingClassification(
             $severity,
             cve: 1 === preg_match('/\ACVE-[0-9]{4}-[0-9]{4,16}\z/', $id) ? $id : null,
             cwe: $this->weakness($vulnerability->CweIDs ?? []),
-            cvssTenths: $tenths,
-            cvssVector: $vector,
+            cvss: $this->cvss($vulnerability),
         );
     }
 
@@ -303,24 +293,24 @@ final class TrivyImageAdapter implements ScanProvider
     }
 
     /**
-     * The CVSS of the source Trivy took the severity from, so score and severity never come from two sources.
-     * @return array{?int, ?string} Score in tenths and vector; both null when that source gives no version 3 or 4 vector
+     * The CVSS of the source Trivy took the severity from, so score and severity never come from two sources. Null
+     * when that source gives no version 3 or 4 vector with its score.
      */
-    private function cvss(stdClass $vulnerability): array
+    private function cvss(stdClass $vulnerability): ?CvssRating
     {
         $entry = $this->source($vulnerability);
         if (! $entry instanceof stdClass) {
-            return [null, null];
+            return null;
         }
         foreach ([['V3Vector', 'V3Score'], ['V40Vector', 'V40Score']] as [$vectorField, $scoreField]) {
             $vector = Decoded::string($entry->{$vectorField} ?? null);
             $tenths = $this->tenths($entry->{$scoreField} ?? null);
-            if (null !== $vector && 1 === preg_match(self::CVSS, $vector) && null !== $tenths) {
-                return [$tenths, $vector];
+            if (null !== $vector && 1 === preg_match(CvssRating::VECTOR, $vector) && null !== $tenths) {
+                return new CvssRating($vector, $tenths);
             }
         }
 
-        return [null, null];
+        return null;
     }
 
     /** The CVSS entry of the source Trivy took the severity from, when the vulnerability lists one. */
@@ -339,14 +329,13 @@ final class TrivyImageAdapter implements ScanProvider
     }
 
     /**
-     * The distribution release Trivy detected, and whether it no longer receives security fixes. Trivy leaves the
-     * record out when it detects no distribution; a record that is there has to be the object Trivy writes.
-     * @return array{?string, bool} Null and false when Trivy reports no distribution
+     * The distribution release Trivy detected. Trivy leaves the record out when it detects no distribution; a
+     * record that is there has to be the object Trivy writes.
      */
-    private function release(stdClass $metadata): array
+    private function release(stdClass $metadata): ?DistributionRelease
     {
         if (! property_exists($metadata, 'OS')) {
-            return [null, false];
+            return null;
         }
         // A record that is no object names no release, so it is refused below like one without names.
         $os = $metadata->OS instanceof stdClass ? $metadata->OS : new stdClass();
@@ -356,7 +345,7 @@ final class TrivyImageAdapter implements ScanProvider
             throw TrivyInvalidReportException::invalidOperatingSystem();
         }
 
-        return [$this->token($family) . ' ' . $this->token($name), $this->ended($os)];
+        return new DistributionRelease($this->token($family) . ' ' . $this->token($name), $this->ended($os));
     }
 
     /** Whether the release no longer receives security fixes: Trivy leaves EOSL out while it does, and writes true. */
@@ -394,13 +383,17 @@ final class TrivyImageAdapter implements ScanProvider
 
     private function finding(string $subject, string $rule, FindingClassification $classification): SecurityFinding
     {
-        return SecurityFindingReader::read([
-            'schema_version' => '1.0', 'provider' => self::ID, 'provider_version' => $this->version,
-            'provider_sha256' => $this->sha256, 'category' => 'infrastructure', 'subject_kind' => 'package',
-            'subject' => $subject, 'line' => null, 'rule' => $rule, 'occurrence' => $rule,
-            'severity' => $classification->severity, 'confidence' => $classification->confidence,
-            'cve' => $classification->cve, 'cwe' => $classification->cwe,
-            'cvss_tenths' => $classification->cvssTenths, 'cvss_vector' => $classification->cvssVector,
-        ]);
+        return new SecurityFinding(
+            provider: self::ID,
+            providerVersion: $this->version,
+            providerSha256: $this->sha256,
+            category: FindingCategory::Infrastructure,
+            subjectKind: SubjectKind::Package,
+            subject: $subject,
+            line: null,
+            rule: $rule,
+            occurrence: $rule,
+            classification: $classification,
+        );
     }
 }

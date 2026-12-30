@@ -14,13 +14,15 @@ final class SecurityFindingRecord
     /** @return array<string, string|int|null> The fields in the lexical order of the canonical record */
     public static function fields(SecurityFinding $finding): array
     {
+        $classification = $finding->classification;
+
         return [
-            'category' => $finding->category,
-            'confidence' => $finding->confidence,
-            'cve' => $finding->cve,
-            'cvss_tenths' => $finding->cvssTenths,
-            'cvss_vector' => $finding->cvssVector,
-            'cwe' => $finding->cwe,
+            'category' => $finding->category->value,
+            'confidence' => $classification->confidence->value,
+            'cve' => $classification->cve,
+            'cvss_tenths' => $classification->cvss?->tenths,
+            'cvss_vector' => $classification->cvss?->vector,
+            'cwe' => $classification->cwe,
             'line' => $finding->line,
             'occurrence' => $finding->occurrence,
             'provider' => $finding->provider,
@@ -28,9 +30,9 @@ final class SecurityFindingRecord
             'provider_version' => $finding->providerVersion,
             'rule' => $finding->rule,
             'schema_version' => '1.0',
-            'severity' => $finding->severity,
+            'severity' => $classification->severity->value,
             'subject' => $finding->subject,
-            'subject_kind' => $finding->subjectKind,
+            'subject_kind' => $finding->subjectKind->value,
         ];
     }
 

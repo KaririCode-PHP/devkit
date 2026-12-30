@@ -14,18 +14,18 @@ use KaririCode\Contract\Exception\Runtime;
  */
 final class InvalidVerifiedAttestationException extends InvalidArgumentException implements Runtime
 {
-    private function __construct()
+    private function __construct(string $message)
     {
-        parent::__construct('Invalid verified attestation.', 9924);
+        parent::__construct($message, 9924);
     }
 
     public static function missingCertificateOrPredicate(): self
     {
-        return new self();
+        return new self('The verified attestation has no certificate or no predicate type.');
     }
 
     public static function invalidSubjects(): self
     {
-        return new self();
+        return new self('The verified attestation has no subject list, or one over the limit.');
     }
 }

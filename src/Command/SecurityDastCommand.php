@@ -13,10 +13,8 @@ use KaririCode\Devkit\Security\ExecutionPlan;
 use KaririCode\Devkit\Security\LoopbackTarget;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\ScannedSource;
-use KaririCode\Devkit\Security\ScanResult;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
-use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\SecurityReport;
@@ -67,9 +65,9 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
     private const int OUTPUT_BYTES = 16_777_216;
 
     private const array INCOMPLETE = [
-        'unavailable' => 'the ZAP launcher was not admitted: it is missing, not a canonical protected path, or its SHA-256 differs from --zap-sha256.',
-        'timeout' => 'ZAP exceeded the limit of %d seconds and was stopped; the application received only part of the scan.',
-        'error' => 'ZAP gave no admissible report: check that the application answers at the target, that Java 17 or newer is in /usr/bin or /bin or is named by --java-home, that the temporary directory has 300 MB free, and the declared ZAP version.',
+        ScanStatus::Unavailable->value => 'the ZAP launcher was not admitted: it is missing, not a canonical protected path, or its SHA-256 differs from --zap-sha256.',
+        ScanStatus::Timeout->value => 'ZAP exceeded the limit of %d seconds and was stopped; the application received only part of the scan.',
+        ScanStatus::Error->value => 'ZAP gave no admissible report: check that the application answers at the target, that Java 17 or newer is in /usr/bin or /bin or is named by --java-home, that the temporary directory has 300 MB free, and the declared ZAP version.',
     ];
 
     private const string TOO_LARGE = 'ZAP reported more than can be listed: a report over 8 MiB or 10,000 findings, one that does not fit the PHP memory limit, for which five times its size is reserved, or a request whose path and input name take more than 1,024 characters. Scan a smaller copy of the application; a memory limit is raised with php -d memory_limit=<size>.';
@@ -177,16 +175,14 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
             throw DastStartupException::planNotWritable();
         }
         $seconds = (int) ($options['max-seconds'] ?? self::MAX_SECONDS);
-        // The evidence is bound to the target: the SHA-256 of its origin.
-        $source = new ScannedSource($options['revision'], $target->sha256, 'dirty' === $options['state']);
-        $result = new SecurityOrchestrator()->run(
+        $scan = new SecurityOrchestrator()->run(
             $this->configuration($options, $seconds),
             $policy,
-            $source,
+            // The evidence is bound to the target: the SHA-256 of its origin.
+            new ScannedSource($options['revision'], $target->sha256, 'dirty' === $options['state']),
             // ZAP is started in an empty private directory, and moves to its own installation.
             new ExecutionPlan($workspace . '/work', [$adapter], $adapter->environment()),
         );
-        $scan = new ScanResult(SecurityEvidence::reports($result['evidence']), $result['decision'], $source, $result['sha256']);
         $notes = $this->notes($scan->reports, $adapter, $seconds);
         $this->line('Active scan of ' . $target->origin);
         $this->line('  Target SHA-256: ' . $target->sha256);
@@ -194,7 +190,7 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
         $this->line('');
         $this->line(rtrim(SecurityReport::summary($scan, $policy, [ZapDastAdapter::ID => $options['zap-version']], $notes)));
 
-        return $this->record($options, $result['evidence'], $scan);
+        return $this->record($options, $scan);
     }
 
     /**
