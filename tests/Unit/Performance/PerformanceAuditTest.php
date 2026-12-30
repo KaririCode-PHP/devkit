@@ -5,15 +5,23 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Performance;
 
 use InvalidArgumentException;
+use KaririCode\Devkit\Core\CheckOutcome;
+use KaririCode\Devkit\Exception\IncompletePerformanceScanException;
+use KaririCode\Devkit\Performance\AuditEvaluation;
+use KaririCode\Devkit\Performance\AuditOutcome;
+use KaririCode\Devkit\Performance\AuditScan;
+use KaririCode\Devkit\Performance\AuditScanReader;
 use KaririCode\Devkit\Performance\AuditScope;
 use KaririCode\Devkit\Performance\PerformanceEvidence;
+use KaririCode\Devkit\Performance\PerformanceEvidenceRecord;
 use KaririCode\Devkit\Performance\PerformanceFinding;
 use KaririCode\Devkit\Performance\PerformanceFindingReader;
+use KaririCode\Devkit\Performance\PerformanceFindingRecord;
 use KaririCode\Devkit\Performance\PerformanceFindingSet;
 use KaririCode\Devkit\Performance\PerformancePolicy;
 use KaririCode\Devkit\Performance\PerformancePolicyEngine;
-use KaririCode\Devkit\Performance\PerformanceReport;
 use KaririCode\Devkit\Performance\PerformanceRule;
+use KaririCode\Devkit\Performance\PerformanceSarifRecord;
 use KaririCode\Devkit\Performance\PerformanceSettings;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -22,14 +30,21 @@ use PHPUnit\Framework\TestCase;
 
 #[CoversClass(PerformanceFinding::class)]
 #[CoversClass(PerformanceFindingReader::class)]
+#[CoversClass(PerformanceFindingRecord::class)]
 #[CoversClass(PerformanceFindingSet::class)]
 #[CoversClass(PerformancePolicy::class)]
 #[CoversClass(PerformanceSettings::class)]
 #[CoversClass(PerformancePolicyEngine::class)]
 #[CoversClass(PerformanceEvidence::class)]
-#[CoversClass(PerformanceReport::class)]
+#[CoversClass(PerformanceEvidenceRecord::class)]
+#[CoversClass(PerformanceSarifRecord::class)]
 #[CoversClass(PerformanceRule::class)]
+#[CoversClass(AuditEvaluation::class)]
+#[CoversClass(AuditOutcome::class)]
+#[CoversClass(AuditScan::class)]
+#[CoversClass(AuditScanReader::class)]
 #[CoversClass(AuditScope::class)]
+#[CoversClass(CheckOutcome::class)]
 final class PerformanceAuditTest extends TestCase
 {
     #[Test]
@@ -37,7 +52,7 @@ final class PerformanceAuditTest extends TestCase
     {
         $finding = PerformanceFindingReader::read($this->record());
 
-        $this->assertSame($this->record(), PerformanceReport::findingRecord($finding));
+        $this->assertSame($this->record(), PerformanceFindingRecord::fields($finding));
         $this->assertSame(PerformanceRule::ShiftDrainedQueue, $finding->rule);
         $this->assertSame('KC-PERF-003:src/Queue.php:9:1', $finding->baselineKey());
         $this->assertSame(hash('sha256', 'KC-PERF-003:src/Queue.php:9:1'), $finding->fingerprint());
@@ -111,19 +126,19 @@ final class PerformanceAuditTest extends TestCase
         $engine = new PerformancePolicyEngine();
 
         $blocked = $engine->evaluate(new PerformancePolicy(), [$finding]);
-        $this->assertSame(1, $blocked['exit_code']);
-        $this->assertSame([$finding], $blocked['blocking']);
+        $this->assertFalse($blocked->passed);
+        $this->assertSame([$finding], $blocked->blocking);
 
         $accepted = $engine->evaluate(new PerformancePolicy(), [$finding], ['KC-PERF-003:src/Queue.php:9:1' => 'Three entries at most.']);
-        $this->assertTrue($accepted['passed']);
-        $this->assertSame(1, $accepted['suppressed']);
+        $this->assertTrue($accepted->passed);
+        $this->assertSame(1, $accepted->accepted);
 
         $stale = $engine->evaluate(new PerformancePolicy(), [], ['KC-PERF-003:src/Queue.php:9:1' => 'Fixed.']);
-        $this->assertSame(1, $stale['exit_code']);
-        $this->assertSame(['KC-PERF-003:src/Queue.php:9:1'], $stale['stale_baseline']);
+        $this->assertFalse($stale->passed);
+        $this->assertSame(['KC-PERF-003:src/Queue.php:9:1'], $stale->staleBaseline);
 
         $disabled = $engine->evaluate(PerformanceSettings::policy(['disabled_rules' => ['KC-PERF-003', 'KC-PERF-001']]), [$finding]);
-        $this->assertTrue($disabled['passed']);
+        $this->assertTrue($disabled->passed);
     }
 
     #[Test]
@@ -134,8 +149,8 @@ final class PerformanceAuditTest extends TestCase
         $baseline = ['KC-PERF-003:src/Queue.php:9:1' => 'Three entries at most.'];
         $engine = new PerformancePolicyEngine();
 
-        $this->assertTrue($engine->evaluate($policy, [$finding], $baseline)['passed']);
-        $this->assertSame(['KC-PERF-003:src/Queue.php:9:1'], $engine->evaluate($policy, [], $baseline)['stale_baseline']);
+        $this->assertTrue($engine->evaluate($policy, [$finding], $baseline)->passed);
+        $this->assertSame(['KC-PERF-003:src/Queue.php:9:1'], $engine->evaluate($policy, [], $baseline)->staleBaseline);
     }
 
     #[Test]
@@ -150,14 +165,14 @@ final class PerformanceAuditTest extends TestCase
         $engine = new PerformancePolicyEngine();
 
         $limited = $engine->evaluate(new PerformancePolicy(), [], $baseline, new AuditScope(['src/Other'], ['src/Broken.php']));
-        $this->assertSame(['KC-PERF-001:src/Other/Q.php:4:1'], $limited['stale_baseline']);
+        $this->assertSame(['KC-PERF-001:src/Other/Q.php:4:1'], $limited->staleBaseline);
 
         $file = $engine->evaluate(new PerformancePolicy(), [], $baseline, new AuditScope(['src/Otherwise.php']));
-        $this->assertSame(['KC-PERF-001:src/Otherwise.php:4:1'], $file['stale_baseline']);
+        $this->assertSame(['KC-PERF-001:src/Otherwise.php:4:1'], $file->staleBaseline);
 
         $root = $engine->evaluate(new PerformancePolicy(), [], $baseline, new AuditScope([''], ['src/Broken.php']));
-        $this->assertSame(['KC-PERF-001:lib/Gone.php:4:1', 'KC-PERF-001:src/Other/Q.php:4:1', 'KC-PERF-001:src/Otherwise.php:4:1'], $root['stale_baseline']);
-        $this->assertFalse($root['passed']);
+        $this->assertSame(['KC-PERF-001:lib/Gone.php:4:1', 'KC-PERF-001:src/Other/Q.php:4:1', 'KC-PERF-001:src/Otherwise.php:4:1'], $root->staleBaseline);
+        $this->assertFalse($root->passed);
     }
 
     #[Test]
@@ -223,39 +238,130 @@ final class PerformanceAuditTest extends TestCase
     }
 
     #[Test]
-    public function theEvidenceIsSealedAndExportsSarif(): void
+    public function aFileThatDoesNotParseLeavesTheAuditIncompleteWhateverItFound(): void
     {
         $finding = PerformanceFindingReader::read($this->record());
-        $evidence = new PerformanceEvidence('perf:audit', str_repeat('a', 40), 'failed', [$finding, $finding], ['files_scanned' => 1]);
 
-        $document = PerformanceReport::jsonDocument($evidence);
-        $sealed = $document;
-        unset($sealed['evidence_sha256']);
-
-        $this->assertSame(1, $evidence->exitCode());
-        $this->assertSame(1, $document['findings_count']);
-        $this->assertSame(hash('sha256', json_encode($sealed, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)), $document['evidence_sha256']);
-
-        $sarif = PerformanceReport::sarifDocument($evidence, '1.7.0');
-        $this->assertIsArray($sarif['runs']);
-        $this->assertSame('KC-PERF-003', $sarif['runs'][0]['results'][0]['ruleId']);
-        $this->assertSame($finding->fingerprint(), $sarif['runs'][0]['results'][0]['partialFingerprints']['kcodePerformanceFinding/v1']);
-        $this->assertSame('src/Queue.php', $sarif['runs'][0]['results'][0]['locations'][0]['physicalLocation']['artifactLocation']['uri']);
-        $this->assertSame(PerformanceRule::ShiftDrainedQueue->remedy(), $sarif['runs'][0]['tool']['driver']['rules'][2]['help']['text']);
-    }
-
-    /** @return list<array{string, string, string}> */
-    public static function invalidHeaders(): array
-    {
-        return [['perf:bench', str_repeat('a', 40), 'passed'], ['perf:audit', 'HEAD', 'passed'], ['perf:audit', str_repeat('a', 40), 'skipped']];
+        $this->assertSame(CheckOutcome::Passed, $this->audit([])->status());
+        $this->assertSame(CheckOutcome::Failed, $this->audit([$finding])->status());
+        $this->assertSame(CheckOutcome::Incomplete, $this->audit([$finding], ['src/Broken.php'])->status());
+        $this->assertSame([0, 1, 2], array_map(static fn(CheckOutcome $outcome): int => $outcome->exitCode(), CheckOutcome::cases()));
     }
 
     #[Test]
-    #[DataProvider('invalidHeaders')]
-    public function refusesAnInvalidEvidenceHeader(string $command, string $revision, string $status): void
+    public function readsTheReportOfTheScanner(): void
+    {
+        $scan = AuditScanReader::read($this->report(), 0);
+
+        $this->assertSame(['src'], $scan->scope);
+        $this->assertSame(4, $scan->filesScanned);
+        $this->assertSame(['src/Broken.php'], $scan->parseErrors);
+        $this->assertSame(12, $scan->durationMs);
+        $this->assertEquals([PerformanceFindingReader::read($this->record())], $scan->findings);
+    }
+
+    /** @param array<string, mixed> $changes */
+    #[Test]
+    #[DataProvider('unusableReports')]
+    public function refusesAReportThatLacksWhatTheAuditRestsOn(array $changes): void
+    {
+        try {
+            AuditScanReader::read([...$this->report(), ...$changes], 2);
+            self::fail('The report was read.');
+        } catch (IncompletePerformanceScanException $refusal) {
+            $this->assertSame('The performance scanner did not complete: invalid report.', $refusal->getMessage());
+            $this->assertSame(2, $refusal->exitCode);
+        }
+    }
+
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function unusableReports(): iterable
+    {
+        yield 'no scope' => [['scope' => null]];
+        yield 'scope with a number' => [['scope' => ['src', 1]]];
+        yield 'files as text' => [['files_scanned' => '4']];
+        yield 'parse errors by name' => [['parse_errors' => ['src/Broken.php' => 'syntax']]];
+        yield 'no duration' => [['duration_ms' => null]];
+        yield 'before its findings are read' => [['duration_ms' => null, 'findings' => [['rule' => 'KC-PERF-026']]]];
+    }
+
+    #[Test]
+    public function theEvidenceIsSealed(): void
+    {
+        $finding = PerformanceFindingReader::read($this->record());
+        $evidence = new PerformanceEvidence(str_repeat('a', 40), $this->audit([$finding, $finding], [], ['KC-PERF-001:src/A.php:1:1']));
+
+        $document = PerformanceEvidenceRecord::fields($evidence);
+        $sealed = $document;
+        unset($sealed['evidence_sha256']);
+
+        $this->assertSame([
+            'schema_version' => '1.0',
+            'command' => 'perf:audit',
+            'revision' => str_repeat('a', 40),
+            'php_version' => PHP_VERSION,
+            'status' => 'failed',
+            'exit_code' => 1,
+            'findings_count' => 1,
+            'findings' => [$this->record()],
+            'metrics' => [
+                'scope' => ['src'],
+                'files_scanned' => 4,
+                'duration_ms' => 12,
+                'accepted_by_baseline' => 3,
+                'stale_baseline' => ['KC-PERF-001:src/A.php:1:1'],
+                'parse_errors' => [],
+            ],
+        ], $sealed);
+        $this->assertSame(hash('sha256', json_encode($sealed, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)), $document['evidence_sha256']);
+        $this->assertSame('evidence_sha256', array_key_last($document));
+    }
+
+    #[Test]
+    public function theFindingsExportAsSarif(): void
+    {
+        $finding = PerformanceFindingReader::read($this->record());
+
+        $sarif = PerformanceSarifRecord::fields($this->audit([$finding, $finding]), '1.7.0');
+
+        $this->assertIsArray($sarif['runs']);
+        $rules = $sarif['runs'][0]['tool']['driver']['rules'];
+        $this->assertSame(array_column(PerformanceRule::cases(), 'value'), array_column($rules, 'id'));
+        $this->assertSame([
+            'id' => 'KC-PERF-003',
+            'shortDescription' => ['text' => PerformanceRule::ShiftDrainedQueue->summary()],
+            'help' => ['text' => PerformanceRule::ShiftDrainedQueue->remedy()],
+        ], $rules[2]);
+        $this->assertSame([
+            '$schema' => 'https://json.schemastore.org/sarif-2.1.0.json',
+            'version' => '2.1.0',
+            'runs' => [[
+                'tool' => ['driver' => [
+                    'name' => 'kcode perf:audit',
+                    'version' => '1.7.0',
+                    'informationUri' => 'https://github.com/KaririCode-PHP/devkit',
+                    'rules' => $rules,
+                ]],
+                'results' => [[
+                    'ruleId' => 'KC-PERF-003',
+                    'level' => 'error',
+                    'message' => ['text' => PerformanceRule::ShiftDrainedQueue->summary() . '. ' . PerformanceRule::ShiftDrainedQueue->remedy()],
+                    'partialFingerprints' => ['kcodePerformanceFinding/v1' => $finding->fingerprint()],
+                    'locations' => [['physicalLocation' => [
+                        'artifactLocation' => ['uri' => 'src/Queue.php'],
+                        'region' => ['startLine' => 9],
+                    ]]],
+                ]],
+            ]],
+        ], $sarif);
+    }
+
+    #[Test]
+    public function refusesEvidenceOfNoCommit(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        new PerformanceEvidence($command, $revision, $status, [], []);
+        $this->expectExceptionMessage('Invalid performance evidence header.');
+        new PerformanceEvidence('HEAD', $this->audit([]));
     }
 
     #[Test]
@@ -267,6 +373,29 @@ final class PerformanceAuditTest extends TestCase
             $this->assertFileExists(\dirname(__DIR__, 3) . '/tests/Fixtures/performance/' . $rule->value . '/flagged.php');
             $this->assertFileExists(\dirname(__DIR__, 3) . '/tests/Fixtures/performance/' . $rule->value . '/clean.php');
         }
+    }
+
+    /**
+     * @param list<PerformanceFinding> $blocking
+     * @param list<string>             $parseErrors
+     * @param list<string>             $stale
+     */
+    private function audit(array $blocking, array $parseErrors = [], array $stale = []): AuditOutcome
+    {
+        return new AuditOutcome(new AuditScan(['src'], 4, $parseErrors, 12, $blocking), new AuditEvaluation($blocking, 3, $stale));
+    }
+
+    /** @return array<string, mixed> What the scanner prints */
+    private function report(): array
+    {
+        return [
+            'schema_version' => '1.0',
+            'scope' => ['src'],
+            'files_scanned' => 4,
+            'parse_errors' => ['src/Broken.php'],
+            'duration_ms' => 12,
+            'findings' => [$this->record()],
+        ];
     }
 
     /** @return array<string, mixed> */

@@ -3,8 +3,17 @@
 declare(strict_types=1);
 
 use KaririCode\Devkit\Architecture\AttestedAdmissionReport;
+use KaririCode\Devkit\Architecture\AttestedObservation;
+use KaririCode\Devkit\Architecture\ObservationContext;
+use KaririCode\Devkit\Architecture\ObservationExecution;
+use KaririCode\Devkit\Architecture\ObservationSubject;
+use KaririCode\Devkit\Architecture\ObservationVerifier;
+use KaririCode\Devkit\Architecture\PinnedPlan;
+use KaririCode\Devkit\Architecture\PinnedVerifier;
 use KaririCode\Devkit\Architecture\TrustedExecutionContext;
+use KaririCode\Devkit\Architecture\VerifierOutcome;
 use KaririCode\Devkit\Security\ArtifactAttestation;
+use KaririCode\Devkit\Security\ExpectedBuild;
 
 // Assesses one attested observation of the pilot. It reads the files and starts the pinned GitHub CLI; it never
 // runs the Configurator. Every option comes from the workflow, none from the observation.
@@ -32,31 +41,31 @@ if (false === $locks || 1 !== preg_match('/^([a-f0-9]{64})  composer\.lock$/m', 
 
 $policy = (string) $read(__DIR__ . '/policy-proposal.json');
 $catalog = (string) $read(__DIR__ . '/component-catalog.json');
-$signer = [
-    'repository' => 'KaririCode-PHP/devkit',
-    'revision' => $options['signer-revision'],
-    'ref' => $options['signer-ref'],
-    'workflow' => '.github/workflows/configurator-pilot.yml',
-];
+$signer = new ExpectedBuild(
+    repository: 'KaririCode-PHP/devkit',
+    revision: $options['signer-revision'],
+    ref: $options['signer-ref'],
+    workflow: '.github/workflows/configurator-pilot.yml',
+);
 $report = new AttestedAdmissionReport()->execute(
-    inputs: ['policyBytes' => $policy, 'policyDigest' => $options['policy-sha256'], 'catalogBytes' => $catalog],
-    entries: [[
-        'attestation' => new ArtifactAttestation(path: (string) realpath($options['observation']), sha256: hash('sha256', $observation), bundle: $bundle),
-        'signer' => $signer,
-        'expected' => [
-            'requirementId' => 'KC-CFG-SEALED-ALIASES-01',
-            'subject' => [
-                'repository' => 'KaririCode-PHP/configurator',
-                'revision' => $options['revision'],
-                'catalogSha256' => hash('sha256', $catalog),
-                'lockSha256' => $lock[1],
-            ],
-            'verifier' => ['id' => 'configurator-sealed-snapshot-2', 'sha256' => (string) hash_file('sha256', __DIR__ . '/sealed-snapshot.php')],
-            'execution' => ['runId' => $options['run'], 'outcome' => 'completed', 'environmentSha256' => $options['image-sha256']],
-        ],
-        'artifacts' => ['receipt.json' => $receipt],
-    ]],
-    verifier: ['path' => $options['gh'], 'digest' => $options['gh-sha256']],
+    plan: new PinnedPlan(policyBytes: $policy, policyDigest: $options['policy-sha256'], catalogBytes: $catalog),
+    entries: [new AttestedObservation(
+        attestation: new ArtifactAttestation(path: (string) realpath($options['observation']), sha256: hash('sha256', $observation), bundle: $bundle),
+        signer: $signer,
+        expected: new ObservationContext(
+            requirementId: 'KC-CFG-SEALED-ALIASES-01',
+            subject: new ObservationSubject(
+                repository: 'KaririCode-PHP/configurator',
+                revision: $options['revision'],
+                catalogSha256: hash('sha256', $catalog),
+                lockSha256: $lock[1],
+            ),
+            verifier: new ObservationVerifier(id: 'configurator-sealed-snapshot-2', sha256: (string) hash_file('sha256', __DIR__ . '/sealed-snapshot.php')),
+            execution: new ObservationExecution(runId: $options['run'], outcome: VerifierOutcome::Completed, environmentSha256: $options['image-sha256']),
+        ),
+        artifacts: ['receipt.json' => $receipt],
+    )],
+    verifier: new PinnedVerifier(path: $options['gh'], sha256: $options['gh-sha256']),
     context: new TrustedExecutionContext(
         repository: 'KaririCode-PHP/configurator',
         revision: $options['revision'],
@@ -66,5 +75,5 @@ $report = new AttestedAdmissionReport()->execute(
         signer: $signer,
     ),
 );
-echo $report['json'], PHP_EOL;
-exit($report['exitCode']);
+echo $report->json, PHP_EOL;
+exit($report->exitCode);

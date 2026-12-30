@@ -49,7 +49,11 @@ final readonly class RuntimeRecord
     /** The record the probe wrote. A field it lacks counts against the run: no OPcache, no JIT, instrumented. */
     public static function fromJson(string $json): self
     {
-        $fields = self::fields($json);
+        try {
+            $fields = Decoded::map(json_decode($json, true, 4, JSON_THROW_ON_ERROR)) ?? [];
+        } catch (JsonException $exception) {
+            throw MissingMeasuredRuntimeRecordException::notProduced($exception);
+        }
 
         return new self(
             Decoded::string($fields['php_version'] ?? null) ?? throw MissingMeasuredRuntimeRecordException::notProduced(),
@@ -58,15 +62,5 @@ final readonly class RuntimeRecord
             Decoded::int($fields['gc_runs'] ?? null) ?? 0,
             false !== ($fields['instrumented'] ?? null),
         );
-    }
-
-    /** @return array<string, mixed> */
-    private static function fields(string $json): array
-    {
-        try {
-            return Decoded::map(json_decode($json, true, 4, JSON_THROW_ON_ERROR)) ?? [];
-        } catch (JsonException $exception) {
-            throw MissingMeasuredRuntimeRecordException::notProduced($exception);
-        }
     }
 }

@@ -5,6 +5,13 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use InvalidArgumentException;
+
+use const JSON_PRESERVE_ZERO_FRACTION;
+use const JSON_PRETTY_PRINT;
+use const JSON_THROW_ON_ERROR;
+use const JSON_UNESCAPED_SLASHES;
+
+use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Exception\DevkitException;
@@ -12,9 +19,12 @@ use KaririCode\Devkit\Exception\NoConfiguredBenchmarkException;
 use KaririCode\Devkit\Exception\ValgrindUnavailableException;
 use KaririCode\Devkit\Performance\BenchmarkPlan;
 use KaririCode\Devkit\Performance\BenchmarkPlanReader;
-use KaririCode\Devkit\Performance\InstructionBaseline;
+use KaririCode\Devkit\Performance\InstructionBaselineReader;
+use KaririCode\Devkit\Performance\InstructionBaselineRecord;
 use KaririCode\Devkit\Performance\InstructionCounter;
 use KaririCode\Devkit\Performance\InstructionGate;
+use KaririCode\Devkit\Performance\InstructionOutcome;
+use KaririCode\Devkit\Performance\LaneVerdict;
 use KaririCode\Devkit\Performance\PerformanceEvidence;
 use KaririCode\Devkit\Performance\RuntimeRecord;
 use KaririCode\Devkit\Performance\SteadyPass;
@@ -34,8 +44,6 @@ use RuntimeException;
  * measured in one run on one PHP build.
  *
  * @internal
- *
- * @phpstan-import-type Verdict from InstructionGate
  */
 final class PerfCachegrindCommand extends AbstractPerformanceCommand
 {
@@ -120,7 +128,9 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
     private function record(BenchmarkPlan $plan, array $measured, string $file): int
     {
         $baseline = new InstructionGate($plan)->baseline($measured, $this->phpVersion($measured));
-        if (! DocumentFile::writable($file) || ! DocumentFile::write($file, $baseline->toJson())) {
+        // The fraction of a whole ratio is kept, because the reader takes an integer for a damaged file.
+        $bytes = json_encode(InstructionBaselineRecord::fields($baseline), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION) . "\n";
+        if (! DocumentFile::writable($file) || ! DocumentFile::write($file, $bytes)) {
             $this->error('Cannot write the instruction baseline ' . $file . '.');
 
             return 2;
@@ -142,48 +152,40 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
         }
 
         try {
-            $baseline = InstructionBaseline::fromJson($bytes);
+            $baseline = InstructionBaselineReader::read(Decoded::map(json_decode($bytes, true, 8)) ?? []);
         } catch (InvalidArgumentException $exception) {
             $this->error($exception->getMessage());
 
             return 2;
         }
 
-        $phpVersion = $this->phpVersion($measured);
-        $outcome = new InstructionGate($plan)->evaluate($measured, $baseline, $phpVersion);
-        $evidence = new PerformanceEvidence('perf:cachegrind', $this->revision($devkit), $outcome['status'], [], [
-            'measured_php_version' => $phpVersion,
-            'baseline_php_version' => $baseline->phpVersion,
-            'tolerance' => $plan->tolerance,
-            'lanes' => $outcome['lanes'],
-        ]);
+        $outcome = new InstructionGate($plan)->evaluate($measured, $baseline, $this->phpVersion($measured));
+        $evidence = new PerformanceEvidence($this->revision($devkit), $outcome);
 
-        return $json ? $this->printEvidence($evidence) : $this->summary($evidence, $outcome['lanes'], $plan->tolerance);
+        return $json ? $this->printEvidence($evidence) : $this->summary($outcome);
     }
 
-    /**
-     * @param list<Verdict>       $lanes
-     */
-    private function summary(PerformanceEvidence $evidence, array $lanes, float $tolerance): int
+    private function summary(InstructionOutcome $outcome): int
     {
-        $this->line(\sprintf('perf:cachegrind %s (tolerance %.1f%%)', $evidence->status, $tolerance * 100.0));
-        foreach ($lanes as $lane) {
+        $status = $outcome->status();
+        $this->line(\sprintf('perf:cachegrind %s (tolerance %.1f%%)', $status->value, $outcome->tolerance * 100.0));
+        foreach ($outcome->lanes as $lane) {
             $this->line(\sprintf(
                 '  %-32s %15s instructions%s  %s',
-                $lane['benchmark'] . '/' . $lane['mode'],
-                number_format($lane['instructions']),
-                null === $lane['change'] ? '' : \sprintf('  %+.2f%%', $lane['change'] * 100.0),
-                $lane['verdict'],
+                $lane->benchmark . '/' . $lane->pass->mode->value,
+                number_format($lane->pass->instructions),
+                null === $lane->change ? '' : \sprintf('  %+.2f%%', $lane->change * 100.0),
+                $lane->verdict->value,
             ));
         }
-        if (\in_array('undecided', array_column($lanes, 'verdict'), true)) {
+        if ($outcome->contains(LaneVerdict::Undecided)) {
             $this->error('A lane is missing from the baseline, or the baseline counts come from another PHP version: run --update-baseline on the reference build and review the change.');
         }
-        if (\in_array('improved', array_column($lanes, 'verdict'), true)) {
+        if ($outcome->contains(LaneVerdict::Improved)) {
             $this->info('A lane improved beyond the tolerance: --update-baseline records it.');
         }
 
-        return $evidence->exitCode();
+        return $status->exitCode();
     }
 
     private function baselineFile(Devkit $devkit, BenchmarkPlan $plan): string

@@ -6,12 +6,18 @@ namespace KaririCode\Devkit\Tests\Integration;
 
 use KaririCode\Devkit\Command\AbstractPerformanceCommand;
 use KaririCode\Devkit\Command\PerfProfileCommand;
+use KaririCode\Devkit\Performance\StackProfile;
+use KaririCode\Devkit\Performance\StackProfileReader;
+use KaririCode\Devkit\Performance\StackProfileRecord;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(PerfProfileCommand::class)]
 #[CoversClass(AbstractPerformanceCommand::class)]
+#[CoversClass(StackProfile::class)]
+#[CoversClass(StackProfileReader::class)]
+#[CoversClass(StackProfileRecord::class)]
 final class PerfProfileCommandTest extends KcodeTestCase
 {
     private const string BUSY = <<<'WORKLOAD'

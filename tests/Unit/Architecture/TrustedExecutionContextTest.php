@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Architecture;
 
+use KaririCode\Devkit\Architecture\ObservationContext;
+use KaririCode\Devkit\Architecture\ObservationExecution;
+use KaririCode\Devkit\Architecture\ObservationSubject;
+use KaririCode\Devkit\Architecture\ObservationVerifier;
 use KaririCode\Devkit\Architecture\TrustedExecutionContext;
+use KaririCode\Devkit\Architecture\VerifierOutcome;
+use KaririCode\Devkit\Security\ExpectedBuild;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -14,66 +20,60 @@ use PHPUnit\Framework\TestCase;
 #[Group('fail-closed')]
 final class TrustedExecutionContextTest extends TestCase
 {
+    private const array PINS = [
+        'repository' => 'owner/repo',
+        'revision' => 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        'lockSha256' => 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+        'environmentSha256' => 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
+        'runId' => 'run-1',
+    ];
+
+    private const array SIGNER = [
+        'repository' => 'owner/trusted',
+        'revision' => 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        'ref' => 'refs/heads/main',
+        'workflow' => '.github/workflows/assessment.yml',
+    ];
+
     #[Test]
     public function rejectsInvalidPinsEvenWhenTheEntryRepeatsThemExactly(): void
     {
-        $signer = ['repository' => 'owner/trusted', 'revision' => str_repeat('a', 40), 'ref' => 'refs/heads/main', 'workflow' => '.github/workflows/check.yml'];
-        $pins = [
-            'repository' => 'owner/repo',
-            'revision' => str_repeat('b', 40),
-            'lockSha256' => hash('sha256', 'lock'),
-            'environmentSha256' => hash('sha256', 'environment'),
-            'runId' => 'run',
-        ];
-        foreach (array_keys($pins) as $field) {
-            $bad = [...$pins, $field => ''];
-            $context = new TrustedExecutionContext(...[...$bad, 'signer' => $signer]);
-            $expected = [
-                'subject' => array_intersect_key($bad, array_flip(['repository', 'revision', 'lockSha256'])),
-                'execution' => array_intersect_key($bad, array_flip(['environmentSha256', 'runId'])),
-            ];
-            self::assertFalse($context->accepts($expected, $signer), $field);
+        foreach (array_keys(self::PINS) as $field) {
+            $bad = [...self::PINS, $field => ''];
+            self::assertFalse($this->context($bad)->accepts($this->expected($bad), new ExpectedBuild(...self::SIGNER)), $field);
         }
     }
 
     #[Test]
     public function acceptsOnlyThePinnedExecution(): void
     {
-        $revision = str_repeat('a', 40);
-        $digest = str_repeat('b', 64);
-        $signer = [
-            'repository' => 'owner/trusted',
-            'revision' => $revision,
-            'ref' => 'refs/heads/main',
-            'workflow' => '.github/workflows/assessment.yml',
-        ];
-        $context = new TrustedExecutionContext(
-            repository: 'owner/repo',
-            revision: $revision,
-            lockSha256: $digest,
-            environmentSha256: $digest,
-            runId: 'run-1',
-            signer: $signer,
-        );
-        $expected = [
-            'subject' => ['repository' => 'owner/repo', 'revision' => $revision, 'lockSha256' => $digest],
-            'execution' => ['environmentSha256' => $digest, 'runId' => 'run-1'],
-        ];
+        $context = $this->context(self::PINS);
 
-        self::assertTrue($context->accepts($expected, $signer));
-        self::assertTrue($context->accepts($expected, array_reverse($signer)));
-        self::assertFalse($context->accepts($expected, [...$signer, 'ref' => 'refs/heads/untrusted']));
-        self::assertFalse($context->accepts([], $signer));
-
-        foreach ($expected as $section => $fields) {
-            foreach (array_keys($fields) as $field) {
-                $tampered = $expected;
-                $tampered[$section][$field] = 'tampered';
-                self::assertFalse($context->accepts($tampered, $signer));
-            }
+        self::assertTrue($context->accepts($this->expected(self::PINS), new ExpectedBuild(...self::SIGNER)));
+        foreach (array_keys(self::PINS) as $field) {
+            $tampered = $this->expected([...self::PINS, $field => 'tampered']);
+            self::assertFalse($context->accepts($tampered, new ExpectedBuild(...self::SIGNER)), $field);
         }
+        foreach (array_keys(self::SIGNER) as $field) {
+            $other = new ExpectedBuild(...[...self::SIGNER, $field => 'refs/heads/untrusted']);
+            self::assertFalse($context->accepts($this->expected(self::PINS), $other), $field);
+        }
+    }
 
-        self::assertFalse($context->accepts([...$expected, 'subject' => 'invalid'], $signer));
-        self::assertFalse($context->accepts([...$expected, 'execution' => 'invalid'], $signer));
+    /** @param array{repository: string, revision: string, lockSha256: string, environmentSha256: string, runId: string} $pins */
+    private function context(array $pins): TrustedExecutionContext
+    {
+        return new TrustedExecutionContext(...[...$pins, 'signer' => new ExpectedBuild(...self::SIGNER)]);
+    }
+
+    /** @param array{repository: string, revision: string, lockSha256: string, environmentSha256: string, runId: string} $pins */
+    private function expected(array $pins): ObservationContext
+    {
+        return new ObservationContext(
+            'I1',
+            new ObservationSubject($pins['repository'], $pins['revision'], str_repeat('e', 64), $pins['lockSha256']),
+            new ObservationVerifier('check', str_repeat('f', 64)),
+            new ObservationExecution($pins['runId'], VerifierOutcome::Completed, $pins['environmentSha256']),
+        );
     }
 }
