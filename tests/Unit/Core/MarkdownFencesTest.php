@@ -64,6 +64,13 @@ final class MarkdownFencesTest extends TestCase
     }
 
     #[Test]
+    public function aFenceIsReadWithoutTheLineEndOfWindowsAndOnlyAtTheStartOfALine(): void
+    {
+        $this->assertEquals([new FencedBlock('php', 2, 2, ["echo 1;\r"])], MarkdownFences::blocks(["~~~php\r", "echo 1;\r", "~~~\r"]));
+        $this->assertEquals(new Prose([1 => 'text ~~~', 2 => '-   ~~~'], false), MarkdownFences::prose(['text ~~~', '-   ~~~']));
+    }
+
+    #[Test]
     public function theLanguageIsTheFirstWordOfTheInfoStringInLowerCase(): void
     {
         $this->assertSame('php', MarkdownFences::language('PHP title="example.php"'));
