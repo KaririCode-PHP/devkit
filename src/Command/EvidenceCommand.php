@@ -21,6 +21,13 @@ use Override;
  */
 final class EvidenceCommand extends AbstractCommand
 {
+    /** The operation that runs the tests of the tools. */
+    private const string SELF_TEST = 'self-test';
+
+    /** The operation that checks an architecture policy, without a tool. */
+    private const string POLICY_CHECK = 'architecture-policy-check';
+
+    /** The Python script of each other operation. */
     private const array TOOLS = [
         'inventory' => 'mutation-inventory.py',
         'execution-audit' => 'mutation-execution-audit.py',
@@ -71,7 +78,7 @@ final class EvidenceCommand extends AbstractCommand
     public function help(): void
     {
         $this->line('Usage: kcode evidence <operation> [arguments...]');
-        $this->line('Operations: ' . implode(', ', [...array_keys(self::TOOLS), 'self-test', 'architecture-policy-check']));
+        $this->line('Operations: ' . implode(', ', [...array_keys(self::TOOLS), self::SELF_TEST, self::POLICY_CHECK]));
     }
 
     /** The arguments after the operation go to its Python script, `--help` included. */
@@ -91,17 +98,17 @@ final class EvidenceCommand extends AbstractCommand
             return 0;
         }
 
-        if ('architecture-policy-check' === $operation) {
+        if (self::POLICY_CHECK === $operation) {
             return $this->checkArchitecturePolicy($arguments);
         }
 
-        if ('self-test' !== $operation && ! isset(self::TOOLS[$operation])) {
+        if (self::SELF_TEST !== $operation && ! isset(self::TOOLS[$operation])) {
             $this->error('Unknown evidence operation.');
 
             return 2;
         }
 
-        if ('self-test' === $operation && [] !== $arguments) {
+        if (self::SELF_TEST === $operation && [] !== $arguments) {
             $this->error('The evidence self-test does not accept arguments.');
 
             return 2;
@@ -121,7 +128,7 @@ final class EvidenceCommand extends AbstractCommand
 
         try {
             $this->materialize($directory);
-            $scripts = 'self-test' === $operation ? self::TESTS : [self::TOOLS[$operation]];
+            $scripts = self::SELF_TEST === $operation ? self::TESTS : [self::TOOLS[$operation]];
 
             return $this->runScripts($executor, $directory, $scripts, $arguments);
         } finally {

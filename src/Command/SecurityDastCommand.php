@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Command;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\DastStartupException;
 use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
 use KaririCode\Devkit\Security\DocumentFile;
@@ -38,20 +39,19 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
 {
     private const string FILE = '~\A[^\x00-\x1f\x7f]{1,4095}\z~';
     private const string PATH = '~\A/[^\x00-\x1f\x7f]{1,4095}\z~';
-    private const string DIGEST = '/\A[0-9a-f]{64}\z/';
 
     /** The target itself is validated afterwards, so that a refused one gets its own explanation. */
     private const array REQUIRED = [
         'target' => '/\A.{1,256}\z/s',
         'authorization' => self::FILE,
-        'authorization-sha256' => self::DIGEST,
+        'authorization-sha256' => DigestFormat::SHA256,
         'zap' => SecurityConfiguration::EXECUTABLE_PATH,
         'zap-version' => '/\A[0-9][0-9.]{0,31}\z/',
-        'zap-sha256' => self::DIGEST,
+        'zap-sha256' => DigestFormat::SHA256,
         'policy' => self::FILE,
-        'policy-sha256' => self::DIGEST,
-        'revision' => '/\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/',
-        'state' => '/\A(?:clean|dirty)\z/',
+        'policy-sha256' => DigestFormat::SHA256,
+        'revision' => DigestFormat::REVISION,
+        'state' => ScannedSource::STATE,
     ];
 
     private const array OPTIONAL = [
@@ -179,7 +179,7 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
             $this->configuration($options, $seconds),
             $policy,
             // The evidence is bound to the target: the SHA-256 of its origin.
-            new ScannedSource($options['revision'], $target->sha256, 'dirty' === $options['state']),
+            ScannedSource::declared($options['revision'], $target->sha256, $options['state']),
             // ZAP is started in an empty private directory, and moves to its own installation.
             new ExecutionPlan($workspace . '/work', [$adapter], $adapter->environment()),
         );

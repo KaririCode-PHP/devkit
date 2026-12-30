@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
+use KaririCode\Devkit\Core\DigestFormat;
+
 /**
  * Verifies a caller-trusted digest on a protected, canonical Linux path.
  *
@@ -15,7 +17,7 @@ final readonly class ExecutableVerifier
 
     public function verify(string $path, string $sha256): ExecutableAdmission
     {
-        if ('Linux' !== PHP_OS_FAMILY || ! str_starts_with($path, '/') || str_contains($path, "\0") || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $sha256)) {
+        if ('Linux' !== PHP_OS_FAMILY || ! str_starts_with($path, '/') || str_contains($path, "\0") || 1 !== preg_match(DigestFormat::SHA256, $sha256)) {
             return ExecutableAdmission::InvalidPin;
         }
 

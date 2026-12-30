@@ -18,6 +18,9 @@ final readonly class AssessmentPipeline
     /** The largest observation that is read: 8 MiB. */
     public const int MAX_OBSERVATION_BYTES = 8_388_608;
 
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 32;
+
     public function __construct(
         private ObservationIntegrity $integrity = new ObservationIntegrity(),
         private ObservationConsistency $consistency = new ObservationConsistency(),
@@ -60,6 +63,6 @@ final readonly class AssessmentPipeline
             return null;
         }
 
-        return ObservationReader::read(Decoded::array(json_decode($bytes, true, 32)) ?? []);
+        return ObservationReader::read(Decoded::array(json_decode($bytes, true, self::MAX_DEPTH)) ?? []);
     }
 }

@@ -28,7 +28,7 @@ final readonly class AssuranceSummary
     private const int MAX_BYTES = 1_048_576;
 
     /** The deepest nesting that is decoded. */
-    private const int DEPTH = 16;
+    private const int MAX_DEPTH = 16;
 
     /** Memory reserved for inspecting a knowledge export, as a multiple of its size. */
     private const int MEMORY_FACTOR = 12;
@@ -62,7 +62,7 @@ final readonly class AssuranceSummary
         if (! hash_equals($digest, hash('sha256', $bytes))) {
             return SummaryRefusal::SummaryDigestMismatch;
         }
-        $document = Decoded::array(json_decode($bytes, true, self::DEPTH)) ?? [];
+        $document = Decoded::array(json_decode($bytes, true, self::MAX_DEPTH)) ?? [];
         $run = self::admit($bytes, $document);
         if (! $run instanceof AssuranceRun) {
             return SummaryRefusal::SummaryNotAdmitted;

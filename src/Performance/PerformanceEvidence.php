@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
+use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\InvalidPerformanceEvidenceException;
 
 /**
@@ -18,7 +19,7 @@ final readonly class PerformanceEvidence
         public string $revision,
         public AuditOutcome|InstructionOutcome $outcome,
     ) {
-        if (1 !== preg_match('/\A[0-9a-f]{40}\z/', $revision)) {
+        if (1 !== preg_match(DigestFormat::SHA1_REVISION, $revision)) {
             throw InvalidPerformanceEvidenceException::invalidHeader();
         }
     }

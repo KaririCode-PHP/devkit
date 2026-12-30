@@ -14,12 +14,15 @@ use KaririCode\Devkit\Core\Decoded;
  */
 final readonly class TrustedPolicyEnforcement
 {
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 32;
+
     public function acceptsCatalog(TrustedPolicy $policy, string $catalogBytes): bool
     {
         if (\strlen($catalogBytes) > TrustedPolicyLoader::MAX_CATALOG_BYTES || ! hash_equals($policy->catalogSha256, hash('sha256', $catalogBytes))) {
             return false;
         }
-        $ids = $this->catalogIds(Decoded::array(json_decode($catalogBytes, true, 32)) ?? []);
+        $ids = $this->catalogIds(Decoded::array(json_decode($catalogBytes, true, self::MAX_DEPTH)) ?? []);
 
         return null !== $ids && [] !== $policy->required && [] === array_diff_key($policy->required, $ids);
     }

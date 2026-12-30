@@ -20,6 +20,9 @@ final readonly class DependencyInventory
     /** The largest SBOM that is read: 16 MiB. */
     public const int MAX_BYTES = 16_777_216;
 
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 32;
+
     private const int MAX_PACKAGES = 20_000;
     private const int MAX_PROPERTIES = 1_000;
     private const int MAX_LICENSES = 64;
@@ -66,7 +69,7 @@ final readonly class DependencyInventory
         }
 
         try {
-            $document = json_decode($bytes, true, 32, JSON_THROW_ON_ERROR);
+            $document = json_decode($bytes, true, self::MAX_DEPTH, JSON_THROW_ON_ERROR);
         } catch (JsonException $failure) {
             throw InvalidDependencyInventoryException::invalidJson($failure);
         }

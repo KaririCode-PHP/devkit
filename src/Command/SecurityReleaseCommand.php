@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Command;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
 use KaririCode\Devkit\Security\ArtifactAttestation;
 use KaririCode\Devkit\Security\ArtifactFile;
@@ -37,7 +38,6 @@ use Throwable;
 final class SecurityReleaseCommand extends AbstractCommand
 {
     private const string FILE = '~\A[^\x00]{1,4095}\z~';
-    private const string DIGEST = '/\A[0-9a-f]{64}\z/';
 
     /** The name is printed and looked up in the checksum file, so it is limited to what both can carry safely. */
     private const string ARTIFACT_NAME = '/\A[A-Za-z0-9][A-Za-z0-9._+-]{0,254}\z/';
@@ -53,18 +53,18 @@ final class SecurityReleaseCommand extends AbstractCommand
         'checksum' => self::FILE,
         'provenance' => self::FILE,
         'gh' => '~\A/[^\x00]{1,4094}\z~',
-        'gh-sha256' => self::DIGEST,
+        'gh-sha256' => DigestFormat::SHA256,
         'repository' => '~\A[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/[A-Za-z0-9._-]{1,100}\z~',
-        'revision' => '/\A[0-9a-f]{40}\z/',
+        'revision' => DigestFormat::SHA1_REVISION,
         'ref' => '~\Arefs/(?:heads|tags|pull)/[A-Za-z0-9._/+-]{1,200}\z~',
         'workflow' => '~\A\.github/workflows/[A-Za-z0-9._-]{1,100}\.ya?ml\z~',
         'sbom' => self::FILE,
         'evidence' => self::FILE,
-        'evidence-sha256' => self::DIGEST,
+        'evidence-sha256' => DigestFormat::SHA256,
         'config' => self::FILE,
-        'config-sha256' => self::DIGEST,
+        'config-sha256' => DigestFormat::SHA256,
         'policy' => self::FILE,
-        'policy-sha256' => self::DIGEST,
+        'policy-sha256' => DigestFormat::SHA256,
     ];
 
     private const array OPTIONAL = ['json' => self::FILE];

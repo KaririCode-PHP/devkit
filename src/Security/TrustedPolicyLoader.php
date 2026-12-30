@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Security;
 
 use JsonException;
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\InvalidTrustedPolicyException;
 
 /**
@@ -17,6 +18,9 @@ final readonly class TrustedPolicyLoader
 {
     /** The largest document an owner may supply: 64 KiB. */
     public const int MAX_BYTES = 65_536;
+
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 16;
 
     public static function configuration(string $bytes, string $expectedDigest): SecurityConfiguration
     {
@@ -38,7 +42,7 @@ final readonly class TrustedPolicyLoader
         self::checkDigest($bytes, $expectedDigest);
 
         try {
-            $data = Decoded::array(json_decode($bytes, true, 16, JSON_THROW_ON_ERROR));
+            $data = Decoded::array(json_decode($bytes, true, self::MAX_DEPTH, JSON_THROW_ON_ERROR));
         } catch (JsonException $failure) {
             throw InvalidTrustedPolicyException::invalidJson($failure);
         }
@@ -57,7 +61,7 @@ final readonly class TrustedPolicyLoader
 
     private static function checkDigest(string $bytes, string $expectedDigest): void
     {
-        if (\strlen($bytes) > self::MAX_BYTES || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $expectedDigest)
+        if (\strlen($bytes) > self::MAX_BYTES || 1 !== preg_match(DigestFormat::SHA256, $expectedDigest)
             || ! hash_equals($expectedDigest, hash('sha256', $bytes))) {
             throw InvalidTrustedPolicyException::ownerDocumentIntegrityFailed();
         }

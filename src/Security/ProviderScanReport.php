@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
+use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\InvalidProviderScanReportException;
 
 /**
@@ -29,8 +30,8 @@ final readonly class ProviderScanReport
     {
         if (1 !== preg_match('/\A[a-z][a-z0-9-]{0,63}\z/', $origin->provider)
             || 1 !== preg_match('/\A[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}\z/', $origin->version)
-            || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $origin->sha256)
-            || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $origin->scope)
+            || 1 !== preg_match(DigestFormat::SHA256, $origin->sha256)
+            || 1 !== preg_match(DigestFormat::SHA256, $origin->scope)
             || ! array_is_list($findings) || \count($findings) > self::MAX_FINDINGS) {
             throw InvalidProviderScanReportException::malformedMetadata();
         }

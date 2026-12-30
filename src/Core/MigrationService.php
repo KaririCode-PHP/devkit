@@ -35,6 +35,9 @@ use stdClass;
  */
 final readonly class MigrationService
 {
+    /** What json_encode() indents each level with. */
+    private const string JSON_INDENT = '    ';
+
     public function __construct(
         private DevkitConfigWriter $configWriter = new DevkitConfigWriter(),
     ) {}
@@ -115,7 +118,7 @@ final readonly class MigrationService
             return $none;
         }
 
-        $composer = json_decode($raw, false, 512, JSON_THROW_ON_ERROR);
+        $composer = json_decode($raw, false, flags: JSON_THROW_ON_ERROR);
 
         if (! $composer instanceof stdClass) {
             return $none;
@@ -198,15 +201,15 @@ final readonly class MigrationService
      */
     private function reindent(string $encoded, string $original): string
     {
-        if (1 !== preg_match('/^([ \t]+)"/m', $original, $match) || '    ' === $match[1]) {
+        if (1 !== preg_match('/^([ \t]+)"/m', $original, $match) || self::JSON_INDENT === $match[1]) {
             return $encoded;
         }
 
         $unit = $match[1];
 
         return (string) preg_replace_callback(
-            '/^(?: {4})+/m',
-            static fn(array $spaces): string => str_repeat($unit, intdiv(\strlen($spaces[0]), 4)),
+            '/^(?:' . self::JSON_INDENT . ')+/m',
+            static fn(array $spaces): string => str_repeat($unit, intdiv(\strlen($spaces[0]), \strlen(self::JSON_INDENT))),
             $encoded,
         );
     }

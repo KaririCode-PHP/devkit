@@ -18,6 +18,9 @@ final class PublicProvenanceReader
 
     private const string FILE = __DIR__ . '/../../resources/security/public-valkey-provenance.json';
 
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 16;
+
     /** The record; null when the file is not the one this class was written for. */
     public static function read(string $file = self::FILE): ?PublicProvenanceRecord
     {
@@ -25,7 +28,7 @@ final class PublicProvenanceReader
         if (false === $bytes || ! hash_equals(self::SHA256, hash('sha256', $bytes))) {
             return null;
         }
-        $record = Decoded::array(json_decode($bytes, true, 16)) ?? [];
+        $record = Decoded::array(json_decode($bytes, true, self::MAX_DEPTH)) ?? [];
         $values = ['{revision}' => self::text($record, 'revision'), '{catalog_digest}' => self::text($record, 'catalog_digest')];
 
         return new PublicProvenanceRecord(

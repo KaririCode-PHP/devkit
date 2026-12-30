@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Command;
 
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
 use KaririCode\Devkit\Security\DistributionRelease;
 use KaririCode\Devkit\Security\DocumentFile;
@@ -38,17 +39,16 @@ final class SecurityImageCommand extends AbstractSecurityScanCommand
 {
     private const string FILE = '~\A[^\x00-\x1f\x7f]{1,4095}\z~';
     private const string PATH = '~\A/[^\x00-\x1f\x7f]{1,4095}\z~';
-    private const string DIGEST = '/\A[0-9a-f]{64}\z/';
 
     private const array REQUIRED = [
         'trivy' => SecurityConfiguration::EXECUTABLE_PATH,
         'trivy-version' => '/\A[0-9][0-9.]{0,31}\z/',
-        'trivy-sha256' => self::DIGEST,
+        'trivy-sha256' => DigestFormat::SHA256,
         'trivy-cache' => self::PATH,
         'policy' => self::FILE,
-        'policy-sha256' => self::DIGEST,
-        'revision' => '/\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/',
-        'state' => '/\A(?:clean|dirty)\z/',
+        'policy-sha256' => DigestFormat::SHA256,
+        'revision' => DigestFormat::REVISION,
+        'state' => ScannedSource::STATE,
     ];
 
     /** Exactly one of `image` and `archive` selects the image; the selection itself is validated afterwards. */
@@ -161,7 +161,7 @@ final class SecurityImageCommand extends AbstractSecurityScanCommand
             $this->configuration($options),
             $policy,
             // The evidence is bound to the image: its registry digest, or the SHA-256 of its archive.
-            new ScannedSource($options['revision'], $image->sha256, 'dirty' === $options['state']),
+            ScannedSource::declared($options['revision'], $image->sha256, $options['state']),
             new ExecutionPlan(
                 // Trivy runs in an empty private directory: a trivy.yaml or .trivyignore of the project cannot reach it.
                 $workspace . '/work',

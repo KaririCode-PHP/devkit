@@ -24,6 +24,9 @@ final readonly class GitleaksAdapter implements ScanProvider
     /** Exit status asked of Gitleaks for "secrets found"; it uses 1 for its own failures. */
     private const int LEAKS = 3;
 
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 16;
+
     /** Default rules of the pinned release; paths are relative to the project root, where Gitleaks is started. */
     private const string CONFIGURATION = <<<'TOML'
         title = "KaririCode DevKit secret scan"
@@ -117,7 +120,7 @@ final readonly class GitleaksAdapter implements ScanProvider
         if (ExecutionOutcome::Completed !== $result->outcome || ! \in_array($result->exitCode, [0, self::LEAKS], true)) {
             throw GitleaksIncompleteScanException::processDidNotComplete();
         }
-        $leaks = json_decode($result->stdout, false, 16, JSON_THROW_ON_ERROR);
+        $leaks = json_decode($result->stdout, false, self::MAX_DEPTH, JSON_THROW_ON_ERROR);
         if (! \is_array($leaks) || ! array_is_list($leaks)) {
             throw GitleaksInvalidReportException::reportIsNotAList();
         }

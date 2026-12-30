@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
+use KaririCode\Devkit\Core\DigestFormat;
 use KaririCode\Devkit\Exception\InvalidPerformanceFindingException;
 
 /**
@@ -26,7 +27,7 @@ final readonly class PerformanceFinding
         self::positive($line);
         self::positive($occurrence);
         self::text($providerVersion, '/\A[A-Za-z0-9][A-Za-z0-9._+-]{0,63}\z/');
-        self::text($providerSha256, '/\A[0-9a-f]{64}\z/');
+        self::text($providerSha256, DigestFormat::SHA256);
     }
 
     /** The key of the finding in a baseline: rule, file, line and occurrence. */

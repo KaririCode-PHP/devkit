@@ -33,6 +33,12 @@ final class AdoptionReviewCommand extends AbstractCommand
     /** The largest document that is read: 256 KiB. */
     private const int MAX_BYTES = 262_144;
 
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 32;
+
+    /** How many arguments each mode takes, the mode included. */
+    private const array ARGUMENT_COUNTS = ['plan' => 3, 'check' => 4];
+
     #[Override]
     public function name(): string
     {
@@ -87,19 +93,14 @@ final class AdoptionReviewCommand extends AbstractCommand
      */
     private static function parseArguments(array $arguments): array
     {
-        $mode = $arguments[0] ?? null;
+        $mode = $arguments[0] ?? '';
         $scenario = $arguments[1] ?? null;
         $profile = $arguments[2] ?? null;
-        if (null === $scenario || null === $profile || ! self::validMode($mode, \count($arguments))) {
+        if (null === $scenario || null === $profile || \count($arguments) !== (self::ARGUMENT_COUNTS[$mode] ?? null)) {
             throw AdoptionReviewModeException::invalidArguments();
         }
 
         return [$scenario, $profile, $arguments[3] ?? null];
-    }
-
-    private static function validMode(?string $mode, int $count): bool
-    {
-        return ('plan' === $mode && 3 === $count) || ('check' === $mode && 4 === $count);
     }
 
     /** @return array<string, mixed> */
@@ -114,7 +115,7 @@ final class AdoptionReviewCommand extends AbstractCommand
             throw AdoptionReviewDocumentException::unreadableOrOversized();
         }
 
-        return Decoded::map(json_decode($contents, true, 32, JSON_THROW_ON_ERROR))
+        return Decoded::map(json_decode($contents, true, self::MAX_DEPTH, JSON_THROW_ON_ERROR))
             ?? throw AdoptionReviewDocumentException::notJsonObject();
     }
 }

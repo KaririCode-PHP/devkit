@@ -27,6 +27,9 @@ final class ZapDastAdapter implements ScanProvider
     /** Largest report that is read: the description of each alert is most of a report, which a scan of minutes keeps far below this. */
     private const int REPORT_BYTES = 8_388_608;
 
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 32;
+
     /** Memory reserved for reading and decoding a report, as a multiple of its size: the factor of the Trivy reports, also mostly text. */
     private const int MEMORY_FACTOR = 5;
 
@@ -252,7 +255,7 @@ final class ZapDastAdapter implements ScanProvider
      */
     private function sites(string $bytes): array
     {
-        $report = json_decode($bytes, false, 32, JSON_THROW_ON_ERROR);
+        $report = json_decode($bytes, false, self::MAX_DEPTH, JSON_THROW_ON_ERROR);
         $sites = $this->member($report, 'site');
         if (! $report instanceof stdClass || 'ZAP' !== ($report->{'@programName'} ?? null) || $this->version !== ($report->{'@version'} ?? null)
             || ! \is_array($sites) || ! array_is_list($sites)) {
