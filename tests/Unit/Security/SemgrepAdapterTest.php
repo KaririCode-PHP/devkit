@@ -17,6 +17,7 @@ use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ConfigurationScope;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\RuleEngine;
+use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\SemgrepAdapter;
 use KaririCode\Devkit\Security\SourceScope;
 use Override;
@@ -233,9 +234,9 @@ final class SemgrepAdapterTest extends TestCase
             'line' => 13, 'occurrence' => '13:9-13:40', 'provider' => 'semgrep', 'provider_sha256' => str_repeat('a', 64),
             'provider_version' => '1.188.0', 'rule' => 'kcode.php.sql-built-by-concatenation', 'schema_version' => '1.0', 'severity' => 'medium',
             'subject' => 'src/Page.php', 'subject_kind' => 'source',
-        ], $findings[0]->toArray());
-        $this->assertSame(['src/Http/Client.php', 'high', 'medium', 'CWE-95'], [$findings[1]->toArray()['subject'], $findings[1]->toArray()['severity'], $findings[1]->toArray()['confidence'], $findings[1]->toArray()['cwe']]);
-        $this->assertStringNotContainsString('canary', $findings[0]->canonicalJson() . $findings[1]->canonicalJson());
+        ], SecurityFindingRecord::fields($findings[0]));
+        $this->assertSame(['src/Http/Client.php', 'high', 'medium', 'CWE-95'], [SecurityFindingRecord::fields($findings[1])['subject'], SecurityFindingRecord::fields($findings[1])['severity'], SecurityFindingRecord::fields($findings[1])['confidence'], SecurityFindingRecord::fields($findings[1])['cwe']]);
+        $this->assertStringNotContainsString('canary', SecurityFindingRecord::canonicalJson($findings[0]) . SecurityFindingRecord::canonicalJson($findings[1]));
     }
 
     #[Test]
@@ -255,8 +256,8 @@ final class SemgrepAdapterTest extends TestCase
             'line' => 12, 'occurrence' => '12:9-12:40', 'provider' => 'semgrep-config', 'provider_sha256' => str_repeat('a', 64),
             'provider_version' => '1.188.0', 'rule' => 'kcode.config.github-actions.untrusted-context-in-run', 'schema_version' => '1.0', 'severity' => 'high',
             'subject' => '.github/workflows/ci.yml', 'subject_kind' => 'source',
-        ], $findings[0]->toArray());
-        $this->assertSame(['docker/php.ini', 'low', 'CWE-209', 'configuration'], [$findings[1]->toArray()['subject'], $findings[1]->toArray()['severity'], $findings[1]->toArray()['cwe'], $findings[1]->toArray()['category']]);
+        ], SecurityFindingRecord::fields($findings[0]));
+        $this->assertSame(['docker/php.ini', 'low', 'CWE-209', 'configuration'], [SecurityFindingRecord::fields($findings[1])['subject'], SecurityFindingRecord::fields($findings[1])['severity'], SecurityFindingRecord::fields($findings[1])['cwe'], SecurityFindingRecord::fields($findings[1])['category']]);
         $this->assertSame([], $adapter->normalize(new BoundedResult(ExecutionOutcome::Completed, 0, json_encode($scanned + self::report([]), JSON_THROW_ON_ERROR), '')));
     }
 
@@ -295,7 +296,7 @@ final class SemgrepAdapterTest extends TestCase
     public function mapsSeverityConfidenceAndWeakness(mixed $severity, ?array $metadata, string $expectedSeverity, string $expectedConfidence, ?string $expectedWeakness): void
     {
         $match = self::match('kcode.php.rule', 'src/Page.php', 1, $severity, $metadata);
-        $record = $this->adapter()->normalize(new BoundedResult(ExecutionOutcome::Completed, 1, json_encode(self::report([$match]), JSON_THROW_ON_ERROR), ''))[0]->toArray();
+        $record = SecurityFindingRecord::fields($this->adapter()->normalize(new BoundedResult(ExecutionOutcome::Completed, 1, json_encode(self::report([$match]), JSON_THROW_ON_ERROR), ''))[0]);
 
         $this->assertSame([$expectedSeverity, $expectedConfidence, $expectedWeakness], [$record['severity'], $record['confidence'], $record['cwe']]);
     }
@@ -421,8 +422,8 @@ final class SemgrepAdapterTest extends TestCase
         $report = ['version' => '2.2.0'] + self::report([$match]);
         $findings = $this->openGrep()->normalize(new BoundedResult(ExecutionOutcome::Completed, 0, json_encode($report, JSON_THROW_ON_ERROR), ''));
         $this->assertCount(1, $findings);
-        $this->assertSame('opengrep', $findings[0]->toArray()['provider']);
-        $this->assertSame('high', $findings[0]->toArray()['severity']);
+        $this->assertSame('opengrep', SecurityFindingRecord::fields($findings[0])['provider']);
+        $this->assertSame('high', SecurityFindingRecord::fields($findings[0])['severity']);
         $match['extra']['is_ignored'] = false;
         $findings = $this->openGrep()->normalize(new BoundedResult(ExecutionOutcome::Completed, 1, json_encode(['version' => '2.2.0'] + self::report([$match]), JSON_THROW_ON_ERROR), ''));
         $this->assertCount(1, $findings);

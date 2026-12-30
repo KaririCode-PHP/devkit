@@ -4,7 +4,7 @@
 
 ## Pinned baseline
 
-This example pins the PHAR of release 1.9.2, by the digest its `kcode.phar.sha256` asset publishes, and the action commits this repository's own workflows use. The digest is committed with the workflow, so a replaced asset fails the step. Commit appropriate project and toolchain locks and meaningful tests.
+This example pins the PHAR of release 1.16.0, by the digest its `kcode.phar.sha256` asset publishes, and the action commits this repository's own workflows use. The digest is committed with the workflow, so a replaced asset fails the step. Commit appropriate project and toolchain locks and meaningful tests.
 
 ```yaml
 name: Quality
@@ -25,8 +25,8 @@ jobs:
           tools: composer:v2
       - name: Install verified kcode
         run: |
-          curl --retry 3 -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.9.2/kcode.phar
-          echo 'cee83f3c58eb1dd0724752041eabfd6f5345f34e0c09a22847621c91c29e40b3  kcode.phar' | sha256sum -c -
+          curl --retry 3 -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.16.0/kcode.phar
+          echo 'e9d72e9659fe9c7470d5f7a92a79d08d771c7bab61749243faadc2c8b6b9dd34  kcode.phar' | sha256sum -c -
           sudo install -m 0755 kcode.phar /usr/local/bin/kcode
       - run: composer validate --strict
       - run: composer install --no-interaction --prefer-dist

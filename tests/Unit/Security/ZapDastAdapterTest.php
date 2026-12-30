@@ -17,6 +17,7 @@ use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\LoopbackTarget;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\ZapDastAdapter;
 use KaririCode\Devkit\Security\ZapRuntime;
 use Override;
@@ -292,7 +293,7 @@ final class ZapDastAdapterTest extends TestCase
             $this->alert('10111', '0', '4', '-1', [['POST', '/login', 'user']]),
         ])));
 
-        $records = array_map(static fn(SecurityFinding $finding): array => $finding->toArray(), $findings);
+        $records = array_map(SecurityFindingRecord::fields(...), $findings);
         $this->assertSame([
             ['GET:/', '10038-1', 'medium', 'high', 'CWE-693'],
             ['GET:/go@Header_User-Agent', '10104', 'info', 'medium', null],
@@ -308,7 +309,7 @@ final class ZapDastAdapterTest extends TestCase
                 [$record['provider'], $record['provider_version'], $record['provider_sha256'], $record['category'], $record['subject_kind'], $record['line'], $record['occurrence'], $record['cve'], $record['cvss_tenths'], $record['cvss_vector']],
             );
         }
-        $exported = implode('', array_map(static fn(SecurityFinding $finding): string => $finding->canonicalJson(), $findings));
+        $exported = implode('', array_map(SecurityFindingRecord::canonicalJson(...), $findings));
         foreach (['canary', 'scrIpt', 'alert', 'owasp', '127.0.0.1', '%3C'] as $text) {
             $this->assertStringNotContainsString($text, $exported, $text);
         }
@@ -325,7 +326,7 @@ final class ZapDastAdapterTest extends TestCase
             $this->alert('90022', '1', '2', '550', [['GET', '/a%20b/<c>/ü', ''], ['DELETE', '/files/r$1', 'X-Forwarded-For: "x"'], ['GET', '/~user/@me/+tag', '_csrf']]),
         ])));
 
-        $subjects = array_map(static fn(SecurityFinding $finding): string => (string) $finding->toArray()['subject'], $findings);
+        $subjects = array_map(static fn(SecurityFinding $finding): string => (string) SecurityFindingRecord::fields($finding)['subject'], $findings);
         sort($subjects, SORT_STRING);
         $this->assertSame(['DELETE:/files/r_1@X-Forwarded-For:__x_', 'GET:/a_20b/_c_/__', 'GET:/item@id', 'GET:/~user/@me/+tag@_csrf'], $subjects);
     }
@@ -418,7 +419,7 @@ final class ZapDastAdapterTest extends TestCase
         // "GET:" and a path of 1,020 characters are the longest subject a finding holds.
         $longest = '/' . str_repeat('a', 1019);
         $findings = $adapter->normalize($this->completed($this->report([$this->alert('40018', '3', '2', '89', [['GET', $longest, '']])])));
-        $this->assertSame('GET:' . $longest, $findings[0]->toArray()['subject']);
+        $this->assertSame('GET:' . $longest, SecurityFindingRecord::fields($findings[0])['subject']);
         $this->assertFalse($adapter->tooLarge());
 
         $requests = [

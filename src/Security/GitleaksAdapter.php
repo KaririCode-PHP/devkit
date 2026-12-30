@@ -102,7 +102,7 @@ final readonly class GitleaksAdapter implements ScanProvider
             return $finding;
         }
 
-        return SecurityFinding::fromArray(['category' => 'other', 'severity' => 'info', 'confidence' => 'high'] + $finding->toArray());
+        return SecurityFindingReader::read(['category' => 'other', 'severity' => 'info', 'confidence' => 'high'] + SecurityFindingRecord::fields($finding));
     }
 
     /**
@@ -137,7 +137,7 @@ final readonly class GitleaksAdapter implements ScanProvider
         }
         $position = $this->position($leak);
 
-        return SecurityFinding::fromArray([
+        return SecurityFindingReader::read([
             'schema_version' => '1.0', 'provider' => self::ID, 'provider_version' => $this->version,
             'provider_sha256' => $this->sha256, 'category' => 'secret', 'subject_kind' => 'source',
             'subject' => $leak->File, 'line' => $position[0], 'rule' => $leak->RuleID,

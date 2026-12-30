@@ -16,7 +16,9 @@ use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityFinding;
-use KaririCode\Devkit\Security\SecurityPolicy;
+use KaririCode\Devkit\Security\SecurityFindingReader;
+use KaririCode\Devkit\Security\SecurityFindingRecord;
+use KaririCode\Devkit\Security\SecurityPolicyReader;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -174,7 +176,7 @@ final class DependencyReviewTest extends TestCase
     #[Test]
     public function leavesTheFindingsOfOtherProvidersOut(): void
     {
-        $source = SecurityFinding::fromArray(array_replace($this->finding('semgrep', 'vendor/http', 'kcode.php.eval', 'high')->toArray(), [
+        $source = SecurityFindingReader::read(array_replace(SecurityFindingRecord::fields($this->finding('semgrep', 'vendor/http', 'kcode.php.eval', 'high')), [
             'category' => 'sast', 'subject_kind' => 'source', 'subject' => 'src/Http.php', 'line' => 7,
         ]));
 
@@ -329,7 +331,7 @@ final class DependencyReviewTest extends TestCase
             array_keys($findings),
         );
         $configuration = SecurityConfiguration::fromJson(json_encode(['schema_version' => '1.0', 'required' => array_keys($findings), 'providers' => $entries], JSON_THROW_ON_ERROR));
-        $policy = SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']);
+        $policy = SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']);
         $context = new EvidenceContext($configuration, $policy, new ScannedSource(self::REVISION, str_repeat('b', 64), $dirty), str_repeat('c', 32));
         $scope = SecurityEvidence::scope($context);
         $reports = [];
@@ -342,7 +344,7 @@ final class DependencyReviewTest extends TestCase
 
     private function finding(string $provider, string $package, string $rule, string $severity, ?string $cve = null): SecurityFinding
     {
-        return SecurityFinding::fromArray([
+        return SecurityFindingReader::read([
             'schema_version' => '1.0', 'provider' => $provider, 'provider_version' => '1.0.0', 'provider_sha256' => str_repeat('a', 64),
             'category' => 'sca', 'subject_kind' => 'package', 'subject' => $package, 'line' => null, 'rule' => $rule, 'occurrence' => $rule,
             'severity' => $severity, 'confidence' => 'unknown', 'cve' => $cve, 'cwe' => null, 'cvss_tenths' => null, 'cvss_vector' => null,

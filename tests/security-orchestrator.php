@@ -12,7 +12,7 @@ use KaririCode\Devkit\Security\PinnedProviderExecutor;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
-use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\SecurityFindingReader;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\SecurityProviderAdapter;
@@ -85,7 +85,7 @@ require __DIR__ . '/../vendor/autoload.php';
                 return [];
             }
 
-            return [SecurityFinding::fromArray([
+            return [SecurityFindingReader::read([
                 'schema_version' => '1.0', 'provider' => $this->wrongOrigin ? 'other' : $this->provider,
                 'provider_version' => '1.0', 'provider_sha256' => $this->pin, 'rule' => 'fixture-rule', 'category' => 'sast',
                 'subject_kind' => 'source', 'subject' => 'src/Fixture.php', 'line' => 1, 'occurrence' => 'case-1',

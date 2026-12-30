@@ -140,10 +140,9 @@ final readonly class DependencyReview
         foreach ($audits as $provider => $report) {
             $found[$provider] = [];
             foreach (ScanStatus::Complete === $report->status ? $report->findings : [] as $finding) {
-                $record = $finding->toArray();
-                $found[$provider][strtolower((string) $record['subject'])][] = [
-                    'provider' => $provider, 'rule' => (string) $record['rule'],
-                    'cve' => \is_string($record['cve']) ? $record['cve'] : null, 'severity' => (string) $record['severity'],
+                $found[$provider][strtolower($finding->subject)][] = [
+                    'provider' => $provider, 'rule' => $finding->rule,
+                    'cve' => $finding->cve, 'severity' => $finding->severity,
                 ];
             }
         }

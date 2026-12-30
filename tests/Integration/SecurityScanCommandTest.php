@@ -13,7 +13,7 @@ use KaririCode\Devkit\Security\EvidenceContext;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
-use KaririCode\Devkit\Security\SecurityPolicy;
+use KaririCode\Devkit\Security\SecurityPolicyReader;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -139,7 +139,7 @@ final class SecurityScanCommandTest extends KcodeTestCase
             hash('sha256', $bytes),
             new EvidenceContext(
                 SecurityConfiguration::fromJson((string) file_get_contents($this->directory . '/config.json')),
-                SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']),
+                SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']),
                 new ScannedSource(self::REVISION, self::SOURCE, false),
                 $evidence['context']['run_id'],
             ),

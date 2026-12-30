@@ -26,7 +26,10 @@ use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\SecurityFindingReader;
+use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\SecurityPolicy;
+use KaririCode\Devkit\Security\SecurityPolicyReader;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -58,7 +61,7 @@ final class SecurityEvidenceTest extends TestCase
 
     private function policy(string $threshold = 'high'): SecurityPolicy
     {
-        return SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => $threshold]);
+        return SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => $threshold]);
     }
 
     private function revision(): string
@@ -94,7 +97,7 @@ final class SecurityEvidenceTest extends TestCase
 
     private function finding(string $severity): SecurityFinding
     {
-        return SecurityFinding::fromArray([
+        return SecurityFindingReader::read([
             'schema_version' => '1.0', 'provider' => 'audit', 'provider_version' => '1.0',
             'provider_sha256' => str_repeat('a', 64), 'rule' => 'rule', 'category' => 'sast',
             'subject_kind' => 'source', 'subject' => 'src/File.php', 'line' => 1, 'occurrence' => 'case-1',
@@ -193,7 +196,7 @@ final class SecurityEvidenceTest extends TestCase
 
         $this->assertCount(2, $reports);
         $this->assertSame(['audit', '1.0', str_repeat('a', 64), $this->scope(), ScanStatus::Complete], [$reports[0]->provider, $reports[0]->version, $reports[0]->sha256, $reports[0]->scope, $reports[0]->status]);
-        $this->assertSame(['low', 'medium'], array_map(static fn(SecurityFinding $finding): mixed => $finding->toArray()['severity'], $reports[0]->findings));
+        $this->assertSame(['low', 'medium'], array_map(static fn(SecurityFinding $finding): mixed => SecurityFindingRecord::fields($finding)['severity'], $reports[0]->findings));
         $this->assertSame(['optional', ScanStatus::Timeout, []], [$reports[1]->provider, $reports[1]->status, $reports[1]->findings]);
         $this->assertSame($bytes, $this->create($reports));
         $this->assertSame([], SecurityEvidence::reports($this->create([])));
@@ -321,7 +324,7 @@ final class SecurityEvidenceTest extends TestCase
     #[Test]
     public function namesTheCheckEvidenceFailsWhenItIsCreated(): void
     {
-        $large = SecurityFinding::fromArray(['subject' => 'src/' . str_repeat('a', 1000) . '.php'] + $this->finding('low')->toArray());
+        $large = SecurityFindingReader::read(['subject' => 'src/' . str_repeat('a', 1000) . '.php'] + SecurityFindingRecord::fields($this->finding('low')));
         $cases = [
             [array_fill(0, 65, $this->report()), 'Invalid evidence reports.'],
             [[$this->report(), 'report'], 'Invalid evidence report.'],

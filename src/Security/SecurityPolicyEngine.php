@@ -71,12 +71,11 @@ final readonly class SecurityPolicyEngine
         $id = $report->provider;
         $reasons = [];
         foreach ($report->findings as $finding) {
-            $record = $finding->toArray();
-            if ($id !== $record['provider'] || $report->version !== $record['provider_version'] || $report->sha256 !== $record['provider_sha256']) {
+            if ($id !== $finding->provider || $report->version !== $finding->providerVersion || $report->sha256 !== $finding->providerSha256) {
                 $reasons[] = 'finding_origin_mismatch:' . $id;
             }
-            if ($policy->blocks((string) $record['severity'])) {
-                $reasons[] = 'blocking_finding:' . $id . ':' . hash('sha256', $finding->canonicalJson());
+            if ($policy->blocks($finding->severity)) {
+                $reasons[] = 'blocking_finding:' . $id . ':' . hash('sha256', SecurityFindingRecord::canonicalJson($finding));
             }
         }
 

@@ -10,8 +10,9 @@ use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\ExecutionPlan;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\SecurityConfiguration;
+use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
-use KaririCode\Devkit\Security\SecurityPolicy;
+use KaririCode\Devkit\Security\SecurityPolicyReader;
 
 require __DIR__ . '/../vendor/autoload.php';
 
@@ -41,10 +42,10 @@ require __DIR__ . '/../vendor/autoload.php';
 
     $check([] === $normalize('2.11.3', $clean), 'clean report');
     $finding = $normalize('2.11.3', $vulnerable, 1)[0];
-    $check('high' === $finding->toArray()['severity'] && 'example/package' === $finding->toArray()['subject'], 'advisory normalized');
-    $check(! str_contains($finding->canonicalJson(), 'secret-canary'), 'raw advisory title omitted');
-    $check('unknown' === $normalize('2.11.3', str_replace('"high"', 'null', $vulnerable), 1)[0]->toArray()['severity'], 'unknown severity preserved');
-    $check('composer-abandoned' === $normalize('2.11.3', $abandoned, 1)[0]->toArray()['rule'], 'abandoned package reported');
+    $check('high' === SecurityFindingRecord::fields($finding)['severity'] && 'example/package' === SecurityFindingRecord::fields($finding)['subject'], 'advisory normalized');
+    $check(! str_contains(SecurityFindingRecord::canonicalJson($finding), 'secret-canary'), 'raw advisory title omitted');
+    $check('unknown' === SecurityFindingRecord::fields($normalize('2.11.3', str_replace('"high"', 'null', $vulnerable), 1)[0])['severity'], 'unknown severity preserved');
+    $check('composer-abandoned' === SecurityFindingRecord::fields($normalize('2.11.3', $abandoned, 1)[0])['rule'], 'abandoned package reported');
     $check([] === $normalize('2.11.3', '{"advisories":{},"abandoned":{},"filter":[],"cooldown":[]}'), 'empty optional sections');
     $check([] === $normalize('2.11.3', '', 0, "No packages - skipping audit.\n"), 'lock without packages');
     $check(1 === count($normalize('2.8.3', $abandoned, 1)) && $rejects(static fn(): array => $normalize('2.8.3', $abandoned, 2)), 'package-count exit up to 2.8.3');
@@ -78,7 +79,7 @@ require __DIR__ . '/../vendor/autoload.php';
     $path = $root . '/composer';
     file_put_contents($root . '/composer.json', '{}');
     file_put_contents($root . '/composer.lock', '{}');
-    $policy = SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => 'info']);
+    $policy = SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => 'info']);
     $run = static function (string $script, ?string $pin = null, int $timeoutMs = 5000, bool $toolchain = false) use ($root, $path, $policy): array {
         file_put_contents($path, "#!/bin/sh\n" . $script . "\n");
         chmod($path, 0o700);

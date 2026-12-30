@@ -9,6 +9,7 @@ use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\GitleaksAdapter;
 use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\SecurityFindingRecord;
 
 $binary = $argv[1] ?? '';
 $source = $argv[2] ?? '';
@@ -51,7 +52,7 @@ function scan(string $binary, string $root): array
     }
     $normalized = $adapter->normalize(new BoundedResult(ExecutionOutcome::Completed, $status, $output, $log));
     $findings = array_map(static function (SecurityFinding $finding): string {
-        $data = $finding->toArray();
+        $data = SecurityFindingRecord::fields($finding);
 
         return $data['rule'] . ' ' . $data['subject'] . ':' . $data['line'] . ':' . $data['severity'];
     }, $normalized);

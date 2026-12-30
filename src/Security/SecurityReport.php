@@ -65,7 +65,7 @@ final readonly class SecurityReport
      * completed, each with 0 when it blocks and 1 when it does not. The last report of a provider counts.
      * @param list<ProviderScanReport> $reports
      * @param array<string, string> $configured
-     * @return array{list<string>, list<array{int, array<string, string|int|null>}>}
+     * @return array{list<string>, list<array{int, SecurityFinding}>}
      */
     private static function providers(array $reports, SecurityPolicy $policy, array $configured): array
     {
@@ -92,13 +92,12 @@ final readonly class SecurityReport
         return [$rows, $findings];
     }
 
-    /** @return list<array{int, array<string, string|int|null>}> Each finding of the report, with 0 when it blocks and 1 when it does not */
+    /** @return list<array{int, SecurityFinding}> Each finding of the report, with 0 when it blocks and 1 when it does not */
     private static function rank(ProviderScanReport $report, SecurityPolicy $policy): array
     {
         $ranked = [];
         foreach ($report->findings as $finding) {
-            $record = $finding->toArray();
-            $ranked[] = [$policy->blocks((string) $record['severity']) ? 0 : 1, $record];
+            $ranked[] = [$policy->blocks($finding->severity) ? 0 : 1, $finding];
         }
 
         return $ranked;
@@ -106,7 +105,7 @@ final readonly class SecurityReport
 
     /**
      * The findings section: blocking findings first, at most LISTED of them, then where the rest are.
-     * @param list<array{int, array<string, string|int|null>}> $findings
+     * @param list<array{int, SecurityFinding}> $findings
      * @return list<string>
      */
     private static function findings(array $findings, int $blocking): array
@@ -117,15 +116,15 @@ final readonly class SecurityReport
         usort(
             $findings,
             /**
-             * @param array{int, array<string, string|int|null>} $a
-             * @param array{int, array<string, string|int|null>} $b
+             * @param array{int, SecurityFinding} $a
+             * @param array{int, SecurityFinding} $b
              */
-            static fn(array $a, array $b): int => [$a[0], $a[1]['provider'], $a[1]['subject'], $a[1]['line'], $a[1]['rule'], $a[1]['occurrence']]
-                <=> [$b[0], $b[1]['provider'], $b[1]['subject'], $b[1]['line'], $b[1]['rule'], $b[1]['occurrence']],
+            static fn(array $a, array $b): int => [$a[0], $a[1]->provider, $a[1]->subject, $a[1]->line, $a[1]->rule, $a[1]->occurrence]
+                <=> [$b[0], $b[1]->provider, $b[1]->subject, $b[1]->line, $b[1]->rule, $b[1]->occurrence],
         );
         $lines = ['', \sprintf('Findings: %d, of which %d block', \count($findings), $blocking)];
-        foreach (\array_slice($findings, 0, self::LISTED) as [$order, $record]) {
-            $lines[] = '  ' . (0 === $order ? 'BLOCK  ' : 'allow  ') . self::describe($record);
+        foreach (\array_slice($findings, 0, self::LISTED) as [$order, $finding]) {
+            $lines[] = '  ' . (0 === $order ? 'BLOCK  ' : 'allow  ') . self::describe($finding);
         }
         if (\count($findings) > self::LISTED) {
             $lines[] = \sprintf('  ... and %d more, listed in the JSON and SARIF reports.', \count($findings) - self::LISTED);
@@ -175,7 +174,7 @@ final readonly class SecurityReport
         foreach ($scan->reports as $report) {
             $rules = [];
             foreach ($report->findings as $finding) {
-                $rules[] = (string) $finding->toArray()['rule'];
+                $rules[] = $finding->rule;
             }
             $rules = array_values(array_unique($rules));
             sort($rules, SORT_STRING);
@@ -217,52 +216,48 @@ final readonly class SecurityReport
      */
     private static function result(SecurityFinding $finding, array $rules, ?string $artifact): array
     {
-        $record = $finding->toArray();
         $location = [];
-        if ('source' === $record['subject_kind']) {
+        if ('source' === $finding->subjectKind) {
             $location['physicalLocation'] = [
-                'artifactLocation' => ['uri' => $record['subject'], 'uriBaseId' => '%SRCROOT%'],
-                'region' => ['startLine' => $record['line']],
+                'artifactLocation' => ['uri' => $finding->subject, 'uriBaseId' => '%SRCROOT%'],
+                'region' => ['startLine' => $finding->line],
             ];
         } else {
             if (null !== $artifact) {
                 $location['physicalLocation'] = ['artifactLocation' => ['uri' => $artifact, 'uriBaseId' => '%SRCROOT%']];
             }
-            $location['logicalLocations'] = [['name' => $record['subject'], 'kind' => $record['subject_kind']]];
+            $location['logicalLocations'] = [['name' => $finding->subject, 'kind' => $finding->subjectKind]];
         }
-        $properties = ['category' => $record['category'], 'severity' => $record['severity'], 'confidence' => $record['confidence']];
-        foreach (['cwe' => 'cwe', 'cve' => 'cve', 'cvss_tenths' => 'cvssTenths', 'cvss_vector' => 'cvssVector'] as $field => $name) {
-            if (null !== $record[$field]) {
-                $properties[$name] = $record[$field];
+        $properties = ['category' => $finding->category, 'severity' => $finding->severity, 'confidence' => $finding->confidence];
+        foreach (['cwe' => $finding->cwe, 'cve' => $finding->cve, 'cvssTenths' => $finding->cvssTenths, 'cvssVector' => $finding->cvssVector] as $name => $value) {
+            if (null !== $value) {
+                $properties[$name] = $value;
             }
         }
 
         return [
-            'ruleId' => $record['rule'],
-            'ruleIndex' => (int) array_search($record['rule'], $rules, true),
-            'level' => self::LEVEL[(string) $record['severity']] ?? 'error',
-            'message' => ['text' => self::describe($record) . '.'],
+            'ruleId' => $finding->rule,
+            'ruleIndex' => (int) array_search($finding->rule, $rules, true),
+            'level' => self::LEVEL[$finding->severity] ?? 'error',
+            'message' => ['text' => self::describe($finding) . '.'],
             'locations' => [$location],
             'partialFingerprints' => ['kcodeFinding/v1' => $finding->fingerprint()],
             'properties' => $properties,
         ];
     }
 
-    /**
-     * One line built from normalized fields only.
-     * @param array<string, string|int|null> $record
-     */
-    private static function describe(array $record): string
+    /** One line built from normalized fields only. */
+    private static function describe(SecurityFinding $finding): string
     {
-        $where = 'source' === $record['subject_kind']
-            ? \sprintf('%s:%d', (string) $record['subject'], (int) $record['line'])
-            : \sprintf('%s %s', (string) $record['subject_kind'], (string) $record['subject']);
-        $facts = 'severity ' . ($record['severity'] ?? '');
-        foreach (['cwe', 'cve'] as $field) {
-            $value = $record[$field];
+        // Only a source finding has a line.
+        $where = null === $finding->line
+            ? \sprintf('%s %s', $finding->subjectKind, $finding->subject)
+            : $finding->subject . ':' . $finding->line;
+        $facts = 'severity ' . $finding->severity;
+        foreach ([$finding->cwe, $finding->cve] as $value) {
             $facts .= null === $value ? '' : ', ' . $value;
         }
 
-        return \sprintf('%s: %s in %s (%s)', (string) $record['provider'], (string) $record['rule'], $where, $facts);
+        return \sprintf('%s: %s in %s (%s)', $finding->provider, $finding->rule, $where, $facts);
     }
 }

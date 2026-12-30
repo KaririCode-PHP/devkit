@@ -17,8 +17,9 @@ use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
-use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\SecurityFindingReader;
 use KaririCode\Devkit\Security\SecurityPolicy;
+use KaririCode\Devkit\Security\SecurityPolicyReader;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -133,7 +134,7 @@ final class AssuranceSummaryTest extends TestCase
 
     private function policy(string $threshold = 'high'): SecurityPolicy
     {
-        return SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => $threshold]);
+        return SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => $threshold]);
     }
 
     /** Scan evidence of the context of this test: a complete scan without findings, one blocking finding, or a provider that did not run. */
@@ -142,7 +143,7 @@ final class AssuranceSummaryTest extends TestCase
         $revision ??= $this->context()['revision'];
         $evidence = new EvidenceContext($this->configuration(), $this->policy(), new ScannedSource($revision, $this->context()['source_sha256'], false), str_repeat('c', 32));
         $scope = SecurityEvidence::scope($evidence);
-        $finding = SecurityFinding::fromArray([
+        $finding = SecurityFindingReader::read([
             'schema_version' => '1.0', 'provider' => 'audit', 'provider_version' => '1.0', 'provider_sha256' => str_repeat('a', 64), 'rule' => 'rule',
             'category' => 'sast', 'subject_kind' => 'source', 'subject' => 'src/File.php', 'line' => 1, 'occurrence' => 'case-1', 'severity' => 'critical',
             'confidence' => 'low', 'cwe' => null, 'cve' => null, 'cvss_tenths' => null, 'cvss_vector' => null,

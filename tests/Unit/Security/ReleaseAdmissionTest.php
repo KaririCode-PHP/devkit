@@ -15,7 +15,10 @@ use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\SecurityFindingReader;
+use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\SecurityPolicy;
+use KaririCode\Devkit\Security\SecurityPolicyReader;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -399,7 +402,7 @@ final class ReleaseAdmissionTest extends TestCase
         yield 'no dependency audit at all' => [self::evidence(['semgrep' => []]), 'audit-not-performed', 'The evidence holds no completed dependency audit for every lock of the inventory.', true];
 
         // The first check that fails names the reason.
-        $critical = [SecurityFinding::fromArray([
+        $critical = [SecurityFindingReader::read([
             'schema_version' => '1.0', 'provider' => 'composer-audit', 'provider_version' => '1.0.0', 'provider_sha256' => str_repeat('a', 64),
             'category' => 'sca', 'subject_kind' => 'package', 'subject' => 'vendor/http', 'line' => null, 'rule' => 'PKSA-aaaa-bbbb-cccc', 'occurrence' => 'PKSA-aaaa-bbbb-cccc',
             'severity' => 'critical', 'confidence' => 'unknown', 'cve' => null, 'cwe' => null, 'cvss_tenths' => null, 'cvss_vector' => null,
@@ -432,7 +435,7 @@ final class ReleaseAdmissionTest extends TestCase
     #[Test]
     public function countsTheBlockingFindingsOfEveryProviderOfTheScan(): void
     {
-        $source = SecurityFinding::fromArray(array_replace($this->finding('semgrep', 'vendor/http', 'kcode.php.eval', 'high')->toArray(), [
+        $source = SecurityFindingReader::read(array_replace(SecurityFindingRecord::fields($this->finding('semgrep', 'vendor/http', 'kcode.php.eval', 'high')), [
             'category' => 'sast', 'subject_kind' => 'source', 'subject' => 'src/Http.php', 'line' => 7,
         ]));
 
@@ -604,7 +607,7 @@ final class ReleaseAdmissionTest extends TestCase
             $ids,
         );
         $configuration = SecurityConfiguration::fromJson(json_encode(['schema_version' => '1.0', 'required' => $required ?? array_keys($findings), 'providers' => $entries], JSON_THROW_ON_ERROR));
-        $policy = SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => $severity]);
+        $policy = SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => $severity]);
         $context = new EvidenceContext($configuration, $policy, new ScannedSource($revision, str_repeat('b', 64), $dirty), str_repeat('c', 32));
         $scope = SecurityEvidence::scope($context);
         $reports = [];
@@ -618,7 +621,7 @@ final class ReleaseAdmissionTest extends TestCase
 
     private function finding(string $provider, string $package, string $rule, string $severity): SecurityFinding
     {
-        return SecurityFinding::fromArray([
+        return SecurityFindingReader::read([
             'schema_version' => '1.0', 'provider' => $provider, 'provider_version' => '1.0.0', 'provider_sha256' => str_repeat('a', 64),
             'category' => 'sca', 'subject_kind' => 'package', 'subject' => $package, 'line' => null, 'rule' => $rule, 'occurrence' => $rule,
             'severity' => $severity, 'confidence' => 'unknown', 'cve' => null, 'cwe' => null, 'cvss_tenths' => null, 'cvss_vector' => null,

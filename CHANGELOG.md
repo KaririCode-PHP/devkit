@@ -10,6 +10,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [1.16.1] — 2026-12-30
+
+### Added
+
+- The quality record of this release against Specification 4.11.1 (§29.4), `docs/quality/QD-V4111-COMPLIANCE.md`.
+  1.16.0 was published without one.
+- The conformance suite (§29.2) also refuses conversions to or from arrays, accessors and mutators over stored
+  state, method names that contradict their declarations, exceptions built outside their named constructors, and
+  inheritance deeper than two levels (issue #123).
+
+### Changed
+
+- Decode security findings and policies at the interchange boundary and project the finding record in a dedicated
+  output class. The evidence, SARIF, fingerprints and digests are byte for byte those of 1.16.0 (ADR-042, issue #123).
+- A finding record that breaks several rules may be refused with the message of another of them; it is still refused.
+
+### Fixed
+
+- Declare the component against Specification 4.11.1, the version it bundles since 1.16.0; `kcode spec:check`
+  warned about the difference.
+- The CI example of `docs/CI.md` pins the PHAR of 1.16.0 instead of 1.9.2.
+
+---
+
 ## [1.16.0] — 2026-12-29
 
 ### Added
@@ -629,7 +653,8 @@ First tagged release of the CLI toolchain. It combines the initial feature set (
 
 ---
 
-[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.16.0...HEAD
+[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.16.1...HEAD
+[1.16.1]: https://github.com/KaririCode-PHP/devkit/compare/v1.16.0...v1.16.1
 [1.16.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.14.2...v1.15.0
 [1.14.2]: https://github.com/KaririCode-PHP/devkit/compare/v1.14.1...v1.14.2

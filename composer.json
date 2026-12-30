@@ -102,7 +102,7 @@
             "asvs": {
                 "level": 1
             },
-            "spec": "4.11.0"
+            "spec": "4.11.1"
         }
     },
     "minimum-stability": "stable",

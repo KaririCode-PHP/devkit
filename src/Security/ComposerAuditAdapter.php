@@ -336,7 +336,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
 
     private function finding(string $package, string $rule, string $severity, ?string $cve): SecurityFinding
     {
-        return SecurityFinding::fromArray([
+        return SecurityFindingReader::read([
             'schema_version' => '1.0', 'provider' => $this->id(), 'provider_version' => $this->version,
             'provider_sha256' => $this->sha256, 'category' => 'sca', 'subject_kind' => 'package',
             'subject' => $package, 'line' => null, 'rule' => $rule, 'occurrence' => $rule,

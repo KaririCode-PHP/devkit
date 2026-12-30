@@ -15,7 +15,7 @@ final readonly class FindingSet
     {
         $unique = [];
         foreach ($findings as $finding) {
-            $unique[$finding->canonicalJson()] = $finding;
+            $unique[SecurityFindingRecord::canonicalJson($finding)] = $finding;
         }
         ksort($unique, SORT_STRING);
 

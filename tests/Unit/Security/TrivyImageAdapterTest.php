@@ -19,6 +19,7 @@ use KaririCode\Devkit\Security\FindingClassification;
 use KaririCode\Devkit\Security\ImageSelection;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\TrivyFiles;
 use KaririCode\Devkit\Security\TrivyImageAdapter;
 use Override;
@@ -145,12 +146,12 @@ final class TrivyImageAdapterTest extends TestCase
             ['composer-vendor/phpmailer/phpmailer@v5.2.17', 'GHSA-f7hx-fqxw-rvvj', 'high', null, null, null, null],
         ], $this->rows($findings));
         foreach ($findings as $finding) {
-            $record = $finding->toArray();
+            $record = SecurityFindingRecord::fields($finding);
             $this->assertSame(['trivy-image', '0.77.0', str_repeat('a', 64), 'infrastructure', 'package', null, 'unknown'], [
                 $record['provider'], $record['provider_version'], $record['provider_sha256'], $record['category'], $record['subject_kind'], $record['line'], $record['confidence'],
             ]);
             $this->assertSame($record['rule'], $record['occurrence']);
-            $this->assertStringNotContainsString('canary', $finding->canonicalJson());
+            $this->assertStringNotContainsString('canary', SecurityFindingRecord::canonicalJson($finding));
         }
         $this->assertSame(
             ['id' => self::IMAGE_ID, 'os' => null, 'end_of_life' => false, 'inventories' => ['alpine (os-pkgs)', 'composer-vendor (lang-pkgs)', 'node-pkg (lang-pkgs)']],
@@ -628,7 +629,7 @@ final class TrivyImageAdapterTest extends TestCase
     {
         $rows = [];
         foreach ($findings as $finding) {
-            $record = $finding->toArray();
+            $record = SecurityFindingRecord::fields($finding);
             $rows[] = [$record['subject'], $record['rule'], $record['severity'], $record['cve'], $record['cwe'], $record['cvss_tenths'], $record['cvss_vector']];
         }
         sort($rows);

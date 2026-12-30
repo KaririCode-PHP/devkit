@@ -12,7 +12,7 @@ use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
-use KaririCode\Devkit\Security\SecurityPolicy;
+use KaririCode\Devkit\Security\SecurityPolicyReader;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -134,7 +134,7 @@ final class ComposerTransportTest extends TestCase
     #[Test]
     public function scopeBindsTransportAndRejectsEvidenceFromAnotherEndpoint(): void
     {
-        $policy = SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']);
+        $policy = SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']);
         $source = new ScannedSource(str_repeat('a', 40), str_repeat('b', 64), false);
         $direct = SecurityConfiguration::fromJson(self::document(['mode' => 'direct']));
         $proxy = SecurityConfiguration::fromJson(self::document(['mode' => 'proxy', 'endpoint' => 'https://proxy.example.invalid:443']));
@@ -154,7 +154,7 @@ final class ComposerTransportTest extends TestCase
     public function rejectsUnauthorizedExecutionEnvironment(string $name): void
     {
         $config = SecurityConfiguration::fromJson(self::document(['mode' => 'direct']));
-        $policy = SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']);
+        $policy = SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']);
         $source = new ScannedSource(str_repeat('a', 40), str_repeat('b', 64), false);
         $this->expectException(InvalidArgumentException::class);
         new SecurityOrchestrator()->run($config, $policy, $source, new ExecutionPlan(__DIR__, [], [$name => 'canary']));

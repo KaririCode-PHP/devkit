@@ -19,7 +19,8 @@ use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityFinding;
-use KaririCode\Devkit\Security\SecurityPolicy;
+use KaririCode\Devkit\Security\SecurityFindingReader;
+use KaririCode\Devkit\Security\SecurityPolicyReader;
 
 require __DIR__ . '/../vendor/autoload.php';
 
@@ -55,7 +56,7 @@ require __DIR__ . '/../vendor/autoload.php';
             'timeout_ms' => 5000, 'output_bytes' => 4096,
         ]],
     ], JSON_THROW_ON_ERROR));
-    $policy = SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']);
+    $policy = SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']);
     $revision = str_repeat('a', 40);
     $source = hash('sha256', 'synthetic source fixture');
     $run = bin2hex(random_bytes(16));
@@ -63,7 +64,7 @@ require __DIR__ . '/../vendor/autoload.php';
     $scope = SecurityEvidence::scope($context);
     $executor = new PinnedProviderExecutor();
     $runFixture = (static fn(string $code, int $timeout = 5000, int $budget = 4096, ?string $digest = null): ExecutableAdmission|BoundedResult => $executor->execute(new ProviderPin($path, $digest ?? $pin, new ExecutionBudget($timeout, $budget)), ['-n', '-r', $code], __DIR__, []));
-    $finding = static fn(string $severity): SecurityFinding => SecurityFinding::fromArray([
+    $finding = static fn(string $severity): SecurityFinding => SecurityFindingReader::read([
         'schema_version' => '1.0', 'provider' => 'fixture', 'provider_version' => '1.0', 'provider_sha256' => $pin,
         'rule' => 'fixture-rule', 'category' => 'sast', 'subject_kind' => 'source', 'subject' => 'src/Fixture.php',
         'line' => 1, 'occurrence' => 'case-1', 'severity' => $severity, 'confidence' => 'unknown',

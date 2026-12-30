@@ -15,8 +15,11 @@ use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\SecurityFindingReader;
+use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
 use KaririCode\Devkit\Security\SecurityPolicy;
+use KaririCode\Devkit\Security\SecurityPolicyReader;
 use KaririCode\Devkit\Security\SecurityProviderAdapter;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -54,7 +57,7 @@ final class SecurityOrchestratorTest extends TestCase
 
     private function policy(): SecurityPolicy
     {
-        return SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']);
+        return SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']);
     }
 
     /**
@@ -163,7 +166,7 @@ final class SecurityOrchestratorTest extends TestCase
     public function recordsHowEachProviderEnded(): void
     {
         $pin = (string) hash_file('sha256', $this->php());
-        $finding = static fn(BoundedResult $result): array => [SecurityFinding::fromArray([
+        $finding = static fn(BoundedResult $result): array => [SecurityFindingReader::read([
             'schema_version' => '1.0', 'provider' => 'complete', 'provider_version' => '1.0', 'provider_sha256' => $pin,
             'rule' => 'rule-' . trim($result->stdout), 'category' => 'sast', 'subject_kind' => 'source', 'subject' => 'src/File.php',
             'line' => 1, 'occurrence' => 'case-1', 'severity' => 'high', 'confidence' => 'low',
@@ -197,7 +200,7 @@ final class SecurityOrchestratorTest extends TestCase
             $this->assertSame($statuses[$report->provider][3], $report->status, $report->provider);
             $this->assertSame('complete' === $report->provider ? 1 : 0, \count($report->findings), $report->provider);
         }
-        $this->assertSame('rule-x', $reports[0]->findings[0]->toArray()['rule']);
+        $this->assertSame('rule-x', SecurityFindingRecord::fields($reports[0]->findings[0])['rule']);
         $this->assertFalse($result['decision']['passed']);
         $this->assertStringNotContainsString('secret text', $result['evidence']);
     }

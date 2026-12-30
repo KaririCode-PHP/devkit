@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Conformance;
 
+use PhpParser\Node\Identifier;
+use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
@@ -72,6 +74,66 @@ final class SourceConformanceTest extends TestCase
     }
 
     #[Test]
+    public function sourceDoesNotConvertTypesToOrFromArrays(): void
+    {
+        foreach (self::sourceTypes() as $file => $type) {
+            foreach ($type->getMethods() as $method) {
+                self::assertNotContains(strtolower($method->name->toString()), ['toarray', 'fromarray', 'jsonserialize', 'serialize', 'unserialize'], $file . ':' . $method->getStartLine());
+            }
+        }
+    }
+
+    #[Test]
+    public function sourceMethodNamesDoNotContradictTheirDeclarations(): void
+    {
+        foreach (self::sourceTypes() as $file => $type) {
+            foreach ($type->getMethods() as $method) {
+                $name = $method->name->toString();
+                $place = $file . ':' . $method->getStartLine();
+                $returns = $method->returnType instanceof Identifier ? $method->returnType->toString() : null;
+                self::assertFalse(1 === preg_match('/^get[A-Z]/', $name) && [] === $method->params, $place);
+                self::assertDoesNotMatchRegularExpression('/^set[A-Z]/', $name, $place);
+                self::assertFalse(1 === preg_match('/^(?:is|has|can|should|was|needs)[A-Z]/', $name) && 'bool' !== $returns, $place);
+                self::assertFalse(1 === preg_match('/^(?:get|to|as)[A-Z]/', $name) && 'void' === $returns, $place);
+            }
+        }
+    }
+
+    #[Test]
+    public function finalExceptionsAreBuiltOnlyByTheirNamedConstructors(): void
+    {
+        foreach (self::sourceTypes() as $file => $type) {
+            $isException = str_contains($file, '/src/Exception/');
+            foreach ($type->getMethods() as $method) {
+                $returns = $method->returnType instanceof Name ? $method->returnType->getLast() : '';
+                self::assertFalse(! $isException && str_ends_with($returns, 'Exception'), $file . ':' . $method->getStartLine());
+            }
+            if ($isException && $type instanceof Class_) {
+                self::assertTrue($type->isAbstract() || ($type->isFinal() && true === $type->getMethod('__construct')?->isPrivate()), $file);
+            }
+        }
+    }
+
+    #[Test]
+    public function sourceInheritanceIsAtMostTwoLevelsDeep(): void
+    {
+        $parents = [];
+        foreach (self::sourceTypes() as $type) {
+            if ($type instanceof Class_ && $type->name instanceof Identifier && $type->extends instanceof Name) {
+                $parents[$type->name->toString()] = $type->extends->getLast();
+            }
+        }
+        foreach (array_keys($parents) as $class) {
+            // The levels inside this package; a parent of PHP itself ends the chain.
+            $depth = 0;
+            for ($parent = $parents[$class]; isset($parents[$parent]); $parent = $parents[$parent]) {
+                ++$depth;
+            }
+            self::assertLessThanOrEqual(2, $depth, $class);
+        }
+    }
+
+    #[Test]
     public function sourceDoesNotDeclareStaticStorageOrGlobalBindings(): void
     {
         $parser = new ParserFactory()->createForNewestSupportedVersion();
@@ -122,6 +184,20 @@ final class SourceConformanceTest extends TestCase
         // #[Test] attribute. Reject the former, including docblock @test.
         return $method->isPublic() && (str_starts_with($method->name->toString(), 'test')
             || preg_match('/(?:^|\s)@test(?:\s|$)/', $method->getDocComment()?->getText() ?? '') === 1);
+    }
+
+    /** @return iterable<string, ClassLike> Each named type of src/ by its file; no file declares two */
+    private static function sourceTypes(): iterable
+    {
+        $parser = new ParserFactory()->createForNewestSupportedVersion();
+        $finder = new NodeFinder();
+        foreach (self::phpFiles('src') as $file) {
+            foreach ($finder->findInstanceOf($parser->parse(self::read($file)) ?? [], ClassLike::class) as $type) {
+                if (null !== $type->name) {
+                    yield $file => $type;
+                }
+            }
+        }
     }
 
     /** @return iterable<string> */

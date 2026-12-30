@@ -8,6 +8,7 @@ use KaririCode\Devkit\Security\ConfigurationScope;
 use KaririCode\Devkit\Security\ExecutionBudget;
 use KaririCode\Devkit\Security\RuleEngine;
 use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\SemgrepAdapter;
 use KaririCode\Devkit\Security\SourceScope;
 use KaririCode\Devkit\Security\Workspace;
@@ -55,7 +56,7 @@ require __DIR__ . '/../vendor/autoload.php';
         );
 
         return array_map(static function (SecurityFinding $finding): array {
-            $fields = $finding->toArray();
+            $fields = SecurityFindingRecord::fields($finding);
             unset($fields['provider'], $fields['provider_version'], $fields['provider_sha256']);
 
             return $fields;

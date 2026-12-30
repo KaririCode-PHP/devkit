@@ -193,7 +193,7 @@ final readonly class SemgrepAdapter implements ScanProvider
         $classification = $this->classification(Decoded::object($object->extra ?? null));
         $position = $this->position(Decoded::object($object->start ?? null), Decoded::object($object->end ?? null));
 
-        return SecurityFinding::fromArray([
+        return SecurityFindingReader::read([
             'schema_version' => '1.0', 'provider' => $this->id(), 'provider_version' => $this->version,
             'provider_sha256' => $this->sha256, 'category' => $this->scope instanceof ConfigurationScope ? 'configuration' : 'sast', 'subject_kind' => 'source',
             'subject' => $path, 'line' => $position[0], 'rule' => $rule,

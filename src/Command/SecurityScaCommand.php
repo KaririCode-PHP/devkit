@@ -98,7 +98,7 @@ final class SecurityScaCommand extends AbstractCommand
                     'sha256' => $options['composer-sha256'], 'timeout_ms' => 120_000, 'output_bytes' => 4_194_304,
                 ]],
             ], JSON_THROW_ON_ERROR));
-            $policy = SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => 'info']);
+            $policy = new SecurityPolicy('info');
             $result = new SecurityOrchestrator()->run(
                 $configuration,
                 $policy,

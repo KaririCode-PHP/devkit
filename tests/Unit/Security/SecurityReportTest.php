@@ -10,7 +10,9 @@ use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanResult;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\SecurityFindingReader;
 use KaririCode\Devkit\Security\SecurityPolicy;
+use KaririCode\Devkit\Security\SecurityPolicyReader;
 use KaririCode\Devkit\Security\SecurityReport;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -342,7 +344,7 @@ final class SecurityReportTest extends TestCase
 
     private function policy(string $threshold): SecurityPolicy
     {
-        return SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => $threshold]);
+        return SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => $threshold]);
     }
 
     /**
@@ -362,7 +364,7 @@ final class SecurityReportTest extends TestCase
 
     private function source(string $provider, string $rule, string $file, int $line, string $severity, ?string $weakness, string $category = 'sast'): SecurityFinding
     {
-        return SecurityFinding::fromArray([
+        return SecurityFindingReader::read([
             'schema_version' => '1.0', 'provider' => $provider, 'provider_version' => '1.0', 'provider_sha256' => self::PIN, 'rule' => $rule,
             'category' => $category, 'subject_kind' => 'source', 'subject' => $file, 'line' => $line, 'occurrence' => $line . ':1-' . $line . ':9',
             'severity' => $severity, 'confidence' => 'medium', 'cwe' => $weakness, 'cve' => null, 'cvss_tenths' => null, 'cvss_vector' => null,
@@ -371,7 +373,7 @@ final class SecurityReportTest extends TestCase
 
     private function package(string $provider, string $rule, string $package, string $severity, ?string $vulnerability, ?string $weakness = null, ?int $score = null, ?string $vector = null): SecurityFinding
     {
-        return SecurityFinding::fromArray([
+        return SecurityFindingReader::read([
             'schema_version' => '1.0', 'provider' => $provider, 'provider_version' => '1.0', 'provider_sha256' => self::PIN, 'rule' => $rule,
             'category' => 'sca', 'subject_kind' => 'package', 'subject' => $package, 'line' => null, 'occurrence' => 'advisory',
             'severity' => $severity, 'confidence' => 'medium', 'cwe' => $weakness, 'cve' => $vulnerability, 'cvss_tenths' => $score, 'cvss_vector' => $vector,

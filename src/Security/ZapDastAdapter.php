@@ -346,7 +346,7 @@ final class ZapDastAdapter implements ScanProvider
 
     private function finding(string $subject, string $rule, FindingClassification $classification): SecurityFinding
     {
-        return SecurityFinding::fromArray([
+        return SecurityFindingReader::read([
             'schema_version' => '1.0', 'provider' => self::ID, 'provider_version' => $this->version,
             'provider_sha256' => $this->sha256, 'category' => 'other', 'subject_kind' => 'control',
             'subject' => $subject,

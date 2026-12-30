@@ -17,6 +17,7 @@ use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\SecurityFindingRecord;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -82,7 +83,7 @@ final class ComposerAuditAdapterTest extends TestCase
         $this->assertSame('.kcode/composer.lock', $adapter->lock());
         $this->assertNull($adapter->refusal());
         $this->assertSame([...self::AUDIT, '--working-dir=.kcode'], $adapter->arguments());
-        $record = $adapter->normalize(new BoundedResult(ExecutionOutcome::Completed, 1, self::ONE_ADVISORY, ''))[0]->toArray();
+        $record = SecurityFindingRecord::fields($adapter->normalize(new BoundedResult(ExecutionOutcome::Completed, 1, self::ONE_ADVISORY, ''))[0]);
         $this->assertSame('composer-audit-toolchain', $record['provider']);
     }
 
@@ -222,7 +223,7 @@ final class ComposerAuditAdapterTest extends TestCase
         $findings = $this->normalize('2.11.3', self::ONE_ADVISORY, 1);
 
         $this->assertCount(1, $findings);
-        $record = $findings[0]->toArray();
+        $record = SecurityFindingRecord::fields($findings[0]);
         $this->assertSame('sca', $record['category']);
         $this->assertSame('package', $record['subject_kind']);
         $this->assertSame('erusev/parsedown', $record['subject']);
@@ -230,7 +231,7 @@ final class ComposerAuditAdapterTest extends TestCase
         $this->assertSame('CVE-2019-10905', $record['cve']);
         $this->assertSame('high', $record['severity']);
         $this->assertSame('2.11.3', $record['provider_version']);
-        $this->assertStringNotContainsString('canary', $findings[0]->canonicalJson());
+        $this->assertStringNotContainsString('canary', SecurityFindingRecord::canonicalJson($findings[0]));
     }
 
     #[Test]
@@ -239,24 +240,24 @@ final class ComposerAuditAdapterTest extends TestCase
         $withoutSeverity = str_replace('"severity":"low"', '"severity":null', self::TWO_PACKAGES);
         $bySubject = [];
         foreach ($this->normalize('2.11.3', $withoutSeverity, 1) as $finding) {
-            $bySubject[(string) $finding->toArray()['subject']][] = $finding->toArray();
+            $bySubject[(string) SecurityFindingRecord::fields($finding)['subject']][] = SecurityFindingRecord::fields($finding);
         }
 
         $this->assertCount(2, $bySubject['erusev/parsedown']);
         $this->assertNull($bySubject['paragonie/random_compat'][0]['cve']);
         $this->assertSame('unknown', $bySubject['paragonie/random_compat'][0]['severity']);
         $unlisted = str_replace('"severity":"high"', '"severity":"catastrophic"', self::ONE_ADVISORY);
-        $this->assertSame('unknown', $this->normalize('2.11.3', $unlisted, 1)[0]->toArray()['severity']);
+        $this->assertSame('unknown', SecurityFindingRecord::fields($this->normalize('2.11.3', $unlisted, 1)[0])['severity']);
         $graded = str_replace('"severity":"high"', '"severity":["high"]', self::ONE_ADVISORY);
-        $this->assertSame('unknown', $this->normalize('2.11.3', $graded, 1)[0]->toArray()['severity']);
+        $this->assertSame('unknown', SecurityFindingRecord::fields($this->normalize('2.11.3', $graded, 1)[0])['severity']);
         $bare = '{"advisories":{"erusev/parsedown":[{"advisoryId":"PKSA-x5pn-v2gj-rt1g","packageName":"erusev/parsedown"}]},"abandoned":[]}';
-        $this->assertSame(['unknown', null], [$this->normalize('2.11.3', $bare, 1)[0]->toArray()['severity'], $this->normalize('2.11.3', $bare, 1)[0]->toArray()['cve']]);
+        $this->assertSame(['unknown', null], [SecurityFindingRecord::fields($this->normalize('2.11.3', $bare, 1)[0])['severity'], SecurityFindingRecord::fields($this->normalize('2.11.3', $bare, 1)[0])['cve']]);
     }
 
     #[Test]
     public function reportsAbandonedPackagesAsFindingsOfUnknownSeverity(): void
     {
-        $record = $this->normalize('2.11.3', self::ABANDONED, 1)[0]->toArray();
+        $record = SecurityFindingRecord::fields($this->normalize('2.11.3', self::ABANDONED, 1)[0]);
 
         $this->assertSame('fzaninotto/faker', $record['subject']);
         $this->assertSame('composer-abandoned', $record['rule']);

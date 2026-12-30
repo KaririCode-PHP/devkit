@@ -22,7 +22,7 @@ A policy has exactly two keys: `schema_version`, which is `1.0`, and `minimum_bl
 {"minimum_blocking_severity":"high","schema_version":"1.0"}
 ```
 
-`SecurityPolicy::fromArray()` takes data that is already decoded and trusted. It is not a parser of raw JSON, and the order of the keys does not matter to it. `TrustedPolicyLoader::policy()` loads a policy document and requires exactly the bytes shown above for the chosen severity ([SPEC-014](SPEC-014-security-orchestration.md)).
+`SecurityPolicyReader::read()` takes data that is already decoded and trusted. It is not a parser of raw JSON, and the order of the keys does not matter to it. `TrustedPolicyLoader::policy()` loads a policy document and requires exactly the bytes shown above for the chosen severity ([SPEC-014](SPEC-014-security-orchestration.md)).
 
 There is no default threshold: the owner selects one. No exception and no override of the policy exists.
 

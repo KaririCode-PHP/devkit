@@ -163,8 +163,8 @@ Download the release PHAR and its checksum, and install the PHAR only when the
 checksum matches (Linux and WSL2):
 
 ```bash
-curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.16.0/kcode.phar
-curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.16.0/kcode.phar.sha256
+curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.16.1/kcode.phar
+curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.16.1/kcode.phar.sha256
 sha256sum -c kcode.phar.sha256 && sudo install -m 0755 kcode.phar /usr/local/bin/kcode
 kcode --version
 ```
@@ -172,7 +172,7 @@ kcode --version
 Or install it with Composer, and add Composer's global bin directory to `PATH`:
 
 ```bash
-composer global require kariricode/devkit:1.16.0
+composer global require kariricode/devkit:1.16.1
 ```
 
 [Releases](docs/RELEASES.md) describes the verification in detail and how to
@@ -381,13 +381,13 @@ Declared in `composer.json` under `extra.kariricode`, and checked by
 
 | Standard | Declared |
 |---|---|
-| KaririCode Specification | 4.11.0 |
+| KaririCode Specification | 4.11.1 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 1 |
 
 [SECURITY.md](SECURITY.md#asvs-50-map) maps each level 1 requirement of the
 ASVS to the test that verifies it, or says why it does not apply. The
-[quality record](docs/quality/QD-V4110-COMPLIANCE.md) has the measured result of
+[quality record](docs/quality/QD-V4111-COMPLIANCE.md) has the measured result of
 each gate and the known divergences from the Specification. `kcode` checks other
 projects against the version of the Specification it bundles, whose tag, commit
 and digest are in
@@ -426,8 +426,9 @@ The DevKit also provides its [full mutation campaign](docs/MUTATION.md#devkit-se
 The Specification §29.1 aliases (since 1.16.0) are `composer phpstan`, `composer cs-check`,
 `composer complexity`, `composer perf-audit`, `composer test` and `composer psalm`.
 They delegate to the DevKit commands using the committed configuration.
-`composer test-conformance` (since 1.16.0) runs the initial source and test naming
-checks from §29.2; this is partial coverage of the conformance rules.
+`composer test-conformance` (since 1.16.0) runs the source and test
+checks of §29.2 that a syntax tree can decide; the [quality record](docs/quality/QD-V4111-COMPLIANCE.md)
+names the rules it leaves to a reviewer.
 [Building](docs/BUILDING.md) describes the PHAR build, and [CI](docs/CI.md)
 the gates a pull request passes.
 

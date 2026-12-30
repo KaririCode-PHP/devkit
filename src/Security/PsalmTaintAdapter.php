@@ -144,7 +144,7 @@ final readonly class PsalmTaintAdapter implements ScanProvider
             throw PsalmInvalidReportException::issueOutsideSource();
         }
 
-        return SecurityFinding::fromArray([
+        return SecurityFindingReader::read([
             'schema_version' => '1.0', 'provider' => self::ID, 'provider_version' => $this->version,
             'provider_sha256' => $this->sha256, 'category' => 'sast', 'subject_kind' => 'source',
             'subject' => $file, 'line' => $position[0], 'rule' => $issue->type,

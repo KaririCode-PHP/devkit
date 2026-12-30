@@ -15,6 +15,7 @@ use KaririCode\Devkit\Exception\PsalmUnsupportedVersionException;
 use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\PsalmTaintAdapter;
+use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\SourceScope;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -171,9 +172,9 @@ final class PsalmTaintAdapterTest extends TestCase
             'line' => 13, 'occurrence' => '13:21-13:77', 'provider' => 'psalm-taint', 'provider_sha256' => str_repeat('a', 64),
             'provider_version' => '6.21.4', 'rule' => 'TaintedSql', 'schema_version' => '1.0', 'severity' => 'unknown',
             'subject' => 'src/Page.php', 'subject_kind' => 'source',
-        ], $findings[0]->toArray());
-        $this->assertSame(['TaintedHtml', 18, '18:14-19:5'], [$findings[1]->toArray()['rule'], $findings[1]->toArray()['line'], $findings[1]->toArray()['occurrence']]);
-        $exported = $findings[0]->canonicalJson() . $findings[1]->canonicalJson();
+        ], SecurityFindingRecord::fields($findings[0]));
+        $this->assertSame(['TaintedHtml', 18, '18:14-19:5'], [SecurityFindingRecord::fields($findings[1])['rule'], SecurityFindingRecord::fields($findings[1])['line'], SecurityFindingRecord::fields($findings[1])['occurrence']]);
+        $exported = SecurityFindingRecord::canonicalJson($findings[0]) . SecurityFindingRecord::canonicalJson($findings[1]);
         $this->assertStringNotContainsString('canary', $exported);
     }
 

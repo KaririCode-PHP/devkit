@@ -10,8 +10,11 @@ use KaririCode\Devkit\Security\ReportOrigin;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\SecurityFindingReader;
+use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\SecurityPolicyEngine;
+use KaririCode\Devkit\Security\SecurityPolicyReader;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -46,7 +49,7 @@ final class SecurityPolicyEngineTest extends TestCase
 
     private function policy(string $minimum = 'high'): SecurityPolicy
     {
-        return SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => $minimum]);
+        return SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => $minimum]);
     }
 
     /** @param list<SecurityFinding> $findings */
@@ -57,7 +60,7 @@ final class SecurityPolicyEngineTest extends TestCase
 
     private function finding(string $severity, string $provider = 'audit'): SecurityFinding
     {
-        return SecurityFinding::fromArray([
+        return SecurityFindingReader::read([
             'schema_version' => '1.0', 'provider' => $provider, 'provider_version' => '1.0',
             'provider_sha256' => $this->pin(), 'rule' => 'rule', 'category' => 'sast',
             'subject_kind' => 'source', 'subject' => 'src/File.php', 'line' => 1, 'occurrence' => 'case-1',
@@ -137,7 +140,7 @@ final class SecurityPolicyEngineTest extends TestCase
         ];
 
         $this->assertSame([
-            'blocking_finding:audit:' . hash('sha256', $blocking->canonicalJson()),
+            'blocking_finding:audit:' . hash('sha256', SecurityFindingRecord::canonicalJson($blocking)),
             'duplicate:audit',
             'finding_origin_mismatch:audit',
             'incomplete:audit:timeout',
@@ -231,6 +234,6 @@ final class SecurityPolicyEngineTest extends TestCase
     public function unknownPolicyFieldsCannotBeAdmitted(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high', 'allow_skips' => true]);
+        SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high', 'allow_skips' => true]);
     }
 }

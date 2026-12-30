@@ -20,8 +20,7 @@ final readonly class PublicValkeyProvenance
 
     public static function contains(string $root, SecurityFinding $finding): bool
     {
-        $data = $finding->toArray();
-        if ('generic-api-key' !== $data['rule']) {
+        if ('generic-api-key' !== $finding->rule) {
             return false;
         }
         $record = self::record();
@@ -29,7 +28,7 @@ final readonly class PublicValkeyProvenance
             return false;
         }
 
-        return self::matchesRecord(root: $root, data: $data, occurrences: $record['occurrences'], values: ['{revision}' => $record['revision'], '{catalog_digest}' => $record['catalog_digest']]);
+        return self::matchesRecord(root: $root, finding: $finding, occurrences: $record['occurrences'], values: ['{revision}' => $record['revision'], '{catalog_digest}' => $record['catalog_digest']]);
     }
 
     /** @return array{occurrences: array<mixed>, revision: string, catalog_digest: string, manifest: string}|null */
@@ -62,17 +61,16 @@ final readonly class PublicValkeyProvenance
     }
 
     /**
-     * @param array<string, string|int|null> $data
      * @param array<mixed> $occurrences
      * @param array<string, string> $values
      */
-    private static function matchesRecord(string $root, array $data, array $occurrences, array $values): bool
+    private static function matchesRecord(string $root, SecurityFinding $finding, array $occurrences, array $values): bool
     {
         foreach ($occurrences as $occurrence) {
-            if (! \is_array($occurrence) || $data['subject'] !== ($occurrence['path'] ?? null) || $data['line'] !== ($occurrence['line'] ?? null)) {
+            if (! \is_array($occurrence) || $finding->subject !== ($occurrence['path'] ?? null) || $finding->line !== ($occurrence['line'] ?? null)) {
                 continue;
             }
-            if (self::matchesOccurrence(root: $root, data: $data, expected: $occurrence, values: $values)) {
+            if (self::matchesOccurrence(root: $root, finding: $finding, expected: $occurrence, values: $values)) {
                 return true;
             }
         }
@@ -81,22 +79,21 @@ final readonly class PublicValkeyProvenance
     }
 
     /**
-     * @param array<string, string|int|null> $data
      * @param array<mixed> $expected
      * @param array<string, string> $values
      */
-    private static function matchesOccurrence(string $root, array $data, array $expected, array $values): bool
+    private static function matchesOccurrence(string $root, SecurityFinding $finding, array $expected, array $values): bool
     {
         $expectation = self::sourceExpectation($expected);
-        if (null === $expectation || ! \is_int($data['line']) || $data['line'] < 1) {
+        if (null === $expectation || null === $finding->line) {
             return false;
         }
         $source = self::read($root . '/' . $expectation['path'], 8_388_608);
-        if (null === $source || ! self::hasDigest($source, $expectation['digest']) || self::lineAt($source, $data['line']) !== strtr($expectation['assignment'], $values)) {
+        if (null === $source || ! self::hasDigest($source, $expectation['digest']) || self::lineAt($source, $finding->line) !== strtr($expectation['assignment'], $values)) {
             return false;
         }
 
-        return self::matchesColumns(line: $data['line'], observed: $data['occurrence'], columns: $expected['columns'] ?? null);
+        return self::matchesColumns(line: $finding->line, observed: $finding->occurrence, columns: $expected['columns'] ?? null);
     }
 
     /**
@@ -112,7 +109,7 @@ final readonly class PublicValkeyProvenance
         return ['path' => $path, 'assignment' => $assignment, 'digest' => $digest];
     }
 
-    private static function matchesColumns(int $line, string|int|null $observed, mixed $columns): bool
+    private static function matchesColumns(int $line, string $observed, mixed $columns): bool
     {
         if (! \is_array($columns)) {
             return false;

@@ -78,7 +78,7 @@ final readonly class SecurityEvidence
             if ($total > self::MAX_FINDINGS) {
                 throw EvidenceBudgetExceededException::findingsExceeded(self::MAX_FINDINGS);
             }
-            $findings = array_map(static fn(SecurityFinding $finding): string => $finding->canonicalJson(), $report->findings);
+            $findings = array_map(SecurityFindingRecord::canonicalJson(...), $report->findings);
             sort($findings, SORT_STRING);
             $records[] = self::encode([
                 'provider' => $report->provider, 'version' => $report->version, 'sha256' => $report->sha256,
@@ -243,7 +243,7 @@ final readonly class SecurityEvidence
             throw InvalidEvidenceFindingException::recordIsMalformed();
         }
 
-        return SecurityFinding::fromArray(Decoded::map($finding) ?? throw InvalidEvidenceFindingException::keyIsMalformed());
+        return SecurityFindingReader::read(Decoded::map($finding) ?? throw InvalidEvidenceFindingException::keyIsMalformed());
     }
 
     private static function encode(mixed $value): string

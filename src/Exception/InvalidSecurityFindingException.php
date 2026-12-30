@@ -19,11 +19,6 @@ final class InvalidSecurityFindingException extends InvalidArgumentException imp
         return new self('Invalid finding envelope.');
     }
 
-    public static function invalidValue(): self
-    {
-        return new self('Invalid finding value.');
-    }
-
     public static function invalidIdentity(): self
     {
         return new self('Invalid finding identity.');
