@@ -20,6 +20,10 @@ final readonly class DocumentationKnowledgeExport
 {
     public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}
 
+    /**
+     * @param ?string $releaseTag The tag as the command line gives it. It is read here, once the provenance is known,
+     *                            because its refusal comes after those of the sources and of the provenance.
+     */
     public function build(string $root, bool $verifyProvenance = false, ?string $releaseTag = null): KnowledgeExport
     {
         $inventory = $this->inventory->discover($root);
