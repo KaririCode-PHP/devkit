@@ -4,12 +4,30 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
+use KaririCode\Devkit\Core\DocumentationArchitecture;
+use KaririCode\Devkit\Core\DocumentationInventory;
 use KaririCode\Devkit\Core\DocumentationKnowledgeExport;
+use KaririCode\Devkit\Core\DocumentationLint;
+use KaririCode\Devkit\Core\DocumentationQuality;
+use KaririCode\Devkit\Core\DocumentationReferences;
+use KaririCode\Devkit\Core\DocumentationSymbols;
+use KaririCode\Devkit\Core\DocumentationTraceability;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Documentation\AnchorRecord;
+use KaririCode\Devkit\Documentation\ArchitectureRecord;
+use KaririCode\Devkit\Documentation\DeclarationsRecord;
+use KaririCode\Devkit\Documentation\ExampleVerificationRecord;
+use KaririCode\Devkit\Documentation\InventoryRecord;
+use KaririCode\Devkit\Documentation\KnowledgeExport;
+use KaririCode\Devkit\Documentation\KnowledgeExportRecord;
+use KaririCode\Devkit\Documentation\LintRecord;
+use KaririCode\Devkit\Documentation\TraceabilityRecord;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationKnowledgeExport::class)]
+#[CoversClass(KnowledgeExport::class)]
+#[CoversClass(KnowledgeExportRecord::class)]
 final class DocumentationKnowledgeExportTest extends DocumentationProjectTestCase
 {
     private const array SECTIONS = ['inventory', 'declarations', 'architecture', 'traceability', 'examples', 'lint', 'references'];
@@ -19,20 +37,22 @@ final class DocumentationKnowledgeExportTest extends DocumentationProjectTestCas
     {
         $this->write('src/Service.php', '<?php namespace Example; class Service {}');
 
-        $export = new DocumentationKnowledgeExport()->build($this->root);
+        $export = KnowledgeExportRecord::fields(new DocumentationKnowledgeExport()->build($this->root));
 
-        $this->assertSame('1.0', $export['schemaVersion']);
-        $this->assertSame(['name' => 'example/library', 'php' => '^8.4'], $export['package']);
-        $this->assertNull($export['revision']);
-        $this->assertFalse($export['provenanceRequested']);
-        $this->assertSame(4, $export['sourceCount']);
-        $this->assertIsArray($export['sections']);
-        $this->assertSame(self::SECTIONS, array_keys($export['sections']));
-        $this->assertSame($this->digest($export['sections']['inventory']), $export['inventorySha256']);
-        $this->assertSame($this->digest($export['sections']), $export['sectionsSha256']);
-        $this->assertSame($this->manifest($export['sections']), $export['manifest']);
-        $this->assertTrue($export['passed']);
-        $this->assertSame([], $export['issues']);
+        $sections = $this->sections();
+        $this->assertSame([
+            'schemaVersion' => '1.0',
+            'package' => ['name' => 'example/library', 'php' => '^8.4'],
+            'revision' => null,
+            'provenanceRequested' => false,
+            'sourceCount' => 4,
+            'inventorySha256' => $this->digest($sections['inventory']),
+            'sectionsSha256' => $this->digest($sections),
+            'manifest' => $this->manifest($sections),
+            'sections' => $sections,
+            'passed' => true,
+            'issues' => [],
+        ], $export);
     }
 
     #[Test]
@@ -41,7 +61,7 @@ final class DocumentationKnowledgeExportTest extends DocumentationProjectTestCas
         unlink($this->root . '/LICENSE');
         $this->write('README.md', "# Example\n\nSee [the guide](docs/missing.md).\n");
 
-        $export = new DocumentationKnowledgeExport()->build($this->root);
+        $export = KnowledgeExportRecord::fields(new DocumentationKnowledgeExport()->build($this->root));
 
         $this->assertFalse($export['passed']);
         $this->assertSame([
@@ -56,7 +76,7 @@ final class DocumentationKnowledgeExportTest extends DocumentationProjectTestCas
         $this->commit('v1.2.3');
         $revision = $this->head();
 
-        $export = new DocumentationKnowledgeExport()->build($this->root, releaseTag: 'v1.2.3');
+        $export = KnowledgeExportRecord::fields(new DocumentationKnowledgeExport()->build($this->root, releaseTag: 'v1.2.3'));
 
         $this->assertTrue($export['provenanceRequested']);
         $this->assertSame($revision, $export['revision']);
@@ -73,7 +93,7 @@ final class DocumentationKnowledgeExportTest extends DocumentationProjectTestCas
     {
         $this->commit('v1.0.0');
 
-        $export = new DocumentationKnowledgeExport()->build($this->root, true, 'v2.0.0');
+        $export = KnowledgeExportRecord::fields(new DocumentationKnowledgeExport()->build($this->root, true, 'v2.0.0'));
 
         $this->assertIsArray($export['sections']);
         $this->assertSame(['Local release tag does not resolve to the inspected revision: v2.0.0'], $export['sections']['release']['issues'] ?? null);
@@ -87,11 +107,31 @@ final class DocumentationKnowledgeExportTest extends DocumentationProjectTestCas
         $this->commit('v1.0.0');
         $this->write('README.md', "# Changed\n");
 
-        $export = new DocumentationKnowledgeExport()->build($this->root, true);
+        $export = KnowledgeExportRecord::fields(new DocumentationKnowledgeExport()->build($this->root, true));
 
         $this->assertSame($this->head(), $export['revision']);
         $this->assertFalse($export['passed']);
         $this->assertSame(['provenance: Source does not match revision: README.md'], $export['issues']);
+    }
+
+    /**
+     * What each service reports of the project, as its own command publishes it.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function sections(): array
+    {
+        $declarations = new DocumentationSymbols()->extract($this->root);
+
+        return [
+            'inventory' => InventoryRecord::fields(new DocumentationInventory()->discover($this->root)),
+            'declarations' => DeclarationsRecord::fields($declarations),
+            'architecture' => ArchitectureRecord::fields(new DocumentationArchitecture()->build($declarations->symbols)),
+            'traceability' => TraceabilityRecord::fields(new DocumentationTraceability()->build($this->root)),
+            'examples' => ExampleVerificationRecord::fields(new DocumentationQuality()->verifyExamples($this->root)),
+            'lint' => LintRecord::fields(new DocumentationLint()->check($this->root)),
+            'references' => AnchorRecord::fields(new DocumentationReferences()->check($this->root)),
+        ];
     }
 
     private function head(): string

@@ -6,11 +6,29 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use Closure;
 use KaririCode\Devkit\Core\DocumentationKnowledgeIntegrity;
+use KaririCode\Devkit\Documentation\AdmittedExport;
+use KaririCode\Devkit\Documentation\ExportedInventory;
+use KaririCode\Devkit\Documentation\KnowledgeInspection;
+use KaririCode\Devkit\Documentation\KnowledgeInspectionRecord;
+use KaririCode\Devkit\Documentation\KnowledgeSection;
+use KaririCode\Devkit\Documentation\Reference;
+use KaririCode\Devkit\Documentation\ReferenceRecord;
+use KaririCode\Devkit\Documentation\SymbolIdentity;
+use KaririCode\Devkit\Documentation\SymbolIdentityRecord;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationKnowledgeIntegrity::class)]
+#[CoversClass(ExportedInventory::class)]
+#[CoversClass(KnowledgeInspection::class)]
+#[CoversClass(KnowledgeInspectionRecord::class)]
+#[CoversClass(KnowledgeSection::class)]
+#[CoversClass(Reference::class)]
+#[CoversClass(ReferenceRecord::class)]
+#[CoversClass(SymbolIdentity::class)]
+#[CoversClass(SymbolIdentityRecord::class)]
+#[CoversClass(AdmittedExport::class)]
 final class DocumentationKnowledgeIntegrityTest extends DocumentationProjectTestCase
 {
     protected function setUp(): void
@@ -27,23 +45,25 @@ final class DocumentationKnowledgeIntegrityTest extends DocumentationProjectTest
         $inspection = new DocumentationKnowledgeIntegrity()->inspect($this->encode($this->export()));
         $digest = hash_file('sha256', $this->root . '/src/Service.php');
 
-        $this->assertSame('example/library', $inspection['package']);
-        $this->assertNull($inspection['revision']);
-        $this->assertNull($inspection['tag']);
-        $this->assertTrue($inspection['passed']);
-        $this->assertFalse($inspection['publicationEligible']);
-        $this->assertSame([], $inspection['issues']);
         $this->assertSame([
-            ['name' => 'Example\\Twin', 'path' => 'src/First.php', 'sha256' => hash_file('sha256', $this->root . '/src/First.php'), 'line' => 1],
-            ['name' => 'Example\\TWIN', 'path' => 'src/Second.php', 'sha256' => hash_file('sha256', $this->root . '/src/Second.php'), 'line' => 1],
-            ['name' => 'Example\\Contract', 'path' => 'src/Service.php', 'sha256' => $digest, 'line' => 1],
-            ['name' => 'Example\\Service', 'path' => 'src/Service.php', 'sha256' => $digest, 'line' => 1],
-        ], $inspection['symbols']);
-        $this->assertSame([
-            ['from' => 'Example\\Service', 'to' => 'Example\\Contract', 'relation' => 'implements', 'status' => 'internal', 'path' => 'src/Service.php', 'line' => 1],
-            ['from' => 'Example\\Service', 'to' => 'Vendor\\Thing', 'relation' => 'property-type', 'status' => 'outside-inventory', 'path' => 'src/Service.php', 'line' => 1],
-            ['from' => 'Example\\Service', 'to' => 'Example\\Twin', 'relation' => 'property-type', 'status' => 'ambiguous', 'path' => 'src/Service.php', 'line' => 1],
-        ], $inspection['references']);
+            'package' => 'example/library',
+            'revision' => null,
+            'tag' => null,
+            'passed' => true,
+            'publicationEligible' => false,
+            'symbols' => [
+                ['name' => 'Example\\Twin', 'path' => 'src/First.php', 'sha256' => hash_file('sha256', $this->root . '/src/First.php'), 'line' => 1],
+                ['name' => 'Example\\TWIN', 'path' => 'src/Second.php', 'sha256' => hash_file('sha256', $this->root . '/src/Second.php'), 'line' => 1],
+                ['name' => 'Example\\Contract', 'path' => 'src/Service.php', 'sha256' => $digest, 'line' => 1],
+                ['name' => 'Example\\Service', 'path' => 'src/Service.php', 'sha256' => $digest, 'line' => 1],
+            ],
+            'references' => [
+                ['from' => 'Example\\Service', 'to' => 'Example\\Contract', 'relation' => 'implements', 'status' => 'internal', 'path' => 'src/Service.php', 'line' => 1],
+                ['from' => 'Example\\Service', 'to' => 'Vendor\\Thing', 'relation' => 'property-type', 'status' => 'outside-inventory', 'path' => 'src/Service.php', 'line' => 1],
+                ['from' => 'Example\\Service', 'to' => 'Example\\Twin', 'relation' => 'property-type', 'status' => 'ambiguous', 'path' => 'src/Service.php', 'line' => 1],
+            ],
+            'issues' => [],
+        ], KnowledgeInspectionRecord::fields($inspection));
     }
 
     #[Test]
@@ -53,10 +73,10 @@ final class DocumentationKnowledgeIntegrityTest extends DocumentationProjectTest
         $export = $this->export();
         $export['sections']['inventory']['overflow'] = 'beyond the float range';
 
-        $this->assertSame($invalid, new DocumentationKnowledgeIntegrity()->inspect('{'));
+        $this->assertSame($invalid, $this->document('{'));
         // A number beyond the float range decodes to INF, which JSON cannot encode again.
-        $this->assertSame($invalid, new DocumentationKnowledgeIntegrity()->inspect(str_replace('"beyond the float range"', '1e999', $this->encode($export))));
-        $this->assertSame($invalid, new DocumentationKnowledgeIntegrity()->inspect(str_replace('"beyond the float range"', '-1e999', $this->encode($export))));
+        $this->assertSame($invalid, $this->document(str_replace('"beyond the float range"', '1e999', $this->encode($export))));
+        $this->assertSame($invalid, $this->document(str_replace('"beyond the float range"', '-1e999', $this->encode($export))));
     }
 
     /**
@@ -70,9 +90,9 @@ final class DocumentationKnowledgeIntegrityTest extends DocumentationProjectTest
         $export = $tamper($this->export());
         $inspection = new DocumentationKnowledgeIntegrity()->inspect($this->encode($reseal ? $this->reseal($export) : $export));
 
-        $this->assertSame($issues, $inspection['issues']);
-        $this->assertFalse($inspection['passed']);
-        $this->assertFalse($inspection['publicationEligible']);
+        $this->assertSame($issues, $inspection->issues);
+        $this->assertFalse($inspection->passed);
+        $this->assertFalse($inspection->publicationEligible);
     }
 
     /** @return iterable<string, array{Closure(array<array-key, mixed>): array<array-key, mixed>, bool, list<string>}> */
@@ -131,11 +151,11 @@ final class DocumentationKnowledgeIntegrityTest extends DocumentationProjectTest
         $integrity = new DocumentationKnowledgeIntegrity();
 
         $inspection = $integrity->inspect($this->encode($export));
-        $this->assertFalse($inspection['passed']);
-        $this->assertSame(['lint: README.md:2: missing or external local link: missing.md'], $inspection['issues']);
+        $this->assertFalse($inspection->passed);
+        $this->assertSame(['lint: README.md:2: missing or external local link: missing.md'], $inspection->issues);
 
         $inspection = $integrity->inspect($this->encode(self::with($export, ['sourceCount'], 0)));
-        $this->assertSame(['Inventory envelope mismatch.', 'lint: README.md:2: missing or external local link: missing.md'], $inspection['issues']);
+        $this->assertSame(['Inventory envelope mismatch.', 'lint: README.md:2: missing or external local link: missing.md'], $inspection->issues);
     }
 
     #[Test]
@@ -146,30 +166,76 @@ final class DocumentationKnowledgeIntegrityTest extends DocumentationProjectTest
         $release = $this->export(true, 'v1.0.0');
 
         $inspection = $integrity->inspect($this->encode($release));
-        $this->assertSame([], $inspection['issues']);
-        $this->assertTrue($inspection['passed']);
-        $this->assertTrue($inspection['publicationEligible']);
-        $this->assertSame('v1.0.0', $inspection['tag']);
-        $this->assertSame($release['revision'], $inspection['revision']);
+        $this->assertSame([], $inspection->issues);
+        $this->assertTrue($inspection->passed);
+        $this->assertTrue($inspection->publicationEligible);
+        $this->assertSame('v1.0.0', $inspection->tag);
+        $this->assertSame($release['revision'], $inspection->revision);
 
         $provenance = $integrity->inspect($this->encode($this->export(true)));
-        $this->assertTrue($provenance['passed']);
-        $this->assertFalse($provenance['publicationEligible']);
-        $this->assertNull($provenance['tag']);
+        $this->assertTrue($provenance->passed);
+        $this->assertFalse($provenance->publicationEligible);
+        $this->assertNull($provenance->tag);
 
         $tampered = $integrity->inspect($this->encode(self::with($release, ['revision'], 'abc')));
-        $this->assertSame(['Invalid provenance identity.', 'Invalid release identity.'], $tampered['issues']);
-        $this->assertNull($tampered['tag']);
-        $this->assertSame('abc', $tampered['revision']);
+        $this->assertSame(['Invalid provenance identity.', 'Invalid release identity.'], $tampered->issues);
+        $this->assertNull($tampered->tag);
+        $this->assertSame('abc', $tampered->revision);
 
         $tampered = $integrity->inspect($this->encode($this->reseal(self::with($release, ['sections', 'release', 'tag'], 'not a tag'))));
-        $this->assertSame(['Invalid release identity.'], $tampered['issues']);
-        $this->assertFalse($tampered['publicationEligible']);
+        $this->assertSame(['Invalid release identity.'], $tampered->issues);
+        $this->assertFalse($tampered->publicationEligible);
 
         $tampered = $integrity->inspect($this->encode($this->reseal(self::with($release, ['sections', 'provenance', 'checked'], 0))));
-        $this->assertSame(['Invalid provenance identity.'], $tampered['issues']);
+        $this->assertSame(['Invalid provenance identity.'], $tampered->issues);
 
         $tampered = $integrity->inspect($this->encode($this->reseal(self::without($release, ['sections', 'provenance']))));
-        $this->assertSame(['Invalid provenance identity.'], $tampered['issues']);
+        $this->assertSame(['Invalid provenance identity.'], $tampered->issues);
+    }
+
+    #[Test]
+    public function admitsTheFirstSoundExportOfEachPackage(): void
+    {
+        $bytes = $this->encode($this->export());
+        $integrity = new DocumentationKnowledgeIntegrity();
+        $issues = [];
+
+        $admitted = $integrity->admit([$bytes, '{', $bytes], false, $issues);
+        $inspection = $integrity->inspect($bytes);
+
+        $this->assertSame(['Artifact 2: not admitted.', 'Invalid JSON.', 'Duplicate component: example/library'], $issues);
+        $this->assertSame(['example/library'], array_keys($admitted));
+        $export = $admitted['example/library'];
+        $this->assertSame('example/library', $export->package);
+        $this->assertSame($bytes, $export->bytes);
+        $this->assertSame(hash('sha256', $bytes), $export->sha256);
+        $this->assertNull($export->revision);
+        $this->assertNull($export->tag);
+        $this->assertSame(array_map(SymbolIdentityRecord::fields(...), $inspection->symbols), array_map(SymbolIdentityRecord::fields(...), $export->symbols));
+        $this->assertSame(array_map(ReferenceRecord::fields(...), $inspection->references), array_map(ReferenceRecord::fields(...), $export->references));
+
+        $issues = [];
+        $this->assertSame([], $integrity->admit([$bytes], true, $issues));
+        $this->assertSame(['Artifact 1: not admitted.'], $issues);
+    }
+
+    #[Test]
+    public function admitsAReleaseWithItsRevisionAndTag(): void
+    {
+        $this->commit('v1.0.0');
+        $release = $this->export(true, 'v1.0.0');
+        $issues = [];
+
+        $admitted = new DocumentationKnowledgeIntegrity()->admit([$this->encode($release)], true, $issues);
+
+        $this->assertSame([], $issues);
+        $this->assertSame('v1.0.0', $admitted['example/library']->tag);
+        $this->assertSame($release['revision'], $admitted['example/library']->revision);
+    }
+
+    /** @return array<string, mixed> */
+    private function document(string $bytes): array
+    {
+        return KnowledgeInspectionRecord::fields(new DocumentationKnowledgeIntegrity()->inspect($bytes));
     }
 }
