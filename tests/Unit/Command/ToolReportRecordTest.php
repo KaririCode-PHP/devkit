@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Command;
 
-use KaririCode\Devkit\Command\ToolReport;
+use KaririCode\Devkit\Command\ToolReportRecord;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(ToolReport::class)]
-final class ToolReportTest extends TestCase
+#[CoversClass(ToolReportRecord::class)]
+final class ToolReportRecordTest extends TestCase
 {
     #[Test]
     public function describesEveryToolInTheOrderOfTheRunThenTheSkippedOnes(): void
     {
-        $document = ToolReport::document('analyse', 2, [
+        $document = ToolReportRecord::fields('analyse', 2, [
             new ToolResult('phpstan', 0, "\033[32m[OK] No errors\033[0m\n", '', 1.23456),
             new ToolResult('psalm', 2, "ERROR: TaintedSql\n", "\033[1mwarning\033[0m on stderr\n", 2.5),
         ], ['phpunit' => '']);
@@ -38,15 +38,8 @@ final class ToolReportTest extends TestCase
     #[Test]
     public function passesOnlyWhenTheCommandExitsWithZero(): void
     {
-        $this->assertTrue(ToolReport::document('quality', 0, [])['passed']);
-        $this->assertSame([], ToolReport::document('quality', 0, [])['tools']);
-        $this->assertFalse(ToolReport::document('quality', 1, [new ToolResult('phpunit', 0, '', '', 0.0)])['passed']);
-    }
-
-    #[Test]
-    public function removesTheControlSequencesOfATerminal(): void
-    {
-        $this->assertSame('Tests: 3, Failures: 1', ToolReport::plain("\033[30;42mTests: 3\033[0m, \033[2KFailures: 1\033[?25h"));
-        $this->assertSame('plain text', ToolReport::plain('plain text'));
+        $this->assertTrue(ToolReportRecord::fields('quality', 0, [])['passed']);
+        $this->assertSame([], ToolReportRecord::fields('quality', 0, [])['tools']);
+        $this->assertFalse(ToolReportRecord::fields('quality', 1, [new ToolResult('phpunit', 0, '', '', 0.0)])['passed']);
     }
 }

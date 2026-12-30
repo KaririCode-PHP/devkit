@@ -9,6 +9,7 @@ use const DIRECTORY_SEPARATOR;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\MigrationDetector;
 use KaririCode\Devkit\Core\MigrationService;
+use KaririCode\Devkit\ValueObject\ManifestChanges;
 use KaririCode\Devkit\ValueObject\MigrationReport;
 use Override;
 
@@ -94,10 +95,10 @@ final class MigrateCommand extends AbstractCommand
 
         $removedPaths = $this->removeDockerScaffolding($report, $noInteraction);
         $removedPaths += $this->removeConfigFiles($report, $noInteraction);
-        $manifest = $this->updateManifest($report, $noInteraction);
+        $changes = $this->updateManifest($report, $noInteraction);
         $rootConfigsEnabled = $enableRootConfigs && $this->enableRootConfigs($report, $noInteraction);
 
-        $this->summarize($report, $removedPaths, $manifest, $rootConfigsEnabled);
+        $this->summarize($report, $removedPaths, $changes, $rootConfigsEnabled);
 
         return 0;
     }
@@ -158,29 +159,23 @@ final class MigrateCommand extends AbstractCommand
         return 0;
     }
 
-    /**
-     * Update require-dev and the scripts of composer.json once approved.
-     *
-     * @return array{packages: list<string>, scripts: list<string>, relocated: bool}
-     */
-    private function updateManifest(MigrationReport $report, bool $noInteraction): array
+    /** Update require-dev and the scripts of composer.json once approved. */
+    private function updateManifest(MigrationReport $report, bool $noInteraction): ManifestChanges
     {
-        $unchanged = ['packages' => [], 'scripts' => [], 'relocated' => true];
-
         if (! $report->changesComposerManifest()) {
-            return $unchanged;
+            return new ManifestChanges();
         }
 
         if ($this->approves($noInteraction, 'Update composer.json (require-dev and scripts)?')) {
-            $manifest = $this->service->updateComposerManifest($report);
-            $this->renderManifestChanges($report, $manifest);
+            $changes = $this->service->updateComposerManifest($report);
+            $this->renderManifestChanges($report, $changes);
 
-            return $manifest;
+            return $changes;
         }
 
         $this->warning('Skipped composer.json modification.');
 
-        return $unchanged;
+        return new ManifestChanges();
     }
 
     /** Set 'root_configs' => true in devkit.php once approved, and say whether it was written. */
@@ -201,14 +196,13 @@ final class MigrateCommand extends AbstractCommand
         return $enabled;
     }
 
-    /** @param array{packages: list<string>, scripts: list<string>, relocated: bool} $manifest */
-    private function summarize(MigrationReport $report, int $removedPaths, array $manifest, bool $rootConfigsEnabled): void
+    private function summarize(MigrationReport $report, int $removedPaths, ManifestChanges $changes, bool $rootConfigsEnabled): void
     {
         $this->section('Summary');
 
         $totalActioned = $removedPaths
-            + \count($manifest['packages'])
-            + \count($manifest['scripts'])
+            + \count($changes->packages)
+            + \count($changes->scripts)
             + ($rootConfigsEnabled ? 1 : 0);
 
         if (0 === $totalActioned) {
@@ -221,7 +215,7 @@ final class MigrateCommand extends AbstractCommand
         $this->line();
         $this->line('  Next steps:');
 
-        if ([] !== $manifest['packages']) {
+        if ([] !== $changes->packages) {
             $this->line("    \033[1mcomposer update\033[0m   drop the removed packages from composer.lock and vendor/");
         }
 
@@ -302,25 +296,24 @@ final class MigrateCommand extends AbstractCommand
             $this->line(\sprintf(
                 "    \033[33m~\033[0m %s: %s \033[2m→\033[0m %s",
                 $name,
-                $this->describe($rewrite['from']),
-                $this->describe($rewrite['to']),
+                $this->describe($rewrite->from),
+                $this->describe($rewrite->to),
             ));
         }
     }
 
-    /** @param array{packages: list<string>, scripts: list<string>, relocated: bool} $manifest */
-    private function renderManifestChanges(MigrationReport $report, array $manifest): void
+    private function renderManifestChanges(MigrationReport $report, ManifestChanges $changes): void
     {
-        if ([] !== $manifest['packages']) {
+        if ([] !== $changes->packages) {
             $this->info(\sprintf(
                 'Removed %d package(s) from require-dev: %s',
-                \count($manifest['packages']),
-                implode(', ', $manifest['packages']),
+                \count($changes->packages),
+                implode(', ', $changes->packages),
             ));
         }
 
         if ($report->hasRelocatedPackages()) {
-            if ($manifest['relocated']) {
+            if ($changes->relocated) {
                 $this->info("Listed in devkit.php 'tools': " . implode(', ', array_keys($report->relocatedPackages)));
             } else {
                 $this->warning("devkit.php already defines 'tools' — add these and remove them from require-dev yourself:");
@@ -331,8 +324,8 @@ final class MigrateCommand extends AbstractCommand
             }
         }
 
-        if ([] !== $manifest['scripts']) {
-            $this->info('Rewrote composer script(s): ' . implode(', ', $manifest['scripts']));
+        if ([] !== $changes->scripts) {
+            $this->info('Rewrote composer script(s): ' . implode(', ', $changes->scripts));
         }
     }
 

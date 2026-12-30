@@ -123,7 +123,7 @@ abstract class AbstractCommand
      */
     protected function printToolReport(string $command, int $exitCode, array $results, array $skipped = []): int
     {
-        fwrite(STDOUT, json_encode(ToolReport::document($command, $exitCode, $results, $skipped), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) . PHP_EOL);
+        fwrite(STDOUT, json_encode(ToolReportRecord::fields($command, $exitCode, $results, $skipped), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) . PHP_EOL);
 
         return $exitCode;
     }

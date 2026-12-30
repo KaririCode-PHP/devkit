@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Configuration;
 
 use KaririCode\Devkit\Contract\ConfigGenerator;
 use KaririCode\Devkit\Core\ProjectContext;
+use KaririCode\Devkit\Core\QualityProfile;
 use Override;
 
 /**
@@ -40,7 +41,7 @@ final class RectorConfigGenerator implements ConfigGenerator
         }
 
         $sets = $this->renderSets($context->rectorSets);
-        $phpSets = 'kariricode' === $context->qualityProfile ? "\n    ->withPhpSets(php84: true)" : '';
+        $phpSets = QualityProfile::KaririCode === $context->qualityProfile ? "\n    ->withPhpSets(php84: true)" : '';
 
         return <<<PHP
             <?php

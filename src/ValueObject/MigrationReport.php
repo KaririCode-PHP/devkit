@@ -21,12 +21,12 @@ final readonly class MigrationReport
     public int $totalItems;
 
     /**
-     * @param array<string, string>                                                  $redundantPackages    Removed from require-dev: package → constraint
-     * @param list<string>                                                           $redundantConfigFiles Filenames relative to project root
-     * @param list<string>                                                           $redundantCachePaths  Cache paths relative to project root
-     * @param list<string>                                                           $legacyDockerPaths    Per-component Docker scaffolding (since 1.2.0)
-     * @param array<string, string>                                                  $relocatedPackages    Moved to devkit.php → tools: package → constraint (since 1.2.0)
-     * @param array<string, array{from: string|list<string>, to: string|list<string>}> $scriptRewrites       Composer scripts rewritten to kcode (since 1.2.0)
+     * @param array<string, string>        $redundantPackages    Removed from require-dev: package → constraint
+     * @param list<string>                 $redundantConfigFiles Filenames relative to project root
+     * @param list<string>                 $redundantCachePaths  Cache paths relative to project root
+     * @param list<string>                 $legacyDockerPaths    Per-component Docker scaffolding (since 1.2.0)
+     * @param array<string, string>        $relocatedPackages    Moved to devkit.php → tools: package → constraint (since 1.2.0)
+     * @param array<string, ScriptRewrite> $scriptRewrites       Composer scripts rewritten to kcode, by name (since 1.2.0)
      */
     public function __construct(
         public string $projectRoot,

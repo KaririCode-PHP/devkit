@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(QualityScriptCommand::class)]
+#[CoversClass(QualityScript::class)]
 final class QualityScriptCommandTest extends KcodeTestCase
 {
     #[Test]
