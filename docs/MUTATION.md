@@ -85,6 +85,9 @@ estimated by its size). Each `Mutation Shard` starts from those bytes and runs i
 count that does not reconcile and an unexplained exit status, and applies the thresholds of `infection.json5` to the sum, with a
 timeout and an uncovered mutant counted as not detected.
 
+When one shard ends much later than the others, renew the measured times from the shards of that run: `gh run download <run>
+--pattern 'mutation-shard-*' --dir <folder>`, then `python3 tests/Mutation/shards.py seconds <folder>`.
+
 The mutants run there with only the PHP extensions the suite needs, pcov off and OPcache on disk, which shortens the start of
 each process. Source, tests and temporary projects are never cached. The first run of the suite in each shard keeps pcov.
 
