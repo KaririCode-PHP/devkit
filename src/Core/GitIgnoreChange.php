@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
-/** What keeping `.kcode/` out of version control changed in the project's `.gitignore`. */
+/**
+ * What keeping `.kcode/` out of version control changed in the project's `.gitignore`.
+ *
+ * @internal
+ */
 enum GitIgnoreChange: string
 {
     /** No `.gitignore` existed; one was written with the entry. */

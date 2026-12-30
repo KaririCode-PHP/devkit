@@ -11,6 +11,8 @@ use KaririCode\Devkit\Core\Decoded;
  * Checks the trusted plan against the pinned catalog and authorized verifiers.
  * The catalog is experimental; membership does not establish applicability.
  *
+ * @internal
+ *
  * @phpstan-import-type TrustedPolicy from TrustedPolicyLoader
  * @psalm-import-type TrustedPolicy from TrustedPolicyLoader
  */

@@ -6,7 +6,11 @@ namespace KaririCode\Devkit\Security;
 
 use KaririCode\Devkit\Core\DirectoryTree;
 
-/** Private working directory of one command run, for the files of the tools it starts. */
+/**
+ * Private working directory of one command run, for the files of the tools it starts.
+ *
+ * @internal
+ */
 final readonly class Workspace
 {
     /**

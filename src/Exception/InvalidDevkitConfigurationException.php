@@ -10,6 +10,8 @@ use KaririCode\Devkit\ValueObject\ConfigurationValueShape;
 /**
  * Raised when an override of devkit.php, an on/off environment variable or a generated config is invalid.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class InvalidDevkitConfigurationException extends ConfigurationException implements Configuration

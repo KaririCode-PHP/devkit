@@ -12,6 +12,8 @@ use KaririCode\Devkit\Exception\InvalidDependencyInventoryMetadataException;
 /**
  * The packages a CycloneDX SBOM written by `kcode sbom` lists, with the scopes and licenses it states.
  * Only that format is read, and strictly: a document that is not fully understood is refused, not guessed at.
+ *
+ * @internal
  */
 final readonly class DependencyInventory
 {

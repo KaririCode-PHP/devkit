@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Mcp;
 /**
  * The stdio transport of MCP: one JSON-RPC message per line in each direction, until the client closes
  * standard input. Nothing but protocol messages is written to standard output.
+ *
+ * @internal
  */
 final readonly class McpServer
 {

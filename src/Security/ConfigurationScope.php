@@ -16,6 +16,8 @@ use UnexpectedValueException;
  * and every Dockerfile and PHP ini file of the project. Installed dependencies, DevKit working files and
  * Git data are left out. Symbolic links are not followed, so a linked file or directory is outside the scope.
  * The files are listed once, when the scope is created: a tool is given the list its report is checked against.
+ *
+ * @internal
  */
 final readonly class ConfigurationScope
 {

@@ -7,7 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Runtime;
 
-/** Composer completed, but its result cannot establish audit coverage. */
+/**
+ * Composer completed, but its result cannot establish audit coverage.
+ *
+ * @internal
+ */
 final class InvalidComposerAuditReportException extends InvalidArgumentException implements Runtime
 {
     private function __construct(string $message)

@@ -10,6 +10,8 @@ use stdClass;
 /**
  * What a request says about itself in `params._meta`, where the stateless revision carries the protocol
  * version and the capabilities of the client on every request.
+ *
+ * @internal
  */
 final readonly class RequestMetadata
 {

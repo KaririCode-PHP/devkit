@@ -13,6 +13,8 @@ use Override;
  *
  * Default mode is `fix`. Pass `--dry-run` for check-only.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class CsFixerRunner extends AbstractToolRunner

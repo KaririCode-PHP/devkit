@@ -8,7 +8,11 @@ use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Exception\InvalidSecurityConfigurationException;
 use stdClass;
 
-/** Explicit owner declaration for Composer audit transport (configuration 1.1). No network resolution. */
+/**
+ * Explicit owner declaration for Composer audit transport (configuration 1.1). No network resolution.
+ *
+ * @internal
+ */
 final readonly class ComposerTransport
 {
     private function __construct(public ?string $endpoint) {}

@@ -74,6 +74,8 @@ use KaririCode\Devkit\ValueObject\ConfigurationValueShape;
  * ];
  * ```
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final readonly class DevkitConfig

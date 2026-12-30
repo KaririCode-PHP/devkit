@@ -18,6 +18,8 @@ use stdClass;
  * Every file is named on the command line: Semgrep then scans it whatever a `.semgrepignore`, a `.gitignore`
  * or its default ignore patterns say. Only rule, location and classification are kept: never the message
  * or the matched code.
+ *
+ * @internal
  */
 final readonly class SemgrepAdapter implements ScanProvider
 {

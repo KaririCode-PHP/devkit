@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
-/** Strongly connected components of the internal declaration graph. */
+/**
+ * Strongly connected components of the internal declaration graph.
+ *
+ * @internal
+ */
 final class DocumentationDependencyCycles
 {
     /**

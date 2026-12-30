@@ -32,6 +32,8 @@ use Throwable;
  * Nothing else starts it: no other command sends an attack request, and this one sends them to the
  * loopback interface only. Everything printed is fixed text, a value of the command line or a normalized
  * report field.
+ *
+ * @internal
  */
 final class SecurityDastCommand extends AbstractSecurityScanCommand
 {

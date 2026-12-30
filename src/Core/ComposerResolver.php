@@ -16,6 +16,8 @@ namespace KaririCode\Devkit\Core;
  *
  * Extracted from `Devkit` as a standalone service to honour SRP.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final readonly class ComposerResolver

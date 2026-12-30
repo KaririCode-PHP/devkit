@@ -10,6 +10,11 @@ use KaririCode\Devkit\Core\DocumentationSymbols;
 use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
+/**
+ * Writes the PHP examples of the documents, or the PHP declarations with their docblocks.
+ *
+ * @internal
+ */
 final class DocumentationExtractCommand extends AbstractCommand
 {
     public function __construct(private readonly bool $examples) {}

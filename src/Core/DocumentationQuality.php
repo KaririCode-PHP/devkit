@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Core;
 /**
  * Opt-in documentation gates. No example or application code is executed.
  *
+ * @internal
+ *
  * @phpstan-type Missing array{owner: string, kind: string, name: string, line: int}
  * @phpstan-type Example array{path: string, startLine: int, endLine: int, sha256: string, syntax: string}
  */

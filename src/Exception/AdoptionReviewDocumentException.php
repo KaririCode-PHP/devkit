@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * A document of `adoption:review` is not a readable local JSON object of at most 256 KiB.
+ *
+ * @internal
+ */
 final class AdoptionReviewDocumentException extends InvalidArgumentException implements Configuration
 {
     private function __construct(string $message)

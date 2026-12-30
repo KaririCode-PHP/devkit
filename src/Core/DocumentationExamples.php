@@ -8,7 +8,11 @@ use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 use ParseError;
 use PhpToken;
 
-/** Index PHP examples without running them. */
+/**
+ * Index PHP examples without running them.
+ *
+ * @internal
+ */
 final readonly class DocumentationExamples
 {
     public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}

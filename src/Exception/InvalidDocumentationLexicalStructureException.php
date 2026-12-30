@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Configuration;
 use RuntimeException;
 
+/**
+ * The tokens of a PHP source do not form the structure the documentation reader expects.
+ *
+ * @internal
+ */
 final class InvalidDocumentationLexicalStructureException extends RuntimeException implements Configuration
 {
     private function __construct(string $message)

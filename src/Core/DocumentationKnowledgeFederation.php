@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Core;
 /**
  * Join admitted component exports without guessing ownership from prefixes.
  *
+ * @internal
+ *
  * @phpstan-import-type SymbolIdentity from DocumentationKnowledgeIntegrity
  * @phpstan-import-type Reference from DocumentationKnowledgeIntegrity
  * @phpstan-type Component array{package: string, revision: ?string, tag: ?string, sha256: string}

@@ -10,6 +10,8 @@ use PhpToken;
 /**
  * Resolve declared class-like names in their lexical namespace/import context.
  *
+ * @internal
+ *
  * @phpstan-type Context array{namespace: string, imports: array<string, string>}
  * @phpstan-import-type Relationships from DocumentationRelationships
  * @phpstan-type Resolved array{extends: list<string>, implements: list<string>, traitUses: list<list<string>>}

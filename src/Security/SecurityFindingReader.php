@@ -6,7 +6,11 @@ namespace KaririCode\Devkit\Security;
 
 use KaririCode\Devkit\Exception\InvalidSecurityFindingException;
 
-/** Decodes the versioned finding record (schema 1.0) at the interchange boundary. */
+/**
+ * Decodes the versioned finding record (schema 1.0) at the interchange boundary.
+ *
+ * @internal
+ */
 final class SecurityFindingReader
 {
     private const array KEYS = ['category', 'confidence', 'cve', 'cvss_tenths', 'cvss_vector', 'cwe', 'line', 'occurrence', 'provider', 'provider_sha256', 'provider_version', 'rule', 'schema_version', 'severity', 'subject', 'subject_kind'];

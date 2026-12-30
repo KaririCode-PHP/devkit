@@ -16,6 +16,8 @@ use KaririCode\Devkit\Exception\InvalidDevkitConfigurationException;
  * devkit.php `docker.enabled`. Arguments after a literal `--` are never
  * interpreted, so `kcode exec -- php script.php --docker` passes the flag on.
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final readonly class RuntimeOptions

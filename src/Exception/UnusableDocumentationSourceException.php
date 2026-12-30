@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Runtime;
 use RuntimeException;
 
+/**
+ * A documentation source cannot be hashed, or `composer.json` cannot be read.
+ *
+ * @internal
+ */
 final class UnusableDocumentationSourceException extends RuntimeException implements Runtime
 {
     private function __construct(string $message, public readonly ?string $path)

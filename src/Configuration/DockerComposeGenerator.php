@@ -25,6 +25,8 @@ use const PHP_EOL;
  *   - The built image is tagged by PHP version plus a hash of the Dockerfile,
  *     so components with identical settings reuse one image.
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final readonly class DockerComposeGenerator implements ConfigGenerator

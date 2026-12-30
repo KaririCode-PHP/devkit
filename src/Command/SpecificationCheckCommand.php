@@ -27,6 +27,8 @@ use RuntimeException;
  * file. The verdict is passed, failed or incomplete, with the exit status the specification gives each;
  * a warning does not fail, and incomplete wins over failed.
  *
+ * @internal
+ *
  * @phpstan-import-type Result from SpecificationDeclarations
  */
 final class SpecificationCheckCommand extends AbstractCommand

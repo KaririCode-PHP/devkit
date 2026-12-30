@@ -9,6 +9,8 @@ use KaririCode\Devkit\Exception\InvalidPerformanceFindingException;
 /**
  * One finding of `kcode perf:audit` (schema 1.0): the rule, the file relative to the project root,
  * the line and the occurrence of the rule on that line. It carries no excerpt of the source.
+ *
+ * @internal
  */
 final readonly class PerformanceFinding
 {

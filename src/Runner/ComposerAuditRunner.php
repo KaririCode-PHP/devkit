@@ -17,6 +17,8 @@ use Override;
  * Composer that `COMPOSER_BINARY` names, then `composer` on PATH, then
  * the vendor binary (ADR-023).
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class ComposerAuditRunner extends AbstractToolRunner

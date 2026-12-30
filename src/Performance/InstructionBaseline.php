@@ -14,6 +14,8 @@ use KaririCode\Devkit\Exception\InvalidInstructionBaselineException;
  * reference, their ratio to the reference's. Counts belong to one PHP build, so the file names
  * the PHP version that measured it. Only a reviewed commit changes it.
  *
+ * @internal
+ *
  * @phpstan-type Lane array{instructions: int, ratio: float|null}
  */
 final readonly class InstructionBaseline

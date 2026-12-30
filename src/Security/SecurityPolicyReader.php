@@ -7,7 +7,11 @@ namespace KaririCode\Devkit\Security;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Exception\InvalidSecurityPolicyException;
 
-/** Decodes the versioned policy record (schema 1.0) at the interchange boundary. */
+/**
+ * Decodes the versioned policy record (schema 1.0) at the interchange boundary.
+ *
+ * @internal
+ */
 final class SecurityPolicyReader
 {
     /** @param array<string, mixed> $input Already decoded owner-controlled data */

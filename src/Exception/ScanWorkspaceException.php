@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Runtime;
 
+/**
+ * The private directory of a scan, or the PHP the scanners need in it, cannot be prepared.
+ *
+ * @internal
+ */
 final class ScanWorkspaceException extends InvalidArgumentException implements Runtime
 {
     private function __construct(string $message)

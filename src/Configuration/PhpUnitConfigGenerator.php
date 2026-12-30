@@ -15,6 +15,8 @@ use Override;
  * the project root clean. Bootstrap points to `../vendor/autoload.php`
  * relative to the generated config location.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class PhpUnitConfigGenerator implements ConfigGenerator

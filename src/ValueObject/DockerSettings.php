@@ -11,6 +11,8 @@ namespace KaririCode\Devkit\ValueObject;
  * and Makefile scaffolding: `kcode up` renders `.kcode/docker/` from these
  * values, so every component shares one container definition.
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final readonly class DockerSettings

@@ -16,6 +16,8 @@ use const JSON_UNESCAPED_UNICODE;
  * reads it there. The ARFA level and version, the ASVS level and the version of the specification are
  * checked against the manifest; any other path the manifest names only has to be present.
  *
+ * @internal
+ *
  * @phpstan-type Result array{check: string, status: 'passed'|'warning'|'failed'|'incomplete', message: string}
  */
 final readonly class SpecificationDeclarations

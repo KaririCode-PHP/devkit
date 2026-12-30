@@ -8,6 +8,11 @@ use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Devkit\Performance\PerformanceSettings;
 
+/**
+ * The `performance` settings of a project have an unknown rule, an unknown key or the wrong shape.
+ *
+ * @internal
+ */
 final class InvalidPerformancePolicyException extends InvalidArgumentException implements Configuration
 {
     private static function identifier(string $value): string

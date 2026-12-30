@@ -9,6 +9,8 @@ use KaririCode\Devkit\Exception\InvalidDocumentationBoundaryException;
 /**
  * Explicit forbidden namespace-prefix pairs over internal declaration edges.
  *
+ * @internal
+ *
  * @phpstan-import-type Edge from DocumentationArchitecture
  * @phpstan-type Rule array{from: string, to: string}
  * @phpstan-type Violation array{rule: Rule, edge: Edge}

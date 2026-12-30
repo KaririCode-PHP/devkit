@@ -10,6 +10,8 @@ use Override;
 /**
  * Runs PHP-CS-Fixer. Default: fix. Pass `--check` for dry-run.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class CsFixCommand extends AbstractCommand

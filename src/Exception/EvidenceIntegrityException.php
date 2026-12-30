@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Runtime;
 
+/**
+ * An evidence document is too large, or its bytes do not match the digest carried apart from it.
+ *
+ * @internal
+ */
 final class EvidenceIntegrityException extends InvalidArgumentException implements Runtime
 {
     private function __construct()

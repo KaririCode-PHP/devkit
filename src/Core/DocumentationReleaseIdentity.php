@@ -6,7 +6,11 @@ namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Exception\InvalidDocumentationReleaseTagException;
 
-/** Bind a local release tag to an already inspected Git revision. */
+/**
+ * Bind a local release tag to an already inspected Git revision.
+ *
+ * @internal
+ */
 final class DocumentationReleaseIdentity
 {
     /** @return array{schemaVersion: string, tag: string, revision: string, issues: list<string>} */

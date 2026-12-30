@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * An adoption scenario lacks a field, or one of its fields has an unsupported value.
+ *
+ * @internal
+ */
 final class InvalidAdoptionScenarioException extends InvalidArgumentException implements Configuration
 {
     private function __construct(string $message, public readonly ?string $field)

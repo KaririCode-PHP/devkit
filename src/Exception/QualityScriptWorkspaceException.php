@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Runtime;
 use RuntimeException;
 
+/**
+ * A bundled quality script cannot be copied to where the project's PHP can run it.
+ *
+ * @internal
+ */
 final class QualityScriptWorkspaceException extends RuntimeException implements Runtime
 {
     private function __construct(string $message)

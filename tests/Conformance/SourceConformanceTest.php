@@ -155,6 +155,18 @@ final class SourceConformanceTest extends TestCase
         }
     }
 
+    /** ADR-045: no type of Devkit is an API, and each one says what it is for. */
+    #[Test]
+    public function sourceTypesHaveASummaryAndAreInternal(): void
+    {
+        foreach (self::sourceTypes() as $file => $type) {
+            $document = $type->getDocComment()?->getText() ?? '';
+            self::assertMatchesRegularExpression('/^\/\*\*\s*\*\s*[^\s@*]/', $document, $file);
+            preg_match_all('/^\s*\*\s*@(api|experimental|internal)\b/m', $document, $tiers);
+            self::assertSame(['internal'], $tiers[1], $file);
+        }
+    }
+
     #[Test]
     public function sourceDoesNotDeclareStaticStorageOrGlobalBindings(): void
     {

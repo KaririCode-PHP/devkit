@@ -14,6 +14,8 @@ use KaririCode\Devkit\Core\ProcessExecutor;
  *
  * They always act on the container, with or without `--docker`.
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 abstract class AbstractContainerCommand extends AbstractCommand

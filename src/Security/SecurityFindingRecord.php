@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-/** Projects an immutable SecurityFinding into its versioned interchange record (schema 1.0). */
+/**
+ * Projects an immutable SecurityFinding into its versioned interchange record (schema 1.0).
+ *
+ * @internal
+ */
 final class SecurityFindingRecord
 {
     /** @return array<string, string|int|null> The fields in the lexical order of the canonical record */

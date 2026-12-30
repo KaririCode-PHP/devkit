@@ -166,6 +166,8 @@ function perfAuditPrintable(string $path): string
  * on a guess about aliasing. An array that a statement of the loop body sets to a value that does
  * not read it starts again on each iteration, so KC-PERF-001, KC-PERF-004 and KC-PERF-006 to
  * KC-PERF-008 do not follow it.
+ *
+ * @internal
  */
 final class PerfAuditScanner
 {

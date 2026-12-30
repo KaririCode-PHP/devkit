@@ -11,6 +11,8 @@ use KaririCode\Devkit\Exception\InvalidPerformanceWorkloadException;
  * argument, then its own arguments. InstructionCounter runs it with `warmup + 1` and `warmup + 2`
  * passes; the difference is one steady pass, free of start-up, compilation and warm-up. The warm-up a
  * benchmark leaves out is the one of the specification (§13.4), which BenchmarkPlan gives.
+ *
+ * @internal
  */
 final readonly class Workload
 {

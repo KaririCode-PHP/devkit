@@ -6,6 +6,11 @@ namespace KaririCode\Devkit\Exception;
 
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * No tool of the devkit has the requested name.
+ *
+ * @internal
+ */
 final class UnknownDevkitToolException extends DevkitException implements Configuration
 {
     private function __construct(public readonly string $tool)

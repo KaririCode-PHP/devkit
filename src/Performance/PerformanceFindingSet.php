@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
-/** Removes repeated findings and puts the rest in one canonical order: by file, line, rule and occurrence. */
+/**
+ * Removes repeated findings and puts the rest in one canonical order: by file, line, rule and occurrence.
+ *
+ * @internal
+ */
 final readonly class PerformanceFindingSet
 {
     /**

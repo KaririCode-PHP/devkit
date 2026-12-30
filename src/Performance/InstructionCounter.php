@@ -16,6 +16,8 @@ use KaririCode\Devkit\Exception\PerformanceRunFailureException;
  * for Xdebug by environment too, whose instrumentation is not the program's and whose loaded PCOV
  * turns the JIT off, and prepends the probe of RuntimeRecord. A run that did not execute in the
  * requested mode is refused.
+ *
+ * @internal
  */
 final readonly class InstructionCounter
 {

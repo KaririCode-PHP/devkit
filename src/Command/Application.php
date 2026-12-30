@@ -27,6 +27,8 @@ use Throwable;
  * Handles `--help`, `--version`, and unknown-command fallback. After a
  * command name, `--help` prints that command's help and runs nothing.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class Application

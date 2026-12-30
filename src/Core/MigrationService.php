@@ -27,6 +27,8 @@ use stdClass;
  * composer.json is decoded into objects, so empty objects such as
  * `"require-dev": {}` or `"extra": {}` survive the rewrite.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final readonly class MigrationService

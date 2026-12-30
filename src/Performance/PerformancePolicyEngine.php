@@ -15,6 +15,8 @@ use KaririCode\Devkit\Security\DocumentFile;
  * finding matches anymore is stale and fails the audit too, so a fixed loop cannot come back
  * unnoticed. A finding of a disabled rule blocks nothing, and the entry that accepts it stays.
  *
+ * @internal
+ *
  * @phpstan-type Evaluation array{passed: bool, exit_code: int, blocking: list<PerformanceFinding>, suppressed: int, stale_baseline: list<string>}
  */
 final readonly class PerformancePolicyEngine

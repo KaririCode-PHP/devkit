@@ -10,6 +10,8 @@ use Override;
 /**
  * Runs `composer audit` for known vulnerability scanning.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class SecurityCommand extends AbstractCommand

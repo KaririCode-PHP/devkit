@@ -20,6 +20,11 @@ use Override;
 
 use const STDOUT;
 
+/**
+ * Prints a blind adoption exercise, or compares its recorded evidence with the expected result (experimental).
+ *
+ * @internal
+ */
 final class AdoptionReviewCommand extends AbstractCommand
 {
     #[Override]

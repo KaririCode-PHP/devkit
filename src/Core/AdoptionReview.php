@@ -7,7 +7,11 @@ namespace KaririCode\Devkit\Core;
 use KaririCode\Devkit\Exception\InvalidAdoptionEvidenceException;
 use KaririCode\Devkit\Exception\InvalidAdoptionScenarioException;
 
-/** Compare submitted evidence, not the competence of a person or the correctness of free-form answers. */
+/**
+ * Compare submitted evidence, not the competence of a person or the correctness of free-form answers.
+ *
+ * @internal
+ */
 final readonly class AdoptionReview
 {
     private string $id;

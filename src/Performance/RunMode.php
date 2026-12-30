@@ -9,6 +9,8 @@ namespace KaririCode\Devkit\Performance;
  * tracing JIT. A run proves its mode through the runtime record it leaves (RuntimeRecord): a
  * configuration that PHP refuses, such as the JIT next to an extension that replaces the executor,
  * otherwise passes unnoticed.
+ *
+ * @internal
  */
 enum RunMode: string
 {

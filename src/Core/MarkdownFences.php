@@ -8,6 +8,8 @@ namespace KaririCode\Devkit\Core;
  * The closed fenced code blocks of a Markdown text (CommonMark: a run of three or more backticks or
  * tildes, indented by at most three spaces). An unclosed block is not returned, and a fence-like line
  * that does not close the open block belongs to its body.
+ *
+ * @internal
  */
 final class MarkdownFences
 {

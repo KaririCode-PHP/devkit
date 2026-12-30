@@ -10,6 +10,8 @@ use PhpToken;
 /**
  * Named PHP declaration inventory; does not load application code.
  *
+ * @internal
+ *
  * @phpstan-import-type Method from DocumentationDeclarationDetails
  * @phpstan-import-type Member from DocumentationMembers
  * @phpstan-import-type Relationships from DocumentationRelationships

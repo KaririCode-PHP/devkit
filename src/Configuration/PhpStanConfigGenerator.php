@@ -11,6 +11,8 @@ use Override;
 /**
  * Generates `.kcode/phpstan.neon`.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class PhpStanConfigGenerator implements ConfigGenerator

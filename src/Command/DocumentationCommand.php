@@ -9,6 +9,11 @@ use KaririCode\Devkit\Core\DocumentationInventory;
 use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
+/**
+ * Lists the documentation sources of the project, or checks that the required ones exist.
+ *
+ * @internal
+ */
 final class DocumentationCommand extends AbstractCommand
 {
     public function __construct(private readonly bool $verify) {}

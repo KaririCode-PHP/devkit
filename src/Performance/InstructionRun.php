@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
-/** The instructions Valgrind counted in one run of a workload, and what the process reported about itself. */
+/**
+ * The instructions Valgrind counted in one run of a workload, and what the process reported about itself.
+ *
+ * @internal
+ */
 final readonly class InstructionRun
 {
     public function __construct(

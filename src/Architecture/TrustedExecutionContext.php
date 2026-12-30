@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Architecture;
 /**
  * Context supplied by the trusted orchestrator, never by the candidate.
  * A fresh run identifier is required for each assessment.
+ *
+ * @internal
  */
 final readonly class TrustedExecutionContext
 {

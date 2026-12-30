@@ -8,6 +8,8 @@ namespace KaririCode\Devkit\Performance;
  * The files one run of `kcode perf:audit` judged: those under the paths it scanned, less those that do
  * not parse. Only an entry of the audit baseline for such a file can be stale; a run that did not read a
  * file says nothing about its entries.
+ *
+ * @internal
  */
 final readonly class AuditScope
 {

@@ -19,6 +19,8 @@ use Override;
  * What `kcode perf:audit` and `kcode perf:cachegrind` share: they run where the project's PHP runs,
  * print their evidence as JSON on request, and write the files they need in a private directory
  * that the container sees too (ADR-027): no other user can read them, or plant the record a run writes back.
+ *
+ * @internal
  */
 abstract class AbstractPerformanceCommand extends AbstractCommand
 {

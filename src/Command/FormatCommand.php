@@ -10,6 +10,8 @@ use Override;
 /**
  * Applies all formatting: CS-Fixer fix + Rector apply.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class FormatCommand extends AbstractCommand

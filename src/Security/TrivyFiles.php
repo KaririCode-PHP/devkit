@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Security;
 /**
  * The files of a Trivy scan: the directory where Trivy keeps its vulnerability database between runs, and the
  * file in the private directory of this run that Trivy writes its report to. TrivyImageAdapter checks the cache.
+ *
+ * @internal
  */
 final readonly class TrivyFiles
 {

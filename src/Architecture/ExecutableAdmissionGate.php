@@ -10,6 +10,8 @@ use KaririCode\Devkit\Security\ArtifactAttestation;
  * Experimental fail-closed gate for a trusted architecture assessment plan.
  * The caller owns the policy, signer identities and protected artifact paths.
  * This gate does not replace the existing security or release admission gates.
+ *
+ * @internal
  */
 final readonly class ExecutableAdmissionGate
 {

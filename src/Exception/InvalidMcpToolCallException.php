@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Protocol;
 
+/**
+ * An agent called an unknown MCP tool or passed it an argument it does not accept.
+ *
+ * @internal
+ */
 final class InvalidMcpToolCallException extends InvalidArgumentException implements Protocol
 {
     private function __construct(string $message)

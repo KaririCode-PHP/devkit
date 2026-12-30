@@ -10,6 +10,8 @@ use PhpToken;
 /**
  * Lexical inventory of directly declared non-method members.
  *
+ * @internal
+ *
  * @phpstan-import-type Hook from DocumentationPropertyHooks
  * @phpstan-type Member array{kind: string, name: string, line: int, type: ?string, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool, hasValue: bool, valueExpression: ?string, declaration: string, hooks: ?string, hookDetails: list<Hook>}
  */

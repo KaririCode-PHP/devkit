@@ -12,6 +12,8 @@ use KaririCode\Devkit\Core\Decoded;
  * The transport must authenticate the exact bytes and bind the expected context.
  * This class is not itself a provenance verifier or a release gate.
  *
+ * @internal
+ *
  * @phpstan-import-type ObservationEnvelope from ObservationSchemaValidator
  * @psalm-import-type ObservationEnvelope from ObservationSchemaValidator
  */

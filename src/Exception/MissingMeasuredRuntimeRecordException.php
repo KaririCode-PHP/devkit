@@ -9,6 +9,11 @@ use JsonException;
 use KaririCode\Contract\Exception\Runtime;
 use Throwable;
 
+/**
+ * A measured process ended without the record that says how it ran.
+ *
+ * @internal
+ */
 final class MissingMeasuredRuntimeRecordException extends InvalidArgumentException implements Runtime
 {
     private function __construct(string $message, ?Throwable $previous = null)

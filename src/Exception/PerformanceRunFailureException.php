@@ -10,6 +10,11 @@ use KaririCode\Devkit\Performance\RuntimeRecord;
 use KaririCode\Devkit\Performance\Workload;
 use Throwable;
 
+/**
+ * A measured run failed or did not produce a usable instruction count.
+ *
+ * @internal
+ */
 final class PerformanceRunFailureException extends PerformanceMeasurementException implements Runtime
 {
     private function __construct(string $message, public readonly ?int $exitCode = null, public readonly ?RunMode $mode = null, ?Throwable $previous = null)

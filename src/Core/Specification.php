@@ -18,6 +18,8 @@ use KaririCode\Devkit\Exception\BundledSpecificationException;
  * the performance rules with the defaults of the instruction gate come from the manifest. The manifest
  * is checked against the SHA-256 of its pin before anything reads it, and a manifest that differs from
  * its pin, or that lacks a rule kcode reads, stops the command.
+ *
+ * @internal
  */
 final readonly class Specification
 {

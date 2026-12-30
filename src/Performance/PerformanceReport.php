@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
-/** Projects immutable performance evidence into the versioned JSON and SARIF interchange documents. */
+/**
+ * Projects immutable performance evidence into the versioned JSON and SARIF interchange documents.
+ *
+ * @internal
+ */
 final class PerformanceReport
 {
     /** @return array<string, mixed> */

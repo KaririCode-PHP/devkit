@@ -19,6 +19,8 @@ use KaririCode\Devkit\Exception\ProjectManifestNotFoundException;
  * Directories inside `.kcode/` are skipped: `.kcode/composer.json` is the
  * generated toolchain manifest, never a project manifest.
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final readonly class ProjectLocator

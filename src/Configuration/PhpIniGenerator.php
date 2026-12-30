@@ -17,6 +17,8 @@ use const PHP_EOL;
  * installed but off by default; `XDEBUG_MODE=debug kcode test --docker`
  * turns it on for one run, because kcode forwards XDEBUG_* variables.
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final class PhpIniGenerator implements ConfigGenerator

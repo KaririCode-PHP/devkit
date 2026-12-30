@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-/** Adapter-level status, not a process exit code or policy verdict. */
+/**
+ * Adapter-level status, not a process exit code or policy verdict.
+ *
+ * @internal
+ */
 enum ScanStatus: string
 {
     case Complete = 'complete';

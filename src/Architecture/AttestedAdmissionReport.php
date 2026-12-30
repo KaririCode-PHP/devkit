@@ -10,6 +10,8 @@ use KaririCode\Devkit\Security\ArtifactAttestation;
  * Native integration boundary for the independent assessment orchestrator.
  * All policy pins, context and tool identity must be provisioned by that
  * orchestrator. Candidate-controlled configuration is not a trust source.
+ *
+ * @internal
  */
 final readonly class AttestedAdmissionReport
 {

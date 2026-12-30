@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\ValueObject;
 /**
  * Immutable result of a single tool execution.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final readonly class ToolResult

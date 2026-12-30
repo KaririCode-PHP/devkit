@@ -36,6 +36,8 @@ use Throwable;
 /**
  * One run of the configured security providers, with a readable summary, canonical evidence JSON and SARIF.
  * Everything printed is fixed text or a normalized report field: never what a tool or an exception wrote.
+ *
+ * @internal
  */
 final class SecurityScanCommand extends AbstractSecurityScanCommand
 {

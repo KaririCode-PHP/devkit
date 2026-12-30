@@ -27,6 +27,8 @@ use const PHP_EOL;
  * and the project context. Every public method is a high-level
  * operation exposed through the CLI.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class Devkit

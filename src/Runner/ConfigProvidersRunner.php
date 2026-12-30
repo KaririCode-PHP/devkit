@@ -23,6 +23,8 @@ use SplFileInfo;
  * that, without running them; the check itself then runs project code in its own process, as PHPUnit does.
  * Exit code 1 is a disagreement and 2 a provider that could not be asked: neither is a pass.
  *
+ * @internal
+ *
  * @since 1.12.0
  */
 final readonly class ConfigProvidersRunner implements ToolRunner

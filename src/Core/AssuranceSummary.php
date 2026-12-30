@@ -21,6 +21,8 @@ use KaririCode\Devkit\Security\SecurityReport;
  * The summary holds statuses and digests only, never the output of a tool. A digest is a consistency
  * check, not a signature.
  *
+ * @internal
+ *
  * @phpstan-import-type Control from AssurancePlan
  * @phpstan-type Evidence array{file: string, sha256: string, bytes: int}
  * @phpstan-type Result array{id: string, status: string, reason: string, exit_code: int|null, duration_ms: int, evidence: list<Evidence>}

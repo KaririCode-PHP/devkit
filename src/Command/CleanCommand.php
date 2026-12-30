@@ -13,6 +13,8 @@ use Override;
  * `--all` removes the whole `.kcode/` directory — configs, the installed
  * toolchain and build output. kcode recreates it on the next run.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class CleanCommand extends AbstractCommand

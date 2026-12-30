@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Core;
 /**
  * Reachability over inventoried, namespace-resolved class-like declarations.
  *
+ * @internal
+ *
  * @phpstan-import-type Resolved from DocumentationNamespaceResolver
  * @phpstan-type Node array{name: string, kind: string, resolvedRelationships: Resolved}
  * @phpstan-type Issue array{from: string, relation: string, target: string, reason: string}

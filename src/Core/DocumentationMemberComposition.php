@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Core;
 /**
  * Bounded selection of explicitly declared properties and constants.
  *
+ * @internal
+ *
  * @phpstan-import-type Member from DocumentationMembers
  * @phpstan-import-type Resolved from DocumentationNamespaceResolver
  * @phpstan-type Node array{name: string, kind: string, path: string, sha256: string, members: list<Member>, resolvedRelationships: Resolved}

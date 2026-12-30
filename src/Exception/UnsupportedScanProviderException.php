@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * The security configuration selects a provider that this command cannot run.
+ *
+ * @internal
+ */
 final class UnsupportedScanProviderException extends InvalidArgumentException implements Configuration
 {
     private function __construct()

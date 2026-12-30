@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\ValueObject;
 /**
  * Aggregated result of a full quality pipeline.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final readonly class QualityReport

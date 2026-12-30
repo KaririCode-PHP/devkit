@@ -13,6 +13,8 @@ use Override;
  * Used by FormatCommand and RectorCommand (with --fix) to actually write
  * the changes to disk, as opposed to RectorRunner which only previews.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class RectorApplyRunner extends AbstractToolRunner

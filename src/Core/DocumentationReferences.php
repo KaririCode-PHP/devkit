@@ -8,6 +8,8 @@ use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 
 /**
  * Validate simple local Markdown fragments using a bounded ASCII anchor profile.
+ *
+ * @internal
  */
 final readonly class DocumentationReferences
 {

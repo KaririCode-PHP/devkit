@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * One provider of the security configuration has an invalid identifier, path, digest or limit.
+ *
+ * @internal
+ */
 final class InvalidProviderSpecificationException extends InvalidArgumentException implements Configuration
 {
     private function __construct(string $message)

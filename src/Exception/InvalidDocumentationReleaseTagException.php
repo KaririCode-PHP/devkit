@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * The tag of a documentation release is not a version tag.
+ *
+ * @internal
+ */
 final class InvalidDocumentationReleaseTagException extends InvalidArgumentException implements Configuration
 {
     private function __construct()

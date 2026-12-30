@@ -7,7 +7,11 @@ namespace KaririCode\Devkit\Performance;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Exception\InvalidPerformancePolicyException;
 
-/** Decodes and validates the performance configuration at its input boundary. */
+/**
+ * Decodes and validates the performance configuration at its input boundary.
+ *
+ * @internal
+ */
 final readonly class PerformanceSettings
 {
     /** Every key the `performance` entry accepts. */

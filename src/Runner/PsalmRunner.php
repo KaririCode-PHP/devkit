@@ -10,6 +10,8 @@ use Override;
 /**
  * Runs Psalm with the root config when present, else the generated `.kcode/psalm.xml`.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class PsalmRunner extends AbstractToolRunner

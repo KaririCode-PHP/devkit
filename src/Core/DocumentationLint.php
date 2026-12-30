@@ -8,6 +8,8 @@ use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 
 /**
  * Deliberately bounded Markdown checks, independent of a rendering engine.
+ *
+ * @internal
  */
 final readonly class DocumentationLint
 {

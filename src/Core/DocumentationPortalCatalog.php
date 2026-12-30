@@ -8,6 +8,8 @@ namespace KaririCode\Devkit\Core;
  * Framework-independent portal navigation from admitted knowledge artifacts.
  * Content is not rendered or fetched. All route segments are generated here.
  *
+ * @internal
+ *
  * @phpstan-import-type Inspection from DocumentationKnowledgeIntegrity
  * @phpstan-type Route array{path: string, package: string, version: string, kind: string, title: string, source: ?string, sha256: ?string, line: ?int, locale: ?string}
  * @phpstan-type Component array{package: string, version: string, revision: ?string, tag: ?string, artifactSha256: string, route: string}

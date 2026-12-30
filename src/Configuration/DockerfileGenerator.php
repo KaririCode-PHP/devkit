@@ -19,6 +19,8 @@ use const PHP_EOL;
  * php.ini is bind-mounted at runtime instead of baked in, so components
  * with the same PHP version and extensions share one image.
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final class DockerfileGenerator implements ConfigGenerator

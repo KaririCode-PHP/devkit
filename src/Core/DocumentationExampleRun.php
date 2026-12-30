@@ -15,6 +15,8 @@ use KaririCode\Devkit\ValueObject\ToolResult;
  *
  * This runs the project's own code, as its tests do: run it on a checkout you trust.
  *
+ * @internal
+ *
  * @phpstan-import-type Example from DocumentationExampleCollection
  * @phpstan-type Outcome array{path: string, line: int, status: 'passed'|'failed'|'timeout'|'incomplete'|'skipped',
  *     exitCode: int|null, elapsedSeconds: float, output: string}

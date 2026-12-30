@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Core;
 /**
  * Measure explicit implementation and verification links, not compliance.
  *
+ * @internal
+ *
  * @phpstan-import-type Endpoint from DocumentationTraceability
  * @phpstan-import-type Link from DocumentationTraceability
  * @phpstan-type Row array{target: Endpoint, implemented: bool, verified: bool}

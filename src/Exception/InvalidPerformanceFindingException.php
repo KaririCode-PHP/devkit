@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Runtime;
 
+/**
+ * A finding of the performance scanner is malformed.
+ *
+ * @internal
+ */
 final class InvalidPerformanceFindingException extends InvalidArgumentException implements Runtime
 {
     private function __construct(string $message)

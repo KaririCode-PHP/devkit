@@ -11,6 +11,11 @@ use KaririCode\Devkit\Exception\MissingDocumentationArtifactArgumentException;
 use KaririCode\Devkit\Exception\UnreadableKnowledgeArtifactException;
 use Override;
 
+/**
+ * Verifies one exported knowledge artifact, or joins several into one federation document.
+ *
+ * @internal
+ */
 final class DocumentationKnowledgeCommand extends AbstractCommand
 {
     public function __construct(private readonly bool $federation) {}

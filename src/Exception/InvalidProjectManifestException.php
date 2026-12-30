@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use JsonException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * The `composer.json` of the project is not a valid manifest.
+ *
+ * @internal
+ */
 final class InvalidProjectManifestException extends DevkitException implements Configuration
 {
     private function __construct(public readonly string $path, ?JsonException $previous)

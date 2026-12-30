@@ -21,6 +21,8 @@ use KaririCode\Devkit\Exception\ProjectManifestNotFoundException;
  *   3. Load `devkit.php` overrides from project root via DevkitConfig
  *   4. Merge overrides onto detected defaults
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class ProjectDetector

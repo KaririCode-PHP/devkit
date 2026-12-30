@@ -11,6 +11,8 @@ use Override;
 /**
  * Full quality pipeline: cs-check → phpstan → psalm → phpunit.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class QualityCommand extends AbstractCommand

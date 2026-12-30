@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
-/** Where a declaration states a dependency: the relation, its line and the member that states it, if any. */
+/**
+ * Where a declaration states a dependency: the relation, its line and the member that states it, if any.
+ *
+ * @internal
+ */
 final readonly class DocumentationDependencySite
 {
     public function __construct(

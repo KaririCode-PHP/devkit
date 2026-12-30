@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Security;
 /**
  * The one application an active scan was asked for: an HTTP origin on the loopback interface of this host.
  * Nothing else can be selected, so no option value and no name resolution can point a scan at another machine.
+ *
+ * @internal
  */
 final readonly class LoopbackTarget
 {

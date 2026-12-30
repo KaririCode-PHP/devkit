@@ -28,6 +28,8 @@ use KaririCode\Devkit\Exception\InvalidBenchmarkToleranceException;
  * A script path is relative to the project root and stays inside it. What a component leaves out comes
  * from the bundled specification (§13.4): its default modes, tolerance and warm-up, and the tolerance
  * a component may set at most.
+ *
+ * @internal
  */
 final readonly class BenchmarkPlanReader
 {

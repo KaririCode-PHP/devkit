@@ -6,6 +6,11 @@ namespace KaririCode\Devkit\Exception;
 
 use KaririCode\Contract\Exception\Runtime;
 
+/**
+ * The devkit cannot write its generated files in the project.
+ *
+ * @internal
+ */
 final class DevkitDirectoryNotWritableException extends DevkitException implements Runtime
 {
     private function __construct(public readonly string $path)

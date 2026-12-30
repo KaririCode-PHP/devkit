@@ -8,6 +8,8 @@ namespace KaririCode\Devkit\Security;
  * What the admission of a release artifact is decided on besides the artifact and the expected source: the
  * checksum file, the verification of the provenance, the SBOM and the scan evidence. ReleaseAdmission reads them.
  *
+ * @internal
+ *
  * @phpstan-import-type Result from ReleaseProvenance
  */
 final readonly class ReleaseRecords

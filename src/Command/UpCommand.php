@@ -14,6 +14,8 @@ use Override;
  * The image is built on the first run and reused while the generated
  * Dockerfile is unchanged; `--build` forces a rebuild.
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final class UpCommand extends AbstractContainerCommand

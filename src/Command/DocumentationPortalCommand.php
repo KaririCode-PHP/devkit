@@ -10,6 +10,11 @@ use KaririCode\Devkit\Exception\MissingDocumentationArtifactArgumentException;
 use KaririCode\Devkit\Exception\UnreadableKnowledgeArtifactException;
 use Override;
 
+/**
+ * Writes the catalog of a documentation portal from verified knowledge artifacts.
+ *
+ * @internal
+ */
 final class DocumentationPortalCommand extends AbstractCommand
 {
     #[Override]

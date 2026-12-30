@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-/** Input documents a command is handed and report files it writes for its caller. */
+/**
+ * Input documents a command is handed and report files it writes for its caller.
+ *
+ * @internal
+ */
 final readonly class DocumentFile
 {
     /**

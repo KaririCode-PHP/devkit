@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * The authorized application cannot be scanned safely.
+ *
+ * @internal
+ */
 final class ZapUnauditableApplicationException extends InvalidArgumentException implements Configuration
 {
     private function __construct()

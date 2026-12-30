@@ -6,7 +6,11 @@ namespace KaririCode\Devkit\Performance;
 
 use KaririCode\Devkit\Exception\InvalidBenchmarkModeException;
 
-/** Immutable resolved instruction-measurement plan. */
+/**
+ * Immutable resolved instruction-measurement plan.
+ *
+ * @internal
+ */
 final readonly class BenchmarkPlan
 {
     /**

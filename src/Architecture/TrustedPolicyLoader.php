@@ -11,6 +11,8 @@ use KaririCode\Devkit\Core\Decoded;
  * Loads a bounded experimental policy from bytes authenticated by an
  * independently supplied SHA-256 pin. Never trust a pin from the candidate.
  *
+ * @internal
+ *
  * @phpstan-type TrustedPolicy array{schemaVersion: string, specification: string, arfa: string, catalogSha256: string, required: array<string, bool>, verifiers: array<string, string>, requirementVerifiers: array<string, string>}
  * @psalm-type TrustedPolicy array{schemaVersion: string, specification: string, arfa: string, catalogSha256: string, required: array<string, bool>, verifiers: array<string, string>, requirementVerifiers: array<string, string>}
  */

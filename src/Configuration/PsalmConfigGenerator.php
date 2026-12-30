@@ -11,6 +11,8 @@ use Override;
 /**
  * Generates `.kcode/psalm.xml`.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class PsalmConfigGenerator implements ConfigGenerator

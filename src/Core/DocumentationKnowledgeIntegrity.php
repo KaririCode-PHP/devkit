@@ -10,6 +10,8 @@ use JsonException;
  * Independent consumer admission checks for the versioned interchange profile.
  * Hashes are consistency checks, never authentication.
  *
+ * @internal
+ *
  * @phpstan-type SymbolIdentity array{name: string, path: string, sha256: string, line: int}
  * @phpstan-type Reference array{from: string, to: string, relation: string, status: string, path: string, line: int}
  * @phpstan-type Inspection array{package: ?string, revision: ?string, tag: ?string, passed: bool, publicationEligible: bool, symbols: list<SymbolIdentity>, references: list<Reference>, issues: list<string>}

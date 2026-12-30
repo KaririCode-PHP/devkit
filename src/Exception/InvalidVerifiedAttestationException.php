@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Runtime;
 
+/**
+ * A verified attestation lacks the certificate, the predicate or the subjects that identify the artifact.
+ *
+ * @internal
+ */
 final class InvalidVerifiedAttestationException extends InvalidArgumentException implements Runtime
 {
     private function __construct()

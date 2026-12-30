@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Runtime;
 
+/**
+ * The provider reports of a decoded evidence document are not a list.
+ *
+ * @internal
+ */
 final class InvalidEvidenceReportListException extends InvalidArgumentException implements Runtime
 {
     private function __construct()

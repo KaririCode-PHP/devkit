@@ -10,6 +10,8 @@ use KaririCode\Devkit\Core\Decoded;
  * Experimental integrity check for schema-validated observations.
  * Expected context and artifact bytes must come from a trusted caller.
  * This does not authenticate the producer or evaluate architectural compliance.
+ *
+ * @internal
  */
 final readonly class ObservationIntegrity
 {

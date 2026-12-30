@@ -10,6 +10,8 @@ use KaririCode\Devkit\Exception\UnreadableDocumentationEvidenceException;
 /**
  * Compare explicitly pinned evidence bytes to the source inventory.
  *
+ * @internal
+ *
  * @phpstan-type Source array{path: string, role: string, sha256: string}
  */
 final readonly class DocumentationEvidenceIntegrity

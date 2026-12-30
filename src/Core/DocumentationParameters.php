@@ -10,6 +10,8 @@ use PhpToken;
 /**
  * Extract explicitly declared parameter metadata without evaluating expressions.
  *
+ * @internal
+ *
  * @phpstan-type Parameter array{name: string, position: int, line: int, type: ?string, byReference: bool, variadic: bool, hasDefault: bool, defaultExpression: ?string, modifiers: list<string>, attributes: list<string>, promoted: bool}
  */
 final readonly class DocumentationParameters

@@ -26,6 +26,8 @@ use const STDOUT;
  * project is mounted at the same absolute path, so commands need no
  * path translation.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final readonly class ProcessExecutor

@@ -9,6 +9,8 @@ use PhpToken;
 /**
  * Resolve native declaration type atoms without loading classes or evaluating PHPDoc.
  *
+ * @internal
+ *
  * @phpstan-import-type Context from DocumentationNamespaceResolver
  * @phpstan-import-type Method from DocumentationDeclarationDetails
  * @phpstan-import-type Member from DocumentationMembers

@@ -17,7 +17,11 @@ use KaririCode\Devkit\Exception\InvalidEvidenceReportException;
 use KaririCode\Devkit\Exception\InvalidEvidenceReportListException;
 use KaririCode\Devkit\Exception\NoncanonicalEvidenceException;
 
-/** Canonical evidence for one caller-authenticated scan scope. Not a signature. */
+/**
+ * Canonical evidence for one caller-authenticated scan scope. Not a signature.
+ *
+ * @internal
+ */
 final readonly class SecurityEvidence
 {
     private const int MAX_BYTES = 8_388_608;

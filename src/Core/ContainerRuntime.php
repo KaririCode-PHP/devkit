@@ -18,6 +18,8 @@ namespace KaririCode\Devkit\Core;
  *   - with XDEBUG_* variables forwarded, so `XDEBUG_MODE=debug kcode test
  *     --docker` enables Xdebug for one run.
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final readonly class ContainerRuntime

@@ -24,6 +24,8 @@ use const PHP_EOL;
  * Version constraints come from `devkit.php` → `tools` key (optional).
  * Falls back to KaririCode-certified defaults when not specified.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class KcodeComposerGenerator implements ConfigGenerator

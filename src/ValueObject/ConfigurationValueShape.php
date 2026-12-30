@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\ValueObject;
 
-/** Shapes understood by the devkit.php configuration readers. */
+/**
+ * Shapes understood by the devkit.php configuration readers.
+ *
+ * @internal
+ */
 enum ConfigurationValueShape: string
 {
     case Boolean = 'boolean';

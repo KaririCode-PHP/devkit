@@ -9,6 +9,11 @@ use KaririCode\Devkit\Core\DocumentationQuality;
 use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
+/**
+ * Measures how much of the PHP API carries a docblock, or parses the PHP examples of the documents.
+ *
+ * @internal
+ */
 final class DocumentationQualityCommand extends AbstractCommand
 {
     public function __construct(private readonly bool $examples) {}

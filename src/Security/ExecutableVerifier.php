@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-/** Verifies a caller-trusted digest on a protected, canonical Linux path. */
+/**
+ * Verifies a caller-trusted digest on a protected, canonical Linux path.
+ *
+ * @internal
+ */
 final readonly class ExecutableVerifier
 {
     public function verify(string $path, string $sha256): ExecutableAdmission

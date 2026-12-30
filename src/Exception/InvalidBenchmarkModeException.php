@@ -8,6 +8,11 @@ use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Devkit\Performance\RunMode;
 
+/**
+ * A benchmark mode is unknown, missing or not one the plan declares.
+ *
+ * @internal
+ */
 final class InvalidBenchmarkModeException extends InvalidArgumentException implements Configuration
 {
     private static function identifier(string $value): string

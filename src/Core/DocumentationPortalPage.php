@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Core;
 /**
  * A page of a portal component: its path, kind and title, and the source file, digest,
  * line and locale of what it shows when it shows a source.
+ *
+ * @internal
  */
 final readonly class DocumentationPortalPage
 {

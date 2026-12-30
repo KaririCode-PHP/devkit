@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * The `assurance` settings of a project name an unknown profile or control, or have the wrong shape.
+ *
+ * @internal
+ */
 final class InvalidAssurancePlanException extends InvalidArgumentException implements Configuration
 {
     private function __construct(string $message, public readonly ?string $path)

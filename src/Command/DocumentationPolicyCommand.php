@@ -14,6 +14,11 @@ use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use KaririCode\Devkit\Exception\UnexpectedDocumentationPolicyArgumentException;
 use Override;
 
+/**
+ * Checks the anchors of the documents, or runs every documentation check as one policy.
+ *
+ * @internal
+ */
 final class DocumentationPolicyCommand extends AbstractCommand
 {
     public function __construct(private readonly bool $referencesOnly) {}

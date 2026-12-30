@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-/** Projects an existing immutable ReleaseAdmission into its versioned JSON document. */
+/**
+ * Projects an existing immutable ReleaseAdmission into its versioned JSON document.
+ *
+ * @internal
+ */
 final class ReleaseAdmissionReport
 {
     /** @return array<string, mixed> */

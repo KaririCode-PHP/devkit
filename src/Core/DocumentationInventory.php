@@ -16,6 +16,8 @@ use SplFileInfo;
  *
  * Hashes identify working-tree content, not a Git commit or release.
  * No source, test, example or Markdown document is executed.
+ *
+ * @internal
  */
 final class DocumentationInventory
 {

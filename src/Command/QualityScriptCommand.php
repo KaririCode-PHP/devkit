@@ -20,6 +20,8 @@ use Override;
  * argument, once the manifest matches its pin. The complexity script also gets
  * the lanes of the instruction gate that devkit.php declares, against which it
  * checks a baseline entry kept for a hot path (§13.5).
+ *
+ * @internal
  */
 final class QualityScriptCommand extends AbstractCommand
 {

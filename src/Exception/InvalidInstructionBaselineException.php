@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * The committed instruction baseline is not a valid document, or one of its lanes is invalid.
+ *
+ * @internal
+ */
 final class InvalidInstructionBaselineException extends InvalidArgumentException implements Configuration
 {
     private function __construct(string $message, public readonly ?string $lane = null)

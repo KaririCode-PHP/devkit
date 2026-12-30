@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
-/** Hydrate explicitly inventoried, bounded raster resources only. */
+/**
+ * Hydrate explicitly inventoried, bounded raster resources only.
+ *
+ * @internal
+ */
 final class DocumentationPortalAssets
 {
     /**

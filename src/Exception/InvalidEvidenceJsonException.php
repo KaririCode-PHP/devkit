@@ -8,6 +8,11 @@ use InvalidArgumentException;
 use JsonException;
 use KaririCode\Contract\Exception\Runtime;
 
+/**
+ * An evidence document is not valid JSON.
+ *
+ * @internal
+ */
 final class InvalidEvidenceJsonException extends InvalidArgumentException implements Runtime
 {
     private function __construct(JsonException $previous)

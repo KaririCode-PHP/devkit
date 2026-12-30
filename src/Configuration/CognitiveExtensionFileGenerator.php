@@ -15,6 +15,8 @@ use Override;
 /**
  * Materializes the first-party PHPStan extension for explicitly migrated root
  * configurations, through the existing toolchain configuration lifecycle.
+ *
+ * @internal
  */
 final readonly class CognitiveExtensionFileGenerator implements ConfigGenerator
 {

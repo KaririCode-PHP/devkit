@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Security;
 /**
  * One scan as its evidence records it: the provider reports, the policy decision, the source the scan covered
  * and the SHA-256 of the evidence document. SecurityReport renders it.
+ *
+ * @internal
  */
 final readonly class ScanResult
 {

@@ -11,6 +11,8 @@ use InvalidArgumentException;
  * source, and the scan evidence and dependency inventory of that source. It composes results it is handed
  * and runs nothing. A control that could not be evaluated is incomplete, never passed.
  *
+ * @internal
+ *
  * @phpstan-import-type Expected from ReleaseProvenance
  * @phpstan-import-type Attested from ReleaseProvenance
  * @phpstan-type Artifact array{name: string, sha256: string|null, bytes: int|null}

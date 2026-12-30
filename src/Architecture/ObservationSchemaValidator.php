@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Architecture;
 /**
  * Validates the fixed observation 0.1 wire format, not producer authenticity.
  *
+ * @internal
+ *
  * @phpstan-type ObservationEnvelope array{schemaVersion: string, requirementId: string, subject: array<string, string>, verifier: array<string, string>, execution: array{runId: string, outcome: string, environmentSha256: string, seed?: string}, observation: string, artifacts: list<array{name: string, sha256: string}>}
  * @psalm-type ObservationEnvelope array{schemaVersion: string, requirementId: string, subject: array<string, string>, verifier: array<string, string>, execution: array{runId: string, outcome: string, environmentSha256: string, seed?: string}, observation: string, artifacts: list<array{name: string, sha256: string}>}
  */

@@ -8,6 +8,8 @@ namespace KaririCode\Devkit\Performance;
  * The rules of `kcode perf:audit`. Each one flags a loop whose cost grows with the square of the
  * array it works on, and each has a proof: the workloads under tests/Fixtures/performance/<rule>/
  * that tests/performance-proof.php measures (ADR-027).
+ *
+ * @internal
  */
 enum PerformanceRule: string
 {

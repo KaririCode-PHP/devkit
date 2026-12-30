@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Architecture;
 /**
  * Pure experimental policy evaluator. Inputs must originate from the trusted
  * applicability plan and authenticated, validated observation pipeline.
+ *
+ * @internal
  */
 final readonly class AdmissionEvaluator
 {

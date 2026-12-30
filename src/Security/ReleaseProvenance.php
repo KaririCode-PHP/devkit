@@ -16,6 +16,8 @@ use KaririCode\Devkit\Exception\UnsupportedReleaseVerificationOutputException;
  * repository; this class then compares the signing certificate the CLI reports with the source the caller
  * expects. Nothing the CLI writes is repeated: a result is a fixed reason and validated certificate fields.
  *
+ * @internal
+ *
  * @phpstan-type Expected array{repository: string, revision: string, ref: string, workflow: string}
  * @phpstan-type Attested array{revision: string|null, ref: string|null, signer: string|null, run: string|null}
  * @phpstan-type Result array{status: string, reason: string, attested: Attested|null}

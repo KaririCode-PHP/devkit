@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Security;
 /**
  * The one container image a scan was asked for, with the SHA-256 its evidence is bound to.
  * A registry reference is selected by digest, never by tag: a tag can name another image later.
+ *
+ * @internal
  */
 final readonly class ImageSelection
 {

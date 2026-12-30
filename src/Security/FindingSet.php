@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
+/**
+ * The findings of a scan without exact duplicates, in a fixed order.
+ *
+ * @internal
+ */
 final readonly class FindingSet
 {
     /**

@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * The configured arguments of a security provider are not ones its adapter admits.
+ *
+ * @internal
+ */
 final class InvalidSecurityAdapterArgumentsException extends InvalidArgumentException implements Configuration
 {
     private function __construct(string $message)

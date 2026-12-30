@@ -13,6 +13,8 @@ use KaririCode\Devkit\Exception\MissingMeasuredRuntimeRecordException;
  * the JIT were on, how many times the cycle collector ran, and whether Xdebug or PCOV instrumented
  * it: Xdebug's active modes come from xdebug_info() where it exists, since XDEBUG_MODE overrides the
  * ini setting. The probe that InstructionCounter prepends to the workload writes it.
+ *
+ * @internal
  */
 final readonly class RuntimeRecord
 {

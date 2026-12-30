@@ -12,6 +12,8 @@ use Override;
  *
  * Supports `--coverage`, `--suite=Name`, and passthrough arguments.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class TestCommand extends AbstractCommand

@@ -8,7 +8,11 @@ use InvalidArgumentException;
 use KaririCode\Devkit\Core\ProjectContext;
 use KaririCode\Devkit\Core\Specification;
 
-/** Exact performance-plan identity handed to both architectural and PHPStan complexity checks. */
+/**
+ * Exact performance-plan identity handed to both architectural and PHPStan complexity checks.
+ *
+ * @internal
+ */
 final class ComplexityLaneContext
 {
     public static function document(ProjectContext $context): string

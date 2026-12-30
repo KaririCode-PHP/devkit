@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Security;
 /**
  * The executable of a provider, the SHA-256 it is admitted by before each run, and the budget of each run.
  * PinnedProviderExecutor checks the pin when it is asked to run.
+ *
+ * @internal
  */
 final readonly class ProviderPin
 {

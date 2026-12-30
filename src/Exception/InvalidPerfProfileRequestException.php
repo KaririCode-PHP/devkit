@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Configuration;
 use RuntimeException;
 
+/**
+ * A call of `perf:profile` does not name a workload it may run in this project.
+ *
+ * @internal
+ */
 final class InvalidPerfProfileRequestException extends RuntimeException implements Configuration
 {
     public const string USAGE = 'kcode perf:profile <script.php> [--period-ms=10] [--json]';

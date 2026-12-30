@@ -9,6 +9,8 @@ use PhpToken;
 /**
  * Select methods from one trait-use group using explicit adaptations.
  *
+ * @internal
+ *
  * @phpstan-type Entry array{name: string, declaredName: string, owner: string, path: string, sha256: string, line: int, visibility: string, abstract: bool, final: bool, static: bool, origin: string}
  * @phpstan-import-type Context from DocumentationNamespaceResolver
  * @phpstan-type Candidates array<string, array<string, Entry>>

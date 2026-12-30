@@ -12,6 +12,8 @@ use Override;
  *
  * Arguments pass through to `docker compose logs`.
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final class LogsCommand extends AbstractContainerCommand

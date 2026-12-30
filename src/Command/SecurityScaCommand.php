@@ -19,6 +19,8 @@ use Throwable;
 /**
  * Messages are fixed text: nothing read from the tool is printed. The one exception is a refused devkit.php,
  * whose message names the setting and the type it expects, never the value.
+ *
+ * @internal
  */
 final class SecurityScaCommand extends AbstractCommand
 {

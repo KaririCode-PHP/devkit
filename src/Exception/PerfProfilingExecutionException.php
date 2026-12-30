@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Runtime;
 use RuntimeException;
 
+/**
+ * The profiled workload failed or ran past its deadline.
+ *
+ * @internal
+ */
 final class PerfProfilingExecutionException extends RuntimeException implements Runtime
 {
     private function __construct(string $message, public readonly int $exitCode)

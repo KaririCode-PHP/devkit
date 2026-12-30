@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-/** Explicit owner choice of the executable and report contract for the shipped rules. */
+/**
+ * Explicit owner choice of the executable and report contract for the shipped rules.
+ *
+ * @internal
+ */
 enum RuleEngine: string
 {
     case Semgrep = 'semgrep';

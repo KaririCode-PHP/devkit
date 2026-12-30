@@ -6,7 +6,11 @@ namespace KaririCode\Devkit\Performance;
 
 use KaririCode\Devkit\Exception\InvalidPerformanceFindingException;
 
-/** Decodes the versioned performance scanner record at the interchange boundary. */
+/**
+ * Decodes the versioned performance scanner record at the interchange boundary.
+ *
+ * @internal
+ */
 final class PerformanceFindingReader
 {
     private const array KEYS = ['line', 'occurrence', 'provider', 'provider_sha256', 'provider_version', 'rule', 'schema_version', 'subject'];

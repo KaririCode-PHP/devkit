@@ -10,6 +10,8 @@ use Override;
 /**
  * Runs PHPStan with the root config when present, else the generated `.kcode/phpstan.neon`.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class PhpStanRunner extends AbstractToolRunner

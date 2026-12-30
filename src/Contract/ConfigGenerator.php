@@ -14,6 +14,8 @@ use KaririCode\Devkit\Core\ProjectContext;
  * Manual edits go in `devkit.php` (project root) overrides — generated
  * files are regenerated on every `kcode init`.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 interface ConfigGenerator

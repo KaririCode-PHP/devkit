@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * Performance evidence names an invalid command, revision or status.
+ *
+ * @internal
+ */
 final class InvalidPerformanceEvidenceException extends InvalidArgumentException implements Configuration
 {
     private function __construct(string $message)

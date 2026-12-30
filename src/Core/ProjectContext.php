@@ -14,6 +14,8 @@ use KaririCode\Devkit\ValueObject\DockerSettings;
  * Built once by ProjectDetector and consumed by all generators and
  * runners. All directory paths stored here are absolute.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final readonly class ProjectContext

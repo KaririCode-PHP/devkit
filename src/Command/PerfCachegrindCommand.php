@@ -33,6 +33,8 @@ use RuntimeException;
  * `--update-baseline` takes no other option: the baseline it writes holds every configured mode,
  * measured in one run on one PHP build.
  *
+ * @internal
+ *
  * @phpstan-import-type Verdict from InstructionGate
  */
 final class PerfCachegrindCommand extends AbstractPerformanceCommand

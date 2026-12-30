@@ -11,6 +11,8 @@ use KaririCode\Devkit\Exception\InvalidMcpToolCallException;
  * The kcode commands the MCP server exposes, as MCP tools. Each tool is one existing command; none of them
  * changes project source files, runs an arbitrary program, manages containers or attacks an application.
  *
+ * @internal
+ *
  * @phpstan-type Annotations array{readOnlyHint: bool, destructiveHint: bool, idempotentHint: bool, openWorldHint: bool}
  * @phpstan-type Definition array{0: string, 1: string, 2: list<string>, 3: list<string>, 4: Annotations, 5: bool}
  */

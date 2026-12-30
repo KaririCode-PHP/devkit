@@ -8,7 +8,11 @@ use Closure;
 use KaririCode\Devkit\Exception\InvalidBoundedExecutionBudgetException;
 use KaririCode\Devkit\Exception\UnsupportedBoundedExecutionEnvironmentException;
 
-/** Host-only execution of independently trusted providers. Not a sandbox. */
+/**
+ * Host-only execution of independently trusted providers. Not a sandbox.
+ *
+ * @internal
+ */
 final readonly class BoundedExecutor
 {
     /** @param (Closure(): bool)|null $cancel */

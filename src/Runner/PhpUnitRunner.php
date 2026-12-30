@@ -25,6 +25,8 @@ use Override;
  * caller asked for coverage explicitly. In container mode the probe runs
  * inside the container, so prebuilt images without PCOV still work.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class PhpUnitRunner extends AbstractToolRunner

@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Core;
 /**
  * Aggregate inventoried declaration dependencies into exact namespaces.
  *
+ * @internal
+ *
  * @phpstan-import-type Node from DocumentationArchitecture
  * @phpstan-import-type Edge from DocumentationArchitecture
  * @phpstan-type Group array{name: string, declarations: int, classLike: int, abstract: int, incoming: int, outgoing: int, instability: ?float, abstractness: ?float, distance: ?float}

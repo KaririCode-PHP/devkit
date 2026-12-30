@@ -12,6 +12,8 @@ use const STDOUT;
  *
  * Untrusted mode is a refusal boundary, not a sandbox or scanner.
  * This file must have no dependencies or project-dependent initialization.
+ *
+ * @internal
  */
 final readonly class StartupTrust
 {

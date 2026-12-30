@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Runtime;
 
+/**
+ * The evidence of a scan holds more bytes or findings than one document may.
+ *
+ * @internal
+ */
 final class EvidenceBudgetExceededException extends InvalidArgumentException implements Runtime
 {
     private function __construct(string $message, public readonly int $limit)

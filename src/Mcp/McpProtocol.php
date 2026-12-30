@@ -25,6 +25,8 @@ use stdClass;
  * revisions up to 2025-11-25, which an `initialize` request selects for the rest of the process. The
  * metadata of a request decides which of the two answers it.
  *
+ * @internal
+ *
  * @phpstan-type Response array{jsonrpc: '2.0', id?: int|string|null, result?: mixed, error?: array{code: int, message: string, data?: mixed}}
  */
 final class McpProtocol

@@ -9,6 +9,8 @@ use const DIRECTORY_SEPARATOR;
 /**
  * Removes a directory and what it holds, depth first. A link is removed, never followed, so a link that
  * points out of the tree leaves its target untouched.
+ *
+ * @internal
  */
 final class DirectoryTree
 {

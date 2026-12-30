@@ -9,7 +9,11 @@ use KaririCode\Devkit\Exception\InvalidSecurityAdapterRegistrationException;
 use KaririCode\Devkit\Exception\InvalidSecurityExecutionPlanException;
 use Throwable;
 
-/** Trusted host integration only; no discovery, implicit install or untrusted execution. */
+/**
+ * Trusted host integration only; no discovery, implicit install or untrusted execution.
+ *
+ * @internal
+ */
 final readonly class SecurityOrchestrator
 {
     public function __construct(private PinnedProviderExecutor $executor = new PinnedProviderExecutor()) {}

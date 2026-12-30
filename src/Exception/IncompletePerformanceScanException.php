@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Runtime;
 use RuntimeException;
 
+/**
+ * The performance scanner failed or answered no valid report, so the source is not cleared.
+ *
+ * @internal
+ */
 final class IncompletePerformanceScanException extends RuntimeException implements Runtime
 {
     private function __construct(string $message, public readonly int $exitCode)

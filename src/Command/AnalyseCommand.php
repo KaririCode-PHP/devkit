@@ -11,6 +11,8 @@ use Override;
 /**
  * Runs static analysis: PHPStan + Psalm (both optional).
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class AnalyseCommand extends AbstractCommand

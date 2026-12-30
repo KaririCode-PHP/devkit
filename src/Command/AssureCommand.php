@@ -26,6 +26,8 @@ use Throwable;
  * run as a child of this launcher: its exit status is its result, and a report it writes is recorded by its
  * digest. What a control prints is shown to the caller and never exported.
  *
+ * @internal
+ *
  * @phpstan-import-type Control from AssurancePlan
  * @phpstan-import-type Result from AssuranceSummary
  * @phpstan-import-type Evidence from AssuranceSummary

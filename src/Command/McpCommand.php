@@ -24,6 +24,8 @@ use const STDOUT;
  * `kcode mcp`: serves the safe kcode commands to an AI agent over the Model Context Protocol, on standard
  * input and output. Each tool call runs one kcode command as a child of this launcher, in the project
  * the server was started in.
+ *
+ * @internal
  */
 final class McpCommand extends AbstractCommand
 {

@@ -6,7 +6,11 @@ namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Exception\ChangedDocumentationInventoryException;
 
-/** Versioned, deterministic interchange of scoped engineering knowledge. */
+/**
+ * Versioned, deterministic interchange of scoped engineering knowledge.
+ *
+ * @internal
+ */
 final readonly class DocumentationKnowledgeExport
 {
     public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}

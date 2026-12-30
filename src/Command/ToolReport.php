@@ -10,6 +10,8 @@ use KaririCode\Devkit\ValueObject\ToolResult;
  * The JSON document a quality command prints with `--json`: one entry per tool, in the order of the run,
  * then the tools that did not run. The output of a tool is kept whole, without terminal colour codes.
  *
+ * @internal
+ *
  * @phpstan-type ToolEntry array{tool: string, status: 'passed'|'failed'|'skipped', exit_code: int|null, seconds: float, output: string}
  * @phpstan-type Document array{schema_version: string, command: string, passed: bool, exit_code: int, total_seconds: float, tools: list<ToolEntry>}
  */

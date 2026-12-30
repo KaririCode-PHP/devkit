@@ -25,6 +25,8 @@ use const PHP_EOL;
  *   --skip-install   Generate configs only (skip composer install step)
  *   --lock           Pin the installed tool versions in `devkit.lock` (commit it)
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class InitCommand extends AbstractCommand

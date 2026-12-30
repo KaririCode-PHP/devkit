@@ -9,6 +9,8 @@ namespace KaririCode\Devkit\Security;
  * declares and the findings recorded for it. It repeats metadata; it does not judge license compliance,
  * and a package without license data is reported as such, never as acceptable.
  *
+ * @internal
+ *
  * @phpstan-type Finding array{provider: string, rule: string, cve: string|null, severity: string}
  * @phpstan-type Package array{name: string, version: string, scopes: list<string>, license: 'identified'|'unidentified'|'missing', licenses: list<string>, unidentified: list<string>, findings: list<Finding>, unresolved: list<string>}
  * @phpstan-type Scope array{packages: int, license_identified: int, license_unidentified: int, license_missing: int, packages_with_findings: int|null, audit: string}

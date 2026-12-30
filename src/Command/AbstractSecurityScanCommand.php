@@ -15,6 +15,8 @@ use KaririCode\Devkit\Security\SecurityReport;
  * Base for the commands that run pinned security providers on the trusted host and report the run
  * (`security:scan`, `security:image`, `security:dast`): a summary on standard output, and the evidence JSON
  * and the SARIF in the files the options name.
+ *
+ * @internal
  */
 abstract class AbstractSecurityScanCommand extends AbstractCommand
 {

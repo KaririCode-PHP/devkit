@@ -23,6 +23,8 @@ use const TOKEN_PARSE;
  * Each file is read, never run. A value that only a file it includes could set is not seen, and the check
  * is then incomplete rather than a guess.
  *
+ * @internal
+ *
  * @phpstan-import-type Result from SpecificationDeclarations
  *
  * @phpstan-type Verdict array{'passed'|'warning'|'failed'|'incomplete', string}

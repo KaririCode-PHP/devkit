@@ -10,6 +10,8 @@ namespace KaririCode\Devkit\Core;
  * that prove each, and the defaults of the gate. kcode applies these values and keeps no copy of them:
  * `kcode perf:cachegrind` takes its default modes, tolerance and warm-up from here, and the tests check
  * the rules of `kcode perf:audit` and the names of both commands against them.
+ *
+ * @internal
  */
 final readonly class SpecificationPerformance
 {

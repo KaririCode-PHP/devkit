@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Security;
 /**
  * How a provider classifies a finding: its severity and confidence and, when it names them, the CVE, the CWE
  * and the CVSS score in tenths and vector. SecurityFinding checks them when the finding is built.
+ *
+ * @internal
  */
 final readonly class FindingClassification
 {

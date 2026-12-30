@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Configuration;
 use RuntimeException;
 
+/**
+ * The documentation provenance needs the project to be the root of a supported Git repository.
+ *
+ * @internal
+ */
 final class InvalidDocumentationRepositoryException extends RuntimeException implements Configuration
 {
     private function __construct(string $message)

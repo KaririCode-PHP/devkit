@@ -13,6 +13,8 @@ use Override;
  * Starts the container when it is not running. The default shell is `sh`
  * (the image is Alpine-based); pass another one, e.g. `kcode shell bash`.
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final class ShellCommand extends AbstractContainerCommand

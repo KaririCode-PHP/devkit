@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Core;
 /**
  * Classify direct API candidates and measure PHPDoc presence.
  *
+ * @internal
+ *
  * @phpstan-import-type Symbol from DocumentationSymbols
  * @phpstan-type Item array{kind: string, name: string, line: int, status: string, documented: bool}
  * @phpstan-type Surface array{name: string, items: list<Item>, candidates: int, documented: int, undocumented: int}

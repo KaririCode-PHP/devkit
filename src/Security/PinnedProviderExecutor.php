@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-/** No fallback to PATH or implicit installation when admission fails. */
+/**
+ * No fallback to PATH or implicit installation when admission fails.
+ *
+ * @internal
+ */
 final readonly class PinnedProviderExecutor
 {
     public function __construct(

@@ -24,6 +24,8 @@ use KaririCode\Devkit\ValueObject\MigrationReport;
  *   - per-component Docker scaffolding replaced by `.kcode/docker/`;
  *   - Composer scripts that call the removed binaries.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final readonly class MigrationDetector

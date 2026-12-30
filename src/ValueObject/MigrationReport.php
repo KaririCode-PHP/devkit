@@ -11,6 +11,8 @@ namespace KaririCode\Devkit\ValueObject;
  * Pure Value Object — no I/O side-effects. To apply the migration,
  * pass this report to {@see \KaririCode\Devkit\Core\MigrationService}.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final readonly class MigrationReport

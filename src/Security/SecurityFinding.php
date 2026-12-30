@@ -6,7 +6,11 @@ namespace KaririCode\Devkit\Security;
 
 use KaririCode\Devkit\Exception\InvalidSecurityFindingException;
 
-/** Normalized metadata only; never pass raw scanner messages or secret values. */
+/**
+ * Normalized metadata only; never pass raw scanner messages or secret values.
+ *
+ * @internal
+ */
 final readonly class SecurityFinding
 {
     public function __construct(

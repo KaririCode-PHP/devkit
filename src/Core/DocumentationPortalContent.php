@@ -10,6 +10,8 @@ use KaririCode\Devkit\Exception\InvalidDocumentationPortalArtifactException;
  * Hydrate a single admitted artifact against the exact local source inventory.
  * No PHP, Markdown or evidence payload is executed.
  *
+ * @internal
+ *
  * @phpstan-import-type Route from DocumentationPortalCatalog
  * @phpstan-type Member array{name: string, kind: string, line: int, signature: ?string, phpDoc: ?string}
  * @phpstan-type MemberRow array{name: string, kind: string, line: int, status: string, signature: ?string, phpDoc: ?string}

@@ -10,6 +10,11 @@ use KaririCode\Devkit\Core\DocumentationArchitectureBoundaries;
 use KaririCode\Devkit\Core\DocumentationSymbols;
 use Override;
 
+/**
+ * Indexes the dependencies, coupling and cycles between the declarations of a project and refuses forbidden ones.
+ *
+ * @internal
+ */
 final class DocumentationArchitectureCommand extends AbstractCommand
 {
     #[Override]

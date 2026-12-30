@@ -10,6 +10,8 @@ use KaririCode\Devkit\Security\DocumentFile;
 /**
  * Experimental adapter. The caller must supply a protected, immutable artifact
  * path and a trusted assessment workflow identity, never candidate policy.
+ *
+ * @internal
  */
 final readonly class AttestedAssessment
 {

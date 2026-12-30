@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * The recorded evidence of an adoption scenario is malformed or belongs to another scenario.
+ *
+ * @internal
+ */
 final class InvalidAdoptionEvidenceException extends InvalidArgumentException implements Configuration
 {
     private function __construct(string $message, public readonly ?string $field)

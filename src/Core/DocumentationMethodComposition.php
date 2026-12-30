@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Core;
 /**
  * Conservative method composition over inventoried declarations.
  *
+ * @internal
+ *
  * @phpstan-import-type Method from DocumentationDeclarationDetails
  * @phpstan-import-type Relationships from DocumentationRelationships
  * @phpstan-import-type Resolved from DocumentationNamespaceResolver

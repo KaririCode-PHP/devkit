@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Security;
 /**
  * Readable summary and SARIF 2.1.0 rendering of one scan.
  * Both are built from normalized reports alone, so neither can carry a tool message, a matched text or a secret.
+ *
+ * @internal
  */
 final readonly class SecurityReport
 {

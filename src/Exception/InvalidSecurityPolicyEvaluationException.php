@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * The policy engine received a malformed scope or more reports than one run may hold.
+ *
+ * @internal
+ */
 final class InvalidSecurityPolicyEvaluationException extends InvalidArgumentException implements Configuration
 {
     private function __construct()

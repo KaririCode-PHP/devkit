@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Security;
 /**
  * Where ZAP runs: the launcher of its installation, the private directory of the run, the loopback port of the
  * proxy ZAP always starts and the Java installation it runs with. The ZAP adapter checks them.
+ *
+ * @internal
  */
 final readonly class ZapRuntime
 {

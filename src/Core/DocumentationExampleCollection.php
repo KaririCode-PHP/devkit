@@ -19,6 +19,8 @@ use const T_DOC_COMMENT;
  * Nothing is executed here: the bytes are read from the working tree, and a source whose bytes changed
  * since the inventory hashed them is refused.
  *
+ * @internal
+ *
  * @phpstan-type Example array{path: string, line: int, code: string, runs: bool}
  */
 final readonly class DocumentationExampleCollection

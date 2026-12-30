@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Configuration;
 use RuntimeException;
 
+/**
+ * The performance scanner cannot run on the given path of the project.
+ *
+ * @internal
+ */
 final class InvalidPerformanceScanTargetException extends RuntimeException implements Configuration
 {
     private function __construct(string $message, public readonly int $exitCode, public readonly ?string $path = null)

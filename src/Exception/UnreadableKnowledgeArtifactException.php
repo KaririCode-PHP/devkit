@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Runtime;
 use RuntimeException;
 
+/**
+ * A knowledge artifact cannot be read.
+ *
+ * @internal
+ */
 final class UnreadableKnowledgeArtifactException extends RuntimeException implements Runtime
 {
     private function __construct(public readonly string $path)

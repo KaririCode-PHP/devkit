@@ -19,6 +19,8 @@ use Override;
  * Looks in `.kcode/vendor/bin/` first, then in `vendor/bin/`. Respects
  * `--docker` and returns the binary's exit code.
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final class RunCommand extends AbstractCommand

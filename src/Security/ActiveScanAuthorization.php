@@ -13,6 +13,8 @@ use KaririCode\Devkit\Exception\InvalidActiveScanAuthorizationException;
  * Owner authorization of an active scan: the application origins that may be attacked. An active scan sends
  * requests built to break the application, so its target is named twice: on the command line, and in this
  * document, whose SHA-256 comes from a channel the scanned project cannot change.
+ *
+ * @internal
  */
 final readonly class ActiveScanAuthorization
 {

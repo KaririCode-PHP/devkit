@@ -10,6 +10,8 @@ use KaririCode\Devkit\Exception\InvalidAssurancePlanException;
  * The effective plan of `kcode assure`: the controls a profile selects and what the project changes in it.
  * A control is one existing kcode command; nothing here runs it.
  *
+ * @internal
+ *
  * @phpstan-type Control array{id: string, category: string, command: list<string>, required: bool, origin: string}
  */
 final readonly class AssurancePlan

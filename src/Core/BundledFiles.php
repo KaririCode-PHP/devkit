@@ -12,6 +12,8 @@ use KaririCode\Devkit\Exception\QualityScriptWorkspaceException;
  * each content goes to a private temporary file, in `.kcode/` when the tools run in Docker, where the project
  * is mounted at its host path, and is removed when the work ends.
  *
+ * @internal
+ *
  * @since 1.12.0
  */
 final readonly class BundledFiles

@@ -13,6 +13,8 @@ use UnexpectedValueException;
 /**
  * The files a source scanner must cover: every `*.php` file under the project's declared source directories.
  * Symbolic links are not followed, so a linked file or directory is outside the scope.
+ *
+ * @internal
  */
 final readonly class SourceScope
 {

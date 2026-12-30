@@ -9,6 +9,11 @@ use KaririCode\Devkit\Core\DocumentationKnowledgeExport;
 use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
+/**
+ * Writes the knowledge artifact of the project: the hashes of its documents, examples and declarations.
+ *
+ * @internal
+ */
 final class DocumentationExportCommand extends AbstractCommand
 {
     #[Override]

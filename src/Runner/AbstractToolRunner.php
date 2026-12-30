@@ -15,6 +15,8 @@ use Override;
  * execution to ProcessExecutor. Subclasses define tool identity and
  * default arguments.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 abstract class AbstractToolRunner implements ToolRunner

@@ -14,6 +14,8 @@ use Override;
  * `kcode exec -- php bin/console --help`. Starts the container when it is
  * not running and returns the command's exit code.
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final class ExecCommand extends AbstractContainerCommand

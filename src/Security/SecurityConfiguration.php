@@ -9,7 +9,11 @@ use KaririCode\Devkit\Exception\InvalidProviderSpecificationException;
 use KaririCode\Devkit\Exception\InvalidSecurityConfigurationException;
 use stdClass;
 
-/** Owner-supplied declarative configuration; no checkout discovery or merging. */
+/**
+ * Owner-supplied declarative configuration; no checkout discovery or merging.
+ *
+ * @internal
+ */
 final readonly class SecurityConfiguration
 {
     /**

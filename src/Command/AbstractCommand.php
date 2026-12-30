@@ -21,6 +21,8 @@ use const STDOUT;
 /**
  * Base command with output formatting, option parsing, and exit-code handling.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 abstract class AbstractCommand

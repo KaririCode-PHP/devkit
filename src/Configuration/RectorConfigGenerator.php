@@ -11,6 +11,8 @@ use Override;
 /**
  * Generates `.kcode/rector.php` targeting PHP 8.4 quality sets.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class RectorConfigGenerator implements ConfigGenerator

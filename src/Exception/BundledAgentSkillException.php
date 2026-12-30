@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Runtime;
 use RuntimeException;
 
+/**
+ * The agent skill that ships with the devkit is missing or unreadable.
+ *
+ * @internal
+ */
 final class BundledAgentSkillException extends RuntimeException implements Runtime
 {
     private function __construct()

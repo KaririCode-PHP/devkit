@@ -24,6 +24,8 @@ use Throwable;
  *   - a file that already has `tools`: nothing is written unless every
  *     package is already listed — the caller asks the user to add them.
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final readonly class DevkitConfigWriter

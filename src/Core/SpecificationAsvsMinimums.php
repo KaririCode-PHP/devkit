@@ -10,6 +10,8 @@ use KaririCode\Devkit\Exception\BundledSpecificationException;
  * Mandatory ASVS floors extracted from §22 by the specification's manifest generator.
  * A repository identity supplied by an independent owner is compared with the candidate package name,
  * not inferred from mutable candidate metadata. The caller must authenticate the expected repository.
+ *
+ * @internal
  */
 final readonly class SpecificationAsvsMinimums
 {

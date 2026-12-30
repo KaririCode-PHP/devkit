@@ -11,6 +11,8 @@ use KaririCode\Devkit\Exception\InvalidDevkitConfigurationException;
  *
  * An unset or empty variable is absent, and the caller applies its default. A value outside the closed set
  * is refused: ignoring it would run a mode that nobody chose (Specification §31.1).
+ *
+ * @internal
  */
 final class EnvironmentSwitch
 {

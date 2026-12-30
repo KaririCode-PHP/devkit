@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Security;
 /**
  * An artifact, the SHA-256 the caller computed for it and the Sigstore bundle that is to attest it.
  * ReleaseProvenance verifies the bundle for these bytes.
+ *
+ * @internal
  */
 final readonly class ArtifactAttestation
 {

@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * A documentation policy command received an unknown or repeated argument.
+ *
+ * @internal
+ */
 final class UnexpectedDocumentationPolicyArgumentException extends InvalidArgumentException implements Configuration
 {
     private function __construct(public readonly string $argument)

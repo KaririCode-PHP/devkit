@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
-/** The presentation policy for human-readable CLI output, independent of machine-readable reports. */
+/**
+ * The presentation policy for human-readable CLI output, independent of machine-readable reports.
+ *
+ * @internal
+ */
 final class TerminalOutput
 {
     /** @param resource $stream */

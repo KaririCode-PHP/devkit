@@ -8,6 +8,8 @@ namespace KaririCode\Devkit\Core;
  * What a method composition can resolve: the inventoried declarations by lower-case name, and the
  * declarations it is composing, which a cycle would enter again.
  *
+ * @internal
+ *
  * @phpstan-import-type Node from DocumentationMethodComposition
  */
 final readonly class DocumentationCompositionScope

@@ -6,7 +6,11 @@ namespace KaririCode\Devkit\Security;
 
 use KaririCode\Devkit\Exception\InvalidSecurityPolicyEvaluationException;
 
-/** Evaluates normalized reports supplied by trusted adapters, not raw process output. */
+/**
+ * Evaluates normalized reports supplied by trusted adapters, not raw process output.
+ *
+ * @internal
+ */
 final readonly class SecurityPolicyEngine
 {
     /**

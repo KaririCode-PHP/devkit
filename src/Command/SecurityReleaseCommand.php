@@ -24,6 +24,8 @@ use Throwable;
  * and license review, as one decision. It publishes nothing and signs nothing; the attestation is verified
  * by a pinned GitHub CLI against the Sigstore trust roots. Everything printed is fixed text, a digest or a
  * validated field: never what a tool, a file or an exception wrote.
+ *
+ * @internal
  */
 final class SecurityReleaseCommand extends AbstractCommand
 {

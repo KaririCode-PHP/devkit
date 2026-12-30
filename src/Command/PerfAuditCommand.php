@@ -37,6 +37,8 @@ use RuntimeException;
  * Exit 0 passed, 1 a finding the baseline does not accept or a stale baseline entry, 2 the audit
  * could not run or a file does not parse.
  *
+ * @internal
+ *
  * @phpstan-type Options array{json: bool, baseline: ?string, sarif: ?string, paths: list<string>}
  * @phpstan-type Scan array{scope: list<string>, files_scanned: int, parse_errors: list<string>, duration_ms: int, findings: list<PerformanceFinding>}
  */

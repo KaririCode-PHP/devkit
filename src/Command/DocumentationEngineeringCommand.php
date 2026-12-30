@@ -11,6 +11,12 @@ use KaririCode\Devkit\Core\DocumentationTraceabilityCoverage;
 use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
+/**
+ * Verifies the pinned digests of the evidence files, or measures which contracts have an implementation and a
+ * verification link.
+ *
+ * @internal
+ */
 final class DocumentationEngineeringCommand extends AbstractCommand
 {
     public function __construct(private readonly bool $evidence) {}

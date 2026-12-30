@@ -15,6 +15,8 @@ use Override;
 /**
  * Reusable evidence analysis for Infection and PHPUnit artifacts.
  * Python 3 is optional and required only by this explicit host-mode command.
+ *
+ * @internal
  */
 final class EvidenceCommand extends AbstractCommand
 {

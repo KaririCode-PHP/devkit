@@ -8,7 +8,11 @@ use KaririCode\Devkit\Exception\InvalidDevkitConfigurationException;
 use KaririCode\Devkit\ValueObject\ConfigurationValueShape;
 use KaririCode\Devkit\ValueObject\DockerSettings;
 
-/** Decodes Docker configuration at the project configuration boundary. */
+/**
+ * Decodes Docker configuration at the project configuration boundary.
+ *
+ * @internal
+ */
 final readonly class DockerConfiguration
 {
     private const string KEY_PREFIX = 'docker.';

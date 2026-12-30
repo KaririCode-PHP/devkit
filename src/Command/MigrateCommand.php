@@ -26,6 +26,8 @@ use Override;
  * Flags: `--dry-run`/`--check`, `-n`/`--no-interaction`, `--keep-configs`.
  * Safe to run multiple times — only acts on items that still exist.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class MigrateCommand extends AbstractCommand

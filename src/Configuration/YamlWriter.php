@@ -17,6 +17,8 @@ use const PHP_EOL;
  * YAML double-quoted scalars, so no value can be misread as a number,
  * boolean or anchor.
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final class YamlWriter

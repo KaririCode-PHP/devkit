@@ -8,6 +8,11 @@ use InvalidArgumentException;
 use JsonException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * The owner's authorization of an active scan is malformed, not canonical or names an invalid target.
+ *
+ * @internal
+ */
 final class InvalidActiveScanAuthorizationException extends InvalidArgumentException implements Configuration
 {
     private function __construct(string $message, ?JsonException $previous = null)

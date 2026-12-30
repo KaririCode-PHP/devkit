@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Runtime;
 
+/**
+ * The report of Trivy is missing, contradicts its exit status or does not describe the selected image.
+ *
+ * @internal
+ */
 final class TrivyInvalidReportException extends InvalidArgumentException implements Runtime
 {
     private function __construct(string $message)

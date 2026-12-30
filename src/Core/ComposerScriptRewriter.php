@@ -24,6 +24,8 @@ namespace KaririCode\Devkit\Core;
  * | security-checker                | kcode security                       |
  * | infection, paratest [args]      | kcode run <binary> [args]            |
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final readonly class ComposerScriptRewriter

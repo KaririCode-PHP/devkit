@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * A documentation command was called without the knowledge artifacts it reads.
+ *
+ * @internal
+ */
 final class MissingDocumentationArtifactArgumentException extends InvalidArgumentException implements Configuration
 {
     private function __construct(string $message)

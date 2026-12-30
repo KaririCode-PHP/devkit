@@ -25,6 +25,8 @@ use const PHP_EOL;
  * A mismatch means the corresponding step must run again, which lets a
  * global `kcode` keep `.kcode/` current without an explicit `kcode init`.
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final readonly class ToolchainState

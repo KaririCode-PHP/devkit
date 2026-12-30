@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Architecture;
 /**
  * Aggregates already validated observations for one trusted assessment context.
  * Never converts a passing sample into a proof.
+ *
+ * @internal
  */
 final readonly class ObservationConsistency
 {

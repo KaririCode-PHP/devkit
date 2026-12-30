@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Runtime;
 use RuntimeException;
 
+/**
+ * The collected stack samples cannot serve as evidence of the workload.
+ *
+ * @internal
+ */
 final class InvalidPerfProfileEvidenceException extends RuntimeException implements Runtime
 {
     private function __construct(string $message)

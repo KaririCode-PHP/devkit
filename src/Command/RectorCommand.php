@@ -10,6 +10,8 @@ use Override;
 /**
  * Runs Rector. Default: dry-run preview. Pass `--fix` to apply changes.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class RectorCommand extends AbstractCommand

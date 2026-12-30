@@ -6,6 +6,11 @@ namespace KaririCode\Devkit\Security;
 
 use KaririCode\Devkit\Exception\InvalidProviderScanReportException;
 
+/**
+ * What one provider reported about one scope: its status and its normalized findings, never its raw output.
+ *
+ * @internal
+ */
 final readonly class ProviderScanReport
 {
     /** Most findings one provider report holds. */

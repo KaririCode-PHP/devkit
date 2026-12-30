@@ -10,6 +10,11 @@ use KaririCode\Devkit\Core\DocumentationProvenance;
 use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
+/**
+ * Checks the documents of the project: their fences and links, or the Git blobs they come from.
+ *
+ * @internal
+ */
 final class DocumentationCheckCommand extends AbstractCommand
 {
     public function __construct(private readonly bool $provenance) {}

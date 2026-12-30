@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Configuration;
 use RuntimeException;
 
+/**
+ * A documentation source is a symbolic link, or `composer.json` holds no package metadata.
+ *
+ * @internal
+ */
 final class InvalidDocumentationSourceException extends RuntimeException implements Configuration
 {
     private function __construct(string $message, public readonly ?string $path)

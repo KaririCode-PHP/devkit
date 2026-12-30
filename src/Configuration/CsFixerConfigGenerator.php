@@ -14,6 +14,8 @@ use Override;
  * KaririCode coding style: PSR-12 + PHP 8.4 migration + strict types +
  * compiler-optimized native function invocations.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class CsFixerConfigGenerator implements ConfigGenerator

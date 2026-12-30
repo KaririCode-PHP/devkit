@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * The configured ZAP version or proxy port is not one the adapter supports.
+ *
+ * @internal
+ */
 final class ZapInvalidScannerConfigurationException extends InvalidArgumentException implements Configuration
 {
     private function __construct()

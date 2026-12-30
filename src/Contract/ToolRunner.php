@@ -13,6 +13,8 @@ use KaririCode\Devkit\ValueObject\ToolResult;
  * argument building, and exit-code interpretation. Never modifies
  * config files — consumes whatever `.kcode/` provides.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 interface ToolRunner

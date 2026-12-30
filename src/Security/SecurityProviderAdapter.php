@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-/** Independently trusted application code, never loaded from the scan target. */
+/**
+ * Independently trusted application code, never loaded from the scan target.
+ *
+ * @internal
+ */
 interface SecurityProviderAdapter
 {
     public function id(): string;

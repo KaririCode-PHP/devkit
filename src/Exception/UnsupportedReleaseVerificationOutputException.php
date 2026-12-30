@@ -8,6 +8,11 @@ use InvalidArgumentException;
 use JsonException;
 use KaririCode\Contract\Exception\Runtime;
 
+/**
+ * The GitHub CLI answered the verification of an attestation in a format this release does not know.
+ *
+ * @internal
+ */
 final class UnsupportedReleaseVerificationOutputException extends InvalidArgumentException implements Runtime
 {
     private function __construct(?JsonException $previous)

@@ -8,7 +8,11 @@ use JsonException;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Exception\InvalidTrustedPolicyException;
 
-/** Digests must be obtained independently from an authenticated owner channel. */
+/**
+ * Digests must be obtained independently from an authenticated owner channel.
+ *
+ * @internal
+ */
 final readonly class TrustedPolicyLoader
 {
     public static function configuration(string $bytes, string $expectedDigest): SecurityConfiguration

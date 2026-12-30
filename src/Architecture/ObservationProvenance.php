@@ -11,6 +11,8 @@ use KaririCode\Devkit\Security\ReleaseProvenance;
  * Experimental adapter for an observation emitted by a trusted assessment workflow.
  * The expected signer and revision must be selected outside the candidate checkout.
  * A valid attestation alone does not establish the correctness of the observation.
+ *
+ * @internal
  */
 final readonly class ObservationProvenance
 {

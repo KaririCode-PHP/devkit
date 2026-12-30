@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Core;
 /**
  * Typed reads from one decoded JSON object. A field that is missing or holds
  * another type reads as null, so the caller refuses it instead of guessing.
+ *
+ * @internal
  */
 final readonly class DocumentationJsonFields
 {

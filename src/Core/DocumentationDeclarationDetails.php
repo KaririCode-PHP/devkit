@@ -10,6 +10,8 @@ use PhpToken;
 /**
  * Declaration metadata and directly declared methods, without reflection or loading code.
  *
+ * @internal
+ *
  * @phpstan-import-type Parameter from DocumentationParameters
  * @phpstan-type Metadata array{modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool}
  * @phpstan-type Method array{name: string, line: int, visibility: string, signature: string, parameters: string, parameterDetails: list<Parameter>, returnType: ?string, returnsByReference: bool, modifiers: list<string>, attributes: list<string>, phpDoc: ?string, internal: bool}

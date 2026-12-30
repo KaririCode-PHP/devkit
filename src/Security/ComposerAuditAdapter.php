@@ -16,6 +16,8 @@ use stdClass;
 /**
  * Composer JSON audit protocol; never exports descriptions, URLs or raw output.
  * The project lock and the DevKit toolchain lock are separate providers, so their findings never merge.
+ *
+ * @internal
  */
 final readonly class ComposerAuditAdapter implements ScanProvider
 {

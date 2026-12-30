@@ -10,6 +10,8 @@ use KaririCode\Devkit\Exception\InvalidDocumentationRepositoryException;
 /**
  * Compare inventory bytes to the exact Git tree of HEAD, without filters.
  * This establishes scoped provenance, not a release or correctness certificate.
+ *
+ * @internal
  */
 final readonly class DocumentationProvenance
 {

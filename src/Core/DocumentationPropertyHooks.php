@@ -9,6 +9,8 @@ use PhpToken;
 /**
  * Lexical property hook headers; bodies remain opaque.
  *
+ * @internal
+ *
  * @phpstan-type Hook array{kind: string, signature: string, bodyKind: string, final: bool, returnsByReference: bool}
  */
 final class DocumentationPropertyHooks

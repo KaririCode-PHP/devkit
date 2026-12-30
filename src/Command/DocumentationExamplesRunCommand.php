@@ -22,6 +22,8 @@ use const PHP_BINARY;
  * Docker mode. The result is passed (exit 0), failed (exit 1) or incomplete (exit 2): an example that
  * cannot run because the project has no autoloader, or because PHP cannot start, never passes.
  *
+ * @internal
+ *
  * @phpstan-import-type Outcome from DocumentationExampleRun
  * @phpstan-import-type Report from DocumentationExampleRun
  */

@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * A `--forbid` option of `docs:architecture` does not name a pair of namespaces.
+ *
+ * @internal
+ */
 final class InvalidDocumentationBoundaryException extends InvalidArgumentException implements Configuration
 {
     private function __construct(string $message, public readonly ?string $argument)

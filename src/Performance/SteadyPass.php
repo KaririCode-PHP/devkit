@@ -10,6 +10,8 @@ use KaririCode\Devkit\Exception\PerformanceRunFailureException;
  * The instructions of one steady pass of a workload in one mode: the run with one more pass less
  * the run with one pass fewer. Both runs report the cycle collector's runs, which move a count
  * without changing the program.
+ *
+ * @internal
  */
 final readonly class SteadyPass
 {

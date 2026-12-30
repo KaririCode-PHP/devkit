@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Configuration;
 use RuntimeException;
 
+/**
+ * Valgrind, which counts the instructions, is not installed where PHP runs.
+ *
+ * @internal
+ */
 final class ValgrindUnavailableException extends RuntimeException implements Configuration
 {
     private function __construct(string $message)

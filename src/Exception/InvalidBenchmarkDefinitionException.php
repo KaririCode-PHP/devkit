@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * One benchmark of `performance.benchmarks` has an invalid name, script, argument, warm-up or reference.
+ *
+ * @internal
+ */
 final class InvalidBenchmarkDefinitionException extends InvalidArgumentException implements Configuration
 {
     private function __construct(string $message)

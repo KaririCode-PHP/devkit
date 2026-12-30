@@ -9,6 +9,11 @@ use KaririCode\Devkit\Core\DocumentationTraceability;
 use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
+/**
+ * Verifies the explicit links between contracts, tests and documents, and the digests of their sources.
+ *
+ * @internal
+ */
 final class DocumentationTraceabilityCommand extends AbstractCommand
 {
     #[Override]

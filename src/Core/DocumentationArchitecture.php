@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Core;
 /**
  * Declaration-level architectural dependencies, not a runtime call graph.
  *
+ * @internal
+ *
  * @phpstan-import-type Symbol from DocumentationSymbols
  * @phpstan-import-type TypeResolution from DocumentationTypeResolver
  * @phpstan-import-type Graph from DocumentationNamespaceGraph

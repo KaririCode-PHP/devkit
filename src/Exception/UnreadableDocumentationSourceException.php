@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Runtime;
 use RuntimeException;
 
+/**
+ * A documentation source cannot be read, or changed while it was read.
+ *
+ * @internal
+ */
 final class UnreadableDocumentationSourceException extends RuntimeException implements Runtime
 {
     private function __construct(string $message, public readonly string $path)

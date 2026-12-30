@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * The `performance.benchmarks` settings are not named benchmarks with valid references.
+ *
+ * @internal
+ */
 final class InvalidBenchmarkPlanException extends InvalidArgumentException implements Configuration
 {
     private static function identifier(string $value): string

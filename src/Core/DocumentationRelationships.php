@@ -10,6 +10,8 @@ use PhpToken;
 /**
  * Declared type relationships without autoloading or alias resolution.
  *
+ * @internal
+ *
  * @phpstan-type TraitUse array{names: list<string>, line: int, adaptations: ?string}
  * @phpstan-type Relationships array{extends: list<string>, implements: list<string>, traitUses: list<TraitUse>, backingType: ?string}
  */

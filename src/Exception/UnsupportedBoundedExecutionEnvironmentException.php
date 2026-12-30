@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * This host cannot run a provider within limits: it needs Linux and absolute paths.
+ *
+ * @internal
+ */
 final class UnsupportedBoundedExecutionEnvironmentException extends InvalidArgumentException implements Configuration
 {
     private function __construct()

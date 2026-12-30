@@ -12,6 +12,8 @@ namespace KaririCode\Devkit\Performance;
  * be decided (exit 2). A value below the baseline's by more than the tolerance passes and says that
  * `--update-baseline` would record it.
  *
+ * @internal
+ *
  * @phpstan-type Verdict array{benchmark: string, mode: string, instructions: int, gc_runs: list<int>, ratio: float|null, baseline: float|int|null, change: float|null, verdict: string}
  */
 final readonly class InstructionGate

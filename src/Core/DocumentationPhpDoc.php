@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Core;
 /**
  * Inventory line-oriented PHPDoc tags without interpreting type expressions.
  *
+ * @internal
+ *
  * @phpstan-type Tag array{name: string, value: string}
  */
 final class DocumentationPhpDoc

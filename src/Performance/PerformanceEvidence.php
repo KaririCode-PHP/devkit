@@ -10,6 +10,8 @@ use KaririCode\Devkit\Exception\InvalidPerformanceEvidenceException;
  * The JSON evidence of a performance command (schema 1.0): the command, the revision it checked, the
  * outcome, the findings in canonical order and the command's metrics, sealed by the SHA-256 of the
  * rest of the document. `kcode perf:audit` also exports its findings as SARIF 2.1.0.
+ *
+ * @internal
  */
 final readonly class PerformanceEvidence
 {

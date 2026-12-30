@@ -12,6 +12,8 @@ use Override;
  *
  * Default mode is `--dry-run`. Pass `--no-dry-run` via arguments to apply.
  *
+ * @internal
+ *
  * @since 1.0.0
  */
 final class RectorRunner extends AbstractToolRunner

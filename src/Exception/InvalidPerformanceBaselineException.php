@@ -9,6 +9,11 @@ use JsonException;
 use KaririCode\Contract\Exception\Configuration;
 use Throwable;
 
+/**
+ * The committed baseline of the performance audit is unreadable or malformed.
+ *
+ * @internal
+ */
 final class InvalidPerformanceBaselineException extends InvalidArgumentException implements Configuration
 {
     private function __construct(string $message, public readonly ?string $path = null, ?Throwable $previous = null)

@@ -13,6 +13,8 @@ use const STDOUT;
 /**
  * Prints the Agent Skill that teaches an AI agent to use kcode. Devkit never writes it into a project:
  * the person or the agent redirects it to the skills directory of their tool.
+ *
+ * @internal
  */
 final class AgentSkillCommand extends AbstractCommand
 {

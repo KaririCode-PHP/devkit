@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Runtime;
 use RuntimeException;
 
+/**
+ * The performance commands cannot create the directory or file of a measurement.
+ *
+ * @internal
+ */
 final class PerformanceWorkspaceException extends RuntimeException implements Runtime
 {
     private static function safePath(string $path): string

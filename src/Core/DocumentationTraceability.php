@@ -10,6 +10,8 @@ use KaririCode\Devkit\Exception\UnreadableDocumentationTraceabilityException;
 /**
  * Verify explicit documentation links against inventoried source identities.
  *
+ * @internal
+ *
  * @phpstan-type Endpoint array{kind: string, id: string, path: string, line: ?int, sha256: string, role: string}
  * @phpstan-type Link array{relation: string, from: Endpoint, to: Endpoint}
  */
