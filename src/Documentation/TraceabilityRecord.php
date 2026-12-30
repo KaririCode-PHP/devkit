@@ -7,7 +7,7 @@ namespace KaririCode\Devkit\Documentation;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Encodes the traceability of a project as the document of `docs:traceability` (schema 1.0).
+ * Encodes the traceability of a project as the document of `docs:traceability`.
  *
  * @internal
  */

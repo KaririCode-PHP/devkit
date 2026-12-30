@@ -19,10 +19,11 @@ use RecursiveIteratorIterator;
 use SplFileInfo;
 
 /**
- * Read-only, deterministic inventory of documentation sources.
+ * Finds the files that the documentation of a project is built from, gives each its role and its digest, and says which
+ * required ones are missing.
  *
- * Hashes identify working-tree content, not a Git commit or release.
- * No source, test, example or Markdown document is executed.
+ * A digest identifies a file as it is on disk, not as a commit or a release has it. A symbolic link among the sources
+ * is refused.
  *
  * @internal
  */

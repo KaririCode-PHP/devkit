@@ -13,7 +13,8 @@ use ParseError;
 use PhpToken;
 
 /**
- * Index PHP examples without running them.
+ * Lists the PHP examples of a project's documentation, each with the digest of its code and whether it parses. An
+ * example is a whole PHP file of docs/ or examples/, or a `php` fence of a Markdown source. None of them is run.
  *
  * @internal
  */

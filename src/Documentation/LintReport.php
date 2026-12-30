@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * What the Markdown lint read and found wrong.
+ * The result of `docs:lint`: how many Markdown documents were read, and what is wrong in them.
  *
  * @internal
  */

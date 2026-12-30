@@ -19,7 +19,8 @@ use KaririCode\Devkit\Exception\InvalidDocumentationTraceabilityManifestExceptio
 use KaririCode\Devkit\Exception\UnreadableDocumentationTraceabilityException;
 
 /**
- * Verify explicit documentation links against inventoried source identities.
+ * Reads the links that docs/traceability.json declares between the documents, the code and the tests of a project, and
+ * keeps those whose two ends the project has. A link that does not hold is an issue.
  *
  * @internal
  */

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * Encodes an anchor report as the document of `docs:references` (schema 1.0).
+ * Encodes an anchor report as the document of `docs:references`.
  *
  * @internal
  */

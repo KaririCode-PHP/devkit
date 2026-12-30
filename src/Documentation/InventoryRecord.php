@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * Encodes an inventory as the document of `docs:discover` and `docs:verify` (schema 1.0).
+ * Encodes an inventory as the document of `docs:discover` and `docs:verify`.
  *
  * @internal
  */

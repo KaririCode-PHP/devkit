@@ -9,7 +9,8 @@ use KaririCode\Devkit\Documentation\MemberKind;
 use KaririCode\Devkit\Documentation\SymbolKind;
 
 /**
- * A declaration on the API surface: its kind, name and line, and what comes before it.
+ * A type or one of its members while its place on the API surface is decided: its kind, name and line, and what the
+ * source writes before it.
  *
  * @internal
  */

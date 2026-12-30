@@ -18,8 +18,11 @@ use KaririCode\Devkit\Documentation\SymbolIdentity;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Framework-independent portal navigation from admitted knowledge artifacts.
- * Content is not rendered or fetched. All route segments are generated here.
+ * Builds the catalog of a documentation portal from knowledge exports: its components, and the address, the kind and
+ * the title of every page.
+ *
+ * It reads no source and renders nothing. Every segment of an address is made here: a fixed word, the package or the
+ * version in URL encoding, or the digest of the name of what the page shows.
  *
  * @internal
  */

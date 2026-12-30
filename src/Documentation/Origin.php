@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * How a member comes to the declaration that has it.
+ * How a declaration comes to have a member: it declares it, inherits it or takes it from a trait.
  *
  * @internal
  */

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * Encodes the declarations of a project as the document of `docs:extract` (schema 1.11).
+ * Encodes the declarations of a project as the document of `docs:extract`.
  *
  * @internal
  */

@@ -7,8 +7,9 @@ namespace KaririCode\Devkit\Documentation;
 use PhpToken;
 
 /**
- * The PHP tokens of one character. PhpToken identifies them by the code of the character and gives them no name.
- * Their text does not tell them apart: a brace in an interpolated string is part of another token.
+ * Names the PHP tokens of one character, which the readers of declarations look for. PhpToken identifies them by the
+ * code of the character and gives them no name. Their text does not tell them apart: a brace in an interpolated string
+ * is part of another token.
  *
  * @internal
  */

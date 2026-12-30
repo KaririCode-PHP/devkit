@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * A dependency that a boundary forbids.
+ * A dependency that crosses a forbidden boundary, which fails `docs:architecture`.
  *
  * @internal
  */

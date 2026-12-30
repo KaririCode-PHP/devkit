@@ -7,7 +7,7 @@ namespace KaririCode\Devkit\Documentation;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * The digest that a document states for a file.
+ * A file that a document names, with the digest that it states for it.
  *
  * @internal
  */

@@ -12,7 +12,8 @@ use KaririCode\Devkit\Exception\InvalidDocumentationLexicalStructureException;
 use PhpToken;
 
 /**
- * Extract explicitly declared parameter metadata without evaluating expressions.
+ * Reads the parameters that a method declares: the name, the type, the default, the modifiers and the attributes of
+ * each, as the source writes them. No default is evaluated.
  *
  * @internal
  */

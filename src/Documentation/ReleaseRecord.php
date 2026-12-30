@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * Encodes a release report as the `release` section of a knowledge export (schema 1.0).
+ * Encodes a release report as the `release` section of a knowledge export.
  *
  * @internal
  */

@@ -11,7 +11,7 @@ use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
 /**
- * Lists the documentation sources of the project, or checks that the required ones exist.
+ * Lists the documentation sources of a project, or fails when a required one or the metadata of the package is missing.
  *
  * @internal
  */

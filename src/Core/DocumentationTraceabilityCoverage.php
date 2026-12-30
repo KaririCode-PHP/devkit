@@ -14,7 +14,8 @@ use KaririCode\Devkit\Documentation\TraceRelation;
 use KaririCode\Devkit\Documentation\TraceTarget;
 
 /**
- * Measure explicit implementation and verification links, not compliance.
+ * Measures how many specifications and interfaces of a project are linked to an implementation and to a test. It counts
+ * declared links; whether the code does what a specification says is not judged.
  *
  * @internal
  */

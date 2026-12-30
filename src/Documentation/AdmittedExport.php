@@ -8,7 +8,8 @@ use KaririCode\Devkit\ValueObject\GitRevision;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * A knowledge export that passed its inspection, identified by its package and by the digest of its bytes.
+ * A knowledge export that passed its inspection, with the sources, the declarations and the references that it states;
+ * its package and the digest of its bytes identify it.
  *
  * @internal
  */

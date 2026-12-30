@@ -11,7 +11,8 @@ use KaririCode\Devkit\Documentation\ExampleVerification;
 use KaririCode\Devkit\Documentation\MissingPhpDoc;
 
 /**
- * Opt-in documentation gates. No example or application code is executed.
+ * Measures how much of the API of a project has a docblock, and checks that the PHP examples of its documentation
+ * parse. No example is run.
  *
  * @internal
  */

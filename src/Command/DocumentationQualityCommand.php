@@ -13,7 +13,7 @@ use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
 /**
- * Measures how much of the PHP API carries a docblock, or parses the PHP examples of the documents.
+ * Measures how much of the API of a project has a docblock, or checks that the PHP examples of its documentation parse.
  *
  * @internal
  */

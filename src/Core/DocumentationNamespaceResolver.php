@@ -12,7 +12,8 @@ use KaririCode\Devkit\Exception\InvalidDocumentationLexicalStructureException;
 use PhpToken;
 
 /**
- * Resolve declared class-like names in their lexical namespace/import context.
+ * Gives the names of types in a PHP source their full form, by the namespace and the imports in force where they are
+ * written. Imports of functions and constants are left out.
  *
  * @internal
  */

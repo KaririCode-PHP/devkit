@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * What a declaration holds in its body.
+ * The kinds of member that a PHP type declares in its body, by the names that the documents use.
  *
  * @internal
  */

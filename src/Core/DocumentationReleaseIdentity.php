@@ -9,7 +9,7 @@ use KaririCode\Devkit\Documentation\ReleaseTag;
 use KaririCode\Devkit\ValueObject\GitRevision;
 
 /**
- * Bind a local release tag to an already inspected Git revision.
+ * Checks that a release tag of the local repository names the commit that a knowledge export is built from.
  *
  * @internal
  */

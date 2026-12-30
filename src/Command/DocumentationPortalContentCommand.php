@@ -12,7 +12,8 @@ use KaririCode\Devkit\Exception\UnreadableKnowledgeArtifactException;
 use Override;
 
 /**
- * Writes the pages of a portal from a verified artifact and the local sources whose hashes match it.
+ * Writes the pages of a documentation portal from the knowledge export of one component and the source tree that it
+ * lists.
  *
  * @internal
  */

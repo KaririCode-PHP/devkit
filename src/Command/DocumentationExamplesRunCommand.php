@@ -21,11 +21,11 @@ use Override;
 use const PHP_BINARY;
 
 /**
- * `kcode docs:examples:run`: the PHP examples of the README, of docs/ (decision records excepted) and of the
- * docblocks of src/, each run in a fresh process, as the KaririCode Specification (§17.3) asks. Unlike the
- * other `docs:*` commands it runs the project's code, as `kcode test` does, inside the project container in
- * Docker mode. The result is passed (exit 0), failed (exit 1) or incomplete (exit 2): an example that
- * cannot run because the project has no autoloader, or because PHP cannot start, never passes.
+ * Runs the PHP examples of a project's documentation, each in a fresh process, as the KaririCode Specification (§17.3)
+ * asks: those of the README, of docs/ (decision records excepted) and of the docblocks of src/. Unlike the other
+ * `docs:*` commands it runs the project's code, as `kcode test` does, inside the project container in Docker mode. The
+ * result is passed (exit 0), failed (exit 1) or incomplete (exit 2): an example that cannot run because the project has
+ * no autoloader, or because PHP cannot start, never passes.
  *
  * @internal
  */

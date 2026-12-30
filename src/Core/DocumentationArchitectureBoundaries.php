@@ -11,7 +11,9 @@ use KaririCode\Devkit\Documentation\Dependency;
 use KaririCode\Devkit\Exception\InvalidDocumentationBoundaryException;
 
 /**
- * Explicit forbidden namespace-prefix pairs over internal declaration edges.
+ * Checks the dependencies of a project against the directions between namespaces that `docs:architecture --forbid`
+ * forbids. A boundary covers everything below its two namespaces, and only the dependencies between declarations of the
+ * project.
  *
  * @internal
  */

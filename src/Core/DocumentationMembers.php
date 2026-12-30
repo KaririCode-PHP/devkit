@@ -13,7 +13,8 @@ use KaririCode\Devkit\Exception\InvalidDocumentationLexicalStructureException;
 use PhpToken;
 
 /**
- * Lexical inventory of directly declared non-method members.
+ * Reads the properties, constants and enum cases that a PHP type declares in its body. The source is read as tokens: no
+ * code of it runs, and no value is evaluated.
  *
  * @internal
  */

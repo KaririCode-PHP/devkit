@@ -18,7 +18,8 @@ use KaririCode\Devkit\Documentation\TypeResolutions;
 use PhpToken;
 
 /**
- * Resolve native declaration type atoms without loading classes or evaluating PHPDoc.
+ * Gives the types that a PHP declaration states for its methods and members their full names. What a docblock says of a
+ * type is not read, and no class is loaded.
  *
  * @internal
  */

@@ -13,7 +13,8 @@ use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
 
 /**
- * Writes the PHP examples of the documents, or the PHP declarations with their docblocks.
+ * Lists the PHP examples of a project's documentation, or the PHP types that its sources declare, with their members
+ * and docblocks.
  *
  * @internal
  */

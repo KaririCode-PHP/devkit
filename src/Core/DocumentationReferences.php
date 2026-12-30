@@ -10,7 +10,10 @@ use KaririCode\Devkit\Documentation\Prose;
 use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 
 /**
- * Validate simple local Markdown fragments using a bounded ASCII anchor profile.
+ * Checks that the links to a heading of a Markdown document lead to a heading that exists.
+ *
+ * The anchors are derived here, for headings of ASCII letters, digits, spaces, `_` and `-`. A document with any other
+ * heading, a quotation or raw HTML takes a renderer to know its anchors, so the links to it are counted as skipped.
  *
  * @internal
  */
@@ -94,7 +97,7 @@ final readonly class DocumentationReferences
     }
 
     /**
-     * Return null when headings or HTML require a full renderer.
+     * The anchors of the headings; null when only a renderer can tell all of them.
      *
      * @param array<int, string> $lines
      * @return array<string, true>|null

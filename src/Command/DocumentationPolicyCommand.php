@@ -20,7 +20,7 @@ use KaririCode\Devkit\Exception\UnexpectedDocumentationPolicyArgumentException;
 use Override;
 
 /**
- * Checks the anchors of the documents, or runs every documentation check as one policy.
+ * Checks the links to headings, or runs the documentation checks of a project together as one gate.
  *
  * @internal
  */

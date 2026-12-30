@@ -16,7 +16,8 @@ use KaririCode\Devkit\Documentation\Visibility;
 use PhpToken;
 
 /**
- * Select methods from one trait-use group using explicit adaptations.
+ * Chooses the methods that a PHP type takes from the traits of one `use` statement, by the rules of its adaptation
+ * block.
  *
  * @internal
  *

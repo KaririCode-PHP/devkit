@@ -10,7 +10,9 @@ use KaririCode\Devkit\Documentation\ReleaseTag;
 use KaririCode\Devkit\Exception\ChangedDocumentationInventoryException;
 
 /**
- * Versioned, deterministic interchange of scoped engineering knowledge.
+ * Collects what `docs:export` publishes of a project: its sources, declarations, dependencies and traceability links,
+ * and the results of its checks. The sources are listed again at the end, and an export whose sources changed meanwhile
+ * is refused.
  *
  * @internal
  */

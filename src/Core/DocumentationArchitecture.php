@@ -18,7 +18,8 @@ use KaririCode\Devkit\Documentation\TypeAtomKind;
 use KaririCode\Devkit\Documentation\TypeResolution;
 
 /**
- * Declaration-level architectural dependencies, not a runtime call graph.
+ * Builds the dependency graph of the PHP declarations of a project: what each of them extends, implements, uses or
+ * names as a type. It reads declarations only, so what the body of a method creates or calls is not in the graph.
  *
  * @internal
  */

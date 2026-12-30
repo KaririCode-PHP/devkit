@@ -7,8 +7,8 @@ namespace KaririCode\Devkit\Core;
 use KaririCode\Devkit\Documentation\SymbolIndex;
 
 /**
- * What a composition can resolve: the inventoried declarations, and by lower-case name the declarations it
- * is composing, which a cycle would enter again.
+ * What a walk through the parents and traits of a PHP type needs at each step: the declarations of the project, and by
+ * lower-case name the ones it is inside of, which a cycle would enter again.
  *
  * @internal
  */

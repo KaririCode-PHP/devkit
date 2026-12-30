@@ -11,7 +11,8 @@ use KaririCode\Devkit\Exception\InvalidDocumentationDeclarationException;
 use PhpToken;
 
 /**
- * Declared type relationships without autoloading or alias resolution.
+ * Reads what a PHP type extends, implements and uses, and the type that backs an enum, by the names that the source
+ * writes. DocumentationNamespaceResolver turns them into full names.
  *
  * @internal
  */

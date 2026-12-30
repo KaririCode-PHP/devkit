@@ -10,7 +10,8 @@ use KaririCode\Devkit\Documentation\Source;
 use KaririCode\Devkit\Documentation\SourceRole;
 
 /**
- * Hydrate explicitly inventoried, bounded raster resources only.
+ * Loads the images that a documentation portal carries, and refuses one that is too large, that changed since the
+ * inventory or that is not of the format its name says.
  *
  * @internal
  */

@@ -21,8 +21,9 @@ use KaririCode\Devkit\ValueObject\GitRevision;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Independent consumer admission checks for the versioned interchange profile.
- * Hashes are consistency checks, never authentication.
+ * Checks that a knowledge export is complete and agrees with itself, before a federation, a portal or an assurance uses
+ * it. It reads the artifact alone, without the project it came from. The digests show that the parts belong together,
+ * not who wrote them.
  *
  * @internal
  */

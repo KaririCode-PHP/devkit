@@ -12,7 +12,8 @@ use KaririCode\Devkit\Exception\InvalidDocumentationDeclarationException;
 use PhpToken;
 
 /**
- * Declaration prefixes and directly declared methods, without reflection or loading code.
+ * Reads what a PHP source writes before a declaration, and the methods that a type declares in its body. The source is
+ * read as tokens, and no code of it runs.
  *
  * @internal
  */

@@ -8,7 +8,7 @@ use KaririCode\Devkit\Documentation\PhpDoc;
 use KaririCode\Devkit\Documentation\PhpDocTag;
 
 /**
- * Inventory line-oriented PHPDoc tags without interpreting type expressions.
+ * Reads a docblock: its text, and the tags that start its lines. What a tag says of a type is not interpreted.
  *
  * @internal
  */

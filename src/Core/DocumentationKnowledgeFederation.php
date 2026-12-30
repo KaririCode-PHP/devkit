@@ -16,7 +16,8 @@ use KaririCode\Devkit\Documentation\ReferenceCount;
 use KaririCode\Devkit\Documentation\ReferenceGraph;
 
 /**
- * Join admitted component exports without guessing ownership from prefixes.
+ * Joins the knowledge exports of several components, and finds which component declares what another one refers to. The
+ * owner of a name is the component whose export declares it, never the one whose prefix the name starts with.
  *
  * @internal
  */

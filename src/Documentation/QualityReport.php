@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * The result of every documentation check of a project, and which of them found an issue.
+ * The results of the checks that `docs:quality` runs on a project, and which of them found an issue.
  *
  * @internal
  */

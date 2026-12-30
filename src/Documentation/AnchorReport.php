@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * How many links to a Markdown anchor were checked, how many could not be, and the anchors that do not exist.
+ * The result of `docs:references`: how many links to a heading were checked, how many could not be, and those whose
+ * heading does not exist.
  *
  * @internal
  */

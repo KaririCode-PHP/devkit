@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * Encodes the dependency graph of a project as the document of `docs:architecture` (schema 1.1).
+ * Encodes the dependency graph of a project as the document of `docs:architecture`.
  *
  * @internal
  */

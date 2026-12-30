@@ -13,7 +13,8 @@ use KaririCode\Devkit\Exception\UnreadableDocumentationEvidenceException;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Compare explicitly pinned evidence bytes to the source inventory.
+ * Checks the evidence files of a project against the digests that docs/evidence-manifest.json pins for them. The
+ * manifest can only pin a file that the inventory gives the role of evidence.
  *
  * @internal
  */

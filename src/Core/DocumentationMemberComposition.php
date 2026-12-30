@@ -15,7 +15,9 @@ use KaririCode\Devkit\Documentation\SymbolKind;
 use KaririCode\Devkit\Documentation\Visibility;
 
 /**
- * Bounded selection of explicitly declared properties and constants.
+ * Works out which properties, constants and enum cases each PHP type of a project has: its own and those of its parent
+ * classes. What a trait or an interface brings is not resolved: a type that has either, itself or through a parent, is
+ * listed with its own members only, and the reason.
  *
  * @internal
  */

@@ -14,7 +14,8 @@ use KaririCode\Devkit\Documentation\Symbol;
 use KaririCode\Devkit\Documentation\SymbolKind;
 
 /**
- * Aggregate inventoried declaration dependencies into exact namespaces.
+ * Sums up the dependencies between the declarations of a project by namespace, and measures how each namespace is
+ * coupled to the others. A namespace is an exact name: one below it is another one.
  *
  * @internal
  */

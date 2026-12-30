@@ -11,7 +11,9 @@ use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 
 /**
- * Deliberately bounded Markdown checks, independent of a rendering engine.
+ * Checks the Markdown documents of a project for links to files that the project does not have, code fences left open
+ * and, in the READMEs, a main heading that is missing or repeated. It reads lines and renders nothing, so a link that
+ * takes a whole Markdown parser to find is not checked.
  *
  * @internal
  */

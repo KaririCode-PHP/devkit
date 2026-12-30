@@ -12,7 +12,8 @@ use KaririCode\Devkit\Documentation\Punctuation;
 use PhpToken;
 
 /**
- * Lexical property hook headers; bodies remain opaque.
+ * Reads the hooks of a PHP property: the access that each one replaces, its header and the form of its body. What a
+ * body does is not read.
  *
  * @internal
  */

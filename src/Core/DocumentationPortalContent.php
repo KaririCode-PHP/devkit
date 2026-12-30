@@ -24,8 +24,11 @@ use KaririCode\Devkit\Exception\InvalidDocumentationPortalArtifactException;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Hydrate a single admitted artifact against the exact local source inventory.
- * No PHP, Markdown or evidence payload is executed.
+ * Fills the pages of a documentation portal with the documents, the API and the images of one component, from its
+ * knowledge export and its source tree.
+ *
+ * The sources have to be the ones that the export lists, before and after they are read. No PHP is run and no Markdown
+ * is rendered.
  *
  * @internal
  */

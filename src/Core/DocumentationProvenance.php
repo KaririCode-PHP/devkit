@@ -16,8 +16,11 @@ use KaririCode\Devkit\Exception\InvalidDocumentationRepositoryException;
 use KaririCode\Devkit\ValueObject\GitRevision;
 
 /**
- * Compare inventory bytes to the exact Git tree of HEAD, without filters.
- * This establishes scoped provenance, not a release or correctness certificate.
+ * Checks that the documentation sources of a project are the ones of the commit it has checked out, and that none of
+ * that commit is missing.
+ *
+ * The bytes are compared as Git stores them, without its filters, so a checkout that converts line endings differs. It
+ * shows where the sources come from, not that they are right.
  *
  * @internal
  */

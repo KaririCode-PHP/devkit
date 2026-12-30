@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * Encodes a provenance report as the document of `docs:provenance` (schema 1.0).
+ * Encodes a provenance report as the document of `docs:provenance`.
  *
  * @internal
  */

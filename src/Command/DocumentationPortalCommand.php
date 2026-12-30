@@ -12,7 +12,7 @@ use KaririCode\Devkit\Exception\UnreadableKnowledgeArtifactException;
 use Override;
 
 /**
- * Writes the catalog of a documentation portal from verified knowledge artifacts.
+ * Writes the catalog of a documentation portal from the knowledge exports of its components.
  *
  * @internal
  */

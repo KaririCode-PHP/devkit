@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * Encodes an example verification as the document of `docs:examples:verify` (schema 1.0).
+ * Encodes an example verification as the document of `docs:examples:verify`.
  *
  * @internal
  */
