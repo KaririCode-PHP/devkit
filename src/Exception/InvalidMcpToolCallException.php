@@ -19,9 +19,10 @@ final class InvalidMcpToolCallException extends InvalidArgumentException impleme
         parent::__construct($message, 19442);
     }
 
-    public static function unknownTool(string $name): self
+    /** @param string|null $name The name the call gives, or null when it gives none */
+    public static function unknownTool(?string $name): self
     {
-        return new self('Unknown tool: ' . self::identifier($name));
+        return new self('Unknown tool: ' . (null === $name ? 'no name' : self::identifier($name)));
     }
 
     public static function unknownArgument(string $name, string $argument): self
@@ -54,7 +55,7 @@ final class InvalidMcpToolCallException extends InvalidArgumentException impleme
         return new self('The tool command must be a list of strings.');
     }
 
-    public static function identifier(string $name): string
+    private static function identifier(string $name): string
     {
         return 1 === preg_match('/\A[A-Za-z0-9_.-]{1,64}\z/', $name) ? $name : '(invalid name)';
     }

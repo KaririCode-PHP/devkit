@@ -132,12 +132,10 @@ final class McpCommandTest extends KcodeTestCase
         $this->assertIsArray($catalog);
         $this->assertIsArray($catalog['commands']);
         $listed = array_column($catalog['commands'], 'name');
-        $tools = new ToolCatalog();
 
-        foreach ($tools->tools() as $tool) {
-            $command = $tools->command($tool['name'], []);
-            if ('--help' !== $command[0]) {
-                $this->assertContains($command[0], $listed, $tool['name']);
+        foreach (new ToolCatalog()->tools() as $tool) {
+            if ('--help' !== $tool->command[0]) {
+                $this->assertContains($tool->command[0], $listed, $tool->name);
             }
         }
     }

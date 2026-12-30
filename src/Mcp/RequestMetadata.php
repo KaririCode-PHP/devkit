@@ -34,7 +34,7 @@ final readonly class RequestMetadata
     /** Reads a line that holds one JSON object. It decodes objects as objects, because as arrays {} and [] are the same. */
     public static function of(string $line): self
     {
-        $members = (array) Decoded::object(self::member(self::member(json_decode($line, false, 64), 'params'), '_meta'));
+        $members = (array) Decoded::object(self::member(self::member(json_decode($line, false, RequestReader::MAX_DEPTH), 'params'), '_meta'));
 
         return new self(
             isStateless: \array_key_exists(self::VERSION, $members),

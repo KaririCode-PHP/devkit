@@ -8,8 +8,27 @@ use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
 use KaririCode\Devkit\Command\AssureCommand;
+use KaririCode\Devkit\Command\AssureReport;
+use KaririCode\Devkit\Command\AssureReportRecord;
+use KaririCode\Devkit\Core\AssuranceControl;
+use KaririCode\Devkit\Core\AssuranceDecision;
+use KaririCode\Devkit\Core\AssurancePlan;
+use KaririCode\Devkit\Core\AssuranceRun;
+use KaririCode\Devkit\Core\AssuranceRunReader;
+use KaririCode\Devkit\Core\AssuranceRunRecord;
+use KaririCode\Devkit\Core\AssuranceSettingsReader;
+use KaririCode\Devkit\Core\AssuranceSummary;
+use KaririCode\Devkit\Core\AssuranceTools;
+use KaririCode\Devkit\Core\ControlReason;
+use KaririCode\Devkit\Core\ControlResult;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\LockedToolsReader;
+use KaririCode\Devkit\Core\OwnerDocuments;
+use KaririCode\Devkit\Core\PlannedControl;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Core\RecordedReport;
+use KaririCode\Devkit\Core\ReportFile;
+use KaririCode\Devkit\Core\SummaryRefusal;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -19,7 +38,26 @@ use PHPUnit\Framework\Attributes\Test;
  * CLI contract of `kcode assure`. Every control is the real kcode command, started as a child of the
  * launcher under test; stand-in executables take the place of the tools those commands run.
  */
+#[CoversClass(AssuranceControl::class)]
+#[CoversClass(AssuranceDecision::class)]
+#[CoversClass(AssurancePlan::class)]
+#[CoversClass(AssuranceRun::class)]
+#[CoversClass(AssuranceRunReader::class)]
+#[CoversClass(AssuranceRunRecord::class)]
+#[CoversClass(AssuranceSettingsReader::class)]
+#[CoversClass(AssuranceSummary::class)]
+#[CoversClass(AssuranceTools::class)]
 #[CoversClass(AssureCommand::class)]
+#[CoversClass(AssureReport::class)]
+#[CoversClass(AssureReportRecord::class)]
+#[CoversClass(ControlReason::class)]
+#[CoversClass(ControlResult::class)]
+#[CoversClass(LockedToolsReader::class)]
+#[CoversClass(OwnerDocuments::class)]
+#[CoversClass(PlannedControl::class)]
+#[CoversClass(RecordedReport::class)]
+#[CoversClass(ReportFile::class)]
+#[CoversClass(SummaryRefusal::class)]
 final class AssureCommandTest extends KcodeTestCase
 {
     private const string REVISION = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
