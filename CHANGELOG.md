@@ -51,6 +51,8 @@ No command, option, exit status, setting, scanner rule, policy threshold or publ
 - Declare the component against Specification 4.11.1, the version it bundles since 1.16.0; `kcode spec:check`
   warned about the difference.
 - The CI example of `docs/CI.md` pins the PHAR of 1.16.0 instead of 1.9.2.
+- The [schema of the assurance summary](docs/schema/assurance-summary-1.0.schema.json) accepts the summary of a run with
+  all eleven controls. It stopped at ten, although `kcode assure` writes and verifies such a summary.
 - Tests that run at the same time no longer share a temporary directory, which made mutation results differ between runs.
 
 ---
