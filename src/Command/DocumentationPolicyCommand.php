@@ -23,7 +23,7 @@ use Override;
  *
  * @internal
  */
-final class DocumentationPolicyCommand extends AbstractCommand
+final class DocumentationPolicyCommand extends AbstractDocumentationCommand
 {
     /** An argument that its refusal repeats: an option without a value, or a minimum. */
     private const string NAMEABLE = '/\A(?:--[a-z][a-z0-9-]{0,40}|--min=[0-9]{0,3})\z/';
@@ -51,7 +51,7 @@ final class DocumentationPolicyCommand extends AbstractCommand
     }
 
     #[Override]
-    public function execute(Devkit $devkit, array $arguments): int
+    protected function document(Devkit $devkit, array $arguments): int
     {
         $root = $devkit->context()->projectRoot;
         if ($this->referencesOnly) {

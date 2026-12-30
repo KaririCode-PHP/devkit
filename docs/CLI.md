@@ -330,6 +330,10 @@ with `--json`, one JSON document ([ADR-025](adr/ADR-025-documentation-examples-r
 Redirect the output of `docs:export` to a path outside the inventoried
 sources.
 
+## Explicit JSON and incomplete checks (unreleased)
+
+Documentation commands that already print a JSON report accept `--json` without changing that report. When invalid input prevents these commands or `security:sca --json` from producing their native report, the explicit JSON mode emits a tool report with `exit_code: 2` and writes diagnostics to standard error. Never admit this error report as scanner evidence.
+
 ## Pinned Composer audit
 
 ```bash

@@ -14,7 +14,7 @@ use Override;
  *
  * @internal
  */
-final class DocumentationTraceabilityCommand extends AbstractCommand
+final class DocumentationTraceabilityCommand extends AbstractDocumentationCommand
 {
     #[Override]
     public function name(): string
@@ -35,7 +35,7 @@ final class DocumentationTraceabilityCommand extends AbstractCommand
     }
 
     #[Override]
-    public function execute(Devkit $devkit, array $arguments): int
+    protected function document(Devkit $devkit, array $arguments): int
     {
         if ([] !== $arguments && ['--require-manifest'] !== $arguments) {
             $this->error('Expected --require-manifest or no arguments.');

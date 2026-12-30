@@ -18,7 +18,7 @@ use Override;
  *
  * @internal
  */
-final class DocumentationKnowledgeCommand extends AbstractCommand
+final class DocumentationKnowledgeCommand extends AbstractDocumentationCommand
 {
     public function __construct(private readonly bool $federation) {}
 
@@ -43,7 +43,7 @@ final class DocumentationKnowledgeCommand extends AbstractCommand
     }
 
     #[Override]
-    public function execute(Devkit $devkit, array $arguments): int
+    protected function document(Devkit $devkit, array $arguments): int
     {
         $publication = '--publication' === ($arguments[0] ?? null);
         if ($publication) {

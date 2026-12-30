@@ -186,7 +186,7 @@ final class SecurityScaCommandTest extends KcodeTestCase
 
         $this->assertSame(2, $result['exitCode']);
         $this->assertStringContainsString('Unsupported Composer version', $result['stderr']);
-        $this->assertSame('', $result['stdout']);
+        $this->assertSame(2, json_decode($result['stdout'], true, 32, JSON_THROW_ON_ERROR)['exit_code']);
     }
 
     /** @return iterable<string, array{string}> */
@@ -240,8 +240,8 @@ final class SecurityScaCommandTest extends KcodeTestCase
         $result = $this->sca();
 
         $this->assertSame(
-            [2, '', "✗ Cannot read \"{$this->projectRoot}/composer.json\". Check filesystem permissions.\n"],
-            [$result['exitCode'], $result['stdout'], $result['stderr']],
+            [2, 2, "✗ Cannot read \"{$this->projectRoot}/composer.json\". Check filesystem permissions.\n"],
+            [$result['exitCode'], json_decode($result['stdout'], true, 32, JSON_THROW_ON_ERROR)['exit_code'], $result['stderr']],
         );
         $this->assertFileDoesNotExist($this->home . '/environment');
     }
@@ -282,7 +282,7 @@ final class SecurityScaCommandTest extends KcodeTestCase
 
         $this->assertSame(2, $result['exitCode']);
         $this->assertStringContainsString($message, $result['stderr']);
-        $this->assertSame('', $result['stdout']);
+        $this->assertSame(2, json_decode($result['stdout'], true, 32, JSON_THROW_ON_ERROR)['exit_code']);
         $this->assertFileDoesNotExist($this->home . '/environment');
     }
 
@@ -340,7 +340,7 @@ final class SecurityScaCommandTest extends KcodeTestCase
         $missing = $this->sca(['scope' => 'toolchain']);
         $this->assertSame(2, $missing['exitCode']);
         $this->assertStringContainsString('The toolchain lock is missing', $missing['stderr']);
-        $this->assertSame('', $missing['stdout']);
+        $this->assertSame(2, json_decode($missing['stdout'], true, 32, JSON_THROW_ON_ERROR)['exit_code']);
 
         mkdir($this->projectRoot . '/.kcode');
         file_put_contents($this->projectRoot . '/.kcode/composer.json', '{"config":{"audit":{"ignore":["PKSA-x5pn-v2gj-rt1g"]}}}');

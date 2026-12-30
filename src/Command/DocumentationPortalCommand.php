@@ -16,7 +16,7 @@ use Override;
  *
  * @internal
  */
-final class DocumentationPortalCommand extends AbstractCommand
+final class DocumentationPortalCommand extends AbstractDocumentationCommand
 {
     #[Override]
     public function name(): string
@@ -37,7 +37,7 @@ final class DocumentationPortalCommand extends AbstractCommand
     }
 
     #[Override]
-    public function execute(Devkit $devkit, array $arguments): int
+    protected function document(Devkit $devkit, array $arguments): int
     {
         $preview = '--preview' === ($arguments[0] ?? null);
         if ($preview) {

@@ -126,7 +126,7 @@ declare(strict_types=1);
         $check(2 === $malformed['exit'] && ['incomplete:composer-audit:error'] === $malformed['reasons'], 'malformed lock is incomplete');
 
         $disabled = $audit('vulnerable', ['repositories' => [['packagist.org' => false]]]);
-        $check(2 === $disabled['exit'] && '' === $disabled['evidence'], 'project that disables packagist.org is refused');
+        $check(2 === $disabled['exit'] && 2 === (json_decode($disabled['evidence'], true, 32, JSON_THROW_ON_ERROR)['exit_code'] ?? null) && null === $disabled['provider'], 'project that disables packagist.org is refused');
 
         $wrongPin = $audit('clean', [], null, str_repeat('0', 64));
         $check(2 === $wrongPin['exit'] && ['incomplete:composer-audit:unavailable'] === $wrongPin['reasons'], 'wrong executable digest is unavailable');
@@ -148,10 +148,10 @@ declare(strict_types=1);
         $check(0 === $toolsEmpty['exit'] && 'complete' === $toolsEmpty['status'] && [] === $toolsEmpty['findings'], 'toolchain lock without packages passes');
 
         $noTools = $audit('clean', [], null, null, null, 'toolchain');
-        $check(2 === $noTools['exit'] && '' === $noTools['evidence'], 'missing toolchain lock is refused, not clean');
+        $check(2 === $noTools['exit'] && 2 === (json_decode($noTools['evidence'], true, 32, JSON_THROW_ON_ERROR)['exit_code'] ?? null) && null === $noTools['provider'], 'missing toolchain lock is refused, not clean');
 
         $hidden = $audit('clean', [], null, null, ['fixture' => 'vulnerable', 'manifest' => ['config' => ['audit' => ['ignore' => ['PKSA-x5pn-v2gj-rt1g']]]]], 'toolchain');
-        $check(2 === $hidden['exit'] && '' === $hidden['evidence'], 'toolchain manifest with an audit policy is refused');
+        $check(2 === $hidden['exit'] && 2 === (json_decode($hidden['evidence'], true, 32, JSON_THROW_ON_ERROR)['exit_code'] ?? null) && null === $hidden['provider'], 'toolchain manifest with an audit policy is refused');
 
         $toolsUnreachable = $audit('clean', [], null, null, ['fixture' => 'vulnerable', 'manifest' => ['repositories' => [['type' => 'composer', 'url' => 'https://127.0.0.1:9']]]], 'toolchain');
         $check(2 === $toolsUnreachable['exit'] && ['incomplete:composer-audit-toolchain:error'] === $toolsUnreachable['reasons'] && [] === $toolsUnreachable['findings'], 'unreachable advisory source is incomplete for the toolchain too');

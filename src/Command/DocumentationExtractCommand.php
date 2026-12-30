@@ -17,7 +17,7 @@ use Override;
  *
  * @internal
  */
-final class DocumentationExtractCommand extends AbstractCommand
+final class DocumentationExtractCommand extends AbstractDocumentationCommand
 {
     public function __construct(private readonly bool $examples) {}
 
@@ -36,7 +36,7 @@ final class DocumentationExtractCommand extends AbstractCommand
     }
 
     #[Override]
-    public function execute(Devkit $devkit, array $arguments): int
+    protected function document(Devkit $devkit, array $arguments): int
     {
         if ([] !== $arguments) {
             $this->error('Unexpected documentation extraction arguments.');

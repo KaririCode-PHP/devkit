@@ -16,7 +16,7 @@ use Override;
  *
  * @internal
  */
-final class DocumentationQualityCommand extends AbstractCommand
+final class DocumentationQualityCommand extends AbstractDocumentationCommand
 {
     public function __construct(private readonly bool $examples) {}
 
@@ -41,7 +41,7 @@ final class DocumentationQualityCommand extends AbstractCommand
     }
 
     #[Override]
-    public function execute(Devkit $devkit, array $arguments): int
+    protected function document(Devkit $devkit, array $arguments): int
     {
         $root = $devkit->context()->projectRoot;
 

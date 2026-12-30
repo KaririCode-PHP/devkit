@@ -83,7 +83,7 @@ final class SecurityScaCommand extends AbstractCommand
         if (null === $options) {
             $this->error('Invalid arguments; see kcode security:sca --help.');
 
-            return 2;
+            return $this->failed($arguments, 2);
         }
         $root = '';
 
@@ -100,7 +100,7 @@ final class SecurityScaCommand extends AbstractCommand
         if (null !== $refusal) {
             $this->error($refusal);
 
-            return 2;
+            return $this->failed($arguments, 2);
         }
         $adapter = new ComposerAuditAdapter(
             version: $options['composer-version'],
@@ -112,7 +112,7 @@ final class SecurityScaCommand extends AbstractCommand
         if (null !== $refusal) {
             $this->error($refusal);
 
-            return 2;
+            return $this->failed($arguments, 2);
         }
 
         try {
@@ -137,7 +137,7 @@ final class SecurityScaCommand extends AbstractCommand
         } catch (Throwable) {
             $this->error('Composer audit could not be started; verify the project root and the supplied values.');
 
-            return 2;
+            return $this->failed($arguments, 2);
         }
 
         return $this->report($scan, $json);

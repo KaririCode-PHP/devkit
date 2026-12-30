@@ -19,7 +19,7 @@ use Override;
  *
  * @internal
  */
-final class DocumentationArchitectureCommand extends AbstractCommand
+final class DocumentationArchitectureCommand extends AbstractDocumentationCommand
 {
     #[Override]
     public function name(): string
@@ -40,7 +40,7 @@ final class DocumentationArchitectureCommand extends AbstractCommand
     }
 
     #[Override]
-    public function execute(Devkit $devkit, array $arguments): int
+    protected function document(Devkit $devkit, array $arguments): int
     {
         $boundaries = new DocumentationArchitectureBoundaries();
         $rules = $boundaries->parse($arguments);

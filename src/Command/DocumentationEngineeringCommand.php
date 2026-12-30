@@ -18,7 +18,7 @@ use Override;
  *
  * @internal
  */
-final class DocumentationEngineeringCommand extends AbstractCommand
+final class DocumentationEngineeringCommand extends AbstractDocumentationCommand
 {
     public function __construct(private readonly bool $evidence) {}
 
@@ -41,7 +41,7 @@ final class DocumentationEngineeringCommand extends AbstractCommand
     }
 
     #[Override]
-    public function execute(Devkit $devkit, array $arguments): int
+    protected function document(Devkit $devkit, array $arguments): int
     {
         if ([] !== $arguments && ['--strict'] !== $arguments) {
             $this->error('Expected --strict or no arguments.');

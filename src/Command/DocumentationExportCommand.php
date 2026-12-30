@@ -16,7 +16,7 @@ use Override;
  *
  * @internal
  */
-final class DocumentationExportCommand extends AbstractCommand
+final class DocumentationExportCommand extends AbstractDocumentationCommand
 {
     private const string RELEASE = '--release=';
 
@@ -39,7 +39,7 @@ final class DocumentationExportCommand extends AbstractCommand
     }
 
     #[Override]
-    public function execute(Devkit $devkit, array $arguments): int
+    protected function document(Devkit $devkit, array $arguments): int
     {
         $tag = null;
         if (1 === \count($arguments) && str_starts_with($arguments[0], self::RELEASE)) {
