@@ -46,6 +46,9 @@ under *Fixed*.
   an exception. The messages that the commands print stay those of 1.16.0. Exception types without a use are gone.
 - `composer.lock` and `devkit.lock` are committed, and `devkit.php` pins the exact version of each tool, so a run of the
   gates can be repeated ([ADR-046](docs/adr/ADR-046-committed-locks.md)).
+- The scripts that `kcode` bundles, the PHAR builder and the launcher meet the gate of `src/`: Psalm at `errorLevel` 1,
+  the cognitive-complexity rule in PHPStan, the method budgets and the rules of `kcode perf:audit`
+  ([ADR-047](docs/adr/ADR-047-scripts-meet-the-gate.md)). What they print and write stays that of 1.16.0.
 - CI of this repository takes minutes instead of an hour. It divides the full mutation campaign over six runners and
   starts the mutants with a lean PHP. `Full Mutation Campaign` still decides: it refuses an incomplete campaign and
   applies the unchanged thresholds to the sum of all mutants. The performance proof runs in two jobs. The PHAR smoke test
@@ -59,6 +62,9 @@ under *Fixed*.
   such as `Copyright (c) 2026` became `Copyright (c] 2026`.
 - `kcode docs:extract` failed, and `kcode docs:lint` named a wrong line, in a document with certain letters, such as the
   Cyrillic `х` and the Chinese `全`: one of their bytes was taken for the end of a line.
+- The probe of `kcode perf:profile` no longer leaves six variables of its own, such as `$period`, in the global scope of
+  the workload that it measures.
+- `kcode sbom` names the version `0` when `COMPOSER_ROOT_VERSION` is `0`; it wrote `dev-main`.
 - Declare the component against Specification 4.11.1, the version it bundles since 1.16.0; `kcode spec:check`
   warned about the difference.
 - The CI example of `docs/CI.md` pins the PHAR of 1.16.0 instead of 1.9.2.

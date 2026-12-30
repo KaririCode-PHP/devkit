@@ -91,6 +91,56 @@ const NESTERS = [
     Do_::class, Switch_::class, TryCatch::class, Match_::class,
 ];
 
+const LANES_INVALID = 'The lanes kcode hands to the complexity script are not valid.';
+
+/** The budgets of a manifest: what one method may hold, by metric, and the two that are counted on their own. */
+final readonly class Budgets
+{
+    /** @param array<string, int> $methods */
+    public function __construct(
+        public string $version,
+        public array $methods,
+        public int $publicMethods,
+        public int $cognitive,
+    ) {}
+}
+
+/** The lanes of the instruction gate that devkit.php declares, and the problem that kept kcode from reading them. */
+final readonly class DeclaredLanes
+{
+    /** @param list<string> $names */
+    public function __construct(public array $names, public ?string $problem) {}
+}
+
+/**
+ * The arguments of the command line, without the name of the script.
+ *
+ * @param list<string> $argv
+ *
+ * @return list<string>
+ */
+function arguments(array $argv): array
+{
+    return \array_slice($argv, 1);
+}
+
+/** @return array<array-key, mixed> The entries of a decoded object or list; none for any other value */
+function entries(mixed $value): array
+{
+    return \is_array($value) ? $value : [];
+}
+
+function text(mixed $value): ?string
+{
+    return \is_string($value) ? $value : null;
+}
+
+/** The value when it is a budget, a whole number of at least 1. */
+function limit(mixed $value): ?int
+{
+    return \is_int($value) && $value >= 1 ? $value : null;
+}
+
 function cyclomatic(ClassMethod $method): int
 {
     $nodes = new NodeFinder()->find($method->stmts ?? [], static fn(Node $node): bool => \in_array($node::class, DECISIONS, true));
@@ -140,27 +190,16 @@ function isParameterObjectConstructor(ClassLike $type, ClassMethod $method): boo
  * hands over. Only the counting of §13.1 that this script implements is
  * accepted: a match counts once, the Parameter Object constructor is exempt
  * and the public methods are a soft budget.
- *
- * @return array{string, array{cyclomatic: int, nesting: int, parameters: int}, int, int}
  */
-function budgets(string $manifest): array
+function budgets(string $manifest): Budgets
 {
     $raw = file_get_contents($manifest);
-    $data = json_decode($raw === false ? '' : $raw, true, 64, JSON_THROW_ON_ERROR);
-    $version = \is_array($data) && \is_array($data['specifications'] ?? null) && \is_array($data['specifications']['kariricode'] ?? null)
-        ? $data['specifications']['kariricode']['version'] ?? null
-        : null;
-    $rules = \is_array($data) && \is_array($data['rules'] ?? null) && \is_array($data['rules']['complexity'] ?? null)
-        ? $data['rules']['complexity']
-        : [];
+    $data = entries(json_decode($raw === false ? '' : $raw, true, 64, JSON_THROW_ON_ERROR));
+    $rules = entries(entries($data['rules'] ?? null)['complexity'] ?? null);
     $budgets = [];
 
     foreach (['cyclomatic', 'nesting', 'parameters', 'publicMethods', 'cognitive'] as $metric) {
-        $budget = $rules[$metric] ?? null;
-        if (! \is_int($budget) || $budget < 1) {
-            throw new RuntimeException('The specification manifest has no complexity budget for ' . $metric . '.');
-        }
-        $budgets[$metric] = $budget;
+        $budgets[$metric] = limit($rules[$metric] ?? null) ?? throw new RuntimeException('The specification manifest has no complexity budget for ' . $metric . '.');
     }
 
     $counting = ['matchCountsOnce' => true, 'promotedReadonlyConstructorExempt' => true, 'publicMethodsBlocking' => false, 'cognitiveReference' => CognitiveComplexity::REFERENCE_VERSION];
@@ -170,11 +209,12 @@ function budgets(string $manifest): array
         }
     }
 
-    if (! \is_string($version)) {
+    $version = text(entries(entries($data['specifications'] ?? null)['kariricode'] ?? null)['version'] ?? null);
+    if ($version === null) {
         throw new RuntimeException('The specification manifest has no version.');
     }
 
-    return [$version, ['cyclomatic' => $budgets['cyclomatic'], 'nesting' => $budgets['nesting'], 'parameters' => $budgets['parameters']], $budgets['publicMethods'], $budgets['cognitive']];
+    return new Budgets($version, ['cyclomatic' => $budgets['cyclomatic'], 'nesting' => $budgets['nesting'], 'parameters' => $budgets['parameters']], $budgets['publicMethods'], $budgets['cognitive']);
 }
 
 /**
@@ -201,8 +241,9 @@ function baseline(string $file, array $budgets): array
         if (! \is_string($metric) || ! isset($budgets[$metric]) || ! \is_array($entries)) {
             throw new RuntimeException('Invalid complexity baseline metric.');
         }
-        foreach ($entries as $where => $reason) {
-            if (! \is_string($where) || ! \is_string($reason) || trim($reason) === '') {
+        foreach (array_keys($entries) as $where) {
+            $reason = text($entries[$where]);
+            if (! \is_string($where) || $reason === null || trim($reason) === '') {
                 throw new RuntimeException('Invalid complexity baseline entry.');
             }
             $baseline[$metric][$where] = $reason;
@@ -212,28 +253,22 @@ function baseline(string $file, array $budgets): array
     return $baseline;
 }
 
-/**
- * The lanes of the instruction gate that devkit.php declares, as kcode hands them over, and the problem that kept
- * kcode from reading them, if any.
- *
- * @return array{list<string>, ?string}
- */
-function lanes(string $file): array
+/** The lanes that devkit.php declares, as kcode hands them over. */
+function lanes(string $file): DeclaredLanes
 {
     $raw = file_get_contents($file);
-    $data = json_decode($raw === false ? '' : $raw, true, 8, JSON_THROW_ON_ERROR);
-    $invalid = new RuntimeException('The lanes kcode hands to the complexity script are not valid.');
-    $entries = \is_array($data) ? $data['lanes'] ?? null : null;
-    if (! \is_array($entries)) {
-        throw $invalid;
+    $data = entries(json_decode($raw === false ? '' : $raw, true, 8, JSON_THROW_ON_ERROR));
+    $lanes = entries($data['lanes'] ?? null);
+    $problem = text($data['problem'] ?? null);
+    if (! \is_array($data['lanes'] ?? null) || ($problem === null && isset($data['problem']))) {
+        throw new RuntimeException(LANES_INVALID);
     }
-    $lanes = [];
-    foreach ($entries as $lane) {
-        $lanes[] = \is_string($lane) ? $lane : throw $invalid;
+    $names = [];
+    foreach (array_keys($lanes) as $position) {
+        $names[] = text($lanes[$position]) ?? throw new RuntimeException(LANES_INVALID);
     }
-    $problem = \is_array($data) ? $data['problem'] ?? null : null;
 
-    return [$lanes, null === $problem || \is_string($problem) ? $problem : throw $invalid];
+    return new DeclaredLanes($names, $problem);
 }
 
 /**
@@ -253,7 +288,7 @@ function hotPathProblem(string $where, string $metric, string $reason, array $la
     };
 }
 
-$arguments = \array_slice($argv, 1);
+$arguments = arguments($argv);
 $manifest = array_shift($arguments);
 $lanesFile = array_shift($arguments);
 $scorerFile = array_shift($arguments);
@@ -276,8 +311,8 @@ if (\count($arguments) > 2 || array_any($arguments, static fn(string $argument):
     fwrite(STDERR, "Usage: kcode complexity [<source-dir> [<baseline.json>]]\n");
     exit(2);
 }
-[$version, $budgets, $maxPublic, $maxCognitive] = budgets($manifest);
-[$lanes, $unreadableLanes] = lanes($lanesFile);
+$budgets = budgets($manifest);
+$lanes = lanes($lanesFile);
 
 $directory = $arguments[0] ?? 'src';
 if (! is_dir($directory)) {
@@ -286,7 +321,7 @@ if (! is_dir($directory)) {
 }
 $parser = new ParserFactory()->createForHostVersion();
 $transport = LegacyCognitiveTransport::load($workingDirectory, $manifest, $lanesFile);
-$accepted = isset($arguments[1]) ? baseline($arguments[1], $budgets) : [];
+$accepted = isset($arguments[1]) ? baseline($arguments[1], $budgets->methods) : [];
 $transported = [];
 $breaches = [];
 $violations = [];
@@ -312,8 +347,8 @@ foreach ($files as $file) {
     foreach (new NodeFinder()->findInstanceOf($ast, Function_::class) as $function) {
         ++$functions;
         $score = $cognitive->score($function);
-        if ($score > $maxCognitive) {
-            $violations[] = \sprintf('%s:%d function %s cognitive %d > %d', $file->getPathname(), $function->getStartLine(), $function->name, $score, $maxCognitive);
+        if ($score > $budgets->cognitive) {
+            $violations[] = \sprintf('%s:%d function %s cognitive %d > %d', $file->getPathname(), $function->getStartLine(), $function->name, $score, $budgets->cognitive);
         }
     }
 
@@ -326,13 +361,13 @@ foreach ($files as $file) {
             $where = \sprintf('%s::%s', $name, $method->name->toString());
             $public += $method->isPublic() ? 1 : 0;
             $score = $cognitive->score($method);
-            if ($score > $maxCognitive) {
+            if ($score > $budgets->cognitive) {
                 $identity = isset($type->namespacedName) ? $type->namespacedName->toString() . '::' . $method->name->toString() : '';
                 if ($transport->accepts($file->getPathname(), $identity, $score) && ! isset($transported[$identity])) {
                     $transported[$identity] = true;
                     echo \sprintf("E-100: %s cognitive %d (transported historical exception)\n", $identity, $score);
                 } else {
-                    $violations[] = \sprintf('%s cognitive %d > %d', $where, $score, $maxCognitive);
+                    $violations[] = \sprintf('%s cognitive %d > %d', $where, $score, $budgets->cognitive);
                 }
             }
 
@@ -343,20 +378,20 @@ foreach ($files as $file) {
             ];
 
             foreach ($measured as $metric => $value) {
-                if ($value <= $budgets[$metric]) {
+                if ($value <= $budgets->methods[$metric]) {
                     continue;
                 }
 
                 $breaches[$metric][$where] = true;
 
                 if (! isset($accepted[$metric][$where])) {
-                    $violations[] = \sprintf('%s %s %d > %d', $where, $metric, $value, $budgets[$metric]);
+                    $violations[] = \sprintf('%s %s %d > %d', $where, $metric, $value, $budgets->methods[$metric]);
                 }
             }
         }
 
-        if ($public > $maxPublic) {
-            $warnings[] = \sprintf('%s has %d public methods (soft budget %d)', $name, $public, $maxPublic);
+        if ($public > $budgets->publicMethods) {
+            $warnings[] = \sprintf('%s has %d public methods (soft budget %d)', $name, $public, $budgets->publicMethods);
         }
     }
 }
@@ -376,11 +411,11 @@ foreach ($accepted as $metric => $entries) {
         if (! str_starts_with($reason, 'hot-path:')) {
             continue;
         }
-        if (null !== $unreadableLanes) {
-            fwrite(STDERR, \sprintf("complexity: %s is kept for a hot path, and the lanes of devkit.php cannot be read: %s\n", $where, $unreadableLanes));
+        if (null !== $lanes->problem) {
+            fwrite(STDERR, \sprintf("complexity: %s is kept for a hot path, and the lanes of devkit.php cannot be read: %s\n", $where, $lanes->problem));
             exit(2);
         }
-        $problem = hotPathProblem($where, $metric, $reason, $lanes);
+        $problem = hotPathProblem($where, $metric, $reason, $lanes->names);
         if (null === $problem) {
             ++$hotPaths;
         } else {
@@ -409,7 +444,7 @@ echo $violations === []
     ? \sprintf(
         "complexity: %d methods within the §13 budgets of the Specification %s; %d accepted breaches%s\n",
         $methods,
-        $version,
+        $budgets->version,
         $acceptedCount,
         $hotPaths > 0 ? \sprintf(', %d of them on a hot path', $hotPaths) : '',
     )

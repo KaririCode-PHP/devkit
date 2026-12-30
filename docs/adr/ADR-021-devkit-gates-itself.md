@@ -1,6 +1,6 @@
 # ADR-021: The devkit runs its own gates on itself
 
-**Status:** Accepted — amended by [ADR-022](ADR-022-coverage-of-launcher-processes.md): the coverage counts the launcher processes the tests start; amended by [ADR-026](ADR-026-devkit-meets-the-specification-gate.md): the configurations committed at the root replace the generated ones for `src/`, the scripts and the launcher, except Psalm for the scripts and the launcher; amended by [ADR-046](ADR-046-committed-locks.md): both locks are committed, so CI no longer resolves the newest versions
+**Status:** Accepted — amended by [ADR-022](ADR-022-coverage-of-launcher-processes.md): the coverage counts the launcher processes the tests start; amended by [ADR-026](ADR-026-devkit-meets-the-specification-gate.md): the configurations committed at the root replace the generated ones for `src/`, the scripts and the launcher, except Psalm for the scripts and the launcher, which [ADR-047](ADR-047-scripts-meet-the-gate.md) adds; amended by [ADR-046](ADR-046-committed-locks.md): both locks are committed, so CI no longer resolves the newest versions
 **Date:** 2026-12-10
 
 ## Context

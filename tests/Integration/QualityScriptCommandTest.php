@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 
 #[CoversClass(QualityScriptCommand::class)]
 #[CoversClass(QualityScript::class)]
@@ -325,6 +326,18 @@ final class QualityScriptCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function sbomTakesZeroForAVersion(): void
+    {
+        $this->installReferenceProject();
+
+        $result = $this->kcode(['sbom', 'report.json'], environment: ['COMPOSER_ROOT_VERSION' => '0']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringStartsWith('report.json: fixture/shop 0, ', $result['stdout']);
+        $this->assertSame('pkg:composer/fixture/shop@0', $this->sbom()['dependencies'][0]['ref'] ?? null);
+    }
+
+    #[Test]
     public function sbomLinksARequirementTheProjectItselfSatisfiesAndNamesWhatNothingSatisfies(): void
     {
         $this->writeComposerJson([
@@ -509,6 +522,48 @@ final class QualityScriptCommandTest extends KcodeTestCase
 
         $this->assertNotSame(0, $outside['exitCode']);
         $this->assertStringContainsString('Coverage source outside repository src', $outside['stderr']);
+        $this->assertFileDoesNotExist($this->projectRoot . '/evidence.json');
+    }
+
+    /** The report is loaded, not decoded, and the types of an internal API are no promise, so each line is checked. */
+    #[Test]
+    #[TestWith(['[7 => "covered"]'], 'no list of tests')]
+    #[TestWith(['[7 => [1]]'], 'a test without a name')]
+    #[TestWith(['[0 => []]'], 'a line that no file has')]
+    public function coverageEvidenceRefusesALineItCannotRead(string $lines): void
+    {
+        $environment = $this->useTheDevelopmentAutoloader();
+        touch($this->projectRoot . '/src/Calculator.php');
+        file_put_contents($this->projectRoot . '/coverage.php', <<<PHP
+            <?php
+
+            use SebastianBergmann\CodeCoverage\{CodeCoverage, Filter};
+            use SebastianBergmann\CodeCoverage\Data\{ProcessedCodeCoverageData, RawCodeCoverageData};
+            use SebastianBergmann\CodeCoverage\Driver\Driver;
+
+            \$data = new ProcessedCodeCoverageData();
+            \$data->setLineCoverage([__DIR__ . '/src/Calculator.php' => {$lines}]);
+            \$coverage = new CodeCoverage(new class extends Driver {
+                public function nameAndVersion(): string
+                {
+                    return 'none';
+                }
+
+                public function start(): void {}
+
+                public function stop(): RawCodeCoverageData
+                {
+                    return RawCodeCoverageData::fromXdebugWithoutPathCoverage([]);
+                }
+            }, new Filter());
+            \$coverage->setData(\$data);
+
+            return \$coverage;
+            PHP);
+
+        $result = $this->kcode(['coverage:evidence', 'coverage.php', '.', 'abc123', 'run-1', 'evidence.json'], environment: $environment);
+
+        $this->assertSame([2, '', "Invalid coverage line\n"], [$result['exitCode'], $result['stdout'], $result['stderr']]);
         $this->assertFileDoesNotExist($this->projectRoot . '/evidence.json');
     }
 

@@ -128,6 +128,21 @@ final class PerfProfileCommandTest extends KcodeTestCase
         self::assertStringContainsString('stack records with Excimer at 10 ms', $summary['stdout']);
     }
 
+    #[Test]
+    public function leavesNoVariableOfTheProbeToTheWorkload(): void
+    {
+        if (! \extension_loaded('excimer')) {
+            self::markTestSkipped('The native sampling test requires Excimer, installed in the quality job.');
+        }
+        file_put_contents($this->projectRoot . '/busy.php', self::BUSY . "\nfile_put_contents(__DIR__ . '/variables', implode(' ', array_keys(get_defined_vars())));");
+
+        $result = $this->kcode(['--no-docker', 'perf:profile', 'busy.php', '--period-ms=2']);
+
+        self::assertSame(0, $result['exitCode'], $result['stderr']);
+        $variables = explode(' ', (string) file_get_contents($this->projectRoot . '/variables'));
+        self::assertSame([], array_diff($variables, ['_GET', '_POST', '_COOKIE', '_FILES', '_SERVER', '_ENV', '_REQUEST', 'argv', 'argc']));
+    }
+
     /** @param list<string> $args */
     private function assertRefused(array $args, string $reason): void
     {

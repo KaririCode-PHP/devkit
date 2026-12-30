@@ -16,9 +16,246 @@ declare(strict_types=1);
  * COMPOSER_ROOT_VERSION (a leading "v" is dropped) and defaults to dev-main.
  */
 
+namespace KaririCode\Devkit\Quality\Sbom;
+
+use RuntimeException;
+
+/** A package name in the vendor/package form. */
+const PACKAGE_NAME = '~\A[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*\z~';
+
+/** Composer's platform packages (PHP, extensions, system libraries, Composer itself) are not components. */
+const PLATFORM_PACKAGE = '{\A(?:php(?:-64bit|-ipv6|-zts|-debug)?|hhvm|(?:ext|lib)-[a-z0-9](?:[_.-]?[a-z0-9]+)*|composer(?:-(?:plugin|runtime)-api)?)\z}';
+
+/** The packages of the locks as CycloneDX components, with what requires each of them. */
+final class Inventory
+{
+    /** @var array<string, array<string, mixed>> The component of each package, by its reference */
+    public private(set) array $components = [];
+
+    /** @var array<string, array<string, true>> The scopes each package is found in, by its reference */
+    public private(set) array $scopes = [];
+
+    /** @var array<string, list<string>> The references each component depends on, by its own */
+    public private(set) array $edges = [];
+
+    /** @var array<string, list<string>> The requirements of each component that no locked package satisfies */
+    public private(set) array $unresolved = [];
+
+    /** @param string $self The reference of the project itself */
+    public function __construct(private readonly string $self) {}
+
+    /**
+     * Inventories one lock, by scope, and links its packages and the manifest that requires them.
+     *
+     * @param array<string, mixed>    $sections   The package lists of the lock, by scope
+     * @param array<array-key, mixed> $manifest   The composer.json that requires the packages
+     * @param array<string, string>   $references The references known before the lock is read, by lowercase package name
+     * @param string|null             $owner      The component that answers for what the manifest replaces or provides
+     */
+    public function resolve(array $sections, array $manifest, array $references, ?string $owner): void
+    {
+        $packages = [];
+        foreach (array_map(records(...), $sections) as $scope => $locked) {
+            $found = [];
+            foreach ($locked as $package) {
+                $found[packageKey($package)] = $this->add($package, $scope);
+            }
+            $references += $found;
+            array_push($packages, ...$locked);
+        }
+        // A component stands in for each package that it replaces or provides.
+        $providers = $owner === null ? [] : array_fill_keys(offers($manifest), [$owner]);
+        foreach ($packages as $package) {
+            foreach (offers($package) as $name) {
+                $providers[$name][] = $references[packageKey($package)];
+            }
+        }
+        foreach ($packages as $package) {
+            $this->link($references[packageKey($package)], names($package['require'] ?? []), $references, $providers);
+        }
+        $this->link($this->self, names([...(array) ($manifest['require'] ?? []), ...(array) ($manifest['require-dev'] ?? [])]), $references, $providers);
+    }
+
+    /**
+     * Adds a locked package, once however many scopes hold it, and gives its reference.
+     *
+     * @param array<array-key, mixed> $package
+     */
+    private function add(array $package, string $scope): string
+    {
+        $name = text($package['name'] ?? '');
+        $version = ltrim(text($package['version'] ?? ''), 'v');
+        if (preg_match(PACKAGE_NAME, $name) !== 1 || $version === '') {
+            throw new RuntimeException('A locked package has no usable name or version.');
+        }
+        $reference = purl($name, $version);
+        $this->scopes[$reference][$scope] = true;
+        $this->components[$reference] ??= component($package, $name, $version);
+
+        return $reference;
+    }
+
+    /**
+     * Links requirements to the packages of their own lock; a replaced or provided name leads to its provider.
+     *
+     * @param list<string>                $requirements Lowercase package names
+     * @param array<string, string>       $references   The locked packages, by lowercase name
+     * @param array<string, list<string>> $providers    The components that stand in for a package, by its lowercase name
+     */
+    private function link(string $from, array $requirements, array $references, array $providers): void
+    {
+        $this->edges[$from] ??= [];
+        foreach ($requirements as $name) {
+            if (preg_match(PLATFORM_PACKAGE, $name) === 1) {
+                continue;
+            }
+            $targets = isset($references[$name]) ? [$references[$name]] : ($providers[$name] ?? []);
+            if ($targets === []) {
+                $this->unresolved[$from][] = $name;
+            }
+            array_push($this->edges[$from], ...array_values(array_filter($targets, static fn(string $target): bool => $target !== $from)));
+        }
+    }
+}
+
+/**
+ * The arguments of the command line, without the name of the script.
+ *
+ * @param list<string> $argv
+ *
+ * @return list<string>
+ */
+function arguments(array $argv): array
+{
+    return \array_slice($argv, 1);
+}
+
+/** @return array<array-key, mixed> */
+function document(string $file): array
+{
+    $json = file_get_contents($file);
+    if ($json === false) {
+        throw new RuntimeException($file . ' cannot be read.');
+    }
+
+    return entries(json_decode($json, true, 512, JSON_THROW_ON_ERROR)) ?? throw new RuntimeException($file . ' is not a JSON object.');
+}
+
+/** @return array<array-key, mixed>|null The entries of an array; null for any other value */
+function entries(mixed $value): ?array
+{
+    return \is_array($value) ? $value : null;
+}
+
+/** @return list<array<array-key, mixed>> The entries of a list, each as an array */
+function records(mixed $value): array
+{
+    return array_map(static fn(mixed $entry): array => (array) $entry, array_values((array) $value));
+}
+
+function text(mixed $value): string
+{
+    return \is_scalar($value) ? (string) $value : '';
+}
+
+/** @return list<string> The lowercase package names that a map such as "require" holds as its keys */
+function names(mixed $map): array
+{
+    return array_map(static fn(int|string $name): string => strtolower((string) $name), array_keys((array) $map));
+}
+
+/**
+ * The lowercase names of the packages that a manifest replaces or provides.
+ *
+ * @param array<array-key, mixed> $manifest
+ *
+ * @return list<string>
+ */
+function offers(array $manifest): array
+{
+    return [...names($manifest['replace'] ?? []), ...names($manifest['provide'] ?? [])];
+}
+
+/** @param array<array-key, mixed> $package */
+function packageKey(array $package): string
+{
+    return strtolower(text($package['name'] ?? ''));
+}
+
+function purl(string $name, string $version): string
+{
+    return \sprintf('pkg:composer/%s@%s', strtolower($name), str_replace('%3A', ':', rawurlencode($version)));
+}
+
+/** @return array<string, string> */
+function property(string $name, string $value): array
+{
+    return ['name' => $name, 'value' => $value];
+}
+
+/**
+ * The CycloneDX entry of a locked package.
+ *
+ * @param array<array-key, mixed> $package
+ *
+ * @return array<string, mixed>
+ */
+function component(array $package, string $name, string $version): array
+{
+    $reference = purl($name, $version);
+    [$vendor, $short] = explode('/', $name);
+    $entry = ['type' => 'library', 'bom-ref' => $reference, 'group' => $vendor, 'name' => $short, 'version' => $version, 'scope' => 'excluded', 'purl' => $reference];
+    $licenses = licenses($package['license'] ?? []);
+    if ($licenses !== []) {
+        $entry['licenses'] = $licenses;
+    }
+    $shasum = text(entries($package['dist'] ?? null)['shasum'] ?? '');
+    if (preg_match('/\A[0-9a-fA-F]{40}\z/', $shasum) === 1) {
+        $entry['hashes'] = [['alg' => 'SHA-1', 'content' => $shasum]];
+    }
+    // The exact commit, which a branch version such as dev-main does not name.
+    foreach (['source' => 'sourceReference', 'dist' => 'distReference'] as $origin => $label) {
+        $commit = text(entries($package[$origin] ?? null)['reference'] ?? '');
+        if ($commit !== '') {
+            $entry['properties'][] = property('cdx:composer:package:' . $label, $commit);
+        }
+    }
+
+    return $entry;
+}
+
+/**
+ * The licenses a package declares. CycloneDX accepts only listed SPDX identifiers as an id; any other
+ * declared license is kept as a name.
+ *
+ * @return list<array<string, array<string, string>>>
+ */
+function licenses(mixed $declared): array
+{
+    $entries = [];
+    foreach (array_map(static fn(mixed $value): string => trim(text($value)), (array) $declared) as $license) {
+        if ($license !== '') {
+            $id = spdxId($license);
+            $entries[] = ['license' => $id !== null ? ['id' => $id] : ['name' => $license]];
+        }
+    }
+
+    return $entries;
+}
+
+/** The listed SPDX identifier that a license names, in the spelling of the list; null when it is not listed. */
+function spdxId(string $license): ?string
+{
+    if (preg_match('/\s/', $license) === 1) {
+        return null;
+    }
+
+    return preg_match('/(?<!\S)' . preg_quote($license, '/') . '(?!\S)/i', spdxLicenseIds(), $match) === 1 ? $match[0] : null;
+}
+
 // The only argument is the output file: an option or a second argument is a mistake, never a file name.
-$arguments = array_slice($argv, 1);
-if (count($arguments) > 1 || str_starts_with($arguments[0] ?? '', '-')) {
+$arguments = arguments($argv);
+if (\count($arguments) > 1 || str_starts_with($arguments[0] ?? '', '-')) {
     fwrite(STDERR, "Usage: kcode sbom [<output>]\n");
     exit(2);
 }
@@ -28,219 +265,84 @@ if ($root === false) {
     throw new RuntimeException('Project directory unavailable.');
 }
 
-$read = static function (string $file): array {
-    $json = file_get_contents($file);
-    if ($json === false) {
-        throw new RuntimeException($file . ' cannot be read.');
-    }
-    $data = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
-
-    return is_array($data) ? $data : throw new RuntimeException($file . ' is not a JSON object.');
-};
-
-$text = static fn(mixed $value): string => is_scalar($value) ? (string) $value : '';
-
-$spdx = [];
-foreach (preg_split('/\s+/', trim(spdxLicenseIds())) ?: [] as $id) {
-    $spdx[strtolower($id)] = $id;
-}
-
-// CycloneDX accepts only listed SPDX identifiers as an id; any other declared license is kept as a name.
-$licenses = static function (mixed $declared) use ($spdx, $text): array {
-    $entries = [];
-    foreach ((array) $declared as $value) {
-        $license = trim($text($value));
-        if ($license !== '') {
-            $id = $spdx[strtolower($license)] ?? null;
-            $entries[] = ['license' => $id !== null ? ['id' => $id] : ['name' => $license]];
-        }
-    }
-
-    return $entries;
-};
-
-$purl = static fn(string $name, string $version): string => sprintf('pkg:composer/%s@%s', strtolower($name), str_replace('%3A', ':', rawurlencode($version)));
-
-$property = static fn(string $name, string $value): array => ['name' => $name, 'value' => $value];
-
-// The vendor and the package of a name in the vendor/package form the callers have checked.
-$split = static function (string $name): array {
-    $slash = strpos($name, '/');
-    if ($slash === false) {
-        throw new RuntimeException('A package name has no vendor: ' . $name);
-    }
-
-    return [substr($name, 0, $slash), substr($name, $slash + 1)];
-};
-
-$components = [];
-$scopes = [];
-$edges = [];
-$unresolved = [];
-
-// Adds the packages of one lock section and returns their references by lowercase package name.
-$inventory = static function (array $packages, string $scope) use (&$components, &$scopes, $licenses, $purl, $property, $split, $text): array {
-    $references = [];
-    foreach ($packages as $package) {
-        $package = (array) $package;
-        $name = $text($package['name'] ?? '');
-        $version = ltrim($text($package['version'] ?? ''), 'v');
-        if (preg_match('~\A[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*\z~', $name) !== 1 || $version === '') {
-            throw new RuntimeException('A locked package has no usable name or version.');
-        }
-        $reference = $purl($name, $version);
-        $references[strtolower($name)] = $reference;
-        $scopes[$reference][$scope] = true;
-        if (isset($components[$reference])) {
-            continue;
-        }
-        [$group, $short] = $split($name);
-        $entry = ['type' => 'library', 'bom-ref' => $reference, 'group' => $group, 'name' => $short, 'version' => $version, 'scope' => 'excluded', 'purl' => $reference];
-        $declared = $licenses($package['license'] ?? []);
-        if ($declared !== []) {
-            $entry['licenses'] = $declared;
-        }
-        $shasum = is_array($package['dist'] ?? null) ? $text($package['dist']['shasum'] ?? '') : '';
-        if (preg_match('/\A[0-9a-fA-F]{40}\z/', $shasum) === 1) {
-            $entry['hashes'] = [['alg' => 'SHA-1', 'content' => $shasum]];
-        }
-        // The exact commit, which a branch version such as dev-main does not name.
-        foreach (['source' => 'sourceReference', 'dist' => 'distReference'] as $origin => $label) {
-            $commit = is_array($package[$origin] ?? null) ? $text($package[$origin]['reference'] ?? '') : '';
-            if ($commit !== '') {
-                $entry['properties'][] = $property('cdx:composer:package:' . $label, $commit);
-            }
-        }
-        $components[$reference] = $entry;
-    }
-
-    return $references;
-};
-
-// Links one requirement list to the packages of its own lock; a replaced or provided name leads to its provider.
-$link = static function (string $from, mixed $requirements, array $references, array $providers) use (&$edges, &$unresolved): void {
-    $edges[$from] ??= [];
-    foreach (array_keys((array) $requirements) as $requirement) {
-        $name = strtolower((string) $requirement);
-        // Composer's platform packages (PHP, extensions, system libraries, Composer itself) are not components.
-        if (preg_match('{\A(?:php(?:-64bit|-ipv6|-zts|-debug)?|hhvm|(?:ext|lib)-[a-z0-9](?:[_.-]?[a-z0-9]+)*|composer(?:-(?:plugin|runtime)-api)?)\z}', $name) === 1) {
-            continue;
-        }
-        $targets = isset($references[$name]) ? [$references[$name]] : ($providers[$name] ?? []);
-        if ($targets === []) {
-            $unresolved[$from][] = $name;
-        }
-        foreach ((array) $targets as $target) {
-            if (is_string($target) && $target !== $from) {
-                $edges[$from][] = $target;
-            }
-        }
-    }
-};
-
-$composer = $read($root . '/composer.json');
-$lock = $read($root . '/composer.lock');
-$version = ltrim(getenv('COMPOSER_ROOT_VERSION') ?: 'dev-main', 'v');
-$name = $text($composer['name'] ?? '');
+$composer = document($root . '/composer.json');
+$lock = document($root . '/composer.lock');
+$rootVersion = getenv('COMPOSER_ROOT_VERSION');
+$version = ltrim($rootVersion === false || $rootVersion === '' ? 'dev-main' : $rootVersion, 'v');
+$name = text($composer['name'] ?? '');
 // A project without a package name has no package URL; the directory names it.
-$named = preg_match('~\A[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*\z~', $name) === 1;
-$self = $named ? $purl($name, $version) : 'root';
-
-// Inventories one lock, by scope, and links its packages and the manifest that requires them. The owner is
-// the component that answers for what the manifest replaces or provides.
-$resolve = static function (array $sections, array $manifest, array $references, ?string $owner) use ($inventory, $link, $self, $text): void {
-    $packages = [];
-    foreach ($sections as $scope => $section) {
-        $references += $inventory((array) $section, $scope);
-        $packages = [...$packages, ...array_map(static fn(mixed $package): array => (array) $package, (array) $section)];
-    }
-    $providers = [];
-    $offer = static function (array $package, ?string $provider) use (&$providers): void {
-        foreach ([...array_keys((array) ($package['replace'] ?? [])), ...array_keys((array) ($package['provide'] ?? []))] as $provided) {
-            if ($provider !== null) {
-                $providers[strtolower((string) $provided)][] = $provider;
-            }
-        }
-    };
-    // Every locked package has a reference: $inventory gave one to each package of the sections.
-    $reference = static fn(array $package): string => $text($references[strtolower($text($package['name']))]);
-    foreach ($packages as $package) {
-        $offer($package, $reference($package));
-    }
-    $offer($manifest, $owner);
-    foreach ($packages as $package) {
-        $link($reference($package), $package['require'] ?? [], $references, $providers);
-    }
-    $link($self, [...(array) ($manifest['require'] ?? []), ...(array) ($manifest['require-dev'] ?? [])], $references, $providers);
-};
+$named = preg_match(PACKAGE_NAME, $name) === 1;
+$self = $named ? purl($name, $version) : 'root';
+$inventory = new Inventory($self);
 
 // The project itself answers for its own name and for what it replaces or provides.
-$resolve(['runtime' => $lock['packages'] ?? [], 'development' => $lock['packages-dev'] ?? []], $composer, $named ? [strtolower($name) => $self] : [], $self);
+$inventory->resolve(['runtime' => $lock['packages'] ?? [], 'development' => $lock['packages-dev'] ?? []], $composer, $named ? [strtolower($name) => $self] : [], $self);
 
 // The toolchain is installed by kcode (ADR-010) and resolved on its own: a second lock, a second set of versions.
 $toolchain = 'not-inventoried';
 if (is_file($root . '/.kcode/composer.lock')) {
-    $tools = $read($root . '/.kcode/composer.lock');
+    $tools = document($root . '/.kcode/composer.lock');
     // The manifest names the tools the project asks for; without it only the packages are known.
     $toolchain = is_file($root . '/.kcode/composer.json') ? 'inventoried' : 'inventoried-without-manifest';
-    $resolve(
+    $inventory->resolve(
         ['toolchain' => [...(array) ($tools['packages'] ?? []), ...(array) ($tools['packages-dev'] ?? [])]],
-        $toolchain === 'inventoried' ? $read($root . '/.kcode/composer.json') : [],
+        $toolchain === 'inventoried' ? document($root . '/.kcode/composer.json') : [],
         [],
         null,
     );
 }
 
 $count = ['runtime' => 0, 'development' => 0, 'toolchain' => 0];
-foreach ($components as $reference => $entry) {
-    $found = array_keys($scopes[$reference]);
+$components = [];
+foreach ($inventory->components as $reference => $entry) {
+    $found = array_keys($inventory->scopes[$reference]);
     // A package both locks hold is counted in each scope it is found in.
     foreach ($found as $scope) {
         ++$count[$scope];
     }
-    $labels = array_map(static fn(string $scope): array => $property('kariricode:devkit:scope', $scope), $found);
-    if (isset($scopes[$reference]['runtime'])) {
+    $labels = array_map(static fn(string $scope): array => property('kariricode:devkit:scope', $scope), $found);
+    if (\in_array('runtime', $found, true)) {
         $entry['scope'] = 'required';
-    } elseif (isset($scopes[$reference]['development'])) {
-        $labels[] = $property('cdx:composer:package:isDevRequirement', 'true');
+    } elseif (\in_array('development', $found, true)) {
+        $labels[] = property('cdx:composer:package:isDevRequirement', 'true');
     }
-    foreach (array_unique($unresolved[$reference] ?? []) as $requirement) {
-        $labels[] = $property('kariricode:devkit:unresolvedRequirement', $requirement);
+    foreach (array_unique($inventory->unresolved[$reference] ?? []) as $requirement) {
+        $labels[] = property('kariricode:devkit:unresolvedRequirement', $requirement);
     }
-    $entry['properties'] = [...$labels, ...($entry['properties'] ?? [])];
-    $components[$reference] = $entry;
+    $entry['properties'] = [...$labels, ...(entries($entry['properties'] ?? null) ?? [])];
+    $components[] = $entry;
 }
 
 if ($named) {
-    [$group, $short] = $split($name);
-    $main = ['type' => 'library', 'bom-ref' => $self, 'group' => $group, 'name' => $short, 'version' => $version, 'purl' => $self];
+    [$vendor, $short] = explode('/', $name);
+    $main = ['type' => 'library', 'bom-ref' => $self, 'group' => $vendor, 'name' => $short, 'version' => $version, 'purl' => $self];
 } else {
     $main = ['type' => 'library', 'bom-ref' => $self, 'name' => basename($root), 'version' => $version];
 }
-$main['licenses'] = $licenses($composer['license'] ?? []);
-foreach (array_unique($unresolved[$self] ?? []) as $requirement) {
-    $main['properties'][] = $property('kariricode:devkit:unresolvedRequirement', $requirement);
+$main['licenses'] = licenses($composer['license'] ?? []);
+foreach (array_unique($inventory->unresolved[$self] ?? []) as $requirement) {
+    $main['properties'][] = property('kariricode:devkit:unresolvedRequirement', $requirement);
 }
 
 $dependencies = [];
 $edgeCount = 0;
-foreach ([$self, ...array_keys($components)] as $reference) {
-    $targets = array_values(array_unique(array_filter($edges[$reference] ?? [], is_string(...))));
+foreach ([$self, ...array_keys($inventory->components)] as $reference) {
+    $targets = array_values(array_unique($inventory->edges[$reference] ?? []));
     sort($targets, SORT_STRING);
-    $edgeCount += count($targets);
+    $edgeCount += \count($targets);
     $dependencies[] = ['ref' => $reference, 'dependsOn' => $targets];
 }
 
 // Unless the toolchain lock and its manifest were read, the tools the project asks for are not all known.
-$incomplete = array_keys($unresolved);
-if ($toolchain !== 'inventoried' && ! in_array($self, $incomplete, true)) {
+$incomplete = array_keys($inventory->unresolved);
+if ($toolchain !== 'inventoried' && ! \in_array($self, $incomplete, true)) {
     $incomplete[] = $self;
 }
 sort($incomplete, SORT_STRING);
 
 $bytes = random_bytes(16);
-$bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);
-$bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);
+$bytes[6] = \chr((\ord($bytes[6]) & 0x0f) | 0x40);
+$bytes[8] = \chr((\ord($bytes[8]) & 0x3f) | 0x80);
 
 $bom = [
     'bomFormat' => 'CycloneDX',
@@ -251,9 +353,9 @@ $bom = [
         'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
         'tools' => ['components' => [['type' => 'application', 'author' => 'KaririCode', 'name' => 'kcode sbom']]],
         'component' => $main,
-        'properties' => [$property('kariricode:devkit:toolchain', $toolchain)],
+        'properties' => [property('kariricode:devkit:toolchain', $toolchain)],
     ],
-    'components' => array_values($components),
+    'components' => $components,
     'dependencies' => $dependencies,
 ];
 if ($incomplete !== []) {
@@ -264,17 +366,17 @@ $output = $arguments[0] ?? 'sbom.cdx.json';
 if (file_put_contents($output, json_encode($bom, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n") === false) {
     throw new RuntimeException('Cannot write SBOM: ' . $output);
 }
-fwrite(STDOUT, sprintf(
+fwrite(STDOUT, \sprintf(
     "%s: %s %s, %d component(s) (%d runtime, %d development, %d toolchain), %d dependency edge(s), %d unresolved requirement(s)%s\n",
     $output,
     $named ? $name : basename($root),
     $version,
-    count($components),
+    \count($components),
     $count['runtime'],
     $count['development'],
     $count['toolchain'],
     $edgeCount,
-    array_sum(array_map(static fn(array $names): int => count(array_unique($names)), $unresolved)),
+    array_sum(array_map(static fn(array $names): int => \count(array_unique($names)), $inventory->unresolved)),
     $toolchain === 'inventoried' ? '' : ', toolchain ' . str_replace('-', ' ', $toolchain),
 ));
 
