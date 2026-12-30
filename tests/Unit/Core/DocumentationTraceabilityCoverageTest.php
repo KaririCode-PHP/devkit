@@ -80,6 +80,7 @@ final class DocumentationTraceabilityCoverageTest extends TestCase
         ], $strict['issues']);
         $this->assertSame(array_diff_key($report, ['issues' => true]), array_diff_key($strict, ['issues' => true]));
         $this->assertSame(33.33, $coverage->build(new Traceability('digest', [$linked, $partial], [$other], $links, []))->percentage);
+        $this->assertSame(66.67, $coverage->build(new Traceability('digest', [$linked, $linked, $partial], [], $links, []))->percentage);
     }
 
     #[Test]

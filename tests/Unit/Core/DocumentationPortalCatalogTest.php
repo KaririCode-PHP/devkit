@@ -167,6 +167,24 @@ final class DocumentationPortalCatalogTest extends DocumentationProjectTestCase
         $this->assertSame(['v1.2.3'], array_values(array_unique(array_column($catalog->routes, 'version'))));
     }
 
+    #[Test]
+    public function ordersTheComponentsByPackageAndVersionsEachByItsRevisionWithoutATag(): void
+    {
+        $this->commit('v1.2.3');
+        $export = $this->export(true);
+        $revision = $export['revision'];
+        $this->assertIsString($revision);
+        $other = $this->reseal(self::with($export, ['sections', 'inventory', 'package', 'name'], 'another/library'));
+
+        $catalog = new DocumentationPortalCatalog()->build([$this->encode($export), $this->encode($other)], false);
+
+        $this->assertSame([], $catalog->issues);
+        $this->assertSame([
+            '/components/another/library/' . $revision . '/',
+            '/components/example/library/' . $revision . '/',
+        ], array_map(static fn(PortalComponent $component): string => $component->route, $catalog->components));
+    }
+
     /**
      * The routes of declarations, as the document has them.
      *
