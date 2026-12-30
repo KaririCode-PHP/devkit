@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Documentation;
 
+use KaririCode\Devkit\ValueObject\Sha256;
+
 /**
  * A file the documentation is built from, identified by its path in the project and the digest of its bytes.
  *
@@ -14,7 +16,7 @@ final readonly class Source
     public function __construct(
         public string $path,
         public SourceRole $role,
-        public string $sha256,
+        public Sha256 $sha256,
     ) {}
 
     /** The extension of the path, in lower case. */
@@ -31,6 +33,6 @@ final readonly class Source
     /** Whether the bytes are the ones the inventory hashed. */
     public function matches(string $bytes): bool
     {
-        return hash('sha256', $bytes) === $this->sha256;
+        return $this->sha256->matches($bytes);
     }
 }

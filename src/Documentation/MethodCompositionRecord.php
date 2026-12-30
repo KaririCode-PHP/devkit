@@ -30,7 +30,7 @@ final class MethodCompositionRecord
             'declaredName' => $method->method->name,
             'owner' => $method->owner->name,
             'path' => $method->owner->source->path,
-            'sha256' => $method->owner->source->sha256,
+            'sha256' => $method->owner->source->sha256->digits,
             'line' => $method->method->line,
             'visibility' => $method->visibility->value,
             'abstract' => $method->isAbstract(),

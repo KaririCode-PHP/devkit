@@ -30,7 +30,7 @@ final class MemberCompositionRecord
             'name' => $member->member->name,
             'owner' => $member->owner->name,
             'path' => $member->owner->source->path,
-            'sha256' => $member->owner->source->sha256,
+            'sha256' => $member->owner->source->sha256->digits,
             'line' => $member->member->line,
             'visibility' => $member->member->prefix->visibility()->value,
             'origin' => $member->origin->value,

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Documentation\PortalPageKind;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
  * A page of a portal component: its path, kind and title, and the source file, digest,
@@ -19,7 +20,7 @@ final readonly class DocumentationPortalPage
         public PortalPageKind $kind,
         public string $title,
         public ?string $source = null,
-        public ?string $sha256 = null,
+        public ?Sha256 $sha256 = null,
         public ?int $line = null,
         public ?string $locale = null,
     ) {}

@@ -31,7 +31,7 @@ final class DocumentationKnowledgeFederation
         $dependencies = $this->dependencies($exports, $owners);
         ksort($exports, SORT_STRING);
 
-        return new Federation($publication, array_values($exports), array_merge(...array_values($owners)), $dependencies, $this->graph(array_keys($exports), $dependencies), $issues);
+        return new Federation($publication, array_values($exports), array_merge(...array_values($owners)), $dependencies, $this->graph($exports, $dependencies), $issues);
     }
 
     /**
@@ -78,17 +78,17 @@ final class DocumentationKnowledgeFederation
     /**
      * The nodes, edges and cycles between the given components.
      *
-     * @param list<string> $packages
+     * @param array<string, AdmittedExport> $exports By package, in the order of the nodes
      * @param list<ComponentDependency> $dependencies
      */
-    private function graph(array $packages, array $dependencies): ComponentGraph
+    private function graph(array $exports, array $dependencies): ComponentGraph
     {
         $counts = $this->counts($dependencies);
         $graph = new ReferenceGraph($counts);
         $nodes = [];
         $edges = [];
-        foreach ($packages as $package) {
-            $nodes[] = new ComponentCoupling($package, $graph->incoming($package), $graph->outgoing($package));
+        foreach ($exports as $package => $export) {
+            $nodes[] = new ComponentCoupling($export->package, $graph->incoming($package), $graph->outgoing($package));
             $targets = $counts[$package] ?? [];
             ksort($targets, SORT_STRING);
             foreach ($targets as $target => $count) {
@@ -96,7 +96,7 @@ final class DocumentationKnowledgeFederation
             }
         }
 
-        return new ComponentGraph($nodes, $edges, new DocumentationDependencyCycles()->find($packages, $graph));
+        return new ComponentGraph($nodes, $edges, new DocumentationDependencyCycles()->find(array_keys($exports), $graph));
     }
 
     /**
@@ -112,8 +112,8 @@ final class DocumentationKnowledgeFederation
             if (ComponentDependencyStatus::CrossComponent !== $dependency->status || ! $dependency->target instanceof ComponentSymbol) {
                 continue;
             }
-            $from = $dependency->package;
-            $to = $dependency->target->package;
+            $from = $dependency->package->name;
+            $to = $dependency->target->package->name;
             $counts[$from][$to] = ($counts[$from][$to] ?? 0) + 1;
         }
 

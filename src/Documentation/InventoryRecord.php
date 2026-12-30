@@ -25,6 +25,6 @@ final class InventoryRecord
     /** @return array<string, string> */
     private static function source(Source $source): array
     {
-        return ['path' => $source->path, 'role' => $source->role->value, 'sha256' => $source->sha256];
+        return ['path' => $source->path, 'role' => $source->role->value, 'sha256' => $source->sha256->digits];
     }
 }

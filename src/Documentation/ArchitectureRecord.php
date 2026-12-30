@@ -39,7 +39,7 @@ final class ArchitectureRecord
             'abstract' => $symbol->isAbstract(),
             'path' => $symbol->source->path,
             'line' => $symbol->line,
-            'sha256' => $symbol->source->sha256,
+            'sha256' => $symbol->source->sha256->digits,
             'incoming' => $coupling->incoming,
             'outgoing' => $coupling->outgoing,
             'external' => $coupling->external,

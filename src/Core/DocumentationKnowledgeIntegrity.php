@@ -11,7 +11,9 @@ use KaririCode\Devkit\Documentation\ExportedInventory;
 use KaririCode\Devkit\Documentation\FileDigest;
 use KaririCode\Devkit\Documentation\KnowledgeInspection;
 use KaririCode\Devkit\Documentation\KnowledgeSection;
+use KaririCode\Devkit\Documentation\PackageName;
 use KaririCode\Devkit\Documentation\Reference;
+use KaririCode\Devkit\Documentation\ReleaseTag;
 use KaririCode\Devkit\Documentation\SymbolIdentity;
 use KaririCode\Devkit\ValueObject\GitRevision;
 use KaririCode\Devkit\ValueObject\Sha256;
@@ -38,18 +40,18 @@ final class DocumentationKnowledgeIntegrity
         foreach ($artifacts as $position => $bytes) {
             $inspection = $this->inspect($bytes);
             $package = $inspection->package;
-            if (! $inspection->passed || null === $package || ($publication && ! $inspection->publicationEligible)) {
+            if (! $inspection->passed || ! $package instanceof PackageName || ($publication && ! $inspection->publicationEligible)) {
                 $issues[] = 'Artifact ' . ($position + 1) . ': not admitted.';
                 array_push($issues, ...$inspection->issues);
 
                 continue;
             }
-            if (isset($admitted[$package])) {
-                $issues[] = 'Duplicate component: ' . $package;
+            if (isset($admitted[$package->name])) {
+                $issues[] = 'Duplicate component: ' . $package->name;
 
                 continue;
             }
-            $admitted[$package] = new AdmittedExport($package, $bytes, $inspection->revision, $inspection->tag, $inspection->symbols, $inspection->references);
+            $admitted[$package->name] = new AdmittedExport($package, $bytes, $inspection->revision, $inspection->tag, $inspection->sources, $inspection->symbols, $inspection->references);
         }
 
         return $admitted;
@@ -92,10 +94,12 @@ final class DocumentationKnowledgeIntegrity
             $issues[] = 'Gate status mismatch.';
         }
 
-        array_push($issues, ...$this->provenanceIssues($envelope, $sections, \count($inventory->sources)));
+        $stated = $envelope->string('revision');
+        $revision = GitRevision::tryFrom($stated ?? '');
+        array_push($issues, ...$this->provenanceIssues($envelope, $sections, $revision, \count($inventory->sources)));
         $tag = $this->releaseTag($envelope, $sections, $issues);
 
-        return new KnowledgeInspection([...$issues, ...$gateIssues], $inventory->package, $envelope->string('revision'), $tag, $symbols, $references);
+        return new KnowledgeInspection([...$issues, ...$gateIssues], $inventory->package, $stated, $revision, $tag, $inventory->sources, $symbols, $references);
     }
 
     /**
@@ -117,9 +121,9 @@ final class DocumentationKnowledgeIntegrity
 
                 continue;
             }
-            $expected[] = ['name' => $case->value, 'schemaVersion' => $case->version(), 'sha256' => $this->digest($section)];
+            $expected[] = ['name' => $case->value, 'schemaVersion' => $case->version(), 'sha256' => $this->digest($section)->digits];
         }
-        if (array_keys($sections) !== array_column($expected, 'name') || $manifest !== $expected || $combined !== $this->digest($sections)) {
+        if (array_keys($sections) !== array_column($expected, 'name') || $manifest !== $expected || $combined !== $this->digest($sections)->digits) {
             $issues[] = 'Section manifest or digest mismatch.';
         }
 
@@ -152,10 +156,10 @@ final class DocumentationKnowledgeIntegrity
             return 'Invalid package metadata.';
         }
         $name = $this->packageName(new DocumentationJsonFields($package));
-        if (null === $name) {
+        if (! $name instanceof PackageName) {
             return 'Invalid package identity.';
         }
-        if ($package !== $envelope->value('package') || \count($entries) !== $envelope->value('sourceCount') || $this->digest($section) !== $envelope->value('inventorySha256')) {
+        if ($package !== $envelope->value('package') || \count($entries) !== $envelope->value('sourceCount') || $this->digest($section)->digits !== $envelope->value('inventorySha256')) {
             $issues[] = 'Inventory envelope mismatch.';
         }
 
@@ -163,14 +167,9 @@ final class DocumentationKnowledgeIntegrity
     }
 
     /** The Composer name of a package that also states its PHP constraint; null when it lacks either. */
-    private function packageName(DocumentationJsonFields $package): ?string
+    private function packageName(DocumentationJsonFields $package): ?PackageName
     {
-        $name = $package->string('name');
-        if (null === $name || null === $package->string('php') || 1 !== preg_match('~^[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*$~D', $name)) {
-            return null;
-        }
-
-        return $name;
+        return null === $package->string('php') ? null : PackageName::tryFrom($package->string('name') ?? '');
     }
 
     /**
@@ -178,7 +177,7 @@ final class DocumentationKnowledgeIntegrity
      *
      * @param list<mixed> $entries
      * @param list<string> $issues
-     * @return array<string, string>
+     * @return array<string, Sha256>
      */
     private function sources(array $entries, array &$issues): array
     {
@@ -199,8 +198,8 @@ final class DocumentationKnowledgeIntegrity
     {
         $fields = DocumentationJsonFields::of($entry);
         $path = $fields?->string('path');
-        $sha256 = $fields?->string('sha256');
-        if (null === $path || null === $sha256 || null === $fields?->string('role') || ! $this->safePath($path) || 1 !== preg_match(Sha256::PATTERN, $sha256)) {
+        $sha256 = Sha256::tryFrom($fields?->string('sha256') ?? '');
+        if (null === $path || ! $sha256 instanceof Sha256 || null === $fields?->string('role') || ! $this->safePath($path)) {
             return null;
         }
 
@@ -209,7 +208,7 @@ final class DocumentationKnowledgeIntegrity
 
     /**
      * @param array<array-key, mixed> $sections
-     * @param array<string, string> $sources
+     * @param array<string, Sha256> $sources
      * @param list<string> $issues
      * @return list<SymbolIdentity>
      */
@@ -237,16 +236,16 @@ final class DocumentationKnowledgeIntegrity
     /**
      * A declaration whose source identity is in the inventory, or null.
      *
-     * @param array<string, string> $sources
+     * @param array<string, Sha256> $sources
      */
     private function symbol(mixed $row, array $sources): ?SymbolIdentity
     {
         $fields = DocumentationJsonFields::of($row);
         $name = $fields?->string('name');
         $path = $fields?->string('path');
-        $sha256 = $fields?->string('sha256');
         $line = $fields?->int('line');
-        if (null === $name || '' === $name || null === $path || null === $sha256 || null === $line || $line < 1 || ($sources[$path] ?? null) !== $sha256) {
+        $sha256 = $sources[$path ?? ''] ?? null;
+        if (null === $name || '' === $name || null === $path || null === $line || $line < 1 || ! $sha256 instanceof Sha256 || $sha256->digits !== $fields?->value('sha256')) {
             return null;
         }
 
@@ -255,7 +254,7 @@ final class DocumentationKnowledgeIntegrity
 
     /**
      * @param array<array-key, mixed> $sections
-     * @param array<string, string> $sources
+     * @param array<string, Sha256> $sources
      * @param list<SymbolIdentity> $symbols
      * @param list<string> $issues
      * @return list<Reference>
@@ -322,7 +321,7 @@ final class DocumentationKnowledgeIntegrity
     /**
      * Whether the reference sits in an inventoried file that declares its origin.
      *
-     * @param array<string, string> $sources
+     * @param array<string, Sha256> $sources
      * @param array<string, list<string>> $owners
      */
     private function locates(Reference $reference, array $sources, array $owners): bool
@@ -375,11 +374,11 @@ final class DocumentationKnowledgeIntegrity
      * @param array<array-key, mixed> $sections
      * @return list<string>
      */
-    private function provenanceIssues(DocumentationJsonFields $envelope, array $sections, int $checked): array
+    private function provenanceIssues(DocumentationJsonFields $envelope, array $sections, ?GitRevision $revision, int $checked): array
     {
         $requested = $envelope->value('provenanceRequested');
         if (true === $requested) {
-            return $this->provenanceHolds($sections['provenance'] ?? null, $envelope->value('revision'), $checked) ? [] : ['Invalid provenance identity.'];
+            return $this->provenanceHolds($sections['provenance'] ?? null, $revision, $checked) ? [] : ['Invalid provenance identity.'];
         }
         if (false !== $requested || null !== $envelope->value('revision') || \array_key_exists('provenance', $sections)) {
             return ['Unexpected provenance state.'];
@@ -389,14 +388,13 @@ final class DocumentationKnowledgeIntegrity
     }
 
     /** Whether the provenance section names the export revision and checked every inventoried source. */
-    private function provenanceHolds(mixed $section, mixed $revision, int $checked): bool
+    private function provenanceHolds(mixed $section, ?GitRevision $revision, int $checked): bool
     {
         $provenance = DocumentationJsonFields::of($section);
 
         return $provenance instanceof DocumentationJsonFields
-            && \is_string($revision)
-            && 1 === preg_match(GitRevision::PATTERN, $revision)
-            && $revision === $provenance->value('revision')
+            && $revision instanceof GitRevision
+            && $revision->digits === $provenance->value('revision')
             && $checked === $provenance->value('checked');
     }
 
@@ -406,14 +404,14 @@ final class DocumentationKnowledgeIntegrity
      * @param array<array-key, mixed> $sections
      * @param list<string> $issues
      */
-    private function releaseTag(DocumentationJsonFields $envelope, array $sections, array &$issues): ?string
+    private function releaseTag(DocumentationJsonFields $envelope, array $sections, array &$issues): ?ReleaseTag
     {
         if (! \array_key_exists('release', $sections)) {
             return null;
         }
         $release = DocumentationJsonFields::of($sections['release']);
-        $tag = $release?->string('tag');
-        if (true !== $envelope->value('provenanceRequested') || ! $release instanceof DocumentationJsonFields || null === $tag || ! DocumentationReleaseIdentity::validTag($tag) || $envelope->value('revision') !== $release->value('revision')) {
+        $tag = ReleaseTag::tryFrom($release?->string('tag') ?? '');
+        if (true !== $envelope->value('provenanceRequested') || ! $tag instanceof ReleaseTag || $envelope->value('revision') !== $release?->value('revision')) {
             $issues[] = 'Invalid release identity.';
 
             return null;
@@ -432,9 +430,9 @@ final class DocumentationKnowledgeIntegrity
     }
 
     /** @param array<array-key, mixed> $value */
-    private function digest(array $value): string
+    private function digest(array $value): Sha256
     {
-        return hash('sha256', json_encode($value, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        return Sha256::of(json_encode($value, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
     }
 
     /** The decoded value, once it is known to encode again: a number beyond the float range decodes to INF, which the digests of the export cannot encode. */

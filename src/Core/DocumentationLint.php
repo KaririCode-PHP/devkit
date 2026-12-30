@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Documentation\LintReport;
+use KaririCode\Devkit\Documentation\MarkdownLink;
+use KaririCode\Devkit\Documentation\Source;
+use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 
 /**
@@ -31,25 +34,27 @@ final readonly class DocumentationLint
             }
 
             ++$checked;
-            array_push($issues, ...$this->documentIssues($root, $source->path, $text));
+            array_push($issues, ...$this->documentIssues($root, $source, $text));
         }
 
         return new LintReport($checked, $issues);
     }
 
     /** @return list<string> */
-    private function documentIssues(string $root, string $path, string $text): array
+    private function documentIssues(string $root, Source $source, string $text): array
     {
         $prose = MarkdownFences::prose(TextLines::of($text));
         $issues = [];
-        foreach ($prose->lines as $number => $line) {
-            array_push($issues, ...$this->linkIssues($root, $path, $line, $number));
+        foreach ($prose->links($source->path) as $link) {
+            if ($link->isLocal && '' !== $link->file && ! $this->leadsToAFile($root, $link)) {
+                $issues[] = $source->path . ':' . $link->line . ': missing or external local link: ' . $link->target;
+            }
         }
         if ($prose->unclosed) {
-            $issues[] = $path . ': unclosed fenced code block';
+            $issues[] = $source->path . ': unclosed fenced code block';
         }
-        if (\in_array($path, ['README.md', 'README.pt-br.md'], true) && 1 !== $this->headings($prose->lines)) {
-            $issues[] = $path . ': expected exactly one ATX level-one heading';
+        if (\in_array($source->role, [SourceRole::Overview, SourceRole::Translation], true) && 1 !== $this->headings($prose->lines)) {
+            $issues[] = $source->path . ': expected exactly one ATX level-one heading';
         }
 
         return $issues;
@@ -65,43 +70,12 @@ final readonly class DocumentationLint
         return \count(array_filter($lines, static fn(string $line): bool => 1 === preg_match('~^ {0,3}#\s+\S~', $line)));
     }
 
-    /** @return list<string> */
-    private function linkIssues(string $root, string $path, string $line, int $number): array
+    /** Whether the file or the folder a link names exists in the project. */
+    private function leadsToAFile(string $root, MarkdownLink $link): bool
     {
-        // Inline code, escaped syntax, complex destinations and HTML are not
-        // interpreted by this limited checker; use a full parser at publication.
-        if (str_contains($line, '`') || str_contains($line, '\\')) {
-            return [];
-        }
-        preg_match_all('~(?<!!)\[[^\[\]]+\]\(([^\s()<>]+)\)~', $line, $matches);
-        $issues = [];
-        foreach ($matches[1] as $target) {
-            $local = explode('#', $target, 2)[0];
-            if ('' === $local || str_starts_with($local, '/') || str_contains($local, '?') || 1 === preg_match('~^[a-z][a-z0-9+.-]*:~i', $local)) {
-                continue;
-            }
-            if (! $this->localFileExists($root, $path, rawurldecode($local))) {
-                $issues[] = $path . ':' . $number . ': missing or external local link: ' . $target;
-            }
-        }
-
-        return $issues;
-    }
-
-    private function localFileExists(string $root, string $path, string $target): bool
-    {
-        if (str_contains($target, "\0") || str_contains($target, '\\')) {
-            return false;
-        }
-        $resolved = realpath($root . '/' . \dirname($path) . '/' . $target);
-        if (false === $resolved) {
-            return false;
-        }
         $base = realpath($root);
-        if (false === $base) {
-            return false;
-        }
+        $file = null === $link->file ? false : realpath($root . '/' . \dirname($link->path) . '/' . $link->file);
 
-        return $resolved === $base || str_starts_with($resolved, $base . DIRECTORY_SEPARATOR);
+        return false !== $base && false !== $file && ($file === $base || str_starts_with($file, $base . DIRECTORY_SEPARATOR));
     }
 }

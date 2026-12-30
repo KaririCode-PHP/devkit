@@ -9,6 +9,7 @@ use KaririCode\Devkit\Documentation\PortalAsset;
 use KaririCode\Devkit\Documentation\RasterFormat;
 use KaririCode\Devkit\Documentation\Source;
 use KaririCode\Devkit\Documentation\SourceRole;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
@@ -42,7 +43,7 @@ final class DocumentationPortalAssetsTest extends DocumentationProjectTestCase
             ['path' => 'docs/assets/photo.jpg', 'sha256' => hash('sha256', self::JPEG), 'extension' => 'jpg', 'base64' => base64_encode(self::JPEG)],
             ['path' => 'docs/assets/scan.JPEG', 'sha256' => hash('sha256', self::JPEG), 'extension' => 'jpg', 'base64' => base64_encode(self::JPEG)],
             ['path' => 'docs/assets/icon.webp', 'sha256' => hash('sha256', self::WEBP), 'extension' => 'webp', 'base64' => base64_encode(self::WEBP)],
-        ], array_map(static fn(PortalAsset $asset): array => ['path' => $asset->source->path, 'sha256' => $asset->source->sha256, 'extension' => $asset->format->value, 'base64' => base64_encode($asset->bytes)], $assets));
+        ], array_map(static fn(PortalAsset $asset): array => ['path' => $asset->source->path, 'sha256' => $asset->source->sha256->digits, 'extension' => $asset->format->value, 'base64' => base64_encode($asset->bytes)], $assets));
     }
 
     #[Test]
@@ -84,6 +85,6 @@ final class DocumentationPortalAssetsTest extends DocumentationProjectTestCase
     {
         $this->write($path, $bytes);
 
-        return new Source($path, $role, hash('sha256', $bytes));
+        return new Source($path, $role, Sha256::of($bytes));
     }
 }

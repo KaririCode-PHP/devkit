@@ -16,12 +16,12 @@ final class PortalRouteRecord
     {
         return [
             'path' => $route->path,
-            'package' => $route->package,
+            'package' => $route->package->name,
             'version' => $route->version,
             'kind' => $route->kind->value,
             'title' => $route->title,
             'source' => $route->source,
-            'sha256' => $route->sha256,
+            'sha256' => $route->sha256?->digits,
             'line' => $route->line,
             'locale' => $route->locale,
         ];

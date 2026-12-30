@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Documentation;
 
+use KaririCode\Devkit\ValueObject\Sha256;
+
 /**
  * Encodes the traceability of a project as the document of `docs:traceability` (schema 1.0).
  *
@@ -16,8 +18,8 @@ final class TraceabilityRecord
     {
         return [
             'schemaVersion' => '1.0',
-            'configured' => null !== $traceability->manifestSha256,
-            'manifestSha256' => $traceability->manifestSha256,
+            'configured' => $traceability->manifestSha256 instanceof Sha256,
+            'manifestSha256' => $traceability->manifestSha256?->digits,
             'sources' => array_map(EndpointRecord::fields(...), $traceability->sources),
             'contracts' => array_map(EndpointRecord::fields(...), $traceability->contracts),
             'links' => array_map(self::link(...), $traceability->links),

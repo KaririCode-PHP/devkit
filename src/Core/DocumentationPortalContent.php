@@ -21,6 +21,7 @@ use KaririCode\Devkit\Documentation\PortalRoute;
 use KaririCode\Devkit\Documentation\SectionReport;
 use KaririCode\Devkit\Documentation\Visibility;
 use KaririCode\Devkit\Exception\InvalidDocumentationPortalArtifactException;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
  * Hydrate a single admitted artifact against the exact local source inventory.
@@ -88,10 +89,10 @@ final readonly class DocumentationPortalContent
      *
      * @param list<string> $issues
      */
-    private function document(string $root, string $source, ?string $sha256, array &$issues): ?MarkdownText
+    private function document(string $root, string $source, ?Sha256 $sha256, array &$issues): ?MarkdownText
     {
         $bytes = file_get_contents($root . '/' . $source);
-        if (false === $bytes || hash('sha256', $bytes) !== $sha256) {
+        if (false === $bytes || true !== $sha256?->matches($bytes)) {
             $issues[] = 'Markdown source digest mismatch: ' . $source;
 
             return null;
@@ -135,7 +136,7 @@ final readonly class DocumentationPortalContent
     private function symbol(PortalRoute $route, array $symbols): ?DocumentationJsonFields
     {
         foreach (array_map(DocumentationJsonFields::of(...), $symbols) as $fields) {
-            if ($fields instanceof DocumentationJsonFields && $route->title === $fields->value('name') && $route->source === $fields->value('path') && $route->sha256 === $fields->value('sha256') && false === $fields->value('internal')) {
+            if ($fields instanceof DocumentationJsonFields && $route->title === $fields->value('name') && $route->source === $fields->value('path') && $route->sha256?->digits === $fields->value('sha256') && false === $fields->value('internal')) {
                 return $fields;
             }
         }

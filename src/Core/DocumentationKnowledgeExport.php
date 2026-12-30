@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Core;
 
 use KaririCode\Devkit\Documentation\InventoryRecord;
 use KaririCode\Devkit\Documentation\KnowledgeExport;
+use KaririCode\Devkit\Documentation\ReleaseTag;
 use KaririCode\Devkit\Exception\ChangedDocumentationInventoryException;
 
 /**
@@ -30,7 +31,7 @@ final readonly class DocumentationKnowledgeExport
         $release = null;
         if ($verifyProvenance || null !== $releaseTag) {
             $provenance = new DocumentationProvenance()->verify($root);
-            $release = null === $releaseTag ? null : new DocumentationReleaseIdentity()->verify($root, $releaseTag, $provenance->head->revision);
+            $release = null === $releaseTag ? null : new DocumentationReleaseIdentity()->verify($root, ReleaseTag::from($releaseTag), $provenance->head->revision);
         }
 
         if (InventoryRecord::fields($inventory) !== InventoryRecord::fields($this->inventory->discover($root))) {

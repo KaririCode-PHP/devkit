@@ -72,7 +72,7 @@ final class PortalContentRecord
     /** @return array<string, string> */
     private static function evidence(Source $source): array
     {
-        return ['path' => $source->path, 'sha256' => $source->sha256];
+        return ['path' => $source->path, 'sha256' => $source->sha256->digits];
     }
 
     /** @return array<string, string> */
@@ -80,7 +80,7 @@ final class PortalContentRecord
     {
         return [
             'path' => $asset->source->path,
-            'sha256' => $asset->source->sha256,
+            'sha256' => $asset->source->sha256->digits,
             'extension' => $asset->format->value,
             'base64' => base64_encode($asset->bytes),
         ];

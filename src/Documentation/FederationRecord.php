@@ -33,20 +33,20 @@ final class FederationRecord
     /** @return array<string, mixed> */
     private static function component(AdmittedExport $export): array
     {
-        return ['package' => $export->package, 'revision' => $export->revision, 'tag' => $export->tag, 'sha256' => $export->sha256];
+        return ['package' => $export->package->name, 'revision' => $export->revision?->digits, 'tag' => $export->tag?->name, 'sha256' => $export->sha256->digits];
     }
 
     /** @return array<string, mixed> */
     private static function symbol(ComponentSymbol $symbol): array
     {
-        return ['package' => $symbol->package, ...SymbolIdentityRecord::fields($symbol->symbol)];
+        return ['package' => $symbol->package->name, ...SymbolIdentityRecord::fields($symbol->symbol)];
     }
 
     /** @return array<string, mixed> */
     private static function dependency(ComponentDependency $dependency): array
     {
         return [
-            'reference' => ['package' => $dependency->package, ...ReferenceRecord::fields($dependency->reference)],
+            'reference' => ['package' => $dependency->package->name, ...ReferenceRecord::fields($dependency->reference)],
             'target' => $dependency->target instanceof ComponentSymbol ? self::symbol($dependency->target) : null,
             'status' => $dependency->status->value,
         ];
@@ -55,6 +55,6 @@ final class FederationRecord
     /** @return array<string, mixed> */
     private static function node(ComponentCoupling $coupling): array
     {
-        return ['package' => $coupling->package, 'incoming' => $coupling->incoming, 'outgoing' => $coupling->outgoing];
+        return ['package' => $coupling->package->name, 'incoming' => $coupling->incoming, 'outgoing' => $coupling->outgoing];
     }
 }

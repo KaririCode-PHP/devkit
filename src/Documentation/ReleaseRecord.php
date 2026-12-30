@@ -14,6 +14,6 @@ final class ReleaseRecord
     /** @return array<string, mixed> */
     public static function fields(ReleaseReport $report): array
     {
-        return ['schemaVersion' => '1.0', 'tag' => $report->tag, 'revision' => $report->revision, 'issues' => $report->issues];
+        return ['schemaVersion' => '1.0', 'tag' => $report->tag->name, 'revision' => $report->revision->digits, 'issues' => $report->issues];
     }
 }

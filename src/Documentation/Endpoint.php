@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Documentation;
 
+use KaririCode\Devkit\ValueObject\Sha256;
+
 /**
  * One end of a traceability link: a file with its role, or a declaration with its kind and line, and the
  * digest of the source that holds it.
@@ -18,7 +20,7 @@ final readonly class Endpoint
         public string $id,
         public string $path,
         public ?int $line,
-        public string $sha256,
+        public Sha256 $sha256,
         public SourceRole|SymbolKind $role,
     ) {
         $this->kind = $role instanceof SymbolKind ? EndpointKind::Symbol : EndpointKind::File;
@@ -36,6 +38,10 @@ final readonly class Endpoint
 
     public function equals(self $other): bool
     {
-        return get_object_vars($this) === get_object_vars($other);
+        return $this->id === $other->id
+            && $this->path === $other->path
+            && $this->line === $other->line
+            && $this->role === $other->role
+            && $this->sha256->equals($other->sha256);
     }
 }

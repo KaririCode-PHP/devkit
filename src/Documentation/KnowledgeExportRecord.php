@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Documentation;
 
+use KaririCode\Devkit\ValueObject\Sha256;
+
 /**
  * Encodes a knowledge export as the document of `docs:export` (schema 1.0). Every section is sealed with the
  * digest of its own encoding, by which a consumer finds that it was changed.
@@ -21,11 +23,11 @@ final class KnowledgeExportRecord
         return [
             'schemaVersion' => '1.0',
             'package' => $inventory['package'],
-            'revision' => $export->provenance?->head->revision,
+            'revision' => $export->provenance?->head->revision->digits,
             'provenanceRequested' => $export->provenance instanceof ProvenanceReport,
             'sourceCount' => \count($export->inventory->sources),
-            'inventorySha256' => self::digest($inventory),
-            'sectionsSha256' => self::digest($sections),
+            'inventorySha256' => self::digest($inventory)->digits,
+            'sectionsSha256' => self::digest($sections)->digits,
             'manifest' => self::manifest($sections),
             'sections' => $sections,
             'passed' => [] === $export->issues,
@@ -62,15 +64,15 @@ final class KnowledgeExportRecord
     {
         $manifest = [];
         foreach ($sections as $name => $section) {
-            $manifest[] = ['name' => $name, 'schemaVersion' => $section['schemaVersion'], 'sha256' => self::digest($section)];
+            $manifest[] = ['name' => $name, 'schemaVersion' => $section['schemaVersion'], 'sha256' => self::digest($section)->digits];
         }
 
         return $manifest;
     }
 
     /** @param array<string, mixed> $value */
-    private static function digest(array $value): string
+    private static function digest(array $value): Sha256
     {
-        return hash('sha256', json_encode($value, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        return Sha256::of(json_encode($value, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
     }
 }

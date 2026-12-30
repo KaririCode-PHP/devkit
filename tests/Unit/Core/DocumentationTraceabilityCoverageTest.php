@@ -15,6 +15,7 @@ use KaririCode\Devkit\Documentation\TraceabilityCoverageRecord;
 use KaririCode\Devkit\Documentation\TraceLink;
 use KaririCode\Devkit\Documentation\TraceRelation;
 use KaririCode\Devkit\Documentation\TraceTarget;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -48,14 +49,14 @@ final class DocumentationTraceabilityCoverageTest extends TestCase
             new TraceLink(TraceRelation::Implements, $this->file('docs/class.md', SourceRole::Document), $other),
             new TraceLink(TraceRelation::Supports, $test, $other),
             new TraceLink(TraceRelation::Verifies, $test, $other),
-            new TraceLink(TraceRelation::Implements, $implementation, new Endpoint($partial->id, $partial->path, null, str_repeat('b', 64), SourceRole::Specification)),
+            new TraceLink(TraceRelation::Implements, $implementation, new Endpoint($partial->id, $partial->path, null, Sha256::of('other bytes'), SourceRole::Specification)),
             new TraceLink(TraceRelation::Specifies, $implementation, $partial),
             new TraceLink(TraceRelation::Implements, $implementation, $decision),
             new TraceLink(TraceRelation::Verifies, $test, $decision),
         ];
         $coverage = new DocumentationTraceabilityCoverage();
 
-        $traceability = new Traceability('digest', [$linked, $decision, $partial], [$contract, $other], $links, ['Link 7: duplicate link.']);
+        $traceability = new Traceability(Sha256::of('manifest'), [$linked, $decision, $partial], [$contract, $other], $links, ['Link 7: duplicate link.']);
 
         $report = TraceabilityCoverageRecord::fields($coverage->build($traceability));
         $this->assertSame([
@@ -82,8 +83,8 @@ final class DocumentationTraceabilityCoverageTest extends TestCase
             'Missing explicit implementation or verification link: Demo\\Other',
         ], $strict['issues']);
         $this->assertSame(array_diff_key($report, ['issues' => true]), array_diff_key($strict, ['issues' => true]));
-        $this->assertSame(33.33, $coverage->build(new Traceability('digest', [$linked, $partial], [$other], $links, []))->percentage);
-        $this->assertSame(66.67, $coverage->build(new Traceability('digest', [$linked, $linked, $partial], [], $links, []))->percentage);
+        $this->assertSame(33.33, $coverage->build(new Traceability(Sha256::of('manifest'), [$linked, $partial], [$other], $links, []))->percentage);
+        $this->assertSame(66.67, $coverage->build(new Traceability(Sha256::of('manifest'), [$linked, $linked, $partial], [], $links, []))->percentage);
     }
 
     #[Test]
@@ -99,11 +100,11 @@ final class DocumentationTraceabilityCoverageTest extends TestCase
 
     private function file(string $path, SourceRole $role): Endpoint
     {
-        return new Endpoint($path, $path, null, hash('sha256', $path), $role);
+        return new Endpoint($path, $path, null, Sha256::of($path), $role);
     }
 
     private function symbol(string $name, SymbolKind $kind): Endpoint
     {
-        return new Endpoint($name, 'src/Service.php', 3, hash('sha256', 'src/Service.php'), $kind);
+        return new Endpoint($name, 'src/Service.php', 3, Sha256::of('src/Service.php'), $kind);
     }
 }

@@ -21,7 +21,7 @@ final readonly class ApiCoverage
     public function __construct(
         public int $candidates,
         public int $documented,
-        public ?int $minimum,
+        public ?CoverageMinimum $minimum,
         public array $missing,
         public array $issues,
     ) {

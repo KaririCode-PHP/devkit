@@ -7,11 +7,13 @@ namespace KaririCode\Devkit\Core;
 use FilesystemIterator;
 use KaririCode\Devkit\Documentation\Inventory;
 use KaririCode\Devkit\Documentation\Package;
+use KaririCode\Devkit\Documentation\PackageName;
 use KaririCode\Devkit\Documentation\RasterFormat;
 use KaririCode\Devkit\Documentation\Source;
 use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Exception\InvalidDocumentationSourceException;
 use KaririCode\Devkit\Exception\UnusableDocumentationSourceException;
+use KaririCode\Devkit\ValueObject\Sha256;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
@@ -132,12 +134,7 @@ final class DocumentationInventory
 
     private function source(string $root, string $path, SourceRole $role): Source
     {
-        $hash = hash_file('sha256', $root . '/' . $path);
-        if (false === $hash) {
-            throw UnusableDocumentationSourceException::hashUnavailable($path);
-        }
-
-        return new Source($path, $role, $hash);
+        return new Source($path, $role, Sha256::ofFile($root . '/' . $path) ?? throw UnusableDocumentationSourceException::hashUnavailable($path));
     }
 
     private function role(string $path, string $directory): SourceRole
@@ -190,7 +187,7 @@ final class DocumentationInventory
             }
         }
 
-        if (1 !== preg_match('~^[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*$~D', $package->name)) {
+        if (! PackageName::tryFrom($package->name) instanceof PackageName) {
             $issues[] = 'Missing or invalid Composer package name.';
         }
         if ('' === trim($package->php)) {

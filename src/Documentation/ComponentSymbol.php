@@ -12,7 +12,7 @@ namespace KaririCode\Devkit\Documentation;
 final readonly class ComponentSymbol
 {
     public function __construct(
-        public string $package,
+        public PackageName $package,
         public SymbolIdentity $symbol,
     ) {}
 }

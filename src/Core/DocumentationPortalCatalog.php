@@ -13,6 +13,7 @@ use KaririCode\Devkit\Documentation\PortalRoute;
 use KaririCode\Devkit\Documentation\Source;
 use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Documentation\SymbolIdentity;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
  * Framework-independent portal navigation from admitted knowledge artifacts.
@@ -36,7 +37,7 @@ final class DocumentationPortalCatalog
         foreach ($exports as $export) {
             $component = $this->component($export);
             $components[] = new PortalComponent($export, $component->version, $component->prefix . '/');
-            foreach ($this->pages($component, $export->bytes, $issues) as $page) {
+            foreach ($this->pages($component, $export, $issues) as $page) {
                 $routes[] = $this->route($component, $page);
             }
         }
@@ -51,10 +52,10 @@ final class DocumentationPortalCatalog
      */
     private function component(AdmittedExport $export): DocumentationPortalComponent
     {
-        $version = $export->tag ?? $export->revision ?? 'snapshot-' . $export->sha256;
-        $segments = explode('/', $export->package);
+        $package = $export->package;
+        $version = $export->tag->name ?? $export->revision->digits ?? 'snapshot-' . $export->sha256->digits;
 
-        return new DocumentationPortalComponent($export->package, $version, '/components/' . rawurlencode($segments[0]) . '/' . rawurlencode($segments[1]) . '/' . rawurlencode($version));
+        return new DocumentationPortalComponent($package, $version, '/components/' . rawurlencode($package->vendor) . '/' . rawurlencode($package->project) . '/' . rawurlencode($version));
     }
 
     /**
@@ -63,39 +64,39 @@ final class DocumentationPortalCatalog
      * @param list<string> $issues
      * @return list<DocumentationPortalPage>
      */
-    private function pages(DocumentationPortalComponent $component, string $bytes, array &$issues): array
+    private function pages(DocumentationPortalComponent $component, AdmittedExport $export, array &$issues): array
     {
-        $pages = [new DocumentationPortalPage($component->prefix . '/', PortalPageKind::Overview, $component->package)];
+        $pages = [new DocumentationPortalPage($component->prefix . '/', PortalPageKind::Overview, $component->package->name)];
         foreach (self::INDEXES as $kind) {
             $pages[] = new DocumentationPortalPage($component->prefix . '/' . $kind->value . '/', $kind, ucfirst($kind->value));
         }
-        $sections = DocumentationJsonFields::of(DocumentationJsonFields::of(json_decode($bytes, true, flags: JSON_THROW_ON_ERROR))?->value('sections'));
+        $sections = DocumentationJsonFields::of(DocumentationJsonFields::of(json_decode($export->bytes, true, flags: JSON_THROW_ON_ERROR))?->value('sections'));
         if (! $sections instanceof DocumentationJsonFields) {
-            $issues[] = 'Invalid portal section projection: ' . $component->package;
+            $issues[] = 'Invalid portal section projection: ' . $component->package->name;
 
             return $pages;
         }
 
-        return [...$pages, ...$this->documents($sections->value('inventory'), $component->prefix), ...$this->api($sections->value('declarations'), $component->prefix)];
+        return [...$pages, ...$this->documents($sections->value('inventory'), $export, $component->prefix), ...$this->api($sections->value('declarations'), $export, $component->prefix)];
     }
 
     /** @return list<DocumentationPortalPage> */
-    private function documents(mixed $inventory, string $prefix): array
+    private function documents(mixed $inventory, AdmittedExport $export, string $prefix): array
     {
-        $sources = Decoded::array(DocumentationJsonFields::of($inventory)?->value('sources')) ?? [];
+        $rows = Decoded::array(DocumentationJsonFields::of($inventory)?->value('sources')) ?? [];
 
-        return array_values(array_filter(array_map(fn(mixed $row): ?DocumentationPortalPage => $this->document($this->source($row), $prefix), $sources)));
+        return array_values(array_filter(array_map(fn(mixed $row): ?DocumentationPortalPage => $this->document($this->source($row, $export), $prefix), $rows)));
     }
 
-    /** A source as the inventory of an export states it; null when it lacks a part, or has a role that no source has. */
-    private function source(mixed $row): ?Source
+    /** A source as the inventory of an export states it; null when it has a role that no source has. */
+    private function source(mixed $row, AdmittedExport $export): ?Source
     {
         $fields = DocumentationJsonFields::of($row);
-        $path = $fields?->string('path');
-        $sha256 = $fields?->string('sha256');
+        $path = $fields?->string('path') ?? '';
+        $sha256 = $export->sources[$path] ?? null;
         $role = SourceRole::tryFrom($fields?->string('role') ?? '');
 
-        return null === $path || null === $sha256 || ! $role instanceof SourceRole ? null : new Source($path, $role, $sha256);
+        return $sha256 instanceof Sha256 && $role instanceof SourceRole ? new Source($path, $role, $sha256) : null;
     }
 
     /** The page of a Markdown source that the portal shows as a document; null for any other source. */
@@ -106,7 +107,7 @@ final class DocumentationPortalCatalog
             return null;
         }
 
-        return new DocumentationPortalPage($prefix . '/documents/' . hash('sha256', $source->path) . '/', $kind, $source->path, source: $source->path, sha256: $source->sha256, locale: $this->locale($source->path));
+        return new DocumentationPortalPage($prefix . '/documents/' . Sha256::of($source->path)->digits . '/', $kind, $source->path, source: $source->path, sha256: $source->sha256, locale: $this->locale($source->path));
     }
 
     /** The locale a document path names, if any. */
@@ -120,45 +121,46 @@ final class DocumentationPortalCatalog
     }
 
     /** @return list<DocumentationPortalPage> */
-    private function api(mixed $declarations, string $prefix): array
+    private function api(mixed $declarations, AdmittedExport $export, string $prefix): array
     {
         $fields = DocumentationJsonFields::of($declarations);
-        $symbols = Decoded::array($fields?->value('symbols'));
-        $surfaces = Decoded::array($fields?->value('apiSurfaces'));
-        if (null === $symbols || null === $surfaces) {
-            return [];
-        }
-        $owners = $this->owners($symbols);
+        $symbols = $this->publicSymbols(Decoded::array($fields?->value('symbols')) ?? [], $export->symbols);
+        $surfaces = Decoded::array($fields?->value('apiSurfaces')) ?? [];
 
-        return array_values(array_filter(array_map(fn(mixed $surface): ?DocumentationPortalPage => $this->apiPage($surface, $owners, $prefix), $surfaces)));
+        return array_values(array_filter(array_map(fn(mixed $surface): ?DocumentationPortalPage => $this->apiPage($surface, $symbols, $prefix), $surfaces)));
     }
 
     /**
-     * The declared symbols by lowercase name.
+     * The declarations that are not internal and share their name with no other one, by lowercase name.
      *
-     * @param array<array-key, mixed> $symbols
-     * @return array<string, non-empty-list<DocumentationJsonFields>>
+     * @param array<array-key, mixed> $rows
+     * @param list<SymbolIdentity> $symbols The identities of the same declarations
+     * @return array<string, SymbolIdentity>
      */
-    private function owners(array $symbols): array
+    private function publicSymbols(array $rows, array $symbols): array
     {
         $owners = [];
-        foreach (array_map(DocumentationJsonFields::of(...), $symbols) as $symbol) {
-            $name = $symbol?->string('name');
-            if ($symbol instanceof DocumentationJsonFields && null !== $name) {
-                $owners[strtolower($name)][] = $symbol;
+        foreach ($symbols as $symbol) {
+            $owners[strtolower($symbol->name)][] = $symbol;
+        }
+        $public = [];
+        foreach (array_map(DocumentationJsonFields::of(...), $rows) as $row) {
+            $name = strtolower($row?->string('name') ?? '');
+            $matches = $owners[$name] ?? [];
+            if (1 === \count($matches) && false === $row?->value('internal')) {
+                $public[$name] = $matches[0];
             }
         }
 
-        return $owners;
+        return $public;
     }
 
     /**
-     * The page of an API surface whose name has one owner that its first item shows as API;
-     * null for any other surface.
+     * The page of an API surface that shows a public declaration as API in its first item; null for any other surface.
      *
-     * @param array<string, non-empty-list<DocumentationJsonFields>> $owners
+     * @param array<string, SymbolIdentity> $symbols By lowercase name
      */
-    private function apiPage(mixed $surface, array $owners, string $prefix): ?DocumentationPortalPage
+    private function apiPage(mixed $surface, array $symbols, string $prefix): ?DocumentationPortalPage
     {
         $fields = DocumentationJsonFields::of($surface);
         $name = $fields?->string('name');
@@ -166,28 +168,14 @@ final class DocumentationPortalCatalog
         if (null === $name || null === $items) {
             return null;
         }
-        $matches = $owners[strtolower($name)] ?? [];
-        $symbol = 1 === \count($matches) ? $this->publicSymbol($matches[0]) : null;
+        $key = strtolower($name);
+        $symbol = $symbols[$key] ?? null;
         $kind = $symbol instanceof SymbolIdentity ? $this->apiKind($items[0] ?? null, $symbol->name) : null;
         if (! $symbol instanceof SymbolIdentity || ! $kind instanceof PortalPageKind) {
             return null;
         }
 
-        return new DocumentationPortalPage($prefix . '/api/' . hash('sha256', strtolower($name)) . '/', $kind, $name, $symbol->path, $symbol->sha256, $symbol->line);
-    }
-
-    /** The identity of a symbol that is not internal; null otherwise. */
-    private function publicSymbol(DocumentationJsonFields $symbol): ?SymbolIdentity
-    {
-        $name = $symbol->string('name');
-        $path = $symbol->string('path');
-        $sha256 = $symbol->string('sha256');
-        $line = $symbol->int('line');
-        if (false !== $symbol->value('internal') || null === $name || null === $path || null === $sha256 || null === $line) {
-            return null;
-        }
-
-        return new SymbolIdentity($name, $path, $sha256, $line);
+        return new DocumentationPortalPage($prefix . '/api/' . Sha256::of($key)->digits . '/', $kind, $name, $symbol->path, $symbol->sha256, $symbol->line);
     }
 
     /** The kind of page for a symbol whose surface shows it as API in its first item; null for any other symbol. */

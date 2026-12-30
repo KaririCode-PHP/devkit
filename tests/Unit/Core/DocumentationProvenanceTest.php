@@ -10,6 +10,7 @@ use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Documentation\GitEntry;
 use KaririCode\Devkit\Documentation\GitHead;
 use KaririCode\Devkit\Documentation\ObjectFormat;
+use KaririCode\Devkit\Documentation\ObjectName;
 use KaririCode\Devkit\Documentation\ProvenanceRecord;
 use KaririCode\Devkit\Documentation\ProvenanceReport;
 use KaririCode\Devkit\Exception\DocumentationProvenanceException;
@@ -24,6 +25,7 @@ use RuntimeException;
 #[CoversClass(ObjectFormat::class)]
 #[CoversClass(ProvenanceRecord::class)]
 #[CoversClass(ProvenanceReport::class)]
+#[CoversClass(ObjectName::class)]
 final class DocumentationProvenanceTest extends DocumentationProjectTestCase
 {
     #[Test]
@@ -93,6 +95,7 @@ final class DocumentationProvenanceTest extends DocumentationProjectTestCase
         yield 'an object format of another kind' => ['md5', $revision, '', 'Unsupported Git object format.'];
         yield 'a revision that is no object name' => ['sha1', 'HEAD', '', 'Invalid Git revision.'];
         yield 'a tree entry of another form' => ['sha1', $revision, 'README.md', 'Malformed Git tree entry.'];
+        yield 'a tree entry without a whole object name' => ['sha1', $revision, '100644 blob abc123\tREADME.md', 'Malformed Git tree entry.'];
     }
 
     #[Test]

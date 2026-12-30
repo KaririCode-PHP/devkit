@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Command;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationQuality;
 use KaririCode\Devkit\Documentation\ApiCoverageRecord;
+use KaririCode\Devkit\Documentation\CoverageMinimum;
 use KaririCode\Devkit\Documentation\ExampleVerificationRecord;
 use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use Override;
@@ -63,12 +64,9 @@ final class DocumentationQualityCommand extends AbstractCommand
     /** @param list<string> $arguments */
     private function measureCoverage(string $root, array $arguments): int
     {
-        $minimum = null;
-        if ([] !== $arguments) {
-            if (1 !== \count($arguments) || 1 !== preg_match('/^--min=(100|[1-9]?[0-9])$/D', $arguments[0], $match)) {
-                throw InvalidDocumentationCommandArgumentsException::withPercentageMinimum();
-            }
-            $minimum = (int) $match[1];
+        $minimum = 1 === \count($arguments) ? CoverageMinimum::ofOption($arguments[0]) : null;
+        if ([] !== $arguments && ! $minimum instanceof CoverageMinimum) {
+            throw InvalidDocumentationCommandArgumentsException::withPercentageMinimum();
         }
         $coverage = new DocumentationQuality()->coverage($root, $minimum);
         $this->line(json_encode(ApiCoverageRecord::fields($coverage), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));

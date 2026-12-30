@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
+use InvalidArgumentException;
 use KaririCode\Devkit\Core\DocumentationArchitecture;
 use KaririCode\Devkit\Core\DocumentationInventory;
 use KaririCode\Devkit\Core\DocumentationKnowledgeExport;
@@ -21,13 +22,17 @@ use KaririCode\Devkit\Documentation\InventoryRecord;
 use KaririCode\Devkit\Documentation\KnowledgeExport;
 use KaririCode\Devkit\Documentation\KnowledgeExportRecord;
 use KaririCode\Devkit\Documentation\LintRecord;
+use KaririCode\Devkit\Documentation\ReleaseTag;
 use KaririCode\Devkit\Documentation\TraceabilityRecord;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
 
 #[CoversClass(DocumentationKnowledgeExport::class)]
 #[CoversClass(KnowledgeExport::class)]
 #[CoversClass(KnowledgeExportRecord::class)]
+#[CoversClass(ReleaseTag::class)]
 final class DocumentationKnowledgeExportTest extends DocumentationProjectTestCase
 {
     private const array SECTIONS = ['inventory', 'declarations', 'architecture', 'traceability', 'examples', 'lint', 'references'];
@@ -99,6 +104,27 @@ final class DocumentationKnowledgeExportTest extends DocumentationProjectTestCas
         $this->assertSame(['Local release tag does not resolve to the inspected revision: v2.0.0'], $export['sections']['release']['issues'] ?? null);
         $this->assertFalse($export['passed']);
         $this->assertSame(['release: Local release tag does not resolve to the inspected revision: v2.0.0'], $export['issues']);
+    }
+
+    #[Group('fail-closed')]
+    #[Test]
+    public function refusesATagThatIsNoVersionOnceTheProvenanceIsKnown(): void
+    {
+        $export = new DocumentationKnowledgeExport();
+        $refusals = [];
+        foreach (['outside a repository' => false, 'in a repository' => true] as $place => $repository) {
+            if ($repository) {
+                $this->commit('v1.0.0');
+            }
+
+            try {
+                $export->build($this->root, releaseTag: 'latest');
+            } catch (InvalidArgumentException|RuntimeException $exception) {
+                $refusals[$place] = $exception->getMessage();
+            }
+        }
+
+        $this->assertSame(['outside a repository' => 'Git provenance command failed.', 'in a repository' => 'Expected a version tag such as v1.2.3.'], $refusals);
     }
 
     #[Test]

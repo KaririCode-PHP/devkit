@@ -19,6 +19,7 @@ use KaririCode\Devkit\Documentation\Symbol;
 use KaririCode\Devkit\Documentation\SymbolKind;
 use KaririCode\Devkit\Documentation\TraitAdaptation;
 use KaririCode\Devkit\Documentation\TypeResolutions;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -59,7 +60,7 @@ final class DocumentationTraitAdaptationsTest extends TestCase
     public static function adaptations(): iterable
     {
         $entry = static fn(string $owner, string $name, int $line, array $changes = []): array => [
-            'name' => $name, 'declaredName' => $name, 'owner' => 'Demo\\' . $owner, 'path' => 'src/Traits.php', 'sha256' => 'digest', 'line' => $line,
+            'name' => $name, 'declaredName' => $name, 'owner' => 'Demo\\' . $owner, 'path' => 'src/Traits.php', 'sha256' => hash('sha256', 'source'), 'line' => $line,
             'visibility' => 'public', 'abstract' => false, 'final' => false, 'static' => false, 'origin' => 'declared', ...$changes,
         ];
         $trait = ['origin' => 'trait'];
@@ -94,7 +95,7 @@ final class DocumentationTraitAdaptationsTest extends TestCase
         return new Symbol(
             name: 'Demo\\' . $name,
             kind: SymbolKind::Trait,
-            source: new Source('src/Traits.php', SourceRole::Implementation, 'digest'),
+            source: new Source('src/Traits.php', SourceRole::Implementation, Sha256::of('source')),
             line: 1,
             prefix: new DeclarationPrefix(),
             methods: [],

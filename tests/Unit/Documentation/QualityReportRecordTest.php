@@ -8,6 +8,7 @@ use KaririCode\Devkit\Documentation\AnchorRecord;
 use KaririCode\Devkit\Documentation\AnchorReport;
 use KaririCode\Devkit\Documentation\ApiCoverage;
 use KaririCode\Devkit\Documentation\ApiCoverageRecord;
+use KaririCode\Devkit\Documentation\CoverageMinimum;
 use KaririCode\Devkit\Documentation\ExampleVerification;
 use KaririCode\Devkit\Documentation\ExampleVerificationRecord;
 use KaririCode\Devkit\Documentation\GitHead;
@@ -21,6 +22,7 @@ use KaririCode\Devkit\Documentation\ProvenanceRecord;
 use KaririCode\Devkit\Documentation\ProvenanceReport;
 use KaririCode\Devkit\Documentation\QualityReport;
 use KaririCode\Devkit\Documentation\QualityReportRecord;
+use KaririCode\Devkit\ValueObject\GitRevision;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -41,6 +43,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Package::class)]
 #[CoversClass(ProvenanceRecord::class)]
 #[CoversClass(ProvenanceReport::class)]
+#[CoversClass(CoverageMinimum::class)]
 final class QualityReportRecordTest extends TestCase
 {
     #[Test]
@@ -49,9 +52,9 @@ final class QualityReportRecordTest extends TestCase
         $structure = new Inventory(new Package('example/library', '^8.4'), [], ['Missing required source: LICENSE']);
         $lint = new LintReport(2, []);
         $references = new AnchorReport(3, 1, ['README.md:4: unresolved anchor: #missing']);
-        $coverage = new ApiCoverage(4, 3, 80, [], ['PHPDoc presence is below the requested minimum.']);
+        $coverage = new ApiCoverage(4, 3, CoverageMinimum::ofOption('--min=80'), [], ['PHPDoc presence is below the requested minimum.']);
         $examples = new ExampleVerification([], false, []);
-        $provenance = new ProvenanceReport(new GitHead(str_repeat('a', 40), ObjectFormat::Sha1), 5, ['Uncommitted source: README.md']);
+        $provenance = new ProvenanceReport(new GitHead(GitRevision::from(str_repeat('a', 40)), ObjectFormat::Sha1), 5, ['Uncommitted source: README.md']);
         $checks = [
             'structure' => InventoryRecord::fields($structure),
             'lint' => LintRecord::fields($lint),
@@ -79,7 +82,7 @@ final class QualityReportRecordTest extends TestCase
             new AnchorReport(0, 0, []),
             new ApiCoverage(0, 0, null, [], []),
             new ExampleVerification([], true, []),
-            new ProvenanceReport(new GitHead(str_repeat('b', 64), ObjectFormat::Sha256), 5, []),
+            new ProvenanceReport(new GitHead(GitRevision::from(str_repeat('b', 64)), ObjectFormat::Sha256), 5, []),
         );
 
         $this->assertSame([], $report->failed);

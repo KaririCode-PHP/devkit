@@ -20,7 +20,7 @@ final class EndpointRecord
             'id' => $endpoint->id,
             'path' => $endpoint->path,
             'line' => $endpoint->line,
-            'sha256' => $endpoint->sha256,
+            'sha256' => $endpoint->sha256->digits,
             'role' => $endpoint->role->value,
         ];
     }

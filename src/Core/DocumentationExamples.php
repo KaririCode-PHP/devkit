@@ -8,6 +8,7 @@ use KaririCode\Devkit\Documentation\Example;
 use KaririCode\Devkit\Documentation\ExampleSyntax;
 use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
+use KaririCode\Devkit\ValueObject\Sha256;
 use ParseError;
 use PhpToken;
 
@@ -61,7 +62,7 @@ final readonly class DocumentationExamples
 
     private function example(string $path, string $bytes, int $start, int $end): Example
     {
-        return new Example($path, $start, $end, hash('sha256', $bytes), $this->syntax($bytes));
+        return new Example($path, $start, $end, Sha256::of($bytes), $this->syntax($bytes));
     }
 
     private function syntax(string $bytes): ExampleSyntax

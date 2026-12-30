@@ -16,7 +16,7 @@ final class ProvenanceRecord
     {
         return [
             'schemaVersion' => '1.0',
-            'revision' => $report->head->revision,
+            'revision' => $report->head->revision->digits,
             'objectFormat' => $report->head->format->value,
             'checked' => $report->checked,
             'issues' => $report->issues,

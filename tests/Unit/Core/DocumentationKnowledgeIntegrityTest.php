@@ -11,10 +11,14 @@ use KaririCode\Devkit\Documentation\ExportedInventory;
 use KaririCode\Devkit\Documentation\KnowledgeInspection;
 use KaririCode\Devkit\Documentation\KnowledgeInspectionRecord;
 use KaririCode\Devkit\Documentation\KnowledgeSection;
+use KaririCode\Devkit\Documentation\PackageName;
 use KaririCode\Devkit\Documentation\Reference;
 use KaririCode\Devkit\Documentation\ReferenceRecord;
+use KaririCode\Devkit\Documentation\ReleaseTag;
 use KaririCode\Devkit\Documentation\SymbolIdentity;
 use KaririCode\Devkit\Documentation\SymbolIdentityRecord;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -29,6 +33,8 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(SymbolIdentity::class)]
 #[CoversClass(SymbolIdentityRecord::class)]
 #[CoversClass(AdmittedExport::class)]
+#[CoversClass(PackageName::class)]
+#[CoversClass(ReleaseTag::class)]
 final class DocumentationKnowledgeIntegrityTest extends DocumentationProjectTestCase
 {
     protected function setUp(): void
@@ -192,18 +198,20 @@ final class DocumentationKnowledgeIntegrityTest extends DocumentationProjectTest
         $this->assertSame([], $inspection->issues);
         $this->assertTrue($inspection->passed);
         $this->assertTrue($inspection->publicationEligible);
-        $this->assertSame('v1.0.0', $inspection->tag);
-        $this->assertSame($release['revision'], $inspection->revision);
+        $this->assertSame('v1.0.0', $inspection->tag?->name);
+        $this->assertSame($release['revision'], $inspection->revision?->digits);
+        $this->assertSame($release['revision'], $inspection->statedRevision);
 
         $provenance = $integrity->inspect($this->encode($this->export(true)));
         $this->assertTrue($provenance->passed);
         $this->assertFalse($provenance->publicationEligible);
-        $this->assertNull($provenance->tag);
+        $this->assertNotInstanceOf(ReleaseTag::class, $provenance->tag);
 
         $tampered = $integrity->inspect($this->encode(self::with($release, ['revision'], 'abc')));
         $this->assertSame(['Invalid provenance identity.', 'Invalid release identity.'], $tampered->issues);
-        $this->assertNull($tampered->tag);
-        $this->assertSame('abc', $tampered->revision);
+        $this->assertNotInstanceOf(ReleaseTag::class, $tampered->tag);
+        $this->assertNotInstanceOf(GitRevision::class, $tampered->revision);
+        $this->assertSame('abc', KnowledgeInspectionRecord::fields($tampered)['revision']);
 
         $tampered = $integrity->inspect($this->encode($this->reseal(self::with($release, ['sections', 'release', 'tag'], 'not a tag'))));
         $this->assertSame(['Invalid release identity.'], $tampered->issues);
@@ -232,11 +240,15 @@ final class DocumentationKnowledgeIntegrityTest extends DocumentationProjectTest
         $this->assertSame(['Artifact 2: not admitted.', 'Invalid JSON.', 'Artifact 3: not admitted.', 'Inventory envelope mismatch.', 'Duplicate component: example/library'], $issues);
         $this->assertSame(['example/library', 'example/other'], array_keys($admitted));
         $export = $admitted['example/library'];
-        $this->assertSame('example/library', $export->package);
+        $this->assertSame('example/library', $export->package->name);
         $this->assertSame($bytes, $export->bytes);
-        $this->assertSame(hash('sha256', $bytes), $export->sha256);
-        $this->assertNull($export->revision);
-        $this->assertNull($export->tag);
+        $this->assertSame(hash('sha256', $bytes), $export->sha256->digits);
+        $this->assertNotInstanceOf(GitRevision::class, $export->revision);
+        $this->assertNotInstanceOf(ReleaseTag::class, $export->tag);
+        $this->assertSame(
+            array_map(fn(string $path): string => (string) hash_file('sha256', $this->root . '/' . $path), array_combine($paths = ['LICENSE', 'README.md', 'composer.json', 'src/First.php', 'src/Second.php', 'src/Service.php'], $paths)),
+            array_map(static fn(Sha256 $sha256): string => $sha256->digits, $export->sources),
+        );
         $this->assertSame(array_map(SymbolIdentityRecord::fields(...), $inspection->symbols), array_map(SymbolIdentityRecord::fields(...), $export->symbols));
         $this->assertSame(array_map(ReferenceRecord::fields(...), $inspection->references), array_map(ReferenceRecord::fields(...), $export->references));
 
@@ -255,8 +267,8 @@ final class DocumentationKnowledgeIntegrityTest extends DocumentationProjectTest
         $admitted = new DocumentationKnowledgeIntegrity()->admit([$this->encode($release)], true, $issues);
 
         $this->assertSame([], $issues);
-        $this->assertSame('v1.0.0', $admitted['example/library']->tag);
-        $this->assertSame($release['revision'], $admitted['example/library']->revision);
+        $this->assertSame('v1.0.0', $admitted['example/library']->tag?->name);
+        $this->assertSame($release['revision'], $admitted['example/library']->revision?->digits);
     }
 
     /** @return array<string, mixed> */

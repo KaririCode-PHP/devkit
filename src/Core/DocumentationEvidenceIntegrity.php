@@ -73,7 +73,7 @@ final readonly class DocumentationEvidenceIntegrity
                 continue;
             }
             ++$checked;
-            if ($entry->sha256 !== $source->sha256) {
+            if (! $entry->sha256->equals($source->sha256)) {
                 $issues[] = 'Evidence digest mismatch: ' . $path;
             }
         }
@@ -101,20 +101,14 @@ final readonly class DocumentationEvidenceIntegrity
         return $artifacts;
     }
 
-    /**
-     * The path and the lowercase hexadecimal SHA-256 digest of a manifest entry; null for
-     * an invalid entry.
-     */
+    /** The file a manifest entry names and the digest it pins; null for an invalid entry. */
     private function entry(mixed $artifact): ?FileDigest
     {
         $fields = DocumentationJsonFields::of($artifact);
         $path = $fields?->string('path');
-        $sha256 = $fields?->string('sha256');
-        if (null === $path || null === $sha256 || 1 !== preg_match(Sha256::PATTERN, $sha256)) {
-            return null;
-        }
+        $sha256 = Sha256::tryFrom($fields?->string('sha256') ?? '');
 
-        return new FileDigest($path, $sha256);
+        return null === $path || ! $sha256 instanceof Sha256 ? null : new FileDigest($path, $sha256);
     }
 
     /**

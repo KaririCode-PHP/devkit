@@ -14,6 +14,6 @@ final class SymbolIdentityRecord
     /** @return array<string, mixed> */
     public static function fields(SymbolIdentity $symbol): array
     {
-        return ['name' => $symbol->name, 'path' => $symbol->path, 'sha256' => $symbol->sha256, 'line' => $symbol->line];
+        return ['name' => $symbol->name, 'path' => $symbol->path, 'sha256' => $symbol->sha256->digits, 'line' => $symbol->line];
     }
 }

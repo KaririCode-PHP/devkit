@@ -32,11 +32,11 @@ final class PortalCatalogRecord
         $export = $component->export;
 
         return [
-            'package' => $export->package,
+            'package' => $export->package->name,
             'version' => $component->version,
-            'revision' => $export->revision,
-            'tag' => $export->tag,
-            'artifactSha256' => $export->sha256,
+            'revision' => $export->revision?->digits,
+            'tag' => $export->tag?->name,
+            'artifactSha256' => $export->sha256->digits,
             'route' => $component->route,
         ];
     }
@@ -44,6 +44,6 @@ final class PortalCatalogRecord
     /** @return array<string, mixed> */
     private static function searchEntry(PortalRoute $route): array
     {
-        return ['path' => $route->path, 'title' => $route->title, 'kind' => $route->kind->value, 'package' => $route->package, 'version' => $route->version];
+        return ['path' => $route->path, 'title' => $route->title, 'kind' => $route->kind->value, 'package' => $route->package->name, 'version' => $route->version];
     }
 }

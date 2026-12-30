@@ -7,16 +7,16 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 use KaririCode\Devkit\Core\DocumentationReferences;
 use KaririCode\Devkit\Documentation\AnchorRecord;
 use KaririCode\Devkit\Documentation\AnchorReport;
-use KaririCode\Devkit\Documentation\LinkFragment;
 use KaririCode\Devkit\Documentation\MarkdownLink;
+use KaririCode\Devkit\Documentation\Prose;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationReferences::class)]
 #[CoversClass(AnchorRecord::class)]
 #[CoversClass(AnchorReport::class)]
-#[CoversClass(LinkFragment::class)]
 #[CoversClass(MarkdownLink::class)]
+#[CoversClass(Prose::class)]
 final class DocumentationReferencesTest extends DocumentationProjectTestCase
 {
     #[Test]

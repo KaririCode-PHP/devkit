@@ -19,7 +19,7 @@ final class SymbolRecord
             'kind' => $symbol->kind->value,
             'path' => $symbol->source->path,
             'line' => $symbol->line,
-            'sha256' => $symbol->source->sha256,
+            'sha256' => $symbol->source->sha256->digits,
             ...DeclarationPrefixRecord::fields($symbol->prefix),
             'methods' => array_map(MethodRecord::fields(...), $symbol->methods),
             'members' => array_map(MemberRecord::fields(...), $symbol->members),

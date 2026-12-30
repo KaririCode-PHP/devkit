@@ -15,6 +15,7 @@ use KaririCode\Devkit\Documentation\Symbol;
 use KaririCode\Devkit\Documentation\SymbolIndex;
 use KaririCode\Devkit\Documentation\SymbolKind;
 use KaririCode\Devkit\Documentation\TypeResolutions;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -53,7 +54,7 @@ final class SymbolIndexTest extends TestCase
         return new Symbol(
             name: $name,
             kind: $kind,
-            source: new Source('src/Types.php', SourceRole::Implementation, 'digest'),
+            source: new Source('src/Types.php', SourceRole::Implementation, Sha256::of('source')),
             line: 3,
             prefix: new DeclarationPrefix(array_values($modifiers)),
             methods: [],
