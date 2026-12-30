@@ -8,13 +8,10 @@ use InvalidArgumentException;
 
 use const JSON_THROW_ON_ERROR;
 
-use JsonException;
-use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Devkit\Core\DocumentationJsonFields;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\SpecificationPerformance;
-use KaririCode\Devkit\Exception\MissingMeasuredRuntimeRecordException;
 use KaririCode\Devkit\Exception\PerformanceMeasurementException;
 use KaririCode\Devkit\Performance\InstructionCounter;
 use KaririCode\Devkit\Performance\InstructionRun;
@@ -30,7 +27,6 @@ use PHPUnit\Framework\TestCase;
 
 #[CoversClass(RunMode::class)]
 #[CoversClass(RuntimeRecord::class)]
-#[CoversClass(MissingMeasuredRuntimeRecordException::class)]
 #[CoversClass(PerformanceMeasurementException::class)]
 #[CoversClass(SteadyPass::class)]
 #[CoversClass(InstructionRun::class)]
@@ -93,7 +89,7 @@ final class MeasurementTest extends TestCase
 
         try {
             $exit = new ProcessExecutor(sys_get_temp_dir())->execute('php', [PHP_BINARY, '-d', 'pcov.enabled=0', '-d', 'xdebug.mode=off', '-d', 'opcache.enable_cli=0', '-d', 'auto_prepend_file=' . $probe, $script], false, 60)->exitCode;
-            $record = RuntimeRecord::fromJson((string) file_get_contents($probe . '.json'));
+            $record = RuntimeRecord::tryFromJson((string) file_get_contents($probe . '.json'));
         } finally {
             @unlink($probe . '.json');
             unlink($probe);
@@ -101,6 +97,7 @@ final class MeasurementTest extends TestCase
         }
 
         $this->assertSame(0, $exit);
+        $this->assertNotNull($record);
         $this->assertSame(PHP_VERSION, $record->phpVersion);
         $this->assertFalse($record->opcache);
         $this->assertFalse($record->jit);
@@ -109,31 +106,23 @@ final class MeasurementTest extends TestCase
     }
 
     #[Test]
-    public function aRecordWithoutAVersionIsRefused(): void
+    public function aTextWithoutAVersionIsNoRecord(): void
     {
-        $this->expectException(InvalidArgumentException::class);
-        RuntimeRecord::fromJson('{"opcache": true}');
-    }
-
-    #[Test]
-    public function anUnreadableRecordIsRefused(): void
-    {
-        try {
-            RuntimeRecord::fromJson('{');
-            $this->fail('The malformed runtime record was accepted.');
-        } catch (MissingMeasuredRuntimeRecordException $exception) {
-            $this->assertInstanceOf(Runtime::class, $exception);
-            $this->assertSame(9723, $exception->getCode());
-            $this->assertSame('The measured process left no runtime record.', $exception->getMessage());
-            $this->assertInstanceOf(JsonException::class, $exception->getPrevious());
-        }
+        $this->assertNull(RuntimeRecord::tryFromJson('{"opcache": true}'));
+        $this->assertNull(RuntimeRecord::tryFromJson('{"php_version": 8.4}'));
+        $this->assertNull(RuntimeRecord::tryFromJson('["8.4.21"]'));
+        $this->assertNull(RuntimeRecord::tryFromJson('{'));
+        $this->assertNull(RuntimeRecord::tryFromJson(''));
     }
 
     #[Test]
     public function aRecordThatDoesNotSayIsTakenAsInstrumented(): void
     {
-        $record = RuntimeRecord::fromJson('{"php_version": "8.5.0"}');
+        $record = RuntimeRecord::tryFromJson('{"php_version": "8.5.0"}');
 
+        $this->assertNotNull($record);
+        $this->assertFalse($record->opcache);
+        $this->assertFalse($record->jit);
         $this->assertTrue($record->instrumented);
         $this->assertSame(0, $record->gcRuns);
     }

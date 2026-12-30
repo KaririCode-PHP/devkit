@@ -7,7 +7,7 @@ namespace KaririCode\Devkit\Core;
 use KaririCode\Devkit\Security\ScannedSource;
 
 /**
- * One run of `kcode assure`, as its summary describes it.
+ * Holds one run of `kcode assure`, as its summary describes it.
  *
  * @internal
  */

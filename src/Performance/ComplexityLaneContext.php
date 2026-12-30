@@ -9,7 +9,8 @@ use KaririCode\Devkit\Core\ProjectContext;
 use KaririCode\Devkit\Core\Specification;
 
 /**
- * Exact performance-plan identity handed to both architectural and PHPStan complexity checks.
+ * Tells the complexity checks which lanes the project measures, as the JSON document that both of them read. A plan that
+ * is refused offers no lane, and the document says why.
  *
  * @internal
  */

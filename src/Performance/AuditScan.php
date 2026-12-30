@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Performance;
 
 /**
- * What the performance scanner reported about one run: the paths it read and what it found in them.
+ * Holds what the performance scanner reported about one run: the paths it read and what it found in them.
  *
  * @internal
  */

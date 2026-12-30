@@ -7,12 +7,16 @@ namespace KaririCode\Devkit\Performance;
 use KaririCode\Devkit\Exception\InvalidBenchmarkModeException;
 
 /**
- * Immutable resolved instruction-measurement plan.
+ * Tells `kcode perf:cachegrind` what to measure and how to judge it: the benchmarks, the modes each runs in, the
+ * tolerance and the committed baseline.
  *
  * @internal
  */
 final readonly class BenchmarkPlan
 {
+    /** The file of the instruction baseline when devkit.php names none. */
+    public const string DEFAULT_BASELINE = 'performance-baseline.json';
+
     /**
      * @param array<string, Benchmark> $benchmarks By name
      * @param list<RunMode>            $modes
@@ -21,7 +25,7 @@ final readonly class BenchmarkPlan
         public array $benchmarks,
         public array $modes,
         public float $tolerance,
-        public string $baseline = 'performance-baseline.json',
+        public string $baseline = self::DEFAULT_BASELINE,
     ) {}
 
     /**

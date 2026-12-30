@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Performance;
 
 use KaririCode\Devkit\Core\ProcessExecutor;
-use KaririCode\Devkit\Exception\MissingMeasuredRuntimeRecordException;
 use KaririCode\Devkit\Exception\PerformanceRunFailureException;
 
 /**
@@ -21,6 +20,9 @@ use KaririCode\Devkit\Exception\PerformanceRunFailureException;
  */
 final readonly class InstructionCounter
 {
+    /** The longest that one run may take: an hour. */
+    private const int RUN_SECONDS = 3600;
+
     /** XDEBUG_MODE overrides xdebug.mode, so the environment of the run turns it off as well. */
     private const array VALGRIND = ['env', 'XDEBUG_MODE=off', 'valgrind', '--tool=cachegrind', '--cache-sim=no', '--cachegrind-out-file=/dev/null'];
 
@@ -71,7 +73,7 @@ final readonly class InstructionCounter
     {
         $recordFile = $this->probe . '.json';
         @unlink($recordFile);
-        $result = $this->executor->execute('valgrind', $this->command($workload, $mode, $passes), timeoutSeconds: 3600);
+        $result = $this->executor->execute('valgrind', $this->command($workload, $mode, $passes), timeoutSeconds: self::RUN_SECONDS);
         $record = @file_get_contents($recordFile);
         @unlink($recordFile);
 
@@ -79,10 +81,9 @@ final readonly class InstructionCounter
             throw PerformanceRunFailureException::executionFailed(workload: $workload, passes: $passes, mode: $mode, exitCode: $result->exitCode);
         }
 
-        try {
-            $runtime = false === $record ? throw MissingMeasuredRuntimeRecordException::notProduced() : RuntimeRecord::fromJson($record);
-        } catch (MissingMeasuredRuntimeRecordException $exception) {
-            throw PerformanceRunFailureException::missingRuntimeRecord($exception);
+        $runtime = false === $record ? null : RuntimeRecord::tryFromJson($record);
+        if (! $runtime instanceof RuntimeRecord) {
+            throw PerformanceRunFailureException::missingRuntimeRecord();
         }
 
         if (null !== $mode->refusal($runtime)) {

@@ -66,7 +66,7 @@ namespace KaririCode\Devkit;
     $devkit->addGenerator(new Configuration\KcodeComposerGenerator());
     $devkit->addGenerator(new Configuration\PhpUnitConfigGenerator());
     $devkit->addGenerator(new Configuration\PhpStanConfigGenerator());
-    foreach (Configuration\CognitiveExtensionFileGenerator::FILES as $file) {
+    foreach (Configuration\CognitiveExtensionFile::cases() as $file) {
         $devkit->addGenerator(new Configuration\CognitiveExtensionFileGenerator($file));
     }
     $devkit->addGenerator(new Configuration\CsFixerConfigGenerator());
@@ -134,8 +134,8 @@ namespace KaririCode\Devkit;
     $app->register(new Command\AssureCommand($launcher));
     $app->register(new Command\FormatCommand());
     $app->register(new Command\RunCommand());
-    foreach (['complexity', 'secret:scan', 'sbom', 'config:providers', 'coverage:evidence'] as $qualityCommand) {
-        $app->register(new Command\QualityScriptCommand($qualityCommand));
+    foreach (Command\QualityScript::all() as $script) {
+        $app->register(new Command\QualityScriptCommand($script));
     }
     $app->register(new Command\SpecificationCheckCommand());
     $app->register(new Command\PerfAuditCommand());

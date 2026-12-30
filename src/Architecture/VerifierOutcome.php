@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Architecture;
 
 /**
- * How the execution of a verifier ended.
+ * Says how the execution of a verifier ended, and what such an execution can support.
  *
  * @internal
  */

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Performance;
 
 /**
- * What the command line of `kcode perf:audit` asks for.
+ * Holds what the command line of `kcode perf:audit` asks for.
  *
  * @internal
  */

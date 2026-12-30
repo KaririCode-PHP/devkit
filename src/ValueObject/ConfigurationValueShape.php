@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\ValueObject;
 
 /**
- * Shapes understood by the devkit.php configuration readers.
+ * Names the shape that a setting of devkit.php must have, as the message that refuses another one says it.
  *
  * @internal
  */

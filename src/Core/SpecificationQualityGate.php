@@ -15,13 +15,13 @@ use const T_CONSTANT_ENCAPSED_STRING;
 use const TOKEN_PARSE;
 
 /**
- * The quality gate of the configuration a project commits at its root, checked against the specification
- * that kcode bundles (§29.1 of the KaririCode Specification): the PHPStan level and baseline, the Psalm
- * error level and baseline, the PHP-CS-Fixer rule set and the PHPUnit attributes that fail a run. kcode runs
- * that configuration only when devkit.php sets `root_configs`, so the setting is checked as well.
+ * Checks the configuration a project commits at its root against the quality gate of the specification that kcode
+ * bundles (§29.1 of the KaririCode Specification): the PHPStan level and baseline, the Psalm error level and baseline,
+ * the PHP-CS-Fixer rule set and the PHPUnit attributes that fail a run. kcode runs that configuration only when
+ * devkit.php sets `root_configs`, so the setting is checked as well.
  *
- * Each file is read, never run. A value that only a file it includes could set is not seen, and the check
- * is then incomplete rather than a guess.
+ * Each file is read, never run. A value that only a file it includes could set is not seen, and the check is then
+ * incomplete rather than a guess.
  *
  * @internal
  */

@@ -94,7 +94,7 @@ final class SpecificationCheckCommandTest extends KcodeTestCase
         $this->assertSame(['1.0', 'spec:check', 'passed', 0], [$document['schema_version'], $document['command'], $document['status'], $document['exit_code']]);
         $this->assertSame([
             'repository' => $specification->repository,
-            'revision' => $specification->revision,
+            'revision' => $specification->revision->digits,
             'version' => $specification->version,
             'status' => $specification->status,
             'arfa' => $specification->arfaVersion,

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\ValueObject;
 
 /**
- * What a migration changed in the composer.json of a project.
+ * Tells `kcode migrate` what the migration changed in the composer.json of the project.
  *
  * @internal
  */

@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * The presentation policy for human-readable CLI output, independent of machine-readable reports.
+ * Writes text for a person, with colours only when the output is a terminal and `NO_COLOR` is not set, and takes them
+ * out of a text that goes into a report.
  *
  * @internal
  */

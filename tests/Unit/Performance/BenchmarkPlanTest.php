@@ -9,7 +9,6 @@ use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Devkit\Core\DocumentationJsonFields;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\SpecificationPerformance;
-use KaririCode\Devkit\Exception\InvalidBenchmarkDefinitionException;
 use KaririCode\Devkit\Exception\InvalidBenchmarkPlanException;
 use KaririCode\Devkit\Performance\Benchmark;
 use KaririCode\Devkit\Performance\BenchmarkPlan;
@@ -30,7 +29,6 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(PerformancePolicy::class)]
 #[CoversClass(PerformanceSettings::class)]
 #[CoversClass(Workload::class)]
-#[CoversClass(InvalidBenchmarkDefinitionException::class)]
 #[CoversClass(InvalidBenchmarkPlanException::class)]
 #[UsesClass(Specification::class)]
 #[UsesClass(SpecificationPerformance::class)]
@@ -136,7 +134,6 @@ final class BenchmarkPlanTest extends TestCase
             $this->assertSame(9700, $exception->getCode());
             $this->assertSame($name, $exception->context);
             $this->assertStringNotContainsString("\n", $exception->getMessage());
-            $this->assertInstanceOf(InvalidBenchmarkDefinitionException::class, $exception->getPrevious());
         }
     }
 
@@ -160,6 +157,8 @@ final class BenchmarkPlanTest extends TestCase
         yield 'no script' => [['benchmarks' => ['work' => []]], 'performance.benchmarks.work'];
         yield 'directory' => [['benchmarks' => ['work' => ['script' => 'bench']]], 'performance.benchmarks.work'];
         yield 'arguments not strings' => [['benchmarks' => ['work' => ['script' => 'bench/work.php', 'arguments' => [1]]]], 'performance.benchmarks.work'];
+        yield 'warm-up as text' => [['benchmarks' => ['work' => ['script' => 'bench/work.php', 'warmup' => '1']]], 'performance.benchmarks.work'];
+        yield 'a warm-up of less than no pass' => [['benchmarks' => ['work' => ['script' => 'bench/work.php', 'warmup' => -1]]], 'performance.benchmarks.work'];
         yield 'too many warm-up passes' => [['benchmarks' => ['work' => ['script' => 'bench/work.php', 'warmup' => 101]]], 'performance.benchmarks.work'];
         yield 'reference not a string' => [['benchmarks' => ['work' => ['script' => 'bench/work.php', 'reference' => 1]]], 'performance.benchmarks.work'];
         yield 'unknown reference' => [['benchmarks' => ['work' => ['script' => 'bench/work.php', 'reference' => 'none']]], 'the reference must be another benchmark'];

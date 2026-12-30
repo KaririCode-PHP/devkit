@@ -8,8 +8,9 @@ use KaririCode\Devkit\Security\ArtifactAttestation;
 use KaririCode\Devkit\Security\DocumentFile;
 
 /**
- * Experimental adapter. The caller must supply a protected, immutable artifact
- * path and a trusted assessment workflow identity, never candidate policy.
+ * Assesses observations that arrive as attested files: only the bytes that match their digest and that the expected
+ * workflow signed go on to the decision, and the rest counts as invalid evidence. The caller must supply protected,
+ * immutable paths and the identity of a trusted workflow, never a policy of the candidate.
  *
  * @internal
  */
@@ -33,7 +34,7 @@ final readonly class AttestedAssessment
             if (null !== $bytes && $this->provenance->accepts(verifier: $verifier, artifact: $attestation, expected: $entry->signer)) {
                 $evidence[] = new DeliveredObservation(
                     bytes: $bytes,
-                    trustedDigest: $attestation->sha256->digits,
+                    trustedDigest: $attestation->sha256,
                     expected: $entry->expected,
                     artifacts: $entry->artifacts,
                 );
@@ -43,13 +44,11 @@ final readonly class AttestedAssessment
         return $this->pipeline->evaluate($required, $evidence)->withInvalidEvidence(\count($entries) - \count($evidence));
     }
 
+    /** The bytes of an observation; null when it cannot be read, is too large or does not have its digest. */
     private function readBounded(ArtifactAttestation $attestation): ?string
     {
         $bytes = DocumentFile::read($attestation->path, AssessmentPipeline::MAX_OBSERVATION_BYTES);
-        if (null === $bytes || ! $attestation->sha256->matches($bytes)) {
-            return null;
-        }
 
-        return $bytes;
+        return null !== $bytes && $attestation->sha256->matches($bytes) ? $bytes : null;
     }
 }

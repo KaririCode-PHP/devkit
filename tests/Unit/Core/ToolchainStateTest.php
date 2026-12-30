@@ -133,14 +133,18 @@ final class ToolchainStateTest extends TestCase
         $this->assertIsArray($stored);
         $this->assertSame(['configs', 'devkit', 'tools'], array_keys($stored));
         $this->assertSame('1.2.0', $stored['devkit']);
-        $this->assertSame($this->state->configsFingerprint($this->context), $stored['configs']);
+        $this->assertSame($this->state->configsFingerprint($this->context)->digits, $stored['configs']);
+        $this->assertSame($this->state->toolsFingerprint($this->context)->digits, $stored['tools']);
     }
 
     #[Test]
-    public function fingerprintsAreSha256Digests(): void
+    public function aFingerprintIsTheDigestOfEveryInputInOrder(): void
     {
-        $this->assertMatchesRegularExpression('/\A[0-9a-f]{64}\z/', $this->state->configsFingerprint($this->context));
-        $this->assertMatchesRegularExpression('/\A[0-9a-f]{64}\z/', $this->state->toolsFingerprint($this->context));
+        file_put_contents($this->root . '/devkit.php', '<?php return [];');
+        file_put_contents($this->root . '/devkit.lock', '{"packages": []}');
+
+        $this->assertTrue($this->state->configsFingerprint($this->context)->matches('1.2.0' . "\0" . '{"name": "kariricode/validator"}' . "\0" . '<?php return [];'));
+        $this->assertTrue($this->state->toolsFingerprint($this->context)->matches('{"require": {"phpunit/phpunit": "^12.5"}}' . "\0" . '{"packages": []}'));
     }
 
     #[Test]

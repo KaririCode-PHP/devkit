@@ -7,7 +7,7 @@ namespace KaririCode\Devkit\Performance;
 use KaririCode\Devkit\Core\CheckOutcome;
 
 /**
- * What `kcode perf:audit` found: the scan, and what the policy makes of its findings.
+ * Decides how `kcode perf:audit` ended, from the scan and from what the policy makes of its findings.
  *
  * @internal
  */

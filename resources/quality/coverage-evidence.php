@@ -36,13 +36,39 @@ function testsPerLine(CodeCoverage $coverage): array
     return $coverage->getData()->lineCoverage();
 }
 
+/**
+ * The IDs of the tests that covered one line. The declared type of an internal API is no promise, so it is checked.
+ *
+ * @return list<string>
+ */
+function testIds(mixed $ids): array
+{
+    if (! is_array($ids)) {
+        throw new RuntimeException('Invalid coverage line');
+    }
+
+    return array_map(static fn(mixed $id): string => is_string($id) ? $id : throw new RuntimeException('Invalid coverage line'), array_values($ids));
+}
+
+/**
+ * The arguments of the command line, without the name of the script.
+ *
+ * @param list<string> $argv
+ *
+ * @return list<string>
+ */
+function coverageArguments(array $argv): array
+{
+    return array_slice($argv, 1);
+}
+
 // Report failures independently of the host PHP display_errors and log_errors settings.
 set_exception_handler(static function (Throwable $failure): never {
     fwrite(STDERR, $failure->getMessage() . PHP_EOL);
     exit(2);
 });
 
-$arguments = array_slice($argv, 1);
+$arguments = coverageArguments($argv);
 if (count($arguments) !== 5) {
     fwrite(STDERR, "Usage: kcode coverage:evidence <coverage.php> <repository> <revision> <run_id> <output.json>\n");
     exit(2);
@@ -84,12 +110,12 @@ foreach (testsPerLine($coverage) as $file => $entries) {
         if ($ids === null) {
             continue;
         }
-        if (! is_array($ids) || $line < 1) {
+        if ($line < 1) {
             throw new RuntimeException('Invalid coverage line');
         }
 
         $tests = [];
-        foreach ($ids as $id) {
+        foreach (testIds($ids) as $id) {
             // PHPUnit IDs are Class::method or Class::method#dataset. Dataset IDs are deliberately
             // retained as unresolved: the raw ID alone cannot tell a named numeric dataset from an index.
             if (preg_match('/\A([^:#]+)::([^:#]+)\z/', $id, $match) !== 1) {

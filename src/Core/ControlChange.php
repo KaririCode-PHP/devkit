@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * What the configuration of a project says about one control of a profile.
+ * Says what the configuration of a project changes about one control of an assurance profile.
  *
  * @internal
  */

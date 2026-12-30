@@ -7,13 +7,16 @@ namespace KaririCode\Devkit\Performance;
 use KaririCode\Devkit\Core\ProjectContext;
 
 /**
- * Projects the plan of the instruction gate into the document the complexity checks read: the lanes that a
- * baseline entry may name as its hot path, and the exact workload of the lane that the legacy entries rest on.
+ * Writes the plan of the instruction gate as the document the complexity checks read: the lanes that a baseline entry
+ * may name as its hot path, and the exact workload of the benchmark that the legacy entries rest on.
  *
  * @internal
  */
 final class ComplexityLanesRecord
 {
+    /** The benchmark that the legacy entries of a complexity baseline rest on. */
+    private const string LEGACY_BENCHMARK = 'parser-nikic';
+
     /** @return array<string, mixed> */
     public static function fields(BenchmarkPlan $plan, ProjectContext $context): array
     {
@@ -40,7 +43,7 @@ final class ComplexityLanesRecord
     /** @return array<string, mixed>|null */
     private static function legacy(BenchmarkPlan $plan, ProjectContext $context): ?array
     {
-        $benchmark = $plan->benchmarks['parser-nikic'] ?? null;
+        $benchmark = $plan->benchmarks[self::LEGACY_BENCHMARK] ?? null;
 
         return null === $benchmark ? null : [
             'script' => $context->relativize($benchmark->workload->script),

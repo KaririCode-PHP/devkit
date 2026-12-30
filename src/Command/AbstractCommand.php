@@ -19,7 +19,8 @@ use const STDIN;
 use const STDOUT;
 
 /**
- * Base command with output formatting, option parsing, and exit-code handling.
+ * Gives the commands of kcode what they share: how they present themselves, how they print and how they read their
+ * options.
  *
  * @internal
  *
@@ -27,6 +28,12 @@ use const STDOUT;
  */
 abstract class AbstractCommand
 {
+    /** The width of the lines above and below the title of a command. */
+    private const int RULER_WIDTH = 60;
+
+    /** The answers that confirm a question, in English and in Portuguese. */
+    private const array CONFIRMING = ['y', 'yes', 'sim', 's'];
+
     abstract public function name(): string;
 
     abstract public function description(): string;
@@ -37,8 +44,8 @@ abstract class AbstractCommand
     /**
      * Whether the command runs toolchain binaries.
      *
-     * When true, Application prepares the toolchain first (container start
-     * in `--docker` mode, `.kcode/` provisioning inside KaririCode components).
+     * When true, Application prepares the toolchain first: it starts the container in `--docker` mode and
+     * provisions `.kcode/` in a project that adopted Devkit.
      *
      * @since 1.2.0
      */
@@ -130,7 +137,7 @@ abstract class AbstractCommand
 
     protected function banner(string $title): void
     {
-        $ruler = str_repeat('─', 60);
+        $ruler = str_repeat('─', self::RULER_WIDTH);
         $this->line("\033[36m{$ruler}\033[0m");
         $this->line("\033[1m  {$title}\033[0m");
         $this->line("\033[36m{$ruler}\033[0m");
@@ -161,7 +168,7 @@ abstract class AbstractCommand
             return $default;
         }
 
-        return \in_array(strtolower($input), ['y', 'yes', 'sim', 's'], true);
+        return \in_array(strtolower($input), self::CONFIRMING, true);
     }
 
     // ── Argument Helpers ──────────────────────────────────────────

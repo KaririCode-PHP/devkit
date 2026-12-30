@@ -51,6 +51,30 @@ final class InitCommandTest extends KcodeTestCase
         $this->assertSame("<?php return ['phpstan_level' => 8];\n", file_get_contents($devkitPhp));
     }
 
+    /** The scaffold documents the settings, so each value it shows as a default has to be the one kcode uses. */
+    #[Test]
+    public function theScaffoldShowsTheDefaultLevelsAndTools(): void
+    {
+        $files = ['composer.json', 'phpstan.neon', 'psalm.xml'];
+        $generated = fn(): array => array_map(fn(string $file): string => (string) file_get_contents($this->projectRoot . '/.kcode/' . $file), $files);
+        $this->kcode(['init', '--skip-install', '--config']);
+        $defaults = $generated();
+        $devkitPhp = $this->projectRoot . '/devkit.php';
+        $scaffold = (string) file_get_contents($devkitPhp);
+        $this->assertStringContainsString('0–10, the highest is the strictest (default: 9)', $scaffold);
+        $this->assertStringContainsString('1–8, the lowest is the strictest (default: 3)', $scaffold);
+
+        // Enable the settings, which the scaffold comments out, and keep the ones whose defaults no project changes.
+        file_put_contents($this->projectRoot . '/enabled.php', preg_replace('~^    // (?!──)~m', '    ', $scaffold));
+        $shown = array_intersect_key(require $this->projectRoot . '/enabled.php', array_flip(['phpstan_level', 'psalm_level', 'tools']));
+        $this->assertCount(3, $shown);
+        file_put_contents($devkitPhp, '<?php return ' . var_export($shown, true) . ';');
+        $result = $this->kcode(['init', '--skip-install']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame($defaults, $generated());
+    }
+
     #[Test]
     public function exitsWithTheExitCodeOfAFailedInstallAndSaysHowToRetryIt(): void
     {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Exception;
 
 use KaririCode\Contract\Exception\Runtime;
+use KaririCode\Devkit\Core\ProcessExecutor;
 use RuntimeException;
 
 /**
@@ -19,9 +20,9 @@ final class PerfProfilingExecutionException extends RuntimeException implements 
         parent::__construct(message: $message, code: 9708);
     }
 
-    public static function deadlineExceeded(): self
+    public static function deadlineExceeded(int $seconds): self
     {
-        return new self('The profiling workload exceeded 30 seconds; evidence is incomplete.', 124);
+        return new self(\sprintf('The profiling workload exceeded %d seconds; evidence is incomplete.', $seconds), ProcessExecutor::TIMED_OUT);
     }
 
     public static function workloadFailed(int $exitCode): self

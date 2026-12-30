@@ -9,11 +9,11 @@ use KaririCode\Devkit\Core\ProjectContext;
 use Override;
 
 /**
- * Generates `.kcode/phpunit.xml.dist`.
+ * Generates `.kcode/phpunit.xml.dist`, which tells PHPUnit the test suites, the source they cover and the reports to
+ * write.
  *
- * All caches and reports are routed to `.kcode/build/` to keep
- * the project root clean. Bootstrap points to `../vendor/autoload.php`
- * relative to the generated config location.
+ * All caches and reports go to `.kcode/build/`, so the root of the project stays clean. The paths in the file are
+ * relative to `.kcode/`.
  *
  * @internal
  *

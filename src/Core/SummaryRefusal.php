@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * Why an assurance summary, or a report beside it, does not verify, and what that means for the caller.
+ * Says why an assurance summary, or a report beside it, does not verify, and what that means for the caller.
  *
  * @internal
  */

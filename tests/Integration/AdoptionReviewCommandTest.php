@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Integration;
 use const JSON_THROW_ON_ERROR;
 
 use KaririCode\Devkit\Command\AdoptionReviewCommand;
+use KaririCode\Devkit\Command\AdoptionReviewRequest;
 use KaririCode\Devkit\Core\AdoptionComparison;
 use KaririCode\Devkit\Core\AdoptionComparisonRecord;
 use KaririCode\Devkit\Core\AdoptionEvidenceReader;
@@ -26,6 +27,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(AdoptionRun::class)]
 #[CoversClass(AdoptionScenario::class)]
 #[CoversClass(AdoptionScenarioReader::class)]
+#[CoversClass(AdoptionReviewRequest::class)]
 final class AdoptionReviewCommandTest extends KcodeTestCase
 {
     private const string SCENARIO = __DIR__ . '/../../examples/adoption-review/checkout.json';

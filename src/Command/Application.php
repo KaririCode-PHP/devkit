@@ -21,11 +21,12 @@ use const STDOUT;
 use Throwable;
 
 /**
- * Zero-dependency CLI application router.
+ * Runs the command that the command line names, once the toolchain or the container it needs is ready, and returns its
+ * exit status.
  *
- * Parses `argv`, resolves command by name, and dispatches execution.
- * Handles `--help`, `--version`, and unknown-command fallback. After a
- * command name, `--help` prints that command's help and runs nothing.
+ * It also answers `--help`, `--version` and a command it does not know. After the name of a command, `--help` prints
+ * the help of that command and runs nothing; a command that forwards its arguments to another program takes it only as
+ * the first of them.
  *
  * @internal
  *
@@ -40,6 +41,9 @@ final class Application
         ['name' => '--docker', 'alias' => null, 'description' => 'Run tools inside the PHP container (KCODE_DOCKER=1)'],
         ['name' => '--no-docker', 'alias' => null, 'description' => 'Run tools on the host even when devkit.php enables Docker'],
     ];
+
+    /** The options that ask for help. */
+    private const array HELP = ['--help', '-h'];
 
     /** @var array<string, AbstractCommand> */
     private array $commands = [];
@@ -174,13 +178,13 @@ final class Application
         $options = false === $end ? $argv : \array_slice($argv, 0, $end);
         $asking = $command->forwardsArguments() ? \array_slice($options, 0, 1) : $options;
 
-        return [] !== array_intersect($asking, ['--help', '-h']);
+        return [] !== array_intersect($asking, self::HELP);
     }
 
     /** @param list<string> $argv */
     private function isHelp(array $argv): bool
     {
-        return \in_array($argv[0] ?? '', ['--help', '-h', 'help'], true);
+        return \in_array($argv[0] ?? '', [...self::HELP, 'help'], true);
     }
 
     /** @param list<string> $argv */

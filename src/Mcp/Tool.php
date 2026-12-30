@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Mcp;
 
-use KaririCode\Devkit\Exception\InvalidMcpToolCallException;
-
 /**
- * One kcode command an agent may call.
+ * Describes one kcode command to the agent that may call it, and turns a call into the command line.
  *
  * @internal
  */
@@ -30,13 +28,12 @@ final readonly class Tool
     ) {}
 
     /**
-     * The kcode arguments of a call, with the values the agent gave.
+     * The kcode arguments of a call, with the values the agent gave, or why the tool does not take them.
      *
      * @param array<array-key, mixed> $values By the name of the argument
-     * @return list<string>
-     * @throws InvalidMcpToolCallException When the tool has no such argument, or the argument does not accept its value
+     * @return list<string>|CallRefusal
      */
-    public function commandLine(array $values): array
+    public function commandLine(array $values): array|CallRefusal
     {
         $line = $this->command;
 
@@ -44,10 +41,16 @@ final readonly class Tool
             $argument = ToolArgument::tryFrom((string) $key);
 
             if (null === $argument || ! \in_array($argument, $this->arguments, true)) {
-                throw InvalidMcpToolCallException::unknownArgument($this->name, (string) $key);
+                return CallRefusal::unknownArgument($this->name, (string) $key);
             }
 
-            $line[] = $argument->option($values[$key]);
+            $option = $argument->option($values[$key]);
+
+            if (null === $option) {
+                return CallRefusal::invalidValue($argument);
+            }
+
+            $line[] = $option;
         }
 
         return $line;

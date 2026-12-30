@@ -91,24 +91,21 @@ final class CognitiveComplexity
     private function children(Node $node): iterable
     {
         foreach ($node->getSubNodeNames() as $name) {
-            $value = $node->{$name};
-            if ($value instanceof Node) {
-                yield $value;
-            } elseif (\is_array($value)) {
-                yield from $this->nodeItems($value);
-            }
+            yield from $this->nodes($node->{$name});
         }
     }
 
-    /** @param array<mixed> $values
-     *  @return iterable<Node>
-     */
-    private function nodeItems(array $values): iterable
+    /** @return iterable<Node> The nodes that a member of a node holds: the member itself, or the entries of a list */
+    private function nodes(mixed $member): iterable
     {
-        foreach ($values as $value) {
-            if ($value instanceof Node) {
-                yield $value;
+        if ($member instanceof Node) {
+            yield $member;
+        }
+        foreach (\is_array($member) ? $member : [] as $item) {
+            if (! $item instanceof Node) {
+                continue;
             }
+            yield $item;
         }
     }
 }

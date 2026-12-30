@@ -38,7 +38,7 @@ This specification defines the tool runner contract, process execution model, bi
 ```php
 interface ToolRunner
 {
-    public function toolName(): string;
+    public function tool(): QualityTool;
     public function isAvailable(): bool;
     public function run(array $arguments = []): ToolResult;
 }
@@ -48,7 +48,7 @@ interface ToolRunner
 
 | Method | Requirement |
 |---|---|
-| `toolName()` | Returns a stable, unique identifier used as registry key |
+| `tool()` | Returns the tool it runs; its value is the stable, unique name used as registry key and in every report |
 | `isAvailable()` | Returns `true` if and only if the binary can be resolved |
 | `run()` | Always returns a `ToolResult` — never throws for tool failures |
 
@@ -62,13 +62,13 @@ interface ToolRunner
 | Tool exits non-zero | `exitCode: N, stdout/stderr: tool output` |
 | Process spawn failure | `exitCode: 127, stderr: 'Failed to spawn process...'` |
 
-Exceptions are only thrown for programming errors (e.g., unknown tool name in `Devkit::run()`).
+Exceptions are only thrown for programming errors (e.g., a tool without a registered runner in `Devkit::run()`).
 
 ## 4. `AbstractToolRunner`
 
 ### 4.1 Template method pattern
 
-Concrete runners implement `toolName()` of the interface and two abstract methods:
+Concrete runners implement `tool()` of the interface and two abstract methods:
 
 ```php
 // illustrative: an excerpt, not a program
@@ -276,7 +276,7 @@ Command receives:
   extraArgs:    ['--coverage-html', '/project/.kcode/build/coverage', '--testsuite', 'Unit']
   passthrough:  ['--filter=testExample']   (--coverage and --suite=Unit consumed)
 
-↓ Devkit::run('phpunit', allArgs)
+↓ Devkit::run(QualityTool::PhpUnit, allArgs)
 
 Runner prepends the binary and its defaults:
   ['/project/.kcode/vendor/bin/phpunit', '--configuration', '/project/.kcode/phpunit.xml.dist',

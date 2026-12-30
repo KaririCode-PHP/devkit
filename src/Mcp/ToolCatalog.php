@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Mcp;
 
-use KaririCode\Devkit\Exception\InvalidMcpToolCallException;
-
 /**
- * The kcode commands the MCP server exposes, as MCP tools. Each tool is one existing command; none of them
+ * Lists the kcode commands that the MCP server exposes, as MCP tools. Each tool is one existing command; none of them
  * changes project source files, runs an arbitrary program, manages containers or attacks an application.
  *
  * @internal
@@ -15,10 +13,11 @@ use KaririCode\Devkit\Exception\InvalidMcpToolCallException;
 final readonly class ToolCatalog
 {
     /**
-     * @param string|null $name The name a call gives, or null when it gives none
-     * @throws InvalidMcpToolCallException When no tool has the name
+     * The tool a call names; null when none has the name.
+     *
+     * @param string|null $name The name the call gives, or null when it gives none
      */
-    public function tool(?string $name): Tool
+    public function tool(?string $name): ?Tool
     {
         foreach ($this->tools() as $tool) {
             if ($name === $tool->name) {
@@ -26,7 +25,7 @@ final readonly class ToolCatalog
             }
         }
 
-        throw InvalidMcpToolCallException::unknownTool($name);
+        return null;
     }
 
     /**

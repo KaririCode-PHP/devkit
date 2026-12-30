@@ -7,8 +7,9 @@ namespace KaririCode\Devkit\Architecture;
 use KaririCode\Devkit\Core\Decoded;
 
 /**
- * Checks the trusted plan against the pinned catalog and authorized verifiers.
- * The catalog is experimental; membership does not establish applicability.
+ * Holds an assessment to its policy: every obligation must be in the pinned catalog, and an observation may speak only
+ * for an obligation of the plan and by the verifier authorized for it. The catalog is experimental: that a requirement
+ * is in it does not say that the requirement applies.
  *
  * @internal
  */
@@ -19,7 +20,7 @@ final readonly class TrustedPolicyEnforcement
 
     public function acceptsCatalog(TrustedPolicy $policy, string $catalogBytes): bool
     {
-        if (\strlen($catalogBytes) > TrustedPolicyLoader::MAX_CATALOG_BYTES || ! hash_equals($policy->catalogSha256, hash('sha256', $catalogBytes))) {
+        if (\strlen($catalogBytes) > TrustedPolicyLoader::MAX_CATALOG_BYTES || ! $policy->catalogSha256->matches($catalogBytes)) {
             return false;
         }
         $ids = $this->catalogIds(Decoded::array(json_decode($catalogBytes, true, self::MAX_DEPTH)) ?? []);
@@ -67,9 +68,9 @@ final readonly class TrustedPolicyEnforcement
         $authorized = $policy->requirementVerifiers[$expected->requirementId] ?? null;
 
         return \array_key_exists($expected->requirementId, $policy->required)
-            && $policy->catalogSha256 === $expected->subject->catalogSha256
+            && $policy->catalogSha256->equals($expected->subject->catalogSha256)
             && null !== $authorized && isset($policy->verifiers[$authorized])
             && $authorized === $expected->verifier->id
-            && hash_equals($policy->verifiers[$authorized], $expected->verifier->sha256);
+            && $policy->verifiers[$authorized]->equals($expected->verifier->sha256);
     }
 }

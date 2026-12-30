@@ -8,7 +8,7 @@ use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Exception\InvalidPerformancePolicyException;
 
 /**
- * Decodes and validates the performance configuration at its input boundary.
+ * Reads the `performance` entry of devkit.php for both performance gates, and refuses a key that neither of them knows.
  *
  * @internal
  */

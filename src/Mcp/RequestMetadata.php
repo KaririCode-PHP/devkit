@@ -8,8 +8,8 @@ use KaririCode\Devkit\Core\Decoded;
 use stdClass;
 
 /**
- * What a request says about itself in `params._meta`, where the stateless revision carries the protocol
- * version and the capabilities of the client on every request.
+ * Reads what a request says about itself in `params._meta`, where the stateless revision carries the protocol version
+ * and the capabilities of the client on every request.
  *
  * @internal
  */

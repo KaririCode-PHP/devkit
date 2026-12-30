@@ -230,20 +230,18 @@ final class SourceConformanceTest extends TestCase
 
     /**
      * §8.4: what a tool, a file or a project answers is never the fault of a request's caller. The one request Devkit
-     * answers is a call of an MCP tool. The interfaces decide the family, as `Category::of()` of `kariricode/exception`
-     * does; Devkit does not require that package.
+     * answers is a call of an MCP tool, and it refuses one with a CallRefusal, not with an exception. The interfaces
+     * decide the family, as `Category::of()` of `kariricode/exception` does; Devkit does not require that package.
      */
     #[Test]
-    public function onlyAMalformedMcpCallIsAFaultOfTheCaller(): void
+    public function noExceptionIsAFaultOfTheCaller(): void
     {
-        $faults = [];
         foreach (self::sourceTypes() as $file => $type) {
-            $families = str_contains($file, '/src/Exception/') ? array_intersect(self::CLIENT_FAULTS, class_implements('KaririCode\\Devkit\\Exception\\' . $type->name?->toString()) ?: []) : [];
-            if ([] !== $families) {
-                $faults[$type->name?->toString() ?? ''] = array_values($families);
+            if (str_contains($file, '/src/Exception/')) {
+                $families = class_implements('KaririCode\\Devkit\\Exception\\' . $type->name?->toString()) ?: [];
+                self::assertSame([], array_intersect(self::CLIENT_FAULTS, $families), $file);
             }
         }
-        self::assertSame(['InvalidMcpToolCallException' => [Protocol::class]], $faults);
     }
 
     #[Test]

@@ -7,7 +7,7 @@ namespace KaririCode\Devkit\Core;
 use KaririCode\Devkit\Exception\InvalidAssurancePlanException;
 
 /**
- * The effective plan of `kcode assure`: the controls a profile selects and what the project changes in it.
+ * Holds the effective plan of `kcode assure`: the controls a profile selects and what the project changes in it.
  * Nothing here runs a control.
  *
  * @internal

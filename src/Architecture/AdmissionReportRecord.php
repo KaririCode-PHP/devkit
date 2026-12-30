@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Architecture;
 
+use KaririCode\Devkit\ValueObject\Sha256;
+
 /**
- * Projects an admission decision into its versioned report, which names the policy and the catalog it was taken by.
+ * Writes the report of an admission decision, which names the policy and the catalog the decision was taken by.
  *
  * @internal
  */
@@ -17,8 +19,8 @@ final class AdmissionReportRecord
         return [
             'schemaVersion' => '0.1',
             'scope' => 'experimental-architecture-admission',
-            'policySha256' => hash('sha256', $plan->policyBytes),
-            'catalogSha256' => hash('sha256', $plan->catalogBytes),
+            'policySha256' => Sha256::of($plan->policyBytes)->digits,
+            'catalogSha256' => Sha256::of($plan->catalogBytes)->digits,
             'exitCode' => $decision->verdict->exitCode(),
             'verdict' => $decision->verdict->value,
             'rejected' => $decision->rejected,

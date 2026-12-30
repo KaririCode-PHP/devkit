@@ -28,7 +28,7 @@ final readonly class ToolReportRecord
         $tools = array_map(self::entry(...), $results);
 
         foreach ($skipped as $tool => $reason) {
-            $tools[] = ['tool' => $tool, 'status' => 'skipped', 'exit_code' => null, 'seconds' => 0.0, 'output' => $reason];
+            $tools[] = ['tool' => $tool, 'status' => ToolStatus::Skipped->value, 'exit_code' => null, 'seconds' => 0.0, 'output' => $reason];
         }
 
         return [
@@ -36,7 +36,7 @@ final readonly class ToolReportRecord
             'command' => $command,
             'passed' => 0 === $exitCode,
             'exit_code' => $exitCode,
-            'total_seconds' => round(array_sum(array_map(static fn(ToolResult $result): float => $result->elapsedSeconds, $results)), 3),
+            'total_seconds' => round(array_sum(array_map(static fn(ToolResult $result): float => $result->elapsedSeconds, $results)), ToolResult::DECIMALS),
             'tools' => $tools,
         ];
     }
@@ -46,9 +46,9 @@ final readonly class ToolReportRecord
     {
         return [
             'tool' => $result->toolName,
-            'status' => $result->success ? 'passed' : 'failed',
+            'status' => ($result->success ? ToolStatus::Passed : ToolStatus::Failed)->value,
             'exit_code' => $result->exitCode,
-            'seconds' => round($result->elapsedSeconds, 3),
+            'seconds' => round($result->elapsedSeconds, ToolResult::DECIMALS),
             'output' => trim(TerminalOutput::plain($result->stdout . "\n" . $result->stderr)),
         ];
     }

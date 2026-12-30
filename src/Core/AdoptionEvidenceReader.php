@@ -7,7 +7,7 @@ namespace KaririCode\Devkit\Core;
 use KaririCode\Devkit\Exception\InvalidAdoptionEvidenceException;
 
 /**
- * Types the run a participant recorded, once its evidence names the scenario it is compared with.
+ * Reads the run a participant recorded from its document, once the document names the exercise it is compared with.
  *
  * @internal
  */
@@ -16,7 +16,7 @@ final readonly class AdoptionEvidenceReader
     /** @param array<string, mixed> $input The decoded evidence document */
     public static function read(array $input, AdoptionScenario $scenario): AdoptionRun
     {
-        foreach (['version' => 1, 'scenario' => $scenario->id, 'revision' => $scenario->revision, 'profile' => $scenario->profile->value] as $field => $expected) {
+        foreach (['version' => AdoptionScenario::VERSION, 'scenario' => $scenario->id, 'revision' => $scenario->revision->digits, 'profile' => $scenario->profile->value] as $field => $expected) {
             if ($expected !== ($input[$field] ?? null)) {
                 throw InvalidAdoptionEvidenceException::unexpectedIdentity($field);
             }

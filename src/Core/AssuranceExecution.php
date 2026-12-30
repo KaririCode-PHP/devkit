@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * Where the tools of an assurance run were started.
+ * Says where the tools of an assurance run were started.
  *
  * @internal
  */

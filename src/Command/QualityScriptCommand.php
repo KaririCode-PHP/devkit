@@ -12,28 +12,23 @@ use KaririCode\Devkit\Performance\ComplexityLaneContext;
 use Override;
 
 /**
- * Exposes versioned quality scripts bundled with kcode in the target project.
- * A script that applies rules of the KaririCode Specification, such as the
- * complexity budgets, gets the bundled specification manifest as its first
- * argument, once the manifest matches its pin. The complexity script also gets
- * the lanes of the instruction gate that devkit.php declares, against which it
- * checks a baseline entry kept for a hot path (§13.5).
+ * Runs one of the quality scripts that kcode bundles, as a command of its own.
+ *
+ * A script that applies rules of the KaririCode Specification, such as the complexity budgets, gets the bundled
+ * specification manifest as its first argument, once the manifest matches its pin. The complexity script also gets the
+ * lanes of the instruction gate that devkit.php declares, against which it checks a baseline entry kept for a hot path
+ * (§13.5).
  *
  * @internal
  */
 final class QualityScriptCommand extends AbstractCommand
 {
-    private readonly QualityScript $script;
-
-    public function __construct(private readonly string $commandName)
-    {
-        $this->script = QualityScript::of($commandName);
-    }
+    public function __construct(private readonly QualityScript $script) {}
 
     #[Override]
     public function name(): string
     {
-        return $this->commandName;
+        return $this->script->command;
     }
 
     #[Override]
@@ -45,7 +40,7 @@ final class QualityScriptCommand extends AbstractCommand
     #[Override]
     protected function usage(): string
     {
-        return 'kcode ' . $this->commandName . ' ' . $this->script->synopsis;
+        return 'kcode ' . $this->script->command . ' ' . $this->script->synopsis;
     }
 
     #[Override]
@@ -70,7 +65,7 @@ final class QualityScriptCommand extends AbstractCommand
     public function incomplete(array $arguments): int
     {
         return \in_array('--json', $arguments, true)
-            ? $this->printToolReport($this->commandName, 2, [], [$this->commandName => 'Check could not complete. See standard error.'])
+            ? $this->printToolReport($this->script->command, 2, [], [$this->script->command => 'Check could not complete. See standard error.'])
             : 2;
     }
 
@@ -103,9 +98,9 @@ final class QualityScriptCommand extends AbstractCommand
         }
 
         unset($arguments[$json]);
-        $result = $executor->execute($this->commandName, ['php', ...array_values($arguments)]);
+        $result = $executor->execute($this->script->command, ['php', ...array_values($arguments)]);
 
-        return $this->printToolReport($this->commandName, self::checkStatus($result->exitCode), [$result]);
+        return $this->printToolReport($this->script->command, self::checkStatus($result->exitCode), [$result]);
     }
 
     private static function checkStatus(int $status): int

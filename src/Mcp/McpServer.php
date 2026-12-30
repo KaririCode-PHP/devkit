@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Mcp;
 
 /**
- * The stdio transport of MCP: one JSON-RPC message per line in each direction, until the client closes
- * standard input. Nothing but protocol messages is written to standard output.
+ * Carries the messages of the Model Context Protocol between the client and the server over stdio: one JSON-RPC message
+ * per line in each direction, until the client closes standard input. Nothing but protocol messages is written to
+ * standard output.
  *
  * @internal
  */

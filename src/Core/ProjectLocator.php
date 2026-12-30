@@ -9,7 +9,7 @@ use const DIRECTORY_SEPARATOR;
 use KaririCode\Devkit\Exception\ProjectManifestNotFoundException;
 
 /**
- * Locates the project root for a globally installed `kcode`.
+ * Finds the root of the project that kcode was started in.
  *
  * `kcode` may be invoked from any directory inside a project (for example
  * `src/Rule/`). The locator walks up the directory tree until it finds the

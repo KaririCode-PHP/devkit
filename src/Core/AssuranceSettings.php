@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * The `assurance` entry of devkit.php: the profile a project runs by default and what it changes in each profile.
+ * Holds the `assurance` entry of devkit.php: the profile a project runs by default and what it changes in each
+ * profile.
  *
  * @internal
  */

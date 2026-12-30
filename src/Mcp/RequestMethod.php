@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Mcp;
 
 /**
- * The methods of the Model Context Protocol this server answers.
+ * Names the methods of the Model Context Protocol that this server answers.
  *
  * @internal
  */

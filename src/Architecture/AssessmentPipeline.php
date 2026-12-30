@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Architecture;
 
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Experimental assessment over bytes delivered by a trusted evidence transport.
- * The transport must authenticate the exact bytes and bind the expected context.
- * This class is not itself a provenance verifier or a release gate.
+ * Turns the observations delivered for an assessment into its decision: it reads each one, holds back what does not
+ * match its digest, its context or its artifacts, and weighs the rest against the obligations. The transport must
+ * authenticate the exact bytes and bind the expected context. The assessment is experimental, and it is neither a check
+ * of provenance nor a release gate.
  *
  * @internal
  */
@@ -57,9 +59,9 @@ final readonly class AssessmentPipeline
         return $this->admission->evaluate($required, $this->consistency->summarize($states))->withInvalidEvidence($invalid);
     }
 
-    private function decode(string $bytes, string $trustedDigest): ?Observation
+    private function decode(string $bytes, Sha256 $trustedDigest): ?Observation
     {
-        if (\strlen($bytes) > self::MAX_OBSERVATION_BYTES || ! hash_equals($trustedDigest, hash('sha256', $bytes))) {
+        if (\strlen($bytes) > self::MAX_OBSERVATION_BYTES || ! $trustedDigest->matches($bytes)) {
             return null;
         }
 

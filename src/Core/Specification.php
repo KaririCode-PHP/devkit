@@ -8,16 +8,17 @@ use const JSON_THROW_ON_ERROR;
 
 use JsonException;
 use KaririCode\Devkit\Exception\BundledSpecificationException;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * The KaririCode Specification that this build of kcode checks against.
+ * Gives kcode the rules of the KaririCode Specification that this build checks against.
  *
- * The specification repository generates manifest.json from its own text. kcode bundles that file byte
- * for byte, at the commit that pin.json names, in resources/specification/, and keeps no copy of the text
- * and no rule of its own: the complexity budgets, the declarations of a component, the quality gate and
- * the performance rules with the defaults of the instruction gate come from the manifest. The manifest
- * is checked against the SHA-256 of its pin before anything reads it, and a manifest that differs from
- * its pin, or that lacks a rule kcode reads, stops the command.
+ * The specification repository generates manifest.json from its own text. kcode bundles that file byte for byte, at the
+ * commit that pin.json names, in resources/specification/, and keeps no copy of the text and no rule of its own: the
+ * complexity budgets, the declarations of a component, the quality gate and the performance rules with the defaults of
+ * the instruction gate come from the manifest. The manifest is checked against the SHA-256 of its pin before anything
+ * reads it, and a manifest that differs from its pin, or that lacks a rule kcode reads, stops the command.
  *
  * @internal
  */
@@ -28,6 +29,9 @@ final readonly class Specification
 
     /** The deepest nesting that is decoded. */
     private const int MAX_DEPTH = 64;
+
+    /** The digits of a revision that a person reads, as Git shortens it. */
+    private const int SHORT_REVISION = 7;
 
     /**
      * @param array<int, string>       $arfaLevels              ARFA level number => level name
@@ -40,7 +44,7 @@ final readonly class Specification
      */
     private function __construct(
         public string $repository,
-        public string $revision,
+        public GitRevision $revision,
         public string $version,
         public string $status,
         public string $arfaVersion,
@@ -72,7 +76,8 @@ final readonly class Specification
     {
         $pin = self::document(self::read($directory . '/pin.json'), 'pin.json');
         $manifest = self::read($directory . '/manifest.json');
-        if (! hash_equals(self::need($pin->string('manifestSha256'), 'pin.json manifestSha256'), hash('sha256', $manifest))) {
+        $digest = Sha256::tryFrom(self::need($pin->string('manifestSha256'), 'pin.json manifestSha256'));
+        if (true !== $digest?->matches($manifest)) {
             throw BundledSpecificationException::pinMismatch();
         }
 
@@ -90,7 +95,7 @@ final readonly class Specification
 
         return new self(
             repository: self::need($pin->string('repository'), 'pin.json repository'),
-            revision: self::need($pin->string('revision'), 'pin.json revision'),
+            revision: self::need(GitRevision::tryFrom($pin->string('revision') ?? ''), 'pin.json revision'),
             version: self::need($kariricode->string('version'), 'specifications.kariricode.version'),
             status: self::need($kariricode->string('status'), 'specifications.kariricode.status'),
             arfaVersion: self::need($kariricode->string('arfa'), 'specifications.kariricode.arfa'),
@@ -124,7 +129,7 @@ final readonly class Specification
     /** The repository and pinned revision of the bundled manifest. */
     public function source(): string
     {
-        return $this->repository . '@' . substr($this->revision, 0, 7);
+        return $this->repository . '@' . substr($this->revision->digits, 0, self::SHORT_REVISION);
     }
 
     private static function read(string $path): string

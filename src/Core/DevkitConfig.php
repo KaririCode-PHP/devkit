@@ -10,15 +10,13 @@ use KaririCode\Devkit\Exception\InvalidDevkitConfigurationException;
 use KaririCode\Devkit\ValueObject\ConfigurationValueShape;
 
 /**
- * Loads and validates `devkit.php` project overrides from the project root.
+ * Reads the settings that a project keeps in its `devkit.php`, and refuses one of the wrong type.
  *
- * The config file is optional. When absent, all defaults apply.
- * When present, it must return an associative array. Unknown keys
- * are silently ignored (forward-compatible with future versions).
+ * The file is optional: without it, every setting has its default. It must return an array. A key that kcode does not
+ * know is ignored, so a file written for a later version still works.
  *
- * The file lives at the project root (not inside `.kcode/`) because
- * `.kcode/` is gitignored. Overrides are user-owned configuration
- * that must survive `git clone`.
+ * The file lives at the root of the project and not inside `.kcode/`, which is not committed: the settings belong to
+ * the project and must survive `git clone`.
  *
  * ## Supported Keys
  *
@@ -29,8 +27,8 @@ use KaririCode\Devkit\ValueObject\ConfigurationValueShape;
  *     'project_name'     => 'example/library',
  *     'namespace'        => 'KaririCode\\Parser',
  *     'php_version'      => '8.4',
- *     'phpstan_level'    => 9,                // 0–9
- *     'psalm_level'      => 3,                // 1–9
+ *     'phpstan_level'    => 9,                // 0 to 10 in PHPStan 2; the highest is the strictest
+ *     'psalm_level'      => 3,                // 1 to 8; the lowest is the strictest
  *     'source_dirs'      => ['src'],          // relative to project root
  *     'test_dirs'        => ['tests'],
  *     'exclude_dirs'     => ['src/Contract'], // excluded from analysis
@@ -39,7 +37,7 @@ use KaririCode\Devkit\ValueObject\ConfigurationValueShape;
  *     'cs_fixer_rules'   => [],               // MERGED with selected profile defaults
  *     'rector_sets'      => [],               // REPLACES selected profile defaults
  *     'tools'            => [                 // version constraints (optional)
- *         'phpunit'       => '^11.0',
+ *         'phpunit'       => '^12.5',
  *         'phpstan'       => '^2.0',
  *         'php-cs-fixer'  => '^3.64',
  *         'rector'        => '^2.0',
@@ -80,7 +78,8 @@ use KaririCode\Devkit\ValueObject\ConfigurationValueShape;
  */
 final readonly class DevkitConfig
 {
-    private const string CONFIG_FILE = 'devkit.php';
+    /** The file at the root of a project that holds its settings. */
+    public const string FILE = 'devkit.php';
 
     /** @var array<array-key, mixed> */
     public array $overrides;
@@ -90,7 +89,7 @@ final readonly class DevkitConfig
 
     public function __construct(string $projectRoot)
     {
-        $configPath = $projectRoot . DIRECTORY_SEPARATOR . self::CONFIG_FILE;
+        $configPath = $projectRoot . DIRECTORY_SEPARATOR . self::FILE;
         $this->exists = is_file($configPath);
 
         if (! $this->exists) {

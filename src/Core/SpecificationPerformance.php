@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * The algorithmic cost (§13.3) and the instruction gate (§13.4) of the KaririCode Specification, as
- * `rules.performance` of its manifest states them: the rules a loop is checked against, the exponents
- * that prove each, and the defaults of the gate. kcode applies these values and keeps no copy of them:
- * `kcode perf:cachegrind` takes its default modes, tolerance and warm-up from here, and the tests check
- * the rules of `kcode perf:audit` and the names of both commands against them.
+ * Gives both performance gates their rules, as `rules.performance` of the manifest of the KaririCode Specification
+ * states them: the rules a loop is checked against, with the exponents that prove each (§13.3), and the defaults of the
+ * instruction gate (§13.4).
+ *
+ * kcode applies these values and keeps no copy of them: `kcode perf:cachegrind` takes its default modes, tolerance and
+ * warm-up from here, and the tests check the rules of `kcode perf:audit` and the names of both commands against them.
  *
  * @internal
  */

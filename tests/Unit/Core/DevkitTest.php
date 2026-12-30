@@ -16,7 +16,9 @@ use KaririCode\Devkit\Core\ProjectContext;
 use KaririCode\Devkit\Core\ProjectDetector;
 use KaririCode\Devkit\Core\ProjectLocator;
 use KaririCode\Devkit\Exception\DevkitException;
+use KaririCode\Devkit\Exception\UnknownDevkitToolException;
 use KaririCode\Devkit\ValueObject\QualityReport;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -29,6 +31,7 @@ use RuntimeException;
 use SplFileInfo;
 
 #[CoversClass(Devkit::class)]
+#[CoversClass(UnknownDevkitToolException::class)]
 #[UsesClass(ProjectContext::class)]
 #[UsesClass(ProjectDetector::class)]
 #[UsesClass(ProjectLocator::class)]
@@ -118,61 +121,60 @@ final class DevkitTest extends TestCase
     public function addRunnerRegistersRunner(): void
     {
         $runner = $this->createStub(ToolRunner::class);
-        $runner->method('toolName')->willReturn('test-runner');
+        $runner->method('tool')->willReturn(QualityTool::Psalm);
 
         $this->devkit->addRunner($runner);
-        $this->assertContains('test-runner', $this->devkit->registeredTools());
+        $this->assertSame([QualityTool::Psalm], $this->devkit->registeredTools());
     }
 
     #[Test]
     public function registeredToolsReturnsToolNames(): void
     {
         $runner1 = $this->createStub(ToolRunner::class);
-        $runner1->method('toolName')->willReturn('phpunit');
+        $runner1->method('tool')->willReturn(QualityTool::PhpUnit);
 
         $runner2 = $this->createStub(ToolRunner::class);
-        $runner2->method('toolName')->willReturn('phpstan');
+        $runner2->method('tool')->willReturn(QualityTool::PhpStan);
 
         $this->devkit->addRunner($runner1);
         $this->devkit->addRunner($runner2);
 
-        $this->assertContains('phpunit', $this->devkit->registeredTools());
-        $this->assertContains('phpstan', $this->devkit->registeredTools());
+        $this->assertSame([QualityTool::PhpUnit, QualityTool::PhpStan], $this->devkit->registeredTools());
     }
 
     #[Test]
     public function isToolAvailableReturnsTrueWhenRunnerIsAvailable(): void
     {
         $runner = $this->createStub(ToolRunner::class);
-        $runner->method('toolName')->willReturn('my-tool');
+        $runner->method('tool')->willReturn(QualityTool::Rector);
         $runner->method('isAvailable')->willReturn(true);
 
         $this->devkit->addRunner($runner);
-        $this->assertTrue($this->devkit->isToolAvailable('my-tool'));
+        $this->assertTrue($this->devkit->isToolAvailable(QualityTool::Rector));
     }
 
     #[Test]
     public function isToolAvailableReturnsFalseWhenRunnerNotAvailable(): void
     {
         $runner = $this->createStub(ToolRunner::class);
-        $runner->method('toolName')->willReturn('my-tool');
+        $runner->method('tool')->willReturn(QualityTool::Rector);
         $runner->method('isAvailable')->willReturn(false);
 
         $this->devkit->addRunner($runner);
-        $this->assertFalse($this->devkit->isToolAvailable('my-tool'));
+        $this->assertFalse($this->devkit->isToolAvailable(QualityTool::Rector));
     }
 
     #[Test]
     public function isToolAvailableReturnsFalseForUnknownTool(): void
     {
-        $this->assertFalse($this->devkit->isToolAvailable('nonexistent-tool'));
+        $this->assertFalse($this->devkit->isToolAvailable(QualityTool::Rector));
     }
 
     #[Test]
     public function runDelegatesToRegisteredRunner(): void
     {
         $expectedResult = new ToolResult(
-            toolName: 'my-tool',
+            toolName: 'rector',
             exitCode: 0,
             stdout: 'ok',
             stderr: '',
@@ -180,19 +182,19 @@ final class DevkitTest extends TestCase
         );
 
         $runner = $this->createStub(ToolRunner::class);
-        $runner->method('toolName')->willReturn('my-tool');
+        $runner->method('tool')->willReturn(QualityTool::Rector);
         $runner->method('run')->willReturn($expectedResult);
 
         $this->devkit->addRunner($runner);
-        $result = $this->devkit->run('my-tool', []);
+        $result = $this->devkit->run(QualityTool::Rector, []);
         $this->assertSame($expectedResult, $result);
     }
 
     #[Test]
     public function runThrowsForUnknownTool(): void
     {
-        $this->expectException(DevkitException::class);
-        $this->devkit->run('nonexistent', []);
+        $this->expectExceptionObject(UnknownDevkitToolException::notRegistered(QualityTool::Rector));
+        $this->devkit->run(QualityTool::Rector, []);
     }
 
     #[Test]
@@ -207,12 +209,12 @@ final class DevkitTest extends TestCase
         );
 
         $runner = $this->createStub(ToolRunner::class);
-        $runner->method('toolName')->willReturn('cs-fixer');
+        $runner->method('tool')->willReturn(QualityTool::CsFixer);
         $runner->method('isAvailable')->willReturn(true);
         $runner->method('run')->willReturn($result);
 
         $this->devkit->addRunner($runner);
-        $report = $this->devkit->quality(['cs-fixer']);
+        $report = $this->devkit->quality([QualityTool::CsFixer]);
         $this->assertInstanceOf(QualityReport::class, $report);
         $this->assertTrue($report->passed);
     }
@@ -221,12 +223,12 @@ final class DevkitTest extends TestCase
     public function qualitySkipsUnavailableTools(): void
     {
         $runner = $this->createStub(ToolRunner::class);
-        $runner->method('toolName')->willReturn('phpstan');
+        $runner->method('tool')->willReturn(QualityTool::PhpStan);
         $runner->method('isAvailable')->willReturn(false);
         $runner->method('run')->willThrowException(new RuntimeException('Should not be called'));
 
         $this->devkit->addRunner($runner);
-        $report = $this->devkit->quality(['phpstan']);
+        $report = $this->devkit->quality([QualityTool::PhpStan]);
         $this->assertInstanceOf(QualityReport::class, $report);
     }
 
@@ -337,19 +339,19 @@ final class DevkitTest extends TestCase
     public function qualityChecksWithoutChangingFilesAndPassesNoOptionToTheOtherTools(): void
     {
         $arguments = [];
-        foreach (['cs-fixer', 'rector', 'phpstan'] as $tool) {
+        foreach ([QualityTool::CsFixer, QualityTool::Rector, QualityTool::PhpStan] as $tool) {
             $runner = $this->createStub(ToolRunner::class);
-            $runner->method('toolName')->willReturn($tool);
+            $runner->method('tool')->willReturn($tool);
             $runner->method('isAvailable')->willReturn(true);
             $runner->method('run')->willReturnCallback(static function (array $options) use ($tool, &$arguments): ToolResult {
-                $arguments[$tool] = $options;
+                $arguments[$tool->value] = $options;
 
-                return new ToolResult($tool, 0, '', '', 0.0);
+                return new ToolResult($tool->value, 0, '', '', 0.0);
             });
             $this->devkit->addRunner($runner);
         }
 
-        $report = $this->devkit->quality(['rector', 'phpstan', 'cs-fixer']);
+        $report = $this->devkit->quality([QualityTool::Rector, QualityTool::PhpStan, QualityTool::CsFixer]);
 
         $this->assertTrue($report->passed);
         $this->assertSame(['rector' => ['--dry-run'], 'phpstan' => [], 'cs-fixer' => ['--dry-run', '--diff']], $arguments);

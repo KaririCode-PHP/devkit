@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * The exit status the specification gives each outcome of a check (§24.1).
+ * Gives each outcome of a check the exit status that the specification has for it (§24.1).
  *
  * @internal
  */

@@ -7,7 +7,7 @@ namespace KaririCode\Devkit\Core;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * A report of a control as a summary names it: the file beside the summary, its SHA-256 and its size.
+ * Holds what a summary records about a report of a control: the file beside the summary, its SHA-256 and its size.
  *
  * @internal
  */

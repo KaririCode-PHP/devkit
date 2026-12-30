@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Command;
 
 use KaririCode\Devkit\Command\ToolReportRecord;
+use KaririCode\Devkit\Command\ToolStatus;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(ToolReportRecord::class)]
+#[CoversClass(ToolStatus::class)]
 final class ToolReportRecordTest extends TestCase
 {
     #[Test]

@@ -7,12 +7,10 @@ namespace KaririCode\Devkit\Contract;
 use KaririCode\Devkit\Core\ProjectContext;
 
 /**
- * Generates a tool-specific configuration file for `.kcode/`.
+ * Generates one file of `.kcode/` for a project, such as the configuration of a tool or the image of its container.
  *
- * Each implementation targets a single tool (PHPUnit, PHPStan, etc.)
- * and produces deterministic output from the project context.
- * Manual edits go in `devkit.php` (project root) overrides — generated
- * files are regenerated on every `kcode init`.
+ * The same project context always gives the same content. A project changes it through devkit.php, because `kcode init`
+ * writes every generated file again.
  *
  * @internal
  *
@@ -20,7 +18,7 @@ use KaririCode\Devkit\Core\ProjectContext;
  */
 interface ConfigGenerator
 {
-    /** Filesystem-safe identifier (e.g. "phpunit", "phpstan"). */
+    /** The name Devkit registers the generator under, such as "phpunit"; no two generators share one. */
     public function toolName(): string;
 
     /** Relative path inside `.kcode/` for the generated file. */

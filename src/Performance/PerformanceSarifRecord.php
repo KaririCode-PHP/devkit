@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Performance;
 
 /**
- * Projects the blocking findings of a performance audit into a SARIF 2.1.0 log, with the summary and the remedy of
- * every rule.
+ * Writes the blocking findings of a performance audit as a SARIF 2.1.0 log, with the summary and the remedy of every
+ * rule.
  *
  * @internal
  */
@@ -47,7 +47,7 @@ final class PerformanceSarifRecord
             'ruleId' => $finding->rule->value,
             'level' => 'error',
             'message' => ['text' => $finding->rule->summary() . '. ' . $finding->rule->remedy()],
-            'partialFingerprints' => ['kcodePerformanceFinding/v1' => $finding->fingerprint()],
+            'partialFingerprints' => ['kcodePerformanceFinding/v1' => $finding->fingerprint()->digits],
             'locations' => [['physicalLocation' => [
                 'artifactLocation' => ['uri' => $finding->uri()],
                 'region' => ['startLine' => $finding->line],

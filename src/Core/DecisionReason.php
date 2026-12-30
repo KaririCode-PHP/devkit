@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * One control that keeps an assurance run from passing.
+ * Names one control that keeps an assurance run from passing, and the rule that it does not meet.
  *
  * @internal
  */

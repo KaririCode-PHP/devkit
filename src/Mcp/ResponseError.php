@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Mcp;
 
 /**
- * Why the server refuses a message.
+ * Tells the client why the server refuses its message.
  *
  * @internal
  */

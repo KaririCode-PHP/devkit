@@ -8,6 +8,7 @@ use KaririCode\Devkit\Core\AssuranceControl;
 use KaririCode\Devkit\Core\AssuranceStatus;
 use KaririCode\Devkit\Core\ControlReason;
 use KaririCode\Devkit\Core\ReportFile;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -29,25 +30,25 @@ final class AssuranceControlTest extends TestCase
         $this->assertCount(\count(AssuranceControl::cases()), iterator_to_array(self::controls()));
     }
 
-    /** @return iterable<string, array{AssuranceControl, string, list<string>, list<string>, list<int>, bool, list<ReportFile>}> The control, its category, command, runners, finding statuses, whether it stays on the host, and its reports */
+    /** @return iterable<string, array{AssuranceControl, string, list<string>, list<QualityTool>, list<int>, bool, list<ReportFile>}> The control, its category, command, runners, finding statuses, whether it stays on the host, and its reports */
     public static function controls(): iterable
     {
-        yield 'style' => [AssuranceControl::Style, 'quality', ['cs:fix', '--check'], ['cs-fixer'], [4, 8, 12], false, []];
-        yield 'static analysis' => [AssuranceControl::StaticAnalysis, 'quality', ['analyse'], ['phpstan', 'psalm'], [1, 2], false, []];
-        yield 'tests' => [AssuranceControl::Tests, 'quality', ['test'], ['phpunit'], [1, 2], false, []];
+        yield 'style' => [AssuranceControl::Style, 'quality', ['cs:fix', '--check'], [QualityTool::CsFixer], [4, 8, 12], false, []];
+        yield 'static analysis' => [AssuranceControl::StaticAnalysis, 'quality', ['analyse'], [QualityTool::PhpStan, QualityTool::Psalm], [1, 2], false, []];
+        yield 'tests' => [AssuranceControl::Tests, 'quality', ['test'], [QualityTool::PhpUnit], [1, 2], false, []];
         yield 'mutation' => [AssuranceControl::Mutation, 'quality', ['run', 'infection'], [], [1], false, []];
         yield 'complexity' => [AssuranceControl::Complexity, 'complexity', ['complexity'], [], [1], false, []];
         yield 'performance' => [AssuranceControl::Performance, 'performance', ['perf:audit', '--json'], [], [1], false, [ReportFile::PerformanceEvidence, ReportFile::PerformanceSarif]];
         yield 'architecture' => [AssuranceControl::Architecture, 'architecture', ['docs:architecture'], [], [1], true, [ReportFile::Architecture]];
         yield 'documentation' => [AssuranceControl::Documentation, 'documentation', ['docs:export'], [], [1], true, [ReportFile::Knowledge]];
-        yield 'dependencies' => [AssuranceControl::Dependencies, 'security', ['security'], ['composer-audit'], [1, 2, 3], false, []];
+        yield 'dependencies' => [AssuranceControl::Dependencies, 'security', ['security'], [QualityTool::ComposerAudit], [1, 2, 3], false, []];
         yield 'secrets' => [AssuranceControl::Secrets, 'security', ['secret:scan'], [], [1], false, []];
         yield 'security scan' => [AssuranceControl::SecurityScan, 'security', ['security:scan'], [], [1], true, [ReportFile::SecurityEvidence, ReportFile::SecuritySarif]];
     }
 
     /**
      * @param list<string>     $command
-     * @param list<string>     $runners
+     * @param list<QualityTool> $runners
      * @param list<int>        $findings
      * @param list<ReportFile> $reports
      */

@@ -11,9 +11,10 @@ use KaririCode\Devkit\ValueObject\ToolResult;
 use Override;
 
 /**
- * Base runner: resolves binary via three-tier strategy and delegates
- * execution to ProcessExecutor. Subclasses define tool identity and
- * default arguments.
+ * Runs one quality tool of the project: finds its binary, puts the arguments of the tool before those of the caller and
+ * captures what it answers.
+ *
+ * A subclass names the tool, its binary and its arguments.
  *
  * @internal
  *
@@ -52,17 +53,17 @@ abstract class AbstractToolRunner implements ToolRunner
 
         if (null === $binary) {
             return new ToolResult(
-                toolName: $this->toolName(),
-                exitCode: 127,
+                toolName: $this->tool()->value,
+                exitCode: ProcessExecutor::NOT_FOUND,
                 stdout: '',
-                stderr: \sprintf('Binary not found for "%s".', $this->toolName()),
+                stderr: \sprintf('Binary not found for "%s".', $this->tool()->value),
                 elapsedSeconds: 0.0,
             );
         }
 
         $command = [$binary, ...$this->defaultArguments(), ...$arguments];
 
-        return $this->executor->execute($this->toolName(), $command);
+        return $this->executor->execute($this->tool()->value, $command);
     }
 
     protected function binary(): ?string

@@ -8,8 +8,8 @@ use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Exception\InvalidInstructionBaselineException;
 
 /**
- * Decodes a committed instruction baseline (schema 1.0). A count below one or a ratio that is not a fraction refuses
- * the file: no measurement leaves either.
+ * Reads the committed instruction baseline (schema 1.0). A count below one or a ratio that is not a fraction refuses the
+ * file: no measurement leaves either.
  *
  * @internal
  */
@@ -19,7 +19,7 @@ final class InstructionBaselineReader
     public static function read(array $input): InstructionBaseline
     {
         $phpVersion = Decoded::string($input['php_version'] ?? null);
-        if ('1.0' !== ($input['schema_version'] ?? null) || null === $phpVersion) {
+        if (InstructionBaselineRecord::SCHEMA_VERSION !== ($input['schema_version'] ?? null) || null === $phpVersion) {
             throw InvalidInstructionBaselineException::invalidDocument();
         }
         $recorded = Decoded::map($input['lanes'] ?? null) ?? [];

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\CheckOutcome;
+use KaririCode\Devkit\Core\ComponentRepository;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\SpecificationExitStatus;
 use KaririCode\Devkit\Core\SpecificationReport;
@@ -81,7 +82,7 @@ final class SpecificationReportTest extends TestCase
 
         $this->assertSame($expected, SpecificationReportRecord::fields(new SpecificationReport($this->specification, null, $results)));
 
-        $bound = SpecificationReportRecord::fields(new SpecificationReport($this->specification, 'KaririCode-PHP/demo', $results));
+        $bound = SpecificationReportRecord::fields(new SpecificationReport($this->specification, ComponentRepository::tryFrom('KaririCode-PHP/demo'), $results));
         $this->assertSame(['schema_version', 'command', 'specification', 'expected_repository', 'status', 'exit_code', 'checks'], array_keys($bound));
         $this->assertSame('KaririCode-PHP/demo', $bound['expected_repository']);
     }

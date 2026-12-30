@@ -109,9 +109,10 @@ final class LegacyClassComplexity
         $score = 0;
         if (\is_array($value)) {
             foreach ($value as $child) {
-                if ($child instanceof Node) {
-                    $score += $this->visit($child, $level, $previous);
+                if (! $child instanceof Node) {
+                    continue;
                 }
+                $score += $this->visit($child, $level, $previous);
             }
         }
 

@@ -1,6 +1,6 @@
 # ADR-026: The devkit meets the gate of the specification it checks
 
-**Status:** Accepted
+**Status:** Accepted — amended by [ADR-047](ADR-047-scripts-meet-the-gate.md): Psalm checks the scripts and the launcher at `errorLevel` 1 as well
 **Date:** 2026-12-11
 
 ## Context

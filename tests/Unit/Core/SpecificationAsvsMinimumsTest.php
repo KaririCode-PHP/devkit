@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
+use KaririCode\Devkit\Core\ComponentRepository;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\SpecificationAsvsMinimums;
 use KaririCode\Devkit\Core\SpecificationDeclarations;
@@ -44,7 +45,7 @@ final class SpecificationAsvsMinimumsTest extends TestCase
             'name' => $package,
             'extra' => ['kariricode' => ['asvs' => ['level' => $level]]],
         ];
-        $result = new SpecificationDeclarations($spec)->check($composer, $expected);
+        $result = new SpecificationDeclarations($spec)->check($composer, null === $expected ? null : ComponentRepository::tryFrom($expected));
         $this->assertSame($status, $result[1]->status->value);
     }
 
@@ -64,7 +65,7 @@ final class SpecificationAsvsMinimumsTest extends TestCase
         yield 'rename' => ['kariricode/util', 1, 'KaririCode-PHP/database', 'failed'];
         yield 'vendor spoof' => ['other/database', 1, 'KaririCode-PHP/database', 'failed'];
         yield 'case spoof' => ['KaririCode/database', 1, 'KaririCode-PHP/database', 'failed'];
-        yield 'foreign repository' => ['kariricode/database', 2, 'other/database', 'failed'];
+        yield 'malformed package of an expected repo' => ['kariricode//database', 2, 'KaririCode-PHP/database', 'failed'];
         yield 'malformed package' => ['kariricode//database', 1, null, 'incomplete'];
         yield 'default' => ['kariricode/util', 1, null, 'passed'];
         yield 'third party default' => ['other/database', 1, null, 'passed'];
@@ -80,7 +81,7 @@ final class SpecificationAsvsMinimumsTest extends TestCase
         $composer = ['name' => 'kariricode/database', 'extra' => ['kariricode' => ['asvs' => ['level' => 1]]]];
         $declarations = new SpecificationDeclarations($spec);
         $this->assertSame(SpecificationStatus::Passed, $declarations->check($composer)[1]->status);
-        $this->assertSame(SpecificationStatus::Incomplete, $declarations->check($composer, 'KaririCode-PHP/database')[1]->status);
+        $this->assertSame(SpecificationStatus::Incomplete, $declarations->check($composer, ComponentRepository::tryFrom('KaririCode-PHP/database'))[1]->status);
     }
 
     #[Test]

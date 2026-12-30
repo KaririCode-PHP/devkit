@@ -33,9 +33,9 @@ final class PerformanceRunFailureException extends PerformanceMeasurementExcepti
         ), exitCode: $exitCode, mode: $mode);
     }
 
-    public static function missingRuntimeRecord(MissingMeasuredRuntimeRecordException $previous): self
+    public static function missingRuntimeRecord(): self
     {
-        return new self('The measured process left no runtime record.', previous: $previous);
+        return new self('The measured process left no runtime record.');
     }
 
     public static function unexpectedMode(RunMode $mode, RuntimeRecord $runtime): self

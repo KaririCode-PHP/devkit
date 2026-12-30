@@ -4,16 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
-use const DIRECTORY_SEPARATOR;
 use const JSON_PRETTY_PRINT;
 use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 
-use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Core\ComponentRepository;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\Specification;
-use KaririCode\Devkit\Core\SpecificationAsvsMinimums;
 use KaririCode\Devkit\Core\SpecificationDeclarations;
 use KaririCode\Devkit\Core\SpecificationQualityGate;
 use KaririCode\Devkit\Core\SpecificationReport;
@@ -21,15 +19,15 @@ use KaririCode\Devkit\Core\SpecificationReportRecord;
 use KaririCode\Devkit\Core\SpecificationResult;
 use KaririCode\Devkit\Core\SpecificationStatus;
 use KaririCode\Devkit\Exception\DevkitException;
-use KaririCode\Devkit\Exception\InvalidProjectManifestException;
 use Override;
 use RuntimeException;
 
 /**
- * `kcode spec:check`: a project against the KaririCode Specification that kcode bundles. It reads the
- * declarations of composer.json and the configuration committed at the root, runs no tool and writes no
- * file. The verdict is passed, failed or incomplete, with the exit status the specification gives each;
- * a warning does not fail, and incomplete wins over failed.
+ * Checks a project against the KaririCode Specification that kcode bundles (`kcode spec:check`).
+ *
+ * It reads the declarations of composer.json and the configuration committed at the root, runs no tool and writes no
+ * file. The verdict is passed, failed or incomplete, with the exit status the specification gives each; a warning does
+ * not fail, and incomplete wins over failed.
  *
  * @internal
  */
@@ -96,9 +94,9 @@ final class SpecificationCheckCommand extends AbstractCommand
         foreach ($arguments as $argument) {
             if ('--json' === $argument && ! $json) {
                 $json = true;
-            } elseif (str_starts_with($argument, self::REPOSITORY) && null === $repository) {
-                $repository = substr($argument, \strlen(self::REPOSITORY));
-                if (null === SpecificationAsvsMinimums::repositoryComponent($repository)) {
+            } elseif (str_starts_with($argument, self::REPOSITORY) && ! $repository instanceof ComponentRepository) {
+                $repository = ComponentRepository::tryFrom(substr($argument, \strlen(self::REPOSITORY)));
+                if (! $repository instanceof ComponentRepository) {
                     return null;
                 }
             } else {
@@ -110,31 +108,18 @@ final class SpecificationCheckCommand extends AbstractCommand
     }
 
     /** @return list<SpecificationResult> */
-    private function results(Devkit $devkit, Specification $specification, ?string $repository): array
+    private function results(Devkit $devkit, Specification $specification, ?ComponentRepository $repository): array
     {
         try {
             $context = $devkit->context();
-            $composer = $this->composer($context->projectRoot);
         } catch (DevkitException $exception) {
             return [SpecificationResult::incomplete('composer.json', $exception->getMessage())];
         }
 
         return [
-            ...new SpecificationDeclarations($specification)->check($composer, $repository),
+            ...new SpecificationDeclarations($specification)->check($context->manifest, $repository),
             ...new SpecificationQualityGate($specification)->check($context),
         ];
-    }
-
-    /**
-     * The decoded composer.json of the project.
-     *
-     * @return array<array-key, mixed>
-     */
-    private function composer(string $root): array
-    {
-        $raw = file_get_contents($root . DIRECTORY_SEPARATOR . 'composer.json');
-
-        return (false === $raw ? null : Decoded::array(json_decode($raw, true))) ?? throw InvalidProjectManifestException::atPath($root);
     }
 
     private function summary(SpecificationReport $report): void
@@ -148,8 +133,8 @@ final class SpecificationCheckCommand extends AbstractCommand
             $specification->source(),
         ));
         $this->line();
-        if (null !== $report->expectedRepository) {
-            $this->line('Expected repository: ' . $report->expectedRepository);
+        if ($report->expected instanceof ComponentRepository) {
+            $this->line('Expected repository: ' . $report->expected->name);
         }
         foreach ($report->results as $result) {
             $this->line(\sprintf('%s %s: %s', $this->mark($result->status), $result->check, $result->message));

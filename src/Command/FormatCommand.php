@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use Override;
 
 /**
- * Applies all formatting: CS-Fixer fix + Rector apply.
+ * Formats the project: fixes its code style with PHP-CS-Fixer, then applies the changes of Rector.
  *
  * @internal
  *
@@ -47,10 +48,9 @@ final class FormatCommand extends AbstractCommand
 
         $exitCode = 0;
 
-        // Step 1: CS-Fixer fix
-        if ($devkit->isToolAvailable('cs-fixer')) {
+        if ($devkit->isToolAvailable(QualityTool::CsFixer)) {
             $this->line("\033[1m▸ Running php-cs-fixer fix…\033[0m");
-            $result = $devkit->run('cs-fixer', $arguments);
+            $result = $devkit->run(QualityTool::CsFixer, $arguments);
             $this->line($result->output());
 
             if ($result->success) {
@@ -63,10 +63,9 @@ final class FormatCommand extends AbstractCommand
             $this->line();
         }
 
-        // Step 2: Rector apply (--no-dry-run overrides runner default)
-        if ($devkit->isToolAvailable('rector-apply')) {
+        if ($devkit->isToolAvailable(QualityTool::RectorApply)) {
             $this->line("\033[1m▸ Running rector process…\033[0m");
-            $result = $devkit->run('rector-apply', $arguments);
+            $result = $devkit->run(QualityTool::RectorApply, $arguments);
             $this->line($result->output());
 
             if ($result->success) {

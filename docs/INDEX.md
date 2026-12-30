@@ -34,7 +34,7 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-023](adr/ADR-023-path-search-without-a-shell.md) | Tools are found on PATH without a shell | Accepted |
 | [ADR-024](adr/ADR-024-specification-manifest.md) | kcode reads the KaririCode Specification from its manifest | Accepted, amended |
 | [ADR-025](adr/ADR-025-documentation-examples-run.md) | kcode runs the PHP examples of the documentation | Accepted |
-| [ADR-026](adr/ADR-026-devkit-meets-the-specification-gate.md) | The devkit meets the gate of the specification it checks | Accepted |
+| [ADR-026](adr/ADR-026-devkit-meets-the-specification-gate.md) | The devkit meets the gate of the specification it checks | Accepted, amended |
 | [ADR-027](adr/ADR-027-performance-engineering-architecture.md) | A performance rule needs a measurement that proves it | Accepted, amended |
 | [ADR-028](adr/ADR-028-performance-rules-from-the-specification.md) | kcode takes its performance rules and the defaults of its gate from the specification | Accepted |
 | [ADR-029](adr/ADR-029-release-from-a-signed-tag.md) | A release is published from a signed tag that GitHub verifies, with its SBOM | Accepted, amended |
@@ -48,12 +48,13 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-037](adr/ADR-037-explicit-opengrep-rule-provider.md) | Explicit opt-in OpenGrep report contract | Proposed |
 | [ADR-038](adr/ADR-038-official-release-security-floor.md) | Enforce the official release security floor | Proposed |
 | [ADR-039](adr/ADR-039-asvs-component-minima.md) | ASVS component minima and expected repository | Accepted |
-| [ADR-040](adr/ADR-040-first-party-cognitive-complexity.md) | First-party cognitive-complexity measurement | Accepted |
+| [ADR-040](adr/ADR-040-first-party-cognitive-complexity.md) | First-party cognitive-complexity measurement | Accepted, amended |
 | [ADR-041](adr/ADR-041-public-valkey-catalog-provenance.md) | Classify exact verified public Valkey catalog provenance | Accepted, in 1.14.2 |
 | [ADR-042](adr/ADR-042-compatibility-promise.md) | What a version number of kcode promises | Accepted, amended |
 | [ADR-043](adr/ADR-043-pwned-passwords-range-query.md) | A Pwned Passwords range query is not a stored password hash | Accepted |
 | [ADR-045](adr/ADR-045-php-types-are-internal.md) | The PHP types of kcode are internal | Accepted |
 | [ADR-046](adr/ADR-046-committed-locks.md) | Devkit commits its locks | Accepted |
+| [ADR-047](adr/ADR-047-scripts-meet-the-gate.md) | The bundled scripts meet the gate of the source | Accepted |
 
 ## Specifications
 

@@ -7,7 +7,7 @@ namespace KaririCode\Devkit\Mcp;
 use stdClass;
 
 /**
- * The answer to one message of a client: the result of its method, or an error.
+ * Carries the answer to one message of a client: the result of its method, or an error.
  *
  * @internal
  */

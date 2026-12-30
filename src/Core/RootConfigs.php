@@ -7,9 +7,9 @@ namespace KaririCode\Devkit\Core;
 use const DIRECTORY_SEPARATOR;
 
 /**
- * The tool configurations a project may commit at its root, per tool, in the order each tool looks for
- * them. With `root_configs` set, the runners hand the first that exists to the tool (ADR-009), and
- * `kcode spec:check` reads the same file.
+ * Names the tool configurations a project may commit at its root, per tool, in the order each tool looks for them. With
+ * `root_configs` set, the runners hand the first that exists to the tool (ADR-009), and `kcode spec:check` reads the
+ * same file.
  *
  * @internal
  */

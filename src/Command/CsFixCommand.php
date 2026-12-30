@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use Override;
 
 /**
- * Runs PHP-CS-Fixer. Default: fix. Pass `--check` for dry-run.
+ * Fixes the code style of the project with PHP-CS-Fixer, or with `--check` only reports it.
  *
  * @internal
  *
@@ -60,7 +61,7 @@ final class CsFixCommand extends AbstractCommand
         $extraArgs = $dryRun ? ['--dry-run'] : [];
         $passthrough = $this->passthrough($arguments, ['--check', '--dry-run', '--json']);
 
-        $result = $devkit->run('cs-fixer', [...$extraArgs, ...$passthrough]);
+        $result = $devkit->run(QualityTool::CsFixer, [...$extraArgs, ...$passthrough]);
 
         if ($json) {
             return $this->printToolReport($this->name(), $result->exitCode, [$result]);

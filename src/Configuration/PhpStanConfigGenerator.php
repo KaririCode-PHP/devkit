@@ -9,7 +9,7 @@ use KaririCode\Devkit\Core\ProjectContext;
 use Override;
 
 /**
- * Generates `.kcode/phpstan.neon`.
+ * Generates `.kcode/phpstan.neon`, which tells PHPStan the level, the source directories and what to leave out of them.
  *
  * @internal
  *

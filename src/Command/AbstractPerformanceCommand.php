@@ -17,14 +17,19 @@ use KaririCode\Devkit\ValueObject\GitRevision;
 use Override;
 
 /**
- * What `kcode perf:audit` and `kcode perf:cachegrind` share: they run where the project's PHP runs,
- * print their evidence as JSON on request, and write the files they need in a private directory
- * that the container sees too (ADR-027): no other user can read them, or plant the record a run writes back.
+ * Gives the `perf:*` commands what they share: the revision they checked, their evidence as JSON and a private
+ * directory for the files that a measured run reads and writes.
+ *
+ * The PHP that runs the workload sees that directory too, in the container as on the host (ADR-027). No other user can
+ * read the files in it, or plant the record a run writes back.
  *
  * @internal
  */
 abstract class AbstractPerformanceCommand extends AbstractCommand
 {
+    /** The longest that git may take to name the commit. */
+    private const int REVISION_SECONDS = 30;
+
     #[Override]
     public function requiresContainer(): bool
     {
@@ -37,13 +42,12 @@ abstract class AbstractPerformanceCommand extends AbstractCommand
         return true;
     }
 
-    /** The commit of the project, 40 zeros when git cannot tell it. */
-    protected function revision(Devkit $devkit): string
+    /** The commit of the project; null when git cannot tell it. */
+    protected function revision(Devkit $devkit): ?GitRevision
     {
-        $result = $devkit->executor()->execute('git', ['git', 'rev-parse', '--verify', 'HEAD^{commit}'], inContainer: false, timeoutSeconds: 30);
-        $revision = trim($result->stdout);
+        $result = $devkit->executor()->execute('git', ['git', 'rev-parse', '--verify', 'HEAD^{commit}'], inContainer: false, timeoutSeconds: self::REVISION_SECONDS);
 
-        return $result->success && 1 === preg_match(GitRevision::SHA1_PATTERN, $revision) ? $revision : str_repeat('0', 40);
+        return $result->success ? GitRevision::trySha1(trim($result->stdout)) : null;
     }
 
     protected function printEvidence(PerformanceEvidence $evidence): int

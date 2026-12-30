@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Mcp;
 
 /**
- * One request of a client, with the parameters this server reads.
+ * Holds one request of a client, with the parameters that this server reads.
  *
  * @internal
  */

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
+use KaririCode\Devkit\Core\CapturedOutput;
 use KaririCode\Devkit\Core\ContainerRuntime;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Core\ProjectContext;
@@ -15,6 +16,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(ProcessExecutor::class)]
+#[CoversClass(CapturedOutput::class)]
 #[UsesClass(ToolResult::class)]
 #[UsesClass(ContainerRuntime::class)]
 #[UsesClass(ProjectContext::class)]

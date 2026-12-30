@@ -32,12 +32,23 @@ foreach (OPTIONS as $name) {
         exit(2);
     }
 }
-$locks = 1 === preg_match('/\A[a-f0-9]{40}\z/', $options['revision']) ? $read(__DIR__ . '/' . $options['revision'] . '.locks.sha256') : false;
+$revision = GitRevision::trySha1($options['revision']);
+$locks = $revision instanceof GitRevision ? $read(__DIR__ . "/{$revision->digits}.locks.sha256") : false;
+$lock = false !== $locks && 1 === preg_match('/^(\S+)  composer\.lock$/m', $locks, $line) ? Sha256::tryFrom($line[1]) : null;
 $observation = $read($options['observation']);
 $receipt = $read($options['receipt']);
 $bundle = $read($options['bundle']);
-if (false === $locks || 1 !== preg_match('/^([a-f0-9]{64})  composer\.lock$/m', $locks, $lock) || false === $observation || false === $receipt || false === $bundle) {
+if (! $revision instanceof GitRevision || ! $lock instanceof Sha256 || false === $observation || false === $receipt || false === $bundle) {
     fwrite(STDERR, "Unknown revision, or a missing observation, receipt or bundle.\n");
+    exit(2);
+}
+$image = Sha256::tryFrom($options['image-sha256']);
+$verifier = Sha256::tryFrom($options['gh-sha256']);
+$policyDigest = Sha256::tryFrom($options['policy-sha256']);
+$signerRevision = GitRevision::trySha1($options['signer-revision']);
+$snapshot = Sha256::ofFile(__DIR__ . '/sealed-snapshot.php');
+if (in_array(null, [$image, $verifier, $policyDigest, $signerRevision, $snapshot], true)) {
+    fwrite(STDERR, "An option holds no SHA-256 digest or no revision, or the snapshot script is missing.\n");
     exit(2);
 }
 
@@ -45,12 +56,12 @@ $policy = (string) $read(__DIR__ . '/policy-proposal.json');
 $catalog = (string) $read(__DIR__ . '/component-catalog.json');
 $signer = new ExpectedBuild(
     repository: 'KaririCode-PHP/devkit',
-    revision: GitRevision::from($options['signer-revision']),
+    revision: $signerRevision,
     ref: $options['signer-ref'],
     workflow: '.github/workflows/configurator-pilot.yml',
 );
 $report = new AttestedAdmissionReport()->execute(
-    plan: new PinnedPlan(policyBytes: $policy, policyDigest: $options['policy-sha256'], catalogBytes: $catalog),
+    plan: new PinnedPlan(policyBytes: $policy, policyDigest: $policyDigest, catalogBytes: $catalog),
     entries: [new AttestedObservation(
         attestation: new ArtifactAttestation(path: (string) realpath($options['observation']), sha256: Sha256::of($observation), bundle: $bundle),
         signer: $signer,
@@ -58,21 +69,21 @@ $report = new AttestedAdmissionReport()->execute(
             requirementId: 'KC-CFG-SEALED-ALIASES-01',
             subject: new ObservationSubject(
                 repository: 'KaririCode-PHP/configurator',
-                revision: $options['revision'],
-                catalogSha256: hash('sha256', $catalog),
-                lockSha256: $lock[1],
+                revision: $revision,
+                catalogSha256: Sha256::of($catalog),
+                lockSha256: $lock,
             ),
-            verifier: new ObservationVerifier(id: 'configurator-sealed-snapshot-2', sha256: (string) hash_file('sha256', __DIR__ . '/sealed-snapshot.php')),
-            execution: new ObservationExecution(runId: $options['run'], outcome: VerifierOutcome::Completed, environmentSha256: $options['image-sha256']),
+            verifier: new ObservationVerifier(id: 'configurator-sealed-snapshot-2', sha256: $snapshot),
+            execution: new ObservationExecution(runId: $options['run'], outcome: VerifierOutcome::Completed, environmentSha256: $image),
         ),
         artifacts: ['receipt.json' => $receipt],
     )],
-    verifier: new PinnedVerifier(path: $options['gh'], sha256: $options['gh-sha256']),
+    verifier: new PinnedVerifier(path: $options['gh'], sha256: $verifier),
     context: new TrustedExecutionContext(
         repository: 'KaririCode-PHP/configurator',
-        revision: $options['revision'],
-        lockSha256: $lock[1],
-        environmentSha256: $options['image-sha256'],
+        revision: $revision,
+        lockSha256: $lock,
+        environmentSha256: $image,
         runId: $options['run'],
         signer: $signer,
     ),

@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * The part of Excimer 1.2.3 that resources/quality/perf-profile.php calls, for Psalm: neither it nor the
+ * machines that run it have the extension. PHPStan ships these signatures.
+ * Source: https://github.com/wikimedia/php-excimer/tree/1.2.3/stubs
+ */
+
+const EXCIMER_REAL = 0;
+
+/** @implements Iterator<int, ExcimerLogEntry|null> */
+class ExcimerLog implements Iterator
+{
+    public function current(): ?ExcimerLogEntry {}
+
+    public function key(): ?int {}
+
+    public function next(): void {}
+
+    public function rewind(): void {}
+
+    public function valid(): bool {}
+}
+
+class ExcimerLogEntry
+{
+    /** @return array<array-key, mixed> */
+    public function getTrace(): array {}
+}
+
+class ExcimerProfiler
+{
+    public function setPeriod(float $period): void {}
+
+    public function setEventType(int $eventType): void {}
+
+    public function setMaxDepth(int $maxDepth): void {}
+
+    /** @param callable(ExcimerLog): void $callback */
+    public function setFlushCallback(callable $callback, int $maxSamples): void {}
+
+    public function clearFlushCallback(): void {}
+
+    public function start(): void {}
+
+    public function stop(): void {}
+
+    public function flush(): ExcimerLog {}
+}

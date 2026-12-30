@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\ValueObject;
 
 /**
- * Immutable container-runtime settings resolved from `devkit.php` → `docker`.
+ * Holds how kcode sets up the container of a project: the `docker` entry of devkit.php, with a default for what the
+ * entry leaves out.
  *
- * Replaces the per-component `.docker/`, `docker-compose.yml`, `.env.example`
- * and Makefile scaffolding: `kcode up` renders `.kcode/docker/` from these
- * values, so every component shares one container definition.
+ * `kcode up` renders `.kcode/docker/` from these values, so every component shares one container definition in place of
+ * its own `.docker/`, `docker-compose.yml`, `.env.example` and Makefile.
  *
  * @internal
  *

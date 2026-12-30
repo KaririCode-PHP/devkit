@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Runner;
 
 use KaririCode\Devkit\Core\RootConfigs;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use Override;
 
 /**
- * Runs Psalm with the root config when present, else the generated `.kcode/psalm.xml`.
+ * Analyses the source of the project with Psalm.
+ *
+ * Its configuration is the generated `.kcode/psalm.xml`, unless devkit.php sets `root_configs` and the project has one
+ * at its root (ADR-009).
  *
  * @internal
  *
@@ -17,9 +21,9 @@ use Override;
 final class PsalmRunner extends AbstractToolRunner
 {
     #[Override]
-    public function toolName(): string
+    public function tool(): QualityTool
     {
-        return 'psalm';
+        return QualityTool::Psalm;
     }
 
     #[Override]

@@ -6,12 +6,14 @@ namespace KaririCode\Devkit\Runner;
 
 use KaririCode\Devkit\Core\RootConfigs;
 use KaririCode\Devkit\Core\TerminalOutput;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use Override;
 
 /**
- * Runs PHP-CS-Fixer with the root config when present, else the generated `.kcode/php-cs-fixer.php`.
+ * Fixes the code style of the project with PHP-CS-Fixer, or only reports it when the caller adds `--dry-run`.
  *
- * Default mode is `fix`. Pass `--dry-run` for check-only.
+ * Its configuration is the generated `.kcode/php-cs-fixer.php`, unless devkit.php sets `root_configs` and the project
+ * has one at its root (ADR-009).
  *
  * @internal
  *
@@ -20,9 +22,9 @@ use Override;
 final class CsFixerRunner extends AbstractToolRunner
 {
     #[Override]
-    public function toolName(): string
+    public function tool(): QualityTool
     {
-        return 'cs-fixer';
+        return QualityTool::CsFixer;
     }
 
     #[Override]

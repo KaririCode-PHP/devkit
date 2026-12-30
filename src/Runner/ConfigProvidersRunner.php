@@ -9,6 +9,7 @@ use KaririCode\Devkit\Contract\ToolRunner;
 use KaririCode\Devkit\Core\BundledFiles;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Core\ProjectContext;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use Override;
 use RecursiveDirectoryIterator;
@@ -16,7 +17,7 @@ use RecursiveIteratorIterator;
 use SplFileInfo;
 
 /**
- * Runs the check of `kcode config:providers` as a step of `kcode quality`: what each ConfigProvider of the
+ * Runs the check of `kcode config:providers` as a step of `kcode quality`: whether what each ConfigProvider of the
  * project declares agrees with itself (KaririCode Specification §31.1).
  *
  * The step applies to a project with a source file that implements the contract. Reading the files decides
@@ -35,9 +36,9 @@ final readonly class ConfigProvidersRunner implements ToolRunner
     public function __construct(private ProcessExecutor $executor, private ProjectContext $context) {}
 
     #[Override]
-    public function toolName(): string
+    public function tool(): QualityTool
     {
-        return 'config-providers';
+        return QualityTool::ConfigProviders;
     }
 
     /** Whether the project declares a provider. The script needs no binary: kcode bundles it. */
@@ -54,13 +55,13 @@ final readonly class ConfigProvidersRunner implements ToolRunner
         $results = array_map(
             fn(string $directory): ToolResult => new BundledFiles($this->executor, $this->context)->with(
                 [BundledFiles::script('config-providers.php')],
-                fn(array $files): ToolResult => $this->executor->execute($this->toolName(), ['php', ...$files, $directory, ...$arguments]),
+                fn(array $files): ToolResult => $this->executor->execute($this->tool()->value, ['php', ...$files, $directory, ...$arguments]),
             ),
             $this->directories(),
         );
 
         return new ToolResult(
-            toolName: $this->toolName(),
+            toolName: $this->tool()->value,
             exitCode: max([0, ...array_column($results, 'exitCode')]),
             stdout: implode('', array_column($results, 'stdout')),
             stderr: implode('', array_column($results, 'stderr')),

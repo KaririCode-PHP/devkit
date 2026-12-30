@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Exception;
 
 use KaririCode\Contract\Exception\Configuration;
+use KaririCode\Devkit\ValueObject\PrintableText;
 use RuntimeException;
 
 /**
@@ -26,16 +27,11 @@ final class InvalidPerformanceScanTargetException extends RuntimeException imple
 
     public static function missingPath(int $exitCode, string $path): self
     {
-        return new self(message: 'The performance scanner did not complete: no such path: ' . self::safePath($path), exitCode: $exitCode, path: $path);
+        return new self(message: 'The performance scanner did not complete: no such path: ' . PrintableText::ofPath($path)->text, exitCode: $exitCode, path: $path);
     }
 
     public static function outsideProject(int $exitCode, string $path): self
     {
-        return new self(message: 'The performance scanner did not complete: outside the project root: ' . self::safePath($path), exitCode: $exitCode, path: $path);
-    }
-
-    private static function safePath(string $path): string
-    {
-        return 1 === preg_match('/\A\P{C}{1,1024}\z/u', $path) ? $path : '(unprintable path)';
+        return new self(message: 'The performance scanner did not complete: outside the project root: ' . PrintableText::ofPath($path)->text, exitCode: $exitCode, path: $path);
     }
 }

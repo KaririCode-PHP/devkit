@@ -9,11 +9,12 @@ use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 
 /**
- * The declarations a component makes in its composer.json, checked against the specification that kcode
- * bundles (§4 of the KaririCode Specification, gate G4). The manifest says under which key they live and
- * which paths are required or recommended. A required declaration that is missing or invalid fails, a
- * recommended one only warns, and a declaration made beside the key instead of under it fails: nothing
- * reads it there. The ARFA level and version, the ASVS level and the version of the specification are
+ * Checks the declarations a component makes in its composer.json against the specification that kcode bundles (§4 of
+ * the KaririCode Specification, gate G4).
+ *
+ * The manifest says under which key they live and which paths are required or recommended. A required declaration that
+ * is missing or invalid fails, a recommended one only warns, and a declaration made beside the key instead of under it
+ * fails: nothing reads it there. The ARFA level and version, the ASVS level and the version of the specification are
  * checked against the manifest; any other path the manifest names only has to be present.
  *
  * @internal
@@ -23,11 +24,12 @@ final readonly class SpecificationDeclarations
     public function __construct(private Specification $specification) {}
 
     /**
-     * @param array<array-key, mixed> $composer The decoded composer.json of the project
+     * @param array<array-key, mixed>  $composer The decoded composer.json of the project
+     * @param ComponentRepository|null $expected The component the caller says the project is, when it does
      *
      * @return list<SpecificationResult>
      */
-    public function check(array $composer, ?string $expectedRepository = null): array
+    public function check(array $composer, ?ComponentRepository $expected = null): array
     {
         $key = explode('.', $this->specification->declarationKey);
 
@@ -36,7 +38,7 @@ final readonly class SpecificationDeclarations
         $check = $this->checkName('asvs.level');
         foreach ($results as $index => $result) {
             if ($check === $result->check && SpecificationStatus::Passed === $result->status) {
-                $results[$index] = $this->enforceAsvsMinimum($result, $composer['name'] ?? null, $this->at($declarations, ['asvs', 'level']), $expectedRepository);
+                $results[$index] = $this->enforceAsvsMinimum($result, Decoded::string($composer['name'] ?? null), $this->at($declarations, ['asvs', 'level']), $expected);
             }
         }
 
@@ -121,31 +123,30 @@ final readonly class SpecificationDeclarations
             : SpecificationResult::failed($check, \sprintf('%s is not an ASVS level: %s', $this->show($level), implode(', ', $levels)));
     }
 
-    private function enforceAsvsMinimum(SpecificationResult $result, mixed $package, mixed $level, ?string $expectedRepository): SpecificationResult
+    private function enforceAsvsMinimum(SpecificationResult $result, ?string $name, mixed $level, ?ComponentRepository $expected): SpecificationResult
     {
         $check = $result->check;
-        if (null !== $expectedRepository && (! \is_string($package) || ! SpecificationAsvsMinimums::matchesRepository($package, $expectedRepository))) {
+        if ($expected instanceof ComponentRepository && (null === $name || ! $expected->publishes($name))) {
             return SpecificationResult::failed($check, 'Composer package does not match the independently supplied repository');
         }
 
         $policy = $this->specification->asvsMinimums;
         if (! $policy instanceof SpecificationAsvsMinimums) {
-            return null === $expectedRepository
-                ? $result
-                : SpecificationResult::incomplete($check, 'The bundled specification does not express ASVS component minima');
+            return $expected instanceof ComponentRepository
+                ? SpecificationResult::incomplete($check, 'The bundled specification does not express ASVS component minima')
+                : $result;
         }
 
-        if (! \is_string($package) || ! \is_int($level)) {
+        $package = null === $name ? null : PackageName::tryFrom($name);
+        if (! $package instanceof PackageName || ! \is_int($level)) {
             return SpecificationResult::incomplete($check, 'A valid canonical Composer package and declared ASVS level are required');
         }
+
         $minimum = $policy->minimumFor($package);
-        if (null === $minimum) {
-            return SpecificationResult::incomplete($check, 'A valid canonical Composer package and declared ASVS level are required');
-        }
 
         return $level < $minimum
-            ? SpecificationResult::failed($check, \sprintf('ASVS level %d is below the §22 minimum %d for %s', $level, $minimum, $package))
-            : SpecificationResult::passed($check, \sprintf('ASVS level %d meets the §22 minimum %d for %s', $level, $minimum, $package));
+            ? SpecificationResult::failed($check, \sprintf('ASVS level %d is below the §22 minimum %d for %s', $level, $minimum, $package->name))
+            : SpecificationResult::passed($check, \sprintf('ASVS level %d meets the §22 minimum %d for %s', $level, $minimum, $package->name));
     }
 
     private function version(string $check, mixed $declared): SpecificationResult

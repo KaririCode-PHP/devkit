@@ -11,20 +11,16 @@ use const STDIN;
 use const STDOUT;
 
 /**
- * Generic process executor used by all tool runners via composition.
+ * Runs the programs that kcode calls, on the host or in the container of the project, and captures what they answer.
  *
- * Handles process spawning, stdout/stderr capture, timing, and
- * exit-code collection. Binary resolution follows a three-tier
- * strategy:
- *
+ * It finds the binary of a tool in this order:
  *   1. `.kcode/vendor/bin/` (toolchain installed by kcode)
  *   2. Project-local `vendor/bin/` (composer-installed tools)
  *   3. Global PATH (system-wide tool installations; host mode only)
  *
- * When built with a ContainerRuntime (`--docker`), every command runs
- * through `docker compose exec` in the project's PHP container. The
- * project is mounted at the same absolute path, so commands need no
- * path translation.
+ * When built with a ContainerRuntime (`--docker`), a command runs through `docker compose exec` in the PHP container,
+ * unless its caller keeps it on the host. The project is mounted at the same absolute path, so commands need no path
+ * translation.
  *
  * @internal
  *
@@ -47,7 +43,10 @@ final readonly class ProcessExecutor
     private const int WAIT_US = 1_000_000;
 
     /** The nanoseconds of a second, as hrtime() counts them. */
-    private const int NANOSECONDS = 1_000_000_000;
+    private const int SECOND = 1_000_000_000;
+
+    /** The nanoseconds of a microsecond. */
+    private const int MICROSECOND = 1_000;
 
     /**
      * @param bool $attachedOutputToStderr Send the standard output of attached commands to standard error, so that
@@ -116,9 +115,9 @@ final readonly class ProcessExecutor
         fclose($pipes[0]);
 
         $deadline = null === $timeoutSeconds ? null : self::deadline($start, $timeoutSeconds);
-        [$stdout, $stderr, $timedOut] = $this->drain($pipes[1], $pipes[2], $deadline);
+        $output = $this->drain($pipes[1], $pipes[2], $deadline);
 
-        if ($timedOut) {
+        if ($output->timedOut) {
             proc_terminate($process, self::SIGKILL);
         }
 
@@ -126,15 +125,15 @@ final readonly class ProcessExecutor
         fclose($pipes[2]);
 
         $exitCode = proc_close($process);
-        $elapsed = (hrtime(true) - $start) / self::NANOSECONDS;
+        $elapsed = (hrtime(true) - $start) / self::SECOND;
 
         return new ToolResult(
             toolName: $toolName,
-            exitCode: $timedOut ? self::TIMED_OUT : $exitCode,
-            stdout: $stdout,
-            stderr: $stderr,
-            elapsedSeconds: round($elapsed, 3),
-            timedOut: $timedOut,
+            exitCode: $output->timedOut ? self::TIMED_OUT : $exitCode,
+            stdout: $output->stdout,
+            stderr: $output->stderr,
+            elapsedSeconds: round($elapsed, ToolResult::DECIMALS),
+            timedOut: $output->timedOut,
         );
     }
 
@@ -234,9 +233,8 @@ final readonly class ProcessExecutor
      * @param resource $stdoutPipe
      * @param resource $stderrPipe
      * @param int|null $deadline The hrtime() reading after which reading stops; none when null
-     * @return array{string, string, bool} Both outputs, and whether the deadline passed first
      */
-    private function drain($stdoutPipe, $stderrPipe, ?int $deadline = null): array
+    private function drain($stdoutPipe, $stderrPipe, ?int $deadline): CapturedOutput
     {
         stream_set_blocking($stdoutPipe, false);
         stream_set_blocking($stderrPipe, false);
@@ -248,7 +246,7 @@ final readonly class ProcessExecutor
             $wait = self::wait($deadline);
 
             if (0 === $wait) {
-                return [$buffers['stdout'], $buffers['stderr'], true];
+                return new CapturedOutput($buffers['stdout'], $buffers['stderr'], timedOut: true);
             }
 
             $read = array_values($open);
@@ -261,7 +259,7 @@ final readonly class ProcessExecutor
             $this->readPipes($open, $buffers);
         }
 
-        return [$buffers['stdout'], $buffers['stderr'], false];
+        return new CapturedOutput($buffers['stdout'], $buffers['stderr'], timedOut: false);
     }
 
     /**
@@ -286,12 +284,14 @@ final readonly class ProcessExecutor
     /** The hrtime() reading at which a command that started at another one has had its time. */
     private static function deadline(int $start, int $timeoutSeconds): int
     {
-        return $start + $timeoutSeconds * self::NANOSECONDS;
+        return $start + $timeoutSeconds * self::SECOND;
     }
 
     /** The stream_select() wait in microseconds: WAIT_US, or what is left before the deadline if less, rounded up; 0 once it has passed. */
     private static function wait(?int $deadline): int
     {
-        return null === $deadline ? self::WAIT_US : min(self::WAIT_US, max(0, intdiv($deadline - hrtime(true) + 999, 1000)));
+        return null === $deadline
+            ? self::WAIT_US
+            : min(self::WAIT_US, max(0, intdiv($deadline - hrtime(true) + self::MICROSECOND - 1, self::MICROSECOND)));
     }
 }

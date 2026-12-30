@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Mcp;
 
 /**
- * What a call of a tool does outside its answer. No tool destroys anything, and each may be repeated.
+ * Says what a call of a tool does outside its answer. No tool destroys anything, and each may be repeated.
  *
  * @internal
  */

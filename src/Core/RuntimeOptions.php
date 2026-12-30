@@ -7,7 +7,7 @@ namespace KaririCode\Devkit\Core;
 use KaririCode\Devkit\Exception\InvalidDevkitConfigurationException;
 
 /**
- * Global options that apply to every command, parsed before dispatch.
+ * Decides whether the tools run in the PHP container or on the host, from the two options that every command accepts.
  *
  *   --docker      Run the command's tools inside the PHP container
  *   --no-docker   Run them on the host, even when devkit.php enables Docker

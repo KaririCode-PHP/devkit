@@ -17,12 +17,12 @@ final readonly class AdoptionComparisonRecord
         $scenario = $comparison->scenario;
 
         return [
-            'version' => 1,
+            'version' => AdoptionScenario::VERSION,
             'scenario' => $scenario->id,
-            'revision' => $scenario->revision,
+            'revision' => $scenario->revision->digits,
             'profile' => $scenario->profile->value,
-            'comparison' => $comparison->matches() ? 'match' : 'mismatch',
-            'mismatches' => $comparison->mismatches,
+            'comparison' => $comparison->verdict()->value,
+            'mismatches' => array_column($comparison->mismatches, 'value'),
             'provenance' => 'submitted-not-attested',
             'qualitative_review' => 'not-evaluated',
         ];

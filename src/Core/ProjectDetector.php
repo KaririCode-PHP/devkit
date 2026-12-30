@@ -13,13 +13,11 @@ use KaririCode\Devkit\Exception\InvalidProjectManifestException;
 use KaririCode\Devkit\Exception\ProjectManifestNotFoundException;
 
 /**
- * Builds a ProjectContext by scanning filesystem and merging overrides.
+ * Finds out what kcode needs to know about a project, from its composer.json, its directories and its devkit.php.
  *
- * Detection strategy:
- *   1. Parse composer.json for namespace, name, PHP version, PSR-4 paths
- *   2. Detect test suite directories from standard layout
- *   3. Load `devkit.php` overrides from project root via DevkitConfig
- *   4. Merge overrides onto detected defaults
+ * composer.json gives the name, the namespace, the PHP version and the PSR-4 directories, and the usual layout of the
+ * test directories gives the suites. A setting of devkit.php takes the place of what was detected, and its
+ * `cs_fixer_rules` are merged with the rules of the quality profile.
  *
  * @internal
  *
@@ -27,6 +25,13 @@ use KaririCode\Devkit\Exception\ProjectManifestNotFoundException;
  */
 final class ProjectDetector
 {
+    /** The PHP version of a project whose composer.json names none. */
+    private const string DEFAULT_PHP = '8.4';
+
+    private const int DEFAULT_PHPSTAN_LEVEL = 9;
+
+    private const int DEFAULT_PSALM_LEVEL = 3;
+
     public function detect(string $workingDirectory): ProjectContext
     {
         $composer = $this->manifest($workingDirectory);
@@ -44,7 +49,7 @@ final class ProjectDetector
         $phpVersion = $config->string('php_version', $this->detectPhpVersion($composer));
 
         // Legacy prefix detection is only a compatibility bridge.
-        $legacyComponent = str_starts_with(strtolower($projectName), self::LEGACY_VENDOR);
+        $legacyComponent = str_starts_with(strtolower($projectName), ComponentRepository::VENDOR . '/');
         $profile = $this->qualityProfile($config, $legacyComponent);
         $legacyProfile = QualityProfile::KaririCode === $profile;
         $autoProvision = $this->autoProvision($config, $workingDirectory, $legacyComponent);
@@ -54,8 +59,8 @@ final class ProjectDetector
             projectName: $config->string('project_name', $projectName),
             namespace: $config->string('namespace', $this->detectNamespace($composer)),
             phpVersion: $phpVersion,
-            phpstanLevel: $config->int('phpstan_level', 9),
-            psalmLevel: $config->int('psalm_level', 3),
+            phpstanLevel: $config->int('phpstan_level', self::DEFAULT_PHPSTAN_LEVEL),
+            psalmLevel: $config->int('psalm_level', self::DEFAULT_PSALM_LEVEL),
             sourceDirs: $sourceDirs,
             testDirs: $testDirs,
             excludeDirs: $config->stringList('exclude_dirs', $legacyProfile ? ['src/Contract'] : []) ?? [],
@@ -71,6 +76,7 @@ final class ProjectDetector
             qualityProfile: $profile,
             assurance: $config->array('assurance', []),
             performance: $config->array('performance', []),
+            manifest: $composer,
         );
     }
 
@@ -162,9 +168,9 @@ final class ProjectDetector
     /** @param array<string, mixed> $composer */
     private function detectPhpVersion(array $composer): string
     {
-        $constraint = Decoded::string(Decoded::array($composer['require'] ?? null)['php'] ?? null) ?? '^8.4';
+        $constraint = Decoded::string(Decoded::array($composer['require'] ?? null)['php'] ?? null) ?? self::DEFAULT_PHP;
 
-        return preg_match('/(\d+\.\d+)/', $constraint, $m) ? $m[1] : '8.4';
+        return preg_match('/(\d+\.\d+)/', $constraint, $m) ? $m[1] : self::DEFAULT_PHP;
     }
 
     /**
@@ -229,8 +235,6 @@ final class ProjectDetector
     }
 
     // ── KaririCode Defaults ───────────────────────────────────────
-
-    private const string LEGACY_VENDOR = 'kariricode/';
 
     private const array DEFAULT_CS_RULES = [
         '@PSR12' => true,

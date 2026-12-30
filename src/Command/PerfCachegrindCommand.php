@@ -34,14 +34,14 @@ use Override;
 use RuntimeException;
 
 /**
- * `kcode perf:cachegrind`: the instruction gate of the benchmarks devkit.php declares. Valgrind's
- * Cachegrind counts the instructions of one steady pass of each benchmark in each mode (OPcache,
- * tracing JIT, or none), and the gate compares them with the committed baseline (ADR-027).
+ * Fails when a benchmark that devkit.php declares needs more instructions than the committed baseline allows (`kcode
+ * perf:cachegrind`). Valgrind's Cachegrind counts the instructions of one steady pass of each benchmark in each mode
+ * (OPcache, tracing JIT, or none), and the gate compares them with the baseline (ADR-027).
  *
- * Exit 0 passed, 1 a lane regressed beyond the tolerance, 2 the gate could not decide: Valgrind is
- * missing, a run failed or did not execute in its mode, or the baseline lacks a lane.
- * `--update-baseline` takes no other option: the baseline it writes holds every configured mode,
- * measured in one run on one PHP build.
+ * Exit 0 passed, 1 a lane regressed beyond the tolerance, 2 the gate could not decide: Valgrind is missing, a run
+ * failed or did not execute in its mode, or the baseline lacks a lane or counted it on another PHP version.
+ * `--update-baseline` takes no other option: the baseline it writes holds every configured mode, measured in one run on
+ * one PHP build.
  *
  * @internal
  */
@@ -52,6 +52,9 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
 
     /** The deepest nesting that is decoded. */
     private const int MAX_DEPTH = 8;
+
+    /** The longest that Valgrind may take to say its version. */
+    private const int VERSION_SECONDS = 60;
 
     #[Override]
     public function name(): string
@@ -108,7 +111,7 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
         if ([] === $plan->benchmarks) {
             throw NoConfiguredBenchmarkException::notDeclared();
         }
-        if (! $devkit->executor()->execute('valgrind', ['valgrind', '--version'], timeoutSeconds: 60)->success) {
+        if (! $devkit->executor()->execute('valgrind', ['valgrind', '--version'], timeoutSeconds: self::VERSION_SECONDS)->success) {
             throw ValgrindUnavailableException::notInstalled();
         }
 

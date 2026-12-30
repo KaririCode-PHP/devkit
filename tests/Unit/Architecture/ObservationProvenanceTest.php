@@ -23,11 +23,11 @@ final class ObservationProvenanceTest extends TestCase
     #[Test]
     public function missingVerifierCannotAuthenticateEvidence(): void
     {
-        $digest = str_repeat('a', 64);
+        $digest = Sha256::from(str_repeat('a', 64));
 
         self::assertFalse(new ObservationProvenance()->accepts(
             verifier: new PinnedVerifier('/nonexistent/kcode-gh', $digest),
-            artifact: new ArtifactAttestation(path: '/nonexistent/observation.json', sha256: Sha256::from($digest), bundle: '{}'),
+            artifact: new ArtifactAttestation(path: '/nonexistent/observation.json', sha256: $digest, bundle: '{}'),
             expected: new ExpectedBuild(
                 repository: 'owner/repo',
                 revision: GitRevision::from(str_repeat('a', 40)),

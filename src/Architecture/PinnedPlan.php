@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Architecture;
 
+use KaririCode\Devkit\ValueObject\Sha256;
+
 /**
- * The policy and the catalog of an assessment as the orchestrator read them, and the digest it holds the policy to.
+ * Hands an assessment its policy and its catalog as the orchestrator read them, with the digest the policy is held to.
  *
  * @internal
  */
@@ -13,7 +15,7 @@ final readonly class PinnedPlan
 {
     public function __construct(
         public string $policyBytes,
-        public string $policyDigest,
+        public Sha256 $policyDigest,
         public string $catalogBytes,
     ) {}
 }

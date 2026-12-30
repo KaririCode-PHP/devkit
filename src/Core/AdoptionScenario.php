@@ -4,17 +4,23 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\ValueObject\GitRevision;
+
 /**
- * A blind adoption exercise on one revision of a project, with the tasks of one profile.
+ * Describes a blind adoption exercise: the revision of a project, the tasks of one profile and the run they should lead
+ * to.
  *
  * @internal
  */
 final readonly class AdoptionScenario
 {
+    /** The version of every document of an exercise: the scenario, the packet, the evidence and the comparison. */
+    public const int VERSION = 1;
+
     /** @param non-empty-list<string> $tasks */
     public function __construct(
         public string $id,
-        public string $revision,
+        public GitRevision $revision,
         public string $entry,
         public AdoptionProfile $profile,
         public array $tasks,

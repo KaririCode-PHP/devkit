@@ -13,6 +13,16 @@ use PhpParser\ParserFactory;
 use RuntimeException;
 
 /**
+ * A method of the signed exceptions, where it is and the score it keeps.
+ *
+ * @internal
+ */
+final readonly class TransportedMethod
+{
+    public function __construct(public string $path, public int $score) {}
+}
+
+/**
  * E-100: transport of the existing four signed Parser exceptions only.
  * No score or fingerprint originates from component configuration.
  *
@@ -22,7 +32,7 @@ final readonly class LegacyCognitiveTransport
 {
     public const string BASELINE = 'tools/complexity-baseline.json';
 
-    /** @param array<string, array{path: string, score: int}> $accepted */
+    /** @param array<string, TransportedMethod> $accepted */
     private function __construct(private array $accepted) {}
 
     public static function load(string $root, string $manifest, string $lanes): self
@@ -54,7 +64,7 @@ final readonly class LegacyCognitiveTransport
     {
         $entry = $this->accepted[$method] ?? null;
 
-        return null !== $entry && $score === $entry['score'] && realpath($path) === $entry['path'];
+        return null !== $entry && $score === $entry->score && realpath($path) === $entry->path;
     }
 
     /** @return list<string> */
@@ -182,7 +192,7 @@ final readonly class LegacyCognitiveTransport
 
     /** @param list<array<array-key, mixed>> $entries
      * @param array<array-key, mixed> $transport
-     * @return array<string, array{path: string, score: int}>
+     * @return array<string, TransportedMethod>
      */
     private static function validateEntries(string $root, array $entries, array $transport): array
     {
@@ -208,20 +218,18 @@ final readonly class LegacyCognitiveTransport
         $keys = array_keys($entry);
         sort($expected);
         sort($keys);
-        if ($keys !== $expected || ($entry['count'] ?? null) !== ($transport['count'] ?? null) || ($entry['reason'] ?? null) !== ($transport['reason'] ?? null)) {
+        if ($keys !== $expected || $entry['count'] !== ($transport['count'] ?? null) || $entry['reason'] !== ($transport['reason'] ?? null)) {
             throw new RuntimeException('E-100: invalid activation row.');
         }
-        if (($entry['adr'] ?? null) !== 'ADR-021' || ! \is_string($entry['rationale']) || trim($entry['rationale']) === '') {
+        if ($entry['adr'] !== 'ADR-021' || ! \is_string($entry['rationale']) || trim($entry['rationale']) === '') {
             throw new RuntimeException('E-100: historical rationale is required.');
         }
 
         return \is_string($entry['method']) ? $entry['method'] : throw new RuntimeException('E-100: invalid method identity.');
     }
 
-    /** @param array<array-key, mixed> $reference
-     * @return array{path: string, score: int}
-     */
-    private static function validateMethod(string $root, string $identity, array $reference): array
+    /** @param array<array-key, mixed> $reference */
+    private static function validateMethod(string $root, string $identity, array $reference): TransportedMethod
     {
         $relative = $reference['path'] ?? null;
         $ceiling = $reference['referenceCeiling'] ?? null;
@@ -237,7 +245,7 @@ final readonly class LegacyCognitiveTransport
             throw new RuntimeException('E-100: method fingerprint or reference score changed: ' . $identity);
         }
 
-        return ['path' => $path, 'score' => $score];
+        return new TransportedMethod($path, $score);
     }
 
     private static function findMethod(string $bytes, string $identity): ClassMethod

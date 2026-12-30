@@ -6,7 +6,6 @@ namespace KaririCode\Devkit\Tests\Unit\Command;
 
 use KaririCode\Devkit\Command\QualityScript;
 use KaririCode\Devkit\Core\BundledFiles;
-use KaririCode\Devkit\Exception\UnknownQualityScriptException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -16,12 +15,13 @@ use PHPUnit\Framework\TestCase;
 final class QualityScriptTest extends TestCase
 {
     #[Test]
-    #[DataProvider('commands')]
-    public function givesEachCommandItsBundledScriptAndWhatItReads(string $command, string $file, bool $needsToolchain, bool $reports, bool $readsRules): void
+    #[DataProvider('scripts')]
+    public function givesEachCommandItsBundledScriptAndWhatItReads(QualityScript $script, string $command, string $file, bool $needsToolchain, bool $reports, bool $readsRules): void
     {
-        $script = QualityScript::of($command);
-
-        $this->assertSame([$file, $needsToolchain, $reports, $readsRules, $readsRules], [$script->file, $script->needsToolchain, $script->reports, $script->readsSpecification, $script->readsLanes]);
+        $this->assertSame(
+            [$command, $file, $needsToolchain, $reports, $readsRules, $readsRules],
+            [$script->command, $script->file, $script->needsToolchain, $script->reports, $script->readsSpecification, $script->readsLanes],
+        );
         $this->assertSame($reports, str_contains($script->synopsis, '--json'));
         $this->assertNotSame('', $script->description);
         foreach ([$script->file, ...$script->libraries] as $bundled) {
@@ -29,28 +29,26 @@ final class QualityScriptTest extends TestCase
         }
     }
 
-    /** @return iterable<string, array{string, string, bool, bool, bool}> */
-    public static function commands(): iterable
+    /** @return iterable<string, array{QualityScript, string, string, bool, bool, bool}> */
+    public static function scripts(): iterable
     {
-        yield 'complexity' => ['complexity', 'complexity.php', true, true, true];
-        yield 'secret:scan' => ['secret:scan', 'secret-scan.php', false, false, false];
-        yield 'sbom' => ['sbom', 'sbom.php', false, false, false];
-        yield 'config:providers' => ['config:providers', 'config-providers.php', false, true, false];
-        yield 'coverage:evidence' => ['coverage:evidence', 'coverage-evidence.php', true, false, false];
+        yield 'complexity' => [QualityScript::complexity(), 'complexity', 'complexity.php', true, true, true];
+        yield 'secret:scan' => [QualityScript::secretScan(), 'secret:scan', 'secret-scan.php', false, false, false];
+        yield 'sbom' => [QualityScript::sbom(), 'sbom', 'sbom.php', false, false, false];
+        yield 'config:providers' => [QualityScript::configProviders(), 'config:providers', 'config-providers.php', false, true, false];
+        yield 'coverage:evidence' => [QualityScript::coverageEvidence(), 'coverage:evidence', 'coverage-evidence.php', true, false, false];
+    }
+
+    #[Test]
+    public function listsEveryScriptInTheOrderOfTheHelp(): void
+    {
+        $this->assertSame(array_keys(iterator_to_array(self::scripts())), array_map(static fn(QualityScript $script): string => $script->command, QualityScript::all()));
     }
 
     #[Test]
     public function onlyTheComplexityScriptLoadsOthers(): void
     {
-        $this->assertSame(['cognitive/CognitiveComplexity.php', 'cognitive/LegacyCognitiveTransport.php'], QualityScript::of('complexity')->libraries);
-        $this->assertSame([], QualityScript::of('sbom')->libraries);
-    }
-
-    #[Test]
-    public function refusesACommandWithoutABundledScript(): void
-    {
-        $this->expectExceptionObject(UnknownQualityScriptException::commandNotBundled());
-
-        QualityScript::of('../secret-scan');
+        $this->assertSame(['cognitive/CognitiveComplexity.php', 'cognitive/LegacyCognitiveTransport.php'], QualityScript::complexity()->libraries);
+        $this->assertSame([], QualityScript::sbom()->libraries);
     }
 }

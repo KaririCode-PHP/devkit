@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Integration;
 
+use KaririCode\Devkit\Configuration\CognitiveExtensionFile;
 use KaririCode\Devkit\Configuration\CognitiveExtensionFileGenerator;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -11,6 +12,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(CognitiveExtensionFileGenerator::class)]
+#[CoversClass(CognitiveExtensionFile::class)]
 final class CognitiveExtensionTest extends KcodeTestCase
 {
     protected function setUp(): void
@@ -18,16 +20,16 @@ final class CognitiveExtensionTest extends KcodeTestCase
         parent::setUp();
         $initial = $this->kcode(['init', '--skip-install']);
         self::assertSame(0, $initial['exitCode'], $initial['stderr']);
-        foreach (CognitiveExtensionFileGenerator::FILES as $file) {
-            $generated = $this->projectRoot . '/.kcode/cognitive/' . $file;
+        foreach (CognitiveExtensionFile::cases() as $file) {
+            $generated = $this->projectRoot . '/.kcode/cognitive/' . $file->value;
             self::assertFileExists($generated);
-            if (str_starts_with($file, 'legacy-')) {
+            if (\in_array($file, [CognitiveExtensionFile::Manifest, CognitiveExtensionFile::Lanes], true)) {
                 self::assertJson((string) file_get_contents($generated));
 
                 continue;
             }
             self::assertSame(
-                hash_file('sha256', \dirname(__DIR__, 2) . '/resources/quality/cognitive/' . $file),
+                hash_file('sha256', \dirname(__DIR__, 2) . '/resources/quality/cognitive/' . $file->value),
                 hash_file('sha256', $generated),
             );
         }

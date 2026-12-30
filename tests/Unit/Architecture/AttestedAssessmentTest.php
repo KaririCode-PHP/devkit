@@ -31,11 +31,11 @@ final class AttestedAssessmentTest extends TestCase
     #[Test]
     public function missingArtifactIsInconclusive(): void
     {
-        $digest = str_repeat('a', 64);
-        $revision = str_repeat('a', 40);
+        $digest = Sha256::from(str_repeat('a', 64));
+        $revision = GitRevision::from(str_repeat('a', 40));
         $entry = new AttestedObservation(
-            attestation: new ArtifactAttestation(path: '/nonexistent/observation.json', sha256: Sha256::from($digest), bundle: '{}'),
-            signer: new ExpectedBuild(repository: 'owner/repo', revision: GitRevision::from($revision), ref: 'refs/heads/main', workflow: '.github/workflows/assessment.yml'),
+            attestation: new ArtifactAttestation(path: '/nonexistent/observation.json', sha256: $digest, bundle: '{}'),
+            signer: new ExpectedBuild(repository: 'owner/repo', revision: $revision, ref: 'refs/heads/main', workflow: '.github/workflows/assessment.yml'),
             expected: new ObservationContext(
                 'I1',
                 new ObservationSubject('owner/repo', $revision, $digest, $digest),

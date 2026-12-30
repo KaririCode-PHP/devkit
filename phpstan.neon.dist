@@ -1,4 +1,8 @@
-# The quality gate of the KaririCode Specification §29.1: level max, no baseline (ADR-026).
+# The quality gate of the KaririCode Specification §29.1: level max, no baseline (ADR-026), and the cognitive
+# complexity of each method and function (ADR-040). The Specification has no budget for a class or a dependency tree.
+includes:
+    - resources/quality/cognitive/extension.neon
+
 parameters:
     level: max
     paths:
@@ -10,3 +14,6 @@ parameters:
     checkMissingCallableSignature: true
     treatPhpDocTypesAsCertain: false
     reportUnmatchedIgnoredErrors: true
+    cognitive_complexity:
+        function: 15
+        class: 1000

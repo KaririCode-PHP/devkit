@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Architecture;
 
 /**
- * What one verifier observed about one requirement. Its form says nothing about who produced it.
+ * Records what one verifier observed about one requirement. Its form says nothing about who produced it.
  *
  * @internal
  */

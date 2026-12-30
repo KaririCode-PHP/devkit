@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * Whose conventions the generated configurations follow.
+ * Selects whose conventions the generated configurations follow: generic ones, or those of the KaririCode components.
  *
  * @internal
  */

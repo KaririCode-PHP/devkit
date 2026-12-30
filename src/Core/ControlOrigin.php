@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * Who decides that a control is part of a plan.
+ * Says who decides that a control is part of an assurance plan: its profile, or the project.
  *
  * @internal
  */

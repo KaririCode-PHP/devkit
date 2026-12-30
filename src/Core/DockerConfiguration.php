@@ -9,7 +9,7 @@ use KaririCode\Devkit\ValueObject\ConfigurationValueShape;
 use KaririCode\Devkit\ValueObject\DockerSettings;
 
 /**
- * Decodes Docker configuration at the project configuration boundary.
+ * Reads the `docker` entry of devkit.php, and refuses a value of the wrong type.
  *
  * @internal
  */

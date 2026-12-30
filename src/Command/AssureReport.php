@@ -11,8 +11,8 @@ use KaririCode\Devkit\Core\ControlResult;
 use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * How one call of `kcode assure` ended, and what it established before it did. It is what the console shows, not the
- * evidence of a run: that is assurance.json.
+ * Holds how one call of `kcode assure` ended, and what it established before it did. The console shows it; the
+ * evidence of a run is assurance.json.
  *
  * @internal
  */

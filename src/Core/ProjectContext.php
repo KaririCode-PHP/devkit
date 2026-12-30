@@ -9,10 +9,11 @@ use const DIRECTORY_SEPARATOR;
 use KaririCode\Devkit\ValueObject\DockerSettings;
 
 /**
- * Immutable snapshot of a project's structure and devkit configuration.
+ * Tells the generators, the runners and the commands about the project they work on: where its files are and what its
+ * devkit.php sets.
  *
- * Built once by ProjectDetector and consumed by all generators and
- * runners. All directory paths stored here are absolute.
+ * ProjectDetector builds it once. The root and `.kcode/` are absolute paths, and so are the source and test directories
+ * that were detected; a path that devkit.php sets stays as it is written there.
  *
  * @internal
  *
@@ -24,8 +25,8 @@ final readonly class ProjectContext
     public string $buildDir;
 
     /**
-     * @param list<string>          $sourceDirs
-     * @param list<string>          $testDirs
+     * @param list<string>          $sourceDirs          Absolute when detected; as written when devkit.php sets them
+     * @param list<string>          $testDirs            Likewise
      * @param list<string>          $excludeDirs         Relative to project root
      * @param array<string, string> $testSuites          Suite name → relative dir
      * @param list<string>          $coverageExclude     Relative to project root
@@ -36,8 +37,9 @@ final readonly class ProjectContext
      * @param DockerSettings        $docker              Container runtime settings (`kcode up`, `--docker`)
      * @param bool                  $rootConfigs         Use committed root tool configs instead of the generated ones (since 1.2.1)
      * @param ?bool                 $autoProvision      Resolved adoption policy; null preserves legacy callers
-     * @param array<array-key, mixed> $assurance        The `assurance` entry of devkit.php, as written; AssurancePlan validates it
-     * @param array<array-key, mixed> $performance      The `performance` entry of devkit.php, as written; PerformancePolicy validates it
+     * @param array<array-key, mixed> $assurance        The `assurance` entry of devkit.php, as written; AssuranceSettingsReader validates it
+     * @param array<array-key, mixed> $performance      The `performance` entry of devkit.php, as written; PerformanceSettings and BenchmarkPlanReader validate it
+     * @param array<array-key, mixed> $manifest         The composer.json of the project, decoded
      */
     public function __construct(
         public string $projectRoot,
@@ -61,6 +63,7 @@ final readonly class ProjectContext
         public QualityProfile $qualityProfile = QualityProfile::KaririCode,
         public array $assurance = [],
         public array $performance = [],
+        public array $manifest = [],
     ) {
         $this->devkitDir = $projectRoot . DIRECTORY_SEPARATOR . '.kcode';
         $this->buildDir = $this->devkitDir . DIRECTORY_SEPARATOR . 'build';

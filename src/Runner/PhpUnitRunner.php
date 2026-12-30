@@ -12,18 +12,20 @@ use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Core\ProjectContext;
 use KaririCode\Devkit\Core\RootConfigs;
 use KaririCode\Devkit\Core\TerminalOutput;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use Override;
 
 /**
- * Runs PHPUnit with the root config when present, else the generated `.kcode/phpunit.xml.dist`.
+ * Runs the tests of the project with PHPUnit.
  *
- * The generated configuration declares coverage reports. PHPUnit refuses
- * to run any test when such a report is configured and no coverage driver
- * is loaded, so when the PHP that runs the tests has neither PCOV nor
- * Xdebug in coverage mode, the runner adds `--no-coverage` — unless the
- * caller asked for coverage explicitly. In container mode the probe runs
- * inside the container, so prebuilt images without PCOV still work.
+ * Its configuration is the generated `.kcode/phpunit.xml.dist`, unless devkit.php sets `root_configs` and the project
+ * has one at its root (ADR-009).
+ *
+ * The generated configuration declares coverage reports. PHPUnit refuses to run any test when such a report is
+ * configured and no coverage driver is loaded, so when the PHP that runs the tests has neither PCOV nor Xdebug in
+ * coverage mode, the runner adds `--no-coverage`, unless the caller asked for coverage explicitly. In container mode
+ * the probe runs inside the container, so prebuilt images without PCOV still work.
  *
  * @internal
  *
@@ -68,9 +70,9 @@ final class PhpUnitRunner extends AbstractToolRunner
     }
 
     #[Override]
-    public function toolName(): string
+    public function tool(): QualityTool
     {
-        return 'phpunit';
+        return QualityTool::PhpUnit;
     }
 
     /** @param list<string> $arguments */

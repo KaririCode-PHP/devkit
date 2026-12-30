@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Architecture;
 
 /**
- * Pure experimental policy evaluator. Inputs must originate from the trusted
- * applicability plan and authenticated, validated observation pipeline.
+ * Decides whether a candidate is admitted, from the obligations of the plan and the state observed for each. The plan
+ * must be a trusted one, and the observations must have been authenticated and validated already.
  *
  * @internal
  */
