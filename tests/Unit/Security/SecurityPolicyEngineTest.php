@@ -31,6 +31,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(ScanStatus::class)]
 #[CoversClass(PolicyReason::class)]
 #[CoversClass(Severity::class)]
+#[CoversClass(SecurityPolicyReader::class)]
 final class SecurityPolicyEngineTest extends TestCase
 {
     private function pin(): string

@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Devkit\Exception\InvalidProviderSpecificationException;
 use KaririCode\Devkit\Exception\InvalidSecurityConfigurationException;
+use KaririCode\Devkit\Security\ConfiguredProvider;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -18,6 +19,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(SecurityConfiguration::class)]
 #[CoversClass(InvalidSecurityConfigurationException::class)]
 #[CoversClass(InvalidProviderSpecificationException::class)]
+#[CoversClass(ConfiguredProvider::class)]
 final class SecurityConfigurationTest extends TestCase
 {
     #[Test]

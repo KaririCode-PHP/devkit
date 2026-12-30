@@ -107,6 +107,19 @@ final class SecurityFindingTest extends TestCase
 
     #[Group('fail-closed')]
     #[Test]
+    public function anotherClassificationKeepsWhatWasObserved(): void
+    {
+        $finding = SecurityFindingReader::read($this->fixture());
+        $judged = $finding->withClassification(FindingCategory::Other, new FindingClassification(Severity::Info, Confidence::High));
+
+        $before = SecurityFindingRecord::fields($finding);
+        $after = SecurityFindingRecord::fields($judged);
+        $this->assertSame(['other', 'high', null, 'info'], [$after['category'], $after['confidence'], $after['cwe'], $after['severity']]);
+        $this->assertSame(['category', 'confidence', 'cwe', 'severity'], array_keys(array_filter($before, static fn(mixed $value, string $field): bool => $value !== $after[$field], ARRAY_FILTER_USE_BOTH)));
+        $this->assertSame(array_keys($before), array_keys($after));
+    }
+
+    #[Test]
     public function rejectsInvalidIdentityClassificationAndRawOutputFields(): void
     {
         foreach ([

@@ -26,6 +26,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(ScanResult::class)]
 #[CoversClass(RankedFinding::class)]
 #[CoversClass(SarifRecord::class)]
+#[CoversClass(SecurityFinding::class)]
 final class SecurityReportTest extends TestCase
 {
     private const string REVISION = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';

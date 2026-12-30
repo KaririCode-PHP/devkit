@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Integration;
 use const JSON_THROW_ON_ERROR;
 
 use KaririCode\Devkit\Command\SpecificationCheckCommand;
+use KaririCode\Devkit\Command\SpecificationCheckRequest;
 use KaririCode\Devkit\Core\CheckOutcome;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\SpecificationAsvsMinimums;
@@ -16,6 +17,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(SpecificationCheckCommand::class)]
+#[CoversClass(SpecificationCheckRequest::class)]
 final class SpecificationCheckCommandTest extends KcodeTestCase
 {
     #[Test]

@@ -20,6 +20,7 @@ use KaririCode\Devkit\Exception\InvalidEvidenceReportListException;
 use KaririCode\Devkit\Exception\NoncanonicalEvidenceException;
 use KaririCode\Devkit\Security\DeclaredContext;
 use KaririCode\Devkit\Security\EvidenceContext;
+use KaririCode\Devkit\Security\EvidenceContextRecord;
 use KaririCode\Devkit\Security\PolicyDecision;
 use KaririCode\Devkit\Security\PolicyDecisionRecord;
 use KaririCode\Devkit\Security\ProviderScanReport;
@@ -27,6 +28,7 @@ use KaririCode\Devkit\Security\ReportOrigin;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
+use KaririCode\Devkit\Security\SecurityConfigurationRecord;
 use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityFinding;
 use KaririCode\Devkit\Security\SecurityFindingReader;
@@ -53,6 +55,8 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(ScannedSource::class)]
 #[CoversClass(DeclaredContext::class)]
 #[CoversClass(PolicyDecisionRecord::class)]
+#[CoversClass(EvidenceContextRecord::class)]
+#[CoversClass(SecurityConfigurationRecord::class)]
 final class SecurityEvidenceTest extends TestCase
 {
     private function configuration(int $timeout = 1000): SecurityConfiguration
