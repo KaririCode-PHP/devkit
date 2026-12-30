@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Documentation;
 
 /**
- * A section of a knowledge export, in the order an export has them.
+ * A section of a knowledge export; the cases are in the order that an export has to have its sections in.
  *
  * @internal
  */
