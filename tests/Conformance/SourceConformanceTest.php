@@ -4,19 +4,29 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Conformance;
 
+use KaririCode\Contract\Exception\Conflict;
+use KaririCode\Contract\Exception\NotFound;
+use KaririCode\Contract\Exception\PermissionDenied;
+use KaririCode\Contract\Exception\Protocol;
+use KaririCode\Contract\Exception\ResourceExhausted;
+use KaririCode\Contract\Exception\Unauthenticated;
+use KaririCode\Contract\Exception\Validation;
 use PhpParser\Node;
 use PhpParser\Node\Attribute;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Cast;
+use PhpParser\Node\Expr\ClassConstFetch;
 use PhpParser\Node\Expr\ErrorSuppress;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
+use PhpParser\Node\InterpolatedStringPart;
 use PhpParser\Node\Name;
 use PhpParser\Node\Param;
 use PhpParser\Node\Scalar\Int_;
+use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
@@ -35,8 +45,26 @@ use PHPUnit\Framework\TestCase;
 
 final class SourceConformanceTest extends TestCase
 {
-    /** They read foreign input: decoded JSON, and what a project writes in devkit.php. */
-    private const array DECODERS = ['/src/Core/Decoded.php', '/src/Core/DevkitConfig.php'];
+    /** They hand out foreign input that is not judged yet: decoded JSON, and what a project writes in devkit.php. */
+    private const array DECODERS = ['Decoded', 'DevkitConfig', 'DocumentationJsonFields'];
+
+    /**
+     * Besides the classes named after it, a Reader or a Record, these take a map nobody has typed: an entry of
+     * devkit.php or of composer.json, the environment, a member of the MCP protocol, or a document to be written.
+     */
+    private const array TAKERS_OF_DOCUMENTS = [
+        'AssurancePlan', 'ComposerScriptRewriter', 'DevkitConfig', 'DockerConfiguration', 'DockerSettings', 'DocumentationJsonFields', 'PerformanceSettings', 'ProjectContext',
+        'Request', 'Response', 'RuntimeOptions', 'SpecificationAsvsMinimums', 'SpecificationDeclarations', 'StackProfile', 'Tool', 'YamlWriter',
+    ];
+
+    /** The families an edge answers as a fault of the request's caller (§8.4). */
+    private const array CLIENT_FAULTS = [Validation::class, Protocol::class, NotFound::class, Unauthenticated::class, PermissionDenied::class, Conflict::class, ResourceExhausted::class];
+
+    /** An array as a document names it when nobody has typed its values. */
+    private const string UNTYPED = '/\b(?:array|list|iterable)<(?:[^<>]*, *)?mixed>/';
+
+    /** A shape that names one of its keys, whatever the shapes inside it look like. */
+    private const string NAMED_FIELD = '/\b(?:array|list|object)\{(?:(?:[^{}]|(\{(?:[^{}]|(?1))*\}))*,)?[\s*]*[\'"]?[a-z_][\w-]*[\'"]?\??:(?!:)/i';
 
     /** They keep a run, a session, or what they resolved once; every other property is set once (§5.2). */
     private const array STATEFUL = ['AbstractToolRunner', 'Application', 'AssureCommand', 'Devkit', 'McpProtocol', 'TrivyImageAdapter', 'ZapDastAdapter'];
@@ -122,46 +150,100 @@ final class SourceConformanceTest extends TestCase
         foreach (self::phpFiles('src') as $file) {
             foreach (\PhpToken::tokenize(self::read($file)) as $token) {
                 if (T_DOC_COMMENT === $token->id) {
-                    self::assertDoesNotMatchRegularExpression('/\b(?:array|list|object)\{[\s*]*[\'"]?[a-z_][\w-]*[\'"]?\??:/i', $token->text, $file . ':' . $token->line);
+                    self::assertDoesNotMatchRegularExpression(self::NAMED_FIELD, $token->text, $file . ':' . $token->line);
                 }
             }
         }
     }
 
-    /** What leaves a class is typed: a positional array is for its private methods, and an untyped map for an encoder. */
+    /** What leaves a class is typed: a positional array is for its private methods, and an untyped one for an encoder. */
     #[Test]
-    public function sourceMethodsDoNotHandUntypedArraysToOtherClasses(): void
+    public function sourceTypesDoNotHandUntypedArraysToOtherClasses(): void
     {
         foreach (self::sourceTypes() as $file => $type) {
-            $handlesDocuments = str_ends_with($type->name?->toString() ?? '', 'Record') || array_any(self::DECODERS, static fn(string $decoder): bool => str_ends_with($file, $decoder));
-            foreach ($type->getMethods() as $method) {
-                $document = $method->getDocComment()?->getText() ?? '';
-                $place = $file . ':' . $method->getStartLine();
-                self::assertTrue($method->isPrivate() || 1 !== preg_match('/\b(?:array|list)\{/', $document), $place);
-                self::assertTrue($method->isPrivate() || $handlesDocuments || 1 !== preg_match('/@return\s[^@]*\barray<(?:(?:string|array-key|int\|string), )?mixed>/', $document), $place);
+            $name = $type->name?->toString() ?? '';
+            $handlesDocuments = str_ends_with($name, 'Record') || \in_array($name, self::DECODERS, true);
+            foreach (self::openDeclarations($type) as $line => $declared) {
+                self::assertDoesNotMatchRegularExpression('/\b(?:array|list|object)\{/', $declared, $file . ':' . $line);
+                preg_match_all('/@return\s[^@]*/', $declared, $returned);
+                self::assertTrue($handlesDocuments || 1 !== preg_match(self::UNTYPED, implode(' ', $returned[0])), $file . ':' . $line);
             }
         }
     }
 
-    /** §8.4: one code for each class, and for each rule a text of its own that no caller writes. */
+    #[Test]
+    public function onlyReadersAndEncodersTakeUntypedArrays(): void
+    {
+        $takers = [];
+        foreach (self::sourceTypes() as $type) {
+            $name = $type->name?->toString() ?? '';
+            preg_match_all('/@(?:param|var)\s[^@]*/', implode(' ', self::openDeclarations($type)), $taken);
+            if (1 !== preg_match('/(?:Reader|Record)$/', $name) && 1 === preg_match(self::UNTYPED, implode(' ', $taken[0]))) {
+                $takers[] = $name;
+            }
+        }
+        sort($takers);
+        self::assertSame(self::TAKERS_OF_DOCUMENTS, $takers);
+    }
+
+    /** §8.4: one code for each class and no other, and for each rule a text of its own that no caller writes. */
     #[Test]
     public function exceptionsStateTheirOwnRules(): void
     {
         $finder = new NodeFinder();
         $printer = new Standard();
+        $codes = [];
         foreach (self::sourceTypes() as $file => $type) {
             if (! str_contains($file, '/src/Exception/') || ! $type instanceof Class_ || $type->isAbstract()) {
                 continue;
             }
+            $constructor = $type->getMethod('__construct')->stmts ?? [];
             $constructors = array_filter($type->getMethods(), static fn(ClassMethod $method): bool => $method->isStatic() && $method->isPublic());
+            foreach ($constructors as $named) {
+                self::assertNotNull($finder->findFirst([...$constructor, ...($named->stmts ?? [])], static fn(Node $node): bool => $node instanceof ClassConstFetch || self::isText($node)), $file . ':' . $named->getStartLine());
+            }
             $bodies = array_map(static fn(ClassMethod $method): string => $printer->prettyPrint($method->stmts ?? []), $constructors);
             self::assertSame(array_unique($bodies), $bodies, $file);
             foreach ($finder->findInstanceOf($constructors, Param::class) as $parameter) {
                 self::assertDoesNotMatchRegularExpression('/\A\$(?:message|text|reason|rule|detail)\z/', $printer->prettyPrint([$parameter->var]), $file);
             }
-            $codes = array_filter($finder->findInstanceOf([$type], Int_::class), static fn(Int_ $number): bool => $number->value >= 1000);
-            self::assertCount(1, $codes, $file);
+            $own = array_filter($finder->findInstanceOf([$type], Int_::class), static fn(Int_ $number): bool => $number->value >= 1000);
+            self::assertCount(1, $own, $file);
+            $codes[$file] = array_values($own)[0]->value;
         }
+        self::assertSame(array_unique($codes), $codes, 'Two exceptions share a code.');
+    }
+
+    /** §8.4: an argument tells a named constructor what failed, such as a name or a limit, and never why. */
+    #[Test]
+    public function callersDoNotWriteTheTextOfAnException(): void
+    {
+        $finder = new NodeFinder();
+        foreach (self::sourceTypes() as $file => $type) {
+            foreach ($finder->findInstanceOf([$type], StaticCall::class) as $call) {
+                if ($call->class instanceof Name && str_ends_with($call->class->getLast(), 'Exception')) {
+                    self::assertNull($finder->findFirst($call->args, self::isText(...)), $file . ':' . $call->getStartLine());
+                }
+            }
+        }
+    }
+
+    /**
+     * §8.4: what a tool, a file or a project answers is never the fault of a request's caller. The one request Devkit
+     * answers is a call of an MCP tool. The interfaces decide the family, as `Category::of()` of `kariricode/exception`
+     * does; Devkit does not require that package.
+     */
+    #[Test]
+    public function onlyAMalformedMcpCallIsAFaultOfTheCaller(): void
+    {
+        $faults = [];
+        foreach (self::sourceTypes() as $file => $type) {
+            $families = str_contains($file, '/src/Exception/') ? array_intersect(self::CLIENT_FAULTS, class_implements('KaririCode\\Devkit\\Exception\\' . $type->name?->toString()) ?: []) : [];
+            if ([] !== $families) {
+                $faults[$type->name?->toString() ?? ''] = array_values($families);
+            }
+        }
+        self::assertSame(['InvalidMcpToolCallException' => [Protocol::class]], $faults);
     }
 
     #[Test]
@@ -249,19 +331,19 @@ final class SourceConformanceTest extends TestCase
         }
     }
 
+    /** The levels inside this package: a parent of PHP itself is not one. */
     #[Test]
     public function sourceInheritanceIsAtMostTwoLevelsDeep(): void
     {
         $parents = [];
         foreach (self::sourceTypes() as $type) {
-            if ($type instanceof Class_ && $type->name instanceof Identifier && $type->extends instanceof Name) {
-                $parents[$type->name->toString()] = $type->extends->getLast();
+            if ($type instanceof Class_ && $type->name instanceof Identifier) {
+                $parents[$type->name->toString()] = $type->extends?->getLast();
             }
         }
-        foreach (array_keys($parents) as $class) {
-            // The levels inside this package; a parent of PHP itself ends the chain.
+        foreach ($parents as $class => $parent) {
             $depth = 0;
-            for ($parent = $parents[$class]; isset($parents[$parent]); $parent = $parents[$parent]) {
+            for (; null !== $parent && \array_key_exists($parent, $parents); $parent = $parents[$parent]) {
                 ++$depth;
             }
             self::assertLessThanOrEqual(2, $depth, $class);
@@ -378,6 +460,27 @@ final class SourceConformanceTest extends TestCase
         };
 
         return $type instanceof \ReflectionType && 'mixed' !== (string) $type && ($type->allowsNull() || \in_array('false', explode('|', (string) $type), true));
+    }
+
+    /** Whether the node is words that a person reads, and not a name or a number. */
+    private static function isText(Node $node): bool
+    {
+        return ($node instanceof String_ || $node instanceof InterpolatedStringPart) && 1 === preg_match('/\w \S/', $node->value);
+    }
+
+    /** @return array<int, string> By line, what a type documents about its methods and properties that are not private */
+    private static function openDeclarations(ClassLike $type): array
+    {
+        $promoted = array_filter($type->getMethod('__construct')->params ?? [], static fn(Param $parameter): bool => $parameter->isPromoted());
+        $declared = [];
+        foreach ([...$type->getMethods(), ...$type->getProperties(), ...$promoted] as $member) {
+            if (! $member->isPrivate()) {
+                // A constructor on one line shares it with the properties it promotes.
+                $declared[$member->getStartLine()] = ($declared[$member->getStartLine()] ?? '') . $member->getDocComment()?->getText();
+            }
+        }
+
+        return $declared;
     }
 
     private static function assertBooleanWhenNamedAsQuestion(string $name, ?Node $type, string $place): void
