@@ -5,15 +5,14 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Mcp;
 
 use Closure;
-use KaririCode\Devkit\Exception\InvalidMcpToolCallException;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use stdClass;
 
 /**
- * The Model Context Protocol, tools only, for one stdio connection. It serves the stateless revision
- * 2026-07-28, whose requests carry their protocol version in `_meta`, and the handshake of the stateful
- * revisions up to 2025-11-25, which an `initialize` request selects for the rest of the process. The
- * metadata of a request decides which of the two answers it.
+ * Answers the messages of one client of the Model Context Protocol, for the tools only. It serves the stateless
+ * revision 2026-07-28, whose requests carry their protocol version in `_meta`, and the handshake of the stateful
+ * revisions up to 2025-11-25, which an `initialize` request selects for the rest of the process. The metadata of a
+ * request decides which of the two answers it.
  *
  * @internal
  */
@@ -99,10 +98,10 @@ final class McpProtocol
 
     private function call(Request $request): Response
     {
-        try {
-            $tool = $this->catalog->tool($request->tool);
-        } catch (InvalidMcpToolCallException $exception) {
-            return Response::error($request->id, ErrorCode::InvalidParams, $exception->getMessage());
+        $tool = $this->catalog->tool($request->tool);
+
+        if (! $tool instanceof Tool) {
+            return Response::error($request->id, ErrorCode::InvalidParams, CallRefusal::unknownTool($request->tool)->message);
         }
 
         $result = $this->result($tool, $request);
@@ -117,13 +116,11 @@ final class McpProtocol
      */
     private function result(Tool $tool, Request $request): array
     {
-        try {
-            $command = $tool->commandLine($request->arguments ?? throw InvalidMcpToolCallException::argumentsNotObject());
-        } catch (InvalidMcpToolCallException $exception) {
-            return CallRecord::refused($exception->getMessage());
-        }
+        $command = null === $request->arguments ? CallRefusal::argumentsNotObject() : $tool->commandLine($request->arguments);
 
-        return CallRecord::fields(CallOutcome::of($tool, ($this->run)($command)));
+        return $command instanceof CallRefusal
+            ? CallRecord::refused($command->message)
+            : CallRecord::fields(CallOutcome::of($tool, ($this->run)($command)));
     }
 
     /** @return array<string, mixed> */

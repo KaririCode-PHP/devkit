@@ -6,10 +6,9 @@ namespace KaririCode\Devkit\Mcp;
 
 use KaririCode\Devkit\Core\AssuranceProfile;
 use KaririCode\Devkit\Core\Decoded;
-use KaririCode\Devkit\Exception\InvalidMcpToolCallException;
 
 /**
- * An argument an agent may give a tool. Each becomes the kcode option of its name.
+ * Names the arguments an agent may give a tool, and turns the value of one into the kcode option of its name.
  *
  * @internal
  */
@@ -25,21 +24,18 @@ enum ToolArgument: string
     /** The name of a test suite, as a pattern without its anchors. */
     public const string SUITE_NAME = '[A-Za-z0-9_.-]{1,64}';
 
-    /**
-     * The kcode option that carries a value the agent gave.
-     *
-     * @throws InvalidMcpToolCallException When the argument does not accept the value
-     */
-    public function option(mixed $value): string
+    /** The kcode option that carries a value the agent gave; null when the argument does not accept the value. */
+    public function option(mixed $value): ?string
     {
         // No argument accepts an empty text, so a value that is no text is refused as one.
         $text = Decoded::string($value) ?? '';
-
-        return '--' . $this->value . '=' . match ($this) {
+        $accepts = match ($this) {
             // A filter has no control character.
-            self::Filter => 1 === preg_match('/\A[^\x00-\x1f\x7f]{1,' . self::MAX_FILTER_LENGTH . '}\z/u', $text) ? $text : throw InvalidMcpToolCallException::filterInvalid(),
-            self::Suite => 1 === preg_match('/\A' . self::SUITE_NAME . '\z/', $text) ? $text : throw InvalidMcpToolCallException::suiteInvalid(),
-            self::Profile => AssuranceProfile::tryFrom($text) instanceof AssuranceProfile ? $text : throw InvalidMcpToolCallException::profileInvalid(),
+            self::Filter => 1 === preg_match('/\A[^\x00-\x1f\x7f]{1,' . self::MAX_FILTER_LENGTH . '}\z/u', $text),
+            self::Suite => 1 === preg_match('/\A' . self::SUITE_NAME . '\z/', $text),
+            self::Profile => AssuranceProfile::tryFrom($text) instanceof AssuranceProfile,
         };
+
+        return $accepts ? '--' . $this->value . '=' . $text : null;
     }
 }

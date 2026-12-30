@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Mcp;
 
-use KaririCode\Devkit\Exception\InvalidMcpToolCallException;
 use KaririCode\Devkit\Mcp\CallRecord;
+use KaririCode\Devkit\Mcp\CallRefusal;
 use KaririCode\Devkit\Mcp\Tool;
 use KaririCode\Devkit\Mcp\ToolArgument;
 use KaririCode\Devkit\Mcp\ToolCatalog;
@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
 use stdClass;
 
 #[CoversClass(ToolCatalog::class)]
-#[CoversClass(InvalidMcpToolCallException::class)]
+#[CoversClass(CallRefusal::class)]
 #[CoversClass(Tool::class)]
 #[CoversClass(ToolArgument::class)]
 #[CoversClass(ToolEffect::class)]
@@ -54,7 +54,7 @@ final class ToolCatalogTest extends TestCase
     #[DataProvider('effects')]
     public function saysWhatACallDoesOutsideItsAnswer(string $tool, bool $isReadOnly, bool $isOnline): void
     {
-        $tool = new ToolCatalog()->tool($tool);
+        $tool = $this->tool($tool);
 
         $this->assertSame([
             'title' => $tool->title,
@@ -77,8 +77,7 @@ final class ToolCatalogTest extends TestCase
     #[Test]
     public function describesTheArgumentsOfEachTool(): void
     {
-        $catalog = new ToolCatalog();
-        $properties = static fn(string $tool): string => json_encode(ToolRecord::fields($catalog->tool($tool))['inputSchema'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        $properties = fn(string $tool): string => json_encode(ToolRecord::fields($this->tool($tool))['inputSchema'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
 
         $this->assertSame('{"type":"object","properties":{},"additionalProperties":false}', $properties('quality'));
         $this->assertSame(
@@ -98,29 +97,26 @@ final class ToolCatalogTest extends TestCase
     #[Test]
     public function exposesNoCommandThatChangesTheProjectOrRunsAnArbitraryProgram(): void
     {
-        $catalog = new ToolCatalog();
-
-        foreach ($catalog->tools() as $tool) {
+        foreach (new ToolCatalog()->tools() as $tool) {
             $command = $tool->commandLine([]);
+            $this->assertIsArray($command);
             $this->assertNotContains($command[0], self::NEVER_EXPOSED, $tool->name);
             $this->assertNotContains('--fix', $command, $tool->name);
         }
-        $this->assertSame(['cs:fix', '--check', '--json'], $catalog->tool('cs_check')->commandLine([]));
-        $this->assertSame(['rector', '--json'], $catalog->tool('rector_preview')->commandLine([]));
+        $this->assertSame(['cs:fix', '--check', '--json'], $this->tool('cs_check')->commandLine([]));
+        $this->assertSame(['rector', '--json'], $this->tool('rector_preview')->commandLine([]));
     }
 
     #[Test]
     public function turnsTheArgumentsOfACallIntoOptions(): void
     {
-        $catalog = new ToolCatalog();
-
-        $this->assertSame(['test', '--json', '--filter=testExample', '--suite=Unit'], $catalog->tool('test')->commandLine(['filter' => 'testExample', 'suite' => 'Unit']));
-        $this->assertSame(['assure', '--plan', '--profile=fast'], $catalog->tool('assure_plan')->commandLine(['profile' => 'fast']));
-        $this->assertSame(['perf:audit', '--json'], $catalog->tool('perf_audit')->commandLine([]));
-        $this->assertSame(['--help', '--json'], $catalog->tool('commands')->commandLine([]));
-        $this->assertTrue($catalog->tool('quality')->printsJson);
-        $this->assertTrue($catalog->tool('perf_audit')->printsJson);
-        $this->assertFalse($catalog->tool('assure')->printsJson);
+        $this->assertSame(['test', '--json', '--filter=testExample', '--suite=Unit'], $this->tool('test')->commandLine(['filter' => 'testExample', 'suite' => 'Unit']));
+        $this->assertSame(['assure', '--plan', '--profile=fast'], $this->tool('assure_plan')->commandLine(['profile' => 'fast']));
+        $this->assertSame(['perf:audit', '--json'], $this->tool('perf_audit')->commandLine([]));
+        $this->assertSame(['--help', '--json'], $this->tool('commands')->commandLine([]));
+        $this->assertTrue($this->tool('quality')->printsJson);
+        $this->assertTrue($this->tool('perf_audit')->printsJson);
+        $this->assertFalse($this->tool('assure')->printsJson);
     }
 
     /** @param array<string, mixed> $arguments */
@@ -129,11 +125,10 @@ final class ToolCatalogTest extends TestCase
     #[DataProvider('refusedArguments')]
     public function refusesAnArgumentItDoesNotAccept(string $tool, array $arguments, string $message): void
     {
-        $this->expectException(InvalidMcpToolCallException::class);
-        $this->expectExceptionCode(19442);
-        $this->expectExceptionMessage($message);
+        $refusal = $this->tool($tool)->commandLine($arguments);
 
-        new ToolCatalog()->tool($tool)->commandLine($arguments);
+        $this->assertInstanceOf(CallRefusal::class, $refusal);
+        $this->assertSame($message, $refusal->message);
     }
 
     /** @return iterable<string, array{string, array<string, mixed>, string}> */
@@ -142,12 +137,30 @@ final class ToolCatalogTest extends TestCase
         yield 'unknown argument' => ['quality', ['filter' => 'x'], 'The tool quality accepts no argument "filter".'];
         yield 'suite with a space' => ['test', ['suite' => 'Unit tests'], 'The argument "suite" must be 1 to 64 letters, digits, dots, underscores or hyphens.'];
         yield 'filter that is not a string' => ['test', ['filter' => 42], 'The argument "filter" must be a string of 1 to 256 characters without control characters.'];
-        yield 'filter with a newline' => ['test', ['filter' => "a\nb"], 'The argument "filter" must be a string'];
-        yield 'empty filter' => ['test', ['filter' => ''], 'The argument "filter" must be a string'];
+        yield 'filter with a newline' => ['test', ['filter' => "a\nb"], 'The argument "filter" must be a string of 1 to 256 characters without control characters.'];
+        yield 'empty filter' => ['test', ['filter' => ''], 'The argument "filter" must be a string of 1 to 256 characters without control characters.'];
         yield 'unknown profile' => ['assure', ['profile' => 'strict'], 'The argument "profile" must be fast or standard.'];
         yield 'argument of the performance audit' => ['perf_audit', ['tier' => 'all'], 'The tool perf_audit accepts no argument "tier".'];
         yield 'nonidentifier argument' => ['quality', ['key with control-space syntax' => 'x'], 'The tool quality accepts no argument "(invalid name)".'];
-        yield 'nonidentifier tool' => ['invalid name', [], 'Unknown tool: (invalid name)'];
-        yield 'unknown tool' => ['format', [], 'Unknown tool: format'];
+    }
+
+    #[Group('fail-closed')]
+    #[Test]
+    public function knowsNoToolOfAnotherName(): void
+    {
+        foreach (['format', 'invalid name', '', null] as $name) {
+            $this->assertNull(new ToolCatalog()->tool($name));
+        }
+        $this->assertSame('Unknown tool: format', CallRefusal::unknownTool('format')->message);
+        $this->assertSame('Unknown tool: (invalid name)', CallRefusal::unknownTool('invalid name')->message);
+        $this->assertSame('Unknown tool: no name', CallRefusal::unknownTool(null)->message);
+    }
+
+    private function tool(string $name): Tool
+    {
+        $tool = new ToolCatalog()->tool($name);
+        self::assertNotNull($tool);
+
+        return $tool;
     }
 }
