@@ -43,6 +43,8 @@ final class DocumentationMemberComposition
     }
 
     /**
+     * The members the declaration has, by kind and name; with an issue they are not all there.
+     *
      * @param list<MemberCompositionIssue> $issues
      * @return array<string, ComposedMember>
      */
@@ -55,26 +57,25 @@ final class DocumentationMemberComposition
             return [];
         }
 
-        $own = $this->declared($symbol);
         if ($this->hasTraitOrInterfaceMembers($symbol)) {
             $issues[] = new MemberCompositionIssue(MemberCompositionProblem::TraitOrInterfaceMembers, $symbol->name);
 
-            return $own;
+            return [];
         }
 
-        $scope = $scope->enter($key);
-        $selected = [];
-        foreach ($symbol->resolved->extends as $target) {
-            $parent = $scope->index->find($target, SymbolKind::Class_);
-            if (! $parent instanceof Symbol) {
-                $issues[] = new MemberCompositionIssue(MemberCompositionProblem::UnresolvedParent, $target);
+        // Only an interface extends more than one type, and one that extends any stops above.
+        $target = $symbol->resolved->extends[0] ?? null;
+        if (null === $target) {
+            return $this->declared($symbol);
+        }
+        $parent = $scope->index->find($target, SymbolKind::Class_);
+        if (! $parent instanceof Symbol) {
+            $issues[] = new MemberCompositionIssue(MemberCompositionProblem::UnresolvedParent, $target);
 
-                continue;
-            }
-            $selected = array_replace($selected, $this->inherited($this->select($parent, $scope, $issues)));
+            return [];
         }
 
-        return array_replace($selected, $own);
+        return array_replace($this->inherited($this->select($parent, $scope->enter($key), $issues)), $this->declared($symbol));
     }
 
     /**

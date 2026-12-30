@@ -61,6 +61,11 @@ final class DocumentationTypeResolverTest extends TestCase
             'complete' => true,
         ], $this->fields($resolver->resolve('(Countable&Traversable)|null')));
         $this->assertSame(['expression' => 'callable', 'atoms' => [$this->builtin('callable')], 'complete' => true], $this->fields($resolver->resolve('callable')));
+        $this->assertSame([
+            'expression' => 'int|\\Demo\\Child',
+            'atoms' => [['raw' => 'INT', 'kind' => 'builtin', 'target' => 'int'], ['raw' => 'SELF', 'kind' => 'contextual', 'target' => 'Demo\\Child']],
+            'complete' => true,
+        ], $this->fields($resolver->resolve('INT|SELF')), 'PHP takes these names in any case.');
     }
 
     #[Test]

@@ -84,6 +84,7 @@ final class DocumentationTraitAdaptationsTest extends TestCase
         yield 'a repeated visibility' => ['{ Work::work insteadof Rival; Work::work as protected protected alt; }', $unresolved];
         yield 'an unchanged visibility' => ['{ Work::work insteadof Rival; Work::work as public; }', ['work' => $work, 'nested' => $nested]];
         yield 'an alias of two words' => ['{ Work::work insteadof Rival; Work::work as alt extra; }', $unresolved];
+        yield 'a modifier after the alias' => ['{ Work::work insteadof Rival; Work::work as alt final; }', $unresolved];
         yield 'an alias named after the method' => ['{ Work::work insteadof Rival; Work::work as Work; }', $unresolved];
         yield 'an alias taken twice' => ['{ Work::work insteadof Rival; Work::work as alt; Work::nested as ALT; }', $unresolved];
         yield 'a final change' => ['{ Work::work insteadof Rival; Work::work as final; }', ['work' => $entry('Work', 'work', 3, ['final' => true, ...$trait]), 'nested' => $nested]];

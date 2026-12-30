@@ -144,6 +144,14 @@ final class DocumentationInventoryTest extends DocumentationProjectTestCase
     }
 
     #[Test]
+    public function takesABlankPhpConstraintForAMissingOne(): void
+    {
+        $this->write('composer.json', '{"name": "example/library", "require": {"php": " "}}');
+
+        $this->assertSame(['Missing Composer PHP constraint.'], new DocumentationInventory()->discover($this->root)->issues);
+    }
+
+    #[Test]
     public function readsPackageMetadataOfAnotherTypeAsMissing(): void
     {
         $this->write('composer.json', '{"name": 5, "require": "php"}');

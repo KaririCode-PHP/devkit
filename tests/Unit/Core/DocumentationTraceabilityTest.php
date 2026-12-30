@@ -38,7 +38,7 @@ final class DocumentationTraceabilityTest extends DocumentationProjectTestCase
         $this->write('docs/quality/report.json', '{}');
         $this->write('docs/notes.md', '# Notes');
         $this->write('tests/Unit/ServiceTest.php', '<?php class ServiceTest {}');
-        $this->write('src/Service.php', '<?php namespace Demo; interface Contract {} class Service implements Contract {}');
+        $this->write('src/Service.php', '<?php namespace Demo; class Service implements Contract {} interface Contract {}');
         $this->write('src/Twin.php', '<?php namespace Demo; class Twin {}');
         $this->write('src/UpperTwin.php', '<?php namespace Demo; class TWIN {}');
     }

@@ -29,9 +29,9 @@ enum SourceFolder: string
     /** The folder that a path of the project starts with, or null when it starts with none of them. */
     public static function ofPath(string $path): ?self
     {
-        $segments = explode('/', $path, 2);
+        $folder = strstr($path, '/', true);
 
-        return \count($segments) < 2 ? null : self::tryFrom($segments[0]);
+        return false === $folder ? null : self::tryFrom($folder);
     }
 
     /** Whether a file of the folder is a source, which its extension decides. */
