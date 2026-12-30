@@ -66,7 +66,7 @@ final class InitCommandTest extends KcodeTestCase
         symlink($this->projectRoot . '/absent/devkit.php', $this->projectRoot . '/devkit.php');
         $scaffold = $this->kcode(['init', '--skip-install', '--config']);
 
-        $this->assertSame(1, $scaffold['exitCode'], $scaffold['stdout'] . $scaffold['stderr']);
+        $this->assertSame(2, $scaffold['exitCode'], $scaffold['stdout'] . $scaffold['stderr']);
         $this->assertStringNotContainsString('Scaffolded', $scaffold['stdout']);
         $this->assertSame("✗ Cannot write to \"{$this->projectRoot}/devkit.php\". Check filesystem permissions.\n", $scaffold['stderr']);
     }
