@@ -24,6 +24,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(TraceabilityCoverage::class)]
 #[CoversClass(TraceabilityCoverageRecord::class)]
 #[CoversClass(TraceTarget::class)]
+#[CoversClass(EndpointRecord::class)]
+#[CoversClass(Traceability::class)]
+#[CoversClass(TraceLink::class)]
 final class DocumentationTraceabilityCoverageTest extends TestCase
 {
     #[Test]

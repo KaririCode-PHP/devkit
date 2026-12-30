@@ -41,6 +41,10 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(PhpDocTag::class)]
 #[CoversClass(Symbol::class)]
 #[CoversClass(TypeResolutionsRecord::class)]
+#[CoversClass(ApiSurfaceRecord::class)]
+#[CoversClass(HierarchyRecord::class)]
+#[CoversClass(MemberCompositionRecord::class)]
+#[CoversClass(MethodCompositionRecord::class)]
 final class SymbolRecordTest extends DocumentationProjectTestCase
 {
     private const string PERSON = <<<'PHP'
