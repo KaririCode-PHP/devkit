@@ -6,6 +6,9 @@ namespace KaririCode\Devkit\Tests\Integration;
 
 use KaririCode\Devkit\Command\AbstractPerformanceCommand;
 use KaririCode\Devkit\Command\PerfCachegrindCommand;
+use KaririCode\Devkit\Exception\NoConfiguredBenchmarkException;
+use KaririCode\Devkit\Exception\PerformanceRunFailureException;
+use KaririCode\Devkit\Exception\ValgrindUnavailableException;
 use KaririCode\Devkit\Performance\BaselineLane;
 use KaririCode\Devkit\Performance\BenchmarkPlan;
 use KaririCode\Devkit\Performance\InstructionBaseline;
@@ -46,6 +49,9 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(RunMode::class)]
 #[CoversClass(RuntimeRecord::class)]
 #[CoversClass(SteadyPass::class)]
+#[CoversClass(NoConfiguredBenchmarkException::class)]
+#[CoversClass(PerformanceRunFailureException::class)]
+#[CoversClass(ValgrindUnavailableException::class)]
 final class PerfCachegrindCommandTest extends KcodeTestCase
 {
     private string $fakes = '';

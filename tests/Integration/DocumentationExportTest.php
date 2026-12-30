@@ -7,12 +7,14 @@ namespace KaririCode\Devkit\Tests\Integration;
 use KaririCode\Devkit\Command\DocumentationExportCommand;
 use KaririCode\Devkit\Core\DocumentationKnowledgeExport;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationExportCommand::class)]
 #[CoversClass(DocumentationKnowledgeExport::class)]
+#[CoversClass(InvalidDocumentationCommandArgumentsException::class)]
 final class DocumentationExportTest extends KcodeTestCase
 {
     #[Test]

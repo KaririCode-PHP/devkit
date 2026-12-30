@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Unit\Security;
 use ArrayObject;
 use Closure;
 use InvalidArgumentException;
+use KaririCode\Devkit\Exception\InvalidSecurityAdapterRegistrationException;
 use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\DeclaredContext;
 use KaririCode\Devkit\Security\ExecutionPlan;
@@ -34,6 +35,7 @@ use RuntimeException;
 #[CoversClass(SecurityOrchestrator::class)]
 #[CoversClass(ExecutionPlan::class)]
 #[CoversClass(ScanResult::class)]
+#[CoversClass(InvalidSecurityAdapterRegistrationException::class)]
 final class SecurityOrchestratorTest extends TestCase
 {
     private const string REVISION = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';

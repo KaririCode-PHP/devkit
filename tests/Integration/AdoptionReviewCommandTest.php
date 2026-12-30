@@ -15,6 +15,7 @@ use KaririCode\Devkit\Core\AdoptionPlanRecord;
 use KaririCode\Devkit\Core\AdoptionRun;
 use KaririCode\Devkit\Core\AdoptionScenario;
 use KaririCode\Devkit\Core\AdoptionScenarioReader;
+use KaririCode\Devkit\Exception\AdoptionReviewDocumentException;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -28,6 +29,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(AdoptionScenario::class)]
 #[CoversClass(AdoptionScenarioReader::class)]
 #[CoversClass(AdoptionReviewRequest::class)]
+#[CoversClass(AdoptionReviewDocumentException::class)]
 final class AdoptionReviewCommandTest extends KcodeTestCase
 {
     private const string SCENARIO = __DIR__ . '/../../examples/adoption-review/checkout.json';

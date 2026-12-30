@@ -29,6 +29,8 @@ use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Core\RecordedReport;
 use KaririCode\Devkit\Core\ReportFile;
 use KaririCode\Devkit\Core\SummaryRefusal;
+use KaririCode\Devkit\Exception\AssuranceSummaryBudgetException;
+use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -46,6 +48,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(AssuranceRunRecord::class)]
 #[CoversClass(AssuranceSettingsReader::class)]
 #[CoversClass(AssuranceSummary::class)]
+#[CoversClass(AssuranceSummaryBudgetException::class)]
 #[CoversClass(AssuranceTools::class)]
 #[CoversClass(AssureCommand::class)]
 #[CoversClass(AssureReport::class)]
@@ -57,6 +60,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(PlannedControl::class)]
 #[CoversClass(RecordedReport::class)]
 #[CoversClass(ReportFile::class)]
+#[CoversClass(ScannedSource::class)]
 #[CoversClass(SummaryRefusal::class)]
 final class AssureCommandTest extends KcodeTestCase
 {

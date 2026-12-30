@@ -8,8 +8,10 @@ use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
 use KaririCode\Devkit\Command\AbstractSecurityScanCommand;
+use KaririCode\Devkit\Command\AdmittedApplicationScan;
 use KaririCode\Devkit\Command\SecurityDastCommand;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
+use KaririCode\Devkit\ValueObject\Refusal;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -19,6 +21,8 @@ use PHPUnit\Framework\Attributes\Test;
  * A real ZAP release is exercised by tests/security-dast-real.php.
  */
 #[CoversClass(AbstractSecurityScanCommand::class)]
+#[CoversClass(AdmittedApplicationScan::class)]
+#[CoversClass(Refusal::class)]
 #[CoversClass(SecurityDastCommand::class)]
 final class SecurityDastCommandTest extends KcodeTestCase
 {

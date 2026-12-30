@@ -9,6 +9,7 @@ use KaririCode\Devkit\Core\DocumentationEvidenceIntegrity;
 use KaririCode\Devkit\Documentation\EvidenceRecord;
 use KaririCode\Devkit\Documentation\EvidenceReport;
 use KaririCode\Devkit\Documentation\FileDigest;
+use KaririCode\Devkit\Exception\InvalidDocumentationEvidenceManifestException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -18,6 +19,7 @@ use RuntimeException;
 #[CoversClass(EvidenceRecord::class)]
 #[CoversClass(EvidenceReport::class)]
 #[CoversClass(FileDigest::class)]
+#[CoversClass(InvalidDocumentationEvidenceManifestException::class)]
 final class DocumentationEvidenceIntegrityTest extends DocumentationProjectTestCase
 {
     private const string MANIFEST = 'docs/evidence-manifest.json';

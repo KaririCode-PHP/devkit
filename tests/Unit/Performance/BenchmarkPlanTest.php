@@ -9,7 +9,10 @@ use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Devkit\Core\DocumentationJsonFields;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\SpecificationPerformance;
+use KaririCode\Devkit\Exception\InvalidBenchmarkModeException;
 use KaririCode\Devkit\Exception\InvalidBenchmarkPlanException;
+use KaririCode\Devkit\Exception\InvalidBenchmarkToleranceException;
+use KaririCode\Devkit\Exception\InvalidPerformancePolicyException;
 use KaririCode\Devkit\Performance\Benchmark;
 use KaririCode\Devkit\Performance\BenchmarkPlan;
 use KaririCode\Devkit\Performance\BenchmarkPlanReader;
@@ -30,6 +33,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(PerformanceSettings::class)]
 #[CoversClass(Workload::class)]
 #[CoversClass(InvalidBenchmarkPlanException::class)]
+#[CoversClass(InvalidBenchmarkModeException::class)]
+#[CoversClass(InvalidBenchmarkToleranceException::class)]
+#[CoversClass(InvalidPerformancePolicyException::class)]
 #[UsesClass(Specification::class)]
 #[UsesClass(SpecificationPerformance::class)]
 #[UsesClass(DocumentationJsonFields::class)]

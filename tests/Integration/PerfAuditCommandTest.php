@@ -6,6 +6,9 @@ namespace KaririCode\Devkit\Tests\Integration;
 
 use KaririCode\Devkit\Command\AbstractPerformanceCommand;
 use KaririCode\Devkit\Command\PerfAuditCommand;
+use KaririCode\Devkit\Exception\InvalidPerformanceBaselineException;
+use KaririCode\Devkit\Exception\InvalidPerformancePolicyException;
+use KaririCode\Devkit\Exception\InvalidPerformanceScanTargetException;
 use KaririCode\Devkit\Performance\AuditEvaluation;
 use KaririCode\Devkit\Performance\AuditOutcome;
 use KaririCode\Devkit\Performance\AuditRequest;
@@ -41,6 +44,9 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(PerformancePolicyEngine::class)]
 #[CoversClass(PerformanceRule::class)]
 #[CoversClass(PerformanceSarifRecord::class)]
+#[CoversClass(InvalidPerformanceBaselineException::class)]
+#[CoversClass(InvalidPerformancePolicyException::class)]
+#[CoversClass(InvalidPerformanceScanTargetException::class)]
 final class PerfAuditCommandTest extends KcodeTestCase
 {
     /** @var array<string, string> */

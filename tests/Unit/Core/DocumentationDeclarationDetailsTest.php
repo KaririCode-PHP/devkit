@@ -9,6 +9,7 @@ use KaririCode\Devkit\Documentation\DeclarationPrefix;
 use KaririCode\Devkit\Documentation\DeclarationPrefixRecord;
 use KaririCode\Devkit\Documentation\Method;
 use KaririCode\Devkit\Documentation\Modifier;
+use KaririCode\Devkit\Exception\InvalidDocumentationDeclarationException;
 use PhpToken;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -20,6 +21,7 @@ use RuntimeException;
 #[CoversClass(DeclarationPrefix::class)]
 #[CoversClass(DeclarationPrefixRecord::class)]
 #[CoversClass(Method::class)]
+#[CoversClass(InvalidDocumentationDeclarationException::class)]
 final class DocumentationDeclarationDetailsTest extends TestCase
 {
     private const string EXAMPLE = <<<'PHP'

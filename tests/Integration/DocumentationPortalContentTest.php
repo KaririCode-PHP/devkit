@@ -6,12 +6,16 @@ namespace KaririCode\Devkit\Tests\Integration;
 
 use KaririCode\Devkit\Command\DocumentationPortalContentCommand;
 use KaririCode\Devkit\Core\DocumentationPortalContent;
+use KaririCode\Devkit\Exception\MissingDocumentationArtifactArgumentException;
+use KaririCode\Devkit\Exception\UnreadableKnowledgeArtifactException;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationPortalContentCommand::class)]
 #[CoversClass(DocumentationPortalContent::class)]
+#[CoversClass(MissingDocumentationArtifactArgumentException::class)]
+#[CoversClass(UnreadableKnowledgeArtifactException::class)]
 final class DocumentationPortalContentTest extends KcodeTestCase
 {
     #[Test]

@@ -33,6 +33,8 @@ use RuntimeException;
 #[CoversClass(SourceRole::class)]
 #[CoversClass(SourceFolder::class)]
 #[CoversClass(KnowledgeSection::class)]
+#[CoversClass(InvalidDocumentationSourceException::class)]
+#[CoversClass(UnusableDocumentationSourceException::class)]
 final class DocumentationInventoryTest extends DocumentationProjectTestCase
 {
     use SeesWarnings;

@@ -12,6 +12,7 @@ use KaririCode\Devkit\Core\DocumentationJsonFields;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\SpecificationPerformance;
+use KaririCode\Devkit\Exception\InvalidPerformanceWorkloadException;
 use KaririCode\Devkit\Exception\PerformanceMeasurementException;
 use KaririCode\Devkit\Performance\InstructionCounter;
 use KaririCode\Devkit\Performance\InstructionRun;
@@ -32,6 +33,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(InstructionRun::class)]
 #[CoversClass(Workload::class)]
 #[CoversClass(InstructionCounter::class)]
+#[CoversClass(InvalidPerformanceWorkloadException::class)]
 #[UsesClass(Specification::class)]
 #[UsesClass(SpecificationPerformance::class)]
 #[UsesClass(DocumentationJsonFields::class)]

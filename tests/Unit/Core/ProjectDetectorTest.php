@@ -11,6 +11,7 @@ use KaririCode\Devkit\Core\ProjectDetector;
 use KaririCode\Devkit\Core\QualityProfile;
 use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
+use KaririCode\Devkit\Exception\InvalidDevkitConfigurationException;
 use KaririCode\Devkit\Tests\Unit\Support\SeesWarnings;
 use KaririCode\Devkit\ValueObject\DockerSettings;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -22,6 +23,7 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
 
+#[CoversClass(InvalidDevkitConfigurationException::class)]
 #[CoversClass(ProjectDetector::class)]
 #[UsesClass(ProjectContext::class)]
 #[UsesClass(DevkitConfig::class)]

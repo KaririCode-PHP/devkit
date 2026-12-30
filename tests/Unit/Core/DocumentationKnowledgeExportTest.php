@@ -25,6 +25,7 @@ use KaririCode\Devkit\Documentation\KnowledgeSection;
 use KaririCode\Devkit\Documentation\LintRecord;
 use KaririCode\Devkit\Documentation\ReleaseTag;
 use KaririCode\Devkit\Documentation\TraceabilityRecord;
+use KaririCode\Devkit\Exception\InvalidDocumentationReleaseTagException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -35,6 +36,7 @@ use RuntimeException;
 #[CoversClass(KnowledgeExportRecord::class)]
 #[CoversClass(ReleaseTag::class)]
 #[CoversClass(KnowledgeSection::class)]
+#[CoversClass(InvalidDocumentationReleaseTagException::class)]
 final class DocumentationKnowledgeExportTest extends DocumentationProjectTestCase
 {
     private const array SECTIONS = ['inventory', 'declarations', 'architecture', 'traceability', 'examples', 'lint', 'references'];

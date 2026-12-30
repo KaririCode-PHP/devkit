@@ -8,6 +8,7 @@ use const JSON_THROW_ON_ERROR;
 
 use KaririCode\Devkit\Mcp\CallOutcome;
 use KaririCode\Devkit\Mcp\CallRecord;
+use KaririCode\Devkit\Mcp\CallRefusal;
 use KaririCode\Devkit\Mcp\ErrorCode;
 use KaririCode\Devkit\Mcp\McpProtocol;
 use KaririCode\Devkit\Mcp\Request;
@@ -39,6 +40,7 @@ use stdClass;
 #[CoversClass(ServerRecord::class)]
 #[CoversClass(CallOutcome::class)]
 #[CoversClass(CallRecord::class)]
+#[CoversClass(CallRefusal::class)]
 final class McpProtocolTest extends TestCase
 {
     /** @var list<list<string>> */

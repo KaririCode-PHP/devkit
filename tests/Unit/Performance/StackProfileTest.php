@@ -14,6 +14,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
+#[CoversClass(InvalidPerfProfileEvidenceException::class)]
 #[CoversClass(StackProfile::class)]
 #[CoversClass(StackProfileReader::class)]
 #[CoversClass(StackProfileRecord::class)]

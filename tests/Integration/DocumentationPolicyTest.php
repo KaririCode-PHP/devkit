@@ -7,12 +7,16 @@ namespace KaririCode\Devkit\Tests\Integration;
 use KaririCode\Devkit\Command\DocumentationPolicyCommand;
 use KaririCode\Devkit\Core\DocumentationReferences;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Documentation\QualityPolicy;
+use KaririCode\Devkit\Exception\UnexpectedDocumentationPolicyArgumentException;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationPolicyCommand::class)]
 #[CoversClass(DocumentationReferences::class)]
+#[CoversClass(QualityPolicy::class)]
+#[CoversClass(UnexpectedDocumentationPolicyArgumentException::class)]
 final class DocumentationPolicyTest extends KcodeTestCase
 {
     #[Test]

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
+use KaririCode\Devkit\Exception\InvalidProviderScanReportException;
 use KaririCode\Devkit\Security\PolicyDecision;
 use KaririCode\Devkit\Security\PolicyReason;
 use KaririCode\Devkit\Security\ProviderScanReport;
@@ -33,6 +34,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(PolicyReason::class)]
 #[CoversClass(Severity::class)]
 #[CoversClass(SecurityPolicyReader::class)]
+#[CoversClass(InvalidProviderScanReportException::class)]
 final class SecurityPolicyEngineTest extends TestCase
 {
     private function pin(): string

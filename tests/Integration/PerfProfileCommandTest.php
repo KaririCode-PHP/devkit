@@ -6,6 +6,9 @@ namespace KaririCode\Devkit\Tests\Integration;
 
 use KaririCode\Devkit\Command\AbstractPerformanceCommand;
 use KaririCode\Devkit\Command\PerfProfileCommand;
+use KaririCode\Devkit\Exception\InvalidPerfProfileRequestException;
+use KaririCode\Devkit\Exception\PerformanceWorkspaceException;
+use KaririCode\Devkit\Exception\PerfProfilerUnavailableException;
 use KaririCode\Devkit\Performance\StackProfile;
 use KaririCode\Devkit\Performance\StackProfileReader;
 use KaririCode\Devkit\Performance\StackProfileRecord;
@@ -18,6 +21,9 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(StackProfile::class)]
 #[CoversClass(StackProfileReader::class)]
 #[CoversClass(StackProfileRecord::class)]
+#[CoversClass(InvalidPerfProfileRequestException::class)]
+#[CoversClass(PerfProfilerUnavailableException::class)]
+#[CoversClass(PerformanceWorkspaceException::class)]
 final class PerfProfileCommandTest extends KcodeTestCase
 {
     private const string BUSY = <<<'WORKLOAD'

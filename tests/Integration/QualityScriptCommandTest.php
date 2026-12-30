@@ -9,7 +9,9 @@ use const JSON_THROW_ON_ERROR;
 
 use KaririCode\Devkit\Command\QualityScript;
 use KaririCode\Devkit\Command\QualityScriptCommand;
+use KaririCode\Devkit\Core\BundledFiles;
 use KaririCode\Devkit\Core\Specification;
+use KaririCode\Devkit\Exception\QualityScriptWorkspaceException;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -19,6 +21,8 @@ use PHPUnit\Framework\Attributes\TestWith;
 
 #[CoversClass(QualityScriptCommand::class)]
 #[CoversClass(QualityScript::class)]
+#[CoversClass(BundledFiles::class)]
+#[CoversClass(QualityScriptWorkspaceException::class)]
 final class QualityScriptCommandTest extends KcodeTestCase
 {
     #[Test]

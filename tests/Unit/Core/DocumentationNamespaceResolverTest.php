@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationNamespaceResolver;
 use KaririCode\Devkit\Documentation\NamespaceContext;
+use KaririCode\Devkit\Exception\InvalidDocumentationLexicalStructureException;
 use PhpToken;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -14,6 +15,7 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 #[CoversClass(DocumentationNamespaceResolver::class)]
+#[CoversClass(InvalidDocumentationLexicalStructureException::class)]
 #[CoversClass(NamespaceContext::class)]
 final class DocumentationNamespaceResolverTest extends TestCase
 {

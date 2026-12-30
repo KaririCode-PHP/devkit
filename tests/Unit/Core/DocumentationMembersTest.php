@@ -9,6 +9,7 @@ use KaririCode\Devkit\Core\DocumentationSymbols;
 use KaririCode\Devkit\Documentation\DeclarationPrefix;
 use KaririCode\Devkit\Documentation\Member;
 use KaririCode\Devkit\Documentation\Modifier;
+use KaririCode\Devkit\Exception\InvalidDocumentationLexicalStructureException;
 use PhpToken;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -18,6 +19,7 @@ use RuntimeException;
 #[CoversClass(DocumentationMembers::class)]
 #[CoversClass(Member::class)]
 #[CoversClass(DeclarationPrefix::class)]
+#[CoversClass(InvalidDocumentationLexicalStructureException::class)]
 final class DocumentationMembersTest extends DocumentationProjectTestCase
 {
     #[Test]

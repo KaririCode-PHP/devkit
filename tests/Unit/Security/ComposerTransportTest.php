@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
+use KaririCode\Devkit\Exception\InvalidSecurityConfigurationException;
+use KaririCode\Devkit\Exception\InvalidSecurityExecutionPlanException;
 use KaririCode\Devkit\Security\ComposerTransport;
 use KaririCode\Devkit\Security\EvidenceContext;
 use KaririCode\Devkit\Security\EvidenceContextRecord;
@@ -34,6 +36,8 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(TrustedPolicyLoader::class)]
 #[CoversClass(EvidenceContextRecord::class)]
 #[CoversClass(SecurityConfigurationRecord::class)]
+#[CoversClass(InvalidSecurityConfigurationException::class)]
+#[CoversClass(InvalidSecurityExecutionPlanException::class)]
 final class ComposerTransportTest extends TestCase
 {
     /** @param array<string, mixed> $transport */

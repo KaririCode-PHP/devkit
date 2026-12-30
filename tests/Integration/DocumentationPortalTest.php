@@ -8,6 +8,7 @@ use KaririCode\Devkit\Command\DocumentationPortalCommand;
 use KaririCode\Devkit\Core\DocumentationPortalCatalog;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Documentation\Locale;
+use KaririCode\Devkit\Exception\MissingDocumentationArtifactArgumentException;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -15,6 +16,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(DocumentationPortalCommand::class)]
 #[CoversClass(DocumentationPortalCatalog::class)]
 #[CoversClass(Locale::class)]
+#[CoversClass(MissingDocumentationArtifactArgumentException::class)]
 final class DocumentationPortalTest extends KcodeTestCase
 {
     #[Test]

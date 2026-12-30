@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationPolicyCommand::class)]
+#[CoversClass(InvalidDocumentationCommandArgumentsException::class)]
 final class DocumentationPolicyCommandTest extends DocumentationProjectTestCase
 {
     /** @param list<string> $arguments */

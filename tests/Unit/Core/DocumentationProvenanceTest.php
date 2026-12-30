@@ -15,6 +15,7 @@ use KaririCode\Devkit\Documentation\ObjectName;
 use KaririCode\Devkit\Documentation\ProvenanceRecord;
 use KaririCode\Devkit\Documentation\ProvenanceReport;
 use KaririCode\Devkit\Exception\DocumentationProvenanceException;
+use KaririCode\Devkit\Exception\InvalidDocumentationRepositoryException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -28,6 +29,8 @@ use RuntimeException;
 #[CoversClass(ProvenanceReport::class)]
 #[CoversClass(ObjectName::class)]
 #[CoversClass(KnowledgeSection::class)]
+#[CoversClass(DocumentationProvenanceException::class)]
+#[CoversClass(InvalidDocumentationRepositoryException::class)]
 final class DocumentationProvenanceTest extends DocumentationProjectTestCase
 {
     #[Test]

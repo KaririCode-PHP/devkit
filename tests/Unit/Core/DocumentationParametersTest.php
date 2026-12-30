@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 use KaririCode\Devkit\Core\DocumentationParameters;
 use KaririCode\Devkit\Documentation\Modifier;
 use KaririCode\Devkit\Documentation\Parameter;
+use KaririCode\Devkit\Exception\InvalidDocumentationLexicalStructureException;
 use PhpToken;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -15,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 #[CoversClass(DocumentationParameters::class)]
+#[CoversClass(InvalidDocumentationLexicalStructureException::class)]
 #[CoversClass(Parameter::class)]
 final class DocumentationParametersTest extends TestCase
 {

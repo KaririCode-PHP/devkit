@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Tests\Unit\Performance;
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\CheckOutcome;
 use KaririCode\Devkit\Exception\IncompletePerformanceScanException;
+use KaririCode\Devkit\Exception\InvalidPerformanceFindingException;
+use KaririCode\Devkit\Exception\InvalidPerformancePolicyException;
 use KaririCode\Devkit\Performance\AcceptedFinding;
 use KaririCode\Devkit\Performance\AuditEvaluation;
 use KaririCode\Devkit\Performance\AuditOutcome;
@@ -49,6 +51,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(AuditScope::class)]
 #[CoversClass(CheckOutcome::class)]
 #[CoversClass(AcceptedFinding::class)]
+#[CoversClass(IncompletePerformanceScanException::class)]
+#[CoversClass(InvalidPerformanceFindingException::class)]
+#[CoversClass(InvalidPerformancePolicyException::class)]
 final class PerformanceAuditTest extends TestCase
 {
     #[Test]

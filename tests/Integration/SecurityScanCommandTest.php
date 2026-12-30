@@ -11,6 +11,7 @@ use KaririCode\Devkit\Command\AbstractSecurityScanCommand;
 use KaririCode\Devkit\Command\AdmittedSourceScan;
 use KaririCode\Devkit\Command\SecurityScanCommand;
 use KaririCode\Devkit\Command\SupportedProvider;
+use KaririCode\Devkit\Exception\InvalidSecurityPolicyException;
 use KaririCode\Devkit\Security\EvidenceContext;
 use KaririCode\Devkit\Security\RunId;
 use KaririCode\Devkit\Security\ScannedSource;
@@ -33,6 +34,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(SecurityScanCommand::class)]
 #[CoversClass(AdmittedSourceScan::class)]
 #[CoversClass(SupportedProvider::class)]
+#[CoversClass(InvalidSecurityPolicyException::class)]
 final class SecurityScanCommandTest extends KcodeTestCase
 {
     private const array VERSIONS = [

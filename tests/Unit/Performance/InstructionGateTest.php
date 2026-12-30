@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Unit\Performance;
 use InvalidArgumentException;
 use KaririCode\Devkit\Core\CheckOutcome;
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Exception\InvalidInstructionBaselineException;
 use KaririCode\Devkit\Performance\BaselineLane;
 use KaririCode\Devkit\Performance\Benchmark;
 use KaririCode\Devkit\Performance\BenchmarkPlan;
@@ -39,6 +40,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(BaselineLane::class)]
 #[CoversClass(PerformanceEvidenceRecord::class)]
 #[CoversClass(Benchmark::class)]
+#[CoversClass(InvalidInstructionBaselineException::class)]
 final class InstructionGateTest extends TestCase
 {
     #[Test]

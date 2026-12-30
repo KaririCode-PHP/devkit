@@ -40,6 +40,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(ObservationProvenance::class)]
 #[CoversClass(AssessmentPipeline::class)]
 #[CoversClass(AdmissionEvaluator::class)]
+#[CoversClass(ExpectedBuild::class)]
 final class AttestedAdmissionReportTest extends TestCase
 {
     private const string CATALOG = '{"schemaVersion":"0.1","requirements":[{"id":"I1"},{"id":"I2"}]}';
