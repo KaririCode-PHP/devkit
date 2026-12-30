@@ -178,7 +178,7 @@ Commands consume their own flags and forward everything else to the underlying t
 // CsFixCommand
 $dryRun = $this->hasFlag($arguments, '--check', '--dry-run');  // consume
 $passthrough = $this->passthrough($arguments, ['--check', '--dry-run']);  // strip consumed
-$result = $devkit->run('cs-fixer', [...$extraArgs, ...$passthrough]);  // forward rest
+$result = $devkit->run(QualityTool::CsFixer, [...$extraArgs, ...$passthrough]);  // forward rest
 ```
 
 This allows users to pass tool-native flags without KaririCode Devkit needing to enumerate all possibilities:

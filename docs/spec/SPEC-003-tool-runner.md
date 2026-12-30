@@ -276,7 +276,7 @@ Command receives:
   extraArgs:    ['--coverage-html', '/project/.kcode/build/coverage', '--testsuite', 'Unit']
   passthrough:  ['--filter=testExample']   (--coverage and --suite=Unit consumed)
 
-↓ Devkit::run('phpunit', allArgs)
+↓ Devkit::run(QualityTool::PhpUnit, allArgs)
 
 Runner prepends the binary and its defaults:
   ['/project/.kcode/vendor/bin/phpunit', '--configuration', '/project/.kcode/phpunit.xml.dist',
