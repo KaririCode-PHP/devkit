@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\DocumentWrite;
 use KaririCode\Devkit\Security\Workspace;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -77,7 +78,7 @@ final class DocumentFileTest extends TestCase
     {
         file_put_contents($this->directory . '/report.json', 'old');
 
-        $this->assertTrue(DocumentFile::write($this->directory . '/report.json', 'new'));
+        $this->assertSame(DocumentWrite::Done, DocumentFile::write($this->directory . '/report.json', 'new'));
         $this->assertSame('new', file_get_contents($this->directory . '/report.json'));
         $this->assertSame(['report.json'], array_values(array_diff((array) scandir($this->directory), ['.', '..'])));
     }
@@ -87,8 +88,8 @@ final class DocumentFileTest extends TestCase
     {
         mkdir($this->directory . '/report.json');
 
-        $this->assertFalse(DocumentFile::write($this->directory . '/report.json', 'new'));
-        $this->assertFalse(DocumentFile::write($this->directory . '/missing/report.json', 'new'));
+        $this->assertSame(DocumentWrite::Failed, DocumentFile::write($this->directory . '/report.json', 'new'));
+        $this->assertSame(DocumentWrite::Failed, DocumentFile::write($this->directory . '/missing/report.json', 'new'));
         $this->assertDirectoryExists($this->directory . '/report.json');
         $this->assertSame(['report.json'], array_values(array_diff((array) scandir($this->directory), ['.', '..'])));
     }

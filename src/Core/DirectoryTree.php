@@ -7,21 +7,24 @@ namespace KaririCode\Devkit\Core;
 use const DIRECTORY_SEPARATOR;
 
 /**
- * Removes a directory and what it holds, depth first. A link is removed, never followed, so a link that
- * points out of the tree leaves its target untouched.
+ * Removes a directory and what it holds, depth first. A link is removed, never followed, so a link that points out of
+ * the tree leaves its target untouched. What the system does not let go of stays, with the directories above it. A
+ * directory that is given by a link is emptied, and the link stays.
  *
  * @internal
  */
 final class DirectoryTree
 {
-    /** @return bool Whether the directory is gone; what the system does not let go of stays, with the directories above it */
-    public static function remove(string $directory): bool
+    public static function remove(string $directory): void
     {
         foreach (self::children($directory) as $path) {
-            is_dir($path) && ! is_link($path) ? self::remove($path) : @unlink($path);
+            if (is_dir($path) && ! is_link($path)) {
+                self::remove($path);
+            } else {
+                @unlink($path);
+            }
         }
-
-        return @rmdir($directory);
+        @rmdir($directory);
     }
 
     /** @return list<string> The paths of the entries of the directory; none when it cannot be read */

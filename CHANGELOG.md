@@ -24,12 +24,13 @@ a document that it wrongly refused; both are under *Fixed*.
   `fail-closed` tests and the six providers of `kcode security:scan` on the committed tree (issue #123).
 - The conformance suite (§29.2) also refuses conversions to or from arrays, arrays with named fields, untyped arrays that
   one class hands to another, accessors and mutators over stored state, method and property names that contradict their
-  declarations, exceptions built outside their named constructors or with a text the caller writes, two named constructors
-  with the same text, two exceptions with one code, a failure of a tool or a file reported as a fault of the caller, a
-  cast that hides a failed call, a call whose failure PHP reports before `kcode` does, state that changes outside the few
-  services that keep a run or a session, inheritance deeper than two levels, a type without a summary or its `@internal`
-  tag, a reference to an ADR or a specification that does not exist, a test that covers a class that does not exist, a
-  §29.1 check without its Composer script, and a lock that does not belong to its manifest (issue #123).
+  declarations, a method that acts and answers with a success flag, exceptions built outside their named constructors or
+  with a text the caller writes, two named constructors with the same text, two exceptions with one code, a failure of a
+  tool or a file reported as a fault of the caller, a cast that hides a failed call, a call whose failure PHP reports
+  before `kcode` does, state that changes outside the few services that keep a run or a session, inheritance deeper than
+  two levels, a type without a summary or its `@internal` tag, a reference to an ADR or a specification that does not
+  exist, a test that covers a class that does not exist, a §29.1 check without its Composer script, and a lock that does
+  not belong to its manifest (issue #123).
 
 ### Changed
 

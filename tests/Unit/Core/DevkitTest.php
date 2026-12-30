@@ -15,6 +15,7 @@ use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Core\ProjectContext;
 use KaririCode\Devkit\Core\ProjectDetector;
 use KaririCode\Devkit\Core\ProjectLocator;
+use KaririCode\Devkit\Core\ToolsPin;
 use KaririCode\Devkit\Exception\DevkitDirectoryNotWritableException;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Exception\UnknownDevkitToolException;
@@ -398,7 +399,7 @@ final class DevkitTest extends TestCase
     {
         $this->devkit->context($this->tmpDir);
 
-        $this->assertFalse($this->devkit->lockTools());
+        $this->assertSame(ToolsPin::NothingInstalled, $this->devkit->lockTools());
         $this->assertFileDoesNotExist($this->tmpDir . '/devkit.lock');
     }
 

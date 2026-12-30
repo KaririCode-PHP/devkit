@@ -42,10 +42,14 @@ final class ProjectFiles
         self::confirm(@unlink($path), $path);
     }
 
-    /** Removes a directory and what it holds; a link in it is not followed. */
+    /**
+     * Removes a directory and what it holds; a link in it is not followed. A path that is a link itself, such as a
+     * build directory that the user keeps elsewhere, stays and leads to an empty directory.
+     */
     public static function removeDirectory(string $path): void
     {
-        self::confirm(DirectoryTree::remove($path), $path);
+        DirectoryTree::remove($path);
+        self::confirm(is_link($path) ? ['.', '..'] === @scandir($path) : ! file_exists($path), $path);
     }
 
     private static function confirm(bool $changed, string $path): void

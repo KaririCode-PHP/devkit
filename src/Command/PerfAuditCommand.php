@@ -27,6 +27,7 @@ use KaririCode\Devkit\Performance\PerformancePolicyEngine;
 use KaririCode\Devkit\Performance\PerformanceSarifRecord;
 use KaririCode\Devkit\Performance\PerformanceSettings;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\DocumentWrite;
 use KaririCode\Devkit\Security\Workspace;
 use KaririCode\Devkit\ValueObject\Sha256;
 use KaririCode\Devkit\ValueObject\ToolResult;
@@ -103,7 +104,7 @@ final class PerfAuditCommand extends AbstractPerformanceCommand
         $outcome = new AuditOutcome($scan, $evaluation);
         $evidence = new PerformanceEvidence($this->revision($devkit), $outcome);
 
-        if (null !== $request->sarif && ! DocumentFile::write($request->sarif, json_encode(PerformanceSarifRecord::fields($outcome, Devkit::version()), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n")) {
+        if (null !== $request->sarif && DocumentWrite::Failed === DocumentFile::write($request->sarif, json_encode(PerformanceSarifRecord::fields($outcome, Devkit::version()), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n")) {
             $this->error('Cannot write the SARIF report ' . $request->sarif . '.');
 
             return 2;

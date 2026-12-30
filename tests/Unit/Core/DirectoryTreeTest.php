@@ -45,7 +45,7 @@ final class DirectoryTreeTest extends TestCase
         file_put_contents($this->root . '/tree/top.txt', 'top');
         file_put_contents($this->root . '/tree/nested/deeper/.hidden', 'hidden');
 
-        $this->assertTrue(DirectoryTree::remove($this->root . '/tree'));
+        DirectoryTree::remove($this->root . '/tree');
 
         $this->assertDirectoryDoesNotExist($this->root . '/tree');
     }
@@ -57,16 +57,16 @@ final class DirectoryTreeTest extends TestCase
         file_put_contents($this->root . '/outside/kept.txt', 'kept');
         symlink($this->root . '/outside', $this->root . '/tree/link');
 
-        $this->assertTrue(DirectoryTree::remove($this->root . '/tree'));
+        DirectoryTree::remove($this->root . '/tree');
 
         $this->assertDirectoryDoesNotExist($this->root . '/tree');
         $this->assertFileExists($this->root . '/outside/kept.txt');
     }
 
     #[Test]
-    public function saysWhenSomethingStays(): void
+    public function leavesWhatItCannotRemoveWithoutAWarning(): void
     {
-        $this->assertSame([], $this->warningsOf(fn() => $this->assertFalse(DirectoryTree::remove($this->root . '/absent'))));
+        $this->assertSame([], $this->warningsOf(fn() => DirectoryTree::remove($this->root . '/absent')));
 
         file_put_contents($this->root . '/tree/top.txt', 'top');
         mkdir($this->root . '/tree/nested/deeper/kept');
@@ -77,7 +77,7 @@ final class DirectoryTreeTest extends TestCase
             $this->markTestSkipped('This run can write a directory whose mode makes it read-only.');
         }
 
-        $this->assertSame([], $this->warningsOf(fn() => $this->assertFalse(DirectoryTree::remove($this->root . '/tree'))));
+        $this->assertSame([], $this->warningsOf(fn() => DirectoryTree::remove($this->root . '/tree')));
 
         $this->assertFileDoesNotExist($this->root . '/tree/top.txt');
         $this->assertDirectoryExists($this->root . '/tree/nested/deeper/kept');

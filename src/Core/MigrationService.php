@@ -60,7 +60,7 @@ final readonly class MigrationService
      *
      * @since 1.2.1
      */
-    public function enableRootConfigs(MigrationReport $report): bool
+    public function enableRootConfigs(MigrationReport $report): DevkitConfigChange
     {
         return $this->configWriter->enableRootConfigs($report->projectRoot);
     }
@@ -84,7 +84,7 @@ final readonly class MigrationService
      */
     public function updateComposerManifest(MigrationReport $report): ManifestChanges
     {
-        $relocated = $this->configWriter->addTools($report->projectRoot, $report->relocatedPackages);
+        $relocated = DevkitConfigChange::InPlace === $this->configWriter->addTools($report->projectRoot, $report->relocatedPackages);
 
         $packages = array_keys($report->redundantPackages);
 

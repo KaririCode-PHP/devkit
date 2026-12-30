@@ -301,6 +301,19 @@ final class SourceConformanceTest extends TestCase
         }
     }
 
+    /** §16.2: a method acts or answers. One that acts says in a type of its own what came of it, not with a flag. */
+    #[Test]
+    public function methodsThatActDoNotReturnASuccessFlag(): void
+    {
+        foreach (self::sourceTypes() as $file => $type) {
+            foreach ($type->getMethods() as $method) {
+                if (1 === preg_match('/^(?:add|copy|create|delete|enable|insert|lock|move|remove|rename|replace|save|store|update|write)(?![a-z])/', $method->name->toString())) {
+                    self::assertFalse($method->returnType instanceof Identifier && 'bool' === $method->returnType->toString(), $file . ':' . $method->getStartLine());
+                }
+            }
+        }
+    }
+
     #[Test]
     public function sourcePropertiesNamedAsQuestionsAreBooleans(): void
     {

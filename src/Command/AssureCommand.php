@@ -30,6 +30,7 @@ use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Exception\InvalidAssurancePlanException;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\DocumentWrite;
 use KaririCode\Devkit\Security\OwnerFile;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\SecurityConfiguration;
@@ -290,7 +291,7 @@ final class AssureCommand extends AbstractCommand
         $summary = $directory . '/' . AssuranceSummary::FILE;
         $bytes = AssuranceSummary::create($run);
         $digest = Sha256::of($bytes);
-        if (! DocumentFile::write($summary, $bytes)) {
+        if (DocumentWrite::Failed === DocumentFile::write($summary, $bytes)) {
             $this->error('The summary could not be written; the result above is not recorded.');
 
             return null;
@@ -386,7 +387,7 @@ final class AssureCommand extends AbstractCommand
         $evidence = [];
         foreach ($result->control->reports() as $file) {
             $path = $directory . '/' . $file->value;
-            $written = null === $file->option() ? AssuranceStatus::Error !== $reason->status() && DocumentFile::write($path, $printed) : is_file($path);
+            $written = null === $file->option() ? AssuranceStatus::Error !== $reason->status() && DocumentWrite::Done === DocumentFile::write($path, $printed) : is_file($path);
             $recorded = $written ? self::recorded($file, $path) : null;
             if ($recorded instanceof RecordedReport) {
                 $evidence[] = $recorded;

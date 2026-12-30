@@ -30,6 +30,7 @@ use KaririCode\Devkit\Performance\PerformanceEvidence;
 use KaririCode\Devkit\Performance\RuntimeRecord;
 use KaririCode\Devkit\Performance\SteadyPass;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\DocumentWrite;
 use KaririCode\Devkit\Security\Workspace;
 use Override;
 use RuntimeException;
@@ -140,7 +141,7 @@ final class PerfCachegrindCommand extends AbstractPerformanceCommand
         $baseline = new InstructionGate($plan)->baseline($measured, $this->phpVersion($measured));
         // The fraction of a whole ratio is kept, because the reader takes an integer for a damaged file.
         $bytes = json_encode(InstructionBaselineRecord::fields($baseline), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION) . "\n";
-        if (! DocumentFile::writable($file) || ! DocumentFile::write($file, $bytes)) {
+        if (! DocumentFile::writable($file) || DocumentWrite::Failed === DocumentFile::write($file, $bytes)) {
             $this->error('Cannot write the instruction baseline ' . $file . '.');
 
             return 2;

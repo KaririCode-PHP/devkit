@@ -211,23 +211,21 @@ final class Devkit
     /**
      * Pin the installed toolchain: copy `.kcode/composer.lock` to `devkit.lock`.
      *
-     * @return bool False when no toolchain has been installed yet
-     *
      * @since 1.2.0
      */
-    public function lockTools(): bool
+    public function lockTools(): ToolsPin
     {
         $context = $this->context();
         $installedLock = $context->configPath('composer.lock');
 
         if (! is_file($installedLock)) {
-            return false;
+            return ToolsPin::NothingInstalled;
         }
 
         ProjectFiles::copy($installedLock, $context->rootPath(ToolchainState::LOCK_FILE));
         $this->state->recordTools($context);
 
-        return true;
+        return ToolsPin::Written;
     }
 
     // ── Execution environment ─────────────────────────────────────

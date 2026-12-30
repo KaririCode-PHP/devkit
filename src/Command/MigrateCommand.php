@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Command;
 use const DIRECTORY_SEPARATOR;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\DevkitConfigChange;
 use KaririCode\Devkit\Core\MigrationDetector;
 use KaririCode\Devkit\Core\MigrationService;
 use KaririCode\Devkit\ValueObject\ManifestChanges;
@@ -96,7 +97,7 @@ final class MigrateCommand extends AbstractCommand
         $removedPaths = $this->removeDockerScaffolding($report, $noInteraction);
         $removedPaths += $this->removeConfigFiles($report, $noInteraction);
         $changes = $this->updateManifest($report, $noInteraction);
-        $rootConfigsEnabled = $enableRootConfigs && $this->enableRootConfigs($report, $noInteraction);
+        $rootConfigsEnabled = $enableRootConfigs && DevkitConfigChange::InPlace === $this->enableRootConfigs($report, $noInteraction);
 
         $this->summarize($report, $removedPaths, $changes, $rootConfigsEnabled);
 
@@ -178,22 +179,22 @@ final class MigrateCommand extends AbstractCommand
         return new ManifestChanges();
     }
 
-    /** Set 'root_configs' => true in devkit.php once approved, and say whether it was written. */
-    private function enableRootConfigs(MigrationReport $report, bool $noInteraction): bool
+    /** Set 'root_configs' => true in devkit.php once approved, and say what became of it. */
+    private function enableRootConfigs(MigrationReport $report, bool $noInteraction): DevkitConfigChange
     {
         if (! $this->approves($noInteraction, "Set 'root_configs' => true in devkit.php so kcode uses the kept configs?")) {
             $this->warning('Root configs kept but not enabled: kcode keeps using the generated .kcode/ configs.');
 
-            return false;
+            return DevkitConfigChange::LeftToTheUser;
         }
 
-        $enabled = $this->service->enableRootConfigs($report);
+        $change = $this->service->enableRootConfigs($report);
 
-        $enabled
+        DevkitConfigChange::InPlace === $change
             ? $this->info("devkit.php: 'root_configs' => true — kcode runs the tools with the root configs.")
             : $this->warning("Could not update devkit.php — add 'root_configs' => true yourself.");
 
-        return $enabled;
+        return $change;
     }
 
     private function summarize(MigrationReport $report, int $removedPaths, ManifestChanges $changes, bool $rootConfigsEnabled): void

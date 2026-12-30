@@ -51,7 +51,46 @@ final class ProjectFilesTest extends TestCase
         $this->assertSame(['.', '..', 'copy', 'directory', 'new'], scandir($this->root));
 
         ProjectFiles::removeDirectory($this->root . '/new');
+        ProjectFiles::removeDirectory($this->root . '/absent');
         $this->assertDirectoryDoesNotExist($this->root . '/new');
+    }
+
+    #[Test]
+    public function emptiesADirectoryThatIsReachedThroughALinkAndKeepsTheLink(): void
+    {
+        mkdir($this->root . '/directory/deeper');
+        file_put_contents($this->root . '/directory/deeper/cache', 'x');
+        symlink($this->root . '/directory', $this->root . '/link');
+
+        $this->assertSame([], $this->warningsOf(fn() => ProjectFiles::removeDirectory($this->root . '/link')));
+
+        $this->assertTrue(is_link($this->root . '/link'));
+        $this->assertSame(['.', '..'], scandir($this->root . '/directory'));
+    }
+
+    #[Test]
+    public function refusesADirectoryThatKeepsSomething(): void
+    {
+        mkdir($this->root . '/directory/deeper');
+        file_put_contents($this->root . '/directory/deeper/kept', 'x');
+        symlink($this->root . '/directory', $this->root . '/link');
+        chmod($this->root . '/directory/deeper', 0o500);
+        clearstatcache();
+        $writable = is_writable($this->root . '/directory/deeper');
+        $refused = [];
+        foreach (['/directory', '/link'] as $path) {
+            try {
+                ProjectFiles::removeDirectory($this->root . $path);
+            } catch (DevkitDirectoryNotWritableException $exception) {
+                $refused[] = $exception->path;
+            }
+        }
+        @chmod($this->root . '/directory/deeper', 0o700);
+
+        if ($writable) {
+            $this->markTestSkipped('This run can write a directory whose mode makes it read-only.');
+        }
+        $this->assertSame([$this->root . '/directory', $this->root . '/link'], $refused);
     }
 
     /** @return iterable<string, array{string, Closure(string): void}> */
@@ -63,7 +102,7 @@ final class ProjectFilesTest extends TestCase
         yield 'a directory where a file is' => ['/file', static fn(string $root) => ProjectFiles::makeDirectory($root . '/file')];
         yield 'a directory under a file' => ['/file/under', static fn(string $root) => ProjectFiles::makeDirectory($root . '/file/under')];
         yield 'removing a missing file' => ['/absent', static fn(string $root) => ProjectFiles::removeFile($root . '/absent')];
-        yield 'removing a missing directory' => ['/absent', static fn(string $root) => ProjectFiles::removeDirectory($root . '/absent')];
+        yield 'removing a file as a directory' => ['/file', static fn(string $root) => ProjectFiles::removeDirectory($root . '/file')];
     }
 
     /** @param Closure(string): void $change */

@@ -41,16 +41,16 @@ final readonly class DocumentationTraitAdaptations
         if (null === $rules) {
             return CompositionProblem::TraitAdaptationUnsupported;
         }
-        $selected = $candidates;
-        if (! $this->precedence($rules, $candidates, $selected)) {
+        $selected = $this->preferred($rules, $candidates);
+        if (null === $selected) {
             return CompositionProblem::TraitPrecedenceUnresolved;
         }
-        $aliases = [];
-        if (! $this->aliases($rules, $candidates, $selected, $aliases)) {
+        $groups = $this->adapted($rules, $candidates, $selected);
+        if (null === $groups) {
             return CompositionProblem::TraitAliasUnresolved;
         }
         $methods = [];
-        foreach ([...array_values($selected), $aliases] as $group) {
+        foreach ($groups as $group) {
             foreach ($group as $key => $candidate) {
                 if (isset($own[$key])) {
                     continue;
@@ -105,12 +105,15 @@ final readonly class DocumentationTraitAdaptations
     }
 
     /**
+     * The methods that the `insteadof` rules leave to each trait; null when one of the rules does not fit the traits.
+     *
      * @param list<TraitAdaptation> $rules
      * @param Candidates $original
-     * @param Candidates $selected
+     * @return Candidates|null
      */
-    private function precedence(array $rules, array $original, array &$selected): bool
+    private function preferred(array $rules, array $original): ?array
     {
+        $selected = $original;
         $seen = [];
         foreach ($rules as $rule) {
             if (TraitOperator::InsteadOf !== $rule->operator) {
@@ -119,29 +122,33 @@ final readonly class DocumentationTraitAdaptations
             $winner = $rule->trait;
             $method = $rule->method;
             if (null === $winner || ! isset($original[$winner][$method]) || isset($seen[$method])) {
-                return false;
+                return null;
             }
             $seen[$method] = true;
             foreach (explode(' , ', $rule->operand) as $name) {
                 $loser = $this->traitKey($name);
                 if ($winner === $loser || ! isset($original[$loser][$method])) {
-                    return false;
+                    return null;
                 }
                 unset($selected[$loser][$method]);
             }
         }
 
-        return true;
+        return $selected;
     }
 
     /**
+     * The selected methods as the `as` rules change them, one group for each trait, and last the group of those that a
+     * rule gives another name; null when one of the rules does not fit the traits.
+     *
      * @param list<TraitAdaptation> $rules
      * @param Candidates $original
      * @param Candidates $selected
-     * @param array<string, ComposedMethod> $aliases
+     * @return list<array<string, ComposedMethod>>|null
      */
-    private function aliases(array $rules, array $original, array &$selected, array &$aliases): bool
+    private function adapted(array $rules, array $original, array $selected): ?array
     {
+        $aliases = [];
         $changed = [];
         foreach ($rules as $rule) {
             if (TraitOperator::As !== $rule->operator) {
@@ -150,13 +157,13 @@ final readonly class DocumentationTraitAdaptations
             $method = $rule->method;
             $trait = $this->provider($rule, $original);
             if (null === $trait) {
-                return false;
+                return null;
             }
             $change = new TraitAlias($rule->operand);
             $adapted = $change->adapt($original[$trait][$method]);
             if ([] === $change->names) {
                 if (! isset($selected[$trait][$method]) || isset($changed[$trait][$method])) {
-                    return false;
+                    return null;
                 }
                 $changed[$trait][$method] = true;
                 $selected[$trait][$method] = $adapted;
@@ -165,12 +172,12 @@ final readonly class DocumentationTraitAdaptations
             }
             $alias = $this->alias($change->names, $method, $aliases);
             if (null === $alias) {
-                return false;
+                return null;
             }
             $aliases[$alias] = $adapted->renamed($change->names[0]);
         }
 
-        return true;
+        return [...array_values($selected), $aliases];
     }
 
     /**

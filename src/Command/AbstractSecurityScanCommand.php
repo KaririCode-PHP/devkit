@@ -8,6 +8,7 @@ use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\DocumentWrite;
 use KaririCode\Devkit\Security\PolicyOutcome;
 use KaririCode\Devkit\Security\ScanResult;
 use KaririCode\Devkit\Security\SecurityReport;
@@ -75,8 +76,8 @@ abstract class AbstractSecurityScanCommand extends AbstractCommand
      */
     protected function record(array $options, ScanResult $scan, array $artifacts = []): int
     {
-        $written = (! isset($options['json']) || DocumentFile::write($options['json'], $scan->evidence))
-            && (! isset($options['sarif']) || DocumentFile::write($options['sarif'], SecurityReport::sarif($scan, $artifacts)));
+        $written = (! isset($options['json']) || DocumentWrite::Done === DocumentFile::write($options['json'], $scan->evidence))
+            && (! isset($options['sarif']) || DocumentWrite::Done === DocumentFile::write($options['sarif'], SecurityReport::sarif($scan, $artifacts)));
         if (! $written) {
             $this->error('A report file could not be written; the result above is not recorded.');
 

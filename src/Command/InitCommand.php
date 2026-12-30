@@ -11,6 +11,7 @@ use KaririCode\Devkit\Core\DevkitConfig;
 use KaririCode\Devkit\Core\GitIgnoreChange;
 use KaririCode\Devkit\Core\MigrationDetector;
 use KaririCode\Devkit\Core\ProjectFiles;
+use KaririCode\Devkit\Core\ToolsPin;
 use Override;
 
 use const PHP_EOL;
@@ -90,7 +91,7 @@ final class InitCommand extends AbstractCommand
             $this->info('Dev tools installed in .kcode/vendor/bin/');
 
             if ($this->hasFlag($arguments, '--lock')) {
-                if ($devkit->lockTools()) {
+                if (ToolsPin::Written === $devkit->lockTools()) {
                     $this->info('Pinned tool versions in devkit.lock — commit it for reproducible gates.');
                 } else {
                     $this->warning('Could not write devkit.lock: .kcode/composer.lock not found.');

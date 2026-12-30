@@ -9,6 +9,7 @@ use KaririCode\Devkit\Security\ArtifactAttestation;
 use KaririCode\Devkit\Security\ArtifactFile;
 use KaririCode\Devkit\Security\DependencyInventory;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\DocumentWrite;
 use KaririCode\Devkit\Security\ExpectedBuild;
 use KaririCode\Devkit\Security\OwnerFile;
 use KaririCode\Devkit\Security\ProvenanceEvidence;
@@ -101,7 +102,7 @@ final class SecurityReleaseCommand extends AbstractCommand
             return 2;
         }
         $this->line(rtrim($admission->summary()));
-        if (isset($options['json']) && ! DocumentFile::write($options['json'], json_encode(ReleaseAdmissionRecord::fields($admission), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n")) {
+        if (isset($options['json']) && DocumentWrite::Failed === DocumentFile::write($options['json'], json_encode(ReleaseAdmissionRecord::fields($admission), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n")) {
             $this->error('The report file could not be written; the result above is not recorded.');
 
             return 2;

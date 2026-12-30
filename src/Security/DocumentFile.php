@@ -44,15 +44,15 @@ final readonly class DocumentFile
     }
 
     /** Replaces the file in one step, so a reader never sees a partial report. */
-    public static function write(string $path, string $bytes): bool
+    public static function write(string $path, string $bytes): DocumentWrite
     {
         $temporary = $path . '.' . bin2hex(random_bytes(self::NAME_BYTES)) . '.tmp';
         if (false === @file_put_contents($temporary, $bytes) || ! @rename($temporary, $path)) {
             @unlink($temporary);
 
-            return false;
+            return DocumentWrite::Failed;
         }
 
-        return true;
+        return DocumentWrite::Done;
     }
 }
