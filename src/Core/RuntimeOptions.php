@@ -7,7 +7,7 @@ namespace KaririCode\Devkit\Core;
 use KaririCode\Devkit\Exception\InvalidDevkitConfigurationException;
 
 /**
- * Global options that apply to every command, parsed before dispatch.
+ * Decides whether the tools run in the PHP container or on the host, from the two options that every command accepts.
  *
  *   --docker      Run the command's tools inside the PHP container
  *   --no-docker   Run them on the host, even when devkit.php enables Docker
@@ -15,6 +15,8 @@ use KaririCode\Devkit\Exception\InvalidDevkitConfigurationException;
  * Precedence: command-line flag › KCODE_DOCKER environment variable ›
  * devkit.php `docker.enabled`. Arguments after a literal `--` are never
  * interpreted, so `kcode exec -- php script.php --docker` passes the flag on.
+ *
+ * @internal
  *
  * @since 1.2.0
  */

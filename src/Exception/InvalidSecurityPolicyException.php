@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * The owner's security policy has another schema or an unknown severity.
+ *
+ * @internal
+ */
 final class InvalidSecurityPolicyException extends InvalidArgumentException implements Configuration
 {
     private function __construct()

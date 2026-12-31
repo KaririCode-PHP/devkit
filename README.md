@@ -163,8 +163,8 @@ Download the release PHAR and its checksum, and install the PHAR only when the
 checksum matches (Linux and WSL2):
 
 ```bash
-curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.16.0/kcode.phar
-curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.16.0/kcode.phar.sha256
+curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.16.1/kcode.phar
+curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.16.1/kcode.phar.sha256
 sha256sum -c kcode.phar.sha256 && sudo install -m 0755 kcode.phar /usr/local/bin/kcode
 kcode --version
 ```
@@ -172,7 +172,7 @@ kcode --version
 Or install it with Composer, and add Composer's global bin directory to `PATH`:
 
 ```bash
-composer global require kariricode/devkit:1.16.0
+composer global require kariricode/devkit:1.16.1
 ```
 
 [Releases](docs/RELEASES.md) describes the verification in detail and how to
@@ -365,9 +365,9 @@ standard error:
 | Exit status | Meaning |
 |---|---|
 | 0 | The command completed, and nothing it checks failed |
-| 1 | A check failed, or `kcode` refused an unknown command or, in most commands, a wrong setting of `devkit.php` |
+| 1 | A check failed, or `kcode` could not read or write a file of the project, or it refused an unknown command or, in most commands, a wrong setting of `devkit.php` |
 | 2 | A command that decides on evidence, such as `assure`, `complexity`, `perf:audit`, `spec:check` or a `security:*` scan, was called wrongly or could not complete: it proves nothing. Also a wrong value of `KCODE_DOCKER`, `KCODE_NO_PROVISION` or `KCODE_UNTRUSTED` |
-| 127 | The tool the command runs is not installed |
+| 127 | The program that the command runs is not installed |
 
 `test`, `cs:fix`, `rector`, `run` and `exec` return the status of the tool they
 run, and `analyse` and `format` the highest of their two.
@@ -381,13 +381,13 @@ Declared in `composer.json` under `extra.kariricode`, and checked by
 
 | Standard | Declared |
 |---|---|
-| KaririCode Specification | 4.11.0 |
+| KaririCode Specification | 4.12.0 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 1 |
 
 [SECURITY.md](SECURITY.md#asvs-50-map) maps each level 1 requirement of the
 ASVS to the test that verifies it, or says why it does not apply. The
-[quality record](docs/quality/QD-V4110-COMPLIANCE.md) has the measured result of
+[quality record](docs/quality/QD-V4120-COMPLIANCE.md) has the measured result of
 each gate and the known divergences from the Specification. `kcode` checks other
 projects against the version of the Specification it bundles, whose tag, commit
 and digest are in
@@ -406,8 +406,10 @@ to upgrade.
 Not covered: the text of messages and human output, the generated files and
 caches of `.kcode/`, performance, what a check finds (new tool versions, rules
 and budgets can report more or less; `devkit.lock` pins the tools), the
-experimental commands, and the PHP classes of the package, which are not an API.
-[ADR-042](docs/adr/ADR-042-compatibility-promise.md) records the promise.
+experimental commands, and the PHP classes of the package, which are not an API
+and carry `@internal`. [ADR-042](docs/adr/ADR-042-compatibility-promise.md)
+records the promise and [ADR-045](docs/adr/ADR-045-php-types-are-internal.md)
+the tier of the classes.
 
 ## Development
 
@@ -426,8 +428,11 @@ The DevKit also provides its [full mutation campaign](docs/MUTATION.md#devkit-se
 The Specification §29.1 aliases (since 1.16.0) are `composer phpstan`, `composer cs-check`,
 `composer complexity`, `composer perf-audit`, `composer test` and `composer psalm`.
 They delegate to the DevKit commands using the committed configuration.
-`composer test-conformance` (since 1.16.0) runs the initial source and test naming
-checks from §29.2; this is partial coverage of the conformance rules.
+`composer security` (since 1.16.1) runs the security gate; it needs a clean checkout
+and the pinned Gitleaks and Semgrep.
+`composer test-conformance` (since 1.16.0) runs the source and test
+checks of §29.2 that are automated so far; the [quality record](docs/quality/QD-V4120-COMPLIANCE.md)
+names the rules it does not cover.
 [Building](docs/BUILDING.md) describes the PHAR build, and [CI](docs/CI.md)
 the gates a pull request passes.
 

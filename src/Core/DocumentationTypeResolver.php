@@ -4,49 +4,56 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\ContextualName;
+use KaririCode\Devkit\Documentation\Member;
+use KaririCode\Devkit\Documentation\Method;
+use KaririCode\Devkit\Documentation\MethodTypes;
+use KaririCode\Devkit\Documentation\NamespaceContext;
+use KaririCode\Devkit\Documentation\Parameter;
+use KaririCode\Devkit\Documentation\SymbolKind;
+use KaririCode\Devkit\Documentation\TypeAtom;
+use KaririCode\Devkit\Documentation\TypeAtomKind;
+use KaririCode\Devkit\Documentation\TypeResolution;
+use KaririCode\Devkit\Documentation\TypeResolutions;
 use PhpToken;
 
 /**
- * Resolve native declaration type atoms without loading classes or evaluating PHPDoc.
+ * Gives the types that a PHP declaration states for its methods and members their full names. What a docblock says of a
+ * type is not read, and no class is loaded.
  *
- * @phpstan-import-type Context from DocumentationNamespaceResolver
- * @phpstan-import-type Method from DocumentationDeclarationDetails
- * @phpstan-import-type Member from DocumentationMembers
- * @phpstan-type Atom array{raw: string, kind: string, target: ?string}
- * @phpstan-type TypeResolution array{expression: string, atoms: list<Atom>, complete: bool}
- * @phpstan-type Resolutions array{methods: list<array{returnType: ?TypeResolution, parameters: list<TypeResolution|null>}>, members: list<TypeResolution|null>}
+ * @internal
  */
 final readonly class DocumentationTypeResolver
 {
     private const array BUILTINS = ['array', 'bool', 'callable', 'false', 'float', 'int', 'iterable', 'mixed', 'never', 'null', 'object', 'string', 'true', 'void'];
 
-    /** @param Context $context */
+    /** What joins and groups the names of a type. */
+    private const array PUNCTUATION = ['?', '|', '&', '(', ')'];
+
     public function __construct(
         private DocumentationNamespaceResolver $names,
-        private array $context,
+        private NamespaceContext $context,
         private string $owner,
-        private string $kind,
+        private SymbolKind $kind,
         private ?string $parent,
     ) {}
 
     /**
      * @param list<Method> $methods
      * @param list<Member> $members
-     * @return Resolutions
      */
-    public function collect(array $methods, array $members): array
+    public function collect(array $methods, array $members): TypeResolutions
     {
-        return [
-            'methods' => array_map(fn(array $method): array => [
-                'returnType' => $this->resolve($method['returnType']),
-                'parameters' => array_map(fn(array $parameter): ?array => $this->resolve($parameter['type']), $method['parameterDetails']),
-            ], $methods),
-            'members' => array_map(fn(array $member): ?array => $this->resolve($member['type']), $members),
-        ];
+        return new TypeResolutions(
+            methods: array_map(fn(Method $method): MethodTypes => new MethodTypes(
+                return: $this->resolve($method->returnType),
+                parameters: array_map(fn(Parameter $parameter): ?TypeResolution => $this->resolve($parameter->type), $method->parameters),
+            ), $methods),
+            members: array_map(fn(Member $member): ?TypeResolution => $this->resolve($member->type), $members),
+        );
     }
 
-    /** @return TypeResolution|null */
-    public function resolve(?string $type): ?array
+    public function resolve(?string $type): ?TypeResolution
     {
         if (null === $type) {
             return null;
@@ -59,7 +66,7 @@ final readonly class DocumentationTypeResolver
             if ($token->is([T_OPEN_TAG, T_WHITESPACE, T_COMMENT, T_DOC_COMMENT])) {
                 continue;
             }
-            if (\in_array($token->text, ['?', '|', '&', '(', ')'], true)) {
+            if (\in_array($token->text, self::PUNCTUATION, true)) {
                 $expression .= $token->text;
 
                 continue;
@@ -72,31 +79,37 @@ final readonly class DocumentationTypeResolver
             }
             $atom = $this->atom($token->text);
             $atoms[] = $atom;
-            $expression .= 'builtin' === $atom['kind'] ? (string) $atom['target'] : (null === $atom['target'] ? $atom['raw'] : '\\' . $atom['target']);
-            $complete = $complete && null !== $atom['target'];
+            $expression .= $atom->expression();
+            $complete = $complete && null !== $atom->target;
         }
 
-        return ['expression' => $expression, 'atoms' => $atoms, 'complete' => $complete && [] !== $atoms];
+        return new TypeResolution($expression, $atoms, $complete && [] !== $atoms);
     }
 
-    /** @return Atom */
-    private function atom(string $raw): array
+    private function atom(string $raw): TypeAtom
     {
         $lower = strtolower($raw);
         if (\in_array($lower, self::BUILTINS, true)) {
-            return ['raw' => $raw, 'kind' => 'builtin', 'target' => $lower];
-        }
-        if (\in_array($lower, ['self', 'parent', 'static'], true)) {
-            $target = match (true) {
-                'trait' === $this->kind => null,
-                'self' === $lower => $this->owner,
-                'parent' === $lower && 'class' === $this->kind => $this->parent,
-                default => null,
-            };
-
-            return ['raw' => $raw, 'kind' => 'contextual', 'target' => $target];
+            return new TypeAtom($raw, TypeAtomKind::Builtin, $lower);
         }
 
-        return ['raw' => $raw, 'kind' => 'class-like', 'target' => $this->names->resolve($raw, $this->context)];
+        $name = ContextualName::tryFrom($lower);
+
+        return $name instanceof ContextualName
+            ? new TypeAtom($raw, TypeAtomKind::Contextual, $this->target($name))
+            : new TypeAtom($raw, TypeAtomKind::ClassLike, $this->names->resolve($raw, $this->context));
+    }
+
+    /**
+     * The type that a contextual name means in the declaration; null when only its use tells: in a trait, `self` and
+     * `parent` belong to the type that uses it, and `static` is known only at run time.
+     */
+    private function target(ContextualName $name): ?string
+    {
+        return match ($name) {
+            ContextualName::Self => SymbolKind::Trait === $this->kind ? null : $this->owner,
+            ContextualName::Parent => SymbolKind::Class_ === $this->kind ? $this->parent : null,
+            ContextualName::Static => null,
+        };
     }
 }

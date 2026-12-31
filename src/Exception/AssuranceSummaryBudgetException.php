@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Runtime;
 
+/**
+ * The summary of `kcode assure` is larger than the bytes one summary may hold.
+ *
+ * @internal
+ */
 final class AssuranceSummaryBudgetException extends InvalidArgumentException implements Runtime
 {
     private function __construct(string $message)

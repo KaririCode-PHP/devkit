@@ -8,6 +8,11 @@ use InvalidArgumentException;
 use JsonException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * The owner's policy document is malformed, not canonical or not the one its digest names.
+ *
+ * @internal
+ */
 final class InvalidTrustedPolicyException extends InvalidArgumentException implements Configuration
 {
     private function __construct(string $message, ?JsonException $previous = null)

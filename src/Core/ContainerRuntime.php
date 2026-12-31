@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Core;
 
 /**
- * Builds `docker compose` command lines for a project's PHP container.
+ * Builds the `docker compose` command lines that start, stop and use the PHP container of a project.
  *
  * The container is defined by the generated `.kcode/docker/compose.yaml`.
  * This class only assembles argument vectors; ProcessExecutor runs them.
@@ -17,6 +17,8 @@ namespace KaririCode\Devkit\Core;
  *   - from the project root, which is mounted at the same absolute path;
  *   - with XDEBUG_* variables forwarded, so `XDEBUG_MODE=debug kcode test
  *     --docker` enables Xdebug for one run.
+ *
+ * @internal
  *
  * @since 1.2.0
  */
@@ -44,7 +46,7 @@ final readonly class ContainerRuntime
     /** Compose project name: "kcode-" followed by the slugged package name. */
     public static function projectNameFor(ProjectContext $context): string
     {
-        $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($context->projectName)), '-');
+        $slug = trim(Pattern::replace('/[^a-z0-9]+/', '-', strtolower($context->projectName)), '-');
 
         return 'kcode-' . ('' !== $slug ? $slug : 'project');
     }
@@ -62,7 +64,7 @@ final readonly class ContainerRuntime
     /** Whether `.kcode/docker/compose.yaml` has been generated. */
     public function isConfigured(): bool
     {
-        return is_file($this->composeFile());
+        return ProjectFiles::exists($this->composeFile());
     }
 
     /** @return list<string> */

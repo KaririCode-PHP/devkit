@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Configuration;
 use RuntimeException;
 
+/**
+ * A PHP declaration is incomplete, so its documentation cannot be extracted.
+ *
+ * @internal
+ */
 final class InvalidDocumentationDeclarationException extends RuntimeException implements Configuration
 {
     private function __construct(string $message)

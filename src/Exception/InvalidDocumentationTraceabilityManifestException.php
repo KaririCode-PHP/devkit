@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Configuration;
 use RuntimeException;
 
+/**
+ * The traceability manifest does not follow its schema.
+ *
+ * @internal
+ */
 final class InvalidDocumentationTraceabilityManifestException extends RuntimeException implements Configuration
 {
     private function __construct()

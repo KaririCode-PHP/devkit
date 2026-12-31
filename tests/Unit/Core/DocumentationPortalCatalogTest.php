@@ -4,15 +4,38 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
+use KaririCode\Devkit\Core\DocumentationKnowledgeIntegrity;
 use KaririCode\Devkit\Core\DocumentationPortalCatalog;
 use KaririCode\Devkit\Core\DocumentationPortalComponent;
 use KaririCode\Devkit\Core\DocumentationPortalPage;
+use KaririCode\Devkit\Documentation\AdmittedExport;
+use KaririCode\Devkit\Documentation\ExportedInventoryProblem;
+use KaririCode\Devkit\Documentation\Locale;
+use KaririCode\Devkit\Documentation\PortalCatalog;
+use KaririCode\Devkit\Documentation\PortalCatalogRecord;
+use KaririCode\Devkit\Documentation\PortalComponent;
+use KaririCode\Devkit\Documentation\PortalPageKind;
+use KaririCode\Devkit\Documentation\PortalRoute;
+use KaririCode\Devkit\Documentation\PortalRouteRecord;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\PackageName;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationPortalCatalog::class)]
 #[CoversClass(DocumentationPortalComponent::class)]
 #[CoversClass(DocumentationPortalPage::class)]
+#[CoversClass(DocumentationKnowledgeIntegrity::class)]
+#[CoversClass(AdmittedExport::class)]
+#[CoversClass(PortalCatalog::class)]
+#[CoversClass(PortalCatalogRecord::class)]
+#[CoversClass(PortalComponent::class)]
+#[CoversClass(PortalPageKind::class)]
+#[CoversClass(PortalRoute::class)]
+#[CoversClass(PortalRouteRecord::class)]
+#[CoversClass(PackageName::class)]
+#[CoversClass(Locale::class)]
+#[CoversClass(ExportedInventoryProblem::class)]
 final class DocumentationPortalCatalogTest extends DocumentationProjectTestCase
 {
     protected function setUp(): void
@@ -37,12 +60,11 @@ final class DocumentationPortalCatalogTest extends DocumentationProjectTestCase
     public function routesTheDocumentsAndPublicApiOfAnAdmittedExport(): void
     {
         $bytes = $this->encode($this->export());
-        $catalog = new DocumentationPortalCatalog()->build([$bytes], false);
+        $catalog = PortalCatalogRecord::fields(new DocumentationPortalCatalog()->build([$bytes], false));
 
         $digest = hash('sha256', $bytes);
         $version = 'snapshot-' . $digest;
         $prefix = '/components/example/library/' . $version;
-        $this->assertSame([['package' => 'example/library', 'version' => $version, 'revision' => null, 'tag' => null, 'artifactSha256' => $digest, 'route' => $prefix . '/']], $catalog['components']);
         $expected = [
             $this->route($version, $prefix . '/', 'overview', 'example/library'),
             $this->route($version, $prefix . '/api/', 'api', 'Api'),
@@ -60,10 +82,15 @@ final class DocumentationPortalCatalogTest extends DocumentationProjectTestCase
             $this->api($version, $prefix, 'Example\\Candidate', 'candidate', 8),
         ];
         usort($expected, static fn(array $left, array $right): int => strcmp($left['path'], $right['path']));
-        $this->assertSame($expected, $catalog['routes']);
-        $this->assertSame(array_map(static fn(array $route): array => ['path' => $route['path'], 'title' => $route['title'], 'kind' => $route['kind'], 'package' => $route['package'], 'version' => $route['version']], $expected), $catalog['search']);
-        $this->assertTrue($catalog['passed']);
-        $this->assertSame([], $catalog['issues']);
+        $this->assertSame([
+            'schemaVersion' => '1.0',
+            'publicationRequired' => false,
+            'components' => [['package' => 'example/library', 'version' => $version, 'revision' => null, 'tag' => null, 'artifactSha256' => $digest, 'route' => $prefix . '/']],
+            'routes' => $expected,
+            'search' => array_map(static fn(array $route): array => ['path' => $route['path'], 'title' => $route['title'], 'kind' => $route['kind'], 'package' => $route['package'], 'version' => $route['version']], $expected),
+            'passed' => true,
+            'issues' => [],
+        ], $catalog);
     }
 
     #[Test]
@@ -91,21 +118,20 @@ final class DocumentationPortalCatalogTest extends DocumentationProjectTestCase
 
         $version = 'snapshot-' . hash('sha256', $bytes);
         $prefix = '/components/example/library/' . $version;
-        $api = array_values(array_filter($catalog['routes'], static fn(array $route): bool => str_starts_with($route['kind'], 'api-')));
         $duplicate = $this->api($version, $prefix, 'EXAMPLE\\SERVICE', 'candidate', 6);
         $this->assertSame([
             $this->api($version, $prefix, 'Example\\Candidate', 'candidate', 8),
             $this->api($version, $prefix, 'Example\\Service', 'explicit-api', 6),
             $duplicate,
-        ], $api);
-        $this->assertSame(['Duplicate portal route: ' . $duplicate['path']], $catalog['issues']);
-        $this->assertFalse($catalog['passed']);
+        ], $this->declarations($catalog));
+        $this->assertSame(['Duplicate portal route: ' . $duplicate['path']], $catalog->issues);
+        $this->assertFalse($catalog->passed);
 
         $bytes = $this->encode($this->reseal(self::without($export, ['sections', 'declarations', 'apiSurfaces'])));
         $catalog = new DocumentationPortalCatalog()->build([$bytes], false);
-        $this->assertSame([], array_filter($catalog['routes'], static fn(array $route): bool => str_starts_with($route['kind'], 'api-')));
-        $this->assertCount(12, $catalog['routes']);
-        $this->assertTrue($catalog['passed']);
+        $this->assertSame([], $this->declarations($catalog));
+        $this->assertCount(12, $catalog->routes);
+        $this->assertTrue($catalog->passed);
     }
 
     #[Test]
@@ -115,22 +141,22 @@ final class DocumentationPortalCatalogTest extends DocumentationProjectTestCase
         $catalog = new DocumentationPortalCatalog();
 
         $refused = $catalog->build(['{', $preview, $preview], false);
-        $this->assertSame(['Artifact 1: not admitted.', 'Invalid JSON.', 'Duplicate component: example/library'], $refused['issues']);
-        $this->assertSame(['example/library'], array_column($refused['components'], 'package'));
-        $this->assertCount(14, $refused['routes']);
-        $this->assertFalse($refused['passed']);
+        $this->assertSame(['Artifact 1: not admitted.', 'Invalid JSON.', 'Duplicate component: example/library'], $refused->issues);
+        $this->assertSame(['example/library'], array_map(static fn(PortalComponent $component): string => $component->export->package->name, $refused->components));
+        $this->assertCount(14, $refused->routes);
+        $this->assertFalse($refused->passed);
 
         $publication = $catalog->build([$preview]);
-        $this->assertTrue($publication['publicationRequired']);
-        $this->assertSame(['Artifact 1: not admitted.'], $publication['issues']);
-        $this->assertSame([], $publication['components']);
-        $this->assertSame([], $publication['routes']);
-        $this->assertFalse($publication['passed']);
+        $this->assertTrue($publication->publicationRequired);
+        $this->assertSame(['Artifact 1: not admitted.'], $publication->issues);
+        $this->assertSame([], $publication->components);
+        $this->assertSame([], $publication->routes);
+        $this->assertFalse($publication->passed);
 
         $empty = $catalog->build([], false);
-        $this->assertSame([], $empty['issues']);
-        $this->assertSame([], $empty['search']);
-        $this->assertFalse($empty['passed']);
+        $this->assertSame([], $empty->issues);
+        $this->assertSame([], $empty->routes);
+        $this->assertFalse($empty->passed);
     }
 
     #[Test]
@@ -140,12 +166,40 @@ final class DocumentationPortalCatalogTest extends DocumentationProjectTestCase
         $bytes = $this->encode($this->export(true, 'v1.2.3'));
         $catalog = new DocumentationPortalCatalog()->build([$bytes]);
 
-        $this->assertSame([], $catalog['issues']);
-        $this->assertSame('v1.2.3', $catalog['components'][0]['version']);
-        $this->assertSame('/components/example/library/v1.2.3/', $catalog['components'][0]['route']);
-        $this->assertSame('v1.2.3', $catalog['components'][0]['tag']);
-        $this->assertIsString($catalog['components'][0]['revision']);
-        $this->assertSame(['v1.2.3'], array_values(array_unique(array_column($catalog['routes'], 'version'))));
+        $this->assertSame([], $catalog->issues);
+        $this->assertSame('v1.2.3', $catalog->components[0]->version);
+        $this->assertSame('/components/example/library/v1.2.3/', $catalog->components[0]->route);
+        $this->assertSame('v1.2.3', $catalog->components[0]->export->tag?->name);
+        $this->assertInstanceOf(GitRevision::class, $catalog->components[0]->export->revision);
+        $this->assertSame(['v1.2.3'], array_values(array_unique(array_column($catalog->routes, 'version'))));
+    }
+
+    #[Test]
+    public function ordersTheComponentsByPackageAndVersionsEachByItsRevisionWithoutATag(): void
+    {
+        $this->commit('v1.2.3');
+        $export = $this->export(true);
+        $revision = $export['revision'];
+        $this->assertIsString($revision);
+        $other = $this->reseal(self::with($export, ['sections', 'inventory', 'package', 'name'], 'another/library'));
+
+        $catalog = new DocumentationPortalCatalog()->build([$this->encode($export), $this->encode($other)], false);
+
+        $this->assertSame([], $catalog->issues);
+        $this->assertSame([
+            '/components/another/library/' . $revision . '/',
+            '/components/example/library/' . $revision . '/',
+        ], array_map(static fn(PortalComponent $component): string => $component->route, $catalog->components));
+    }
+
+    /**
+     * The routes of declarations, as the document has them.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function declarations(PortalCatalog $catalog): array
+    {
+        return array_map(PortalRouteRecord::fields(...), array_values(array_filter($catalog->routes, static fn(PortalRoute $route): bool => $route->kind->isDeclaration())));
     }
 
     /** @return array{path: string, package: string, version: string, kind: string, title: string, source: ?string, sha256: ?string, line: ?int, locale: ?string} */

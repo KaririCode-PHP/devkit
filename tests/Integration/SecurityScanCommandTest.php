@@ -8,13 +8,19 @@ use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
 use KaririCode\Devkit\Command\AbstractSecurityScanCommand;
+use KaririCode\Devkit\Command\AdmittedSourceScan;
 use KaririCode\Devkit\Command\SecurityScanCommand;
+use KaririCode\Devkit\Command\SupportedProvider;
+use KaririCode\Devkit\Exception\InvalidSecurityPolicyException;
 use KaririCode\Devkit\Security\EvidenceContext;
+use KaririCode\Devkit\Security\RunId;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
-use KaririCode\Devkit\Security\SecurityPolicy;
+use KaririCode\Devkit\Security\SecurityPolicyReader;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -26,6 +32,9 @@ use PHPUnit\Framework\Attributes\Test;
  */
 #[CoversClass(AbstractSecurityScanCommand::class)]
 #[CoversClass(SecurityScanCommand::class)]
+#[CoversClass(AdmittedSourceScan::class)]
+#[CoversClass(SupportedProvider::class)]
+#[CoversClass(InvalidSecurityPolicyException::class)]
 final class SecurityScanCommandTest extends KcodeTestCase
 {
     private const array VERSIONS = [
@@ -134,16 +143,16 @@ final class SecurityScanCommandTest extends KcodeTestCase
         $this->assertSame(['complete'], array_values(array_unique(array_column($evidence['reports'], 'status'))));
         $this->assertSame([self::REVISION, self::SOURCE, false], [$evidence['context']['revision'], $evidence['context']['source_sha256'], $evidence['context']['dirty']]);
         // The file holds the canonical bytes, so the owner can verify it with the documents the run was given.
-        $this->assertSame(['passed' => true, 'reasons' => []], SecurityEvidence::verify(
+        $this->assertTrue(SecurityEvidence::verify(
             $bytes,
-            hash('sha256', $bytes),
+            Sha256::of($bytes),
             new EvidenceContext(
                 SecurityConfiguration::fromJson((string) file_get_contents($this->directory . '/config.json')),
-                SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']),
-                new ScannedSource(self::REVISION, self::SOURCE, false),
-                $evidence['context']['run_id'],
+                SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => 'high']),
+                new ScannedSource(GitRevision::from(self::REVISION), Sha256::from(self::SOURCE), false),
+                RunId::tryFrom($evidence['context']['run_id']) ?? $this->fail('The evidence names no run.'),
             ),
-        ));
+        )->passed);
 
         $document = $this->decode((string) file_get_contents($sarif));
         $this->assertSame('2.1.0', $document['version']);
@@ -873,6 +882,23 @@ final class SecurityScanCommandTest extends KcodeTestCase
         $this->assertSame(2, $result['exitCode']);
         $this->assertStringContainsString('Invalid devkit.php key "tools[0]": Expected string, got integer.', $result['stderr']);
         $this->assertStringNotContainsString('No Composer project found', $result['stderr']);
+        $this->assertSame([], $this->started());
+    }
+
+    #[Test]
+    public function namesTheManifestThatItCannotRead(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        $this->configure();
+        chmod($this->projectRoot . '/composer.json', 0o000);
+        $result = $this->scan();
+
+        $this->assertSame(
+            [2, '', "✗ Cannot read \"{$this->projectRoot}/composer.json\". Check filesystem permissions.\n"],
+            [$result['exitCode'], $result['stdout'], $result['stderr']],
+        );
         $this->assertSame([], $this->started());
     }
 

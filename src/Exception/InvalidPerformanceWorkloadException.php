@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * A workload to measure has no absolute script path or an invalid number of warm-up passes.
+ *
+ * @internal
+ */
 final class InvalidPerformanceWorkloadException extends InvalidArgumentException implements Configuration
 {
     private function __construct(string $message)

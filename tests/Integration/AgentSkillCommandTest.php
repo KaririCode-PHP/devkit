@@ -7,6 +7,7 @@ namespace KaririCode\Devkit\Tests\Integration;
 use const JSON_THROW_ON_ERROR;
 
 use KaririCode\Devkit\Command\AgentSkillCommand;
+use KaririCode\Devkit\Exception\BundledAgentSkillException;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -16,6 +17,7 @@ use PHPUnit\Framework\Attributes\Test;
  * commands that the launcher lists, so an agent that follows it never meets an unknown command.
  */
 #[CoversClass(AgentSkillCommand::class)]
+#[CoversClass(BundledAgentSkillException::class)]
 final class AgentSkillCommandTest extends KcodeTestCase
 {
     #[Test]
@@ -86,7 +88,7 @@ final class AgentSkillCommandTest extends KcodeTestCase
     {
         $result = $this->kcode(['agent:skill'], \dirname($this->projectRoot), $this->withUnreadable(\dirname(__DIR__, 2) . '/resources'));
 
-        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $this->assertSame('', $result['stdout']);
         $this->assertStringContainsString('The bundled agent skill cannot be read.', $result['stderr']);
     }

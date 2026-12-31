@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * A field of a security finding is outside its closed set, malformed or inconsistent with another field.
+ *
+ * @internal
+ */
 final class InvalidSecurityFindingException extends InvalidArgumentException implements Configuration
 {
     private function __construct(string $message)
@@ -17,11 +22,6 @@ final class InvalidSecurityFindingException extends InvalidArgumentException imp
     public static function invalidEnvelope(): self
     {
         return new self('Invalid finding envelope.');
-    }
-
-    public static function invalidValue(): self
-    {
-        return new self('Invalid finding value.');
     }
 
     public static function invalidIdentity(): self

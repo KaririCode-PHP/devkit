@@ -8,8 +8,29 @@ use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
 use KaririCode\Devkit\Command\AssureCommand;
+use KaririCode\Devkit\Command\AssureReport;
+use KaririCode\Devkit\Command\AssureReportRecord;
+use KaririCode\Devkit\Core\AssuranceControl;
+use KaririCode\Devkit\Core\AssuranceDecision;
+use KaririCode\Devkit\Core\AssurancePlan;
+use KaririCode\Devkit\Core\AssuranceRun;
+use KaririCode\Devkit\Core\AssuranceRunReader;
+use KaririCode\Devkit\Core\AssuranceRunRecord;
+use KaririCode\Devkit\Core\AssuranceSettingsReader;
+use KaririCode\Devkit\Core\AssuranceSummary;
+use KaririCode\Devkit\Core\AssuranceTools;
+use KaririCode\Devkit\Core\ControlReason;
+use KaririCode\Devkit\Core\ControlResult;
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\LockedToolsReader;
+use KaririCode\Devkit\Core\OwnerDocuments;
+use KaririCode\Devkit\Core\PlannedControl;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Core\RecordedReport;
+use KaririCode\Devkit\Core\ReportFile;
+use KaririCode\Devkit\Core\SummaryRefusal;
+use KaririCode\Devkit\Exception\AssuranceSummaryBudgetException;
+use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -19,7 +40,28 @@ use PHPUnit\Framework\Attributes\Test;
  * CLI contract of `kcode assure`. Every control is the real kcode command, started as a child of the
  * launcher under test; stand-in executables take the place of the tools those commands run.
  */
+#[CoversClass(AssuranceControl::class)]
+#[CoversClass(AssuranceDecision::class)]
+#[CoversClass(AssurancePlan::class)]
+#[CoversClass(AssuranceRun::class)]
+#[CoversClass(AssuranceRunReader::class)]
+#[CoversClass(AssuranceRunRecord::class)]
+#[CoversClass(AssuranceSettingsReader::class)]
+#[CoversClass(AssuranceSummary::class)]
+#[CoversClass(AssuranceSummaryBudgetException::class)]
+#[CoversClass(AssuranceTools::class)]
 #[CoversClass(AssureCommand::class)]
+#[CoversClass(AssureReport::class)]
+#[CoversClass(AssureReportRecord::class)]
+#[CoversClass(ControlReason::class)]
+#[CoversClass(ControlResult::class)]
+#[CoversClass(LockedToolsReader::class)]
+#[CoversClass(OwnerDocuments::class)]
+#[CoversClass(PlannedControl::class)]
+#[CoversClass(RecordedReport::class)]
+#[CoversClass(ReportFile::class)]
+#[CoversClass(ScannedSource::class)]
+#[CoversClass(SummaryRefusal::class)]
 final class AssureCommandTest extends KcodeTestCase
 {
     private const string REVISION = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -785,6 +827,92 @@ final class AssureCommandTest extends KcodeTestCase
         $this->assertStringContainsString('The toolchain could not be prepared; no control was run.', $result['stderr']);
         $this->assertSame([], $this->entries($this->evidence));
         $this->assertSame([], $this->started());
+    }
+
+    #[Test]
+    public function namesTheProjectFileThatItCannotRead(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        $this->install();
+        // The settings are read before the plan, and the state of the toolchain when it is prepared.
+        foreach (['composer.json' => '', '.kcode/state.json' => "✗ The run could not be completed; nothing is recorded.\n"] as $file => $rest) {
+            chmod($this->projectRoot . '/' . $file, 0o000);
+            $result = $this->launch(['assure', '--profile=fast', '--evidence=' . $this->evidence, ...$this->source()]);
+            chmod($this->projectRoot . '/' . $file, 0o600);
+
+            $this->assertSame(
+                [2, "✗ Cannot read \"{$this->projectRoot}/{$file}\". Check filesystem permissions.\n" . $rest],
+                [$result['exitCode'], $result['stderr']],
+                $result['stdout'],
+            );
+        }
+        $this->assertSame([], $this->entries($this->evidence));
+        $this->assertSame([], $this->started());
+    }
+
+    #[Test]
+    public function doesNotRecordALockThatItCannotReadAsAbsent(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        $this->install();
+        foreach (['composer.lock', 'composer.json'] as $file) {
+            chmod($this->projectRoot . '/.kcode/' . $file, 0o000);
+            $result = $this->launch(['assure', '--profile=fast', '--evidence=' . $this->evidence, ...$this->source()], environment: ['KCODE_NO_PROVISION' => '1']);
+            chmod($this->projectRoot . '/.kcode/' . $file, 0o600);
+
+            $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+            $this->assertStringEndsWith(
+                "✗ Cannot read \"{$this->projectRoot}/.kcode/{$file}\". Check filesystem permissions.\n✗ The run could not be completed; nothing is recorded.\n",
+                $result['stderr'],
+            );
+            $this->assertStringNotContainsString('Result:', $result['stdout']);
+            $this->assertNotContains('assurance.json', $this->entries($this->evidence));
+        }
+    }
+
+    #[Test]
+    public function doesNotRecordAToolchainThatItCannotSeeAsAbsent(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser searches every directory.');
+        }
+        $this->install();
+        $this->fixture();
+        // No control of this plan needs a tool, so nothing else looks into the directory.
+        $this->project(['profiles' => ['fast' => ['style' => false, 'static-analysis' => false, 'tests' => false, 'architecture' => true]]]);
+        $arguments = ['assure', '--profile=fast', '--evidence=' . $this->evidence, ...$this->source()];
+        chmod($this->projectRoot . '/.kcode', 0o000);
+        $result = $this->launch($arguments, environment: ['KCODE_NO_PROVISION' => '1']);
+        chmod($this->projectRoot . '/.kcode', 0o700);
+
+        $this->assertSame(
+            [2, "✗ Cannot read \"{$this->projectRoot}/.kcode/composer.lock\". Check filesystem permissions.\n✗ The run could not be completed; nothing is recorded.\n"],
+            [$result['exitCode'], $result['stderr']],
+            $result['stdout'],
+        );
+        $this->assertNotContains('assurance.json', $this->entries($this->evidence));
+        $this->assertSame(0, $this->launch($arguments, environment: ['KCODE_NO_PROVISION' => '1'])['exitCode']);
+    }
+
+    #[Test]
+    public function doesNotRecordALockThatIsTooLargeToReadAsAbsent(): void
+    {
+        $this->install();
+        foreach (['composer.lock' => LockedToolsReader::MAX_LOCK_BYTES, 'composer.json' => LockedToolsReader::MAX_MANIFEST_BYTES] as $file => $limit) {
+            $path = $this->projectRoot . '/.kcode/' . $file;
+            $content = (string) file_get_contents($path);
+            file_put_contents($path, str_pad($content, $limit + 1));
+            $result = $this->launch(['assure', '--profile=fast', '--evidence=' . $this->evidence, ...$this->source()], environment: ['KCODE_NO_PROVISION' => '1']);
+            file_put_contents($path, $content);
+
+            $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+            $this->assertStringEndsWith("✗ Cannot read \"{$path}\": it is larger than {$limit} bytes.\n✗ The run could not be completed; nothing is recorded.\n", $result['stderr']);
+            $this->assertNotContains('assurance.json', $this->entries($this->evidence));
+        }
     }
 
     #[Test]

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
+use KaririCode\Devkit\Core\ComponentRepository;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\SpecificationAsvsMinimums;
 use KaririCode\Devkit\Core\SpecificationDeclarations;
+use KaririCode\Devkit\Core\SpecificationStatus;
 use KaririCode\Devkit\Exception\BundledSpecificationException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -43,8 +45,8 @@ final class SpecificationAsvsMinimumsTest extends TestCase
             'name' => $package,
             'extra' => ['kariricode' => ['asvs' => ['level' => $level]]],
         ];
-        $result = new SpecificationDeclarations($spec)->check($composer, $expected);
-        $this->assertSame($status, $result[1]['status']);
+        $result = new SpecificationDeclarations($spec)->check($composer, null === $expected ? null : ComponentRepository::tryFrom($expected));
+        $this->assertSame($status, $result[1]->status->value);
     }
 
     /** @return iterable<string, array{string, int, ?string, string}> */
@@ -63,7 +65,7 @@ final class SpecificationAsvsMinimumsTest extends TestCase
         yield 'rename' => ['kariricode/util', 1, 'KaririCode-PHP/database', 'failed'];
         yield 'vendor spoof' => ['other/database', 1, 'KaririCode-PHP/database', 'failed'];
         yield 'case spoof' => ['KaririCode/database', 1, 'KaririCode-PHP/database', 'failed'];
-        yield 'foreign repository' => ['kariricode/database', 2, 'other/database', 'failed'];
+        yield 'malformed package of an expected repo' => ['kariricode//database', 2, 'KaririCode-PHP/database', 'failed'];
         yield 'malformed package' => ['kariricode//database', 1, null, 'incomplete'];
         yield 'default' => ['kariricode/util', 1, null, 'passed'];
         yield 'third party default' => ['other/database', 1, null, 'passed'];
@@ -78,8 +80,8 @@ final class SpecificationAsvsMinimumsTest extends TestCase
         $spec = SpecificationFixture::load($this->directory);
         $composer = ['name' => 'kariricode/database', 'extra' => ['kariricode' => ['asvs' => ['level' => 1]]]];
         $declarations = new SpecificationDeclarations($spec);
-        $this->assertSame('passed', $declarations->check($composer)[1]['status']);
-        $this->assertSame('incomplete', $declarations->check($composer, 'KaririCode-PHP/database')[1]['status']);
+        $this->assertSame(SpecificationStatus::Passed, $declarations->check($composer)[1]->status);
+        $this->assertSame(SpecificationStatus::Incomplete, $declarations->check($composer, ComponentRepository::tryFrom('KaririCode-PHP/database'))[1]->status);
     }
 
     #[Test]

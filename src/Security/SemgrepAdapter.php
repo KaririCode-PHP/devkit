@@ -9,20 +9,26 @@ use KaririCode\Devkit\Exception\SemgrepIncompleteScanException;
 use KaririCode\Devkit\Exception\SemgrepInvalidReportException;
 use KaririCode\Devkit\Exception\SemgrepUnauditableScopeException;
 use KaririCode\Devkit\Exception\SemgrepUnsupportedVersionException;
+use KaririCode\Devkit\ValueObject\Sha256;
 use stdClass;
 
 /**
- * Semgrep scan with the rules shipped with the DevKit. The scope decides the provider: the PHP files of the
- * declared source directories are scanned as `semgrep` with the PHP rules, the configuration files of the
- * project as `semgrep-config` with the configuration rules.
- * Every file is named on the command line: Semgrep then scans it whatever a `.semgrepignore`, a `.gitignore`
- * or its default ignore patterns say. Only rule, location and classification are kept: never the message
- * or the matched code.
+ * Runs Semgrep or OpenGrep with the rules shipped with the DevKit, and reads the report into findings. The scope
+ * decides the rules: the PHP files of the declared source directories are scanned with the PHP rules, the configuration
+ * files of the project with the configuration rules. The engine and the scope together are the provider, such as
+ * `semgrep` and `opengrep-config`.
+ *
+ * Every file is named on the command line: Semgrep then scans it whatever a `.semgrepignore`, a `.gitignore` or its
+ * default ignore patterns say. Only rule, location and classification are kept: never the message or the matched code.
+ *
+ * @internal
  */
 final readonly class SemgrepAdapter implements ScanProvider
 {
     public const string ID = 'semgrep';
     public const string CONFIGURATION = 'semgrep-config';
+    public const string OPENGREP = 'opengrep';
+    public const string OPENGREP_CONFIGURATION = 'opengrep-config';
 
     /** Shipped rules; read through PHP so the files can live inside the PHAR. */
     public const string RULES = __DIR__ . '/../../resources/security/semgrep-php.yaml';
@@ -31,13 +37,11 @@ final readonly class SemgrepAdapter implements ScanProvider
     /** Bytes of file names one run may receive, well under the Linux argument limit. */
     private const int MAX_TARGET_BYTES = 1_000_000;
 
-    private const array SEVERITIES = [
-        'CRITICAL' => 'critical', 'HIGH' => 'high', 'ERROR' => 'high', 'MEDIUM' => 'medium',
-        'WARNING' => 'medium', 'LOW' => 'low', 'INFO' => 'info',
-    ];
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 64;
 
     /** @param string $workspace Private directory of this run; the rules are copied there for Semgrep to read */
-    public function __construct(private string $version, private string $sha256, private SourceScope|ConfigurationScope $scope, private string $workspace, private RuleEngine $engine = RuleEngine::Semgrep)
+    public function __construct(private string $version, private Sha256 $sha256, private SourceScope|ConfigurationScope $scope, private string $workspace, private RuleEngine $engine = RuleEngine::Semgrep)
     {
         if (! $engine->supports($version)) {
             throw SemgrepUnsupportedVersionException::unsupported();
@@ -56,7 +60,12 @@ final readonly class SemgrepAdapter implements ScanProvider
     #[\Override]
     public function id(): string
     {
-        return $this->engine->value . ($this->scope instanceof ConfigurationScope ? '-config' : '');
+        $configuration = $this->scope instanceof ConfigurationScope;
+
+        return match ($this->engine) {
+            RuleEngine::Semgrep => $configuration ? self::CONFIGURATION : self::ID,
+            RuleEngine::OpenGrep => $configuration ? self::OPENGREP_CONFIGURATION : self::OPENGREP,
+        };
     }
 
     #[\Override]
@@ -99,7 +108,9 @@ final readonly class SemgrepAdapter implements ScanProvider
         if (ExecutionOutcome::Completed !== $result->outcome || ! \in_array($result->exitCode, [0, 1], true) || '' !== trim($result->stderr)) {
             throw SemgrepIncompleteScanException::processDidNotComplete();
         }
-        [$results, $scanned] = $this->report($result->stdout);
+        $report = $this->report($result->stdout);
+        $results = $this->results($report);
+        $scanned = $this->scanned($report);
         $scope = array_flip($this->scope->files());
         // Semgrep can drop a file without an error: every file in scope must be listed as scanned.
         if ([] === $scope || [] !== array_diff_key($scope, $scanned) || ! $this->consistent($results, $scope, $scanned, $result->exitCode)) {
@@ -139,21 +150,20 @@ final readonly class SemgrepAdapter implements ScanProvider
         return $found;
     }
 
-    /**
-     * The results of a complete report of the pinned version, and the files it lists as scanned.
-     *
-     * @return array{list<mixed>, array<string, true>}
-     */
-    private function report(string $stdout): array
+    /** The decoded report, once it is a complete one of the pinned version. */
+    private function report(string $stdout): stdClass
     {
-        $report = Decoded::object(json_decode($stdout, false, 64, JSON_THROW_ON_ERROR));
-        $results = Decoded::array($report->results ?? null);
-        $scanned = Decoded::array(Decoded::object($report->paths ?? null)->scanned ?? null);
-        if (! $report instanceof \stdClass || ! $this->complete($report) || null === $results || ! array_is_list($results) || null === $scanned) {
-            throw SemgrepInvalidReportException::partialFailedOrVersionMismatch();
-        }
+        $report = Decoded::object(json_decode($stdout, false, self::MAX_DEPTH, JSON_THROW_ON_ERROR));
 
-        return [$results, $this->scanned($scanned)];
+        return $report instanceof stdClass && $this->complete($report) ? $report : throw SemgrepInvalidReportException::partialFailedOrVersionMismatch();
+    }
+
+    /** @return list<mixed> The matches the report lists, not read yet */
+    private function results(stdClass $report): array
+    {
+        $results = Decoded::array($report->results ?? null);
+
+        return null !== $results && array_is_list($results) ? $results : throw SemgrepInvalidReportException::partialFailedOrVersionMismatch();
     }
 
     /**
@@ -166,12 +176,10 @@ final readonly class SemgrepAdapter implements ScanProvider
             && (! property_exists($report, 'skipped_rules') || [] === $report->skipped_rules);
     }
 
-    /**
-     * @param array<mixed> $paths
-     * @return array<string, true> The scanned files, as keys
-     */
-    private function scanned(array $paths): array
+    /** @return array<string, true> The files the report lists as scanned, as keys */
+    private function scanned(stdClass $report): array
     {
+        $paths = Decoded::array(Decoded::object($report->paths ?? null)->scanned ?? null) ?? throw SemgrepInvalidReportException::partialFailedOrVersionMismatch();
         $scanned = Decoded::strings($paths);
         if (\count($scanned) !== \count($paths) || (RuleEngine::OpenGrep === $this->engine && \count(array_unique($scanned)) !== \count($scanned))) {
             throw SemgrepInvalidReportException::invalidScannedPath();
@@ -191,66 +199,86 @@ final readonly class SemgrepAdapter implements ScanProvider
             throw SemgrepInvalidReportException::unsupportedFinding();
         }
         $classification = $this->classification(Decoded::object($object->extra ?? null));
-        $position = $this->position(Decoded::object($object->start ?? null), Decoded::object($object->end ?? null));
+        $span = $this->span(Decoded::object($object->start ?? null), Decoded::object($object->end ?? null));
 
-        return SecurityFinding::fromArray([
-            'schema_version' => '1.0', 'provider' => $this->id(), 'provider_version' => $this->version,
-            'provider_sha256' => $this->sha256, 'category' => $this->scope instanceof ConfigurationScope ? 'configuration' : 'sast', 'subject_kind' => 'source',
-            'subject' => $path, 'line' => $position[0], 'rule' => $rule,
-            'occurrence' => \sprintf('%d:%d-%d:%d', ...$position),
-            ...$classification,
-        ]);
+        return new SecurityFinding(
+            provider: $this->id(),
+            providerVersion: $this->version,
+            providerSha256: $this->sha256,
+            category: $this->scope instanceof ConfigurationScope ? FindingCategory::Configuration : FindingCategory::Sast,
+            subjectKind: SubjectKind::Source,
+            subject: $path,
+            line: $span->startLine,
+            rule: $rule,
+            occurrence: $span->text(),
+            classification: $classification,
+        );
     }
 
-    /** @return non-empty-list<int> Start line, start column, end line and end column of a match */
-    private function position(?stdClass $start, ?stdClass $end): array
+    private function span(?stdClass $start, ?stdClass $end): SourceSpan
     {
         if (! $start instanceof stdClass || ! $end instanceof stdClass) {
             throw SemgrepInvalidReportException::unsupportedFinding();
         }
-        $position = [];
-        foreach ([$start->line ?? null, $start->col ?? null, $end->line ?? null, $end->col ?? null] as $value) {
-            if (! \is_int($value) || $value < 1) {
-                throw SemgrepInvalidReportException::invalidFindingLocation();
-            }
-            $position[] = $value;
-        }
 
-        return $position;
+        return new SourceSpan(
+            startLine: $this->coordinate($start->line ?? null),
+            startColumn: $this->coordinate($start->col ?? null),
+            endLine: $this->coordinate($end->line ?? null),
+            endColumn: $this->coordinate($end->col ?? null),
+        );
     }
 
-    /**
-     * Severity, confidence and weakness as the rule declares them; Semgrep names no CVE and no CVSS score.
-     *
-     * @return array{severity: string, confidence: string, cve: null, cwe: ?string, cvss_tenths: null, cvss_vector: null}
-     */
-    private function classification(?stdClass $extra): array
+    /** A line or a column; Semgrep counts both from one. */
+    private function coordinate(mixed $value): int
+    {
+        return \is_int($value) && $value >= 1 ? $value : throw SemgrepInvalidReportException::invalidFindingLocation();
+    }
+
+    /** Severity, confidence and weakness as the rule declares them; Semgrep names no CVE and no CVSS score. */
+    private function classification(?stdClass $extra): FindingClassification
     {
         if (! $extra instanceof stdClass) {
             throw SemgrepInvalidReportException::unsupportedFinding();
         }
         $metadata = Decoded::object($extra->metadata ?? null);
-        $severity = Decoded::string($extra->severity ?? null);
 
-        return [
-            'severity' => null === $severity ? 'unknown' : self::SEVERITIES[$severity] ?? 'unknown',
-            'confidence' => $this->confidence($metadata->confidence ?? null),
-            'cve' => null, 'cwe' => $this->cwe($metadata->cwe ?? null),
-            'cvss_tenths' => null, 'cvss_vector' => null,
-        ];
+        return new FindingClassification(
+            $this->severity($extra->severity ?? null),
+            $this->confidence($metadata->confidence ?? null),
+            cwe: $this->cwe($metadata->cwe ?? null),
+        );
+    }
+
+    /** Rules grade their severity in one of two scales; anything else stays unknown. */
+    private function severity(mixed $declared): Severity
+    {
+        return match ($declared) {
+            'CRITICAL' => Severity::Critical,
+            'HIGH', 'ERROR' => Severity::High,
+            'MEDIUM', 'WARNING' => Severity::Medium,
+            'LOW' => Severity::Low,
+            'INFO' => Severity::Info,
+            default => Severity::Unknown,
+        };
     }
 
     /** Rules grade their confidence as LOW, MEDIUM or HIGH; anything else stays unknown. */
-    private function confidence(mixed $declared): string
+    private function confidence(mixed $declared): Confidence
     {
-        return \is_string($declared) && \in_array($declared, ['LOW', 'MEDIUM', 'HIGH'], true) ? strtolower($declared) : 'unknown';
+        return match ($declared) {
+            'LOW' => Confidence::Low,
+            'MEDIUM' => Confidence::Medium,
+            'HIGH' => Confidence::High,
+            default => Confidence::Unknown,
+        };
     }
 
     /** Rules name a CWE as "CWE-89: title", alone or first in a list; anything else stays unclassified. */
-    private function cwe(mixed $declared): ?string
+    private function cwe(mixed $declared): ?CweId
     {
         $first = Decoded::string(\is_array($declared) ? ($declared[0] ?? null) : $declared);
 
-        return null !== $first && 1 === preg_match('/\ACWE-[1-9][0-9]{0,8}(?![0-9])/', $first, $match) ? $match[0] : null;
+        return null === $first ? null : CweId::leading($first);
     }
 }

@@ -61,13 +61,13 @@ final class ApplicationTest extends KcodeTestCase
     }
 
     #[Test]
-    public function printsTheReasonACommandFailedAndExitsWithOne(): void
+    public function printsTheReasonACommandFailedAndExitsWithTwo(): void
     {
         file_put_contents($this->projectRoot . '/composer.json', '{');
 
         $result = $this->kcode(['test']);
 
-        $this->assertSame(1, $result['exitCode']);
+        $this->assertSame(2, $result['exitCode']);
         $this->assertSame('', $result['stdout']);
         $this->assertSame(
             "✗ The composer.json in \"{$this->projectRoot}\" is not valid JSON. Fix the file and run again.\n",

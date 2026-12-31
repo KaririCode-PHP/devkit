@@ -4,78 +4,55 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\ApiItem;
+use KaririCode\Devkit\Documentation\ApiStatus;
+use KaririCode\Devkit\Documentation\ApiSurface;
+use KaririCode\Devkit\Documentation\MemberKind;
+use KaririCode\Devkit\Documentation\PhpDoc;
+use KaririCode\Devkit\Documentation\Symbol;
+use KaririCode\Devkit\Documentation\Visibility;
+
 /**
- * Classify direct API candidates and measure PHPDoc presence.
+ * Works out what each PHP type of a project shows to its users: the type, its methods and its other members, each with
+ * its API status and whether it has a docblock. What a type inherits or takes from a trait is not listed.
  *
- * @phpstan-import-type Symbol from DocumentationSymbols
- * @phpstan-type Item array{kind: string, name: string, line: int, status: string, documented: bool}
- * @phpstan-type Surface array{name: string, items: list<Item>, candidates: int, documented: int, undocumented: int}
+ * @internal
  */
 final class DocumentationApiSurface
 {
     /**
      * @param list<Symbol> $symbols
-     * @return list<Surface>
+     * @return list<ApiSurface>
      */
     public function build(array $symbols): array
     {
         $surfaces = [];
         foreach ($symbols as $symbol) {
-            $items = [$this->item(new DocumentationApiDeclaration($symbol['kind'], $symbol['name'], $symbol['line'], $symbol['phpDoc']), $symbol['internal'], true)];
-            foreach ($symbol['methods'] as $method) {
-                $declaration = new DocumentationApiDeclaration('method', $method['name'], $method['line'], $method['phpDoc']);
-                $items[] = $this->item($declaration, $symbol['internal'] || $method['internal'], 'public' === $method['visibility']);
+            $internal = $symbol->prefix->isInternal();
+            $items = [$this->item(new DocumentationApiDeclaration($symbol->kind, $symbol->name, $symbol->line, $symbol->prefix), $internal)];
+            foreach ($symbol->methods as $method) {
+                $items[] = $this->item(new DocumentationApiDeclaration(MemberKind::Method, $method->name, $method->line, $method->prefix), $internal);
             }
-            foreach ($symbol['members'] as $member) {
-                $public = ! \in_array('private', $member['modifiers'], true) && ! \in_array('protected', $member['modifiers'], true);
-                $declaration = new DocumentationApiDeclaration($member['kind'], $member['name'], $member['line'], $member['phpDoc']);
-                $items[] = $this->item($declaration, $symbol['internal'] || $member['internal'], $public);
+            foreach ($symbol->members as $member) {
+                $items[] = $this->item(new DocumentationApiDeclaration($member->kind, $member->name, $member->line, $member->prefix), $internal);
             }
-            [$candidates, $documented] = $this->counts($items);
-            $surfaces[] = [
-                'name' => $symbol['name'],
-                'items' => $items,
-                'candidates' => $candidates,
-                'documented' => $documented,
-                'undocumented' => $candidates - $documented,
-            ];
+            $surfaces[] = new ApiSurface($symbol->name, $items);
         }
 
         return $surfaces;
     }
 
-    /**
-     * @param list<Item> $items
-     * @return array{int, int}
-     */
-    private function counts(array $items): array
+    /** Every member of an internal type is internal too. */
+    private function item(DocumentationApiDeclaration $declaration, bool $internalType): ApiItem
     {
-        $candidates = 0;
-        $documented = 0;
-        foreach ($items as $item) {
-            if (! \in_array($item['status'], ['candidate', 'explicit-api'], true)) {
-                continue;
-            }
-            ++$candidates;
-            if ($item['documented']) {
-                ++$documented;
-            }
-        }
-
-        return [$candidates, $documented];
-    }
-
-    /** @return Item */
-    private function item(DocumentationApiDeclaration $declaration, bool $internal, bool $public): array
-    {
-        $doc = $declaration->phpDoc;
+        $prefix = $declaration->prefix;
         $status = match (true) {
-            $internal => 'internal',
-            ! $public => 'non-public',
-            null !== $doc && 1 === preg_match('~(?:^|\s|\*)@api(?:\s|\*|$)~i', $doc) => 'explicit-api',
-            default => 'candidate',
+            $internalType || $prefix->isInternal() => ApiStatus::Internal,
+            Visibility::Public !== $prefix->visibility() => ApiStatus::NonPublic,
+            $prefix->phpDoc->api ?? false => ApiStatus::ExplicitApi,
+            default => ApiStatus::Candidate,
         };
 
-        return ['kind' => $declaration->kind, 'name' => $declaration->name, 'line' => $declaration->line, 'status' => $status, 'documented' => null !== $doc];
+        return new ApiItem($declaration->kind, $declaration->name, $declaration->line, $status, $prefix->phpDoc instanceof PhpDoc);
     }
 }

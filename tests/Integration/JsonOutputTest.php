@@ -31,6 +31,21 @@ use PHPUnit\Framework\Attributes\Test;
 final class JsonOutputTest extends KcodeTestCase
 {
     #[Test]
+    public function explicitJsonPreservesNativeDocumentsAndReportsIncompleteInput(): void
+    {
+        $plain = $this->kcode(['docs:lint']);
+        $json = $this->kcode(['docs:lint', '--json']);
+        $this->assertSame($plain['exitCode'], $json['exitCode']);
+        $this->assertSame($this->decode($plain['stdout']), $this->decode($json['stdout']));
+        foreach (['docs:lint', 'security:sca'] as $name) {
+            $invalid = $this->kcode([$name, '--json', '--unknown']);
+            $this->assertSame(2, $invalid['exitCode']);
+            $this->assertSame(2, $this->decode($invalid['stdout'])['exit_code']);
+            $this->assertNotSame('', $invalid['stderr']);
+        }
+    }
+
+    #[Test]
     public function listsEveryCommandAsJsonWithoutAProject(): void
     {
         $result = $this->kcode(['--help', '--json'], \dirname($this->projectRoot));
@@ -45,7 +60,7 @@ final class JsonOutputTest extends KcodeTestCase
 
         $commands = array_column($catalog['commands'], null, 'name');
         $this->assertSame(['name' => 'quality', 'description' => 'Full pipeline: cs:check → analyse → config:providers → test', 'toolchain' => true, 'container' => true, 'json' => true], $commands['quality']);
-        foreach (['test', 'analyse', 'cs:fix', 'rector', 'config:providers', 'complexity'] as $name) {
+        foreach (['test', 'analyse', 'cs:fix', 'rector', 'config:providers', 'complexity', 'security', 'security:sca', 'secret:scan', 'docs:lint'] as $name) {
             $this->assertTrue($commands[$name]['json'], $name);
         }
         $this->assertFalse($commands['init']['json']);

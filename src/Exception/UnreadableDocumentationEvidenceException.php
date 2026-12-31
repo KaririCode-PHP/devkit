@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Runtime;
 use RuntimeException;
 
+/**
+ * The manifest of the documentation evidence cannot be read.
+ *
+ * @internal
+ */
 final class UnreadableDocumentationEvidenceException extends RuntimeException implements Runtime
 {
     private function __construct()

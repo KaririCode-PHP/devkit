@@ -5,122 +5,111 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 use KaririCode\Devkit\Exception\InvalidSecurityFindingException;
+use KaririCode\Devkit\ValueObject\Sha256;
 
-/** Normalized metadata only; never pass raw scanner messages or secret values. */
+/**
+ * Describes one finding of a provider: what it is, where it is and how it is classified. It holds normalized metadata
+ * only, never the message of a scanner or the value of a secret.
+ *
+ * @internal
+ */
 final readonly class SecurityFinding
 {
-    /** @param array<string, string|int|null> $record */
-    private function __construct(private array $record) {}
+    /** The longest subject a finding names. */
+    public const int MAX_SUBJECT_BYTES = 1024;
 
-    /** @param array<string, mixed> $input */
-    public static function fromArray(array $input): self
-    {
-        $keys = ['category', 'confidence', 'cve', 'cvss_tenths', 'cvss_vector', 'cwe', 'line', 'occurrence', 'provider', 'provider_sha256', 'provider_version', 'rule', 'schema_version', 'severity', 'subject', 'subject_kind'];
-        ksort($input, SORT_STRING);
-        if (array_keys($input) !== $keys || '1.0' !== $input['schema_version']) {
-            throw InvalidSecurityFindingException::invalidEnvelope();
-        }
-        self::validateIdentity($input);
-        self::validateClassification($input);
+    /** The largest 32-bit integer. */
+    private const int MAX_LINE = 2_147_483_647;
 
-        // Mapping copies the values, which detaches any caller-owned PHP reference; every one was validated above.
-        return new self(array_map(
-            static fn(mixed $value): string|int|null => \is_string($value) || \is_int($value) || null === $value ? $value : throw InvalidSecurityFindingException::invalidValue(),
-            $input,
-        ));
+    /** @param int|null $line The line of a source finding; no other subject has one */
+    public function __construct(
+        public string $provider,
+        public string $providerVersion,
+        public Sha256 $providerSha256,
+        public FindingCategory $category,
+        public SubjectKind $subjectKind,
+        public string $subject,
+        public ?int $line,
+        public string $rule,
+        public string $occurrence,
+        public FindingClassification $classification,
+    ) {
+        $this->validateIdentity();
+        $this->validateSubject();
     }
 
-    /** @param array<string, mixed> $input */
-    private static function validateIdentity(array $input): void
+    /** Provider-scoped identity; not proof that two findings are equivalent. */
+    public function fingerprint(): Sha256
     {
-        foreach (['provider', 'provider_version', 'rule', 'occurrence'] as $field) {
-            if (! self::matches($input[$field], '/\A[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}\z/')) {
+        // The key order is part of the published fingerprint.
+        return Sha256::of(json_encode([
+            'category' => $this->category->value, 'line' => $this->line, 'occurrence' => $this->occurrence,
+            'provider' => $this->provider, 'rule' => $this->rule, 'schema_version' => '1.0',
+            'subject' => $this->subject, 'subject_kind' => $this->subjectKind->value,
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+    }
+
+    /** The finding in one line, built from normalized fields only. */
+    public function description(): string
+    {
+        // Only a source finding has a line.
+        $where = null === $this->line
+            ? \sprintf('%s %s', $this->subjectKind->value, $this->subject)
+            : $this->subject . ':' . $this->line;
+        $facts = 'severity ' . $this->classification->severity->value;
+        foreach ([$this->classification->cwe, $this->classification->cve] as $identifier) {
+            $facts .= null === $identifier ? '' : ', ' . $identifier->id;
+        }
+
+        return \sprintf('%s: %s in %s (%s)', $this->provider, $this->rule, $where, $facts);
+    }
+
+    /** The same observation of the same provider, judged another way. */
+    public function withClassification(FindingCategory $category, FindingClassification $classification): self
+    {
+        return new self(
+            provider: $this->provider,
+            providerVersion: $this->providerVersion,
+            providerSha256: $this->providerSha256,
+            category: $category,
+            subjectKind: $this->subjectKind,
+            subject: $this->subject,
+            line: $this->line,
+            rule: $this->rule,
+            occurrence: $this->occurrence,
+            classification: $classification,
+        );
+    }
+
+    private function validateIdentity(): void
+    {
+        foreach ([$this->provider, $this->providerVersion, $this->rule, $this->occurrence] as $value) {
+            if (1 !== preg_match('/\A[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}\z/', $value)) {
                 throw InvalidSecurityFindingException::invalidIdentity();
             }
         }
-        if (! self::matches($input['provider_sha256'], '/\A[0-9a-f]{64}\z/')
-            || ! \in_array($input['category'], ['sast', 'sca', 'secret', 'configuration', 'infrastructure', 'other'], true)
-            || ! \in_array($input['subject_kind'], ['source', 'package', 'control'], true)) {
-            throw InvalidSecurityFindingException::invalidOrigin();
-        }
-        self::validateSubject($input['subject'], $input['subject_kind'], $input['line']);
     }
 
     /** A source finding names a project file and a line; any other finding names a package or a control, without a line. */
-    private static function validateSubject(mixed $subject, mixed $kind, mixed $line): void
+    private function validateSubject(): void
     {
-        if (! \is_string($subject) || '' === $subject || \strlen($subject) > 1024) {
+        if ('' === $this->subject || \strlen($this->subject) > self::MAX_SUBJECT_BYTES) {
             throw InvalidSecurityFindingException::invalidSubject();
         }
-        if ('source' === $kind) {
-            self::validateSourceLocation($subject, $line);
-        } elseif (null !== $line || ! self::matches($subject, '~\A[A-Za-z0-9][A-Za-z0-9._:/@+\~-]{0,1023}\z~D')) {
+        if (SubjectKind::Source === $this->subjectKind) {
+            $this->validateSourceLocation();
+        } elseif (null !== $this->line || 1 !== preg_match('~\A[A-Za-z0-9][A-Za-z0-9._:/@+\~-]{0,1023}\z~D', $this->subject)) {
             throw InvalidSecurityFindingException::invalidNonSourceSubject();
         }
     }
 
     /** A relative path that stays inside the project, and a line from 1 to the largest 32-bit integer. */
-    private static function validateSourceLocation(string $subject, mixed $line): void
+    private function validateSourceLocation(): void
     {
-        if (! self::matches($subject, '~\A(?:[A-Za-z0-9._+@-]+/)*[A-Za-z0-9._+@-]+\z~')
-            || \in_array('.', explode('/', $subject), true) || \in_array('..', explode('/', $subject), true)
-            || ! \is_int($line) || $line < 1 || $line > 2_147_483_647) {
+        if (1 !== preg_match('~\A(?:[A-Za-z0-9._+@-]+/)*[A-Za-z0-9._+@-]+\z~', $this->subject)
+            || [] !== array_intersect(explode('/', $this->subject), ['.', '..'])
+            || null === $this->line || $this->line < 1 || $this->line > self::MAX_LINE) {
             throw InvalidSecurityFindingException::invalidSourceLocation();
         }
-    }
-
-    /** @param array<string, mixed> $input */
-    private static function validateClassification(array $input): void
-    {
-        if (! \in_array($input['severity'], ['unknown', 'info', 'low', 'medium', 'high', 'critical'], true)
-            || ! \in_array($input['confidence'], ['unknown', 'low', 'medium', 'high'], true)) {
-            throw InvalidSecurityFindingException::invalidClassification();
-        }
-        if (! self::absentOrMatches($input['cwe'], '/\ACWE-[1-9][0-9]{0,8}\z/')
-            || ! self::absentOrMatches($input['cve'], '/\ACVE-[0-9]{4}-[0-9]{4,16}\z/')) {
-            throw InvalidSecurityFindingException::invalidVulnerabilityIdentifier();
-        }
-        self::validateCvss($input['cvss_tenths'], $input['cvss_vector']);
-    }
-
-    /** A score is reported in tenths from 0 to 100, and only together with the vector it was computed from. */
-    private static function validateCvss(mixed $score, mixed $vector): void
-    {
-        if ((null !== $score && (! \is_int($score) || $score < 0 || $score > 100))
-            || ! self::absentOrMatches($vector, '~\ACVSS:(?:3\.[01]|4\.0)(?:/[A-Z]{1,4}:[A-Z0-9]{1,4}){1,40}\z~')
-            || (null !== $score && null === $vector)) {
-            throw InvalidSecurityFindingException::invalidCvss();
-        }
-    }
-
-    /** @param non-empty-string $pattern */
-    private static function matches(mixed $value, string $pattern): bool
-    {
-        return \is_string($value) && 1 === preg_match($pattern, $value);
-    }
-
-    /** @param non-empty-string $pattern */
-    private static function absentOrMatches(mixed $value, string $pattern): bool
-    {
-        return null === $value || self::matches($value, $pattern);
-    }
-
-    /** @return array<string, string|int|null> */
-    public function toArray(): array
-    {
-        return $this->record;
-    }
-
-    public function canonicalJson(): string
-    {
-        return json_encode($this->record, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
-    }
-
-    /** Provider-scoped identity; not proof that two findings are equivalent. */
-    public function fingerprint(): string
-    {
-        $identity = array_intersect_key($this->record, array_flip(['schema_version', 'provider', 'rule', 'category', 'subject_kind', 'subject', 'line', 'occurrence']));
-
-        return hash('sha256', json_encode($identity, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
     }
 }

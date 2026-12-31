@@ -8,9 +8,23 @@ use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Exception\InvalidSecurityConfigurationException;
 use stdClass;
 
-/** Explicit owner declaration for Composer audit transport (configuration 1.1). No network resolution. */
+/**
+ * Says how a Composer audit reaches the advisories: directly, or through the one proxy the owner names (configuration
+ * 1.1). The endpoint is checked by its form alone; no host name is resolved.
+ *
+ * @internal
+ */
 final readonly class ComposerTransport
 {
+    /** The modes of the document: without a proxy, and through the one that its endpoint names. */
+    public const string DIRECT = 'direct';
+    public const string PROXY = 'proxy';
+
+    private const int MAX_ENDPOINT_BYTES = 320;
+
+    /** The longest name DNS allows. */
+    private const int MAX_NAME_BYTES = 253;
+
     private function __construct(public ?string $endpoint) {}
 
     public static function fromDecoded(mixed $value): self
@@ -19,21 +33,15 @@ final readonly class ComposerTransport
             throw InvalidSecurityConfigurationException::invalidProperty();
         }
         $mode = Decoded::string($value->mode ?? null);
-        if ('direct' === $mode && 1 === \count(get_object_vars($value))) {
+        if (self::DIRECT === $mode && 1 === \count(get_object_vars($value))) {
             return new self(null);
         }
         $endpoint = Decoded::string($value->endpoint ?? null);
-        if ('proxy' !== $mode || 2 !== \count(get_object_vars($value)) || null === $endpoint || ! self::validEndpoint($endpoint)) {
+        if (self::PROXY !== $mode || 2 !== \count(get_object_vars($value)) || null === $endpoint || ! self::validEndpoint($endpoint)) {
             throw InvalidSecurityConfigurationException::invalidProperty();
         }
 
         return new self($endpoint);
-    }
-
-    /** @return array{mode: 'direct'}|array{mode: 'proxy', endpoint: string} */
-    public function canonicalRecord(): array
-    {
-        return null === $this->endpoint ? ['mode' => 'direct'] : ['mode' => 'proxy', 'endpoint' => $this->endpoint];
     }
 
     /** @return array<string, string> */
@@ -44,11 +52,11 @@ final readonly class ComposerTransport
 
     private static function validEndpoint(string $value): bool
     {
-        if (\strlen($value) > 320 || 1 !== preg_match('~\Ahttps?://([a-z0-9.-]+|\[[0-9a-f:]+\]):([1-9][0-9]{0,4})\z~', $value, $parts)) {
+        if (\strlen($value) > self::MAX_ENDPOINT_BYTES || 1 !== preg_match('~\Ahttps?://([a-z0-9.-]+|\[[0-9a-f:]+\]):([1-9][0-9]{0,4})\z~', $value, $parts)) {
             return false;
         }
 
-        return (int) $parts[2] <= 65_535 && self::validHost($parts[1]);
+        return (int) $parts[2] <= LoopbackTarget::MAX_PORT && self::validHost($parts[1]);
     }
 
     private static function validHost(string $host): bool
@@ -70,7 +78,7 @@ final readonly class ComposerTransport
 
     private static function validDnsName(string $host): bool
     {
-        if (\strlen($host) > 253) {
+        if (\strlen($host) > self::MAX_NAME_BYTES) {
             return false;
         }
         $labels = explode('.', $host);

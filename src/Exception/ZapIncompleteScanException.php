@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Runtime;
 
+/**
+ * ZAP did not finish the authorized scan.
+ *
+ * @internal
+ */
 final class ZapIncompleteScanException extends InvalidArgumentException implements Runtime
 {
     private function __construct()

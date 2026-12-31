@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * A scan report names an invalid provider or holds more findings than one report may.
+ *
+ * @internal
+ */
 final class InvalidProviderScanReportException extends InvalidArgumentException implements Configuration
 {
     private function __construct(string $message)

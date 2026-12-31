@@ -6,10 +6,24 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationMethodComposition;
 use KaririCode\Devkit\Core\DocumentationSymbols;
+use KaririCode\Devkit\Documentation\ComposedMethod;
+use KaririCode\Devkit\Documentation\CompositionIssue;
+use KaririCode\Devkit\Documentation\CompositionProblem;
+use KaririCode\Devkit\Documentation\MethodComposition;
+use KaririCode\Devkit\Documentation\MethodCompositionRecord;
+use KaririCode\Devkit\Documentation\SymbolIndex;
+use KaririCode\Devkit\Documentation\Visibility;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationMethodComposition::class)]
+#[CoversClass(ComposedMethod::class)]
+#[CoversClass(CompositionIssue::class)]
+#[CoversClass(CompositionProblem::class)]
+#[CoversClass(MethodComposition::class)]
+#[CoversClass(MethodCompositionRecord::class)]
+#[CoversClass(SymbolIndex::class)]
+#[CoversClass(Visibility::class)]
 final class DocumentationMethodCompositionTest extends DocumentationProjectTestCase
 {
     #[Test]
@@ -63,16 +77,6 @@ final class DocumentationMethodCompositionTest extends DocumentationProjectTestC
 
             PHP);
         $this->write('src/Other.php', "<?php\nnamespace Demo;\n\nclass TWIN {}\n");
-        $nodes = array_map(static fn(array $symbol): array => [
-            'name' => $symbol['name'],
-            'kind' => $symbol['kind'],
-            'path' => $symbol['path'],
-            'sha256' => $symbol['sha256'],
-            'methods' => $symbol['methods'],
-            'relationships' => $symbol['relationships'],
-            'resolvedRelationships' => $symbol['resolvedRelationships'],
-            'namespaceContext' => $symbol['namespaceContext'],
-        ], new DocumentationSymbols()->extract($this->root)['symbols']);
         $sha256 = hash_file('sha256', $this->root . '/src/Methods.php');
         $entry = static fn(string $name, string $owner, int $line, string $visibility, bool $abstract, bool $final, bool $static, string $origin): array => [
             'name' => $name, 'declaredName' => $name, 'owner' => 'Demo\\' . $owner, 'path' => 'src/Methods.php', 'sha256' => $sha256, 'line' => $line,
@@ -141,6 +145,6 @@ final class DocumentationMethodCompositionTest extends DocumentationProjectTestC
             $composition('Locker', [$entry('locked', 'Locker', 43, 'public', false, false, false, 'declared')]),
             $composition('Relock', [$entry('run', 'Relock', 44, 'public', false, false, false, 'declared')], [$issue('Relock', 'locked', 'final-parent-override')]),
             $composition('TWIN', [], [$issue('TWIN', 'Demo\\TWIN', 'ambiguous')]),
-        ], new DocumentationMethodComposition()->build($nodes));
+        ], array_map(MethodCompositionRecord::fields(...), new DocumentationMethodComposition()->build(new DocumentationSymbols()->extract($this->root)->symbols)));
     }
 }

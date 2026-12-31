@@ -25,10 +25,12 @@ flowchart TD
 | `bin/kcode` | Composition root: wires the commands, generators, runners and execution mode |
 | `src/Command` | Parse options and render results |
 | `src/Core` | Project discovery, configuration, provisioning and orchestration, and the documentation and assurance logic |
+| `src/Documentation` | What the `docs:*` commands find in a source tree or an export, as types, and the encoders of their documents |
 | `src/Contract` | Generator and runner abstractions |
 | `src/Configuration` | Render the tool configs, the toolchain manifest and the Docker files |
 | `src/Runner` | Resolve a tool's executable, select its config and build its arguments |
 | `src/Security` | Bounded execution, pinned provider adapters, policy, findings, evidence and release admission |
+| `src/Architecture` | The experimental admission of a change against a pinned architecture policy, which `kcode evidence architecture-policy-check` uses |
 | `src/Mcp` | The MCP server of `kcode mcp`: the protocol, the stdio transport and the catalog of exposed tools |
 | `src/Performance` | The rules, policy, findings and evidence of `perf:audit`, and the benchmarks, run modes, instruction counts and baseline of `perf:cachegrind` |
 | `src/ValueObject` | Immutable settings and results |
@@ -44,6 +46,17 @@ concrete implementations. The PHAR holds the source, the exception interfaces
 of `kariricode/contract` that it implements, the only runtime dependency
 ([ADR-033](adr/ADR-033-official-exception-contract.md)), and an inline
 autoloader, not the dependency graph of the QA tools.
+
+A result with named fields is a `final readonly` type, not an array, and a value
+of a closed set is an enum. Arrays whose values nobody has typed stay at the
+edges. `Decoded`, `DocumentationJsonFields` and each `…Reader` type foreign input,
+such as decoded JSON or a Composer file, `DevkitConfig` reads what a project writes
+in `devkit.php`, and a `…Record` writes a published document field by field. Every
+PHP type is `@internal` ([ADR-045](adr/ADR-045-php-types-are-internal.md)).
+
+The conformance suite (`tests/Conformance`) refuses an array with named fields, an
+untyped array that any other type hands out, and one that a type takes without
+being listed there. Whether a set of values is closed is a question for the review.
 
 ## Provisioning lifecycle
 

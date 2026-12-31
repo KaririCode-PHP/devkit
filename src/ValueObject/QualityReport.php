@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\ValueObject;
 
 /**
- * Aggregated result of a full quality pipeline.
+ * Sums up a run of `kcode quality`: whether every tool passed, how long they took and which of them failed.
+ *
+ * @internal
  *
  * @since 1.0.0
  */

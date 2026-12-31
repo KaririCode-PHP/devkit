@@ -15,6 +15,33 @@ Without source or mutation filters, the second command runs the whole configured
 
 For Infection 0.35.10, the conventional MSI counts kills by tests and by static analysis, errors, syntax errors and timeouts in the numerator, and excludes skipped and ignored mutants from the denominator. The covered MSI also excludes uncovered mutants. Strict scoring removes timeouts from the numerator. Track each status separately, and do not average the scores of shards.
 
+## Declaration-only applicability (E-102, unreleased)
+
+Specification 4.11.1 §19.4 narrowly governs the **Contract 3.0.0** candidate.
+An empty Infection campaign is not itself a pass. From an independently
+controlled, clean checkout, obtain the full candidate revision and intended
+version from the maintainer, and verify the admitted DevKit PHAR's signature,
+provenance and SHA-256 from a separate trusted source. Provision the exact
+committed lock using that PHAR. Then use the independently released verifier:
+
+```bash
+kcode --no-docker evidence mutation-applicability --help
+```
+
+The arguments are repository root, full revision, admitted PHAR path, separately
+trusted SHA-256, fresh evidence directory (outside the checkout or ignored),
+and the required `--candidate-version 3.0.0`. The verifier independently
+reconstructs the committed source and Git export inventory, rejects unexpected
+autoload paths, parses each source using the pinned parser, and reruns the
+actual tests, coverage export, analyzers and Infection. Its exact candidate
+and configuration digests, raw results and report hashes remain in the output.
+Exit 0 means the narrow technical proof verified; the result has
+`applicability: not_applicable`, `msi: null` and the actual Infection exit
+code. Exit 2 means refused or incomplete: perform the ordinary mutation gate.
+The reviewer must record the independent decision in the quality record.
+No general applicability exception, CI status, admission or release is granted
+by the command; ordinary `kcode run infection` semantics are unchanged.
+
 ## Distributed diagnostic (experimental)
 
 ```mermaid
@@ -76,14 +103,17 @@ The Composer alias (since 1.16.0) runs the full campaign on one machine:
 Composer disables its own process timeout for this command; Infection's per-mutant timeout,
 both quality thresholds and the population of source files are unchanged.
 
-The configuration uses an 80% minimum for both MSI and covered MSI. The configuration retains the raw text, summary and JSON outcomes. CI retains those reports with the resolved toolchain lock. A filtered diagnostic is not a substitute for this campaign.
+The configuration uses an 80% minimum for both MSI and covered MSI. The configuration retains the raw text, summary and JSON outcomes. CI retains those reports with the toolchain lock. A filtered diagnostic is not a substitute for this campaign.
 
-CI runs the same mutants, mutators, tests and thresholds divided over six runners (unreleased). `Mutation Plan` freezes the
+CI runs the same mutants, mutators, tests and thresholds divided over six runners (since 1.16.1). `Mutation Plan` freezes the
 toolchain and assigns each source file to one shard by its measured time (`tests/Mutation/source-seconds.json`; a new file is
 estimated by its size). Each `Mutation Shard` starts from those bytes and runs its files. `Full Mutation Campaign`
 ([`tests/Mutation/shards.py`](../tests/Mutation/shards.py)) then refuses a missing shard, a report or plan that does not match, a
 count that does not reconcile and an unexplained exit status, and applies the thresholds of `infection.json5` to the sum, with a
 timeout and an uncovered mutant counted as not detected.
+
+When one shard ends much later than the others, renew the measured times from the shards of that run: `gh run download <run>
+--pattern 'mutation-shard-*' --dir <folder>`, then `python3 -B tests/Mutation/shards.py seconds <folder>`.
 
 The mutants run there with only the PHP extensions the suite needs, pcov off and OPcache on disk, which shortens the start of
 each process. Source, tests and temporary projects are never cached. The first run of the suite in each shard keeps pcov.
@@ -91,12 +121,13 @@ each process. Source, tests and temporary projects are never cached. The first r
 On the source of 1.16.0 the divided campaign ([run 52766017430](https://github.com/KaririCode-PHP/devkit/actions/runs/52766017430))
 took 8 min 45 s and the campaign of one job ([run 52626367520](https://github.com/KaririCode-PHP/devkit/actions/runs/52626367520))
 55 min 10 s, both on PHP 8.4.29 and `ubuntu-24.04`. They hold the same 16,204 mutants, compared by file, line, mutator and diff,
-and the same 673 uncovered ones; the strict MSI is 85.08% and 85.13%. 34 mutants ended otherwise, and each has a known cause:
+and the same 673 uncovered ones; the strict MSI is 85.08% and 85.13%. 35 mutants ended otherwise, and each has a known cause:
 
 | Mutants | Cause |
 | --- | --- |
-| 10 | Excimer aborts its process now and then under load, in both campaigns, which fails the tests of `perf:profile` |
+| 10 | Excimer 1.2.3 aborts its process now and then under load, in both campaigns, which fails the tests of `perf:profile` |
 | 9 | The earlier campaign killed them because two tests shared a temporary directory; they really escape |
 | 7 | They reached the time limit with the slower PHP and end before it now |
 | 5 | A test asks whether pcov is on, and in the shards it is off for the mutants |
 | 3 | Endless recursion that ended at the memory limit ends at the time limit now |
+| 1 | The earlier campaign skipped it, because its tests together took longer than the time limit; the shard ran it |

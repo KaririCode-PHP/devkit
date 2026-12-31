@@ -27,7 +27,7 @@ kcode --untrusted security:doctor        (since 1.4.0)
 
 `--untrusted`, before a literal `--`, or `KCODE_UNTRUSTED=1` selects the untrusted startup mode (since 1.4.0). `bin/kcode` evaluates it before it loads the autoloader, `composer.json` or `devkit.php`: every invocation except exactly `kcode security:doctor` is refused with exit code `2`, including `--help` and `--version`. `security:doctor` prints the trust mode and runs no check; it is answered at startup and is not a registered command. A `KCODE_UNTRUSTED` value other than `0`, `1` or empty is refused with exit code `2`. See the [CLI reference](../CLI.md) for the mode and [ADR-012](../adr/ADR-012-startup-trust-boundary.md) for its limits.
 
-Exit codes: `0` is success. A command that runs one tool returns the exit status of that tool, and `127` when the binary of that tool is not found (§6.2). `analyse` and `format` return the highest status among the tools they ran, and `quality` returns `1` when any tool failed. An unknown command and an uncaught exception return `1` (§4.1, §6.1).
+Exit codes: `0` is success. A command that runs one tool returns the exit status of that tool, and `127` when the binary of that tool is not found (§6.2). `analyse` and `format` return the highest status among the tools they ran, and `quality` returns `1` when any tool failed. An unknown command returns `1` (§4.1). So does an uncaught exception, except in the commands that end with `2` for it (§6.1).
 
 ## 3. Command registry
 
@@ -178,7 +178,7 @@ Commands consume their own flags and forward everything else to the underlying t
 // CsFixCommand
 $dryRun = $this->hasFlag($arguments, '--check', '--dry-run');  // consume
 $passthrough = $this->passthrough($arguments, ['--check', '--dry-run']);  // strip consumed
-$result = $devkit->run('cs-fixer', [...$extraArgs, ...$passthrough]);  // forward rest
+$result = $devkit->run(QualityTool::CsFixer, [...$extraArgs, ...$passthrough]);  // forward rest
 ```
 
 This allows users to pass tool-native flags without KaririCode Devkit needing to enumerate all possibilities:
@@ -192,7 +192,7 @@ kcode cs:fix --check --using-cache=no
 
 ### 4.4 Toolchain preparation (since 1.2.0)
 
-Before a command whose `requiresToolchain()` is `true`, `Application` calls `Devkit::prepareToolchain()`; for `requiresContainer()` only (`security`, `secret:scan`, `sbom`, `config:providers`, `docs:examples:run`, `perf:cachegrind`), it calls `Devkit::prepareContainer()`. A non-zero result aborts the command with that exit code.
+Before a command whose `requiresToolchain()` is `true`, `Application` calls `Devkit::prepareToolchain()`; for `requiresContainer()` only (`security`, `secret:scan`, `sbom`, `config:providers`, `docs:examples:run`, `perf:cachegrind`), it calls `Devkit::prepareContainer()`. A non-zero result aborts the command with that exit code, or with `2` in the commands of §6.1 that end with it.
 
 `prepareToolchain()` provisions KaririCode components and projects that already have `.kcode/` ([ADR-008](../adr/ADR-008-on-demand-provisioning.md)): regenerate stale configs, start the container in Docker mode, install a missing or stale toolchain, run `composer install` when `vendor/autoload.php` is missing. Regenerating the configs and each installation print one `⚙` line. `KCODE_NO_PROVISION` set to `1`, `true`, `yes` or `on` disables provisioning; `0`, `false`, `no`, `off` and an empty value leave it on, and any other value ends the process as a wrong `KCODE_DOCKER` does (§2), before any command runs (since 1.15.0; earlier releases ignored it). When a project is not provisioned and has no `.kcode/`, a hint to run `kcode init` is printed, except in container mode.
 
@@ -250,7 +250,7 @@ With `--json` (since 1.5.0), STDOUT carries the JSON document only. For a comman
 ✗ Exception message here
 ```
 
-Exit code: 1.
+Exit code: 1. In these commands it is `2`, incomplete, for an unhandled exception and for a failed preparation (§4.4), so that `1` always says that a check found something: `complexity`, `secret:scan`, `sbom`, `config:providers`, `coverage:evidence`, `perf:audit`, `perf:cachegrind`, `perf:profile` and `docs:examples:run` (`AbstractCommand::failed()`, since 1.16.1; in 1.16.0 only `complexity` and `config:providers`).
 
 ### 6.2 Tool-level
 

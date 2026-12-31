@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * The `assurance` settings of a project name an unknown profile or control, or have the wrong shape.
+ *
+ * @internal
+ */
 final class InvalidAssurancePlanException extends InvalidArgumentException implements Configuration
 {
     private function __construct(string $message, public readonly ?string $path)
@@ -14,19 +19,9 @@ final class InvalidAssurancePlanException extends InvalidArgumentException imple
         parent::__construct($message, 9752);
     }
 
-    public static function unknownProfile(): self
-    {
-        return new self('Unknown profile: the profiles are fast and standard.', null);
-    }
-
     public static function invalidProfileSettings(): self
     {
         return new self('assurance: "profile" is fast or standard, and "profiles" is an array.', null);
-    }
-
-    public static function unknownControl(): self
-    {
-        return new self('Unknown control.', null);
     }
 
     public static function invalidControlMap(string $path): self

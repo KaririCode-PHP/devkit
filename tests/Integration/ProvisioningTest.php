@@ -121,6 +121,63 @@ final class ProvisioningTest extends KcodeTestCase
     }
 
     #[Test]
+    public function aDevkitLockThatCannotBeReadIsNotTakenForAbsent(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        file_put_contents($this->projectRoot . '/devkit.lock', '{"pinned": true}');
+        chmod($this->projectRoot . '/devkit.lock', 0o000);
+
+        $result = $this->kcode(['test']);
+
+        $this->assertSame(
+            [2, "✗ Cannot read \"{$this->projectRoot}/devkit.lock\". Check filesystem permissions.\n"],
+            [$result['exitCode'], $result['stderr']],
+        );
+        $this->assertSame('', $this->composerCalls());
+    }
+
+    #[Test]
+    public function aToolchainThatCannotBeSeenIsNotTakenForAbsent(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser searches every directory and runs every tool.');
+        }
+        $this->kcode(['test']);
+        $bin = $this->projectRoot . '/.kcode/vendor/bin';
+        foreach ([[$this->projectRoot . '/.kcode'], [$bin . '/phpstan', $bin . '/phpunit']] as $closed) {
+            array_map(static fn(string $path): bool => chmod($path, 0o000), $closed);
+            // Without the preparation that would stop first, analyse skips a tool that is not installed, and passes.
+            $results = array_map(fn(array $command): array => $this->kcode($command, environment: ['KCODE_NO_PROVISION' => '1']), ['phpstan' => ['analyse'], 'phpunit' => ['run', 'phpunit']]);
+            array_map(static fn(string $path): bool => chmod($path, 0o700), $closed);
+
+            foreach ($results as $tool => $result) {
+                $this->assertSame(
+                    [2, "✗ Cannot read \"{$bin}/{$tool}\". Check filesystem permissions.\n"],
+                    [$result['exitCode'], $result['stderr']],
+                    $result['stdout'],
+                );
+            }
+        }
+    }
+
+    #[Test]
+    public function saysThatItProvisionsWithoutTheLockItCouldNotTake(): void
+    {
+        mkdir($this->projectRoot . '/.kcode/.provision.lock', recursive: true);
+
+        $result = $this->kcode(['test']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringContainsString(
+            "Cannot write to \"{$this->projectRoot}/.kcode/.provision.lock\": another kcode can provision at the same time.\n",
+            $result['stdout'],
+        );
+        $this->assertStringContainsString('Installing the toolchain into .kcode/vendor/', $result['stdout']);
+    }
+
+    #[Test]
     public function initWithLockWritesDevkitLock(): void
     {
         $result = $this->kcode(['init', '--lock']);

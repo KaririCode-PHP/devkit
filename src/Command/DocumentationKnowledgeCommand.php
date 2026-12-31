@@ -5,13 +5,20 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\DocumentationArtifactFiles;
 use KaririCode\Devkit\Core\DocumentationKnowledgeFederation;
 use KaririCode\Devkit\Core\DocumentationKnowledgeIntegrity;
-use KaririCode\Devkit\Exception\MissingDocumentationArtifactArgumentException;
-use KaririCode\Devkit\Exception\UnreadableKnowledgeArtifactException;
+use KaririCode\Devkit\Documentation\FederationRecord;
+use KaririCode\Devkit\Documentation\KnowledgeInspectionRecord;
+use KaririCode\Devkit\ValueObject\Refusal;
 use Override;
 
-final class DocumentationKnowledgeCommand extends AbstractCommand
+/**
+ * Inspects one knowledge export, or joins several into one federation.
+ *
+ * @internal
+ */
+final class DocumentationKnowledgeCommand extends AbstractDocumentationCommand
 {
     public function __construct(private readonly bool $federation) {}
 
@@ -36,46 +43,33 @@ final class DocumentationKnowledgeCommand extends AbstractCommand
     }
 
     #[Override]
-    public function execute(Devkit $devkit, array $arguments): int
+    protected function document(Devkit $devkit, array $arguments): int
     {
         $publication = '--publication' === ($arguments[0] ?? null);
         if ($publication) {
             array_shift($arguments);
         }
-        $artifacts = $this->artifacts($arguments);
-        if ($this->federation) {
-            $report = new DocumentationKnowledgeFederation()->build($artifacts, $publication);
-            $passed = true === $report['passed'];
-        } else {
-            $report = new DocumentationKnowledgeIntegrity()->inspect($artifacts[0]);
-            $passed = $report['passed'] && (! $publication || $report['publicationEligible']);
+        // One artifact to verify, one or more to federate.
+        if ([] === $arguments || (! $this->federation && 1 !== \count($arguments))) {
+            $this->error('Expected knowledge artifact file paths.');
+
+            return 2;
         }
-        $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $artifacts = DocumentationArtifactFiles::read($arguments);
+        if ($artifacts instanceof Refusal) {
+            return $this->refuse($artifacts, 2);
+        }
+        if ($this->federation) {
+            $federation = new DocumentationKnowledgeFederation()->build($artifacts, $publication);
+            $document = FederationRecord::fields($federation);
+            $passed = $federation->passed;
+        } else {
+            $inspection = new DocumentationKnowledgeIntegrity()->inspect($artifacts[0]);
+            $document = KnowledgeInspectionRecord::fields($inspection);
+            $passed = $publication ? $inspection->publicationEligible : $inspection->passed;
+        }
+        $this->line(json_encode($document, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
         return $passed ? 0 : 1;
-    }
-
-    /**
-     * Read the artifact files in order: exactly one to verify, one or more to federate.
-     *
-     * @param list<string> $paths
-     *
-     * @return non-empty-list<string>
-     */
-    private function artifacts(array $paths): array
-    {
-        if ([] === $paths || (! $this->federation && 1 !== \count($paths))) {
-            throw MissingDocumentationArtifactArgumentException::withArtifactPaths();
-        }
-
-        $artifacts = [];
-        foreach ($paths as $path) {
-            if (! is_file($path) || false === ($bytes = file_get_contents($path))) {
-                throw UnreadableKnowledgeArtifactException::fileCannotBeRead($path);
-            }
-            $artifacts[] = $bytes;
-        }
-
-        return $artifacts;
     }
 }

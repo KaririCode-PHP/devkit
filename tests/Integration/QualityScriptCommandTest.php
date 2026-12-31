@@ -7,17 +7,42 @@ namespace KaririCode\Devkit\Tests\Integration;
 use const JSON_PRETTY_PRINT;
 use const JSON_THROW_ON_ERROR;
 
+use KaririCode\Devkit\Command\QualityScript;
 use KaririCode\Devkit\Command\QualityScriptCommand;
+use KaririCode\Devkit\Core\BundledFiles;
 use KaririCode\Devkit\Core\Specification;
+use KaririCode\Devkit\Exception\QualityScriptWorkspaceException;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 
 #[CoversClass(QualityScriptCommand::class)]
+#[CoversClass(QualityScript::class)]
+#[CoversClass(BundledFiles::class)]
+#[CoversClass(QualityScriptWorkspaceException::class)]
 final class QualityScriptCommandTest extends KcodeTestCase
 {
+    #[Test]
+    public function secretScanReportsEachStatusAsOneDocument(): void
+    {
+        foreach ([0, 1, 2] as $status) {
+            $arguments = ['secret:scan', '--json'];
+            if (1 === $status) {
+                file_put_contents($this->projectRoot . '/planted.env', 'AWS_KEY=AKIA' . str_repeat('Z', 16));
+            }
+            if (2 === $status) {
+                $arguments[] = '--invalid';
+            }
+            $result = $this->kcode($arguments);
+            $this->assertSame($status, $result['exitCode']);
+            $this->assertSame($status, json_decode($result['stdout'], true, 32, JSON_THROW_ON_ERROR)['exit_code']);
+            $this->assertStringNotContainsString(str_repeat('Z', 16), $result['stdout']);
+        }
+    }
+
     #[Test]
     public function secretScanUsesTheProjectRootAndPropagatesFailures(): void
     {
@@ -51,6 +76,40 @@ final class QualityScriptCommandTest extends KcodeTestCase
             strpos($result['stderr'], 'z.env:1: AWS access key id'),
             strpos($result['stderr'], 'a\\nforged.env:1: AWS access key id'),
         );
+    }
+
+    #[Test]
+    public function secretScanDoesNotCompleteWithoutReadingEveryFile(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        mkdir($this->projectRoot . '/config', 0o700);
+        file_put_contents($this->projectRoot . '/config/hidden.env', 'KEY=1');
+        foreach (['/config/hidden.env' => 'Cannot read scan candidate: ', '/config' => 'Failed to open directory: '] as $path => $reason) {
+            chmod($this->projectRoot . $path, 0o000);
+            $result = $this->kcode(['secret:scan']);
+            chmod($this->projectRoot . $path, 0o700);
+
+            $this->assertSame(2, $result['exitCode'], $result['stderr']);
+            $this->assertStringStartsWith('secret-scan: the scan did not complete. ', $result['stderr']);
+            $this->assertStringContainsString($reason, $result['stderr']);
+            $this->assertSame('', $result['stdout']);
+        }
+    }
+
+    /** kcode refuses such a directory before it, so the script runs by itself here. */
+    #[Test]
+    public function theSecretScanSelfTestNeedsADirectoryItCanWrite(): void
+    {
+        $missing = \dirname($this->projectRoot) . '/missing';
+        $process = proc_open(['php', '-d', 'sys_temp_dir=' . $missing, \dirname(__DIR__, 2) . '/resources/quality/secret-scan.php', '--self-test'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $this->projectRoot);
+        $this->assertIsResource($process);
+
+        $this->assertSame('', stream_get_contents($pipes[1]));
+        $this->assertSame("secret-scan: the scan did not complete. Cannot write to {$missing}\n", stream_get_contents($pipes[2]));
+        array_map(fclose(...), $pipes);
+        $this->assertSame(2, proc_close($process));
     }
 
     #[Test]
@@ -303,6 +362,18 @@ final class QualityScriptCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function sbomTakesZeroForAVersion(): void
+    {
+        $this->installReferenceProject();
+
+        $result = $this->kcode(['sbom', 'report.json'], environment: ['COMPOSER_ROOT_VERSION' => '0']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringStartsWith('report.json: fixture/shop 0, ', $result['stdout']);
+        $this->assertSame('pkg:composer/fixture/shop@0', $this->sbom()['dependencies'][0]['ref'] ?? null);
+    }
+
+    #[Test]
     public function sbomLinksARequirementTheProjectItselfSatisfiesAndNamesWhatNothingSatisfies(): void
     {
         $this->writeComposerJson([
@@ -373,7 +444,7 @@ final class QualityScriptCommandTest extends KcodeTestCase
         $result = $this->kcode(['sbom', 'report.json']);
 
         $this->assertNotSame(0, $result['exitCode']);
-        $this->assertStringContainsString('A locked package has no usable name or version.', $result['stdout'] . $result['stderr']);
+        $this->assertSame([2, '', "sbom: A locked package has no usable name or version.\n"], [$result['exitCode'], $result['stdout'], $result['stderr']]);
         $this->assertFileDoesNotExist($this->projectRoot . '/report.json');
     }
 
@@ -388,12 +459,111 @@ final class QualityScriptCommandTest extends KcodeTestCase
         yield 'name that is not text' => [['name' => ['vendor/library'], 'version' => '1.0.0']];
     }
 
+    /**
+     * @param string               $place     What holds the section, with <root> for the directory of the project
+     * @param array<string, mixed> $lock      What the project lock holds besides no package
+     * @param array<string, mixed> $manifest  What composer.json holds besides the name
+     * @param array<string, mixed> $toolchain What the toolchain lock holds
+     */
+    #[Test]
+    #[DataProvider('unusableSections')]
+    public function sbomRefusesASectionThatIsNeitherAnObjectNorAList(string $name, string $place, array $lock, array $manifest = [], array $toolchain = []): void
+    {
+        $write = fn(string $file, array $document): int|false => file_put_contents($this->projectRoot . $file, json_encode($document, JSON_THROW_ON_ERROR));
+        mkdir($this->projectRoot . '/.kcode', 0o700);
+        $write('/composer.json', ['name' => 'fixture/shop', ...$manifest]);
+        $write('/composer.lock', ['packages' => [], 'packages-dev' => [], ...$lock]);
+        $write('/.kcode/composer.lock', $toolchain);
+
+        $this->assertRefusal("sbom: \"{$name}\" of " . str_replace('<root>', $this->projectRoot, $place) . " is neither an object nor a list.\n", ['sbom', 'report.json']);
+        $this->assertFileDoesNotExist($this->projectRoot . '/report.json');
+    }
+
+    /** @return iterable<string, array{0: string, 1: string, 2: array<string, mixed>, 3?: array<string, mixed>, 4?: array<string, mixed>}> */
+    public static function unusableSections(): iterable
+    {
+        $package = ['name' => 'vendor/library', 'version' => '1.0.0'];
+        $locked = 'the package "vendor/library" in <root>/composer.lock';
+
+        yield 'packages of the project' => ['packages', '<root>/composer.lock', ['packages' => 'vendor/library']];
+        yield 'development packages of the project' => ['packages-dev', '<root>/composer.lock', ['packages-dev' => false]];
+        yield 'packages of the toolchain' => ['packages', '<root>/.kcode/composer.lock', [], [], ['packages' => 1]];
+        yield 'development packages of the toolchain' => ['packages-dev', '<root>/.kcode/composer.lock', [], [], ['packages-dev' => 'vendor/tool']];
+        yield 'requirements of the project' => ['require', '<root>/composer.json', [], ['require' => 'vendor/library']];
+        yield 'development requirements of the project' => ['require-dev', '<root>/composer.json', [], ['require-dev' => true]];
+        yield 'what the project replaces' => ['replace', '<root>/composer.json', [], ['replace' => 'vendor/library']];
+        yield 'what the project provides' => ['provide', '<root>/composer.json', [], ['provide' => 1.5]];
+        yield 'requirements of a package' => ['require', $locked, ['packages' => [[...$package, 'require' => 'php']]]];
+        yield 'what a development package replaces' => ['replace', $locked, ['packages-dev' => [[...$package, 'replace' => 'vendor/old']]]];
+        // Composer writes none of these, and refuses a null in a manifest.
+        yield 'null for the packages' => ['packages', '<root>/composer.lock', ['packages' => null]];
+        yield 'null for the requirements of the project' => ['require', '<root>/composer.json', [], ['require' => null]];
+        yield 'null for what a package provides' => ['provide', $locked, ['packages' => [[...$package, 'provide' => null]]]];
+    }
+
+    #[Test]
+    public function sbomReadsALockThatDoesNotKnowItsDevelopmentPackages(): void
+    {
+        file_put_contents($this->projectRoot . '/composer.json', '{"name": "fixture/shop", "require-dev": {"vendor/tool": "^1.0"}}');
+        $results = [];
+        // Composer writes null there when it resolved no development packages, and reads it as absent.
+        foreach (['{"packages": [], "packages-dev": null}', '{"packages": []}'] as $lock) {
+            file_put_contents($this->projectRoot . '/composer.lock', $lock);
+            $result = $this->kcode(['sbom', 'report.json']);
+            $results[] = [$result['exitCode'], $result['stdout'], $result['stderr']];
+        }
+
+        $this->assertSame([0, ''], [$results[0][0], $results[0][2]]);
+        $this->assertStringContainsString(' 1 unresolved requirement(s)', $results[0][1]);
+        $this->assertSame($results[1], $results[0]);
+    }
+
+    #[Test]
+    public function sbomDoesNotTakeAToolchainItCannotSeeForAbsent(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser searches every directory.');
+        }
+        file_put_contents($this->projectRoot . '/composer.lock', '{"packages":[],"packages-dev":[]}');
+        mkdir($this->projectRoot . '/.kcode', 0o000);
+        $this->assertRefusal("sbom: {$this->projectRoot}/.kcode/composer.lock cannot be read.\n", ['sbom', 'report.json']);
+        chmod($this->projectRoot . '/.kcode', 0o700);
+
+        $this->assertFileDoesNotExist($this->projectRoot . '/report.json');
+    }
+
+    /**
+     * What a reader such as `head` leaves in the pipe is not an error.
+     *
+     * @param list<string> $arguments
+     */
+    #[Test]
+    #[TestWith([['secret:scan']])]
+    #[TestWith([['sbom', 'report.json']])]
+    #[TestWith([['config:providers']])]
+    #[TestWith([['complexity']])]
+    public function aCheckWhoseReaderIsGoneKeepsItsStatusAndHasNothingToSay(array $arguments): void
+    {
+        mkdir($this->projectRoot . '/vendor');
+        file_put_contents($this->projectRoot . '/vendor/autoload.php', '<?php');
+        file_put_contents($this->projectRoot . '/composer.lock', '{"packages":[],"packages-dev":[]}');
+        $this->writeBranchyClass(1);
+        $result = $this->kcode($arguments, environment: [...$this->useTheDevelopmentAutoloader(), ...$this->withNoticesOnStandardError()], isRead: false);
+
+        $this->assertSame([0, ''], [$result['exitCode'], $result['stderr']]);
+    }
+
     #[Test]
     public function missingInputOrUnwritableDestinationFailsClosed(): void
     {
-        $this->assertNotSame(0, $this->kcode(['sbom'])['exitCode']);
-        file_put_contents($this->projectRoot . '/composer.lock', '{"packages":[],"packages-dev":[]}');
-        $this->assertNotSame(0, $this->kcode(['sbom', 'missing/report.json'])['exitCode']);
+        $lock = $this->projectRoot . '/composer.lock';
+        $this->assertRefusal("sbom: {$lock} cannot be read; run composer install first.\n", ['sbom']);
+        foreach (['{', '"packages"'] as $noObject) {
+            file_put_contents($lock, $noObject);
+            $this->assertRefusal("sbom: {$lock} is not a JSON object.\n", ['sbom']);
+        }
+        file_put_contents($lock, '{"packages":[],"packages-dev":[]}');
+        $this->assertRefusal("sbom: Cannot write SBOM: missing/report.json\n", ['sbom', 'missing/report.json']);
     }
 
     #[Test]
@@ -477,6 +647,7 @@ final class QualityScriptCommandTest extends KcodeTestCase
 
         $this->assertSame(2, $usage['exitCode']);
         $this->assertSame("Usage: kcode coverage:evidence <coverage.php> <repository> <revision> <run_id> <output.json>\n", $usage['stderr']);
+        $this->assertRefusal("Cannot read coverage report coverage.php; write it with kcode test --coverage-php coverage.php.\n", ['coverage:evidence', 'coverage.php', '.', 'abc123', 'run-1', 'evidence.json'], $environment);
 
         if (! \extension_loaded('pcov') && ! \extension_loaded('xdebug')) {
             return;
@@ -490,6 +661,48 @@ final class QualityScriptCommandTest extends KcodeTestCase
         $this->assertFileDoesNotExist($this->projectRoot . '/evidence.json');
     }
 
+    /** The report is loaded, not decoded, and the types of an internal API are no promise, so each line is checked. */
+    #[Test]
+    #[TestWith(['[7 => "covered"]'], 'no list of tests')]
+    #[TestWith(['[7 => [1]]'], 'a test without a name')]
+    #[TestWith(['[0 => []]'], 'a line that no file has')]
+    public function coverageEvidenceRefusesALineItCannotRead(string $lines): void
+    {
+        $environment = $this->useTheDevelopmentAutoloader();
+        touch($this->projectRoot . '/src/Calculator.php');
+        file_put_contents($this->projectRoot . '/coverage.php', <<<PHP
+            <?php
+
+            use SebastianBergmann\CodeCoverage\{CodeCoverage, Filter};
+            use SebastianBergmann\CodeCoverage\Data\{ProcessedCodeCoverageData, RawCodeCoverageData};
+            use SebastianBergmann\CodeCoverage\Driver\Driver;
+
+            \$data = new ProcessedCodeCoverageData();
+            \$data->setLineCoverage([__DIR__ . '/src/Calculator.php' => {$lines}]);
+            \$coverage = new CodeCoverage(new class extends Driver {
+                public function nameAndVersion(): string
+                {
+                    return 'none';
+                }
+
+                public function start(): void {}
+
+                public function stop(): RawCodeCoverageData
+                {
+                    return RawCodeCoverageData::fromXdebugWithoutPathCoverage([]);
+                }
+            }, new Filter());
+            \$coverage->setData(\$data);
+
+            return \$coverage;
+            PHP);
+
+        $result = $this->kcode(['coverage:evidence', 'coverage.php', '.', 'abc123', 'run-1', 'evidence.json'], environment: $environment);
+
+        $this->assertSame([2, '', "Invalid coverage line\n"], [$result['exitCode'], $result['stdout'], $result['stderr']]);
+        $this->assertFileDoesNotExist($this->projectRoot . '/evidence.json');
+    }
+
     #[Test]
     public function complexityRejectsMissingAndStaleBaselines(): void
     {
@@ -498,11 +711,40 @@ final class QualityScriptCommandTest extends KcodeTestCase
         $result = $this->kcode(['complexity', 'src'], environment: $environment);
         $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
 
-        $this->assertNotSame(0, $this->kcode(['complexity', 'src', 'missing.json'], environment: $environment)['exitCode']);
+        $this->assertRefusal("complexity: Cannot read complexity baseline: missing.json\n", ['complexity', 'src', 'missing.json'], $environment);
         file_put_contents($this->projectRoot . '/baseline.json', '{"parameters":{"Example::ok":"obsolete"}}');
         $result = $this->kcode(['complexity', 'src', 'baseline.json'], environment: $environment);
         $this->assertSame(1, $result['exitCode']);
         $this->assertStringContainsString('baseline accepts a parameters breach that no longer exists', $result['stderr']);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function baselinesThatAcceptNothing(): iterable
+    {
+        yield 'no JSON' => ['{', 'Complexity baseline must be a JSON object: baseline.json'];
+        yield 'no object' => ['"none"', 'Complexity baseline must be a JSON object: baseline.json'];
+        yield 'an unknown metric' => ['{"lines":{}}', "Invalid complexity baseline metric 'lines' in baseline.json: a baseline accepts cyclomatic, nesting, parameters, each as an object."];
+        yield 'a metric without entries' => ['{"nesting":3}', "Invalid complexity baseline metric 'nesting' in baseline.json: a baseline accepts cyclomatic, nesting, parameters, each as an object."];
+        yield 'an entry without a reason' => ['{"nesting":{"Example::ok":" "}}', "Invalid complexity baseline entry 'Example::ok' of nesting in baseline.json: give the breach its reason."];
+    }
+
+    #[DataProvider('baselinesThatAcceptNothing')]
+    #[Test]
+    public function complexityNamesWhatIsWrongWithABaseline(string $baseline, string $refusal): void
+    {
+        file_put_contents($this->projectRoot . '/baseline.json', $baseline);
+
+        $this->assertRefusal('complexity: ' . $refusal . "\n", ['complexity', 'src', 'baseline.json'], $this->useTheDevelopmentAutoloader());
+    }
+
+    #[Test]
+    public function aScriptNamesTheToolThatIsNotInstalled(): void
+    {
+        mkdir($this->projectRoot . '/.kcode');
+        $environment = ['KCODE_NO_PROVISION' => '1'];
+
+        $this->assertRefusal("complexity: nikic/php-parser is not installed in .kcode/vendor; run kcode init first.\n", ['complexity'], $environment);
+        $this->assertRefusal("PHPUnit is not installed in .kcode/vendor; run kcode init first.\n", ['coverage:evidence', 'coverage.php', '.', 'abc123', 'run-1', 'evidence.json'], $environment);
     }
 
     #[Test]
@@ -549,8 +791,20 @@ final class QualityScriptCommandTest extends KcodeTestCase
         $this->assertComplexityReport(['complexity', '--json'], $environment, 2, 'cannot read source file');
         unlink($this->projectRoot . '/src/Unreadable.php');
         file_put_contents($this->projectRoot . '/src/Invalid.php', '<?php class {');
-        $this->assertComplexityReport(['complexity', '--json'], $environment, 2, 'Syntax error');
-        $this->assertSame(2, $this->kcode(['complexity'], environment: $environment)['exitCode']);
+        $this->assertComplexityReport(['complexity', '--json'], $environment, 2, 'complexity: src/Invalid.php does not parse: Syntax error');
+        $this->assertRefusal("complexity: src/Invalid.php does not parse: Syntax error, unexpected '{', expecting T_STRING on line 1\n", ['complexity'], $environment);
+    }
+
+    /**
+     * Asserts that a run did not complete and says why in one line: no trace of PHP and none of its warnings.
+     *
+     * @param list<string>          $arguments
+     * @param array<string, string> $environment
+     */
+    private function assertRefusal(string $message, array $arguments, array $environment = []): void
+    {
+        $result = $this->kcode($arguments, environment: $environment);
+        $this->assertSame([2, '', $message], [$result['exitCode'], $result['stdout'], $result['stderr']]);
     }
 
     /** @param list<string> $arguments @param array<string, string> $environment */
@@ -777,7 +1031,7 @@ final class QualityScriptCommandTest extends KcodeTestCase
     public static function scripts(): iterable
     {
         yield 'complexity' => ['complexity', '[<source-dir> [<baseline.json>]] [--json]', 'Check architectural complexity budgets [source-dir [baseline.json]]'];
-        yield 'secret:scan' => ['secret:scan', '[--self-test]', 'Scan project files for credential patterns [--self-test]'];
+        yield 'secret:scan' => ['secret:scan', '[--self-test] [--json]', 'Scan project files for credential patterns [--self-test]'];
         yield 'sbom' => ['sbom', '[<output>]', 'Generate CycloneDX 1.5 from Composer locks [output]'];
         yield 'config:providers' => ['config:providers', '[<source-dir>] [--json]', 'Check that the configuration each ConfigProvider declares agrees with itself [source-dir]'];
         yield 'coverage:evidence' => ['coverage:evidence', '<coverage.php> <repository> <revision> <run_id> <output.json>', 'Export trusted PHPUnit line-coverage evidence'];
@@ -790,7 +1044,7 @@ final class QualityScriptCommandTest extends KcodeTestCase
         file_put_contents($file, '');
         $result = $this->kcode(['secret:scan', '--self-test'], null, ['TMPDIR' => $file . '/temporary']);
 
-        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $this->assertStringContainsString('Cannot create quality-script directory.', $result['stderr']);
         $this->assertStringNotContainsString('secret-scan self-test: ok', $result['stdout']);
     }
@@ -808,7 +1062,7 @@ final class QualityScriptCommandTest extends KcodeTestCase
             chmod($temporary, 0o700);
         }
 
-        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $this->assertStringContainsString('Cannot allocate quality-script file.', $result['stderr']);
         $this->assertStringNotContainsString('secret-scan self-test: ok', $result['stdout']);
         $this->assertSame(['.', '..'], scandir($temporary));
@@ -831,7 +1085,7 @@ final class QualityScriptCommandTest extends KcodeTestCase
             chmod($this->projectRoot . '/.kcode', 0o755);
         }
 
-        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $this->assertStringContainsString('Quality-script allocation escaped its requested directory.', $result['stderr']);
         $this->assertSame(1, substr_count($this->dockerCalls(), ' php ' . $this->projectRoot . '/.kcode/kcode-quality-'));
         $this->assertSame(['.', '..'], scandir($temporary));
@@ -848,7 +1102,7 @@ final class QualityScriptCommandTest extends KcodeTestCase
             'TMPDIR' => $directory . '/temporary',
         ]);
 
-        $this->assertSame(1, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
         $this->assertSame('', $result['stdout']);
         $this->assertStringContainsString('Cannot materialize bundled quality script.', $result['stderr']);
         $this->assertSame(['.', '..'], scandir($directory . '/temporary'));

@@ -4,52 +4,65 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
-use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
 use KaririCode\Devkit\Security\ArtifactAttestation;
+use KaririCode\Devkit\Security\ArtifactFile;
+use KaririCode\Devkit\Security\DependencyInventory;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\DocumentWrite;
+use KaririCode\Devkit\Security\ExpectedBuild;
+use KaririCode\Devkit\Security\OwnerFile;
+use KaririCode\Devkit\Security\ProvenanceEvidence;
 use KaririCode\Devkit\Security\ReleaseAdmission;
-use KaririCode\Devkit\Security\ReleaseAdmissionReport;
+use KaririCode\Devkit\Security\ReleaseAdmissionRecord;
+use KaririCode\Devkit\Security\ReleaseArtifact;
 use KaririCode\Devkit\Security\ReleaseProvenance;
 use KaririCode\Devkit\Security\ReleaseRecords;
-use KaririCode\Devkit\Security\SecurityConfiguration;
-use KaririCode\Devkit\Security\SecurityPolicy;
-use KaririCode\Devkit\Security\TrustedPolicyLoader;
+use KaririCode\Devkit\Security\ScanEvidence;
+use KaririCode\Devkit\Security\SecurityEvidence;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 use Throwable;
 
 /**
- * Release admission of one built artifact: checksum, build provenance, scan evidence, dependency inventory
- * and license review, as one decision. It publishes nothing and signs nothing; the attestation is verified
- * by a pinned GitHub CLI against the Sigstore trust roots. Everything printed is fixed text, a digest or a
- * validated field: never what a tool, a file or an exception wrote.
+ * Decides the release admission of one built artifact from its checksum, build provenance, scan evidence, dependency
+ * inventory and license review. It publishes nothing and signs nothing; the attestation is verified by a pinned GitHub
+ * CLI against the Sigstore trust roots. Everything printed is fixed text, a digest or a validated field: never what a
+ * tool, a file or an exception wrote.
+ *
+ * @internal
  */
 final class SecurityReleaseCommand extends AbstractCommand
 {
     private const string FILE = '~\A[^\x00]{1,4095}\z~';
-    private const string DIGEST = '/\A[0-9a-f]{64}\z/';
 
     /** The name is printed and looked up in the checksum file, so it is limited to what both can carry safely. */
     private const string ARTIFACT_NAME = '/\A[A-Za-z0-9][A-Za-z0-9._+-]{0,254}\z/';
+
+    /** The largest checksum file that is read: 64 KiB. */
+    private const int CHECKSUM_BYTES = 65_536;
+
+    /** The largest provenance bundle that is read: 4 MiB. */
+    private const int PROVENANCE_BYTES = 4_194_304;
 
     private const array REQUIRED = [
         'artifact' => self::FILE,
         'checksum' => self::FILE,
         'provenance' => self::FILE,
         'gh' => '~\A/[^\x00]{1,4094}\z~',
-        'gh-sha256' => self::DIGEST,
+        'gh-sha256' => Sha256::PATTERN,
         'repository' => '~\A[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/[A-Za-z0-9._-]{1,100}\z~',
-        'revision' => '/\A[0-9a-f]{40}\z/',
+        'revision' => GitRevision::SHA1_PATTERN,
         'ref' => '~\Arefs/(?:heads|tags|pull)/[A-Za-z0-9._/+-]{1,200}\z~',
         'workflow' => '~\A\.github/workflows/[A-Za-z0-9._-]{1,100}\.ya?ml\z~',
         'sbom' => self::FILE,
         'evidence' => self::FILE,
-        'evidence-sha256' => self::DIGEST,
+        'evidence-sha256' => Sha256::PATTERN,
         'config' => self::FILE,
-        'config-sha256' => self::DIGEST,
+        'config-sha256' => Sha256::PATTERN,
         'policy' => self::FILE,
-        'policy-sha256' => self::DIGEST,
+        'policy-sha256' => Sha256::PATTERN,
     ];
 
     private const array OPTIONAL = ['json' => self::FILE];
@@ -89,7 +102,7 @@ final class SecurityReleaseCommand extends AbstractCommand
             return 2;
         }
         $this->line(rtrim($admission->summary()));
-        if (isset($options['json']) && ! DocumentFile::write($options['json'], json_encode(ReleaseAdmissionReport::record($admission), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n")) {
+        if (isset($options['json']) && DocumentWrite::Failed === DocumentFile::write($options['json'], json_encode(ReleaseAdmissionRecord::fields($admission), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n")) {
             $this->error('The report file could not be written; the result above is not recorded.');
 
             return 2;
@@ -102,58 +115,40 @@ final class SecurityReleaseCommand extends AbstractCommand
     private function admission(array $options): ReleaseAdmission
     {
         $file = $this->artifact($options['artifact']);
-        $artifact = ['name' => basename($options['artifact']), 'sha256' => $file['sha256'] ?? null, 'bytes' => $file['bytes'] ?? null];
-        $expected = ['repository' => $options['repository'], 'revision' => $options['revision'], 'ref' => $options['ref'], 'workflow' => $options['workflow']];
-        $bundle = DocumentFile::read($options['provenance'], 4_194_304);
+        $expected = new ExpectedBuild(repository: $options['repository'], revision: GitRevision::from($options['revision']), ref: $options['ref'], workflow: $options['workflow']);
+        $bundle = DocumentFile::read($options['provenance'], self::PROVENANCE_BYTES);
+        $tool = Sha256::from($options['gh-sha256']);
 
-        return ReleaseAdmission::evaluate($artifact, $expected, new ReleaseRecords(
-            DocumentFile::read($options['checksum'], 65_536),
-            [
-                'tool_sha256' => $options['gh-sha256'],
-                'bundle_sha256' => null === $bundle ? null : hash('sha256', $bundle),
-                'result' => null === $file || null === $bundle
+        return ReleaseAdmission::evaluate(new ReleaseArtifact(basename($options['artifact']), $file), $expected, new ReleaseRecords(
+            DocumentFile::read($options['checksum'], self::CHECKSUM_BYTES),
+            new ProvenanceEvidence(
+                toolSha256: $tool,
+                bundleSha256: null === $bundle ? null : Sha256::of($bundle),
+                verification: ! $file instanceof ArtifactFile || null === $bundle
                     ? null
-                    : new ReleaseProvenance()->verify($options['gh'], $options['gh-sha256'], new ArtifactAttestation($file['path'], $file['sha256'], $bundle), $expected),
-            ],
-            DocumentFile::read($options['sbom'], 16_777_216),
-            [
-                'bytes' => DocumentFile::read($options['evidence'], 8_388_608),
-                'sha256' => $options['evidence-sha256'],
-                'configuration' => $this->configuration($options['config'], $options['config-sha256']),
-                'policy' => $this->policy($options['policy'], $options['policy-sha256']),
-            ],
+                    : new ReleaseProvenance()->verify($options['gh'], $tool, new ArtifactAttestation($file->path, $file->sha256, $bundle), $expected),
+            ),
+            DocumentFile::read($options['sbom'], DependencyInventory::MAX_BYTES),
+            new ScanEvidence(
+                bytes: DocumentFile::read($options['evidence'], SecurityEvidence::MAX_BYTES),
+                sha256: Sha256::from($options['evidence-sha256']),
+                configuration: new OwnerFile($options['config'], Sha256::from($options['config-sha256']))->configuration(),
+                policy: new OwnerFile($options['policy'], Sha256::from($options['policy-sha256']))->policy(),
+            ),
         ));
     }
 
-    /** @return array{path: string, sha256: string, bytes: int}|null The artifact file by its canonical path, or null when it cannot be read */
-    private function artifact(string $given): ?array
+    /** The artifact file by its canonical path; null when it cannot be read. */
+    private function artifact(string $given): ?ArtifactFile
     {
         $path = realpath($given);
         if (false === $path || ! is_file($path)) {
             return null;
         }
-        $digest = @hash_file('sha256', $path);
+        $digest = Sha256::ofFile($path);
         $size = @filesize($path);
 
-        return false === $digest || false === $size ? null : ['path' => $path, 'sha256' => $digest, 'bytes' => $size];
-    }
-
-    private function configuration(string $path, string $digest): ?SecurityConfiguration
-    {
-        try {
-            return TrustedPolicyLoader::configuration(DocumentFile::read($path, 65_536) ?? throw UnreadableScanDocumentException::ownerDocument(), $digest);
-        } catch (InvalidArgumentException) {
-            return null;
-        }
-    }
-
-    private function policy(string $path, string $digest): ?SecurityPolicy
-    {
-        try {
-            return TrustedPolicyLoader::policy(DocumentFile::read($path, 65_536) ?? throw UnreadableScanDocumentException::ownerDocument(), $digest);
-        } catch (InvalidArgumentException) {
-            return null;
-        }
+        return ! $digest instanceof Sha256 || false === $size ? null : new ArtifactFile($path, $digest, $size);
     }
 
     /**

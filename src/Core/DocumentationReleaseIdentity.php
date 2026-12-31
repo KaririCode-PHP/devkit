@@ -4,29 +4,25 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
-use KaririCode\Devkit\Exception\InvalidDocumentationReleaseTagException;
+use KaririCode\Devkit\Documentation\ReleaseReport;
+use KaririCode\Devkit\Documentation\ReleaseTag;
+use KaririCode\Devkit\ValueObject\GitRevision;
 
-/** Bind a local release tag to an already inspected Git revision. */
+/**
+ * Checks that a release tag of the local repository names the commit that a knowledge export is built from.
+ *
+ * @internal
+ */
 final class DocumentationReleaseIdentity
 {
-    /** @return array{schemaVersion: string, tag: string, revision: string, issues: list<string>} */
-    public function verify(string $root, string $tag, string $revision): array
+    public function verify(string $root, ReleaseTag $tag, GitRevision $revision): ReleaseReport
     {
-        if (! self::validTag($tag)) {
-            throw InvalidDocumentationReleaseTagException::expectedVersionTag();
-        }
-
-        $result = new ProcessExecutor($root)->execute('git', ['git', 'rev-parse', '--verify', 'refs/tags/' . $tag . '^{commit}'], false);
+        $result = new ProcessExecutor($root)->execute('git', ['git', 'rev-parse', '--verify', 'refs/tags/' . $tag->name . '^{commit}'], false);
         $issues = [];
-        if (! $result->success || trim($result->stdout) !== $revision) {
-            $issues[] = 'Local release tag does not resolve to the inspected revision: ' . $tag;
+        if (! $result->success || trim($result->stdout) !== $revision->digits) {
+            $issues[] = 'Local release tag does not resolve to the inspected revision: ' . $tag->name;
         }
 
-        return ['schemaVersion' => '1.0', 'tag' => $tag, 'revision' => $revision, 'issues' => $issues];
-    }
-
-    public static function validTag(string $tag): bool
-    {
-        return 1 === preg_match('/^[vV]?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-[a-zA-Z0-9]+(?:[.-][a-zA-Z0-9]+)*)?$/D', $tag);
+        return new ReleaseReport($tag, $revision, $issues);
     }
 }

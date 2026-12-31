@@ -24,41 +24,35 @@ use Throwable;
  *   - a file that already has `tools`: nothing is written unless every
  *     package is already listed — the caller asks the user to add them.
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final readonly class DevkitConfigWriter
 {
-    private const string CONFIG_FILE = 'devkit.php';
-
-    /**
-     * @param array<string, string> $packages Package name → version constraint
-     * @return bool True when devkit.php lists every package afterwards
-     */
-    public function addTools(string $projectRoot, array $packages): bool
+    /** @param array<string, string> $packages Package name → version constraint */
+    public function addTools(string $projectRoot, array $packages): DevkitConfigChange
     {
         if ([] === $packages) {
-            return true;
+            return DevkitConfigChange::InPlace;
         }
 
-        $path = $projectRoot . DIRECTORY_SEPARATOR . self::CONFIG_FILE;
+        $path = $projectRoot . DIRECTORY_SEPARATOR . DevkitConfig::FILE;
 
         if (! is_file($path)) {
-            return false !== file_put_contents($path, $this->newFile($this->toolsEntry($packages)));
+            return $this->write($path, $this->newFile($this->toolsEntry($packages)));
         }
 
         $current = $this->load($projectRoot);
 
         if (null === $current) {
-            return false;
+            return DevkitConfigChange::LeftToTheUser;
         }
 
         if (\array_key_exists('tools', $current)) {
             $tools = \is_array($current['tools']) ? $current['tools'] : [];
 
-            return array_all(
-                array_keys($packages),
-                static fn(string $package): bool => \array_key_exists($package, $tools),
-            );
+            return [] === array_diff_key($packages, $tools) ? DevkitConfigChange::InPlace : DevkitConfigChange::LeftToTheUser;
         }
 
         return $this->insert($path, $this->toolsEntry($packages));
@@ -68,44 +62,46 @@ final readonly class DevkitConfigWriter
      * Set `'root_configs' => true`, so committed root tool configs win over
      * the generated ones (used by `kcode migrate --keep-configs`).
      *
-     * @return bool True when devkit.php enables root configs afterwards
-     *
      * @since 1.2.1
      */
-    public function enableRootConfigs(string $projectRoot): bool
+    public function enableRootConfigs(string $projectRoot): DevkitConfigChange
     {
-        $path = $projectRoot . DIRECTORY_SEPARATOR . self::CONFIG_FILE;
+        $path = $projectRoot . DIRECTORY_SEPARATOR . DevkitConfig::FILE;
         $entry = '    // ── Root tool configs win over .kcode/ (KaririCode Specification §31) ──' . PHP_EOL
             . "    'root_configs' => true," . PHP_EOL;
 
         if (! is_file($path)) {
-            return false !== file_put_contents($path, $this->newFile($entry));
+            return $this->write($path, $this->newFile($entry));
         }
 
         $current = $this->load($projectRoot);
 
         if (null === $current) {
-            return false;
+            return DevkitConfigChange::LeftToTheUser;
         }
 
         if (\array_key_exists('root_configs', $current)) {
-            return true === $current['root_configs'];
+            return true === $current['root_configs'] ? DevkitConfigChange::InPlace : DevkitConfigChange::LeftToTheUser;
         }
 
         return $this->insert($path, $entry);
     }
 
     /** Insert an entry before the closing `];` of the returned array. */
-    private function insert(string $path, string $entry): bool
+    private function insert(string $path, string $entry): DevkitConfigChange
     {
-        $source = (string) file_get_contents($path);
+        $source = @file_get_contents($path);
+        if (false === $source) {
+            return DevkitConfigChange::LeftToTheUser;
+        }
         $updated = preg_replace('/\n\];\s*$/', PHP_EOL . $entry . '];' . PHP_EOL, $source, 1, $count);
 
-        if (1 !== $count || ! \is_string($updated)) {
-            return false;
-        }
+        return 1 === $count && \is_string($updated) ? $this->write($path, $updated) : DevkitConfigChange::LeftToTheUser;
+    }
 
-        return false !== file_put_contents($path, $updated);
+    private function write(string $path, string $content): DevkitConfigChange
+    {
+        return false === @file_put_contents($path, $content) ? DevkitConfigChange::LeftToTheUser : DevkitConfigChange::InPlace;
     }
 
     private function newFile(string $entries): string

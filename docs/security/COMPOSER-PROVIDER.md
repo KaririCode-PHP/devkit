@@ -2,7 +2,7 @@
 
 [Handbook](../README.md) · [Unified security scan](SECURITY-SCAN.md) · [CLI](../CLI.md#pinned-composer-audit)
 
-`kcode security:sca` audits a Composer lock with a Composer executable you have approved, and prints the
+`kcode security:sca --json` audits a Composer lock with a Composer executable you have approved, and prints the
 result as canonical security evidence. It reports known advisories and abandoned packages as findings.
 It audits the project lock (`composer.lock`) or the Devkit toolchain lock (`.kcode/composer.lock`). The
 command exists since 1.4.0. It does not replace `kcode security`.
@@ -26,7 +26,7 @@ Devkit does not download, install or update Composer.
 ## Usage
 
 ```bash
-kcode --no-docker security:sca \
+kcode --no-docker security:sca --json \
   --composer=/usr/local/bin/composer \
   --composer-version=2.11.3 \
   --composer-sha256=04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec \

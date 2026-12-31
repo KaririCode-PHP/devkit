@@ -17,6 +17,8 @@ use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\GitleaksAdapter;
 use KaririCode\Devkit\Security\PublicValkeyProvenance;
+use KaririCode\Devkit\Security\SecurityFindingRecord;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -62,7 +64,7 @@ final class GitleaksAdapterTest extends TestCase
             $this->assertFalse(GitleaksAdapter::supports($version), $version);
         }
         $this->expectException(GitleaksUnsupportedVersionException::class);
-        new GitleaksAdapter('8.24.3', str_repeat('a', 64), $this->root, $this->workspace);
+        new GitleaksAdapter('8.24.3', Sha256::from(str_repeat('a', 64)), $this->root, $this->workspace);
     }
 
     #[Test]
@@ -105,7 +107,7 @@ final class GitleaksAdapterTest extends TestCase
     public function doesNotRunWithoutAWorkspace(): void
     {
         $this->expectException(GitleaksUnauditableProjectException::class);
-        new GitleaksAdapter('8.30.1', str_repeat('a', 64), $this->root, $this->workspace . '/missing')->arguments();
+        new GitleaksAdapter('8.30.1', Sha256::from(str_repeat('a', 64)), $this->root, $this->workspace . '/missing')->arguments();
     }
 
     #[Test]
@@ -126,9 +128,9 @@ final class GitleaksAdapterTest extends TestCase
             'line' => 2, 'occurrence' => '2:14-2:53', 'provider' => 'gitleaks', 'provider_sha256' => str_repeat('a', 64),
             'provider_version' => '8.30.1', 'rule' => 'github-pat', 'schema_version' => '1.0', 'severity' => 'unknown',
             'subject' => 'config/app.env', 'subject_kind' => 'source',
-        ], $findings[0]->toArray());
-        $this->assertSame('src/Settings.php', $findings[1]->toArray()['subject']);
-        $this->assertStringNotContainsString('canary', $findings[0]->canonicalJson() . $findings[1]->canonicalJson());
+        ], SecurityFindingRecord::fields($findings[0]));
+        $this->assertSame('src/Settings.php', SecurityFindingRecord::fields($findings[1])['subject']);
+        $this->assertStringNotContainsString('canary', SecurityFindingRecord::canonicalJson($findings[0]) . SecurityFindingRecord::canonicalJson($findings[1]));
     }
 
     #[Test]
@@ -149,9 +151,9 @@ final class GitleaksAdapterTest extends TestCase
         file_put_contents($source, str_repeat("# fixture\n", 37) . $line . "\n");
         $classified = $adapter->normalize($result);
         $this->assertCount(1, $classified);
-        $this->assertSame('unknown', $classified[0]->toArray()['severity']);
-        $this->assertSame('secret', $classified[0]->toArray()['category']);
-        $this->assertSame('generic-api-key', $classified[0]->toArray()['rule']);
+        $this->assertSame('unknown', SecurityFindingRecord::fields($classified[0])['severity']);
+        $this->assertSame('secret', SecurityFindingRecord::fields($classified[0])['category']);
+        $this->assertSame('generic-api-key', SecurityFindingRecord::fields($classified[0])['rule']);
 
         foreach ([
             ['{"name":"kariricode/other"}', "env:\n{$line}\n"],
@@ -162,45 +164,20 @@ final class GitleaksAdapterTest extends TestCase
         ] as [$manifestBytes, $sourceBytes]) {
             file_put_contents($manifest, $manifestBytes);
             file_put_contents($source, $sourceBytes);
-            $this->assertSame('unknown', $adapter->normalize($result)[0]->toArray()['severity']);
+            $this->assertSame('unknown', SecurityFindingRecord::fields($adapter->normalize($result)[0])['severity']);
         }
 
         file_put_contents($source, str_repeat("# fixture\n", 37) . $line . "\n");
         foreach ([['StartColumn' => 5], ['RuleID' => 'github-pat'], ['EndLine' => 3]] as $change) {
             $modified = new BoundedResult(ExecutionOutcome::Completed, 3, json_encode([$change + $finding], JSON_THROW_ON_ERROR), "9:40AM WRN leaks found: 1\n");
-            $this->assertSame('unknown', $adapter->normalize($modified)[0]->toArray()['severity']);
+            $this->assertSame('unknown', SecurityFindingRecord::fields($adapter->normalize($modified)[0])['severity']);
         }
 
         unlink($source);
-        $this->assertSame('unknown', $adapter->normalize($result)[0]->toArray()['severity']);
+        $this->assertSame('unknown', SecurityFindingRecord::fields($adapter->normalize($result)[0])['severity']);
         file_put_contents($this->root . '/copy', "env:\n{$line}\n");
         symlink($this->root . '/copy', $source);
-        $this->assertSame('unknown', $adapter->normalize($result)[0]->toArray()['severity']);
-    }
-
-    #[Test]
-    #[Group('fail-closed')]
-    public function refusesAnAbsentOrChangedBundledProvenanceRecord(): void
-    {
-        $test = new \ReflectionMethod(PublicValkeyProvenance::class, 'verifiedRecord');
-        $bytes = (string) file_get_contents(__DIR__ . '/../../../resources/security/public-valkey-provenance.json');
-        $this->assertTrue($test->invoke(null, $bytes));
-        foreach ([false, '', '{', $bytes . "\n", str_replace('451', '452', $bytes)] as $changed) {
-            $this->assertFalse($test->invoke(null, $changed));
-        }
-    }
-
-    #[Test]
-    #[Group('fail-closed')]
-    public function refusesMissingAndModifiedSourceDigest(): void
-    {
-        $test = new \ReflectionMethod(PublicValkeyProvenance::class, 'hasDigest');
-        $content = "public provenance fixture\n";
-        $digest = hash('sha256', $content);
-        $this->assertTrue($test->invoke(null, $content, $digest));
-        foreach ([null, '', $content . "\n", str_replace('public', 'private', $content)] as $changed) {
-            $this->assertFalse($test->invoke(null, $changed, $digest));
-        }
+        $this->assertSame('unknown', SecurityFindingRecord::fields($adapter->normalize($result)[0])['severity']);
     }
 
     #[Test]
@@ -273,7 +250,7 @@ final class GitleaksAdapterTest extends TestCase
 
     private function adapter(): GitleaksAdapter
     {
-        return new GitleaksAdapter('8.30.1', str_repeat('a', 64), $this->root, $this->workspace);
+        return new GitleaksAdapter('8.30.1', Sha256::from(str_repeat('a', 64)), $this->root, $this->workspace);
     }
 
     /** @return array<string, mixed> */

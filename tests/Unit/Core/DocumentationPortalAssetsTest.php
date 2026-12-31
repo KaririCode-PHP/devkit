@@ -5,10 +5,18 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationPortalAssets;
+use KaririCode\Devkit\Documentation\PortalAsset;
+use KaririCode\Devkit\Documentation\RasterFormat;
+use KaririCode\Devkit\Documentation\Source;
+use KaririCode\Devkit\Documentation\SourceRole;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationPortalAssets::class)]
+#[CoversClass(RasterFormat::class)]
+#[CoversClass(Source::class)]
+#[CoversClass(PortalAsset::class)]
 final class DocumentationPortalAssetsTest extends DocumentationProjectTestCase
 {
     private const string PNG = "\x89PNG\r\n\x1a\n";
@@ -23,7 +31,7 @@ final class DocumentationPortalAssetsTest extends DocumentationProjectTestCase
             $this->source('docs/assets/photo.jpg', self::JPEG),
             $this->source('docs/assets/scan.JPEG', self::JPEG),
             $this->source('docs/assets/icon.webp', self::WEBP),
-            $this->source('docs/guide.md', "# Guide\n", 'document'),
+            $this->source('docs/guide.md', "# Guide\n", SourceRole::Document),
         ];
         $issues = [];
 
@@ -35,7 +43,7 @@ final class DocumentationPortalAssetsTest extends DocumentationProjectTestCase
             ['path' => 'docs/assets/photo.jpg', 'sha256' => hash('sha256', self::JPEG), 'extension' => 'jpg', 'base64' => base64_encode(self::JPEG)],
             ['path' => 'docs/assets/scan.JPEG', 'sha256' => hash('sha256', self::JPEG), 'extension' => 'jpg', 'base64' => base64_encode(self::JPEG)],
             ['path' => 'docs/assets/icon.webp', 'sha256' => hash('sha256', self::WEBP), 'extension' => 'webp', 'base64' => base64_encode(self::WEBP)],
-        ], $assets);
+        ], array_map(static fn(PortalAsset $asset): array => ['path' => $asset->source->path, 'sha256' => $asset->source->sha256->digits, 'extension' => $asset->format->value, 'base64' => base64_encode($asset->bytes)], $assets));
     }
 
     #[Test]
@@ -73,11 +81,10 @@ final class DocumentationPortalAssetsTest extends DocumentationProjectTestCase
         ], $issues);
     }
 
-    /** @return array{path: string, role: string, sha256: string} */
-    private function source(string $path, string $bytes, string $role = 'asset'): array
+    private function source(string $path, string $bytes, SourceRole $role = SourceRole::Asset): Source
     {
         $this->write($path, $bytes);
 
-        return ['path' => $path, 'role' => $role, 'sha256' => hash('sha256', $bytes)];
+        return new Source($path, $role, Sha256::of($bytes));
     }
 }

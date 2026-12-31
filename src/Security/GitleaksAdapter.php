@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
+use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Core\Pattern;
 use KaririCode\Devkit\Exception\GitleaksIncompleteScanException;
 use KaririCode\Devkit\Exception\GitleaksInvalidReportException;
 use KaririCode\Devkit\Exception\GitleaksUnauditableProjectException;
 use KaririCode\Devkit\Exception\GitleaksUnsupportedVersionException;
+use KaririCode\Devkit\ValueObject\Sha256;
 use stdClass;
 
 /**
- * Gitleaks scan of the files in the project directory: not of the Git history, archives or symbolic links.
- * Only rule and location are kept: never the secret, the matched text or the rule description.
+ * Runs Gitleaks over the files in the project directory and reads its report into findings: not over the Git history,
+ * archives or symbolic links. Only rule and location are kept: never the secret, the matched text or the rule
+ * description.
+ *
+ * @internal
  */
 final readonly class GitleaksAdapter implements ScanProvider
 {
@@ -20,6 +26,9 @@ final readonly class GitleaksAdapter implements ScanProvider
 
     /** Exit status asked of Gitleaks for "secrets found"; it uses 1 for its own failures. */
     private const int LEAKS = 3;
+
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 16;
 
     /** Default rules of the pinned release; paths are relative to the project root, where Gitleaks is started. */
     private const string CONFIGURATION = <<<'TOML'
@@ -43,7 +52,7 @@ final readonly class GitleaksAdapter implements ScanProvider
         TOML;
 
     /** @param string $workspace Private directory of this run; the Gitleaks configuration is written there */
-    public function __construct(private string $version, private string $sha256, private string $root, private string $workspace)
+    public function __construct(private string $version, private Sha256 $sha256, private string $root, private string $workspace)
     {
         if (! self::supports($version)) {
             throw GitleaksUnsupportedVersionException::unsupported();
@@ -92,17 +101,17 @@ final readonly class GitleaksAdapter implements ScanProvider
     {
         $findings = array_map($this->finding(...), $this->leaks($result));
 
-        return FindingSet::normalize(array_map($this->classify(...), $findings));
+        $public = PublicValkeyProvenance::shipped();
+
+        return FindingSet::normalize(array_map(fn(SecurityFinding $finding): SecurityFinding => $this->classify($finding, $public), $findings));
     }
 
     /** Keep the finding's original provider, rule, pin, location and count. */
-    private function classify(SecurityFinding $finding): SecurityFinding
+    private function classify(SecurityFinding $finding, PublicValkeyProvenance $public): SecurityFinding
     {
-        if (! PublicValkeyProvenance::contains($this->root, $finding)) {
-            return $finding;
-        }
-
-        return SecurityFinding::fromArray(['category' => 'other', 'severity' => 'info', 'confidence' => 'high'] + $finding->toArray());
+        return $public->contains($this->root, $finding)
+            ? $finding->withClassification(FindingCategory::Other, new FindingClassification(Severity::Info, Confidence::High))
+            : $finding;
     }
 
     /**
@@ -114,13 +123,13 @@ final readonly class GitleaksAdapter implements ScanProvider
         if (ExecutionOutcome::Completed !== $result->outcome || ! \in_array($result->exitCode, [0, self::LEAKS], true)) {
             throw GitleaksIncompleteScanException::processDidNotComplete();
         }
-        $leaks = json_decode($result->stdout, false, 16, JSON_THROW_ON_ERROR);
+        $leaks = json_decode($result->stdout, false, self::MAX_DEPTH, JSON_THROW_ON_ERROR);
         if (! \is_array($leaks) || ! array_is_list($leaks)) {
             throw GitleaksInvalidReportException::reportIsNotAList();
         }
         // A skipped file or directory is only a warning to Gitleaks: anything but its own count makes the scan partial.
         $expected = [] === $leaks ? '' : \sprintf('WRN leaks found: %d', \count($leaks));
-        $stderr = (string) preg_replace('/\A[0-9]{1,2}:[0-9]{2}[AP]M /', '', trim($result->stderr));
+        $stderr = Pattern::replace('/\A[0-9]{1,2}:[0-9]{2}[AP]M /', '', trim($result->stderr));
         if ($stderr !== $expected || (0 === $result->exitCode) !== ([] === $leaks)) {
             throw GitleaksInvalidReportException::exitCodeOrLogMismatch();
         }
@@ -130,36 +139,44 @@ final readonly class GitleaksAdapter implements ScanProvider
 
     private function finding(mixed $leak): SecurityFinding
     {
+        $leak = Decoded::object($leak);
+        $rule = Decoded::string($leak->RuleID ?? null);
+        $file = Decoded::string($leak->File ?? null);
         // Gitleaks writes SymlinkFile on every finding, empty unless it reached the file through a link.
-        if (! $leak instanceof stdClass || ! \is_string($leak->RuleID ?? null) || ! \is_string($leak->File ?? null)
+        if (! $leak instanceof stdClass || null === $rule || null === $file
             || 'REDACTED' !== ($leak->Secret ?? null) || '' !== ($leak->SymlinkFile ?? null)) {
             throw GitleaksInvalidReportException::unsupportedOrUnredactedFinding();
         }
-        $position = $this->position($leak);
+        $span = $this->span($leak);
 
-        return SecurityFinding::fromArray([
-            'schema_version' => '1.0', 'provider' => self::ID, 'provider_version' => $this->version,
-            'provider_sha256' => $this->sha256, 'category' => 'secret', 'subject_kind' => 'source',
-            'subject' => $leak->File, 'line' => $position[0], 'rule' => $leak->RuleID,
-            'occurrence' => \sprintf('%d:%d-%d:%d', ...$position),
+        return new SecurityFinding(
+            provider: self::ID,
+            providerVersion: $this->version,
+            providerSha256: $this->sha256,
+            category: FindingCategory::Secret,
+            subjectKind: SubjectKind::Source,
+            subject: $file,
+            line: $span->startLine,
+            rule: $rule,
+            occurrence: $span->text(),
             // Gitleaks grades no severity; unknown always blocks.
-            'severity' => 'unknown', 'confidence' => 'unknown', 'cve' => null, 'cwe' => null,
-            'cvss_tenths' => null, 'cvss_vector' => null,
-        ]);
+            classification: new FindingClassification(Severity::Unknown),
+        );
     }
 
-    /** @return non-empty-list<int> Start line, start column, end line and end column of a leak */
-    private function position(stdClass $leak): array
+    private function span(stdClass $leak): SourceSpan
     {
-        $position = [];
-        foreach (['StartLine', 'StartColumn', 'EndLine', 'EndColumn'] as $field) {
-            $value = $leak->{$field} ?? null;
-            if (! \is_int($value) || $value < 0) {
-                throw GitleaksInvalidReportException::invalidFindingLocation();
-            }
-            $position[] = $value;
-        }
+        return new SourceSpan(
+            startLine: $this->coordinate($leak->StartLine ?? null),
+            startColumn: $this->coordinate($leak->StartColumn ?? null),
+            endLine: $this->coordinate($leak->EndLine ?? null),
+            endColumn: $this->coordinate($leak->EndColumn ?? null),
+        );
+    }
 
-        return $position;
+    /** A line or a column. Zero is read as well, and the finding then refuses it as a line. */
+    private function coordinate(mixed $value): int
+    {
+        return \is_int($value) && $value >= 0 ? $value : throw GitleaksInvalidReportException::invalidFindingLocation();
     }
 }

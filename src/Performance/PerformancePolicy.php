@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Performance;
 
 /**
- * The part of the `performance` entry of devkit.php that `kcode perf:audit` reads: the rules it
- * leaves out and the baseline of accepted findings. BenchmarkPlan reads the rest.
+ * Tells `kcode perf:audit` which rules a project leaves out and which file holds its accepted findings, as the
+ * `performance` entry of devkit.php says. BenchmarkPlan holds the rest of the entry.
+ *
+ * @internal
  */
 final readonly class PerformancePolicy
 {

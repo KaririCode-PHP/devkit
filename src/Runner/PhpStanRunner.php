@@ -5,19 +5,25 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Runner;
 
 use KaririCode\Devkit\Core\RootConfigs;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use Override;
 
 /**
- * Runs PHPStan with the root config when present, else the generated `.kcode/phpstan.neon`.
+ * Analyses the source of the project with PHPStan.
+ *
+ * Its configuration is the generated `.kcode/phpstan.neon`, unless devkit.php sets `root_configs` and the project has
+ * one at its root (ADR-009).
+ *
+ * @internal
  *
  * @since 1.0.0
  */
 final class PhpStanRunner extends AbstractToolRunner
 {
     #[Override]
-    public function toolName(): string
+    public function tool(): QualityTool
     {
-        return 'phpstan';
+        return QualityTool::PhpStan;
     }
 
     #[Override]

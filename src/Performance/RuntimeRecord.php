@@ -4,18 +4,21 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
-use JsonException;
 use KaririCode\Devkit\Core\Decoded;
-use KaririCode\Devkit\Exception\MissingMeasuredRuntimeRecordException;
 
 /**
- * What a measured PHP process reports about itself when it ends: its version, whether OPcache and
- * the JIT were on, how many times the cycle collector ran, and whether Xdebug or PCOV instrumented
- * it: Xdebug's active modes come from xdebug_info() where it exists, since XDEBUG_MODE overrides the
- * ini setting. The probe that InstructionCounter prepends to the workload writes it.
+ * Holds what a measured PHP process reports about itself when it ends: its version, whether OPcache and the JIT were
+ * on, how many times the cycle collector ran, and whether Xdebug or PCOV instrumented it. Xdebug's active modes come
+ * from xdebug_info() where it exists, since XDEBUG_MODE overrides the ini setting. The probe that InstructionCounter
+ * prepends to the workload writes it.
+ *
+ * @internal
  */
 final readonly class RuntimeRecord
 {
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 4;
+
     /** The probe: PHP code the measured process runs before the workload, through auto_prepend_file. */
     public const string PROBE = <<<'PHP_WRAP'
         <?php
@@ -44,27 +47,21 @@ final readonly class RuntimeRecord
         public bool $instrumented,
     ) {}
 
-    /** The record the probe wrote. A field it lacks counts against the run: no OPcache, no JIT, instrumented. */
-    public static function fromJson(string $json): self
+    /**
+     * The record the probe wrote; null when the text is none or names no PHP version. Any other field it lacks counts
+     * against the run: no OPcache, no JIT, instrumented.
+     */
+    public static function tryFromJson(string $json): ?self
     {
-        $fields = self::fields($json);
+        $fields = Decoded::map(json_decode($json, true, self::MAX_DEPTH)) ?? [];
+        $phpVersion = Decoded::string($fields['php_version'] ?? null);
 
-        return new self(
-            Decoded::string($fields['php_version'] ?? null) ?? throw MissingMeasuredRuntimeRecordException::notProduced(),
+        return null === $phpVersion ? null : new self(
+            $phpVersion,
             true === ($fields['opcache'] ?? null),
             true === ($fields['jit'] ?? null),
             Decoded::int($fields['gc_runs'] ?? null) ?? 0,
             false !== ($fields['instrumented'] ?? null),
         );
-    }
-
-    /** @return array<string, mixed> */
-    private static function fields(string $json): array
-    {
-        try {
-            return Decoded::map(json_decode($json, true, 4, JSON_THROW_ON_ERROR)) ?? [];
-        } catch (JsonException $exception) {
-            throw MissingMeasuredRuntimeRecordException::notProduced($exception);
-        }
     }
 }

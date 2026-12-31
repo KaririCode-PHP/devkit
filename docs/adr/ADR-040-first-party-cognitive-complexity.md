@@ -1,6 +1,6 @@
 # ADR-040: First-party cognitive-complexity measurement
 
-**Status:** Accepted
+**Status:** Accepted — amended by [ADR-047](ADR-047-scripts-meet-the-gate.md): the PHPStan configuration of this repository loads the rule
 **Date:** 2026-12-26
 
 ## Context

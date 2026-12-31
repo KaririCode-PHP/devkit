@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Runtime;
 
+/**
+ * A property or license of an SBOM component is malformed.
+ *
+ * @internal
+ */
 final class InvalidDependencyInventoryMetadataException extends InvalidArgumentException implements Runtime
 {
     private function __construct(string $message)

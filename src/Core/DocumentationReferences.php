@@ -4,88 +4,78 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\AnchorReport;
+use KaririCode\Devkit\Documentation\MarkdownLink;
+use KaririCode\Devkit\Documentation\Prose;
 use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 
 /**
- * Validate simple local Markdown fragments using a bounded ASCII anchor profile.
+ * Checks that the links to a heading of a Markdown document lead to a heading that exists.
+ *
+ * The anchors are derived here, for headings of ASCII letters, digits, spaces, `_` and `-`. A document with any other
+ * heading, a quotation or raw HTML takes a renderer to know its anchors, so the links to it are counted as skipped.
+ *
+ * @internal
  */
 final readonly class DocumentationReferences
 {
     public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}
 
-    /** @return array{schemaVersion: string, checked: int, skipped: int, issues: list<string>} */
-    public function check(string $root): array
+    public function check(string $root): AnchorReport
     {
         $documents = $this->documents($root);
-        $anchors = [];
-        foreach ($documents as $path => $lines) {
-            $anchors[$path] = $this->anchors($lines);
-        }
-
+        $anchors = array_map(fn(Prose $prose): ?array => $this->anchors($prose->lines), $documents);
         $checked = 0;
         $skipped = 0;
         $issues = [];
         foreach ($this->links($documents) as $link) {
-            $fragment = $this->fragment($link['path'], $link['target']);
-            if (null === $fragment) {
-                continue;
-            }
-            $known = null === $fragment['document'] ? null : ($anchors[$fragment['document']] ?? null);
+            $document = $this->document($link);
+            $known = null === $document ? null : ($anchors[$document] ?? null);
             if (null === $known) {
                 ++$skipped;
 
                 continue;
             }
             ++$checked;
-            if (! isset($known[$fragment['anchor']])) {
-                $issues[] = $link['path'] . ':' . $link['line'] . ': missing Markdown anchor: ' . $link['target'];
+            if (! isset($known[$link->anchor])) {
+                $issues[] = $link->path . ':' . $link->line . ': missing Markdown anchor: ' . $link->target;
             }
         }
 
-        return ['schemaVersion' => '1.0', 'checked' => $checked, 'skipped' => $skipped, 'issues' => $issues];
+        return new AnchorReport($checked, $skipped, $issues);
     }
 
-    /**
-     * The lines outside code fences of each Markdown source, by path.
-     *
-     * @return array<string, array<int, string>>
-     */
+    /** @return array<string, Prose> The text of each Markdown source, by path */
     private function documents(string $root): array
     {
         $documents = [];
-        foreach ($this->inventory->discover($root)['sources'] as $source) {
-            $path = $source['path'];
-            if ('md' !== strtolower(pathinfo($path, PATHINFO_EXTENSION))) {
+        foreach ($this->inventory->discover($root)->sources as $source) {
+            if (! $source->isMarkdown()) {
                 continue;
             }
-            $text = file_get_contents($root . '/' . $path);
-            if (false === $text || hash('sha256', $text) !== $source['sha256']) {
-                throw UnreadableDocumentationSourceException::markdownUnreadable($path);
+            $text = @file_get_contents($root . '/' . $source->path);
+            if (false === $text || ! $source->matches($text)) {
+                throw UnreadableDocumentationSourceException::markdownUnreadable($source->path);
             }
-            $documents[$path] = $this->lines($text);
+            $documents[$source->path] = MarkdownFences::prose(explode("\n", $text));
         }
 
         return $documents;
     }
 
     /**
-     * The target of every inline link, with the document and the line that hold it. A line
-     * with code or a backslash holds none.
+     * The links that name an anchor, in the order of the documents.
      *
-     * @param array<string, array<int, string>> $documents
-     * @return list<array{path: string, line: int, target: string}>
+     * @param array<string, Prose> $documents
+     * @return list<MarkdownLink>
      */
     private function links(array $documents): array
     {
         $links = [];
-        foreach ($documents as $path => $lines) {
-            foreach ($lines as $number => $line) {
-                if (str_contains($line, \chr(96)) || str_contains($line, '\\')) {
-                    continue;
-                }
-                preg_match_all('~(?<!!)\[[^\[\]]+\]\(([^\s()<>]+)\)~', $line, $matches);
-                foreach ($matches[1] as $target) {
-                    $links[] = ['path' => $path, 'line' => $number, 'target' => $target];
+        foreach ($documents as $path => $prose) {
+            foreach ($prose->links($path) as $link) {
+                if ('' !== $link->anchor) {
+                    $links[] = $link;
                 }
             }
         }
@@ -94,54 +84,20 @@ final readonly class DocumentationReferences
     }
 
     /**
-     * The document and the anchor a link target names, from the document that holds it;
-     * null for a target without a fragment. The document is null when the target is outside
-     * the bounded profile: absolute, with a query or a scheme, outside the project, or with
-     * an anchor that is not lowercase ASCII.
-     *
-     * @return array{document: ?string, anchor: string}|null
+     * The path of the document whose anchor a link names; null when the link leaves the project or its anchor is not
+     * written in lowercase ASCII.
      */
-    private function fragment(string $path, string $target): ?array
+    private function document(MarkdownLink $link): ?string
     {
-        $parts = explode('#', $target, 2);
-        if (! isset($parts[1]) || '' === $parts[1]) {
+        if (! $link->isLocal || 1 !== preg_match('~\A[a-z0-9_-]+\z~', $link->anchor)) {
             return null;
         }
-        $file = $parts[0];
-        $anchor = rawurldecode($parts[1]);
-        if (str_starts_with($file, '/') || str_contains($file, '?') || 1 === preg_match('~^[a-z][a-z0-9+.-]*:~i', $file) || 1 !== preg_match('~^[a-z0-9_-]+$~D', $anchor)) {
-            return ['document' => null, 'anchor' => $anchor];
-        }
 
-        return ['document' => '' === $file ? $path : $this->relative($path, rawurldecode($file)), 'anchor' => $anchor];
-    }
-
-    /** @return array<int, string> */
-    private function lines(string $text): array
-    {
-        $lines = [];
-        $fence = '';
-        foreach (explode("\n", $text) as $index => $line) {
-            $line = rtrim($line, "\r");
-            if (1 === preg_match('~^ {0,3}(' . \chr(96) . '{3,}|\x7e{3,})(.*)$~', $line, $match)) {
-                if ('' === $fence) {
-                    $fence = $match[1];
-                } elseif ($fence[0] === $match[1][0] && \strlen($match[1]) >= \strlen($fence) && '' === trim($match[2])) {
-                    $fence = '';
-                }
-
-                continue;
-            }
-            if ('' === $fence) {
-                $lines[$index + 1] = $line;
-            }
-        }
-
-        return $lines;
+        return '' === $link->file ? $link->path : $this->resolve($link->path, $link->file);
     }
 
     /**
-     * Return null when headings or HTML require a full renderer.
+     * The anchors of the headings; null when only a renderer can tell all of them.
      *
      * @param array<int, string> $lines
      * @return array<string, true>|null
@@ -156,7 +112,7 @@ final readonly class DocumentationReferences
             if (1 !== preg_match('~^ {0,3}#{1,6}\s+(.+?)\s*$~', $line, $match)) {
                 continue;
             }
-            $heading = trim((string) preg_replace('~\s+#+$~', '', $match[1]));
+            $heading = trim(Pattern::replace('~\s+#+$~', '', $match[1]));
             if (1 !== preg_match('~^[a-zA-Z0-9 _-]+$~D', $heading)) {
                 return null;
             }
@@ -171,13 +127,14 @@ final readonly class DocumentationReferences
         return $anchors;
     }
 
-    private function relative(string $path, string $target): ?string
+    /** The path in the project of a file named from the folder of a document; null when it is outside the project. */
+    private function resolve(string $path, ?string $file): ?string
     {
-        if (str_contains($target, "\0") || str_contains($target, '\\') || str_starts_with($target, '/')) {
+        if (null === $file || str_starts_with($file, '/')) {
             return null;
         }
         $parts = [];
-        foreach (explode('/', \dirname($path) . '/' . $target) as $part) {
+        foreach (explode('/', \dirname($path) . '/' . $file) as $part) {
             if ('' === $part || '.' === $part) {
                 continue;
             }

@@ -10,6 +10,8 @@ use Override;
 /**
  * Shows the state of the project's containers (`kcode ps`).
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final class PsCommand extends AbstractContainerCommand

@@ -15,7 +15,9 @@ use KaririCode\Devkit\Exception\PsalmUnsupportedVersionException;
 use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\PsalmTaintAdapter;
+use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\SourceScope;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -62,7 +64,7 @@ final class PsalmTaintAdapterTest extends TestCase
             $this->assertFalse(PsalmTaintAdapter::supports($version), $version);
         }
         $this->expectException(PsalmUnsupportedVersionException::class);
-        new PsalmTaintAdapter('5.26.1', str_repeat('a', 64), new SourceScope($this->root, ['src']), $this->workspace);
+        new PsalmTaintAdapter('5.26.1', Sha256::from(str_repeat('a', 64)), new SourceScope($this->root, ['src']), $this->workspace);
     }
 
     #[Test]
@@ -70,7 +72,7 @@ final class PsalmTaintAdapterTest extends TestCase
     {
         mkdir($this->root . '/lib');
         file_put_contents($this->root . '/lib/a.php', '<?php');
-        $adapter = new PsalmTaintAdapter('6.21.4', str_repeat('a', 64), new SourceScope($this->root, ['src', 'lib']), $this->workspace);
+        $adapter = new PsalmTaintAdapter('6.21.4', Sha256::from(str_repeat('a', 64)), new SourceScope($this->root, ['src', 'lib']), $this->workspace);
 
         $this->assertSame('psalm-taint', $adapter->id());
         $this->assertNull($adapter->refusal());
@@ -128,7 +130,7 @@ final class PsalmTaintAdapterTest extends TestCase
     #[Test]
     public function refusesAProjectItCannotLoadOrRead(): void
     {
-        $this->assertSame('The project declares no source directory.', new PsalmTaintAdapter('6.21.4', str_repeat('a', 64), new SourceScope($this->root, []), $this->workspace)->refusal());
+        $this->assertSame('The project declares no source directory.', new PsalmTaintAdapter('6.21.4', Sha256::from(str_repeat('a', 64)), new SourceScope($this->root, []), $this->workspace)->refusal());
 
         unlink($this->root . '/vendor/autoload.php');
         $this->assertStringContainsString('vendor/autoload.php is missing', (string) $this->adapter()->refusal());
@@ -143,7 +145,7 @@ final class PsalmTaintAdapterTest extends TestCase
     #[Test]
     public function doesNotRunWithoutAWorkspace(): void
     {
-        $adapter = new PsalmTaintAdapter('6.21.4', str_repeat('a', 64), new SourceScope($this->root, ['src']), $this->workspace . '/missing');
+        $adapter = new PsalmTaintAdapter('6.21.4', Sha256::from(str_repeat('a', 64)), new SourceScope($this->root, ['src']), $this->workspace . '/missing');
 
         $this->expectException(PsalmUnauditableSourceException::class);
         $adapter->arguments();
@@ -171,9 +173,9 @@ final class PsalmTaintAdapterTest extends TestCase
             'line' => 13, 'occurrence' => '13:21-13:77', 'provider' => 'psalm-taint', 'provider_sha256' => str_repeat('a', 64),
             'provider_version' => '6.21.4', 'rule' => 'TaintedSql', 'schema_version' => '1.0', 'severity' => 'unknown',
             'subject' => 'src/Page.php', 'subject_kind' => 'source',
-        ], $findings[0]->toArray());
-        $this->assertSame(['TaintedHtml', 18, '18:14-19:5'], [$findings[1]->toArray()['rule'], $findings[1]->toArray()['line'], $findings[1]->toArray()['occurrence']]);
-        $exported = $findings[0]->canonicalJson() . $findings[1]->canonicalJson();
+        ], SecurityFindingRecord::fields($findings[0]));
+        $this->assertSame(['TaintedHtml', 18, '18:14-19:5'], [SecurityFindingRecord::fields($findings[1])['rule'], SecurityFindingRecord::fields($findings[1])['line'], SecurityFindingRecord::fields($findings[1])['occurrence']]);
+        $exported = SecurityFindingRecord::canonicalJson($findings[0]) . SecurityFindingRecord::canonicalJson($findings[1]);
         $this->assertStringNotContainsString('canary', $exported);
     }
 
@@ -232,7 +234,7 @@ final class PsalmTaintAdapterTest extends TestCase
 
     private function adapter(): PsalmTaintAdapter
     {
-        return new PsalmTaintAdapter('6.21.4', str_repeat('a', 64), new SourceScope($this->root, ['src']), $this->workspace);
+        return new PsalmTaintAdapter('6.21.4', Sha256::from(str_repeat('a', 64)), new SourceScope($this->root, ['src']), $this->workspace);
     }
 
     /** @return array<string, mixed> */

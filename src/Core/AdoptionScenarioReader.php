@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Devkit\Core;
+
+use KaririCode\Devkit\Exception\InvalidAdoptionScenarioException;
+use KaririCode\Devkit\ValueObject\GitRevision;
+
+/**
+ * Reads an adoption exercise from its document, for one of its profiles.
+ *
+ * @internal
+ */
+final readonly class AdoptionScenarioReader
+{
+    /** @param array<string, mixed> $input The decoded scenario document */
+    public static function read(array $input, AdoptionProfile $profile): AdoptionScenario
+    {
+        if (AdoptionScenario::VERSION !== ($input['version'] ?? null)) {
+            throw InvalidAdoptionScenarioException::unsupportedVersion();
+        }
+
+        return new AdoptionScenario(
+            id: self::text($input['id'] ?? null, 'scenario id'),
+            revision: self::revision($input['revision'] ?? null),
+            entry: self::text($input['entry'] ?? null, 'entry point'),
+            profile: $profile,
+            tasks: self::tasks($input['profiles'] ?? null, $profile),
+            expected: self::run($input['check'] ?? null),
+        );
+    }
+
+    /** @return non-empty-list<string> */
+    private static function tasks(mixed $value, AdoptionProfile $profile): array
+    {
+        $profiles = Decoded::map($value);
+
+        return self::filled($profiles[$profile->value] ?? null, 'profile tasks');
+    }
+
+    private static function run(mixed $value): AdoptionRun
+    {
+        $check = Decoded::map($value);
+
+        return new AdoptionRun(
+            command: self::filled($check['command'] ?? null, 'check command'),
+            exitCode: Decoded::int($check['exit'] ?? null) ?? throw InvalidAdoptionScenarioException::invalidExitStatus(),
+            stdout: Decoded::string($check['stdout'] ?? null) ?? throw InvalidAdoptionScenarioException::invalidStdout(),
+        );
+    }
+
+    /** @return non-empty-list<string> */
+    private static function filled(mixed $value, string $field): array
+    {
+        $strings = Decoded::stringList($value) ?? [];
+        if ([] === $strings || \in_array('', $strings, true)) {
+            throw InvalidAdoptionScenarioException::invalidList($field);
+        }
+
+        return $strings;
+    }
+
+    private static function revision(mixed $value): GitRevision
+    {
+        return GitRevision::trySha1(self::text($value, 'scenario revision')) ?? throw InvalidAdoptionScenarioException::invalidRevision();
+    }
+
+    private static function text(mixed $value, string $field): string
+    {
+        if (! \is_string($value) || '' === trim($value)) {
+            throw InvalidAdoptionScenarioException::emptyField($field);
+        }
+
+        return $value;
+    }
+}

@@ -14,15 +14,14 @@ use Override;
 use const PHP_EOL;
 
 /**
- * Generates `.kcode/composer.json` — the self-contained dev-toolchain manifest.
+ * Generates `.kcode/composer.json`, the manifest of the tools that kcode installs apart from the dependencies of the
+ * project.
  *
- * When `kcode init` runs, this file is written to `.kcode/` and then
- * `composer install --working-dir=.kcode/ --no-interaction` is executed
- * by the InitCommand. Tools are installed into `.kcode/vendor/bin/`,
- * keeping the target project's own composer.json free of dev-tool deps.
+ * Composer installs them into `.kcode/vendor/` (Devkit::installTools()), so the composer.json of the project needs no
+ * development tool. The version constraint of a tool comes from the `tools` entry of devkit.php, or else from the
+ * defaults here.
  *
- * Version constraints come from `devkit.php` → `tools` key (optional).
- * Falls back to KaririCode-certified defaults when not specified.
+ * @internal
  *
  * @since 1.0.0
  */

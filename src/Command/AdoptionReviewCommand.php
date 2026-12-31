@@ -11,17 +11,37 @@ use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
 use JsonException;
-use KaririCode\Devkit\Core\AdoptionReview;
+use KaririCode\Devkit\Core\AdoptionComparisonRecord;
+use KaririCode\Devkit\Core\AdoptionEvidenceReader;
+use KaririCode\Devkit\Core\AdoptionPlanRecord;
+use KaririCode\Devkit\Core\AdoptionProfile;
+use KaririCode\Devkit\Core\AdoptionScenario;
+use KaririCode\Devkit\Core\AdoptionScenarioReader;
+use KaririCode\Devkit\Core\AdoptionVerdict;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
-use KaririCode\Devkit\Exception\AdoptionReviewDocumentException;
-use KaririCode\Devkit\Exception\AdoptionReviewModeException;
+use KaririCode\Devkit\Core\TerminalOutput;
+use KaririCode\Devkit\ValueObject\Refusal;
 use Override;
 
 use const STDOUT;
 
+/**
+ * Prints a blind adoption exercise, or compares its recorded evidence with the expected result (experimental).
+ *
+ * @internal
+ */
 final class AdoptionReviewCommand extends AbstractCommand
 {
+    /** The largest document that is read: 256 KiB. */
+    private const int MAX_BYTES = 262_144;
+
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 32;
+
+    /** How many arguments each mode takes, the mode included. */
+    private const array ARGUMENT_COUNTS = ['plan' => 3, 'check' => 4];
+
     #[Override]
     public function name(): string
     {
@@ -45,13 +65,28 @@ final class AdoptionReviewCommand extends AbstractCommand
     #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        try {
-            [$scenario, $profile, $evidence] = self::parseArguments($arguments);
-            $review = new AdoptionReview(self::read($scenario), $profile);
-            $result = null === $evidence ? $review->plan() : $review->check(self::read($evidence));
-            fwrite(STDOUT, json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
+        $request = self::request($arguments);
+        if (! $request instanceof AdoptionReviewRequest) {
+            $this->error('Use adoption:review --help for usage.');
 
-            return 'mismatch' === ($result['comparison'] ?? null) ? 1 : 0;
+            return 2;
+        }
+
+        try {
+            $scenario = self::scenario($request);
+            if ($scenario instanceof Refusal) {
+                return $this->refuse($scenario, 2);
+            }
+            if (null === $request->evidence) {
+                return self::print(AdoptionPlanRecord::fields($scenario), 0);
+            }
+            $evidence = self::read($request->evidence);
+            if ($evidence instanceof Refusal) {
+                return $this->refuse($evidence, 2);
+            }
+            $comparison = $scenario->compare(AdoptionEvidenceReader::read($evidence, $scenario));
+
+            return self::print(AdoptionComparisonRecord::fields($comparison), AdoptionVerdict::Match === $comparison->verdict() ? 0 : 1);
         } catch (InvalidArgumentException|JsonException $error) {
             $this->error($error->getMessage());
 
@@ -59,40 +94,55 @@ final class AdoptionReviewCommand extends AbstractCommand
         }
     }
 
-    /**
-     * @param list<string> $arguments
-     * @return array{string, string, ?string}
-     */
-    private static function parseArguments(array $arguments): array
+    /** @param array<string, mixed> $document */
+    private static function print(array $document, int $exitCode): int
     {
-        $mode = $arguments[0] ?? null;
+        TerminalOutput::send(STDOUT, json_encode($document, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
+
+        return $exitCode;
+    }
+
+    /** @param list<string> $arguments */
+    private static function request(array $arguments): ?AdoptionReviewRequest
+    {
         $scenario = $arguments[1] ?? null;
         $profile = $arguments[2] ?? null;
-        if (null === $scenario || null === $profile || ! self::validMode($mode, \count($arguments))) {
-            throw AdoptionReviewModeException::invalidArguments();
+        $complete = \count($arguments) === (self::ARGUMENT_COUNTS[$arguments[0] ?? ''] ?? null);
+
+        return $complete && null !== $scenario && null !== $profile
+            ? new AdoptionReviewRequest($scenario, $profile, $arguments[3] ?? null)
+            : null;
+    }
+
+    private static function scenario(AdoptionReviewRequest $request): AdoptionScenario|Refusal
+    {
+        $document = self::read($request->scenario);
+        if ($document instanceof Refusal) {
+            return $document;
         }
+        $profile = AdoptionProfile::tryFrom($request->profile);
 
-        return [$scenario, $profile, $arguments[3] ?? null];
+        return $profile instanceof AdoptionProfile
+            ? AdoptionScenarioReader::read($document, $profile)
+            : new Refusal('Unsupported scenario version or profile.');
     }
 
-    private static function validMode(?string $mode, int $count): bool
+    /** @return array<string, mixed>|Refusal */
+    private static function read(string $path): array|Refusal
     {
-        return ('plan' === $mode && 3 === $count) || ('check' === $mode && 4 === $count);
-    }
-
-    /** @return array<string, mixed> */
-    private static function read(string $path): array
-    {
-        // Reject stream wrappers, special files and documents larger than 256 KiB.
+        // Reject stream wrappers, special files and documents over the limit.
         if (str_contains($path, '://') || ! is_file($path)) {
-            throw AdoptionReviewDocumentException::notLocalFile();
+            return new Refusal('Expected a local JSON file.');
         }
-        $contents = @file_get_contents($path, false, null, 0, 262145);
-        if (false === $contents || \strlen($contents) > 262144) {
-            throw AdoptionReviewDocumentException::unreadableOrOversized();
+        $contents = @file_get_contents($path, false, null, 0, self::MAX_BYTES + 1);
+        if (false === $contents || \strlen($contents) > self::MAX_BYTES) {
+            return new Refusal('JSON file is unreadable or larger than 256 KiB.');
         }
 
-        return Decoded::map(json_decode($contents, true, 32, JSON_THROW_ON_ERROR))
-            ?? throw AdoptionReviewDocumentException::notJsonObject();
+        try {
+            return Decoded::map(json_decode($contents, true, self::MAX_DEPTH, JSON_THROW_ON_ERROR)) ?? new Refusal('Expected a JSON object.');
+        } catch (JsonException $invalid) {
+            return new Refusal($invalid->getMessage());
+        }
     }
 }

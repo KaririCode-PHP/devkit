@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Configuration;
 use RuntimeException;
 
+/**
+ * The package of DevKit lacks the probe that collects the stack samples.
+ *
+ * @internal
+ */
 final class PerfProfilerUnavailableException extends RuntimeException implements Configuration
 {
     private function __construct(string $message)
@@ -17,10 +22,5 @@ final class PerfProfilerUnavailableException extends RuntimeException implements
     public static function probeMissing(): self
     {
         return new self('The packaged Excimer probe is missing.');
-    }
-
-    public static function extensionMissing(): self
-    {
-        return new self('Excimer is not loaded in the workload PHP interpreter.');
     }
 }

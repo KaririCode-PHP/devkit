@@ -11,8 +11,10 @@ use const JSON_UNESCAPED_UNICODE;
 
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\TerminalOutput;
-use KaririCode\Devkit\Exception\UnexpectedDocumentationPolicyArgumentException;
-use KaririCode\Devkit\Exception\UnreadableKnowledgeArtifactException;
+use KaririCode\Devkit\Exception\InvalidDocumentationSourceException;
+use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
+use KaririCode\Devkit\Exception\UnusableDocumentationSourceException;
+use KaririCode\Devkit\ValueObject\Refusal;
 
 use const PHP_EOL;
 use const STDERR;
@@ -21,11 +23,14 @@ use const STDOUT;
 use Throwable;
 
 /**
- * Zero-dependency CLI application router.
+ * Runs the command that the command line names, once the toolchain or the container it needs is ready, and returns its
+ * exit status.
  *
- * Parses `argv`, resolves command by name, and dispatches execution.
- * Handles `--help`, `--version`, and unknown-command fallback. After a
- * command name, `--help` prints that command's help and runs nothing.
+ * It also answers `--help`, `--version` and a command it does not know. After the name of a command, `--help` prints
+ * the help of that command and runs nothing; a command that forwards its arguments to another program takes it only as
+ * the first of them.
+ *
+ * @internal
  *
  * @since 1.0.0
  */
@@ -38,6 +43,9 @@ final class Application
         ['name' => '--docker', 'alias' => null, 'description' => 'Run tools inside the PHP container (KCODE_DOCKER=1)'],
         ['name' => '--no-docker', 'alias' => null, 'description' => 'Run tools on the host even when devkit.php enables Docker'],
     ];
+
+    /** The options that ask for help. */
+    private const array HELP = ['--help', '-h'];
 
     /** @var array<string, AbstractCommand> */
     private array $commands = [];
@@ -91,37 +99,30 @@ final class Application
             if (0 !== $preparationExitCode) {
                 TerminalOutput::write(STDERR, "\033[31m✗\033[0m Toolchain preparation failed (exit {$preparationExitCode})." . PHP_EOL);
 
-                return self::failureStatus($command, $argv, $preparationExitCode);
+                return $command->failed($argv, $preparationExitCode);
             }
 
             return $command->execute($this->devkit, $argv);
         } catch (Throwable $exception) {
             TerminalOutput::write(STDERR, "\033[31m✗\033[0m " . self::failureText($exception) . PHP_EOL);
 
-            return self::failureStatus($command, $argv, 1);
+            return $command->failed($argv, 2);
         }
     }
 
     // ── Internals ─────────────────────────────────────────────────
 
-    /** @param list<string> $arguments */
-    private static function failureStatus(AbstractCommand $command, array $arguments, int $status): int
-    {
-        return $command instanceof QualityScriptCommand && $command->supportsJson()
-            ? $command->incomplete($arguments)
-            : $status;
-    }
-
-    /** Render only public CLI argument context, never the content of an artifact. */
+    /** Names the documentation source that a failure is about, when a terminal can show its path, and never what it holds. */
     private static function failureText(Throwable $exception): string
     {
-        $context = match (true) {
-            $exception instanceof UnreadableKnowledgeArtifactException => 1 === preg_match('/\A[^\p{C}\p{Zl}\p{Zp}]{1,512}\z/u', $exception->path) ? $exception->path : null,
-            $exception instanceof UnexpectedDocumentationPolicyArgumentException => 1 === preg_match('/\A(?:--[a-z][a-z0-9-]{0,40}|--min=[0-9]{0,3})\z/', $exception->argument) ? $exception->argument : null,
+        $path = match (true) {
+            $exception instanceof InvalidDocumentationSourceException,
+            $exception instanceof UnusableDocumentationSourceException,
+            $exception instanceof UnreadableDocumentationSourceException => $exception->path,
             default => null,
         };
 
-        return null === $context ? $exception->getMessage() : rtrim($exception->getMessage(), '.') . ': ' . $context;
+        return Refusal::about($exception->getMessage(), $path)->reason;
     }
 
     /**
@@ -172,13 +173,13 @@ final class Application
         $options = false === $end ? $argv : \array_slice($argv, 0, $end);
         $asking = $command->forwardsArguments() ? \array_slice($options, 0, 1) : $options;
 
-        return [] !== array_intersect($asking, ['--help', '-h']);
+        return [] !== array_intersect($asking, self::HELP);
     }
 
     /** @param list<string> $argv */
     private function isHelp(array $argv): bool
     {
-        return \in_array($argv[0] ?? '', ['--help', '-h', 'help'], true);
+        return \in_array($argv[0] ?? '', [...self::HELP, 'help'], true);
     }
 
     /** @param list<string> $argv */
@@ -224,7 +225,7 @@ final class Application
             ];
         }
 
-        fwrite(STDOUT, json_encode([
+        TerminalOutput::send(STDOUT, json_encode([
             'schema_version' => '1.0',
             'name' => 'kcode',
             'version' => Devkit::version(),

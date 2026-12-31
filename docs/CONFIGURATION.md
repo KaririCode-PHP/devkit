@@ -74,8 +74,8 @@ left the wrong entries out in silence). Invalid entries identify their exact
 | `project_name` | `string` | From `composer.json` | Replace |
 | `namespace` | `string` | From PSR-4 autoload | Replace |
 | `php_version` | `string` | From `require.php` | Replace |
-| `phpstan_level` | `int` | `9` | Replace |
-| `psalm_level` | `int` | `3` | Replace |
+| `phpstan_level` | `int`, 0 to 10, the highest is the strictest | `9` | Replace |
+| `psalm_level` | `int`, 1 to 8, the lowest is the strictest | `3` | Replace |
 | `source_dirs` | `list<string>` | From PSR-4 autoload | Replace |
 | `test_dirs` | `list<string>` | From PSR-4 autoload-dev | Replace |
 | `exclude_dirs` | `list<string>` | From the quality profile; PHPStan applies it, the other tools do not | Replace |

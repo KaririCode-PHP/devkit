@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Integration;
 
 use KaririCode\Devkit\Command\DocumentationPortalCommand;
+use KaririCode\Devkit\Core\DocumentationArtifactFiles;
 use KaririCode\Devkit\Core\DocumentationPortalCatalog;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Documentation\Locale;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
+#[CoversClass(DocumentationArtifactFiles::class)]
 #[CoversClass(DocumentationPortalCommand::class)]
 #[CoversClass(DocumentationPortalCatalog::class)]
+#[CoversClass(Locale::class)]
 final class DocumentationPortalTest extends KcodeTestCase
 {
     #[Test]
@@ -95,7 +99,7 @@ final class DocumentationPortalTest extends KcodeTestCase
             foreach ($invocations as $arguments) {
                 $result = $this->kcode(['docs:portal', ...$arguments]);
 
-                $this->assertSame(1, $result['exitCode'], implode(' ', $arguments));
+                $this->assertSame(2, $result['exitCode'], implode(' ', $arguments));
                 $this->assertSame('', $result['stdout']);
                 $this->assertStringContainsString($message, $result['stderr']);
             }
@@ -107,7 +111,7 @@ final class DocumentationPortalTest extends KcodeTestCase
     {
         $result = $this->kcode(['docs:portal', "missing\nsecond-line.json"]);
 
-        $this->assertSame(1, $result['exitCode']);
+        $this->assertSame(2, $result['exitCode']);
         $this->assertSame('', $result['stdout']);
         $this->assertStringContainsString('Cannot read knowledge artifact.', $result['stderr']);
         $this->assertStringNotContainsString('second-line.json', $result['stderr']);

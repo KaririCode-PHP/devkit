@@ -6,10 +6,15 @@ namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationInventory;
-use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
+use KaririCode\Devkit\Documentation\InventoryRecord;
 use Override;
 
-final class DocumentationCommand extends AbstractCommand
+/**
+ * Lists the documentation sources of a project, or fails when a required one or the metadata of the package is missing.
+ *
+ * @internal
+ */
+final class DocumentationCommand extends AbstractDocumentationCommand
 {
     public function __construct(private readonly bool $verify) {}
 
@@ -28,15 +33,17 @@ final class DocumentationCommand extends AbstractCommand
     }
 
     #[Override]
-    public function execute(Devkit $devkit, array $arguments): int
+    protected function document(Devkit $devkit, array $arguments): int
     {
         if ([] !== $arguments) {
-            throw InvalidDocumentationCommandArgumentsException::duringInventory();
+            $this->error('Unexpected documentation command arguments.');
+
+            return 2;
         }
 
-        $report = new DocumentationInventory()->discover($devkit->context()->projectRoot);
-        $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $inventory = new DocumentationInventory()->discover($devkit->context()->projectRoot);
+        $this->line(json_encode(InventoryRecord::fields($inventory), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
-        return $this->verify && [] !== $report['issues'] ? 1 : 0;
+        return $this->verify && [] !== $inventory->issues ? 1 : 0;
     }
 }

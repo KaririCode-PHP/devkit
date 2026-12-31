@@ -4,99 +4,62 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\LintReport;
+use KaririCode\Devkit\Documentation\MarkdownLink;
+use KaririCode\Devkit\Documentation\Source;
+use KaririCode\Devkit\Documentation\SourceRole;
 use KaririCode\Devkit\Exception\UnreadableDocumentationSourceException;
 
 /**
- * Deliberately bounded Markdown checks, independent of a rendering engine.
+ * Checks the Markdown documents of a project for links to files that the project does not have, code fences left open
+ * and, in the READMEs, a main heading that is missing or repeated. It reads lines and renders nothing, so a link that
+ * takes a whole Markdown parser to find is not checked.
+ *
+ * @internal
  */
 final readonly class DocumentationLint
 {
     public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}
 
-    /** @return array{schemaVersion: string, checked: int, issues: list<string>} */
-    public function check(string $root): array
+    public function check(string $root): LintReport
     {
-        $report = $this->inventory->discover($root);
         $issues = [];
         $checked = 0;
-        foreach ($report['sources'] as $source) {
-            $path = $source['path'];
-            if ('md' !== strtolower(pathinfo($path, PATHINFO_EXTENSION))) {
+        foreach ($this->inventory->discover($root)->sources as $source) {
+            if (! $source->isMarkdown()) {
                 continue;
             }
 
-            $text = file_get_contents($root . '/' . $path);
-            if (false === $text || hash('sha256', $text) !== $source['sha256']) {
-                throw UnreadableDocumentationSourceException::markdownUnreadable($path);
+            $text = @file_get_contents($root . '/' . $source->path);
+            if (false === $text || ! $source->matches($text)) {
+                throw UnreadableDocumentationSourceException::markdownUnreadable($source->path);
             }
 
             ++$checked;
-            array_push($issues, ...$this->documentIssues($root, $path, $text));
+            array_push($issues, ...$this->documentIssues($root, $source, $text));
         }
 
-        return ['schemaVersion' => '1.0', 'checked' => $checked, 'issues' => $issues];
+        return new LintReport($checked, $issues);
     }
 
     /** @return list<string> */
-    private function documentIssues(string $root, string $path, string $text): array
+    private function documentIssues(string $root, Source $source, string $text): array
     {
-        $lines = preg_split('~\R~', $text);
-        if (false === $lines) {
-            throw UnreadableDocumentationSourceException::markdownCannotBeSplit($path);
-        }
-
-        $prose = $this->prose($lines);
+        $prose = MarkdownFences::prose(TextLines::of($text));
         $issues = [];
-        foreach ($prose['lines'] as $number => $line) {
-            array_push($issues, ...$this->linkIssues($root, $path, $line, $number));
+        foreach ($prose->links($source->path) as $link) {
+            if ($link->isLocal && '' !== $link->file && ! $this->leadsToAFile($root, $link)) {
+                $issues[] = $source->path . ':' . $link->line . ': missing or external local link: ' . $link->target;
+            }
         }
-        if ($prose['unclosed']) {
-            $issues[] = $path . ': unclosed fenced code block';
+        if ($prose->unclosed) {
+            $issues[] = $source->path . ': unclosed fenced code block';
         }
-        if (\in_array($path, ['README.md', 'README.pt-br.md'], true) && 1 !== $this->headings($prose['lines'])) {
-            $issues[] = $path . ': expected exactly one ATX level-one heading';
+        if (\in_array($source->role, [SourceRole::Overview, SourceRole::Translation], true) && 1 !== $this->headings($prose->lines)) {
+            $issues[] = $source->path . ': expected exactly one ATX level-one heading';
         }
 
         return $issues;
-    }
-
-    /**
-     * The lines outside fenced code blocks, by line number, and whether the last fence is
-     * left open.
-     *
-     * @param list<string> $lines
-     * @return array{lines: array<int, string>, unclosed: bool}
-     */
-    private function prose(array $lines): array
-    {
-        $prose = [];
-        $fence = '';
-        foreach ($lines as $index => $line) {
-            if (1 === preg_match('~^ {0,3}(' . \chr(96) . '{3,}|\\x7e{3,})(.*)$~', $line, $match)) {
-                $fence = $this->fence($fence, $match[1], $match[2]);
-
-                continue;
-            }
-            if ('' === $fence) {
-                $prose[$index + 1] = $line;
-            }
-        }
-
-        return ['lines' => $prose, 'unclosed' => '' !== $fence];
-    }
-
-    /**
-     * The fence that is open after a fence line. The line opens a fence when none is open,
-     * and closes the open one when it repeats its character at least as many times and
-     * carries no info string.
-     */
-    private function fence(string $open, string $marker, string $info): string
-    {
-        if ('' === $open) {
-            return $marker;
-        }
-
-        return $open[0] === $marker[0] && \strlen($marker) >= \strlen($open) && '' === trim($info) ? '' : $open;
     }
 
     /**
@@ -109,43 +72,12 @@ final readonly class DocumentationLint
         return \count(array_filter($lines, static fn(string $line): bool => 1 === preg_match('~^ {0,3}#\s+\S~', $line)));
     }
 
-    /** @return list<string> */
-    private function linkIssues(string $root, string $path, string $line, int $number): array
+    /** Whether the file or the folder a link names exists in the project. */
+    private function leadsToAFile(string $root, MarkdownLink $link): bool
     {
-        // Inline code, escaped syntax, complex destinations and HTML are not
-        // interpreted by this limited checker; use a full parser at publication.
-        if (str_contains($line, \chr(96)) || str_contains($line, '\\')) {
-            return [];
-        }
-        preg_match_all('~(?<!!)\[[^\[\]]+\]\(([^\s()<>]+)\)~', $line, $matches);
-        $issues = [];
-        foreach ($matches[1] as $target) {
-            $local = explode('#', $target, 2)[0];
-            if ('' === $local || str_starts_with($local, '/') || str_contains($local, '?') || 1 === preg_match('~^[a-z][a-z0-9+.-]*:~i', $local)) {
-                continue;
-            }
-            if (! $this->localFileExists($root, $path, rawurldecode($local))) {
-                $issues[] = $path . ':' . $number . ': missing or external local link: ' . $target;
-            }
-        }
-
-        return $issues;
-    }
-
-    private function localFileExists(string $root, string $path, string $target): bool
-    {
-        if (str_contains($target, "\0") || str_contains($target, '\\')) {
-            return false;
-        }
-        $resolved = realpath($root . '/' . \dirname($path) . '/' . $target);
-        if (false === $resolved) {
-            return false;
-        }
         $base = realpath($root);
-        if (false === $base) {
-            return false;
-        }
+        $file = null === $link->file ? false : realpath($root . '/' . \dirname($link->path) . '/' . $link->file);
 
-        return $resolved === $base || str_starts_with($resolved, $base . DIRECTORY_SEPARATOR);
+        return false !== $base && false !== $file && ($file === $base || str_starts_with($file, $base . DIRECTORY_SEPARATOR));
     }
 }

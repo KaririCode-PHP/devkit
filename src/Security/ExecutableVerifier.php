@@ -4,12 +4,21 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-/** Verifies a caller-trusted digest on a protected, canonical Linux path. */
+use KaririCode\Devkit\ValueObject\Sha256;
+
+/**
+ * Decides whether an executable is the one the caller trusts: a file only its owner may write, at a canonical path of a
+ * Linux host, with the SHA-256 the caller gives.
+ *
+ * @internal
+ */
 final readonly class ExecutableVerifier
 {
-    public function verify(string $path, string $sha256): ExecutableAdmission
+    private const int MAX_BYTES = 536_870_912;
+
+    public function verify(string $path, Sha256 $sha256): ExecutableAdmission
     {
-        if ('Linux' !== PHP_OS_FAMILY || ! str_starts_with($path, '/') || str_contains($path, "\0") || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $sha256)) {
+        if ('Linux' !== PHP_OS_FAMILY || ! str_starts_with($path, '/') || str_contains($path, "\0")) {
             return ExecutableAdmission::InvalidPin;
         }
 
@@ -38,10 +47,11 @@ final readonly class ExecutableVerifier
         if (false === $before) {
             return ExecutableAdmission::Missing;
         }
-        if (0o100000 !== ($before['mode'] & 0o170000) || ! is_executable($path) || 0 !== ($before['mode'] & 0o6022)) {
+        $mode = new FileMode($before['mode']);
+        if (! $mode->isRegularFile() || ! is_executable($path) || $mode->isShared() || $mode->changesIdentity()) {
             return ExecutableAdmission::UnsafeMode;
         }
-        if ($before['size'] < 1 || $before['size'] > 536_870_912) {
+        if ($before['size'] < 1 || $before['size'] > self::MAX_BYTES) {
             return ExecutableAdmission::UnsafeMode;
         }
 
@@ -52,19 +62,19 @@ final readonly class ExecutableVerifier
      * Hashes the inspected file, and admits it when it is still that file and has the pinned digest.
      * @param array<array-key, int> $before Status of the file when it was inspected
      */
-    private function measure(string $path, string $sha256, array $before): ExecutableAdmission
+    private function measure(string $path, Sha256 $sha256, array $before): ExecutableAdmission
     {
-        $digest = @hash_file('sha256', $path);
+        $digest = Sha256::ofFile($path);
         clearstatcache(true);
         $after = @lstat($path);
         if (false === $after || realpath($path) !== $path || ! $this->sameIdentity($before, $after)) {
             return ExecutableAdmission::Changed;
         }
-        if (false === $digest) {
+        if (! $digest instanceof Sha256) {
             return ExecutableAdmission::Unreadable;
         }
 
-        return hash_equals($sha256, $digest) ? ExecutableAdmission::Verified : ExecutableAdmission::DigestMismatch;
+        return $sha256->equals($digest) ? ExecutableAdmission::Verified : ExecutableAdmission::DigestMismatch;
     }
 
     /**

@@ -5,18 +5,22 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use Override;
 
 /**
- * Full quality pipeline: cs-check → phpstan → psalm → phpunit.
+ * Runs every quality tool on the project as one verdict: the code style, PHPStan, Psalm, the check of the configuration
+ * providers and PHPUnit.
+ *
+ * @internal
  *
  * @since 1.0.0
  */
 final class QualityCommand extends AbstractCommand
 {
-    /** A step that depends on the project, not on the toolchain: absent, it is neither a pass nor a missing tool. */
-    private const array NOT_APPLICABLE = ['config-providers' => 'does not apply: no class of the source implements ConfigProvider'];
+    /** Why the step of the providers did not run: it depends on the project, so its absence is no missing tool. */
+    private const string NO_PROVIDER = 'does not apply: no class of the source implements ConfigProvider';
 
     #[Override]
     public function name(): string
@@ -53,10 +57,8 @@ final class QualityCommand extends AbstractCommand
     {
         if ($this->hasFlag($arguments, '--json')) {
             $report = $devkit->quality();
-            $missing = array_filter(Devkit::QUALITY_TOOLS, static fn(string $tool): bool => ! $devkit->isToolAvailable($tool));
-            $skipped = [...array_fill_keys($missing, ''), ...array_intersect_key(self::NOT_APPLICABLE, array_flip($missing))];
 
-            return $this->printToolReport($this->name(), $report->passed ? 0 : 1, $report->results, $skipped);
+            return $this->printToolReport($this->name(), $report->passed ? 0 : 1, $report->results, $this->skipped($devkit));
         }
 
         $this->banner('KaririCode Devkit — Quality Pipeline');
@@ -67,8 +69,8 @@ final class QualityCommand extends AbstractCommand
             $this->renderToolResult($result);
         }
 
-        if (! $devkit->isToolAvailable('config-providers')) {
-            $this->line('- config-providers ' . self::NOT_APPLICABLE['config-providers']);
+        if (! $devkit->isToolAvailable(QualityTool::ConfigProviders)) {
+            $this->line('- ' . QualityTool::ConfigProviders->value . ' ' . self::NO_PROVIDER);
         }
 
         // Summary
@@ -96,6 +98,19 @@ final class QualityCommand extends AbstractCommand
         }
 
         return 1;
+    }
+
+    /** @return array<string, string> The steps that did not run, each with its reason; empty when the tool is not installed */
+    private function skipped(Devkit $devkit): array
+    {
+        $skipped = [];
+        foreach (Devkit::QUALITY_TOOLS as $tool) {
+            if (! $devkit->isToolAvailable($tool)) {
+                $skipped[$tool->value] = QualityTool::ConfigProviders === $tool ? self::NO_PROVIDER : '';
+            }
+        }
+
+        return $skipped;
     }
 
     private function renderToolResult(ToolResult $result): void

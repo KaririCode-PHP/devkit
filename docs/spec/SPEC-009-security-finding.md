@@ -51,9 +51,9 @@ A finding has exactly the fields of this table. Every field is present, and a cl
 
 ## 5. Canonical form and identity
 
-`canonicalJson()` encodes the record with its keys in lexical order and with `JSON_UNESCAPED_SLASHES`.
+`SecurityFindingRecord::canonicalJson()` encodes the record with its keys in lexical order and with `JSON_UNESCAPED_SLASHES`.
 
-`fingerprint()` is the SHA-256 of the JSON encoding of the identity subset, in canonical key order: `category`, `line`, `occurrence`, `provider`, `rule`, `schema_version`, `subject`, `subject_kind`. The subset leaves out the severity, the confidence, the CWE, CVE and CVSS classifications and the version and digest of the provider, so two observations can be associated without being treated as equivalent.
+`SecurityFinding::fingerprint()` is the SHA-256 of the JSON encoding of the identity subset, in canonical key order: `category`, `line`, `occurrence`, `provider`, `rule`, `schema_version`, `subject`, `subject_kind`. The subset leaves out the severity, the confidence, the CWE, CVE and CVSS classifications and the version and digest of the provider, so two observations can be associated without being treated as equivalent.
 
 A changed line changes the identity, and no baseline semantics across revisions are promised. The occurrence token has to tell apart separate findings at the same source location. An adapter must not use a secret value, or the hash of a secret, as a token.
 
@@ -65,7 +65,7 @@ The caller applies it to the findings of one declared scan context. Findings of 
 
 ## 7. Limits of validation
 
-- `SecurityFinding::fromArray()` validates a decoded array, not raw JSON. A caller that decodes raw JSON has to bound the size and the counts of its input and to reject duplicate keys. `SecurityEvidence` is the decoder in this repository: `reports()` bounds the bytes, the nesting depth and the counts, and `verify()` rejects duplicate keys through exact canonical reconstruction (SPEC-011).
+- `SecurityFindingReader::read()` validates a decoded array, not raw JSON. A caller that decodes raw JSON has to bound the size and the counts of its input and to reject duplicate keys. `SecurityEvidence` is the decoder in this repository: `reports()` bounds the bytes, the nesting depth and the counts, and `verify()` rejects duplicate keys through exact canonical reconstruction (SPEC-011).
 - The JSON Schema is structural and does not replace the runtime validation.
 - The path grammar of a source subject is deliberately restricted to ASCII. An adapter reports a path it cannot express as an error. It does not omit the finding.
 - A subject that is not a source path is an opaque label, not a validated package URL.

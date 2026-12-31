@@ -5,10 +5,24 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationLint;
+use KaririCode\Devkit\Core\TextLines;
+use KaririCode\Devkit\Documentation\KnowledgeSection;
+use KaririCode\Devkit\Documentation\LintRecord;
+use KaririCode\Devkit\Documentation\LintReport;
+use KaririCode\Devkit\Documentation\MarkdownLink;
+use KaririCode\Devkit\Documentation\Prose;
+use KaririCode\Devkit\Documentation\Source;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationLint::class)]
+#[CoversClass(LintRecord::class)]
+#[CoversClass(LintReport::class)]
+#[CoversClass(Source::class)]
+#[CoversClass(TextLines::class)]
+#[CoversClass(MarkdownLink::class)]
+#[CoversClass(Prose::class)]
+#[CoversClass(KnowledgeSection::class)]
 final class DocumentationLintTest extends DocumentationProjectTestCase
 {
     #[Test]
@@ -50,7 +64,15 @@ final class DocumentationLintTest extends DocumentationProjectTestCase
                 'README.pt-br.md: expected exactly one ATX level-one heading',
                 'docs/crlf.md:2: missing or external local link: nothing.md',
             ],
-        ], new DocumentationLint()->check($this->root));
+        ], LintRecord::fields(new DocumentationLint()->check($this->root)));
+    }
+
+    #[Test]
+    public function countsTheLinesOfADocumentAsAnEditorDoes(): void
+    {
+        $this->write('README.md', "# \u{c5}land\n\n\u{445} \u{c5} \u{5168}\n\n[missing](nothing.md)\n");
+
+        $this->assertSame(['README.md:5: missing or external local link: nothing.md'], new DocumentationLint()->check($this->root)->issues);
     }
 
     #[Test]
@@ -62,7 +84,7 @@ final class DocumentationLintTest extends DocumentationProjectTestCase
 
         $this->assertSame(
             ['schemaVersion' => '1.0', 'checked' => 2, 'issues' => ['README.pt-br.md: expected exactly one ATX level-one heading']],
-            new DocumentationLint()->check($this->root),
+            LintRecord::fields(new DocumentationLint()->check($this->root)),
         );
     }
 }

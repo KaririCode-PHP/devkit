@@ -7,10 +7,17 @@ namespace KaririCode\Devkit\Command;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationLint;
 use KaririCode\Devkit\Core\DocumentationProvenance;
-use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
+use KaririCode\Devkit\Documentation\LintRecord;
+use KaririCode\Devkit\Documentation\ProvenanceRecord;
 use Override;
 
-final class DocumentationCheckCommand extends AbstractCommand
+/**
+ * Checks the Markdown documents of a project, or whether its documentation sources are the ones of the commit checked
+ * out.
+ *
+ * @internal
+ */
+final class DocumentationCheckCommand extends AbstractDocumentationCommand
 {
     public function __construct(private readonly bool $provenance) {}
 
@@ -29,18 +36,24 @@ final class DocumentationCheckCommand extends AbstractCommand
     }
 
     #[Override]
-    public function execute(Devkit $devkit, array $arguments): int
+    protected function document(Devkit $devkit, array $arguments): int
     {
         if ([] !== $arguments) {
-            throw InvalidDocumentationCommandArgumentsException::duringCheck();
+            $this->error('Unexpected documentation check arguments.');
+
+            return 2;
         }
 
         $root = $devkit->context()->projectRoot;
-        $report = $this->provenance
-            ? new DocumentationProvenance()->verify($root)
-            : new DocumentationLint()->check($root);
-        $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        if ($this->provenance) {
+            $report = new DocumentationProvenance()->verify($root);
+            $document = ProvenanceRecord::fields($report);
+        } else {
+            $report = new DocumentationLint()->check($root);
+            $document = LintRecord::fields($report);
+        }
+        $this->line(json_encode($document, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
-        return [] === $report['issues'] ? 0 : 1;
+        return [] === $report->issues ? 0 : 1;
     }
 }

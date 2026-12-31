@@ -10,6 +10,11 @@ use KaririCode\Devkit\Performance\RuntimeRecord;
 use KaririCode\Devkit\Performance\Workload;
 use Throwable;
 
+/**
+ * A measured run failed or did not produce a usable instruction count.
+ *
+ * @internal
+ */
 final class PerformanceRunFailureException extends PerformanceMeasurementException implements Runtime
 {
     private function __construct(string $message, public readonly ?int $exitCode = null, public readonly ?RunMode $mode = null, ?Throwable $previous = null)
@@ -28,9 +33,9 @@ final class PerformanceRunFailureException extends PerformanceMeasurementExcepti
         ), exitCode: $exitCode, mode: $mode);
     }
 
-    public static function missingRuntimeRecord(MissingMeasuredRuntimeRecordException $previous): self
+    public static function missingRuntimeRecord(): self
     {
-        return new self('The measured process left no runtime record.', previous: $previous);
+        return new self('The measured process left no runtime record.');
     }
 
     public static function unexpectedMode(RunMode $mode, RuntimeRecord $runtime): self

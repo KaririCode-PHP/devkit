@@ -9,8 +9,10 @@ use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Devkit\Core\DocumentationJsonFields;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\SpecificationPerformance;
-use KaririCode\Devkit\Exception\InvalidBenchmarkDefinitionException;
+use KaririCode\Devkit\Exception\InvalidBenchmarkModeException;
 use KaririCode\Devkit\Exception\InvalidBenchmarkPlanException;
+use KaririCode\Devkit\Exception\InvalidBenchmarkToleranceException;
+use KaririCode\Devkit\Exception\InvalidPerformancePolicyException;
 use KaririCode\Devkit\Performance\Benchmark;
 use KaririCode\Devkit\Performance\BenchmarkPlan;
 use KaririCode\Devkit\Performance\BenchmarkPlanReader;
@@ -18,6 +20,7 @@ use KaririCode\Devkit\Performance\PerformancePolicy;
 use KaririCode\Devkit\Performance\PerformanceSettings;
 use KaririCode\Devkit\Performance\RunMode;
 use KaririCode\Devkit\Performance\Workload;
+use KaririCode\Devkit\ValueObject\Refusal;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -30,8 +33,10 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(PerformancePolicy::class)]
 #[CoversClass(PerformanceSettings::class)]
 #[CoversClass(Workload::class)]
-#[CoversClass(InvalidBenchmarkDefinitionException::class)]
 #[CoversClass(InvalidBenchmarkPlanException::class)]
+#[CoversClass(InvalidBenchmarkModeException::class)]
+#[CoversClass(InvalidBenchmarkToleranceException::class)]
+#[CoversClass(InvalidPerformancePolicyException::class)]
 #[UsesClass(Specification::class)]
 #[UsesClass(SpecificationPerformance::class)]
 #[UsesClass(DocumentationJsonFields::class)]
@@ -90,30 +95,36 @@ final class BenchmarkPlanTest extends TestCase
         $this->assertSame([RunMode::Plain, RunMode::Jit], $plan->modes);
         $this->assertSame(0.3, $plan->tolerance);
         $this->assertSame('perf/instructions.json', $plan->baseline);
-        $this->assertSame([RunMode::Jit], $plan->withModes([RunMode::Jit])->modes);
     }
 
     #[Test]
-    public function modeSelectionIsImmutableAndDeduplicated(): void
+    public function selectsTheModesThatTheOptionNamesOnceEachAndKeepsThePlan(): void
     {
         $plan = BenchmarkPlanReader::read(['modes' => ['plain', 'jit']], $this->root, $this->standard());
-        $selected = $plan->withModes([RunMode::Jit, RunMode::Jit]);
+        $selected = $plan->withModes('jit,jit');
+
+        $this->assertInstanceOf(BenchmarkPlan::class, $selected);
         $this->assertSame([RunMode::Jit], $selected->modes);
         $this->assertSame([RunMode::Plain, RunMode::Jit], $plan->modes);
     }
 
     #[Test]
-    public function anEmptyTypedSelectionIsRefused(): void
+    #[DataProvider('refusedSelections')]
+    public function saysWhyItSelectsNoMode(string $names, string $reason): void
     {
-        $this->expectExceptionMessage('expected a non-empty list');
-        BenchmarkPlanReader::read([], $this->root, $this->standard())->withModes([]);
+        $refusal = BenchmarkPlanReader::read([], $this->root, $this->standard())->withModes($names);
+
+        $this->assertInstanceOf(Refusal::class, $refusal);
+        $this->assertSame($reason, $refusal->reason);
     }
 
-    #[Test]
-    public function aModeOutsideThePlanIsRefused(): void
+    /** @return iterable<string, array{string, string}> */
+    public static function refusedSelections(): iterable
     {
-        $this->expectExceptionMessage('--mode: jit is not one of performance.modes.');
-        BenchmarkPlanReader::read([], $this->root, $this->standard())->withModes([RunMode::Plain, RunMode::Jit]);
+        yield 'a mode that the plan does not have' => ['plain,jit', '--mode: jit is not one of performance.modes.'];
+        yield 'a mode that does not exist' => ['tracing', 'performance.modes: tracing is not plain, opcache or jit.'];
+        yield 'a mode that does not exist after one the plan does not have' => ['jit,tracing', 'performance.modes: tracing is not plain, opcache or jit.'];
+        yield 'nothing after a comma' => ['plain,', 'performance.modes: (invalid identifier) is not plain, opcache or jit.'];
     }
 
     #[Test]
@@ -136,7 +147,6 @@ final class BenchmarkPlanTest extends TestCase
             $this->assertSame(9700, $exception->getCode());
             $this->assertSame($name, $exception->context);
             $this->assertStringNotContainsString("\n", $exception->getMessage());
-            $this->assertInstanceOf(InvalidBenchmarkDefinitionException::class, $exception->getPrevious());
         }
     }
 
@@ -160,6 +170,8 @@ final class BenchmarkPlanTest extends TestCase
         yield 'no script' => [['benchmarks' => ['work' => []]], 'performance.benchmarks.work'];
         yield 'directory' => [['benchmarks' => ['work' => ['script' => 'bench']]], 'performance.benchmarks.work'];
         yield 'arguments not strings' => [['benchmarks' => ['work' => ['script' => 'bench/work.php', 'arguments' => [1]]]], 'performance.benchmarks.work'];
+        yield 'warm-up as text' => [['benchmarks' => ['work' => ['script' => 'bench/work.php', 'warmup' => '1']]], 'performance.benchmarks.work'];
+        yield 'a warm-up of less than no pass' => [['benchmarks' => ['work' => ['script' => 'bench/work.php', 'warmup' => -1]]], 'performance.benchmarks.work'];
         yield 'too many warm-up passes' => [['benchmarks' => ['work' => ['script' => 'bench/work.php', 'warmup' => 101]]], 'performance.benchmarks.work'];
         yield 'reference not a string' => [['benchmarks' => ['work' => ['script' => 'bench/work.php', 'reference' => 1]]], 'performance.benchmarks.work'];
         yield 'unknown reference' => [['benchmarks' => ['work' => ['script' => 'bench/work.php', 'reference' => 'none']]], 'the reference must be another benchmark'];

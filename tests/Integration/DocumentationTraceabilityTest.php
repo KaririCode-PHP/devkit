@@ -6,12 +6,14 @@ namespace KaririCode\Devkit\Tests\Integration;
 
 use KaririCode\Devkit\Command\DocumentationTraceabilityCommand;
 use KaririCode\Devkit\Core\DocumentationTraceability;
+use KaririCode\Devkit\Documentation\TraceLinkProblem;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationTraceabilityCommand::class)]
 #[CoversClass(DocumentationTraceability::class)]
+#[CoversClass(TraceLinkProblem::class)]
 final class DocumentationTraceabilityTest extends KcodeTestCase
 {
     #[Test]
@@ -81,7 +83,7 @@ final class DocumentationTraceabilityTest extends KcodeTestCase
     {
         $result = $this->kcode(['docs:traceability', '--strict']);
 
-        $this->assertSame(1, $result['exitCode']);
+        $this->assertSame(2, $result['exitCode']);
         $this->assertSame('', $result['stdout']);
         $this->assertStringContainsString('Expected --require-manifest or no arguments.', $result['stderr']);
     }

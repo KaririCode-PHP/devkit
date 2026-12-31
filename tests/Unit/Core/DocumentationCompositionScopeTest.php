@@ -5,17 +5,19 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationCompositionScope;
+use KaririCode\Devkit\Documentation\SymbolIndex;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(DocumentationCompositionScope::class)]
+#[CoversClass(SymbolIndex::class)]
 final class DocumentationCompositionScopeTest extends TestCase
 {
     #[Test]
     public function entersADeclarationInANewScopeAndLeavesTheOuterOneAsItWas(): void
     {
-        $outer = new DocumentationCompositionScope(['demo\\base' => [], 'demo\\child' => []]);
+        $outer = new DocumentationCompositionScope(new SymbolIndex([]));
 
         $inner = $outer->enter('demo\\child');
         $innermost = $inner->enter('demo\\base');
@@ -30,7 +32,7 @@ final class DocumentationCompositionScopeTest extends TestCase
     #[Test]
     public function entersADeclarationOnceWhenItComesBack(): void
     {
-        $scope = new DocumentationCompositionScope([])->enter('demo\\loop')->enter('demo\\loop');
+        $scope = new DocumentationCompositionScope(new SymbolIndex([]))->enter('demo\\loop')->enter('demo\\loop');
 
         $this->assertSame(['demo\\loop' => true], $scope->active);
     }

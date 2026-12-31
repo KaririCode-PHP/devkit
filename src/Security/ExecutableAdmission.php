@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
+/**
+ * Whether the executable of a provider is the pinned file, and if not, why it is refused.
+ *
+ * @internal
+ */
 enum ExecutableAdmission: string
 {
     case Verified = 'verified';

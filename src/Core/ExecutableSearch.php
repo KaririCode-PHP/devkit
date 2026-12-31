@@ -12,6 +12,8 @@ use const PATH_SEPARATOR;
  * The directories of `PATH` are searched in order, as `command -v` searches them. An empty or relative
  * entry is skipped: it names a directory relative to where kcode was started, usually the project, and a
  * file of the project must not run in place of a tool (ADR-023).
+ *
+ * @internal
  */
 final class ExecutableSearch
 {

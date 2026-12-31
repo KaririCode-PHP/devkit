@@ -14,6 +14,7 @@ use KaririCode\Devkit\Runner\PhpStanRunner;
 use KaririCode\Devkit\Runner\PhpUnitRunner;
 use KaririCode\Devkit\Runner\PsalmRunner;
 use KaririCode\Devkit\Runner\RectorRunner;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -27,6 +28,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(RectorRunner::class)]
 #[CoversClass(PsalmRunner::class)]
 #[CoversClass(ComposerAuditRunner::class)]
+#[CoversClass(QualityTool::class)]
 #[UsesClass(ToolResult::class)]
 #[UsesClass(ProjectContext::class)]
 #[UsesClass(ProcessExecutor::class)]
@@ -64,7 +66,7 @@ final class RunnersTest extends TestCase
     public function phpUnitRunnerToolNameIsPhpunit(): void
     {
         $runner = new PhpUnitRunner($this->executor, $this->context);
-        $this->assertSame('phpunit', $runner->toolName());
+        $this->assertSame(QualityTool::PhpUnit, $runner->tool());
     }
 
     #[Test]
@@ -90,7 +92,7 @@ final class RunnersTest extends TestCase
     public function phpStanRunnerToolNameIsPhpstan(): void
     {
         $runner = new PhpStanRunner($this->executor, $this->context);
-        $this->assertSame('phpstan', $runner->toolName());
+        $this->assertSame(QualityTool::PhpStan, $runner->tool());
     }
 
     #[Test]
@@ -106,7 +108,7 @@ final class RunnersTest extends TestCase
     public function csFixerRunnerToolNameIsCsFixer(): void
     {
         $runner = new CsFixerRunner($this->executor, $this->context);
-        $this->assertSame('cs-fixer', $runner->toolName());
+        $this->assertSame(QualityTool::CsFixer, $runner->tool());
     }
 
     #[Test]
@@ -122,7 +124,7 @@ final class RunnersTest extends TestCase
     public function rectorRunnerToolNameIsRector(): void
     {
         $runner = new RectorRunner($this->executor, $this->context);
-        $this->assertSame('rector', $runner->toolName());
+        $this->assertSame(QualityTool::Rector, $runner->tool());
     }
 
     #[Test]
@@ -138,7 +140,7 @@ final class RunnersTest extends TestCase
     public function psalmRunnerToolNameIsPsalm(): void
     {
         $runner = new PsalmRunner($this->executor, $this->context);
-        $this->assertSame('psalm', $runner->toolName());
+        $this->assertSame(QualityTool::Psalm, $runner->tool());
     }
 
     #[Test]
@@ -154,7 +156,7 @@ final class RunnersTest extends TestCase
     public function composerAuditRunnerToolNameIsComposerAudit(): void
     {
         $runner = new ComposerAuditRunner($this->executor, $this->context);
-        $this->assertSame('composer-audit', $runner->toolName());
+        $this->assertSame(QualityTool::ComposerAudit, $runner->tool());
     }
 
     #[Test]
@@ -262,9 +264,9 @@ final class RunnersTest extends TestCase
 
         // Use a custom runner that resolves to a binary that doesn't exist
         $runner = new class ($executorNoVendor, $context) extends AbstractToolRunner {
-            public function toolName(): string
+            public function tool(): QualityTool
             {
-                return 'nonexistent-tool-xyz';
+                return QualityTool::Psalm;
             }
 
             protected function vendorBin(): string
@@ -281,7 +283,7 @@ final class RunnersTest extends TestCase
         $result = $runner->run([]);
         $this->assertSame(127, $result->exitCode);
         $this->assertFalse($result->success);
-        $this->assertStringContainsString('Binary not found', $result->stderr);
+        $this->assertSame('Binary not found for "psalm".', $result->stderr);
     }
 
     #[Test]

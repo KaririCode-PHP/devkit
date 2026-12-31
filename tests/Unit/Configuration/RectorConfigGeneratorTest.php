@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Tests\Unit\Configuration;
 
 use KaririCode\Devkit\Configuration\RectorConfigGenerator;
 use KaririCode\Devkit\Core\ProjectContext;
+use KaririCode\Devkit\Core\QualityProfile;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
@@ -22,7 +23,7 @@ final class RectorConfigGeneratorTest extends TestCase
         $this->generator = new RectorConfigGenerator();
     }
 
-    private function makeContext(array $rectorSets = ['LevelSetList::UP_TO_PHP_84'], string $profile = 'kariricode'): ProjectContext
+    private function makeContext(array $rectorSets = ['LevelSetList::UP_TO_PHP_84'], QualityProfile $profile = QualityProfile::KaririCode): ProjectContext
     {
         return new ProjectContext(
             projectRoot: '/project',
@@ -88,7 +89,7 @@ final class RectorConfigGeneratorTest extends TestCase
     #[Test]
     public function genericProfileDoesNotForcePhp84Upgrade(): void
     {
-        $output = $this->generator->generate($this->makeContext(['SetList::CODE_QUALITY'], 'generic'));
+        $output = $this->generator->generate($this->makeContext(['SetList::CODE_QUALITY'], QualityProfile::Generic));
         $this->assertStringNotContainsString('withPhpSets(php84: true)', $output);
         $this->assertStringContainsString('SetList::CODE_QUALITY', $output);
     }

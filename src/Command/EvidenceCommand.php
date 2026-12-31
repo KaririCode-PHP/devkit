@@ -4,53 +4,30 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
+use KaririCode\Devkit\Architecture\TrustedPolicy;
 use KaririCode\Devkit\Architecture\TrustedPolicyLoader;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DirectoryTree;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Exception\EvidenceWorkspaceException;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\Workspace;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 
 /**
- * Reusable evidence analysis for Infection and PHPUnit artifacts.
- * Python 3 is optional and required only by this explicit host-mode command.
+ * Analyses what Infection and PHPUnit left of their runs, with the Python scripts that kcode bundles (`kcode
+ * evidence`).
+ *
+ * Only this command needs Python 3, and it runs on the host, not in the container. The preflight of an architecture
+ * policy runs without it.
+ *
+ * @internal
  */
 final class EvidenceCommand extends AbstractCommand
 {
-    private const array TOOLS = [
-        'inventory' => 'mutation-inventory.py',
-        'execution-audit' => 'mutation-execution-audit.py',
-        'duration-profile' => 'phpunit-duration-profile.py',
-        'correlation' => 'mutation-test-correlation.py',
-        'validate' => 'validate-mutation-evidence.py',
-        'hotspots' => 'mutation-test-hotspots.py',
-        'baseline-regression' => 'mutation-baseline-regression.py',
-        'review-queue' => 'mutation-review-queue.py',
-        'verify-manifest' => 'verify-mutation-manifest.py',
-        'skip-audit' => 'mutation-skip-audit.py',
-        'coverage-overlap' => 'coverage-overlap.py',
-        'mutation-orchestrator' => 'mutation-orchestrator.py',
-    ];
-
+    /** The bundled modules that the scripts of the operations import. */
     private const array SUPPORT = ['mutation_runtime_profile.py'];
-
-    private const array TESTS = [
-        'test-mutation-inventory.py',
-        'test-mutation-inventory-artifact.py',
-        'test-mutation-execution-audit.py',
-        'test-phpunit-duration-profile.py',
-        'test-mutation-test-correlation.py',
-        'test-validate-mutation-evidence.py',
-        'test-mutation-test-hotspots.py',
-        'test-mutation-baseline-regression.py',
-        'test-mutation-review-queue.py',
-        'test-verify-mutation-manifest.py',
-        'test-mutation-skip-audit.py',
-        'test-coverage-overlap-contracts.py',
-        'test-mutation-orchestrator.py',
-        'test-mutation-runtime-profile.py',
-    ];
 
     #[Override]
     public function name(): string
@@ -68,7 +45,7 @@ final class EvidenceCommand extends AbstractCommand
     public function help(): void
     {
         $this->line('Usage: kcode evidence <operation> [arguments...]');
-        $this->line('Operations: ' . implode(', ', [...array_keys(self::TOOLS), 'self-test', 'architecture-policy-check']));
+        $this->line('Operations: ' . implode(', ', array_column(EvidenceOperation::cases(), 'value')));
     }
 
     /** The arguments after the operation go to its Python script, `--help` included. */
@@ -81,24 +58,25 @@ final class EvidenceCommand extends AbstractCommand
     #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        $operation = array_shift($arguments);
-        if (null === $operation) {
+        $name = array_shift($arguments);
+        if (null === $name) {
             $this->help();
 
             return 0;
         }
 
-        if ('architecture-policy-check' === $operation) {
-            return $this->checkArchitecturePolicy($arguments);
-        }
-
-        if ('self-test' !== $operation && ! isset(self::TOOLS[$operation])) {
+        $operation = EvidenceOperation::tryFrom($name);
+        if (! $operation instanceof EvidenceOperation) {
             $this->error('Unknown evidence operation.');
 
             return 2;
         }
 
-        if ('self-test' === $operation && [] !== $arguments) {
+        if (EvidenceOperation::ArchitecturePolicyCheck === $operation) {
+            return $this->checkArchitecturePolicy($arguments);
+        }
+
+        if (EvidenceOperation::SelfTest === $operation && [] !== $arguments) {
             $this->error('The evidence self-test does not accept arguments.');
 
             return 2;
@@ -112,15 +90,14 @@ final class EvidenceCommand extends AbstractCommand
         }
 
         $directory = sys_get_temp_dir() . '/kcode-evidence-' . bin2hex(random_bytes(16));
-        if (! mkdir($directory, 0o700)) {
+        if (! @mkdir($directory, Workspace::OWNER_ONLY)) {
             throw EvidenceWorkspaceException::allocationFailed();
         }
 
         try {
             $this->materialize($directory);
-            $scripts = 'self-test' === $operation ? self::TESTS : [self::TOOLS[$operation]];
 
-            return $this->runScripts($executor, $directory, $scripts, $arguments);
+            return $this->runScripts($executor, $directory, $operation->scripts(), $arguments);
         } finally {
             $this->removeWorkspace($directory);
         }
@@ -147,11 +124,29 @@ final class EvidenceCommand extends AbstractCommand
     private function materialize(string $directory): void
     {
         $resources = \dirname(__DIR__, 2) . '/resources/evidence/';
-        foreach ([...array_values(self::TOOLS), ...self::SUPPORT, ...self::TESTS] as $script) {
-            if (! copy($resources . $script, $directory . '/' . $script)) {
+        foreach (self::bundled() as $script) {
+            if (! @copy($resources . $script, $directory . '/' . $script)) {
                 throw EvidenceWorkspaceException::resourceUnavailable($script);
             }
         }
+
+        $helper = 'mutation-declarations.php';
+        if (! @copy(\dirname(__DIR__, 2) . '/resources/quality/' . $helper, $directory . '/' . $helper)) {
+            throw EvidenceWorkspaceException::resourceUnavailable($helper);
+        }
+    }
+
+    /** @return list<string> Every bundled file: what the operations run, the modules it imports, and the tests of both */
+    private static function bundled(): array
+    {
+        $files = [];
+        foreach (EvidenceOperation::cases() as $operation) {
+            $files = EvidenceOperation::SelfTest === $operation
+                ? [...$files, ...self::SUPPORT, ...$operation->scripts()]
+                : [...$files, ...$operation->scripts()];
+        }
+
+        return $files;
     }
 
     private function removeWorkspace(string $directory): void
@@ -179,16 +174,17 @@ final class EvidenceCommand extends AbstractCommand
             return 2;
         }
 
-        $policyBytes = DocumentFile::read($policyPath, 1_048_576);
-        $catalogBytes = DocumentFile::read($catalogPath, 8_388_608);
+        $policyBytes = DocumentFile::read($policyPath, TrustedPolicyLoader::MAX_POLICY_BYTES);
+        $catalogBytes = DocumentFile::read($catalogPath, TrustedPolicyLoader::MAX_CATALOG_BYTES);
         if (null === $policyBytes || null === $catalogBytes) {
             $this->error('Architecture policy or catalog missing, unreadable or too large.');
 
             return 2;
         }
 
-        $policy = new TrustedPolicyLoader()->loadPlan(bytes: $policyBytes, trustedDigest: $digest, catalogBytes: $catalogBytes);
-        if (null === $policy) {
+        $trustedDigest = Sha256::tryFrom($digest);
+        $policy = $trustedDigest instanceof Sha256 ? new TrustedPolicyLoader()->loadPlan(bytes: $policyBytes, trustedDigest: $trustedDigest, catalogBytes: $catalogBytes) : null;
+        if (! $policy instanceof TrustedPolicy) {
             $this->error('Architecture policy preflight failed.');
 
             return 2;

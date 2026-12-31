@@ -54,7 +54,7 @@ The adapters of real tools are `ComposerAuditAdapter`, `PsalmTaintAdapter`, `Git
 
 ```php
 // illustrative: an excerpt, not a program
-public function run(SecurityConfiguration $configuration, SecurityPolicy $policy, ScannedSource $source, ExecutionPlan $plan): array
+public function run(SecurityConfiguration $configuration, SecurityPolicy $policy, ScannedSource $source, ExecutionPlan $plan): ScanResult
 ```
 
 `ScannedSource` holds what the caller declares about the source: `revision`, `sha256` and `dirty`. `ExecutionPlan` holds what the run executes: `directory`, `adapters` and `environment`, which defaults to an empty one.
@@ -77,7 +77,7 @@ For a valid plan the orchestrator:
 
 The orchestrator never calls `normalize()` after a denial, a timeout or an execution that did not complete. An exception becomes `error` without its text, because the text can hold a secret.
 
-`run()` returns `run_id`, `evidence` (the canonical bytes), `sha256` and `decision` (the recomputed policy decision).
+`run()` returns a `ScanResult` (since 1.16.1; an array before that): the run id, the declared source, the canonical bytes of the evidence with their SHA-256, the reports the evidence holds and the recomputed policy decision.
 
 ## 6. Limits
 

@@ -93,7 +93,7 @@ final class DocumentationExportTest extends KcodeTestCase
         foreach ([['--unknown'], ['--provenance', '--provenance'], ['--provenance', '--release=v1.2.3'], ['--release']] as $arguments) {
             $result = $this->kcode(['docs:export', ...$arguments]);
 
-            $this->assertSame(1, $result['exitCode'], implode(' ', $arguments));
+            $this->assertSame(2, $result['exitCode'], implode(' ', $arguments));
             $this->assertSame('', $result['stdout']);
             $this->assertStringContainsString('Expected --provenance, --release=TAG or no arguments.', $result['stderr']);
         }
@@ -130,6 +130,11 @@ final class DocumentationExportTest extends KcodeTestCase
         $report = json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR);
         $this->assertFalse($report['passed']);
         $this->assertContains('release: Local release tag does not resolve to the inspected revision: v9.9.9', $report['issues']);
+
+        foreach (['', 'v1.2', 'latest', 'v1.2.3+build'] as $tag) {
+            $result = $this->kcode(['docs:export', '--release=' . $tag]);
+            $this->assertSame([2, '', "✗ Expected a version tag such as v1.2.3.\n"], [$result['exitCode'], $result['stdout'], $result['stderr']], $tag);
+        }
     }
 
     private function fixture(): void

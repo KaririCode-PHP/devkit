@@ -14,10 +14,11 @@ declare(strict_types=1);
  * Usage: php perf-audit.php --root=<project> [--provider-sha256=<hex>] [--provider-version=<v>] <path>...
  *
  * Reads nikic/php-parser from the project's .kcode/vendor/ toolchain and prints one JSON document:
- * the paths scanned and the number of files read, the files that do not parse, and the findings
- * (rule, file, line, occurrence), never an excerpt of the source. A path outside the project root is
- * refused. A file whose path is not UTF-8 or holds a control character is not read and counts as a
- * file that does not parse, its path escaped. Exit 0 when every file parsed, 2 otherwise.
+ * the paths scanned and the number of files, the files that were not judged and which of them cannot
+ * be read, and the findings (rule, file, line, occurrence), never an excerpt of the source. A path
+ * outside the project root is refused. A file whose path is not UTF-8 or holds a control character
+ * counts as a file that does not parse, its path escaped. Exit 0 when every file was judged, 2
+ * otherwise.
  */
 use PhpParser\Error as PhpParserError;
 use PhpParser\Node;
@@ -48,13 +49,49 @@ use PhpParser\NodeFinder;
 use PhpParser\ParserFactory;
 
 /**
- * @param list<string> $argv
+ * What one run audits, and the provider that its findings name.
  *
- * @return array{root: string, provider_sha256: string, provider_version: string, targets: list<string>}
+ * @internal
  */
-function perfAuditOptions(array $argv): array
+final readonly class PerfAuditRequest
 {
-    $values = ['root' => (string) getcwd(), 'provider-sha256' => (string) hash_file('sha256', __FILE__), 'provider-version' => 'dev'];
+    /** @param list<string> $targets */
+    public function __construct(
+        public string $root,
+        public string $providerSha256,
+        public string $providerVersion,
+        public array $targets,
+    ) {}
+}
+
+/**
+ * The targets of a run and the PHP files under them, relative to the project root and sorted.
+ *
+ * @internal
+ */
+final readonly class PerfAuditSelection
+{
+    /**
+     * @param list<string> $scope
+     * @param list<string> $files
+     */
+    public function __construct(public array $scope, public array $files) {}
+}
+
+/**
+ * A place in one file that breaks a rule.
+ *
+ * @internal
+ */
+final readonly class PerfAuditHit
+{
+    public function __construct(public string $rule, public int $line) {}
+}
+
+/** @param list<string> $argv */
+function perfAuditOptions(array $argv): PerfAuditRequest
+{
+    $values = [];
     $targets = [];
 
     foreach (array_slice($argv, 1) as $argument) {
@@ -67,12 +104,13 @@ function perfAuditOptions(array $argv): array
         }
     }
 
-    $root = realpath($values['root']);
-    if (false === $root || [] === $targets) {
+    $root = realpath($values['root'] ?? '.');
+    $sha256 = $values['provider-sha256'] ?? hash_file('sha256', __FILE__);
+    if (false === $root || [] === $targets || false === $sha256) {
         perfAuditFail('usage: perf-audit.php --root=<project> <path>...');
     }
 
-    return ['root' => $root, 'provider_sha256' => $values['provider-sha256'], 'provider_version' => $values['provider-version'], 'targets' => $targets];
+    return new PerfAuditRequest($root, $sha256, $values['provider-version'] ?? 'dev', $targets);
 }
 
 function perfAuditFail(string $message): never
@@ -87,10 +125,8 @@ function perfAuditFail(string $message): never
  * .git, .kcode, vendor, build and node_modules directories are left out. A target outside the root is refused.
  *
  * @param list<string> $targets
- *
- * @return array{scope: list<string>, files: list<string>}
  */
-function perfAuditFiles(string $root, array $targets): array
+function perfAuditFiles(string $root, array $targets): PerfAuditSelection
 {
     $scope = [];
     $files = [];
@@ -108,7 +144,7 @@ function perfAuditFiles(string $root, array $targets): array
     sort($scope, SORT_STRING);
     sort($files, SORT_STRING);
 
-    return ['scope' => $scope, 'files' => $files];
+    return new PerfAuditSelection($scope, $files);
 }
 
 /**
@@ -126,9 +162,10 @@ function perfAuditTree(string $root, string $directory): array
     ));
     $files = [];
     foreach ($tree as $entry) {
-        if ($entry instanceof SplFileInfo) {
-            $files[] = perfAuditRelative($root, $entry->getPathname()) ?? $entry->getPathname();
+        if (! $entry instanceof SplFileInfo) {
+            continue;
         }
+        $files[] = perfAuditRelative($root, $entry->getPathname()) ?? $entry->getPathname();
     }
 
     return $files;
@@ -155,7 +192,7 @@ function perfAuditNameable(string $path): bool
 /** The path as JSON escapes it, in printable ASCII: control characters escaped, bytes that are not UTF-8 replaced. */
 function perfAuditPrintable(string $path): string
 {
-    return str_replace("\x7F", '\u007f', substr((string) json_encode($path, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES), 1, -1));
+    return str_replace("\x7F", '\u007f', substr(json_encode($path, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES), 1, -1));
 }
 
 /**
@@ -166,19 +203,19 @@ function perfAuditPrintable(string $path): string
  * on a guess about aliasing. An array that a statement of the loop body sets to a value that does
  * not read it starts again on each iteration, so KC-PERF-001, KC-PERF-004 and KC-PERF-006 to
  * KC-PERF-008 do not follow it.
+ *
+ * @internal
  */
 final class PerfAuditScanner
 {
     private const array LOOPS = [For_::class, Foreach_::class, While_::class, Do_::class];
-
-    private const array SEARCHES = ['in_array' => 1, 'array_search' => 1];
 
     private readonly NodeFinder $finder;
 
     /** @var array<string, true> The rule and position of each call already reported, so that nested loops report it once. */
     private array $reported = [];
 
-    /** @var list<array{rule: string, line: int}> */
+    /** @var list<PerfAuditHit> */
     private array $hits = [];
 
     public function __construct()
@@ -189,7 +226,7 @@ final class PerfAuditScanner
     /**
      * @param array<Stmt> $ast
      *
-     * @return list<array{rule: string, line: int}>
+     * @return list<PerfAuditHit>
      */
     public function scan(array $ast): array
     {
@@ -201,7 +238,7 @@ final class PerfAuditScanner
                 $this->loop($loop);
             }
         }
-        usort($this->hits, static fn(array $a, array $b): int => [$a['line'], $a['rule']] <=> [$b['line'], $b['rule']]);
+        usort($this->hits, static fn(PerfAuditHit $a, PerfAuditHit $b): int => [$a->line, $a->rule] <=> [$b->line, $b->rule]);
 
         return $this->hits;
     }
@@ -242,20 +279,38 @@ final class PerfAuditScanner
      */
     private function call(FuncCall $call, array $appended, array $tested, array $reset): void
     {
-        $name = $this->functionName($call);
         $target = $this->argumentPath($call, 0);
         $kept = null !== $target && ! isset($reset[$target]);
-        if (isset(self::SEARCHES[$name]) && isset($appended[$this->argumentPath($call, self::SEARCHES[$name]) ?? ''])) {
-            $this->report('KC-PERF-001', $call);
-        } elseif ('in_array' === $name && $this->isCallTo($call->args[1] ?? null, 'array_keys')) {
-            $this->report('KC-PERF-005', $call);
-        } elseif ('array_shift' === $name && isset($tested[$target ?? ''])) {
-            $this->report('KC-PERF-003', $call);
-        } elseif ('array_unshift' === $name && $kept) {
-            $this->report('KC-PERF-004', $call);
-        } elseif ('array_splice' === $name && $kept && $this->isInteger($call->args[1] ?? null, 0) && $this->isInteger($call->args[2] ?? null, 1)) {
-            $this->report('KC-PERF-006', $call);
+        $rule = match ($this->functionName($call)) {
+            'in_array', 'array_search' => $this->searchRule($call, $appended),
+            'array_shift' => isset($tested[$target ?? '']) ? 'KC-PERF-003' : null,
+            'array_unshift' => $kept ? 'KC-PERF-004' : null,
+            'array_splice' => $kept && $this->removesTheFirst($call) ? 'KC-PERF-006' : null,
+            default => null,
+        };
+        if (null !== $rule) {
+            $this->report($rule, $call);
         }
+    }
+
+    /**
+     * The rule that a search of the loop breaks, with in_array() or array_search().
+     *
+     * @param array<string, true> $appended
+     */
+    private function searchRule(FuncCall $call, array $appended): ?string
+    {
+        return match (true) {
+            isset($appended[$this->argumentPath($call, 1) ?? '']) => 'KC-PERF-001',
+            'in_array' === $this->functionName($call) && $this->isCallTo($call->args[1] ?? null, 'array_keys') => 'KC-PERF-005',
+            default => null,
+        };
+    }
+
+    /** Whether the call of array_splice() takes one entry from the start, as array_shift() does. */
+    private function removesTheFirst(FuncCall $call): bool
+    {
+        return $this->isInteger($call->args[1] ?? null, 0) && $this->isInteger($call->args[2] ?? null, 1);
     }
 
     /**
@@ -360,12 +415,9 @@ final class PerfAuditScanner
                 continue;
             }
             $target = $this->path($node->var);
-            foreach (array_keys($node->expr->args) as $position) {
-                if (null !== $target && $this->argumentPath($node->expr, $position) === $target) {
-                    $found[] = $node;
-
-                    break;
-                }
+            $merge = $node->expr;
+            if (null !== $target && array_any(array_keys(array_values($merge->args)), fn(int $position): bool => $this->argumentPath($merge, $position) === $target)) {
+                $found[] = $node;
             }
         }
 
@@ -410,16 +462,28 @@ final class PerfAuditScanner
                 continue;
             }
             foreach ($node->getSubNodeNames() as $name) {
-                $child = $node->{$name};
-                foreach (is_array($child) ? $child : [$child] as $item) {
-                    if ($item instanceof Node) {
-                        $pending[] = $item;
-                    }
-                }
+                array_push($pending, ...$this->nodes($node->{$name}));
             }
         }
 
         return $found;
+    }
+
+    /** @return list<Node> The nodes that a member of a node holds: the member itself, or the entries of a list */
+    private function nodes(mixed $member): array
+    {
+        if (! is_array($member)) {
+            return $member instanceof Node ? [$member] : [];
+        }
+        $nodes = [];
+        foreach ($member as $item) {
+            if (! $item instanceof Node) {
+                continue;
+            }
+            $nodes[] = $item;
+        }
+
+        return $nodes;
     }
 
     /** The access path of a variable or of a property of $this; null for any other expression. */
@@ -464,13 +528,13 @@ final class PerfAuditScanner
         $key = $rule . '@' . $node->getStartFilePos();
         if (! isset($this->reported[$key])) {
             $this->reported[$key] = true;
-            $this->hits[] = ['rule' => $rule, 'line' => max(1, $node->getStartLine())];
+            $this->hits[] = new PerfAuditHit($rule, max(1, $node->getStartLine()));
         }
     }
 }
 
 $options = perfAuditOptions($argv);
-$autoloader = $options['root'] . '/.kcode/vendor/autoload.php';
+$autoloader = $options->root . '/.kcode/vendor/autoload.php';
 if (! is_file($autoloader)) {
     perfAuditFail('nikic/php-parser is not installed in .kcode/vendor; run kcode init first.');
 }
@@ -481,17 +545,26 @@ $parser = new ParserFactory()->createForHostVersion();
 $scanner = new PerfAuditScanner();
 $findings = [];
 $parseErrors = [];
-['scope' => $scope, 'files' => $files] = perfAuditFiles($options['root'], $options['targets']);
+$unreadable = [];
+$selection = perfAuditFiles($options->root, $options->targets);
 
-foreach ($files as $subject) {
+foreach ($selection->files as $subject) {
     if (! perfAuditNameable($subject)) {
         $parseErrors[] = perfAuditPrintable($subject);
 
         continue;
     }
+    $source = @file_get_contents($options->root . '/' . $subject);
+    if (false === $source) {
+        // A file that was not read was not audited.
+        $parseErrors[] = $subject;
+        $unreadable[] = $subject;
+
+        continue;
+    }
 
     try {
-        $ast = $parser->parse((string) file_get_contents($options['root'] . '/' . $subject)) ?? [];
+        $ast = $parser->parse($source) ?? [];
     } catch (PhpParserError) {
         $parseErrors[] = $subject;
 
@@ -499,25 +572,26 @@ foreach ($files as $subject) {
     }
     $occurrences = [];
     foreach ($scanner->scan($ast) as $hit) {
-        $key = $hit['rule'] . ':' . $hit['line'];
+        $key = $hit->rule . ':' . $hit->line;
         $occurrences[$key] = ($occurrences[$key] ?? 0) + 1;
         $findings[] = [
             'schema_version' => '1.0',
             'provider' => 'devkit-perf-audit',
-            'provider_version' => $options['provider_version'],
-            'provider_sha256' => $options['provider_sha256'],
-            'rule' => $hit['rule'],
+            'provider_version' => $options->providerVersion,
+            'provider_sha256' => $options->providerSha256,
+            'rule' => $hit->rule,
             'subject' => $subject,
-            'line' => $hit['line'],
+            'line' => $hit->line,
             'occurrence' => $occurrences[$key],
         ];
     }
 }
 
 echo json_encode([
-    'scope' => $scope,
-    'files_scanned' => count($files),
+    'scope' => $selection->scope,
+    'files_scanned' => count($selection->files),
     'parse_errors' => $parseErrors,
+    'unreadable' => $unreadable,
     'duration_ms' => intdiv(hrtime(true) - $started, 1_000_000),
     'findings' => $findings,
 ], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES) . "\n";

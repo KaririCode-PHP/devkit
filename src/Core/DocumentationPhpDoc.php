@@ -4,30 +4,29 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\PhpDoc;
+use KaririCode\Devkit\Documentation\PhpDocTag;
+
 /**
- * Inventory line-oriented PHPDoc tags without interpreting type expressions.
+ * Reads a docblock: its text, and the tags that start its lines. What a tag says of a type is not interpreted.
  *
- * @phpstan-type Tag array{name: string, value: string}
+ * @internal
  */
 final class DocumentationPhpDoc
 {
-    /** @return list<Tag> */
-    public function tags(?string $doc): array
+    public function read(string $text): PhpDoc
     {
-        if (null === $doc) {
-            return [];
-        }
+        return new PhpDoc($text, $this->tags($text));
+    }
 
-        $body = substr($doc, 3, -2);
-        $lines = preg_split('/\R/', $body);
-        if (false === $lines) {
-            return [];
-        }
+    /** @return list<PhpDocTag> */
+    private function tags(string $text): array
+    {
         $tags = [];
-        foreach ($lines as $line) {
+        foreach (TextLines::of(substr($text, \strlen('/**'), -\strlen('*/'))) as $line) {
             $line = ltrim(trim($line), "* \t");
             if (1 === preg_match('/^@([a-zA-Z][a-zA-Z0-9_-]*)(?:\s+(.*))?$/D', $line, $match)) {
-                $tags[] = ['name' => strtolower($match[1]), 'value' => trim($match[2] ?? '')];
+                $tags[] = new PhpDocTag(strtolower($match[1]), trim($match[2] ?? ''));
             }
         }
 

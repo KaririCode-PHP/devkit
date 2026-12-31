@@ -47,6 +47,9 @@ final class CognitiveComplexity
 {
     public const string REFERENCE_VERSION = '1.3.0';
 
+    /** The highest score that the Specification allows a method; a project may only ask for less. */
+    public const int LIMIT = 15;
+
     private const array NESTED_DECISIONS = [
         If_::class, For_::class, Foreach_::class, While_::class, Do_::class,
         Switch_::class, Match_::class, Catch_::class, Ternary::class,
@@ -91,24 +94,21 @@ final class CognitiveComplexity
     private function children(Node $node): iterable
     {
         foreach ($node->getSubNodeNames() as $name) {
-            $value = $node->{$name};
-            if ($value instanceof Node) {
-                yield $value;
-            } elseif (\is_array($value)) {
-                yield from $this->nodeItems($value);
-            }
+            yield from $this->nodes($node->{$name});
         }
     }
 
-    /** @param array<mixed> $values
-     *  @return iterable<Node>
-     */
-    private function nodeItems(array $values): iterable
+    /** @return iterable<Node> The nodes that a member of a node holds: the member itself, or the entries of a list */
+    private function nodes(mixed $member): iterable
     {
-        foreach ($values as $value) {
-            if ($value instanceof Node) {
-                yield $value;
+        if ($member instanceof Node) {
+            yield $member;
+        }
+        foreach (\is_array($member) ? $member : [] as $item) {
+            if (! $item instanceof Node) {
+                continue;
             }
+            yield $item;
         }
     }
 }

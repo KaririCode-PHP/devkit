@@ -6,10 +6,15 @@ namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationTraceability;
-use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
+use KaririCode\Devkit\Documentation\TraceabilityRecord;
 use Override;
 
-final class DocumentationTraceabilityCommand extends AbstractCommand
+/**
+ * Checks the links that docs/traceability.json declares between the documents, the code and the tests of a project.
+ *
+ * @internal
+ */
+final class DocumentationTraceabilityCommand extends AbstractDocumentationCommand
 {
     #[Override]
     public function name(): string
@@ -30,15 +35,17 @@ final class DocumentationTraceabilityCommand extends AbstractCommand
     }
 
     #[Override]
-    public function execute(Devkit $devkit, array $arguments): int
+    protected function document(Devkit $devkit, array $arguments): int
     {
         if ([] !== $arguments && ['--require-manifest'] !== $arguments) {
-            throw InvalidDocumentationCommandArgumentsException::withManifest();
+            $this->error('Expected --require-manifest or no arguments.');
+
+            return 2;
         }
 
         $report = new DocumentationTraceability()->build($devkit->context()->projectRoot, [] !== $arguments);
-        $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $this->line(json_encode(TraceabilityRecord::fields($report), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
-        return [] === $report['issues'] ? 0 : 1;
+        return [] === $report->issues ? 0 : 1;
     }
 }

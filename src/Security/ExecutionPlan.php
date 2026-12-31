@@ -7,6 +7,8 @@ namespace KaririCode\Devkit\Security;
 /**
  * What one security run executes: the provider adapters, the directory they run in and the environment
  * each process gets. SecurityOrchestrator checks the plan before anything runs.
+ *
+ * @internal
  */
 final readonly class ExecutionPlan
 {

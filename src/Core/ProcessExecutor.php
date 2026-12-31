@@ -11,25 +11,43 @@ use const STDIN;
 use const STDOUT;
 
 /**
- * Generic process executor used by all tool runners via composition.
+ * Runs the programs that kcode calls, on the host or in the container of the project, and captures what they answer.
  *
- * Handles process spawning, stdout/stderr capture, timing, and
- * exit-code collection. Binary resolution follows a three-tier
- * strategy:
- *
+ * It finds the binary of a tool in this order:
  *   1. `.kcode/vendor/bin/` (toolchain installed by kcode)
  *   2. Project-local `vendor/bin/` (composer-installed tools)
  *   3. Global PATH (system-wide tool installations; host mode only)
  *
- * When built with a ContainerRuntime (`--docker`), every command runs
- * through `docker compose exec` in the project's PHP container. The
- * project is mounted at the same absolute path, so commands need no
- * path translation.
+ * When built with a ContainerRuntime (`--docker`), a command runs through `docker compose exec` in the PHP container,
+ * unless its caller keeps it on the host. The project is mounted at the same absolute path, so commands need no path
+ * translation.
+ *
+ * @internal
  *
  * @since 1.0.0
  */
 final readonly class ProcessExecutor
 {
+    /** Exit status of a command that could not be started, as a shell reports it. */
+    public const int NOT_FOUND = 127;
+
+    /** Exit status of a command killed at its time limit, as timeout(1) reports it. */
+    public const int TIMED_OUT = 124;
+
+    /** The signal by its number: PHP names it in the pcntl extension, which Devkit does not require. */
+    private const int SIGKILL = 9;
+
+    private const int CHUNK_BYTES = 8192;
+
+    /** The longest wait for output: one second. */
+    private const int WAIT_US = 1_000_000;
+
+    /** The nanoseconds of a second, as hrtime() counts them. */
+    private const int SECOND = 1_000_000_000;
+
+    /** The nanoseconds of a microsecond. */
+    private const int MICROSECOND = 1_000;
+
     /**
      * @param bool $attachedOutputToStderr Send the standard output of attached commands to standard error, so that
      *                                     the standard output of kcode carries nothing but a JSON document
@@ -73,7 +91,7 @@ final readonly class ProcessExecutor
         $command = $this->prepare($command, $inContainer, false);
         $start = hrtime(true);
 
-        $process = proc_open(
+        $process = @proc_open(
             $command,
             [
                 0 => ['pipe', 'r'],
@@ -87,7 +105,7 @@ final readonly class ProcessExecutor
         if (! \is_resource($process)) {
             return new ToolResult(
                 toolName: $toolName,
-                exitCode: 127,
+                exitCode: self::NOT_FOUND,
                 stdout: '',
                 stderr: 'Failed to spawn process: ' . implode(' ', $command),
                 elapsedSeconds: 0.0,
@@ -96,26 +114,26 @@ final readonly class ProcessExecutor
 
         fclose($pipes[0]);
 
-        $deadline = null === $timeoutSeconds ? null : (float) $start / 1e9 + (float) $timeoutSeconds;
-        [$stdout, $stderr, $timedOut] = $this->drain($pipes[1], $pipes[2], $deadline);
+        $deadline = null === $timeoutSeconds ? null : self::deadline($start, $timeoutSeconds);
+        $output = $this->drain($pipes[1], $pipes[2], $deadline);
 
-        if ($timedOut) {
-            proc_terminate($process, 9);
+        if ($output->timedOut) {
+            proc_terminate($process, self::SIGKILL);
         }
 
         fclose($pipes[1]);
         fclose($pipes[2]);
 
         $exitCode = proc_close($process);
-        $elapsed = (hrtime(true) - $start) / 1_000_000_000;
+        $elapsed = (hrtime(true) - $start) / self::SECOND;
 
         return new ToolResult(
             toolName: $toolName,
-            exitCode: $timedOut ? 124 : $exitCode,
-            stdout: $stdout,
-            stderr: $stderr,
-            elapsedSeconds: round($elapsed, 3),
-            timedOut: $timedOut,
+            exitCode: $output->timedOut ? self::TIMED_OUT : $exitCode,
+            stdout: $output->stdout,
+            stderr: $output->stderr,
+            elapsedSeconds: round($elapsed, ToolResult::DECIMALS),
+            timedOut: $output->timedOut,
         );
     }
 
@@ -125,16 +143,18 @@ final readonly class ProcessExecutor
      * @param list<string> $command
      * @param bool         $inContainer Wrap with `docker compose exec` when containerized.
      * @param bool         $interactive Allocate a TTY in the container (only when STDIN is a terminal).
-     * @return int Exit code (127 when the process cannot be spawned)
+     * @return int Exit code (127, with a line on standard error, when the process cannot be spawned)
      */
     public function passthru(array $command, bool $inContainer = true, bool $interactive = false): int
     {
         $command = $this->prepare($command, $inContainer, $interactive && stream_isatty(STDIN));
 
-        $process = proc_open($command, [0 => STDIN, 1 => $this->attachedOutputToStderr ? STDERR : STDOUT, 2 => STDERR], $pipes, $this->workingDirectory);
+        $process = @proc_open($command, [0 => STDIN, 1 => $this->attachedOutputToStderr ? STDERR : STDOUT, 2 => STDERR], $pipes, $this->workingDirectory);
 
         if (! \is_resource($process)) {
-            return 127;
+            TerminalOutput::write(STDERR, "\033[31m✗\033[0m Cannot start \"{$command[0]}\". Check that it is installed and that this user may run it." . PHP_EOL);
+
+            return self::NOT_FOUND;
         }
 
         return proc_close($process);
@@ -175,13 +195,13 @@ final readonly class ProcessExecutor
         // Tier 1: .kcode/vendor/bin/ — tools installed by `kcode init`
         // This is the primary resolution path for the kcode toolchain.
         $kcodeBin = $this->workingDirectory . '/.kcode/vendor/bin/' . $basename;
-        if (is_file($kcodeBin) && is_executable($kcodeBin)) {
+        if (ProjectFiles::isRunnable($kcodeBin)) {
             return $kcodeBin;
         }
 
         // Tier 2: Project-local vendor binary (e.g. package has devkit as require-dev)
         $localBin = $this->workingDirectory . '/' . $vendorBin;
-        if (is_file($localBin) && is_executable($localBin)) {
+        if (ProjectFiles::isRunnable($localBin)) {
             return $localBin;
         }
 
@@ -214,10 +234,9 @@ final readonly class ProcessExecutor
      *
      * @param resource $stdoutPipe
      * @param resource $stderrPipe
-     * @param float|null $deadline The hrtime() reading, in seconds, after which reading stops; none when null
-     * @return array{string, string, bool} Both outputs, and whether the deadline passed first
+     * @param int|null $deadline The hrtime() reading after which reading stops; none when null
      */
-    private function drain($stdoutPipe, $stderrPipe, ?float $deadline = null): array
+    private function drain($stdoutPipe, $stderrPipe, ?int $deadline): CapturedOutput
     {
         stream_set_blocking($stdoutPipe, false);
         stream_set_blocking($stderrPipe, false);
@@ -226,23 +245,23 @@ final readonly class ProcessExecutor
         $open = ['stdout' => $stdoutPipe, 'stderr' => $stderrPipe];
 
         while ([] !== $open) {
-            $remaining = null === $deadline ? null : $deadline - (float) hrtime(true) / 1e9;
+            $wait = self::wait($deadline);
 
-            if (null !== $remaining && $remaining <= 0.0) {
-                return [$buffers['stdout'], $buffers['stderr'], true];
+            if (0 === $wait) {
+                return new CapturedOutput($buffers['stdout'], $buffers['stderr'], timedOut: true);
             }
 
             $read = array_values($open);
             $write = null;
             $except = null;
-            if (false === stream_select($read, $write, $except, 0, $this->wait($remaining))) {
+            if (false === stream_select($read, $write, $except, 0, $wait)) {
                 break;
             }
 
             $this->readPipes($open, $buffers);
         }
 
-        return [$buffers['stdout'], $buffers['stderr'], false];
+        return new CapturedOutput($buffers['stdout'], $buffers['stderr'], timedOut: false);
     }
 
     /**
@@ -252,7 +271,7 @@ final readonly class ProcessExecutor
     private function readPipes(array &$open, array &$buffers): void
     {
         foreach ($open as $name => $pipe) {
-            $chunk = fread($pipe, 8192);
+            $chunk = fread($pipe, self::CHUNK_BYTES);
 
             if (\is_string($chunk) && '' !== $chunk) {
                 $buffers[$name] .= $chunk;
@@ -264,9 +283,17 @@ final readonly class ProcessExecutor
         }
     }
 
-    /** The stream_select() wait in microseconds: one second, or what is left before the deadline if less. */
-    private function wait(?float $remaining): int
+    /** The hrtime() reading at which a command that started at another one has had its time. */
+    private static function deadline(int $start, int $timeoutSeconds): int
     {
-        return null === $remaining ? 1_000_000 : min(1_000_000, (int) ceil($remaining * 1e6));
+        return $start + $timeoutSeconds * self::SECOND;
+    }
+
+    /** The stream_select() wait in microseconds: WAIT_US, or what is left before the deadline if less, rounded up; 0 once it has passed. */
+    private static function wait(?int $deadline): int
+    {
+        return null === $deadline
+            ? self::WAIT_US
+            : min(self::WAIT_US, max(0, intdiv($deadline - hrtime(true) + self::MICROSECOND - 1, self::MICROSECOND)));
     }
 }

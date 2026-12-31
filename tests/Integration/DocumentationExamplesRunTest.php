@@ -139,6 +139,26 @@ final class DocumentationExamplesRunTest extends KcodeTestCase
         $this->assertStringContainsString('Result: incomplete.', $result['stdout']);
     }
 
+    /** 1 would say that an example failed. */
+    #[Test]
+    public function endsWithTwoWhenNoExampleRan(): void
+    {
+        $docker = \dirname($this->projectRoot) . '/bin/docker-that-fails';
+        file_put_contents($docker, "#!/bin/sh\nexit 3\n");
+        chmod($docker, 0o755);
+
+        $result = $this->kcode(['docs:examples:run', '--docker'], environment: ['KCODE_DOCKER_BINARY' => $docker]);
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringEndsWith("✗ Toolchain preparation failed (exit 3).\n", $result['stderr']);
+
+        file_put_contents($this->projectRoot . '/composer.json', '{');
+        $result = $this->kcode(['docs:examples:run']);
+
+        $this->assertSame([2, ''], [$result['exitCode'], $result['stdout']]);
+        $this->assertStringContainsString('is not valid JSON. Fix the file and run again.', $result['stderr']);
+    }
+
     #[Test]
     public function refusesAnUnknownArgumentAndATimeLimitOutOfRange(): void
     {

@@ -6,9 +6,19 @@ namespace KaririCode\Devkit\Security;
 
 use KaririCode\Devkit\Core\DirectoryTree;
 
-/** Private working directory of one command run, for the files of the tools it starts. */
+/**
+ * Private working directory of one command run, for the files of the tools it starts.
+ *
+ * @internal
+ */
 final readonly class Workspace
 {
+    /** Read, write and enter: nobody but the owner. */
+    public const int OWNER_ONLY = 0o700;
+
+    /** Random bytes of a name, so that no other run has the same one. */
+    private const int NAME_BYTES = 8;
+
     /**
      * @param list<string> $subdirectories Created inside the directory, in this order
      * @param string|null  $parent         Where to create it; the system's temporary directory when null
@@ -16,13 +26,13 @@ final readonly class Workspace
      */
     public static function create(string $prefix, array $subdirectories = [], ?string $parent = null): ?string
     {
-        $directory = ($parent ?? sys_get_temp_dir()) . '/' . $prefix . bin2hex(random_bytes(8));
-        $canonical = @mkdir($directory, 0o700) ? realpath($directory) : false;
+        $directory = ($parent ?? sys_get_temp_dir()) . '/' . $prefix . bin2hex(random_bytes(self::NAME_BYTES));
+        $canonical = @mkdir($directory, self::OWNER_ONLY) ? realpath($directory) : false;
         if (false === $canonical) {
             return null;
         }
         foreach ($subdirectories as $subdirectory) {
-            if (! @mkdir($canonical . '/' . $subdirectory, 0o700)) {
+            if (! @mkdir($canonical . '/' . $subdirectory, self::OWNER_ONLY)) {
                 self::remove($canonical);
 
                 return null;
@@ -40,6 +50,6 @@ final readonly class Workspace
         }
 
         // A directory a tool left unreadable stays behind; it holds working files of the tools, no report.
-        @DirectoryTree::remove($directory);
+        DirectoryTree::remove($directory);
     }
 }

@@ -8,9 +8,11 @@ use KaririCode\Devkit\Security\ConfigurationScope;
 use KaririCode\Devkit\Security\ExecutionBudget;
 use KaririCode\Devkit\Security\RuleEngine;
 use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\SemgrepAdapter;
 use KaririCode\Devkit\Security\SourceScope;
 use KaririCode\Devkit\Security\Workspace;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 require __DIR__ . '/../vendor/autoload.php';
 
@@ -46,7 +48,7 @@ require __DIR__ . '/../vendor/autoload.php';
     $scan = static function (string $root, RuleEngine $engine, bool $configuration) use ($work, $tools): array {
         [$path, $digest, $version] = $tools[$engine->value];
         $scope = $configuration ? new ConfigurationScope($root) : new SourceScope($root, ['src']);
-        $adapter = new SemgrepAdapter($version, $digest, $scope, $work . '/rules', $engine);
+        $adapter = new SemgrepAdapter($version, Sha256::from($digest), $scope, $work . '/rules', $engine);
         $result = new BoundedExecutor()->execute(
             [$path, ...$adapter->arguments()],
             $root,
@@ -55,7 +57,7 @@ require __DIR__ . '/../vendor/autoload.php';
         );
 
         return array_map(static function (SecurityFinding $finding): array {
-            $fields = $finding->toArray();
+            $fields = SecurityFindingRecord::fields($finding);
             unset($fields['provider'], $fields['provider_version'], $fields['provider_sha256']);
 
             return $fields;

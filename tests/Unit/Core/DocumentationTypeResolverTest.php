@@ -6,22 +6,41 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationNamespaceResolver;
 use KaririCode\Devkit\Core\DocumentationTypeResolver;
+use KaririCode\Devkit\Documentation\ContextualName;
+use KaririCode\Devkit\Documentation\DeclarationPrefix;
+use KaririCode\Devkit\Documentation\Member;
+use KaririCode\Devkit\Documentation\MemberKind;
+use KaririCode\Devkit\Documentation\Method;
+use KaririCode\Devkit\Documentation\MethodTypes;
+use KaririCode\Devkit\Documentation\NamespaceContext;
+use KaririCode\Devkit\Documentation\Parameter;
+use KaririCode\Devkit\Documentation\SymbolKind;
+use KaririCode\Devkit\Documentation\TypeAtom;
+use KaririCode\Devkit\Documentation\TypeAtomKind;
+use KaririCode\Devkit\Documentation\TypeResolution;
+use KaririCode\Devkit\Documentation\TypeResolutions;
+use KaririCode\Devkit\Documentation\TypeResolutionsRecord;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(DocumentationTypeResolver::class)]
+#[CoversClass(TypeAtom::class)]
+#[CoversClass(TypeAtomKind::class)]
+#[CoversClass(TypeResolution::class)]
+#[CoversClass(TypeResolutions::class)]
+#[CoversClass(TypeResolutionsRecord::class)]
+#[CoversClass(MethodTypes::class)]
+#[CoversClass(ContextualName::class)]
 final class DocumentationTypeResolverTest extends TestCase
 {
-    private const array CONTEXT = ['namespace' => 'Demo', 'imports' => ['clock' => 'Vendor\\Clock']];
-
     #[Test]
     public function resolvesBuiltinAndClassLikeAtomsInTheContextOfTheDeclaration(): void
     {
-        $resolver = $this->resolver('Demo\\Child', 'class', 'Demo\\Base');
+        $resolver = $this->resolver('Demo\\Child', SymbolKind::Class_, 'Demo\\Base');
 
         $this->assertNull($resolver->resolve(null));
-        $this->assertSame(['expression' => '?int', 'atoms' => [$this->builtin('int')], 'complete' => true], $resolver->resolve('?int'));
+        $this->assertSame(['expression' => '?int', 'atoms' => [$this->builtin('int')], 'complete' => true], $this->fields($resolver->resolve('?int')));
         $this->assertSame([
             'expression' => '\\Vendor\\Clock|\\Demo\\Local|\\Root\\Item|\\Demo\\Other',
             'atoms' => [
@@ -31,7 +50,7 @@ final class DocumentationTypeResolverTest extends TestCase
                 ['raw' => 'namespace\\Other', 'kind' => 'class-like', 'target' => 'Demo\\Other'],
             ],
             'complete' => true,
-        ], $resolver->resolve('Clock|Local|\\Root\\Item|namespace\\Other'));
+        ], $this->fields($resolver->resolve('Clock|Local|\\Root\\Item|namespace\\Other')));
         $this->assertSame([
             'expression' => '(\\Demo\\Countable&\\Demo\\Traversable)|null',
             'atoms' => [
@@ -40,8 +59,13 @@ final class DocumentationTypeResolverTest extends TestCase
                 $this->builtin('null'),
             ],
             'complete' => true,
-        ], $resolver->resolve('(Countable&Traversable)|null'));
-        $this->assertSame(['expression' => 'callable', 'atoms' => [$this->builtin('callable')], 'complete' => true], $resolver->resolve('callable'));
+        ], $this->fields($resolver->resolve('(Countable&Traversable)|null')));
+        $this->assertSame(['expression' => 'callable', 'atoms' => [$this->builtin('callable')], 'complete' => true], $this->fields($resolver->resolve('callable')));
+        $this->assertSame([
+            'expression' => 'int|\\Demo\\Child',
+            'atoms' => [['raw' => 'INT', 'kind' => 'builtin', 'target' => 'int'], ['raw' => 'SELF', 'kind' => 'contextual', 'target' => 'Demo\\Child']],
+            'complete' => true,
+        ], $this->fields($resolver->resolve('INT|SELF')), 'PHP takes these names in any case.');
     }
 
     #[Test]
@@ -55,7 +79,7 @@ final class DocumentationTypeResolverTest extends TestCase
                 ['raw' => 'static', 'kind' => 'contextual', 'target' => null],
             ],
             'complete' => false,
-        ], $this->resolver('Demo\\Child', 'class', 'Demo\\Base')->resolve('self|parent|static'));
+        ], $this->fields($this->resolver('Demo\\Child', SymbolKind::Class_, 'Demo\\Base')->resolve('self|parent|static')));
         $this->assertSame([
             'expression' => '\\Demo\\Contract|parent',
             'atoms' => [
@@ -63,10 +87,10 @@ final class DocumentationTypeResolverTest extends TestCase
                 ['raw' => 'parent', 'kind' => 'contextual', 'target' => null],
             ],
             'complete' => false,
-        ], $this->resolver('Demo\\Contract', 'interface', null)->resolve('self|parent'));
+        ], $this->fields($this->resolver('Demo\\Contract', SymbolKind::Interface, null)->resolve('self|parent')));
         $this->assertSame(
             ['expression' => 'self', 'atoms' => [['raw' => 'self', 'kind' => 'contextual', 'target' => null]], 'complete' => false],
-            $this->resolver('Demo\\Shared', 'trait', null)->resolve('self'),
+            $this->fields($this->resolver('Demo\\Shared', SymbolKind::Trait, null)->resolve('self')),
         );
     }
 
@@ -77,17 +101,18 @@ final class DocumentationTypeResolverTest extends TestCase
             'expression' => 'array<int,string>',
             'atoms' => [$this->builtin('array'), $this->builtin('int'), $this->builtin('string')],
             'complete' => false,
-        ], $this->resolver('Demo\\Child', 'class', null)->resolve('array<int, string>'));
+        ], $this->fields($this->resolver('Demo\\Child', SymbolKind::Class_, null)->resolve('array<int, string>')));
     }
 
     #[Test]
     public function collectsTheTypesOfEachMethodAndMember(): void
     {
-        $method = ['returnType' => 'self', 'parameterDetails' => [['type' => 'Clock'], ['type' => null]]];
-        $member = ['type' => 'int'];
+        $prefix = new DeclarationPrefix();
+        $method = new Method('make', 4, 'function make(Clock $clock, $untyped): self', 'Clock $clock, $untyped', [new Parameter('clock', 0, 4, 'Clock'), new Parameter('untyped', 1, 4, null)], 'self', false, $prefix);
+        $typed = new Member(MemberKind::Property, 'size', 5, 'int', $prefix, null, 'public int $size;', null, []);
+        $untyped = new Member(MemberKind::Property, 'legacy', 6, null, $prefix, null, 'public $legacy;', null, []);
 
-        // Only the types are read: the rest of each method and member does not matter here.
-        $types = $this->resolver('Demo\\Child', 'class', null)->collect([$method], [$member, ['type' => null]]);
+        $types = $this->resolver('Demo\\Child', SymbolKind::Class_, null)->collect([$method], [$typed, $untyped]);
 
         $this->assertSame([
             'methods' => [[
@@ -95,12 +120,21 @@ final class DocumentationTypeResolverTest extends TestCase
                 'parameters' => [['expression' => '\\Vendor\\Clock', 'atoms' => [['raw' => 'Clock', 'kind' => 'class-like', 'target' => 'Vendor\\Clock']], 'complete' => true], null],
             ]],
             'members' => [['expression' => 'int', 'atoms' => [$this->builtin('int')], 'complete' => true], null],
-        ], $types);
+        ], TypeResolutionsRecord::fields($types));
     }
 
-    private function resolver(string $owner, string $kind, ?string $parent): DocumentationTypeResolver
+    private function resolver(string $owner, SymbolKind $kind, ?string $parent): DocumentationTypeResolver
     {
-        return new DocumentationTypeResolver(new DocumentationNamespaceResolver([]), self::CONTEXT, $owner, $kind, $parent);
+        return new DocumentationTypeResolver(new DocumentationNamespaceResolver([]), new NamespaceContext('Demo', ['clock' => 'Vendor\\Clock']), $owner, $kind, $parent);
+    }
+
+    /** The resolution of one type as `docs:extract` lists it. */
+    private function fields(?TypeResolution $type): mixed
+    {
+        $members = TypeResolutionsRecord::fields(new TypeResolutions(members: [$type]))['members'];
+        $this->assertIsArray($members);
+
+        return $members[0];
     }
 
     /** @return array{raw: string, kind: string, target: string} */

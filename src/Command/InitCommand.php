@@ -7,14 +7,19 @@ namespace KaririCode\Devkit\Command;
 use const DIRECTORY_SEPARATOR;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\DevkitConfig;
 use KaririCode\Devkit\Core\GitIgnoreChange;
 use KaririCode\Devkit\Core\MigrationDetector;
+use KaririCode\Devkit\Core\ProjectContext;
+use KaririCode\Devkit\Core\ProjectFiles;
+use KaririCode\Devkit\Core\ToolsPin;
+use KaririCode\Devkit\Exception\UnreadableProjectFileException;
 use Override;
 
 use const PHP_EOL;
 
 /**
- * Generates all config files inside `.kcode/` and installs dev tools.
+ * Sets up a project for kcode: generates the files of `.kcode/` and installs the tools.
  *
  * On `kcode init`, writes all tool configs (phpunit.xml.dist, phpstan.neon, etc.)
  * to `.kcode/` via the registered generators, then runs `composer install
@@ -24,6 +29,8 @@ use const PHP_EOL;
  *   --config         Scaffold a `devkit.php` override file in the project root
  *   --skip-install   Generate configs only (skip composer install step)
  *   --lock           Pin the installed tool versions in `devkit.lock` (commit it)
+ *
+ * @internal
  *
  * @since 1.0.0
  */
@@ -86,7 +93,7 @@ final class InitCommand extends AbstractCommand
             $this->info('Dev tools installed in .kcode/vendor/bin/');
 
             if ($this->hasFlag($arguments, '--lock')) {
-                if ($devkit->lockTools()) {
+                if (ToolsPin::Written === $devkit->lockTools()) {
                     $this->info('Pinned tool versions in devkit.lock — commit it for reproducible gates.');
                 } else {
                     $this->warning('Could not write devkit.lock: .kcode/composer.lock not found.');
@@ -100,6 +107,19 @@ final class InitCommand extends AbstractCommand
         }
 
         // ── Phase 4: Hint about redundant legacy configs ──────────────────
+        try {
+            $this->hintAtMigration($context);
+        } catch (UnreadableProjectFileException $unreadable) {
+            // What init was asked for is done; only the hint is missing.
+            $this->warning($unreadable->getMessage());
+        }
+
+        return 0;
+    }
+
+    /** Say which root configs are in use, and what kcode replaces in the project. */
+    private function hintAtMigration(ProjectContext $context): void
+    {
         // With root_configs enabled, root tool configs are in use, not redundant.
         $migration = $this->detector->detect($context->projectRoot, $context->rootConfigs);
 
@@ -119,8 +139,6 @@ final class InitCommand extends AbstractCommand
             ));
             $this->line("  Run \033[1mkcode migrate\033[0m to review and clean up.");
         }
-
-        return 0;
     }
 
     /** Say what changed in .gitignore, and nothing when a line already ignored .kcode/. */
@@ -140,7 +158,7 @@ final class InitCommand extends AbstractCommand
 
     private function scaffoldDevkitConfig(string $projectRoot): void
     {
-        $configPath = $projectRoot . DIRECTORY_SEPARATOR . 'devkit.php';
+        $configPath = $projectRoot . DIRECTORY_SEPARATOR . DevkitConfig::FILE;
 
         if (is_file($configPath)) {
             $this->warning('devkit.php already exists — skipping scaffold.');
@@ -162,6 +180,7 @@ final class InitCommand extends AbstractCommand
              *
              * Merge semantics:
              *   - cs_fixer_rules → MERGED with selected profile defaults (your rules win on conflict)
+             *   - tools          → MERGED with the default tools (your version constraints win)
              *   - rector_sets    → REPLACES selected profile defaults entirely
              *   - All others     → REPLACES the auto-detected value
              *
@@ -183,8 +202,8 @@ final class InitCommand extends AbstractCommand
                 // 'php_version'   => '8.4',
 
                 // ── Static Analysis ───────────────────────────────────────
-                // 'phpstan_level' => 9,       // 0–9 (default: 9)
-                // 'psalm_level'   => 3,       // 1–9 (default: 3)
+                // 'phpstan_level' => 9,       // 0–10, the highest is the strictest (default: 9)
+                // 'psalm_level'   => 3,       // 1–8, the lowest is the strictest (default: 3)
 
                 // ── Directories ───────────────────────────────────────────
                 // 'source_dirs'   => ['src'],
@@ -214,9 +233,9 @@ final class InitCommand extends AbstractCommand
                 //     'SetList::TYPE_DECLARATION',
                 // ],
 
-                // ── Tool Versions (informational) ─────────────────────────
+                // ── Tools (MERGED: changes a version or adds a package) ───
                 // 'tools' => [
-                //     'phpunit'      => '^11.0',
+                //     'phpunit'      => '^12.5',
                 //     'phpstan'      => '^2.0',
                 //     'php-cs-fixer' => '^3.64',
                 //     'rector'       => '^2.0',
@@ -225,7 +244,7 @@ final class InitCommand extends AbstractCommand
             ];
             PHP_WRAP;
 
-        file_put_contents($configPath, $content . PHP_EOL);
+        ProjectFiles::write($configPath, $content . PHP_EOL);
 
         $this->line();
         $this->info('Scaffolded devkit.php in project root.');

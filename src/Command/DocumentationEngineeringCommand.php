@@ -8,10 +8,17 @@ use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationEvidenceIntegrity;
 use KaririCode\Devkit\Core\DocumentationTraceability;
 use KaririCode\Devkit\Core\DocumentationTraceabilityCoverage;
-use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
+use KaririCode\Devkit\Documentation\EvidenceRecord;
+use KaririCode\Devkit\Documentation\TraceabilityCoverageRecord;
 use Override;
 
-final class DocumentationEngineeringCommand extends AbstractCommand
+/**
+ * Checks the evidence files of a project against their pinned digests, or measures which specifications and interfaces
+ * are linked to an implementation and to a test.
+ *
+ * @internal
+ */
+final class DocumentationEngineeringCommand extends AbstractDocumentationCommand
 {
     public function __construct(private readonly bool $evidence) {}
 
@@ -34,22 +41,24 @@ final class DocumentationEngineeringCommand extends AbstractCommand
     }
 
     #[Override]
-    public function execute(Devkit $devkit, array $arguments): int
+    protected function document(Devkit $devkit, array $arguments): int
     {
         if ([] !== $arguments && ['--strict'] !== $arguments) {
-            throw InvalidDocumentationCommandArgumentsException::withStrictMode();
+            $this->error('Expected --strict or no arguments.');
+
+            return 2;
         }
         $root = $devkit->context()->projectRoot;
         $strict = [] !== $arguments;
         if ($this->evidence) {
             $report = new DocumentationEvidenceIntegrity()->verify($root, $strict);
+            $document = EvidenceRecord::fields($report);
         } else {
-            $traceability = new DocumentationTraceability()->build($root, $strict);
-            $report = new DocumentationTraceabilityCoverage()->build($traceability['sources'], $traceability['contracts'], $traceability['links'], $strict);
-            $report['issues'] = [...$traceability['issues'], ...$report['issues']];
+            $report = new DocumentationTraceabilityCoverage()->build(new DocumentationTraceability()->build($root, $strict), $strict);
+            $document = TraceabilityCoverageRecord::fields($report);
         }
-        $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $this->line(json_encode($document, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
-        return [] === $report['issues'] ? 0 : 1;
+        return [] === $report->issues ? 0 : 1;
     }
 }

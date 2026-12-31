@@ -5,16 +5,23 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 use KaririCode\Devkit\Exception\InvalidProviderScanReportException;
+use KaririCode\Devkit\ValueObject\Sha256;
+use KaririCode\Devkit\ValueObject\ToolVersion;
 
+/**
+ * What one provider reported about one scope: its status and its normalized findings, never its raw output.
+ *
+ * @internal
+ */
 final readonly class ProviderScanReport
 {
     /** Most findings one provider report holds. */
     public const int MAX_FINDINGS = 10_000;
 
     public string $provider;
-    public string $version;
-    public string $sha256;
-    public string $scope;
+    public ToolVersion $version;
+    public Sha256 $sha256;
+    public Sha256 $scope;
 
     /** @var list<SecurityFinding> */
     public array $findings;
@@ -22,11 +29,7 @@ final readonly class ProviderScanReport
     /** @param list<SecurityFinding> $findings */
     public function __construct(ReportOrigin $origin, public ScanStatus $status, array $findings)
     {
-        if (1 !== preg_match('/\A[a-z][a-z0-9-]{0,63}\z/', $origin->provider)
-            || 1 !== preg_match('/\A[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}\z/', $origin->version)
-            || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $origin->sha256)
-            || 1 !== preg_match('/\A[0-9a-f]{64}\z/', $origin->scope)
-            || ! array_is_list($findings) || \count($findings) > self::MAX_FINDINGS) {
+        if (! array_is_list($findings) || \count($findings) > self::MAX_FINDINGS) {
             throw InvalidProviderScanReportException::malformedMetadata();
         }
         $copy = [];

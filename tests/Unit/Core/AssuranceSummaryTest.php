@@ -6,19 +6,43 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use FilesystemIterator;
 use InvalidArgumentException;
+use KaririCode\Devkit\Core\AssuranceControl;
+use KaririCode\Devkit\Core\AssuranceDecision;
+use KaririCode\Devkit\Core\AssuranceExecution;
 use KaririCode\Devkit\Core\AssurancePlan;
+use KaririCode\Devkit\Core\AssuranceProfile;
+use KaririCode\Devkit\Core\AssuranceRun;
+use KaririCode\Devkit\Core\AssuranceRunReader;
+use KaririCode\Devkit\Core\AssuranceRunRecord;
+use KaririCode\Devkit\Core\AssuranceStatus;
 use KaririCode\Devkit\Core\AssuranceSummary;
+use KaririCode\Devkit\Core\AssuranceTools;
+use KaririCode\Devkit\Core\ControlReason;
+use KaririCode\Devkit\Core\ControlResult;
+use KaririCode\Devkit\Core\DecisionReason;
+use KaririCode\Devkit\Core\DecisionReasonKind;
 use KaririCode\Devkit\Core\DocumentationKnowledgeExport;
+use KaririCode\Devkit\Core\OwnerDocuments;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Core\RecordedReport;
+use KaririCode\Devkit\Core\ReportFile;
+use KaririCode\Devkit\Core\SummaryRefusal;
+use KaririCode\Devkit\Documentation\KnowledgeExportRecord;
 use KaririCode\Devkit\Security\EvidenceContext;
+use KaririCode\Devkit\Security\PackageVersion;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\ReportOrigin;
+use KaririCode\Devkit\Security\RunId;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityEvidence;
-use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\SecurityFindingReader;
 use KaririCode\Devkit\Security\SecurityPolicy;
+use KaririCode\Devkit\Security\SecurityPolicyReader;
+use KaririCode\Devkit\Tests\Unit\Support\Versions;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -27,17 +51,19 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
 
-/**
- * @phpstan-import-type Result from AssuranceSummary
- * @phpstan-import-type Evidence from AssuranceSummary
- * @phpstan-import-type Context from AssuranceSummary
- * @phpstan-import-type Verification from AssuranceSummary
- */
+#[CoversClass(AssuranceDecision::class)]
+#[CoversClass(AssuranceRun::class)]
+#[CoversClass(AssuranceRunReader::class)]
+#[CoversClass(AssuranceRunRecord::class)]
 #[CoversClass(AssuranceSummary::class)]
+#[CoversClass(AssuranceTools::class)]
+#[CoversClass(ControlResult::class)]
+#[CoversClass(DecisionReason::class)]
+#[CoversClass(OwnerDocuments::class)]
+#[CoversClass(RecordedReport::class)]
+#[CoversClass(SummaryRefusal::class)]
 final class AssuranceSummaryTest extends TestCase
 {
-    private const array TOOLS = ['kcode' => '1.3.1', 'php' => '8.4.21', 'execution' => 'host', 'toolchain_lock_sha256' => null, 'packages' => [['name' => 'phpstan/phpstan', 'version' => '2.4.0']]];
-
     private string $directory;
 
     protected function setUp(): void
@@ -56,46 +82,49 @@ final class AssuranceSummaryTest extends TestCase
         rmdir($this->directory);
     }
 
-    /** @return Context */
-    private function context(): array
+    private function source(): ScannedSource
     {
-        return ['revision' => str_repeat('a', 40), 'source_sha256' => str_repeat('b', 64), 'dirty' => false];
+        return new ScannedSource(GitRevision::from(str_repeat('a', 40)), Sha256::from(str_repeat('b', 64)), dirty: false);
+    }
+
+    private function tools(AssuranceExecution $execution = AssuranceExecution::Host, ?Sha256 $lock = null): AssuranceTools
+    {
+        return new AssuranceTools('1.3.1', '8.4.21', $execution, $lock, [new PackageVersion('phpstan/phpstan', '2.4.0')]);
     }
 
     /** @param array<string, mixed> $changes What the project changes in the fast profile */
     private function plan(array $changes = []): AssurancePlan
     {
-        return AssurancePlan::resolve(['profiles' => ['fast' => $changes]], 'fast');
+        return AssurancePlan::resolve(['profiles' => ['fast' => $changes]], AssuranceProfile::Fast);
     }
 
-    /**
-     * @param list<Evidence> $evidence
-     * @return Result
-     */
-    private function recorded(string $id, string $status = 'passed', array $evidence = []): array
+    /** @param list<RecordedReport> $evidence */
+    private function recorded(string $id, string $status = 'passed', array $evidence = []): ControlResult
     {
-        return [
-            'id' => $id, 'status' => $status, 'reason' => AssuranceSummary::REASONS[$status][0] ?? 'completed',
-            'exit_code' => ['passed' => 0, 'failed' => 1, 'error' => 2][$status] ?? null, 'duration_ms' => 12, 'evidence' => $evidence,
-        ];
+        $reason = match (AssuranceStatus::from($status)) {
+            AssuranceStatus::Passed => ControlReason::Completed,
+            AssuranceStatus::Failed => ControlReason::Findings,
+            AssuranceStatus::Unavailable => ControlReason::ToolNotInstalled,
+            AssuranceStatus::Error => ControlReason::UnexpectedExitStatus,
+        };
+
+        return new ControlResult(AssuranceControl::from($id), $reason, ['passed' => 0, 'failed' => 1, 'error' => 2][$status] ?? null, 12, $evidence);
     }
 
-    /** @return Evidence */
-    private function file(string $name, string $bytes): array
+    private function file(string $name, string $bytes): RecordedReport
     {
         file_put_contents($this->directory . '/' . $name, $bytes);
 
-        return ['file' => $name, 'sha256' => hash('sha256', $bytes), 'bytes' => \strlen($bytes)];
+        return new RecordedReport(ReportFile::from($name), Sha256::of($bytes), \strlen($bytes));
     }
 
     /**
      * Writes the summary of a run and returns its digest.
-     * @param list<Result> $results
-     * @param Context|null $context
+     * @param list<ControlResult> $results
      */
-    private function summary(AssurancePlan $plan, array $results, ?array $context = null): string
+    private function summary(AssurancePlan $plan, array $results, ?ScannedSource $source = null): string
     {
-        $bytes = AssuranceSummary::create($context ?? $this->context(), $plan, $results, ['project' => 'example/library', 'tools' => self::TOOLS]);
+        $bytes = AssuranceSummary::create(new AssuranceRun('example/library', $source ?? $this->source(), $plan, $results, $this->tools()));
         file_put_contents($this->directory . '/' . AssuranceSummary::FILE, $bytes);
 
         return hash('sha256', $bytes);
@@ -115,13 +144,24 @@ final class AssuranceSummaryTest extends TestCase
         return hash('sha256', $bytes);
     }
 
-    /**
-     * @param Context|null $context
-     * @return Verification
-     */
-    private function verify(string $digest, ?array $context = null, ?SecurityConfiguration $configuration = null, ?SecurityPolicy $policy = null): array
+    private function verify(string $digest, ?ScannedSource $source = null, ?OwnerDocuments $documents = null): AssuranceDecision|SummaryRefusal
     {
-        return AssuranceSummary::verify($this->directory, $digest, $context ?? $this->context(), [$configuration, $policy]);
+        return AssuranceSummary::verify($this->directory, Sha256::from($digest), $source ?? $this->source(), $documents);
+    }
+
+    /** @return array<string, mixed> The decision a summary that verifies repeats, as it records it */
+    private function decision(string $digest): array
+    {
+        $verification = $this->verify($digest);
+        $this->assertInstanceOf(AssuranceDecision::class, $verification);
+
+        return AssuranceRunRecord::decision($verification);
+    }
+
+    /** What the summary is refused with; `verified` when it is not. */
+    private function reason(AssuranceDecision|SummaryRefusal $verification): string
+    {
+        return $verification instanceof SummaryRefusal ? $verification->value : 'verified';
     }
 
     private function configuration(): SecurityConfiguration
@@ -133,21 +173,26 @@ final class AssuranceSummaryTest extends TestCase
 
     private function policy(string $threshold = 'high'): SecurityPolicy
     {
-        return SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => $threshold]);
+        return SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => $threshold]);
+    }
+
+    private function documents(string $threshold = 'high'): OwnerDocuments
+    {
+        return new OwnerDocuments($this->configuration(), $this->policy($threshold));
     }
 
     /** Scan evidence of the context of this test: a complete scan without findings, one blocking finding, or a provider that did not run. */
-    private function scan(string $outcome = 'passed', ?string $revision = null): string
+    private function scan(string $outcome = 'passed', ?GitRevision $revision = null): string
     {
-        $revision ??= $this->context()['revision'];
-        $evidence = new EvidenceContext($this->configuration(), $this->policy(), new ScannedSource($revision, $this->context()['source_sha256'], false), str_repeat('c', 32));
+        $source = new ScannedSource($revision ?? $this->source()->revision, $this->source()->sha256, dirty: false);
+        $evidence = new EvidenceContext($this->configuration(), $this->policy(), $source, RunId::random());
         $scope = SecurityEvidence::scope($evidence);
-        $finding = SecurityFinding::fromArray([
+        $finding = SecurityFindingReader::read([
             'schema_version' => '1.0', 'provider' => 'audit', 'provider_version' => '1.0', 'provider_sha256' => str_repeat('a', 64), 'rule' => 'rule',
             'category' => 'sast', 'subject_kind' => 'source', 'subject' => 'src/File.php', 'line' => 1, 'occurrence' => 'case-1', 'severity' => 'critical',
             'confidence' => 'low', 'cwe' => null, 'cve' => null, 'cvss_tenths' => null, 'cvss_vector' => null,
         ]);
-        $report = new ProviderScanReport(new ReportOrigin('audit', '1.0', str_repeat('a', 64), $scope), 'incomplete' === $outcome ? ScanStatus::Unavailable : ScanStatus::Complete, 'failed' === $outcome ? [$finding] : []);
+        $report = new ProviderScanReport(new ReportOrigin('audit', Versions::of('1.0'), Sha256::from(str_repeat('a', 64)), $scope), 'incomplete' === $outcome ? ScanStatus::Unavailable : ScanStatus::Complete, 'failed' === $outcome ? [$finding] : []);
 
         return SecurityEvidence::create($evidence, [$report]);
     }
@@ -161,18 +206,18 @@ final class AssuranceSummaryTest extends TestCase
         file_put_contents($root . '/LICENSE', 'MIT');
         file_put_contents($root . '/src/Service.php', '<?php /** Service. */ class Service {}');
 
-        return json_encode(new DocumentationKnowledgeExport()->build($root, $provenance), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+        return json_encode(KnowledgeExportRecord::fields(new DocumentationKnowledgeExport()->build($root, $provenance)), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
     }
 
     #[Test]
     public function theDecisionFollowsFromTheStatusOfEveryControl(): void
     {
         $controls = $this->plan(['security-scan' => ['required' => false], 'tests' => true])->controls;
-        $decide = fn(string ...$statuses): array => AssuranceSummary::decide($controls, array_map(
-            fn(string $id, string $status): array => $this->recorded($id, $status),
+        $decide = fn(string ...$statuses): array => AssuranceRunRecord::decision(AssuranceDecision::of($controls, array_map(
+            fn(string $id, string $status): ControlResult => $this->recorded($id, $status),
             \array_slice(['style', 'static-analysis', 'tests', 'security-scan'], 0, \count($statuses)),
             $statuses,
-        ));
+        )));
 
         $this->assertSame(['outcome' => 'passed', 'reasons' => []], $decide('passed', 'passed', 'passed', 'passed'));
         // An optional control may be unavailable; a required one may not.
@@ -183,33 +228,60 @@ final class AssuranceSummaryTest extends TestCase
         $this->assertSame(['outcome' => 'failed', 'reasons' => ['control_failed:security-scan']], $decide('passed', 'passed', 'passed', 'failed'));
         $this->assertSame(['outcome' => 'incomplete', 'reasons' => ['control_error:security-scan']], $decide('passed', 'passed', 'passed', 'error'));
         $this->assertSame(['outcome' => 'incomplete', 'reasons' => ['control_failed:style', 'control_error:static-analysis']], $decide('failed', 'error', 'passed', 'passed'));
-        // A control without a result, or with a status that is not one, was not run.
+        // A control without a result was not run.
         $this->assertSame(['outcome' => 'incomplete', 'reasons' => ['control_not_run:tests', 'control_not_run:security-scan']], $decide('passed', 'passed'));
-        $this->assertSame(['outcome' => 'incomplete', 'reasons' => ['control_not_run:style']], $decide('skipped', 'passed', 'passed', 'passed'));
     }
 
     #[Test]
     public function theSummaryRecordsTheSourceThePolicyTheResultsAndTheDecision(): void
     {
-        $plan = $this->plan(['secrets' => false, 'style' => false, 'tests' => ['required' => false, 'arguments' => ['--suite=Unit']]]);
-        $results = [$this->recorded('static-analysis'), $this->recorded('tests', 'failed')];
-        $bytes = AssuranceSummary::create($this->context(), $plan, $results, ['project' => 'example/library', 'tools' => self::TOOLS]);
+        $plan = $this->plan(['secrets' => false, 'style' => false, 'tests' => ['required' => false, 'arguments' => ['--suite=Unit']], 'architecture' => true]);
+        $architecture = $this->recorded('architecture', evidence: [new RecordedReport(ReportFile::Architecture, Sha256::from(str_repeat('e', 64)), 7)]);
+        $results = [$this->recorded('static-analysis'), $this->recorded('tests', 'failed'), $architecture];
+        $run = new AssuranceRun('example/library', $this->source(), $plan, $results, $this->tools(AssuranceExecution::Docker, Sha256::from(str_repeat('d', 64))));
+        $bytes = AssuranceSummary::create($run);
 
-        $this->assertSame($bytes, AssuranceSummary::create($this->context(), $plan, $results, ['project' => 'example/library', 'tools' => self::TOOLS]));
+        $this->assertSame($bytes, AssuranceSummary::create($run));
         $this->assertStringEndsWith("}\n", $bytes);
-        $document = json_decode($bytes, true, 16, JSON_THROW_ON_ERROR);
-        $this->assertIsArray($document);
-        $this->assertSame(['schema_version', 'project', 'context', 'profile', 'policy', 'results', 'tools', 'decision', 'limitations'], array_keys($document));
-        $this->assertSame('1.0', $document['schema_version']);
-        $this->assertSame(['name' => 'example/library'], $document['project']);
-        $this->assertSame($this->context(), $document['context']);
-        $this->assertSame('fast', $document['profile']);
-        $this->assertSame(['controls' => $plan->controls, 'disabled' => ['style']], $document['policy']);
-        $this->assertSame($results, $document['results']);
-        $this->assertSame(self::TOOLS, $document['tools']);
-        $this->assertSame(['outcome' => 'failed', 'reasons' => ['control_failed:tests']], $document['decision']);
-        $this->assertCount(3, $document['limitations']);
-        $this->assertNull(json_decode(AssuranceSummary::create($this->context(), $plan, $results, ['project' => null, 'tools' => self::TOOLS]), true, 16, JSON_THROW_ON_ERROR)['project']['name']);
+        $this->assertSame([
+            'schema_version' => '1.0',
+            'project' => ['name' => 'example/library'],
+            'context' => ['revision' => str_repeat('a', 40), 'source_sha256' => str_repeat('b', 64), 'dirty' => false],
+            'profile' => 'fast',
+            'policy' => [
+                'controls' => [
+                    ['id' => 'static-analysis', 'category' => 'quality', 'command' => ['analyse'], 'required' => true, 'origin' => 'profile'],
+                    ['id' => 'tests', 'category' => 'quality', 'command' => ['test', '--suite=Unit'], 'required' => false, 'origin' => 'project'],
+                    ['id' => 'architecture', 'category' => 'architecture', 'command' => ['docs:architecture'], 'required' => true, 'origin' => 'project'],
+                ],
+                'disabled' => ['style'],
+            ],
+            'results' => [
+                ['id' => 'static-analysis', 'status' => 'passed', 'reason' => 'completed', 'exit_code' => 0, 'duration_ms' => 12, 'evidence' => []],
+                ['id' => 'tests', 'status' => 'failed', 'reason' => 'findings', 'exit_code' => 1, 'duration_ms' => 12, 'evidence' => []],
+                ['id' => 'architecture', 'status' => 'passed', 'reason' => 'completed', 'exit_code' => 0, 'duration_ms' => 12, 'evidence' => [['file' => 'architecture.json', 'sha256' => str_repeat('e', 64), 'bytes' => 7]]],
+            ],
+            'tools' => ['kcode' => '1.3.1', 'php' => '8.4.21', 'execution' => 'docker', 'toolchain_lock_sha256' => str_repeat('d', 64), 'packages' => [['name' => 'phpstan/phpstan', 'version' => '2.4.0']]],
+            'decision' => ['outcome' => 'failed', 'reasons' => ['control_failed:tests']],
+            'limitations' => [
+                'The revision, the source digest and the state are declared by the caller; this run does not establish them.',
+                'A control is judged by the exit status of its command. A tool that returns one status for findings and for its own failure is recorded as failed.',
+                'Digests are consistency checks, not signatures. Carry the digest of this file apart from it.',
+            ],
+        ], json_decode($bytes, true, 16, JSON_THROW_ON_ERROR));
+
+        $anonymous = AssuranceSummary::create(new AssuranceRun(null, $this->source(), $plan, $results, $this->tools()));
+        $this->assertNull(json_decode($anonymous, true, 16, JSON_THROW_ON_ERROR)['project']['name']);
+    }
+
+    #[Test]
+    public function theRunASummaryDescribesIsReadBackAsItWas(): void
+    {
+        $plan = $this->plan(['style' => false, 'architecture' => ['required' => false, 'arguments' => ['--x']], 'mutation' => true]);
+        $results = [$this->recorded('static-analysis', 'error'), $this->recorded('mutation', 'unavailable'), $this->recorded('architecture', evidence: [new RecordedReport(ReportFile::Architecture, Sha256::from(str_repeat('e', 64)), 0)])];
+        $run = new AssuranceRun(null, new ScannedSource(GitRevision::from(str_repeat('1', 64)), Sha256::from(str_repeat('2', 64)), dirty: true), $plan, $results, $this->tools(AssuranceExecution::Docker, Sha256::from(str_repeat('d', 64))));
+
+        $this->assertEquals($run, AssuranceRunReader::read(AssuranceRunRecord::fields($run), $run->source));
     }
 
     #[Test]
@@ -219,41 +291,70 @@ final class AssuranceSummaryTest extends TestCase
         $plan = $this->plan(array_fill_keys(['style', 'static-analysis', 'tests', 'mutation', 'complexity', 'architecture', 'documentation', 'dependencies', 'secrets', 'security-scan'], ['arguments' => $arguments]));
 
         $this->expectException(InvalidArgumentException::class);
-        AssuranceSummary::create($this->context(), $plan, [], ['project' => 'example/library', 'tools' => self::TOOLS]);
+        AssuranceSummary::create(new AssuranceRun('example/library', $this->source(), $plan, [], $this->tools()));
     }
 
     #[Test]
     public function aSummaryVerifiesAgainstItsDigestAndItsSourceAndRepeatsItsDecision(): void
     {
         $digest = $this->summary($this->plan(), [$this->recorded('style'), $this->recorded('static-analysis')]);
-        $this->assertSame(['verified' => true, 'reason' => 'verified', 'decision' => ['outcome' => 'passed', 'reasons' => []]], $this->verify($digest));
+        $this->assertEquals(new AssuranceDecision([]), $this->verify($digest));
+        $this->assertSame(['outcome' => 'passed', 'reasons' => []], $this->decision($digest));
 
         // Verification is not approval: a failed and an incomplete decision verify as what they are.
         $digest = $this->summary($this->plan(), [$this->recorded('style', 'failed'), $this->recorded('static-analysis')]);
-        $this->assertSame(['outcome' => 'failed', 'reasons' => ['control_failed:style']], $this->verify($digest)['decision']);
+        $this->assertEquals(new AssuranceDecision([new DecisionReason(DecisionReasonKind::ControlFailed, AssuranceControl::Style)]), $this->verify($digest));
+        $this->assertSame(['outcome' => 'failed', 'reasons' => ['control_failed:style']], $this->decision($digest));
         $digest = $this->summary($this->plan(), [$this->recorded('style', 'unavailable'), $this->recorded('static-analysis', 'error')]);
-        $this->assertSame(['outcome' => 'incomplete', 'reasons' => ['required_control_unavailable:style', 'control_error:static-analysis']], $this->verify($digest)['decision']);
+        $this->assertSame(['outcome' => 'incomplete', 'reasons' => ['required_control_unavailable:style', 'control_error:static-analysis']], $this->decision($digest));
 
         // What describes the run is part of the summary: a control the project removed, the lock of the toolchain.
-        $bytes = AssuranceSummary::create($this->context(), $this->plan(['style' => false]), [$this->recorded('static-analysis')], ['project' => null, 'tools' => [...self::TOOLS, 'execution' => 'docker', 'toolchain_lock_sha256' => str_repeat('d', 64)]]);
+        $bytes = AssuranceSummary::create(new AssuranceRun(null, $this->source(), $this->plan(['style' => false]), [$this->recorded('static-analysis')], $this->tools(AssuranceExecution::Docker, Sha256::from(str_repeat('d', 64)))));
         file_put_contents($this->directory . '/' . AssuranceSummary::FILE, $bytes);
-        $this->assertTrue($this->verify(hash('sha256', $bytes))['verified']);
+        $this->assertInstanceOf(AssuranceDecision::class, $this->verify(hash('sha256', $bytes)));
     }
 
     #[Test]
     public function aMissingSummaryAnotherDigestAndAnotherSourceAreRefused(): void
     {
-        $refused = static fn(string $reason): array => ['verified' => false, 'reason' => $reason, 'decision' => null];
-        $this->assertSame($refused('summary-missing'), $this->verify(str_repeat('0', 64)));
+        $this->assertSame(SummaryRefusal::SummaryMissing, $this->verify(str_repeat('0', 64)));
 
         $digest = $this->summary($this->plan(), [$this->recorded('style'), $this->recorded('static-analysis')]);
-        $this->assertSame($refused('summary-digest-mismatch'), $this->verify(str_repeat('0', 64)));
-        foreach (['revision' => str_repeat('f', 40), 'source_sha256' => str_repeat('f', 64), 'dirty' => true] as $field => $value) {
-            $this->assertSame($refused('context-mismatch'), $this->verify($digest, array_replace($this->context(), [$field => $value])), $field);
+        $this->assertSame(SummaryRefusal::SummaryDigestMismatch, $this->verify(str_repeat('0', 64)));
+        $source = $this->source();
+        foreach ([
+            'revision' => new ScannedSource(GitRevision::from(str_repeat('f', 40)), $source->sha256, $source->dirty),
+            'digest' => new ScannedSource($source->revision, Sha256::from(str_repeat('f', 64)), $source->dirty),
+            'state' => new ScannedSource($source->revision, $source->sha256, dirty: true),
+        ] as $field => $other) {
+            $this->assertSame(SummaryRefusal::ContextMismatch, $this->verify($digest, $other), $field);
         }
 
         file_put_contents($this->directory . '/' . AssuranceSummary::FILE, str_repeat(' ', 1_048_577));
-        $this->assertSame($refused('summary-missing'), $this->verify(hash('sha256', str_repeat(' ', 1_048_577))));
+        $this->assertSame(SummaryRefusal::SummaryMissing, $this->verify(hash('sha256', str_repeat(' ', 1_048_577))));
+    }
+
+    #[Test]
+    public function everyRefusalIsExplained(): void
+    {
+        $explanations = [];
+        foreach (SummaryRefusal::cases() as $refusal) {
+            $explanations[$refusal->value] = $refusal->explanation();
+        }
+
+        $this->assertSame([
+            'summary-missing' => 'The directory holds no assurance.json of at most 1 MiB.',
+            'summary-digest-mismatch' => 'assurance.json is not the file --sha256 names. Pass the digest the run printed, carried apart from the file.',
+            'summary-not-admitted' => 'assurance.json is not a summary this DevKit release writes.',
+            'context-mismatch' => 'The summary was produced for another revision, source digest or state than the one given.',
+            'decision-inconsistent' => 'The decision the summary records does not follow from the results it records.',
+            'evidence-missing' => 'A report the summary names is not in the directory.',
+            'evidence-digest-mismatch' => 'A report in the directory is not the file the summary names.',
+            'owner-documents-not-admitted' => 'The summary names scan evidence, which is verified with the owner configuration and policy: pass the four --security options.',
+            'evidence-context-mismatch' => 'A report was produced for another source than the summary.',
+            'evidence-not-verified' => 'A report does not verify: it is not the unmodified output of its command, or it was produced under other owner documents.',
+            'evidence-inconsistent' => 'A report says something else than the result the summary records for its control.',
+        ], $explanations);
     }
 
     /** @return iterable<string, array{callable(array<string, mixed>): array<string, mixed>}> */
@@ -327,7 +428,7 @@ final class AssuranceSummaryTest extends TestCase
         $report = $this->file('architecture.json', '{}');
         $this->summary($this->plan(['architecture' => true]), [$this->recorded('style'), $this->recorded('static-analysis'), $this->recorded('architecture', 'passed', [$report])]);
 
-        $this->assertSame(['verified' => false, 'reason' => 'summary-not-admitted', 'decision' => null], $this->verify($this->rewrite($change)));
+        $this->assertSame(SummaryRefusal::SummaryNotAdmitted, $this->verify($this->rewrite($change)));
     }
 
     #[Test]
@@ -348,7 +449,7 @@ final class AssuranceSummaryTest extends TestCase
         ];
         foreach ($variants as $name => $variant) {
             file_put_contents($this->directory . '/' . AssuranceSummary::FILE, (string) $variant);
-            $this->assertSame('summary-not-admitted', $this->verify(hash('sha256', (string) $variant))['reason'], $name);
+            $this->assertSame(SummaryRefusal::SummaryNotAdmitted, $this->verify(hash('sha256', (string) $variant)), $name);
         }
     }
 
@@ -363,7 +464,7 @@ final class AssuranceSummaryTest extends TestCase
             ['outcome' => 'incomplete', 'reasons' => ['control_failed:style']],
         ] as $decision) {
             $digest = $this->rewrite(static fn(array $document): array => [...$document, 'decision' => $decision]);
-            $this->assertSame('decision-inconsistent', $this->verify($digest)['reason']);
+            $this->assertSame(SummaryRefusal::DecisionInconsistent, $this->verify($digest));
         }
     }
 
@@ -372,20 +473,20 @@ final class AssuranceSummaryTest extends TestCase
     {
         $report = $this->file('architecture.json', '{"edges": []}');
         $digest = $this->summary($this->plan(['architecture' => true]), [$this->recorded('style'), $this->recorded('static-analysis'), $this->recorded('architecture', 'failed', [$report])]);
-        $this->assertSame(['outcome' => 'failed', 'reasons' => ['control_failed:architecture']], $this->verify($digest)['decision']);
+        $this->assertSame(['outcome' => 'failed', 'reasons' => ['control_failed:architecture']], $this->decision($digest));
 
         file_put_contents($this->directory . '/architecture.json', '{"edges": [1]}');
-        $this->assertSame('evidence-digest-mismatch', $this->verify($digest)['reason']);
+        $this->assertSame(SummaryRefusal::EvidenceDigestMismatch, $this->verify($digest));
         file_put_contents($this->directory . '/architecture.json', '{"edges": {}}');
-        $this->assertSame('evidence-digest-mismatch', $this->verify($digest)['reason']);
+        $this->assertSame(SummaryRefusal::EvidenceDigestMismatch, $this->verify($digest));
 
         unlink($this->directory . '/architecture.json');
-        $this->assertSame('evidence-missing', $this->verify($digest)['reason']);
+        $this->assertSame(SummaryRefusal::EvidenceMissing, $this->verify($digest));
 
         // A link is not followed, even to the very bytes the summary records.
         file_put_contents($this->directory . '/target', '{"edges": []}');
         symlink($this->directory . '/target', $this->directory . '/architecture.json');
-        $this->assertSame('evidence-missing', $this->verify($digest)['reason']);
+        $this->assertSame(SummaryRefusal::EvidenceMissing, $this->verify($digest));
     }
 
     /** @return iterable<string, array{string, string, string|null, string}> The scan, the recorded status, the policy threshold and the result */
@@ -408,10 +509,7 @@ final class AssuranceSummaryTest extends TestCase
         $evidence = [$this->file('security-evidence.json', $this->scan($scan)), $this->file('security.sarif', '{"version": "2.1.0"}')];
         $digest = $this->summary($this->plan(['security-scan' => true]), [$this->recorded('style'), $this->recorded('static-analysis'), $this->recorded('security-scan', $status, $evidence)]);
 
-        $verification = null === $threshold ? $this->verify($digest) : $this->verify($digest, null, $this->configuration(), $this->policy($threshold));
-
-        $this->assertSame($reason, $verification['reason']);
-        $this->assertSame('verified' === $reason, $verification['verified']);
+        $this->assertSame($reason, $this->reason($this->verify($digest, documents: null === $threshold ? null : $this->documents($threshold))));
     }
 
     #[Test]
@@ -421,11 +519,11 @@ final class AssuranceSummaryTest extends TestCase
             $evidence = [$this->file('security-evidence.json', $bytes), $this->file('security.sarif', '{}')];
             $digest = $this->summary($this->plan(['security-scan' => true]), [$this->recorded('style'), $this->recorded('static-analysis'), $this->recorded('security-scan', 'passed', $evidence)]);
 
-            return $this->verify($digest, null, $this->configuration(), $this->policy())['reason'];
+            return $this->reason($this->verify($digest, documents: $this->documents()));
         };
 
         $this->assertSame('verified', $verify($this->scan()));
-        $this->assertSame('evidence-context-mismatch', $verify($this->scan('passed', str_repeat('e', 40))));
+        $this->assertSame('evidence-context-mismatch', $verify($this->scan('passed', GitRevision::from(str_repeat('e', 40)))));
         $this->assertSame('evidence-not-verified', $verify('{"context": {}}'));
         $this->assertSame('evidence-not-verified', $verify(''));
         // A forged decision inside evidence of the right source does not survive the recomputation.
@@ -438,7 +536,7 @@ final class AssuranceSummaryTest extends TestCase
         $verify = function (string $bytes, string $status): string {
             $digest = $this->summary($this->plan(['documentation' => true]), [$this->recorded('style'), $this->recorded('static-analysis'), $this->recorded('documentation', $status, [$this->file('knowledge.json', $bytes)])]);
 
-            return $this->verify($digest)['reason'];
+            return $this->reason($this->verify($digest));
         };
         $passing = $this->knowledge();
         $failing = $this->knowledge(false);
@@ -463,7 +561,7 @@ final class AssuranceSummaryTest extends TestCase
         $bytes = $this->knowledge() . str_repeat(' ', 1_048_576);
         $results = [$this->recorded('style'), $this->recorded('static-analysis'), $this->recorded('documentation', 'passed', [$this->file('knowledge.json', $bytes)])];
         $digest = $this->summary($this->plan(['documentation' => true]), $results);
-        $this->assertSame('verified', $this->verify($digest)['reason']);
+        $this->assertSame('verified', $this->reason($this->verify($digest)));
 
         // Decoding takes twelve times the size of the file, which is more than the 8 MiB left here.
         $configured = \ini_get('memory_limit');
@@ -474,7 +572,7 @@ final class AssuranceSummaryTest extends TestCase
         } finally {
             ini_set('memory_limit', $configured);
         }
-        $this->assertSame(['verified' => false, 'reason' => 'evidence-not-verified', 'decision' => null], $verification);
+        $this->assertSame(SummaryRefusal::EvidenceNotVerified, $verification);
     }
 
     #[Test]
@@ -483,8 +581,8 @@ final class AssuranceSummaryTest extends TestCase
         $recorded = $this->knowledge();
         $digest = $this->summary($this->plan(['documentation' => true]), [$this->recorded('style'), $this->recorded('static-analysis'), $this->recorded('documentation', 'passed', [$this->file('knowledge.json', $recorded)])]);
         file_put_contents($this->directory . '/project/README.md', "# Example\n\nA guide that changed after the run.\n");
-        $replacement = json_encode(new DocumentationKnowledgeExport()->build($this->directory . '/project', false), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
-        $verify = fn(string $bytes): string => AssuranceSummary::verify(ReplacedFileStream::serve($this->directory, 'knowledge.json', $bytes), $digest, $this->context(), [null, null])['reason'];
+        $replacement = json_encode(KnowledgeExportRecord::fields(new DocumentationKnowledgeExport()->build($this->directory . '/project', false)), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+        $verify = fn(string $bytes): string => $this->reason(AssuranceSummary::verify(ReplacedFileStream::serve($this->directory, 'knowledge.json', $bytes), Sha256::from($digest), $this->source(), documents: null));
 
         try {
             $this->assertSame('verified', $verify($recorded));
@@ -514,10 +612,10 @@ final class AssuranceSummaryTest extends TestCase
         $revision = trim($executor->execute('git', ['git', 'rev-parse', 'HEAD'], false)->stdout);
         $bytes = $this->knowledge(provenance: true);
         $verify = function (string $declared) use ($bytes): string {
-            $context = ['revision' => $declared, 'source_sha256' => str_repeat('b', 64), 'dirty' => false];
+            $source = new ScannedSource(GitRevision::from($declared), Sha256::from(str_repeat('b', 64)), dirty: false);
             $results = [$this->recorded('style'), $this->recorded('static-analysis'), $this->recorded('documentation', 'passed', [$this->file('knowledge.json', $bytes)])];
 
-            return $this->verify($this->summary($this->plan(['documentation' => true]), $results, $context), $context)['reason'];
+            return $this->reason($this->verify($this->summary($this->plan(['documentation' => true]), $results, $source), $source));
         };
 
         $this->assertSame('verified', $verify($revision));

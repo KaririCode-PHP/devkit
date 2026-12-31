@@ -9,6 +9,7 @@ use KaririCode\Devkit\Core\DocumentationInventory;
 use KaririCode\Devkit\Core\DocumentationLint;
 use KaririCode\Devkit\Core\DocumentationProvenance;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Documentation\SourceFolder;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -17,6 +18,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(DocumentationInventory::class)]
 #[CoversClass(DocumentationLint::class)]
 #[CoversClass(DocumentationProvenance::class)]
+#[CoversClass(SourceFolder::class)]
 final class DocumentationChecksTest extends KcodeTestCase
 {
     #[Test]
@@ -94,7 +96,7 @@ final class DocumentationChecksTest extends KcodeTestCase
         foreach (['docs:lint', 'docs:provenance'] as $command) {
             $result = $this->kcode([$command, 'README.md']);
 
-            $this->assertSame(1, $result['exitCode'], $command);
+            $this->assertSame(2, $result['exitCode'], $command);
             $this->assertSame('', $result['stdout'], $command);
             $this->assertStringContainsString('Unexpected documentation check arguments.', $result['stderr']);
         }

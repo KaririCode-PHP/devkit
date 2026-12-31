@@ -4,67 +4,58 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\Dependency;
+use KaririCode\Devkit\Documentation\DependencyStatus;
+use KaririCode\Devkit\Documentation\NamespaceGraph;
+use KaririCode\Devkit\Documentation\NamespaceMetrics;
+use KaririCode\Devkit\Documentation\ReferenceCount;
+use KaririCode\Devkit\Documentation\ReferenceGraph;
+use KaririCode\Devkit\Documentation\Symbol;
+use KaririCode\Devkit\Documentation\SymbolKind;
+
 /**
- * Aggregate inventoried declaration dependencies into exact namespaces.
+ * Sums up the dependencies between the declarations of a project by namespace, and measures how each namespace is
+ * coupled to the others. A namespace is an exact name: one below it is another one.
  *
- * @phpstan-import-type Node from DocumentationArchitecture
- * @phpstan-import-type Edge from DocumentationArchitecture
- * @phpstan-type Group array{name: string, declarations: int, classLike: int, abstract: int, incoming: int, outgoing: int, instability: ?float, abstractness: ?float, distance: ?float}
- * @phpstan-type Link array{from: string, to: string, references: int}
- * @phpstan-type Graph array{nodes: list<Group>, edges: list<Link>, cycles: list<list<string>>}
- * @phpstan-type Declarations array{name: string, declarations: int, classLike: int, abstract: int}
- * @phpstan-type References array{adjacency: array<string, array<string, true>>, incoming: array<string, array<string, true>>, counts: array<string, array<string, int>>}
+ * @internal
  */
 final class DocumentationNamespaceGraph
 {
     /**
-     * @param list<Node> $nodes
-     * @param list<Edge> $edges
-     * @return Graph
+     * @param list<Symbol> $symbols
+     * @param list<Dependency> $edges
      */
-    public function build(array $nodes, array $edges): array
+    public function build(array $symbols, array $edges): NamespaceGraph
     {
-        $groups = $this->groups($nodes);
-        $references = $this->references($edges, $this->owners($nodes));
-        $reports = [];
+        $groups = $this->groups($symbols);
+        $graph = $this->graph($edges);
+        // The first declaration of a namespace gives it its name.
+        $names = array_map(fn(array $group): string => $this->namespaceOf($group[0]->name), $groups);
+        $nodes = [];
         $links = [];
         foreach ($groups as $key => $group) {
-            $reports[] = $this->report($group, \count($references['incoming'][$key] ?? []), \count($references['adjacency'][$key] ?? []));
-            $targets = $references['counts'][$key] ?? [];
+            $nodes[] = $this->metrics($names[$key], $group, $graph->incoming($key), $graph->outgoing($key));
+            $targets = $graph->targets[$key] ?? [];
             ksort($targets, SORT_STRING);
             foreach ($targets as $target => $count) {
-                $links[] = ['from' => $group['name'], 'to' => $groups[$target]['name'], 'references' => $count];
+                $links[] = new ReferenceCount($names[$key], $names[$target], $count);
             }
         }
 
-        return [
-            'nodes' => $reports,
-            'edges' => $links,
-            'cycles' => new DocumentationDependencyCycles()->find(array_column($reports, 'name'), $references['adjacency']),
-        ];
+        return new NamespaceGraph($nodes, $links, new DocumentationDependencyCycles()->find(array_values($names), $graph));
     }
 
     /**
-     * Count the declarations of each namespace, keyed by lower-case name, in name order. The first
-     * declaration of a namespace gives it its name.
+     * The declarations of each namespace, by its lower-case name, in name order.
      *
-     * @param list<Node> $nodes
-     * @return array<string, Declarations>
+     * @param list<Symbol> $symbols
+     * @return array<string, non-empty-list<Symbol>>
      */
-    private function groups(array $nodes): array
+    private function groups(array $symbols): array
     {
         $groups = [];
-        foreach ($nodes as $node) {
-            $name = $this->namespaceOf($node['name']);
-            $key = strtolower($name);
-            $groups[$key] ??= ['name' => $name, 'declarations' => 0, 'classLike' => 0, 'abstract' => 0];
-            ++$groups[$key]['declarations'];
-            if (\in_array($node['kind'], ['class', 'interface'], true)) {
-                ++$groups[$key]['classLike'];
-                if ($node['abstract']) {
-                    ++$groups[$key]['abstract'];
-                }
-            }
+        foreach ($symbols as $symbol) {
+            $groups[strtolower($this->namespaceOf($symbol->name))][] = $symbol;
         }
         ksort($groups, SORT_STRING);
 
@@ -72,71 +63,31 @@ final class DocumentationNamespaceGraph
     }
 
     /**
-     * Map each declaration to its namespace, both in lower case.
+     * The internal references from one namespace to another, by lower-case names.
      *
-     * @param list<Node> $nodes
-     * @return array<string, string>
+     * @param list<Dependency> $edges
      */
-    private function owners(array $nodes): array
+    private function graph(array $edges): ReferenceGraph
     {
-        $owners = [];
-        foreach ($nodes as $node) {
-            $owners[strtolower($node['name'])] = strtolower($this->namespaceOf($node['name']));
-        }
-
-        return $owners;
-    }
-
-    /**
-     * Count the internal references from one namespace to another; the maps hold each pair once.
-     *
-     * @param list<Edge> $edges
-     * @param array<string, string> $owners
-     * @return References
-     */
-    private function references(array $edges, array $owners): array
-    {
-        $adjacency = [];
-        $incoming = [];
-        $counts = [];
+        $targets = [];
         foreach ($edges as $edge) {
-            if ('internal' !== $edge['status']) {
-                continue;
+            $from = strtolower($this->namespaceOf($edge->from));
+            $to = strtolower($this->namespaceOf($edge->to));
+            if (DependencyStatus::Internal === $edge->status && $from !== $to) {
+                $targets[$from][$to] = ($targets[$from][$to] ?? 0) + 1;
             }
-            $from = $owners[strtolower($edge['from'])];
-            $to = $owners[strtolower($edge['to'])];
-            if ($from === $to) {
-                continue;
-            }
-            $adjacency[$from][$to] = true;
-            $incoming[$to][$from] = true;
-            $counts[$from][$to] = ($counts[$from][$to] ?? 0) + 1;
         }
 
-        return ['adjacency' => $adjacency, 'incoming' => $incoming, 'counts' => $counts];
+        return new ReferenceGraph($targets);
     }
 
-    /**
-     * Report a namespace with its coupling and metrics, rounded to four places; a metric is null when
-     * the namespace has nothing to measure it by.
-     *
-     * @param Declarations $group
-     * @return Group
-     */
-    private function report(array $group, int $in, int $out): array
+    /** @param non-empty-list<Symbol> $symbols */
+    private function metrics(string $name, array $symbols, int $incoming, int $outgoing): NamespaceMetrics
     {
-        $total = $in + $out;
-        $instability = 0 === $total ? null : (float) $out / (float) $total;
-        $abstractness = 0 === $group['classLike'] ? null : (float) $group['abstract'] / (float) $group['classLike'];
+        $classLike = array_filter($symbols, static fn(Symbol $symbol): bool => \in_array($symbol->kind, [SymbolKind::Class_, SymbolKind::Interface], true));
+        $abstract = array_filter($classLike, static fn(Symbol $symbol): bool => $symbol->isAbstract());
 
-        return [
-            ...$group,
-            'incoming' => $in,
-            'outgoing' => $out,
-            'instability' => null === $instability ? null : round($instability, 4),
-            'abstractness' => null === $abstractness ? null : round($abstractness, 4),
-            'distance' => null === $instability || null === $abstractness ? null : round(abs($instability + $abstractness - 1.0), 4),
-        ];
+        return new NamespaceMetrics($name, \count($symbols), \count($classLike), \count($abstract), $incoming, $outgoing);
     }
 
     private function namespaceOf(string $name): string

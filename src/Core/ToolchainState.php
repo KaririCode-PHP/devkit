@@ -9,6 +9,7 @@ use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 
 use JsonException;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 use const PHP_EOL;
 
@@ -25,6 +26,8 @@ use const PHP_EOL;
  * A mismatch means the corresponding step must run again, which lets a
  * global `kcode` keep `.kcode/` current without an explicit `kcode init`.
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final readonly class ToolchainState
@@ -35,24 +38,27 @@ final readonly class ToolchainState
     private const string KEY_CONFIGS = 'configs';
     private const string KEY_TOOLS = 'tools';
 
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 8;
+
     public function __construct(
         private string $devkitVersion,
     ) {}
 
     /** Fingerprint of the inputs the generated configs depend on. */
-    public function configsFingerprint(ProjectContext $context): string
+    public function configsFingerprint(ProjectContext $context): Sha256
     {
-        return hash('sha256', implode("\0", [
+        return Sha256::of(implode("\0", [
             $this->devkitVersion,
             $this->read($context->rootPath('composer.json')),
-            $this->read($context->rootPath('devkit.php')),
+            $this->read($context->rootPath(DevkitConfig::FILE)),
         ]));
     }
 
     /** Fingerprint of the inputs the installed toolchain depends on. */
-    public function toolsFingerprint(ProjectContext $context): string
+    public function toolsFingerprint(ProjectContext $context): Sha256
     {
-        return hash('sha256', implode("\0", [
+        return Sha256::of(implode("\0", [
             $this->read($context->configPath('composer.json')),
             $this->read($context->rootPath(self::LOCK_FILE)),
         ]));
@@ -60,13 +66,13 @@ final readonly class ToolchainState
 
     public function configsCurrent(ProjectContext $context): bool
     {
-        return $this->stored($context, self::KEY_CONFIGS) === $this->configsFingerprint($context);
+        return $this->stored($context, self::KEY_CONFIGS)?->equals($this->configsFingerprint($context)) ?? false;
     }
 
     /** Whether the last install used the current `.kcode/composer.json` and `devkit.lock`. */
     public function toolsInputsUnchanged(ProjectContext $context): bool
     {
-        return $this->stored($context, self::KEY_TOOLS) === $this->toolsFingerprint($context);
+        return $this->stored($context, self::KEY_TOOLS)?->equals($this->toolsFingerprint($context)) ?? false;
     }
 
     /** Whether `.kcode/vendor/` exists and was installed from the current manifest and lock. */
@@ -85,23 +91,23 @@ final readonly class ToolchainState
         $this->record($context, self::KEY_TOOLS, $this->toolsFingerprint($context));
     }
 
-    private function stored(ProjectContext $context, string $key): ?string
+    private function stored(ProjectContext $context, string $key): ?Sha256
     {
-        return Decoded::string($this->load($context)[$key] ?? null);
+        return Sha256::tryFrom(Decoded::string($this->load($context)[$key] ?? null) ?? '');
     }
 
-    private function record(ProjectContext $context, string $key, string $fingerprint): void
+    private function record(ProjectContext $context, string $key, Sha256 $fingerprint): void
     {
         if (! is_dir($context->devkitDir)) {
             return;
         }
 
         $state = $this->load($context);
-        $state[$key] = $fingerprint;
+        $state[$key] = $fingerprint->digits;
         $state['devkit'] = $this->devkitVersion;
         ksort($state);
 
-        file_put_contents(
+        ProjectFiles::write(
             $context->configPath(self::STATE_FILE),
             json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . PHP_EOL,
         );
@@ -117,20 +123,15 @@ final readonly class ToolchainState
         }
 
         try {
-            return Decoded::array(json_decode($raw, true, 8, JSON_THROW_ON_ERROR)) ?? [];
+            return Decoded::array(json_decode($raw, true, self::MAX_DEPTH, JSON_THROW_ON_ERROR)) ?? [];
         } catch (JsonException) {
             return [];
         }
     }
 
+    /** What a file holds; nothing when there is no such file. One that cannot be read is refused, never taken for absent. */
     private function read(string $path): string
     {
-        if (! is_file($path)) {
-            return '';
-        }
-
-        $content = file_get_contents($path);
-
-        return false === $content ? '' : $content;
+        return ProjectFiles::exists($path) ? ProjectFiles::read($path) : '';
     }
 }

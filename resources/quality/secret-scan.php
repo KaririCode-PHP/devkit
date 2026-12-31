@@ -12,6 +12,17 @@ declare(strict_types=1);
  * scan reports it, so a broken pattern cannot pass silently.
  */
 
+const HARD_CODED_SECRET = 'hard-coded secret';
+
+/** The largest file that is read: 1 MiB. */
+const MAX_FILE_BYTES = 1_048_576;
+
+/** The one argument that is accepted. */
+const SELF_TEST = '--self-test';
+
+/** How the notice of fwrite() names a pipe whose reader is gone (EPIPE). */
+const BROKEN_PIPE = 'errno=32 ';
+
 $patterns = [
     'private key' => '/-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY-----/',
     'AWS access key id' => '/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/',
@@ -20,7 +31,7 @@ $patterns = [
     // An IP address or localhost and a port before the @, as in http://127.0.0.1:8080@example.com, are a host
     // and not a user and a password: URL-confusion test vectors have that shape.
     'credential in a URL' => '#\b[a-z][a-z0-9+.-]*://(?!(?:\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-f:.]+\]|localhost):\d{1,5}@)[^\s:/@]+:[^\s/@]{3,}@#i',
-    'hard-coded secret' => '/\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)\b\s*(?:=>|[:=])\s*[\'"][^\'"\s]{12,}[\'"]/i',
+    HARD_CODED_SECRET => '/\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)\b\s*(?:=>|[:=])\s*[\'"][^\'"\s]{12,}[\'"]/i',
 ];
 
 // psql's colon followed immediately by a single-quoted name denotes an
@@ -60,11 +71,11 @@ $scan = static function (string $root) use ($patterns, $psqlPasswordBinding): ar
     ));
 
     foreach ($files as $file) {
-        if (! $file instanceof SplFileInfo || $file->isLink() || ! $file->isFile() || $file->getSize() > 1_048_576) {
+        if (! $file instanceof SplFileInfo || $file->isLink() || ! $file->isFile() || $file->getSize() > MAX_FILE_BYTES) {
             continue;
         }
 
-        $text = file_get_contents($file->getPathname());
+        $text = @file_get_contents($file->getPathname());
         if ($text === false) {
             throw new RuntimeException('Cannot read scan candidate: ' . $file->getPathname());
         }
@@ -89,7 +100,7 @@ $scan = static function (string $root) use ($patterns, $psqlPasswordBinding): ar
             }
             if ($count > 0) {
                 foreach ($matches[0] as [, $offset]) {
-                    if ($label === 'hard-coded secret' && $offset === $psqlOffset) {
+                    if ($label === HARD_CODED_SECRET && $offset === $psqlOffset) {
                         continue;
                     }
                     $line = substr_count($text, "\n", 0, $offset) + 1;
@@ -107,16 +118,26 @@ $scan = static function (string $root) use ($patterns, $psqlPasswordBinding): ar
     return $findings;
 };
 
+// A reader that closed the pipe, as `head` does, has what it wants: the lines after that are not an error.
+set_error_handler(static fn(int $level, string $message): bool => str_contains($message, BROKEN_PIPE), E_NOTICE);
+
+// What was not read was not scanned, which is neither a pass nor a finding.
+set_exception_handler(static function (Throwable $failure): never {
+    fwrite(STDERR, 'secret-scan: the scan did not complete. ' . addcslashes($failure->getMessage(), "\x00..\x1f\x7f") . "\n");
+    exit(2);
+});
+
 $arguments = array_slice($argv, 1);
-if (! in_array($arguments, [[], ['--self-test']], true)) {
+if (! in_array($arguments, [[], [SELF_TEST]], true)) {
     fwrite(STDERR, "Usage: kcode secret:scan [--self-test]\n");
     exit(2);
 }
 
-if ($arguments === ['--self-test']) {
+if ($arguments === [SELF_TEST]) {
     $sandbox = sys_get_temp_dir() . '/secret-scan-' . bin2hex(random_bytes(4));
-    mkdir($sandbox);
-    file_put_contents($sandbox . '/planted.env', 'AWS_KEY=AKIA' . strtoupper(bin2hex(random_bytes(8))) . "\n");
+    if (! @mkdir($sandbox) || @file_put_contents($sandbox . '/planted.env', 'AWS_KEY=AKIA' . strtoupper(bin2hex(random_bytes(8))) . "\n") === false) {
+        throw new RuntimeException('Cannot write to ' . sys_get_temp_dir());
+    }
     $found = $scan($sandbox);
     unlink($sandbox . '/planted.env');
     rmdir($sandbox);
@@ -128,6 +149,7 @@ $root = getcwd();
 if ($root === false) {
     throw new RuntimeException('Project directory unavailable.');
 }
+
 $findings = $scan($root);
 
 foreach ($findings as $finding) {

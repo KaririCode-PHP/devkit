@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * Semgrep refuses the files in scope, or they cannot be read safely.
+ *
+ * @internal
+ */
 final class SemgrepUnauditableScopeException extends InvalidArgumentException implements Configuration
 {
     private function __construct()

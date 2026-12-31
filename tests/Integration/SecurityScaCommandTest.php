@@ -50,6 +50,14 @@ final class SecurityScaCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function printsTheOutcomeByDefault(): void
+    {
+        $result = $this->kcode(['security:sca', ...$this->arguments()]);
+        $this->assertSame(0, $result['exitCode']);
+        $this->assertSame("Composer audit: passed\n", $result['stdout']);
+    }
+
+    #[Test]
     public function passesACleanAuditAndPrintsCanonicalEvidence(): void
     {
         $result = $this->sca();
@@ -178,7 +186,7 @@ final class SecurityScaCommandTest extends KcodeTestCase
 
         $this->assertSame(2, $result['exitCode']);
         $this->assertStringContainsString('Unsupported Composer version', $result['stderr']);
-        $this->assertSame('', $result['stdout']);
+        $this->assertSame(2, json_decode($result['stdout'], true, 32, JSON_THROW_ON_ERROR)['exit_code']);
     }
 
     /** @return iterable<string, array{string}> */
@@ -223,6 +231,22 @@ final class SecurityScaCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function namesTheManifestThatItCannotRead(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        chmod($this->projectRoot . '/composer.json', 0o000);
+        $result = $this->sca();
+
+        $this->assertSame(
+            [2, 2, "✗ Cannot read \"{$this->projectRoot}/composer.json\". Check filesystem permissions.\n"],
+            [$result['exitCode'], json_decode($result['stdout'], true, 32, JSON_THROW_ON_ERROR)['exit_code'], $result['stderr']],
+        );
+        $this->assertFileDoesNotExist($this->home . '/environment');
+    }
+
+    #[Test]
     public function requiresAProjectWithAManifestAndALock(): void
     {
         unlink($this->projectRoot . '/composer.lock');
@@ -258,7 +282,7 @@ final class SecurityScaCommandTest extends KcodeTestCase
 
         $this->assertSame(2, $result['exitCode']);
         $this->assertStringContainsString($message, $result['stderr']);
-        $this->assertSame('', $result['stdout']);
+        $this->assertSame(2, json_decode($result['stdout'], true, 32, JSON_THROW_ON_ERROR)['exit_code']);
         $this->assertFileDoesNotExist($this->home . '/environment');
     }
 
@@ -316,7 +340,7 @@ final class SecurityScaCommandTest extends KcodeTestCase
         $missing = $this->sca(['scope' => 'toolchain']);
         $this->assertSame(2, $missing['exitCode']);
         $this->assertStringContainsString('The toolchain lock is missing', $missing['stderr']);
-        $this->assertSame('', $missing['stdout']);
+        $this->assertSame(2, json_decode($missing['stdout'], true, 32, JSON_THROW_ON_ERROR)['exit_code']);
 
         mkdir($this->projectRoot . '/.kcode');
         file_put_contents($this->projectRoot . '/.kcode/composer.json', '{"config":{"audit":{"ignore":["PKSA-x5pn-v2gj-rt1g"]}}}');
@@ -368,7 +392,7 @@ final class SecurityScaCommandTest extends KcodeTestCase
      */
     private function sca(array $overrides = [], array $environment = []): array
     {
-        return $this->kcode(['security:sca', ...$this->arguments($overrides)], null, $environment);
+        return $this->kcode(['security:sca', '--json', ...$this->arguments($overrides)], null, $environment);
     }
 
     /**

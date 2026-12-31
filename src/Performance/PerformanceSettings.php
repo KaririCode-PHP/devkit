@@ -7,11 +7,18 @@ namespace KaririCode\Devkit\Performance;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Exception\InvalidPerformancePolicyException;
 
-/** Decodes and validates the performance configuration at its input boundary. */
+/**
+ * Reads the `performance` entry of devkit.php for both performance gates, and refuses a key that neither of them knows.
+ *
+ * @internal
+ */
 final readonly class PerformanceSettings
 {
     /** Every key the `performance` entry accepts. */
     public const array SETTINGS = ['disabled_rules', 'audit_baseline', 'benchmarks', 'modes', 'tolerance', 'instruction_baseline'];
+
+    /** The longest path that a setting or a finding names. */
+    public const int MAX_PATH_BYTES = 1024;
 
     /** @param array<array-key, mixed> $settings The `performance` entry, as written */
     public static function policy(array $settings): PerformancePolicy
@@ -52,7 +59,7 @@ final readonly class PerformanceSettings
             return null;
         }
         $value = Decoded::string($settings[$key]) ?? '';
-        if ('' === $value || \strlen($value) > 1024 || str_contains($value, "\0")) {
+        if ('' === $value || \strlen($value) > self::MAX_PATH_BYTES || str_contains($value, "\0")) {
             throw InvalidPerformancePolicyException::invalidPath($key);
         }
 

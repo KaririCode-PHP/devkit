@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\ValueObject\ScriptRewrite;
+
 /**
  * Rewrites Composer scripts that call removed QA binaries into kcode commands.
  *
@@ -24,6 +26,8 @@ namespace KaririCode\Devkit\Core;
  * | security-checker                | kcode security                       |
  * | infection, paratest [args]      | kcode run <binary> [args]            |
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final readonly class ComposerScriptRewriter
@@ -33,7 +37,7 @@ final readonly class ComposerScriptRewriter
 
     /**
      * @param array<array-key, mixed> $scripts The composer.json "scripts" object
-     * @return array<string, array{from: string|list<string>, to: string|list<string>}>
+     * @return array<string, ScriptRewrite> The rewrite of each script that changes, by its name
      */
     public function rewrites(array $scripts): array
     {
@@ -42,7 +46,7 @@ final readonly class ComposerScriptRewriter
         foreach (array_keys($scripts) as $name) {
             $rewrite = $this->rewrite($scripts[$name]);
 
-            if (null !== $rewrite) {
+            if ($rewrite instanceof ScriptRewrite) {
                 $rewrites[(string) $name] = $rewrite;
             }
         }
@@ -53,10 +57,8 @@ final readonly class ComposerScriptRewriter
     /**
      * The rewrite of one script: a line or a list of lines. Null when nothing changes, and for a definition
      * of another form (e.g. a nested object), which is left alone.
-     *
-     * @return array{from: string|list<string>, to: string|list<string>}|null
      */
-    private function rewrite(mixed $definition): ?array
+    private function rewrite(mixed $definition): ?ScriptRewrite
     {
         $lines = \is_string($definition) ? $definition : $this->stringList($definition);
         if (null === $lines) {
@@ -64,7 +66,7 @@ final readonly class ComposerScriptRewriter
         }
         $rewritten = \is_string($lines) ? $this->rewriteLine($lines) : $this->rewriteList($lines);
 
-        return $rewritten === $lines ? null : ['from' => $lines, 'to' => $rewritten];
+        return $rewritten === $lines ? null : new ScriptRewrite($lines, $rewritten);
     }
 
     /** Rewrite one script line; returns it unchanged when no segment calls a known tool. */

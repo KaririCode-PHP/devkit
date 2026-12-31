@@ -7,14 +7,18 @@ namespace KaririCode\Devkit\Command;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
+use KaririCode\Devkit\Exception\UnreadableProjectFileException;
 use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\DocumentWrite;
+use KaririCode\Devkit\Security\PolicyOutcome;
 use KaririCode\Devkit\Security\ScanResult;
 use KaririCode\Devkit\Security\SecurityReport;
 
 /**
- * Base for the commands that run pinned security providers on the trusted host and report the run
- * (`security:scan`, `security:image`, `security:dast`): a summary on standard output, and the evidence JSON
- * and the SARIF in the files the options name.
+ * Runs pinned security providers on the trusted host for `security:scan`, `security:image` and `security:dast`, and
+ * reports the run: a summary on standard output, and the evidence JSON and the SARIF in the files the options name.
+ *
+ * @internal
  */
 abstract class AbstractSecurityScanCommand extends AbstractCommand
 {
@@ -46,8 +50,8 @@ abstract class AbstractSecurityScanCommand extends AbstractCommand
     }
 
     /**
-     * Why the command cannot run: outside a Composer project, with a wrong setting in devkit.php, in the
-     * container, or with a report file it cannot write; null when it can.
+     * Why the command cannot run: outside a Composer project, with a composer.json it cannot read, with a wrong setting
+     * in devkit.php, in the container, or with a report file it cannot write; null when it can.
      *
      * @param array<string, string> $options
      */
@@ -57,7 +61,7 @@ abstract class AbstractSecurityScanCommand extends AbstractCommand
             $devkit->context();
 
             return $devkit->executor()->isContainerized() ? $this->name() . ' runs on the trusted host only; pass --no-docker.' : $this->unwritable($options);
-        } catch (ConfigurationException $refusal) {
+        } catch (ConfigurationException|UnreadableProjectFileException $refusal) {
             return $refusal->getMessage();
         } catch (DevkitException) {
             return 'No Composer project found: run inside a directory tree that has a valid composer.json.';
@@ -71,20 +75,20 @@ abstract class AbstractSecurityScanCommand extends AbstractCommand
      * @param array<string, string> $options
      * @param array<string, string> $artifacts Project-relative file that declares the packages a provider reports on, by provider id
      */
-    protected function record(array $options, string $evidence, ScanResult $scan, array $artifacts = []): int
+    protected function record(array $options, ScanResult $scan, array $artifacts = []): int
     {
-        $written = (! isset($options['json']) || DocumentFile::write($options['json'], $evidence))
-            && (! isset($options['sarif']) || DocumentFile::write($options['sarif'], SecurityReport::sarif($scan, $artifacts)));
+        $written = (! isset($options['json']) || DocumentWrite::Done === DocumentFile::write($options['json'], $scan->evidence))
+            && (! isset($options['sarif']) || DocumentWrite::Done === DocumentFile::write($options['sarif'], SecurityReport::sarif($scan, $artifacts)));
         if (! $written) {
             $this->error('A report file could not be written; the result above is not recorded.');
 
             return 2;
         }
 
-        return match (SecurityReport::outcome($scan->decision)) {
-            'passed' => 0,
-            'failed' => 1,
-            default => 2,
+        return match ($scan->decision->outcome()) {
+            PolicyOutcome::Passed => 0,
+            PolicyOutcome::Failed => 1,
+            PolicyOutcome::Incomplete => 2,
         };
     }
 

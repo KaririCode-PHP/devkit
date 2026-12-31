@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Core\ProjectContext;
+use KaririCode\Devkit\Core\ProjectFiles;
 use Override;
 
 /**
@@ -18,6 +20,8 @@ use Override;
  *
  * Looks in `.kcode/vendor/bin/` first, then in `vendor/bin/`. Respects
  * `--docker` and returns the binary's exit code.
+ *
+ * @internal
  *
  * @since 1.2.0
  */
@@ -84,7 +88,7 @@ final class RunCommand extends AbstractCommand
         $this->error("Binary \"{$name}\" not found in .kcode/vendor/bin/ or vendor/bin/.");
         $this->line("  Add its package to devkit.php → 'tools' (e.g. 'infection/infection' => '^0.29').");
 
-        return 127;
+        return ProcessExecutor::NOT_FOUND;
     }
 
     /** The executable named $name in .kcode/vendor/bin/, or else in vendor/bin/. */
@@ -96,7 +100,7 @@ final class RunCommand extends AbstractCommand
         ];
 
         foreach ($candidates as $binary) {
-            if (is_file($binary) && is_executable($binary)) {
+            if (ProjectFiles::isRunnable($binary)) {
                 return $binary;
             }
         }

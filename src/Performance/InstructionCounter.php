@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Performance;
 
 use KaririCode\Devkit\Core\ProcessExecutor;
-use KaririCode\Devkit\Exception\MissingMeasuredRuntimeRecordException;
 use KaririCode\Devkit\Exception\PerformanceRunFailureException;
 
 /**
@@ -16,9 +15,14 @@ use KaririCode\Devkit\Exception\PerformanceRunFailureException;
  * for Xdebug by environment too, whose instrumentation is not the program's and whose loaded PCOV
  * turns the JIT off, and prepends the probe of RuntimeRecord. A run that did not execute in the
  * requested mode is refused.
+ *
+ * @internal
  */
 final readonly class InstructionCounter
 {
+    /** The longest that one run may take: an hour. */
+    private const int RUN_SECONDS = 3600;
+
     /** XDEBUG_MODE overrides xdebug.mode, so the environment of the run turns it off as well. */
     private const array VALGRIND = ['env', 'XDEBUG_MODE=off', 'valgrind', '--tool=cachegrind', '--cache-sim=no', '--cachegrind-out-file=/dev/null'];
 
@@ -69,18 +73,17 @@ final readonly class InstructionCounter
     {
         $recordFile = $this->probe . '.json';
         @unlink($recordFile);
-        $result = $this->executor->execute('valgrind', $this->command($workload, $mode, $passes), true, 3600);
-        $record = (string) @file_get_contents($recordFile);
+        $result = $this->executor->execute('valgrind', $this->command($workload, $mode, $passes), timeoutSeconds: self::RUN_SECONDS);
+        $record = @file_get_contents($recordFile);
         @unlink($recordFile);
 
         if (! $result->success || 1 !== preg_match('/I\s+refs:\s+([\d,]+)/', $result->stderr, $match)) {
             throw PerformanceRunFailureException::executionFailed(workload: $workload, passes: $passes, mode: $mode, exitCode: $result->exitCode);
         }
 
-        try {
-            $runtime = RuntimeRecord::fromJson($record);
-        } catch (MissingMeasuredRuntimeRecordException $exception) {
-            throw PerformanceRunFailureException::missingRuntimeRecord($exception);
+        $runtime = false === $record ? null : RuntimeRecord::tryFromJson($record);
+        if (! $runtime instanceof RuntimeRecord) {
+            throw PerformanceRunFailureException::missingRuntimeRecord();
         }
 
         if (null !== $mode->refusal($runtime)) {

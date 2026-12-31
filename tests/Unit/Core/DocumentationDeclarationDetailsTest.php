@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationDeclarationDetails;
+use KaririCode\Devkit\Documentation\DeclarationPrefix;
+use KaririCode\Devkit\Documentation\DeclarationPrefixRecord;
+use KaririCode\Devkit\Documentation\Method;
+use KaririCode\Devkit\Documentation\Modifier;
+use KaririCode\Devkit\Exception\InvalidDocumentationDeclarationException;
 use PhpToken;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -13,6 +18,10 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 #[CoversClass(DocumentationDeclarationDetails::class)]
+#[CoversClass(DeclarationPrefix::class)]
+#[CoversClass(DeclarationPrefixRecord::class)]
+#[CoversClass(Method::class)]
+#[CoversClass(InvalidDocumentationDeclarationException::class)]
 final class DocumentationDeclarationDetailsTest extends TestCase
 {
     private const string EXAMPLE = <<<'PHP'
@@ -46,7 +55,7 @@ final class DocumentationDeclarationDetailsTest extends TestCase
             'attributes' => ["#[Entity, Table('example')]", '#[Immutable([1, 2])]'],
             'phpDoc' => '/** Example. @internal */',
             'internal' => true,
-        ], $details->metadata($class));
+        ], DeclarationPrefixRecord::fields($details->prefix($class)));
     }
 
     #[Test]
@@ -54,7 +63,7 @@ final class DocumentationDeclarationDetailsTest extends TestCase
     {
         [$details, $class] = $this->parse("<?php\nfinal class Example {}\n");
 
-        $this->assertSame(['modifiers' => ['final'], 'attributes' => [], 'phpDoc' => null, 'internal' => false], $details->metadata($class));
+        $this->assertSame(['modifiers' => ['final'], 'attributes' => [], 'phpDoc' => null, 'internal' => false], DeclarationPrefixRecord::fields($details->prefix($class)));
     }
 
     #[Test]
@@ -62,26 +71,26 @@ final class DocumentationDeclarationDetailsTest extends TestCase
     {
         [$details, $class] = $this->parse(self::EXAMPLE);
 
-        $methods = array_map(static fn(array $method): array => [
-            $method['name'],
-            $method['line'],
-            $method['visibility'],
-            $method['signature'],
-            $method['parameters'],
-            \count($method['parameterDetails']),
-            $method['returnType'],
-            $method['returnsByReference'],
-            $method['modifiers'],
-            $method['attributes'],
-            // A doc comment between `function` and the name is skipped to find the name. PHP takes it for the
-            // doc comment of the method; whether Devkit should is not settled here, so it is not compared.
-            'named' === $method['name'] ? 'not compared' : $method['phpDoc'],
+        $methods = array_map(static fn(Method $method): array => [
+            $method->name,
+            $method->line,
+            $method->prefix->visibility()->value,
+            $method->signature,
+            $method->parameterList,
+            \count($method->parameters),
+            $method->returnType,
+            $method->returnsByReference,
+            array_map(static fn(Modifier $modifier): string => $modifier->value, $method->prefix->modifiers),
+            $method->prefix->attributes,
+            $method->prefix->phpDoc?->text,
         ], $details->methods($class + 1));
 
         $this->assertSame([
             ['make', 9, 'public', 'function make(int $size = max(1, 2), string ...$names): static', 'int $size = max(1, 2), string ...$names', 2, 'static', false, ['final', 'public', 'static'], ['#[Pure]'], '/** Makes one. */'],
             ['cache', 11, 'protected', 'function &cache(): array', '', 0, 'array', true, ['protected'], [], null],
-            ['named', 13, 'private', 'function /** Named after a comment. */ named()', '', 0, null, false, ['private'], [], 'not compared'],
+            // PHPDoc precedes the element it describes, so a comment after `function` is part of the signature and
+            // describes nothing, although the reflection of PHP gives it as the doc comment of the method.
+            ['named', 13, 'private', 'function /** Named after a comment. */ named()', '', 0, null, false, ['private'], [], null],
             ['shape', 15, 'public', 'function shape(): void', '', 0, 'void', false, ['abstract', 'public'], [], null],
             ['legacy', 17, 'public', 'function legacy(): ?string', '', 0, '?string', false, [], [], null],
         ], $methods);
@@ -103,7 +112,7 @@ final class DocumentationDeclarationDetailsTest extends TestCase
     {
         [$details, $class] = $this->parse($code, parse: false);
 
-        $this->assertSame(['modifiers' => ['final'], 'attributes' => [], 'phpDoc' => null, 'internal' => false], $details->metadata($class));
+        $this->assertSame(['modifiers' => ['final'], 'attributes' => [], 'phpDoc' => null, 'internal' => false], DeclarationPrefixRecord::fields($details->prefix($class)));
     }
 
     /** @return iterable<string, array{string}> */

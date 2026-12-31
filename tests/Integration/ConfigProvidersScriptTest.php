@@ -99,6 +99,26 @@ final class ConfigProvidersScriptTest extends KcodeTestCase
     }
 
     #[Test]
+    public function aSourceThatCannotBeReadIsNotAProjectWithoutProviders(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        file_put_contents($this->projectRoot . '/src/Hidden.php', "<?php\n");
+        chmod($this->projectRoot . '/src/Hidden.php', 0o000);
+
+        $result = $this->kcode(['config:providers']);
+
+        $this->assertSame('config-providers: cannot read src/Hidden.php' . "\n", $result['stderr']);
+        $this->assertSame('', $result['stdout']);
+        $this->assertSame(2, $result['exitCode']);
+
+        $report = $this->quality();
+        $this->assertSame(['config-providers', 2], [$report['tools'][3]['tool'], $report['tools'][3]['exit_code']]);
+        $this->assertFalse($report['passed']);
+    }
+
+    #[Test]
     public function theQualityPipelineChecksTheProvidersOfAProject(): void
     {
         $this->writeProvider('CacheConfigProvider', "['ttl' => 60]", "['ttl' => 'int']");
@@ -213,6 +233,16 @@ final class ConfigProvidersScriptTest extends KcodeTestCase
         $this->assertSame('', $result['stdout']);
         $this->assertStringContainsString('the code of the project ended the process', $result['stderr']);
         $this->assertJsonResult(['config:providers', '--json'], 2, 'the code of the project ended the process');
+    }
+
+    #[Test]
+    public function anAutoloaderThatThrowsIsIncompleteAndItsMessageStaysPrivate(): void
+    {
+        file_put_contents($this->projectRoot . '/vendor/autoload.php', '<?php throw new DomainException("private-value");');
+        $result = $this->kcode(['config:providers']);
+
+        $this->assertSame([2, '', "config-providers: vendor/autoload.php does not load: DomainException\n"], [$result['exitCode'], $result['stdout'], $result['stderr']]);
+        $this->assertJsonResult(['config:providers', '--json'], 2, 'vendor/autoload.php does not load: DomainException');
     }
 
     #[Test]

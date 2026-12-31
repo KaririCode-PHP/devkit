@@ -4,49 +4,47 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-use KaririCode\Devkit\Exception\InvalidSecurityAdapterArgumentsException;
 use KaririCode\Devkit\Exception\InvalidSecurityAdapterRegistrationException;
 use KaririCode\Devkit\Exception\InvalidSecurityExecutionPlanException;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Throwable;
 
-/** Trusted host integration only; no discovery, implicit install or untrusted execution. */
+/**
+ * Runs the adapters of an execution plan one after the other, and collects their reports into the evidence and the
+ * decision of one scan. The caller has to trust the host and the adapters: nothing is searched for, installed or
+ * isolated here.
+ *
+ * @internal
+ */
 final readonly class SecurityOrchestrator
 {
     public function __construct(private PinnedProviderExecutor $executor = new PinnedProviderExecutor()) {}
 
-    /** @return array{run_id: string, evidence: string, sha256: string, decision: array{passed: bool, reasons: list<string>}} */
-    public function run(SecurityConfiguration $configuration, SecurityPolicy $policy, ScannedSource $source, ExecutionPlan $plan): array
+    /** Runs every adapter of the plan, and records what they report as evidence that the owner policy decides. */
+    public function run(SecurityConfiguration $configuration, SecurityPolicy $policy, ScannedSource $source, ExecutionPlan $plan): ScanResult
     {
         $directory = $plan->directory;
         if ('Linux' !== PHP_OS_FAMILY || ! str_starts_with($directory, '/') || realpath($directory) !== $directory || ! is_dir($directory)
-            || ! array_is_list($plan->adapters) || \count($plan->adapters) > 64) {
+            || ! array_is_list($plan->adapters) || \count($plan->adapters) > SecurityConfiguration::MAX_PROVIDERS) {
             throw InvalidSecurityExecutionPlanException::incompatibleHostOrInputs();
         }
         $this->validateEnvironment($configuration, $plan);
         $registered = $this->register($configuration, $plan->adapters);
-        $context = new EvidenceContext($configuration, $policy, $source, bin2hex(random_bytes(16)));
+        $context = new EvidenceContext($configuration, $policy, $source, RunId::random());
         $scope = SecurityEvidence::scope($context);
         $reports = [];
         foreach ($registered as $id => $adapter) {
-            $pin = $configuration->providers[$id];
-            $origin = new ReportOrigin($id, $pin['version'], $pin['sha256'], $scope);
-            if ($this->refusesTransport($configuration, $adapter)) {
-                $reports[] = new ProviderScanReport($origin, ScanStatus::Error, []);
-
-                continue;
-            }
-            $reports[] = $this->scan(
-                $origin,
-                new ProviderPin($pin['path'], $pin['sha256'], new ExecutionBudget($pin['timeout_ms'], $pin['output_bytes'])),
-                $adapter,
-                $this->providerPlan($configuration, $adapter, $plan),
-            );
+            $provider = $configuration->providers[$id];
+            $origin = new ReportOrigin($id, $provider->version, $provider->pin->sha256, $scope);
+            $reports[] = $this->refusesTransport($configuration, $adapter)
+                ? new ProviderScanReport($origin, ScanStatus::Error, [])
+                : $this->scan($origin, $provider->pin, $adapter, $this->providerPlan($configuration, $adapter, $plan));
         }
         $bytes = SecurityEvidence::create($context, $reports);
-        $digest = hash('sha256', $bytes);
+        $digest = Sha256::of($bytes);
         $decision = SecurityEvidence::verify($bytes, $digest, $context);
 
-        return ['run_id' => $context->runId, 'evidence' => $bytes, 'sha256' => $digest, 'decision' => $decision];
+        return new ScanResult($context->runId, $source, $bytes, $digest, SecurityEvidence::reports($bytes), $decision);
     }
 
     /**
@@ -107,14 +105,7 @@ final readonly class SecurityOrchestrator
         $findings = [];
 
         try {
-            $arguments = $adapter->arguments();
-            if (! array_is_list($arguments)) {
-                throw InvalidSecurityAdapterArgumentsException::notAList();
-            }
-            if (! array_all($arguments, $this->admissibleArgument(...))) {
-                throw InvalidSecurityAdapterArgumentsException::inadmissibleArgument();
-            }
-            $result = $this->executor->execute($pin, $arguments, $plan->directory, $plan->environment);
+            $result = $this->execute($pin, $adapter->arguments(), $plan);
             if ($result instanceof ExecutableAdmission) {
                 $status = ScanStatus::Unavailable;
             } elseif (ExecutionOutcome::Timeout === $result->outcome) {
@@ -129,6 +120,18 @@ final readonly class SecurityOrchestrator
             // Exception text can contain secrets. Never admit a partial report.
             return new ProviderScanReport($origin, ScanStatus::Error, []);
         }
+    }
+
+    /**
+     * How the tool ended; it is not started when its adapter gives arguments that no process can receive.
+     *
+     * @param list<string> $arguments
+     */
+    private function execute(ProviderPin $pin, array $arguments, ExecutionPlan $plan): BoundedResult|ExecutableAdmission
+    {
+        return array_is_list($arguments) && array_all($arguments, $this->admissibleArgument(...))
+            ? $this->executor->execute($pin, $arguments, $plan->directory, $plan->environment)
+            : BoundedResult::incomplete(ExecutionOutcome::SpawnError);
     }
 
     /** An adapter is held to its declared list of strings at run time too: a string without a NUL byte. */

@@ -4,98 +4,68 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Architecture;
 
-use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 /**
- * Experimental integrity check for schema-validated observations.
- * Expected context and artifact bytes must come from a trusted caller.
- * This does not authenticate the producer or evaluate architectural compliance.
+ * Compares an observation with the context and the artifacts that its assessment expects. Both must come from a trusted
+ * caller. Neither the producer of the observation nor what it says about the architecture is checked here.
+ *
+ * @internal
  */
 final readonly class ObservationIntegrity
 {
     /**
-     * @param array<string, mixed> $observation
-     * @param array<string, mixed> $expected
-     * @param array<string, string> $artifacts
-     * @return list<string>
+     * @param array<string, string> $artifacts Bytes by name
+     *
+     * @return list<ObservationMismatch> What does not hold; empty when the observation is the expected one
      */
-    public function verify(array $observation, array $expected, array $artifacts): array
+    public function verify(Observation $observation, ObservationContext $expected, array $artifacts): array
     {
-        $errors = [];
-        foreach (['requirementId', 'subject', 'verifier', 'execution'] as $field) {
-            if (! isset($expected[$field], $observation[$field]) || ! $this->sameContextValue($expected[$field], $observation[$field])) {
-                $errors[] = 'context-mismatch:' . $field;
-            }
-        }
+        return [...$this->compareContexts($observation->context, $expected), ...$this->verifyArtifacts($observation->artifacts, $artifacts)];
+    }
 
-        return [...$errors, ...$this->verifyArtifacts($observation['artifacts'] ?? null, $artifacts)];
+    /** @return list<ObservationMismatch> */
+    private function compareContexts(ObservationContext $observed, ObservationContext $expected): array
+    {
+        return array_values(array_filter([
+            $expected->requirementId === $observed->requirementId ? null : ObservationMismatch::Requirement,
+            $expected->subject->equals($observed->subject) ? null : ObservationMismatch::Subject,
+            $expected->verifier->equals($observed->verifier) ? null : ObservationMismatch::Verifier,
+            $expected->execution->equals($observed->execution) ? null : ObservationMismatch::Execution,
+        ]));
     }
 
     /**
+     * @param list<ObservedArtifact> $entries
      * @param array<string, string> $artifacts
-     * @return list<string>
+     * @return list<ObservationMismatch>
      */
-    private function verifyArtifacts(mixed $entries, array $artifacts): array
+    private function verifyArtifacts(array $entries, array $artifacts): array
     {
-        if (! \is_array($entries) || ! array_is_list($entries)) {
-            return ['invalid-artifacts'];
-        }
-
         $errors = [];
         $seen = [];
-        foreach (array_keys($entries) as $key) {
-            $identity = $this->artifactIdentity($entries[$key]);
-            if (null === $identity) {
-                $errors[] = 'invalid-artifact';
+        foreach ($entries as $entry) {
+            if (isset($seen[$entry->name])) {
+                $errors[] = ObservationMismatch::DuplicateArtifact;
 
                 continue;
             }
-            $name = $identity['name'];
-            if (isset($seen[$name])) {
-                $errors[] = 'duplicate-artifact';
+            $seen[$entry->name] = true;
 
-                continue;
-            }
-            $seen[$name] = true;
-
-            if (! $this->matchingBytes($artifacts[$name] ?? null, $identity['sha256'])) {
-                $errors[] = 'artifact-mismatch';
+            if (! $this->matchingBytes($artifacts[$entry->name] ?? null, $entry->sha256)) {
+                $errors[] = ObservationMismatch::ArtifactBytes;
             }
         }
 
         if (array_diff_key($artifacts, $seen) !== []) {
-            $errors[] = 'unexpected-artifact';
+            $errors[] = ObservationMismatch::UnexpectedArtifact;
         }
 
         return $errors;
     }
 
-    /** @return array{name: string, sha256: string}|null */
-    private function artifactIdentity(mixed $entry): ?array
+    private function matchingBytes(?string $bytes, Sha256 $digest): bool
     {
-        if (! \is_array($entry)) {
-            return null;
-        }
-
-        $name = Decoded::string($entry['name'] ?? null);
-        $digest = Decoded::string($entry['sha256'] ?? null);
-
-        return null === $name || null === $digest ? null : ['name' => $name, 'sha256' => $digest];
-    }
-
-    private function matchingBytes(?string $bytes, string $digest): bool
-    {
-        return null !== $bytes && hash_equals(hash('sha256', $bytes), $digest);
-    }
-
-    // JSON objects have no member order. Compare both keys and values strictly.
-    private function sameContextValue(mixed $expected, mixed $observed): bool
-    {
-        if (\is_array($expected) && \is_array($observed)) {
-            ksort($expected, SORT_STRING);
-            ksort($observed, SORT_STRING);
-        }
-
-        return $expected === $observed;
+        return null !== $bytes && $digest->matches($bytes);
     }
 }

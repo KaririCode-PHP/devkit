@@ -4,329 +4,206 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\AdmittedExport;
+use KaririCode\Devkit\Documentation\ApiStatus;
+use KaririCode\Devkit\Documentation\KnowledgeSection;
+use KaririCode\Devkit\Documentation\Locale;
+use KaririCode\Devkit\Documentation\PortalCatalog;
+use KaririCode\Devkit\Documentation\PortalComponent;
+use KaririCode\Devkit\Documentation\PortalPageKind;
+use KaririCode\Devkit\Documentation\PortalRoute;
+use KaririCode\Devkit\Documentation\Source;
+use KaririCode\Devkit\Documentation\SourceRole;
+use KaririCode\Devkit\Documentation\SymbolIdentity;
+use KaririCode\Devkit\ValueObject\Sha256;
+
 /**
- * Framework-independent portal navigation from admitted knowledge artifacts.
- * Content is not rendered or fetched. All route segments are generated here.
+ * Builds the catalog of a documentation portal from knowledge exports: its components, and the address, the kind and
+ * the title of every page.
  *
- * @phpstan-import-type Inspection from DocumentationKnowledgeIntegrity
- * @phpstan-type Route array{path: string, package: string, version: string, kind: string, title: string, source: ?string, sha256: ?string, line: ?int, locale: ?string}
- * @phpstan-type Component array{package: string, version: string, revision: ?string, tag: ?string, artifactSha256: string, route: string}
- * @phpstan-type Search array{path: string, title: string, kind: string, package: string, version: string}
+ * It reads no source and renders nothing. Every segment of an address is made here: a fixed word, the package or the
+ * version in URL encoding, or the digest of the name of what the page shows.
+ *
+ * @internal
  */
 final class DocumentationPortalCatalog
 {
-    private const array DOCUMENT_ROLES = ['overview', 'translation', 'document', 'specification', 'decision'];
+    /** The indexes of a component beside its overview. */
+    private const array INDEXES = [PortalPageKind::Api, PortalPageKind::Architecture, PortalPageKind::Traceability, PortalPageKind::Evidence];
 
-    /**
-     * @param list<string> $artifacts
-     * @return array{schemaVersion: string, publicationRequired: bool, components: list<Component>, routes: list<Route>, search: list<Search>, passed: bool, issues: list<string>}
-     */
-    public function build(array $artifacts, bool $publication = true): array
+    /** @param list<string> $artifacts */
+    public function build(array $artifacts, bool $publication = true): PortalCatalog
     {
+        $issues = [];
+        $exports = new DocumentationKnowledgeIntegrity()->admit($artifacts, $publication, $issues);
+        ksort($exports, SORT_STRING);
         $components = [];
         $routes = [];
-        $issues = [];
-        $inspector = new DocumentationKnowledgeIntegrity();
-        foreach ($artifacts as $position => $bytes) {
-            $inspection = $inspector->inspect($bytes);
-            $package = $inspection['package'];
-            if (! $inspection['passed'] || null === $package || ($publication && ! $inspection['publicationEligible'])) {
-                $issues[] = 'Artifact ' . ($position + 1) . ': not admitted.';
-                array_push($issues, ...$inspection['issues']);
-
-                continue;
+        foreach ($exports as $export) {
+            $component = $this->component($export);
+            $components[] = new PortalComponent($export, $component->version, $component->prefix . '/');
+            foreach ($this->pages($component, $export, $issues) as $page) {
+                $routes[] = $this->route($component, $page);
             }
-            if (isset($components[$package])) {
-                $issues[] = 'Duplicate component: ' . $package;
-
-                continue;
-            }
-            $digest = hash('sha256', $bytes);
-            $component = $this->component($package, $inspection, $digest);
-            $components[$package] = [
-                'package' => $package,
-                'version' => $component->version,
-                'revision' => $inspection['revision'],
-                'tag' => $inspection['tag'],
-                'artifactSha256' => $digest,
-                'route' => $component->prefix . '/',
-            ];
-            array_push($routes, ...$this->routes($component, $bytes, $issues));
         }
-        ksort($components, SORT_STRING);
-        usort(
-            $routes,
-            /**
-             * @param array{path: string, ...} $left
-             * @param array{path: string, ...} $right
-             */
-            static fn(array $left, array $right): int => strcmp($left['path'], $right['path']),
-        );
-        $search = $this->search($routes, $issues);
+        usort($routes, static fn(PortalRoute $left, PortalRoute $right): int => strcmp($left->path, $right->path));
 
-        return [
-            'schemaVersion' => '1.0',
-            'publicationRequired' => $publication,
-            'components' => array_values($components),
-            'routes' => $routes,
-            'search' => $search,
-            'passed' => [] === $issues && [] !== $components,
-            'issues' => $issues,
-        ];
+        return new PortalCatalog($publication, $components, $routes, [...$issues, ...$this->duplicates($routes)]);
     }
 
     /**
      * Place an admitted export under its package, at its tag, else its revision,
      * else the digest of the artifact.
-     *
-     * @param Inspection $inspection
      */
-    private function component(string $package, array $inspection, string $digest): DocumentationPortalComponent
+    private function component(AdmittedExport $export): DocumentationPortalComponent
     {
-        $version = $inspection['tag'] ?? $inspection['revision'] ?? 'snapshot-' . $digest;
-        $segments = explode('/', $package);
+        $package = $export->package;
+        $version = $export->tag->name ?? $export->revision->digits ?? 'snapshot-' . $export->sha256->digits;
 
-        return new DocumentationPortalComponent($package, $version, '/components/' . rawurlencode($segments[0]) . '/' . rawurlencode($segments[1]) . '/' . rawurlencode($version));
+        return new DocumentationPortalComponent($package, $version, '/components/' . rawurlencode($package->vendor) . '/' . rawurlencode($package->project) . '/' . rawurlencode($version));
     }
 
     /**
-     * The routes of an admitted component: the fixed ones, then its documents and its API.
+     * The pages of an admitted component: its indexes, then its documents and its API.
      *
      * @param list<string> $issues
-     * @return list<Route>
+     * @return list<DocumentationPortalPage>
      */
-    private function routes(DocumentationPortalComponent $component, string $bytes, array &$issues): array
+    private function pages(DocumentationPortalComponent $component, AdmittedExport $export, array &$issues): array
     {
-        $routes = $this->fixedRoutes($component);
-        $sections = DocumentationJsonFields::of(json_decode($bytes, true, 512, JSON_THROW_ON_ERROR))?->array('sections');
-        if (null === $sections) {
-            $issues[] = 'Invalid portal section projection: ' . $component->package;
+        $pages = [new DocumentationPortalPage($component->prefix . '/', PortalPageKind::Overview, $component->package->name)];
+        foreach (self::INDEXES as $kind) {
+            $pages[] = new DocumentationPortalPage($component->prefix . '/' . $kind->value . '/', $kind, ucfirst($kind->value));
+        }
+        $sections = DocumentationJsonFields::of(DocumentationJsonFields::of(json_decode($export->bytes, true, flags: JSON_THROW_ON_ERROR))?->value('sections'));
+        if (! $sections instanceof DocumentationJsonFields) {
+            $issues[] = 'Invalid portal section projection: ' . $component->package->name;
 
-            return $routes;
+            return $pages;
         }
 
-        return [...$routes, ...$this->documents($sections['inventory'] ?? null, $component), ...$this->api($sections['declarations'] ?? null, $component)];
+        return [...$pages, ...$this->documents($sections->value(KnowledgeSection::Inventory->value), $export, $component->prefix), ...$this->api($sections->value(KnowledgeSection::Declarations->value), $export, $component->prefix)];
     }
 
-    /**
-     * The overview of a component and its API, architecture, traceability and evidence indexes.
-     *
-     * @return list<Route>
-     */
-    private function fixedRoutes(DocumentationPortalComponent $component): array
+    /** @return list<DocumentationPortalPage> */
+    private function documents(mixed $inventory, AdmittedExport $export, string $prefix): array
     {
-        $routes = [];
-        foreach (['overview', 'api', 'architecture', 'traceability', 'evidence'] as $kind) {
-            $page = 'overview' === $kind
-                ? new DocumentationPortalPage($component->prefix . '/', $kind, $component->package)
-                : new DocumentationPortalPage($component->prefix . '/' . $kind . '/', $kind, ucfirst($kind));
-            $routes[] = $this->route($component, $page);
-        }
+        $rows = Decoded::array(DocumentationJsonFields::of($inventory)?->value('sources')) ?? [];
 
-        return $routes;
+        return array_values(array_filter(array_map(fn(mixed $row): ?DocumentationPortalPage => $this->document($this->source($row, $export), $prefix), $rows)));
     }
 
-    /** @return list<Route> */
-    private function documents(mixed $inventory, DocumentationPortalComponent $component): array
+    /** A source as the inventory of an export states it; null when it has a role that no source has. */
+    private function source(mixed $row, AdmittedExport $export): ?Source
     {
-        $sources = DocumentationJsonFields::of($inventory)?->array('sources');
-        if (null === $sources) {
-            return [];
-        }
+        $fields = DocumentationJsonFields::of($row);
+        $path = $fields?->string('path') ?? '';
+        $sha256 = $export->sources[$path] ?? null;
+        $role = SourceRole::tryFrom($fields?->string('role') ?? '');
 
-        $routes = [];
-        foreach (array_map($this->document(...), $sources) as $document) {
-            if (null !== $document) {
-                $path = $document['path'];
-                $routes[] = $this->route($component, new DocumentationPortalPage(
-                    $component->prefix . '/documents/' . hash('sha256', $path) . '/',
-                    $document['role'],
-                    $path,
-                    source: $path,
-                    sha256: $document['sha256'],
-                    locale: $this->locale($path),
-                ));
-            }
-        }
-
-        return $routes;
+        return $sha256 instanceof Sha256 && $role instanceof SourceRole ? new Source($path, $role, $sha256) : null;
     }
 
-    /**
-     * The path, digest and role of a Markdown source the portal shows as a document;
-     * null for any other source.
-     *
-     * @return array{path: string, sha256: string, role: string}|null
-     */
-    private function document(mixed $source): ?array
+    /** The page of a Markdown source that the portal shows as a document; null for any other source. */
+    private function document(?Source $source, string $prefix): ?DocumentationPortalPage
     {
-        $fields = DocumentationJsonFields::of($source);
-        $path = $fields?->string('path');
-        $sha256 = $fields?->string('sha256');
-        $role = $fields?->value('role');
-        if (null === $path || null === $sha256 || ! \in_array($role, self::DOCUMENT_ROLES, true) || 'md' !== strtolower(pathinfo($path, PATHINFO_EXTENSION))) {
+        $kind = $source instanceof Source ? PortalPageKind::ofDocument($source->role) : null;
+        if (! $source instanceof Source || ! $kind instanceof PortalPageKind || ! $source->isMarkdown()) {
             return null;
         }
 
-        return ['path' => $path, 'sha256' => $sha256, 'role' => $role];
+        return new DocumentationPortalPage($prefix . '/documents/' . Sha256::of($source->path)->digits . '/', $kind, $source->path, source: $source->path, sha256: $source->sha256, locale: Locale::ofDocument($source->path));
     }
 
-    /** The locale a document path names, if any. */
-    private function locale(string $path): ?string
-    {
-        return match ($path) {
-            'README.md' => 'en',
-            'README.pt-br.md' => 'pt-BR',
-            default => str_ends_with(strtolower($path), '.pt-br.md') ? 'pt-BR' : (str_ends_with(strtolower($path), '.en.md') ? 'en' : null),
-        };
-    }
-
-    /** @return list<Route> */
-    private function api(mixed $declarations, DocumentationPortalComponent $component): array
+    /** @return list<DocumentationPortalPage> */
+    private function api(mixed $declarations, AdmittedExport $export, string $prefix): array
     {
         $fields = DocumentationJsonFields::of($declarations);
-        $symbols = $fields?->array('symbols');
-        $surfaces = $fields?->array('apiSurfaces');
-        if (null === $symbols || null === $surfaces) {
-            return [];
-        }
-        $owners = $this->owners($symbols);
-        $routes = [];
-        foreach (array_map(fn(mixed $surface): ?DocumentationPortalPage => $this->apiPage($surface, $owners, $component->prefix), $surfaces) as $page) {
-            if ($page instanceof DocumentationPortalPage) {
-                $routes[] = $this->route($component, $page);
-            }
-        }
+        $symbols = $this->publicSymbols(Decoded::array($fields?->value('symbols')) ?? [], $export->symbols);
+        $surfaces = Decoded::array($fields?->value('apiSurfaces')) ?? [];
 
-        return $routes;
+        return array_values(array_filter(array_map(fn(mixed $surface): ?DocumentationPortalPage => $this->apiPage($surface, $symbols, $prefix), $surfaces)));
     }
 
     /**
-     * The declared symbols by lowercase name.
+     * The declarations that are not internal and share their name with no other one, by lowercase name.
      *
-     * @param array<array-key, mixed> $symbols
-     * @return array<string, non-empty-list<array<array-key, mixed>>>
+     * @param array<array-key, mixed> $rows
+     * @param list<SymbolIdentity> $symbols The identities of the same declarations
+     * @return array<string, SymbolIdentity>
      */
-    private function owners(array $symbols): array
+    private function publicSymbols(array $rows, array $symbols): array
     {
         $owners = [];
-        foreach (Decoded::arrays($symbols) as $symbol) {
-            $name = Decoded::string($symbol['name'] ?? null);
-            if (null !== $name) {
-                $owners[strtolower($name)][] = $symbol;
+        foreach ($symbols as $symbol) {
+            $owners[strtolower($symbol->name)][] = $symbol;
+        }
+        $public = [];
+        foreach (array_map(DocumentationJsonFields::of(...), $rows) as $row) {
+            $name = strtolower($row?->string('name') ?? '');
+            $matches = $owners[$name] ?? [];
+            if (1 === \count($matches) && false === $row?->value('internal')) {
+                $public[$name] = $matches[0];
             }
         }
 
-        return $owners;
+        return $public;
     }
 
     /**
-     * The page of an API surface whose name has one owner that its first item shows as API;
-     * null for any other surface.
+     * The page of an API surface that shows a public declaration as API in its first item; null for any other surface.
      *
-     * @param array<string, non-empty-list<array<array-key, mixed>>> $owners
+     * @param array<string, SymbolIdentity> $symbols By lowercase name
      */
-    private function apiPage(mixed $surface, array $owners, string $prefix): ?DocumentationPortalPage
+    private function apiPage(mixed $surface, array $symbols, string $prefix): ?DocumentationPortalPage
     {
         $fields = DocumentationJsonFields::of($surface);
         $name = $fields?->string('name');
-        $items = $fields?->array('items');
+        $items = Decoded::array($fields?->value('items'));
         if (null === $name || null === $items) {
             return null;
         }
-        $matches = $owners[strtolower($name)] ?? [];
-        if (1 !== \count($matches)) {
-            return null;
-        }
-        $location = $this->location($matches[0]);
-        $status = $this->apiStatus($items, $matches[0]);
-        if (null === $location || null === $status) {
+        $key = strtolower($name);
+        $symbol = $symbols[$key] ?? null;
+        $kind = $symbol instanceof SymbolIdentity ? $this->apiKind($items[0] ?? null, $symbol->name) : null;
+        if (! $symbol instanceof SymbolIdentity || ! $kind instanceof PortalPageKind) {
             return null;
         }
 
-        return new DocumentationPortalPage(
-            $prefix . '/api/' . hash('sha256', strtolower($name)) . '/',
-            'api-' . $status,
-            $name,
-            source: $location['path'],
-            sha256: $location['sha256'],
-            line: $location['line'],
-        );
+        return new DocumentationPortalPage($prefix . '/api/' . Sha256::of($key)->digits . '/', $kind, $name, $symbol->path, $symbol->sha256, $symbol->line);
+    }
+
+    /** The kind of page for a symbol whose surface shows it as API in its first item; null for any other symbol. */
+    private function apiKind(mixed $item, string $symbol): ?PortalPageKind
+    {
+        $fields = DocumentationJsonFields::of($item);
+        $status = ApiStatus::tryFrom($fields?->string('status') ?? '');
+
+        return $status instanceof ApiStatus && $symbol === $fields?->value('name') ? PortalPageKind::ofDeclaration($status) : null;
+    }
+
+    private function route(DocumentationPortalComponent $component, DocumentationPortalPage $page): PortalRoute
+    {
+        return new PortalRoute($page->path, $component->package, $component->version, $page->kind, $page->title, $page->source, $page->sha256, $page->line, $page->locale);
     }
 
     /**
-     * The file, digest and line of a symbol that is not internal; null otherwise.
+     * An issue for each route whose path repeats the one before it.
      *
-     * @param array<array-key, mixed> $symbol
-     * @return array{path: string, sha256: string, line: int}|null
+     * @param list<PortalRoute> $routes In the order of their paths
+     * @return list<string>
      */
-    private function location(array $symbol): ?array
+    private function duplicates(array $routes): array
     {
-        $fields = new DocumentationJsonFields($symbol);
-        $path = $fields->string('path');
-        $sha256 = $fields->string('sha256');
-        $line = $fields->int('line');
-        if (false !== $fields->value('internal') || null === $path || null === $sha256 || null === $line) {
-            return null;
-        }
-
-        return ['path' => $path, 'sha256' => $sha256, 'line' => $line];
-    }
-
-    /**
-     * The status of the first item of a surface when that item is the symbol itself,
-     * as explicit API or as a candidate; null otherwise.
-     *
-     * @param array<array-key, mixed> $items
-     * @param array<array-key, mixed> $symbol
-     */
-    private function apiStatus(array $items, array $symbol): ?string
-    {
-        $item = DocumentationJsonFields::of($items[0] ?? null);
-        $status = $item?->value('status');
-        if (! $item instanceof DocumentationJsonFields || $symbol['name'] !== $item->value('name') || ! \in_array($status, ['explicit-api', 'candidate'], true)) {
-            return null;
-        }
-
-        return $status;
-    }
-
-    /** @return Route */
-    private function route(DocumentationPortalComponent $component, DocumentationPortalPage $page): array
-    {
-        return [
-            'path' => $page->path,
-            'package' => $component->package,
-            'version' => $component->version,
-            'kind' => $page->kind,
-            'title' => $page->title,
-            'source' => $page->source,
-            'sha256' => $page->sha256,
-            'line' => $page->line,
-            'locale' => $page->locale,
-        ];
-    }
-
-    /**
-     * The search index of the sorted routes. A route whose path repeats the one before it
-     * is reported as a duplicate.
-     *
-     * @param list<Route> $routes
-     * @param list<string> $issues
-     * @return list<Search>
-     */
-    private function search(array $routes, array &$issues): array
-    {
-        $search = [];
+        $issues = [];
         $previous = null;
         foreach ($routes as $route) {
-            if ($previous === $route['path']) {
-                $issues[] = 'Duplicate portal route: ' . $route['path'];
+            if ($previous === $route->path) {
+                $issues[] = 'Duplicate portal route: ' . $route->path;
             }
-            $previous = $route['path'];
-            $search[] = ['path' => $route['path'], 'title' => $route['title'], 'kind' => $route['kind'], 'package' => $route['package'], 'version' => $route['version']];
+            $previous = $route->path;
         }
 
-        return $search;
+        return $issues;
     }
 }

@@ -86,7 +86,7 @@ final class DocumentationEngineeringTest extends KcodeTestCase
         foreach ([['docs:traceability:coverage', '--all'], ['docs:evidence:verify', '--strict', '--strict']] as $arguments) {
             $result = $this->kcode($arguments);
 
-            $this->assertSame(1, $result['exitCode'], implode(' ', $arguments));
+            $this->assertSame(2, $result['exitCode'], implode(' ', $arguments));
             $this->assertSame('', $result['stdout']);
             $this->assertStringContainsString('Expected --strict or no arguments.', $result['stderr']);
         }

@@ -5,10 +5,20 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DocumentationReferences;
+use KaririCode\Devkit\Documentation\AnchorRecord;
+use KaririCode\Devkit\Documentation\AnchorReport;
+use KaririCode\Devkit\Documentation\KnowledgeSection;
+use KaririCode\Devkit\Documentation\MarkdownLink;
+use KaririCode\Devkit\Documentation\Prose;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(DocumentationReferences::class)]
+#[CoversClass(AnchorRecord::class)]
+#[CoversClass(AnchorReport::class)]
+#[CoversClass(MarkdownLink::class)]
+#[CoversClass(Prose::class)]
+#[CoversClass(KnowledgeSection::class)]
 final class DocumentationReferencesTest extends DocumentationProjectTestCase
 {
     #[Test]
@@ -52,7 +62,7 @@ final class DocumentationReferencesTest extends DocumentationProjectTestCase
                 'README.md:6: missing Markdown anchor: docs/guide.md#remove',
                 'docs/guide.md:7: missing Markdown anchor: #install-2',
             ],
-        ], new DocumentationReferences()->check($this->root));
+        ], AnchorRecord::fields(new DocumentationReferences()->check($this->root)));
     }
 
     #[Test]
@@ -63,7 +73,7 @@ final class DocumentationReferencesTest extends DocumentationProjectTestCase
         $this->write('docs/setext.md', "Title\n=====\n");
         $this->write('docs/quote.md', "# Quote\n\n> quoted\n");
 
-        $this->assertSame(['schemaVersion' => '1.0', 'checked' => 0, 'skipped' => 3, 'issues' => []], new DocumentationReferences()->check($this->root));
+        $this->assertSame(['schemaVersion' => '1.0', 'checked' => 0, 'skipped' => 3, 'issues' => []], AnchorRecord::fields(new DocumentationReferences()->check($this->root)));
     }
 
     #[Test]
@@ -72,6 +82,6 @@ final class DocumentationReferencesTest extends DocumentationProjectTestCase
         $this->write('README.md', "# Example\n\n[slash](%2Fdocs%2Fguide.md#install) [backslash](docs%5Cguide.md#install) [null](docs/guide.md%00#install) [plain](docs/guide.md#install)\n");
         $this->write('docs/guide.md', "# Guide\n\n## Install\n");
 
-        $this->assertSame(['schemaVersion' => '1.0', 'checked' => 1, 'skipped' => 3, 'issues' => []], new DocumentationReferences()->check($this->root));
+        $this->assertSame(['schemaVersion' => '1.0', 'checked' => 1, 'skipped' => 3, 'issues' => []], AnchorRecord::fields(new DocumentationReferences()->check($this->root)));
     }
 }

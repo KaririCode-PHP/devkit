@@ -6,6 +6,11 @@ namespace KaririCode\Devkit\Exception;
 
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * No `composer.json` marks the root of a project here.
+ *
+ * @internal
+ */
 final class ProjectManifestNotFoundException extends DevkitException implements Configuration
 {
     private function __construct(public readonly string $path)

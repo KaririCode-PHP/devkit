@@ -52,6 +52,50 @@ final class InitCommandTest extends KcodeTestCase
     }
 
     #[Test]
+    public function saysWhichFileItCouldNotWrite(): void
+    {
+        mkdir($this->projectRoot . '/.kcode/phpstan.neon', 0o777, true);
+        $result = $this->kcode(['init', '--skip-install', '--config']);
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertStringNotContainsString('Generated', $result['stdout']);
+        $this->assertSame("✗ Cannot write to \"{$this->projectRoot}/.kcode/phpstan.neon\". Check filesystem permissions.\n", $result['stderr']);
+        $this->assertFileDoesNotExist($this->projectRoot . '/devkit.php');
+
+        rmdir($this->projectRoot . '/.kcode/phpstan.neon');
+        symlink($this->projectRoot . '/absent/devkit.php', $this->projectRoot . '/devkit.php');
+        $scaffold = $this->kcode(['init', '--skip-install', '--config']);
+
+        $this->assertSame(2, $scaffold['exitCode'], $scaffold['stdout'] . $scaffold['stderr']);
+        $this->assertStringNotContainsString('Scaffolded', $scaffold['stdout']);
+        $this->assertSame("✗ Cannot write to \"{$this->projectRoot}/devkit.php\". Check filesystem permissions.\n", $scaffold['stderr']);
+    }
+
+    /** The scaffold documents the settings, so each value it shows as a default has to be the one kcode uses. */
+    #[Test]
+    public function theScaffoldShowsTheDefaultLevelsAndTools(): void
+    {
+        $files = ['composer.json', 'phpstan.neon', 'psalm.xml'];
+        $generated = fn(): array => array_map(fn(string $file): string => (string) file_get_contents($this->projectRoot . '/.kcode/' . $file), $files);
+        $this->kcode(['init', '--skip-install', '--config']);
+        $defaults = $generated();
+        $devkitPhp = $this->projectRoot . '/devkit.php';
+        $scaffold = (string) file_get_contents($devkitPhp);
+        $this->assertStringContainsString('0–10, the highest is the strictest (default: 9)', $scaffold);
+        $this->assertStringContainsString('1–8, the lowest is the strictest (default: 3)', $scaffold);
+
+        // Enable the settings, which the scaffold comments out, and keep the ones whose defaults no project changes.
+        file_put_contents($this->projectRoot . '/enabled.php', preg_replace('~^    // (?!──)~m', '    ', $scaffold));
+        $shown = array_intersect_key(require $this->projectRoot . '/enabled.php', array_flip(['phpstan_level', 'psalm_level', 'tools']));
+        $this->assertCount(3, $shown);
+        file_put_contents($devkitPhp, '<?php return ' . var_export($shown, true) . ';');
+        $result = $this->kcode(['init', '--skip-install']);
+
+        $this->assertSame(0, $result['exitCode'], $result['stdout'] . $result['stderr']);
+        $this->assertSame($defaults, $generated());
+    }
+
+    #[Test]
     public function exitsWithTheExitCodeOfAFailedInstallAndSaysHowToRetryIt(): void
     {
         $result = $this->kcode(['init'], null, ['COMPOSER_BINARY' => $this->composer('exit 3')]);
@@ -98,6 +142,25 @@ final class InitCommandTest extends KcodeTestCase
 
         $this->assertStringEndsWith("✓ Root configs in use (root_configs): phpunit.xml.dist, phpstan.neon\n", $inUse);
         $this->assertStringNotContainsString('redundant', $inUse);
+    }
+
+    #[Test]
+    public function generatesTheToolchainAndNamesTheFileThatHidesItsHint(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        touch($this->projectRoot . '/Makefile');
+        chmod($this->projectRoot . '/Makefile', 0o000);
+
+        $result = $this->kcode(['init', '--skip-install']);
+
+        $this->assertSame([0, ''], [$result['exitCode'], $result['stderr']]);
+        $this->assertStringEndsWith(
+            "⚠ Cannot read \"{$this->projectRoot}/Makefile\". Check filesystem permissions.\n",
+            $this->plain($result['stdout']),
+        );
+        $this->assertFileExists($this->projectRoot . '/.kcode/phpstan.neon');
     }
 
     /** A stand-in Composer that installs nothing and runs a shell script body; returns its path. */

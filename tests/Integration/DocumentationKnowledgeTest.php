@@ -7,18 +7,23 @@ namespace KaririCode\Devkit\Tests\Integration;
 use const JSON_THROW_ON_ERROR;
 
 use KaririCode\Devkit\Command\DocumentationKnowledgeCommand;
+use KaririCode\Devkit\Core\DocumentationArtifactFiles;
 use KaririCode\Devkit\Core\DocumentationKnowledgeFederation;
 use KaririCode\Devkit\Core\DocumentationKnowledgeIntegrity;
 use KaririCode\Devkit\Core\DocumentationReleaseIdentity;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Documentation\ExportedInventoryProblem;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 
+#[CoversClass(DocumentationArtifactFiles::class)]
 #[CoversClass(DocumentationKnowledgeCommand::class)]
 #[CoversClass(DocumentationKnowledgeFederation::class)]
 #[CoversClass(DocumentationKnowledgeIntegrity::class)]
 #[CoversClass(DocumentationReleaseIdentity::class)]
+#[CoversClass(ExportedInventoryProblem::class)]
 final class DocumentationKnowledgeTest extends KcodeTestCase
 {
     #[Test]
@@ -91,6 +96,42 @@ final class DocumentationKnowledgeTest extends KcodeTestCase
         $this->assertSame(0, $this->kcode(['docs:export:verify', '--publication', 'release.json'])['exitCode']);
         $this->assertSame(0, $this->kcode(['docs:federate', '--publication', 'release.json'])['exitCode']);
         $this->assertSame(1, $this->kcode(['docs:export', '--release=v9.9.9'])['exitCode']);
+    }
+
+    /**
+     * Each {root} stands for the project directory.
+     *
+     * @param non-empty-list<string> $arguments
+     */
+    #[Test]
+    #[DataProvider('refusedArguments')]
+    public function refusesArgumentsThatDoNotNameReadableArtifacts(array $arguments, string $message): void
+    {
+        file_put_contents($this->projectRoot . '/first.json', '{}');
+        file_put_contents($this->projectRoot . '/second.json', '{}');
+        $root = $this->projectRoot;
+
+        $result = $this->kcode(array_map(static fn(string $argument): string => str_replace('{root}', $root, $argument), $arguments));
+
+        $this->assertSame([2, '', '✗ ' . str_replace('{root}', $root, $message) . "\n"], [$result['exitCode'], $result['stdout'], $result['stderr']]);
+    }
+
+    /** @return iterable<string, array{non-empty-list<string>, string}> */
+    public static function refusedArguments(): iterable
+    {
+        $paths = 'Expected knowledge artifact file paths.';
+        $unreadable = 'Cannot read knowledge artifact';
+
+        yield 'nothing to verify' => [['docs:export:verify'], $paths];
+        yield 'only --publication to verify' => [['docs:export:verify', '--publication'], $paths];
+        yield 'two artifacts to verify' => [['docs:export:verify', 'first.json', 'second.json'], $paths];
+        yield 'two missing artifacts to verify' => [['docs:export:verify', '--publication', 'missing.json', 'other.json'], $paths];
+        yield 'nothing to federate' => [['docs:federate'], $paths];
+        yield 'only --publication to federate' => [['docs:federate', '--publication'], $paths];
+        yield 'a missing artifact' => [['docs:export:verify', '{root}/missing.json'], $unreadable . ': {root}/missing.json'];
+        yield 'a second --publication' => [['docs:export:verify', '--publication', '--publication'], $unreadable . ': --publication'];
+        yield 'a directory' => [['docs:federate', 'first.json', '{root}'], $unreadable . ': {root}'];
+        yield 'a missing artifact after a readable one' => [['docs:federate', '--publication', 'first.json', 'missing.json'], $unreadable . ': missing.json'];
     }
 
     #[Test]

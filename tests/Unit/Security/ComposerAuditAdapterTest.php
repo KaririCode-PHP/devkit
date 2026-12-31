@@ -17,6 +17,8 @@ use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\SecurityFindingRecord;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -65,7 +67,7 @@ final class ComposerAuditAdapterTest extends TestCase
     #[Test]
     public function declaresThePinnedJsonAuditInvocation(): void
     {
-        $adapter = new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root);
+        $adapter = new ComposerAuditAdapter('2.11.3', Sha256::from(str_repeat('a', 64)), $this->root);
 
         $this->assertSame('composer-audit', $adapter->id());
         $this->assertSame('composer.lock', $adapter->lock());
@@ -76,13 +78,13 @@ final class ComposerAuditAdapterTest extends TestCase
     #[Test]
     public function auditsTheToolchainLockAsASeparateProvider(): void
     {
-        $adapter = new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root, true);
+        $adapter = new ComposerAuditAdapter('2.11.3', Sha256::from(str_repeat('a', 64)), $this->root, true);
 
         $this->assertSame('composer-audit-toolchain', $adapter->id());
         $this->assertSame('.kcode/composer.lock', $adapter->lock());
         $this->assertNull($adapter->refusal());
         $this->assertSame([...self::AUDIT, '--working-dir=.kcode'], $adapter->arguments());
-        $record = $adapter->normalize(new BoundedResult(ExecutionOutcome::Completed, 1, self::ONE_ADVISORY, ''))[0]->toArray();
+        $record = SecurityFindingRecord::fields($adapter->normalize(new BoundedResult(ExecutionOutcome::Completed, 1, self::ONE_ADVISORY, ''))[0]);
         $this->assertSame('composer-audit-toolchain', $record['provider']);
     }
 
@@ -91,7 +93,7 @@ final class ComposerAuditAdapterTest extends TestCase
     {
         $manifest = '{"config":{"secure-http":true,"disable-tls":false},"repositories":[{"type":"composer","url":"https://example.invalid","options":{"ssl":{"verify_peer":true,"verify_peer_name":true,"allow_self_signed":false}}}]}';
         file_put_contents($this->root . '/composer.json', $manifest);
-        self::assertNull(new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root)->governedTransportRefusal());
+        self::assertNull(new ComposerAuditAdapter('2.11.3', Sha256::from(str_repeat('a', 64)), $this->root)->governedTransportRefusal());
     }
 
     #[Test]
@@ -101,7 +103,7 @@ final class ComposerAuditAdapterTest extends TestCase
         file_put_contents($this->root . '/composer.json', $manifest);
         file_put_contents($this->root . '/.kcode/composer.json', $manifest);
         foreach ([false, true] as $toolchain) {
-            $adapter = new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root, $toolchain);
+            $adapter = new ComposerAuditAdapter('2.11.3', Sha256::from(str_repeat('a', 64)), $this->root, $toolchain);
             self::assertSame('The audited composer.json overrides secure transport or certificate authority settings.', $adapter->governedTransportRefusal());
             self::assertNull($adapter->refusal(), 'The legacy direct-only adapter retains its original refusal contract.');
         }
@@ -136,10 +138,10 @@ final class ComposerAuditAdapterTest extends TestCase
         if (! $lock) {
             unlink($directory . '/composer.lock');
         }
-        $adapter = new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root, $toolchain);
+        $adapter = new ComposerAuditAdapter('2.11.3', Sha256::from(str_repeat('a', 64)), $this->root, $toolchain);
 
         $this->assertSame($reason, $adapter->refusal());
-        $this->assertNull(new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root, ! $toolchain)->refusal());
+        $this->assertNull(new ComposerAuditAdapter('2.11.3', Sha256::from(str_repeat('a', 64)), $this->root, ! $toolchain)->refusal());
         $this->expectException(UnauditableComposerLockException::class);
         $this->expectExceptionCode(9602);
         $this->expectExceptionMessage('The Composer lock cannot be audited reliably.');
@@ -180,13 +182,13 @@ final class ComposerAuditAdapterTest extends TestCase
     {
         file_put_contents($this->root . '/composer.json', '{"repositories":[{"type":"vcs","url":"https://example.org/r.git"},{"packagist.org":true}],"config":{"sort-packages":true},"extra":{"audit":false}}');
 
-        $this->assertNull(new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root)->refusal());
+        $this->assertNull(new ComposerAuditAdapter('2.11.3', Sha256::from(str_repeat('a', 64)), $this->root)->refusal());
         file_put_contents($this->root . '/composer.json', '{"repositories":"not-a-map"}');
-        $this->assertNull(new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root)->refusal());
+        $this->assertNull(new ComposerAuditAdapter('2.11.3', Sha256::from(str_repeat('a', 64)), $this->root)->refusal());
         file_put_contents($this->root . '/composer.json', '{"repositories":null,"config":null}');
-        $this->assertNull(new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root)->refusal());
+        $this->assertNull(new ComposerAuditAdapter('2.11.3', Sha256::from(str_repeat('a', 64)), $this->root)->refusal());
         file_put_contents($this->root . '/composer.json', '{"description":"' . str_repeat('a', 1_048_576 - 18) . '"}');
-        $this->assertNull(new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root)->refusal());
+        $this->assertNull(new ComposerAuditAdapter('2.11.3', Sha256::from(str_repeat('a', 64)), $this->root)->refusal());
     }
 
     #[Test]
@@ -198,7 +200,7 @@ final class ComposerAuditAdapterTest extends TestCase
             $this->expectException(UnsupportedComposerAuditVersionException::class);
             $this->expectExceptionCode(9601);
         }
-        $this->assertInstanceOf(ComposerAuditAdapter::class, new ComposerAuditAdapter($version, str_repeat('a', 64), $this->root));
+        $this->assertInstanceOf(ComposerAuditAdapter::class, new ComposerAuditAdapter($version, Sha256::from(str_repeat('a', 64)), $this->root));
     }
 
     /** @return iterable<string, array{string, bool}> */
@@ -222,7 +224,7 @@ final class ComposerAuditAdapterTest extends TestCase
         $findings = $this->normalize('2.11.3', self::ONE_ADVISORY, 1);
 
         $this->assertCount(1, $findings);
-        $record = $findings[0]->toArray();
+        $record = SecurityFindingRecord::fields($findings[0]);
         $this->assertSame('sca', $record['category']);
         $this->assertSame('package', $record['subject_kind']);
         $this->assertSame('erusev/parsedown', $record['subject']);
@@ -230,7 +232,7 @@ final class ComposerAuditAdapterTest extends TestCase
         $this->assertSame('CVE-2019-10905', $record['cve']);
         $this->assertSame('high', $record['severity']);
         $this->assertSame('2.11.3', $record['provider_version']);
-        $this->assertStringNotContainsString('canary', $findings[0]->canonicalJson());
+        $this->assertStringNotContainsString('canary', SecurityFindingRecord::canonicalJson($findings[0]));
     }
 
     #[Test]
@@ -239,24 +241,24 @@ final class ComposerAuditAdapterTest extends TestCase
         $withoutSeverity = str_replace('"severity":"low"', '"severity":null', self::TWO_PACKAGES);
         $bySubject = [];
         foreach ($this->normalize('2.11.3', $withoutSeverity, 1) as $finding) {
-            $bySubject[(string) $finding->toArray()['subject']][] = $finding->toArray();
+            $bySubject[(string) SecurityFindingRecord::fields($finding)['subject']][] = SecurityFindingRecord::fields($finding);
         }
 
         $this->assertCount(2, $bySubject['erusev/parsedown']);
         $this->assertNull($bySubject['paragonie/random_compat'][0]['cve']);
         $this->assertSame('unknown', $bySubject['paragonie/random_compat'][0]['severity']);
         $unlisted = str_replace('"severity":"high"', '"severity":"catastrophic"', self::ONE_ADVISORY);
-        $this->assertSame('unknown', $this->normalize('2.11.3', $unlisted, 1)[0]->toArray()['severity']);
+        $this->assertSame('unknown', SecurityFindingRecord::fields($this->normalize('2.11.3', $unlisted, 1)[0])['severity']);
         $graded = str_replace('"severity":"high"', '"severity":["high"]', self::ONE_ADVISORY);
-        $this->assertSame('unknown', $this->normalize('2.11.3', $graded, 1)[0]->toArray()['severity']);
+        $this->assertSame('unknown', SecurityFindingRecord::fields($this->normalize('2.11.3', $graded, 1)[0])['severity']);
         $bare = '{"advisories":{"erusev/parsedown":[{"advisoryId":"PKSA-x5pn-v2gj-rt1g","packageName":"erusev/parsedown"}]},"abandoned":[]}';
-        $this->assertSame(['unknown', null], [$this->normalize('2.11.3', $bare, 1)[0]->toArray()['severity'], $this->normalize('2.11.3', $bare, 1)[0]->toArray()['cve']]);
+        $this->assertSame(['unknown', null], [SecurityFindingRecord::fields($this->normalize('2.11.3', $bare, 1)[0])['severity'], SecurityFindingRecord::fields($this->normalize('2.11.3', $bare, 1)[0])['cve']]);
     }
 
     #[Test]
     public function reportsAbandonedPackagesAsFindingsOfUnknownSeverity(): void
     {
-        $record = $this->normalize('2.11.3', self::ABANDONED, 1)[0]->toArray();
+        $record = SecurityFindingRecord::fields($this->normalize('2.11.3', self::ABANDONED, 1)[0]);
 
         $this->assertSame('fzaninotto/faker', $record['subject']);
         $this->assertSame('composer-abandoned', $record['rule']);
@@ -389,7 +391,7 @@ final class ComposerAuditAdapterTest extends TestCase
     #[Test]
     public function rejectsOutputThatIsNotJsonAndProcessesThatDidNotComplete(): void
     {
-        $adapter = new ComposerAuditAdapter('2.11.3', str_repeat('a', 64), $this->root);
+        $adapter = new ComposerAuditAdapter('2.11.3', Sha256::from(str_repeat('a', 64)), $this->root);
 
         try {
             $adapter->normalize(new BoundedResult(ExecutionOutcome::Completed, 1, 'In JsonFile.php line 401:', ''));
@@ -413,7 +415,7 @@ final class ComposerAuditAdapterTest extends TestCase
     /** @return list<SecurityFinding> */
     private function normalize(string $version, string $report, int $exitCode, string $stderr = ''): array
     {
-        return new ComposerAuditAdapter($version, str_repeat('a', 64), $this->root)
+        return new ComposerAuditAdapter($version, Sha256::from(str_repeat('a', 64)), $this->root)
             ->normalize(new BoundedResult(ExecutionOutcome::Completed, $exitCode, $report, $stderr));
     }
 }

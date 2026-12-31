@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Mcp;
 
+use KaririCode\Devkit\Core\TerminalOutput;
+
 /**
- * The stdio transport of MCP: one JSON-RPC message per line in each direction, until the client closes
- * standard input. Nothing but protocol messages is written to standard output.
+ * Carries the messages of the Model Context Protocol between the client and the server over stdio: one JSON-RPC message
+ * per line in each direction, until the client closes standard input. Nothing but protocol messages is written to
+ * standard output.
+ *
+ * @internal
  */
 final readonly class McpServer
 {
@@ -54,7 +59,7 @@ final readonly class McpServer
 
     private function send(string $message): void
     {
-        fwrite($this->output, $message . "\n");
+        TerminalOutput::send($this->output, $message . "\n");
         fflush($this->output);
     }
 }

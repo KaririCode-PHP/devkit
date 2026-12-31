@@ -38,7 +38,7 @@ This specification defines the tool runner contract, process execution model, bi
 ```php
 interface ToolRunner
 {
-    public function toolName(): string;
+    public function tool(): QualityTool;
     public function isAvailable(): bool;
     public function run(array $arguments = []): ToolResult;
 }
@@ -48,7 +48,7 @@ interface ToolRunner
 
 | Method | Requirement |
 |---|---|
-| `toolName()` | Returns a stable, unique identifier used as registry key |
+| `tool()` | Returns the tool it runs; its value is the stable, unique name used as registry key and in every report |
 | `isAvailable()` | Returns `true` if and only if the binary can be resolved |
 | `run()` | Always returns a `ToolResult` — never throws for tool failures |
 
@@ -62,13 +62,13 @@ interface ToolRunner
 | Tool exits non-zero | `exitCode: N, stdout/stderr: tool output` |
 | Process spawn failure | `exitCode: 127, stderr: 'Failed to spawn process...'` |
 
-Exceptions are only thrown for programming errors (e.g., unknown tool name in `Devkit::run()`).
+Exceptions are thrown for programming errors (e.g., a tool without a registered runner in `Devkit::run()`), since 1.16.1 for a binary that this user may not look for, or may neither run nor read (§5.3), and by `ConfigProvidersRunner` (§4.3) when it cannot write its script or read a source directory.
 
 ## 4. `AbstractToolRunner`
 
 ### 4.1 Template method pattern
 
-Concrete runners implement `toolName()` of the interface and two abstract methods:
+Concrete runners implement `tool()` of the interface and two abstract methods:
 
 ```php
 // illustrative: an excerpt, not a program
@@ -182,7 +182,7 @@ resolveBinary(string $vendorBin): ?string
 | 2 | `$workingDirectory/$vendorBin` | `/project/vendor/bin/phpunit` |
 | 3 | `ExecutableSearch::onPath($basename)`: the first executable of that name in an absolute directory of `PATH` | `/usr/local/bin/phpunit` |
 
-Tier 1 is checked in both source and PHAR execution. The PHAR contains no QA binaries. Generic `run` checks only the two vendor directories, not PATH.
+Tier 1 is checked in both source and PHAR execution. The PHAR contains no QA binaries. Generic `run` checks only the two vendor directories, not PATH. A binary of tier 1 or 2 that this user may neither run nor read, or that a directory closed to this user may hide, is not reported as not found: `resolveBinary()`, and `isAvailable()` and `run()` of the runners with it, throw `UnreadableProjectFileException` with its path (since 1.16.1).
 
 ### 5.4 Container mode (since 1.2.0)
 
@@ -276,7 +276,7 @@ Command receives:
   extraArgs:    ['--coverage-html', '/project/.kcode/build/coverage', '--testsuite', 'Unit']
   passthrough:  ['--filter=testExample']   (--coverage and --suite=Unit consumed)
 
-↓ Devkit::run('phpunit', allArgs)
+↓ Devkit::run(QualityTool::PhpUnit, allArgs)
 
 Runner prepends the binary and its defaults:
   ['/project/.kcode/vendor/bin/phpunit', '--configuration', '/project/.kcode/phpunit.xml.dist',

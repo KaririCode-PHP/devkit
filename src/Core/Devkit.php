@@ -11,9 +11,9 @@ use const FILE_APPEND;
 
 use KaririCode\Devkit\Contract\ConfigGenerator;
 use KaririCode\Devkit\Contract\ToolRunner;
-use KaririCode\Devkit\Exception\DevkitDirectoryNotWritableException;
 use KaririCode\Devkit\Exception\UnknownDevkitToolException;
 use KaririCode\Devkit\ValueObject\QualityReport;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use KaririCode\Devkit\ValueObject\ToolResult;
 
 use const LOCK_EX;
@@ -21,20 +21,21 @@ use const LOCK_UN;
 use const PHP_EOL;
 
 /**
- * Top-level orchestrator for all devkit operations.
+ * Does the work that the commands of kcode share: generates `.kcode/`, installs the toolchain, starts the container and
+ * runs the tools.
  *
- * Wired in `bin/kcode`. Holds config generators, tool runners,
- * and the project context. Every public method is a high-level
- * operation exposed through the CLI.
+ * `bin/kcode` registers the generators and the runners it works with.
+ *
+ * @internal
  *
  * @since 1.0.0
  */
 final class Devkit
 {
     /** The tools of `kcode quality`, in the order they run. */
-    public const array QUALITY_TOOLS = ['cs-fixer', 'phpstan', 'psalm', 'config-providers', 'phpunit'];
+    public const array QUALITY_TOOLS = [QualityTool::CsFixer, QualityTool::PhpStan, QualityTool::Psalm, QualityTool::ConfigProviders, QualityTool::PhpUnit];
 
-    private const string VERSION = '1.16.0';
+    private const string VERSION = '1.16.1';
 
     private const string NO_PROVISION_VARIABLE = 'KCODE_NO_PROVISION';
 
@@ -71,7 +72,7 @@ final class Devkit
 
     public function addRunner(ToolRunner $runner): void
     {
-        $this->runners[$runner->toolName()] = $runner;
+        $this->runners[$runner->tool()->value] = $runner;
     }
 
     // ── Context ───────────────────────────────────────────────────
@@ -103,12 +104,8 @@ final class Devkit
         foreach ($this->generators as $generator) {
             $path = $context->configPath($generator->outputPath());
 
-            $directoryPath = \dirname($path);
-            if (! is_dir($directoryPath)) {
-                mkdir($directoryPath, 0o755, true);
-            }
-
-            file_put_contents($path, $generator->generate($context));
+            ProjectFiles::makeDirectory(\dirname($path));
+            ProjectFiles::write($path, $generator->generate($context));
             ++$count;
         }
 
@@ -213,22 +210,21 @@ final class Devkit
     /**
      * Pin the installed toolchain: copy `.kcode/composer.lock` to `devkit.lock`.
      *
-     * @return bool False when no toolchain has been installed yet
-     *
      * @since 1.2.0
      */
-    public function lockTools(): bool
+    public function lockTools(): ToolsPin
     {
         $context = $this->context();
         $installedLock = $context->configPath('composer.lock');
 
-        if (! is_file($installedLock) || ! copy($installedLock, $context->rootPath(ToolchainState::LOCK_FILE))) {
-            return false;
+        if (! is_file($installedLock)) {
+            return ToolsPin::NothingInstalled;
         }
 
+        ProjectFiles::copy($installedLock, $context->rootPath(ToolchainState::LOCK_FILE));
         $this->state->recordTools($context);
 
-        return true;
+        return ToolsPin::Written;
     }
 
     // ── Execution environment ─────────────────────────────────────
@@ -303,10 +299,13 @@ final class Devkit
         }
 
         $this->ensureDirectories($context);
-        $lock = fopen($context->configPath('.provision.lock'), 'c');
+        $lockFile = $context->configPath('.provision.lock');
+        $lock = @fopen($lockFile, 'c');
 
         if (\is_resource($lock)) {
             flock($lock, LOCK_EX);
+        } else {
+            $notify("Cannot write to \"{$lockFile}\": another kcode can provision at the same time.");
         }
 
         try {
@@ -345,31 +344,27 @@ final class Devkit
     // ── Run ───────────────────────────────────────────────────────
 
     /** @param list<string> $arguments */
-    public function run(string $toolName, array $arguments = []): ToolResult
+    public function run(QualityTool $tool, array $arguments = []): ToolResult
     {
-        $runner = $this->runners[$toolName] ?? null;
-
-        if (null === $runner) {
-            throw UnknownDevkitToolException::notRegistered($toolName);
-        }
+        $runner = $this->runners[$tool->value] ?? throw UnknownDevkitToolException::notRegistered($tool);
 
         return $runner->run($arguments);
     }
 
     /** Check if a tool runner is registered and its binary is available. */
-    public function isToolAvailable(string $toolName): bool
+    public function isToolAvailable(QualityTool $tool): bool
     {
-        return isset($this->runners[$toolName]) && $this->runners[$toolName]->isAvailable();
+        return isset($this->runners[$tool->value]) && $this->runners[$tool->value]->isAvailable();
     }
 
     // ── Quality Pipeline ──────────────────────────────────────────
 
     /**
-     * Full quality pipeline: cs-check → analyse → test.
+     * Run the tools of `kcode quality`, in their order and without changing a file.
      *
      * Skips unavailable tools instead of failing.
      *
-     * @param list<string> $onlyTools Restrict to these tools (empty = all).
+     * @param list<QualityTool> $onlyTools Restrict to these tools (empty = all).
      */
     public function quality(array $onlyTools = []): QualityReport
     {
@@ -383,8 +378,8 @@ final class Devkit
             }
 
             $extraArgs = match ($tool) {
-                'cs-fixer' => ['--dry-run', '--diff'],
-                'rector' => ['--dry-run'],
+                QualityTool::CsFixer => ['--dry-run', '--diff'],
+                QualityTool::Rector => ['--dry-run'],
                 default => [],
             };
 
@@ -401,10 +396,10 @@ final class Devkit
         $buildDir = $this->context($workingDirectory)->buildDir;
 
         if (is_dir($buildDir)) {
-            $this->removeRecursive($buildDir);
+            ProjectFiles::removeDirectory($buildDir);
         }
 
-        mkdir($buildDir, 0o755, true);
+        ProjectFiles::makeDirectory($buildDir);
     }
 
     /**
@@ -419,14 +414,14 @@ final class Devkit
         $devkitDirectory = $this->context($workingDirectory)->devkitDir;
 
         if (is_dir($devkitDirectory)) {
-            $this->removeRecursive($devkitDirectory);
+            ProjectFiles::removeDirectory($devkitDirectory);
         }
     }
 
-    /** @return list<string> */
+    /** @return list<QualityTool> */
     public function registeredTools(): array
     {
-        return array_keys($this->runners);
+        return array_values(array_map(static fn(ToolRunner $runner): QualityTool => $runner->tool(), $this->runners));
     }
 
     // ── Internals ─────────────────────────────────────────────────
@@ -488,13 +483,13 @@ final class Devkit
         $pinnedLock = $context->rootPath(ToolchainState::LOCK_FILE);
 
         if (is_file($pinnedLock)) {
-            copy($pinnedLock, $installedLock);
+            ProjectFiles::copy($pinnedLock, $installedLock);
 
             return;
         }
 
         if (is_file($installedLock) && ! $this->state->toolsInputsUnchanged($context)) {
-            unlink($installedLock);
+            ProjectFiles::removeFile($installedLock);
         }
     }
 
@@ -506,11 +501,8 @@ final class Devkit
 
     private function ensureDirectories(ProjectContext $context): void
     {
-        foreach ([$context->devkitDir, $context->buildDir] as $directoryPath) {
-            if (! is_dir($directoryPath) && ! mkdir($directoryPath, 0o755, true)) {
-                throw DevkitDirectoryNotWritableException::atPath($directoryPath);
-            }
-        }
+        ProjectFiles::makeDirectory($context->devkitDir);
+        ProjectFiles::makeDirectory($context->buildDir);
     }
 
     private function updateGitIgnore(ProjectContext $context): GitIgnoreChange
@@ -519,14 +511,14 @@ final class Devkit
         $entry = '# KaririCode Devkit — generated configs and build artifacts' . PHP_EOL . '.kcode/' . PHP_EOL;
 
         if (! is_file($gitignore)) {
-            $this->writeGitIgnore($gitignore, $entry);
+            ProjectFiles::write($gitignore, $entry);
 
             return GitIgnoreChange::Created;
         }
 
-        $content = file_get_contents($gitignore);
+        $content = ProjectFiles::read($gitignore);
 
-        if (false === $content || 1 === preg_match('~^/?\.kcode/?[ \t\r]*$~m', $content)) {
+        if (1 === preg_match('~^/?\.kcode/?[ \t\r]*$~m', $content)) {
             return GitIgnoreChange::Unchanged;
         }
 
@@ -534,25 +526,13 @@ final class Devkit
         $migrated = preg_replace('~^(/?)\.kcode/build/?([ \t\r]*)$~m', '$1.kcode/$2', $content, 1, $replaced);
 
         if (null !== $migrated && $replaced > 0) {
-            $this->writeGitIgnore($gitignore, $migrated);
+            ProjectFiles::write($gitignore, $migrated);
 
             return GitIgnoreChange::Migrated;
         }
 
-        $this->writeGitIgnore($gitignore, PHP_EOL . $entry, FILE_APPEND);
+        ProjectFiles::write($gitignore, PHP_EOL . $entry, FILE_APPEND);
 
         return GitIgnoreChange::Appended;
-    }
-
-    private function writeGitIgnore(string $path, string $content, int $flags = 0): void
-    {
-        if (false === file_put_contents($path, $content, $flags)) {
-            throw DevkitDirectoryNotWritableException::atPath($path);
-        }
-    }
-
-    private function removeRecursive(string $directoryPath): void
-    {
-        DirectoryTree::remove($directoryPath);
     }
 }

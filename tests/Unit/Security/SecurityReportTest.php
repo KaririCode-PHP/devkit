@@ -4,21 +4,33 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Security;
 
+use KaririCode\Devkit\Security\PolicyDecision;
+use KaririCode\Devkit\Security\PolicyReason;
 use KaririCode\Devkit\Security\ProviderScanReport;
+use KaririCode\Devkit\Security\RankedFinding;
 use KaririCode\Devkit\Security\ReportOrigin;
+use KaririCode\Devkit\Security\RunId;
+use KaririCode\Devkit\Security\SarifRecord;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\ScanResult;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\SecurityFindingReader;
 use KaririCode\Devkit\Security\SecurityPolicy;
+use KaririCode\Devkit\Security\SecurityPolicyReader;
 use KaririCode\Devkit\Security\SecurityReport;
+use KaririCode\Devkit\Tests\Unit\Support\Versions;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(SecurityReport::class)]
 #[CoversClass(ScanResult::class)]
+#[CoversClass(RankedFinding::class)]
+#[CoversClass(SarifRecord::class)]
+#[CoversClass(SecurityFinding::class)]
 final class SecurityReportTest extends TestCase
 {
     private const string REVISION = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -26,30 +38,11 @@ final class SecurityReportTest extends TestCase
     private const string DIGEST = 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
     private const string PIN = 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
 
-    /** @param list<string> $reasons */
-    #[Test]
-    #[DataProvider('decisions')]
-    public function namesTheOutcomeOfADecision(bool $passed, array $reasons, string $expected): void
-    {
-        $this->assertSame($expected, SecurityReport::outcome(['passed' => $passed, 'reasons' => $reasons]));
-    }
-
-    /** @return iterable<string, array{bool, list<string>, string}> */
-    public static function decisions(): iterable
-    {
-        yield 'nothing blocks' => [true, [], 'passed'];
-        yield 'findings block' => [false, ['blocking_finding:semgrep:' . self::PIN, 'blocking_finding:gitleaks:' . self::PIN], 'failed'];
-        yield 'a required provider is missing' => [false, ['missing:semgrep'], 'incomplete'];
-        yield 'a provider did not complete' => [false, ['incomplete:gitleaks:timeout'], 'incomplete'];
-        yield 'findings block and a provider did not complete' => [false, ['blocking_finding:semgrep:' . self::PIN, 'incomplete:gitleaks:error'], 'incomplete'];
-        yield 'a reason this class does not know' => [false, ['duplicate:semgrep'], 'incomplete'];
-    }
-
     #[Test]
     public function summarizesAScanThatPassed(): void
     {
         $summary = SecurityReport::summary(
-            $this->scan([$this->report('semgrep', '1.188.0'), $this->report('composer-audit', '2.8.12')], ['passed' => true, 'reasons' => []]),
+            $this->scan([$this->report('semgrep', '1.188.0'), $this->report('composer-audit', '2.8.12')]),
             $this->policy('high'),
             ['semgrep' => '1.188.0', 'composer-audit' => '2.8.12'],
             [],
@@ -84,7 +77,7 @@ final class SecurityReportTest extends TestCase
                 $this->package('composer-audit', 'PKSA-2', 'acme/http@1.2.0', 'critical', null, 'CWE-79'),
             ]),
         ];
-        $decision = ['passed' => false, 'reasons' => ['blocking_finding:composer-audit:' . self::PIN, 'blocking_finding:gitleaks:' . self::PIN]];
+        $decision = new PolicyDecision([$this->blocks('composer-audit'), $this->blocks('gitleaks')]);
         $summary = SecurityReport::summary($this->scan($reports, $decision, dirty: true), $this->policy('high'), ['semgrep' => '1.188.0', 'gitleaks' => '8.30.1', 'composer-audit' => '2.8.12'], []);
 
         $this->assertStringContainsString("Security scan of revision aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (with uncommitted changes)\n", $summary);
@@ -115,7 +108,7 @@ final class SecurityReportTest extends TestCase
             $this->source('semgrep', 'rule.unknown', 'src/A.php', 2, 'unknown', null),
             $this->source('semgrep', 'rule.high', 'src/A.php', 3, 'high', null),
         ])];
-        $failed = ['passed' => false, 'reasons' => ['blocking_finding:semgrep:' . self::PIN]];
+        $failed = new PolicyDecision([$this->blocks('semgrep')]);
 
         $strict = SecurityReport::summary($this->scan($reports, $failed), $this->policy('info'), ['semgrep' => '1.188.0'], []);
         $this->assertStringContainsString("Policy: a finding of severity info or higher blocks;", $strict);
@@ -137,9 +130,10 @@ final class SecurityReportTest extends TestCase
             $this->report('gitleaks', '8.30.1', ScanStatus::Unavailable),
             $this->report('composer-audit', '2.8.12', ScanStatus::Complete, [$this->package('composer-audit', 'PKSA-2', 'acme/http@1.2.0', 'critical', null)]),
         ];
-        $decision = ['passed' => false, 'reasons' => [
-            'blocking_finding:composer-audit:' . self::PIN, 'incomplete:gitleaks:unavailable', 'incomplete:psalm-taint:error', 'incomplete:semgrep:timeout', 'missing:composer-audit-toolchain',
-        ]];
+        $decision = new PolicyDecision([
+            $this->blocks('composer-audit'), PolicyReason::incomplete('gitleaks', ScanStatus::Unavailable), PolicyReason::incomplete('psalm-taint', ScanStatus::Error),
+            PolicyReason::incomplete('semgrep', ScanStatus::Timeout), PolicyReason::missing('composer-audit-toolchain'),
+        ]);
         $configured = ['semgrep' => '1.188.0', 'psalm-taint' => '6.21.4', 'gitleaks' => '8.30.1', 'composer-audit' => '2.8.12', 'composer-audit-toolchain' => '2.8.12'];
         $notes = ['semgrep' => 'the scan exceeded its time limit.', 'composer-audit-toolchain' => 'required provider left out by --only; the result is incomplete.'];
         $summary = SecurityReport::summary($this->scan($reports, $decision), $this->policy('high'), $configured, $notes);
@@ -168,7 +162,7 @@ final class SecurityReportTest extends TestCase
     public function doesNotCountTheFindingsOfAReportThatDidNotComplete(): void
     {
         $reports = [$this->report('semgrep', '1.188.0', ScanStatus::Inconclusive, [$this->source('semgrep', 'rule.high', 'src/A.php', 3, 'high', null)])];
-        $summary = SecurityReport::summary($this->scan($reports, ['passed' => false, 'reasons' => ['incomplete:semgrep:inconclusive']]), $this->policy('high'), ['semgrep' => '1.188.0'], []);
+        $summary = SecurityReport::summary($this->scan($reports, new PolicyDecision([PolicyReason::incomplete('semgrep', ScanStatus::Inconclusive)])), $this->policy('high'), ['semgrep' => '1.188.0'], []);
 
         $this->assertStringContainsString("  semgrep                    1.188.0      inconclusive        -        -\n", $summary);
         $this->assertStringNotContainsString('Findings:', $summary);
@@ -182,7 +176,7 @@ final class SecurityReportTest extends TestCase
         for ($line = 1; $line <= 103; ++$line) {
             $findings[] = $this->source('semgrep', 'rule.high', 'src/A.php', $line, 'high', null);
         }
-        $summary = SecurityReport::summary($this->scan([$this->report('semgrep', '1.188.0', ScanStatus::Complete, $findings)], ['passed' => false, 'reasons' => ['blocking_finding:semgrep:' . self::PIN]]), $this->policy('high'), ['semgrep' => '1.188.0'], []);
+        $summary = SecurityReport::summary($this->scan([$this->report('semgrep', '1.188.0', ScanStatus::Complete, $findings)], new PolicyDecision([$this->blocks('semgrep')])), $this->policy('high'), ['semgrep' => '1.188.0'], []);
 
         $this->assertSame(100, substr_count($summary, "  BLOCK  "));
         $this->assertStringContainsString("  BLOCK  semgrep: rule.high in src/A.php:100 (severity high)\n  ... and 3 more, listed in the JSON and SARIF reports.\n", $summary);
@@ -196,7 +190,7 @@ final class SecurityReportTest extends TestCase
         for ($line = 1; $line <= 100; ++$line) {
             $findings[] = $this->source('semgrep', 'rule.low', 'src/A.php', $line, 'low', null);
         }
-        $summary = SecurityReport::summary($this->scan([$this->report('semgrep', '1.188.0', ScanStatus::Complete, $findings)], ['passed' => true, 'reasons' => []]), $this->policy('high'), ['semgrep' => '1.188.0'], []);
+        $summary = SecurityReport::summary($this->scan([$this->report('semgrep', '1.188.0', ScanStatus::Complete, $findings)]), $this->policy('high'), ['semgrep' => '1.188.0'], []);
 
         $this->assertSame(100, substr_count($summary, "  allow  "));
         $this->assertStringContainsString("Findings: 100, of which 0 block\n", $summary);
@@ -213,7 +207,7 @@ final class SecurityReportTest extends TestCase
             $this->report('gitleaks', '8.30.1', ScanStatus::Error),
             $this->report('gitleaks', '8.30.1', ScanStatus::Complete, [$this->source('gitleaks', 'github-pat', 'config/app.env', 2, 'low', null, 'secret')]),
         ];
-        $decision = ['passed' => false, 'reasons' => ['duplicate:gitleaks', 'duplicate:semgrep', 'incomplete:semgrep:timeout']];
+        $decision = new PolicyDecision([PolicyReason::duplicate('gitleaks'), PolicyReason::duplicate('semgrep'), PolicyReason::incomplete('semgrep', ScanStatus::Timeout)]);
         $summary = SecurityReport::summary($this->scan($reports, $decision), $this->policy('high'), ['semgrep' => '1.188.0', 'gitleaks' => '8.30.1'], ['extra' => 'not configured.']);
 
         $this->assertSame(<<<'TEXT'
@@ -243,7 +237,7 @@ final class SecurityReportTest extends TestCase
         $critical = $this->source('semgrep', 'rule', 'src/A.php', 1, 'critical', 'CWE-79');
         $low = $this->source('semgrep', 'rule', 'src/A.php', 1, 'low', 'CWE-20');
         $medium = $this->source('semgrep', 'rule', 'src/A.php', 1, 'medium', 'CWE-22');
-        $summary = fn(array $findings): string => SecurityReport::summary($this->scan([$this->report('semgrep', '1.188.0', ScanStatus::Complete, $findings)], ['passed' => false, 'reasons' => []]), $this->policy('high'), ['semgrep' => '1.188.0'], []);
+        $summary = fn(array $findings): string => SecurityReport::summary($this->scan([$this->report('semgrep', '1.188.0', ScanStatus::Complete, $findings)], new PolicyDecision([$this->blocks('semgrep')])), $this->policy('high'), ['semgrep' => '1.188.0'], []);
 
         $this->assertStringContainsString(
             "  BLOCK  semgrep: rule in src/A.php:1 (severity high, CWE-95)\n  BLOCK  semgrep: rule in src/A.php:1 (severity critical, CWE-79)\n  allow  semgrep: rule in src/A.php:1 (severity low, CWE-20)\n  allow  semgrep: rule in src/A.php:1 (severity medium, CWE-22)\n",
@@ -286,21 +280,21 @@ final class SecurityReportTest extends TestCase
                     'ruleId' => 'kcode.php.weak-password-hash', 'ruleIndex' => 1, 'level' => 'warning',
                     'message' => ['text' => 'semgrep: kcode.php.weak-password-hash in src/B.php:9 (severity medium, CWE-916).'],
                     'locations' => [['physicalLocation' => ['artifactLocation' => ['uri' => 'src/B.php', 'uriBaseId' => '%SRCROOT%'], 'region' => ['startLine' => 9]]]],
-                    'partialFingerprints' => ['kcodeFinding/v1' => $first->fingerprint()],
+                    'partialFingerprints' => ['kcodeFinding/v1' => $first->fingerprint()->digits],
                     'properties' => ['category' => 'sast', 'severity' => 'medium', 'confidence' => 'medium', 'cwe' => 'CWE-916'],
                 ],
                 [
                     'ruleId' => 'kcode.php.eval-of-dynamic-code', 'ruleIndex' => 0, 'level' => 'error',
                     'message' => ['text' => 'semgrep: kcode.php.eval-of-dynamic-code in src/B.php:4 (severity high, CWE-95).'],
                     'locations' => [['physicalLocation' => ['artifactLocation' => ['uri' => 'src/B.php', 'uriBaseId' => '%SRCROOT%'], 'region' => ['startLine' => 4]]]],
-                    'partialFingerprints' => ['kcodeFinding/v1' => $second->fingerprint()],
+                    'partialFingerprints' => ['kcodeFinding/v1' => $second->fingerprint()->digits],
                     'properties' => ['category' => 'sast', 'severity' => 'high', 'confidence' => 'medium', 'cwe' => 'CWE-95'],
                 ],
                 [
                     'ruleId' => 'kcode.php.eval-of-dynamic-code', 'ruleIndex' => 0, 'level' => 'note',
                     'message' => ['text' => 'semgrep: kcode.php.eval-of-dynamic-code in src/A.php:30 (severity info).'],
                     'locations' => [['physicalLocation' => ['artifactLocation' => ['uri' => 'src/A.php', 'uriBaseId' => '%SRCROOT%'], 'region' => ['startLine' => 30]]]],
-                    'partialFingerprints' => ['kcodeFinding/v1' => $third->fingerprint()],
+                    'partialFingerprints' => ['kcodeFinding/v1' => $third->fingerprint()->digits],
                     'properties' => ['category' => 'sast', 'severity' => 'info', 'confidence' => 'medium'],
                 ],
             ],
@@ -314,7 +308,7 @@ final class SecurityReportTest extends TestCase
                 'physicalLocation' => ['artifactLocation' => ['uri' => 'composer.lock', 'uriBaseId' => '%SRCROOT%']],
                 'logicalLocations' => [['name' => 'acme/http@1.2.0', 'kind' => 'package']],
             ]],
-            'partialFingerprints' => ['kcodeFinding/v1' => $advisory->fingerprint()],
+            'partialFingerprints' => ['kcodeFinding/v1' => $advisory->fingerprint()->digits],
             'properties' => ['category' => 'sca', 'severity' => 'unknown', 'confidence' => 'medium', 'cwe' => 'CWE-79', 'cve' => 'CVE-2024-12345', 'cvssTenths' => 75, 'cvssVector' => 'CVSS:3.1/AV:N/AC:L'],
         ]], $document['runs'][1]['results']);
 
@@ -342,27 +336,29 @@ final class SecurityReportTest extends TestCase
 
     private function policy(string $threshold): SecurityPolicy
     {
-        return SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => $threshold]);
+        return SecurityPolicyReader::read(['schema_version' => '1.0', 'minimum_blocking_severity' => $threshold]);
     }
 
-    /**
-     * @param list<ProviderScanReport> $reports
-     * @param array{passed: bool, reasons: list<string>} $decision
-     */
-    private function scan(array $reports, array $decision = ['passed' => true, 'reasons' => []], bool $dirty = false): ScanResult
+    /** @param list<ProviderScanReport> $reports */
+    private function scan(array $reports, PolicyDecision $decision = new PolicyDecision([]), bool $dirty = false): ScanResult
     {
-        return new ScanResult($reports, $decision, new ScannedSource(self::REVISION, self::SOURCE, $dirty), self::DIGEST);
+        return new ScanResult(RunId::random(), new ScannedSource(GitRevision::from(self::REVISION), Sha256::from(self::SOURCE), $dirty), '{}', Sha256::from(self::DIGEST), $reports, $decision);
+    }
+
+    private function blocks(string $provider): PolicyReason
+    {
+        return PolicyReason::blockingFinding($provider, $this->source($provider, 'rule', 'src/A.php', 1, 'high', null));
     }
 
     /** @param list<SecurityFinding> $findings */
     private function report(string $provider, string $version, ScanStatus $status = ScanStatus::Complete, array $findings = []): ProviderScanReport
     {
-        return new ProviderScanReport(new ReportOrigin($provider, $version, self::PIN, self::SOURCE), $status, $findings);
+        return new ProviderScanReport(new ReportOrigin($provider, Versions::of($version), Sha256::from(self::PIN), Sha256::from(self::SOURCE)), $status, $findings);
     }
 
     private function source(string $provider, string $rule, string $file, int $line, string $severity, ?string $weakness, string $category = 'sast'): SecurityFinding
     {
-        return SecurityFinding::fromArray([
+        return SecurityFindingReader::read([
             'schema_version' => '1.0', 'provider' => $provider, 'provider_version' => '1.0', 'provider_sha256' => self::PIN, 'rule' => $rule,
             'category' => $category, 'subject_kind' => 'source', 'subject' => $file, 'line' => $line, 'occurrence' => $line . ':1-' . $line . ':9',
             'severity' => $severity, 'confidence' => 'medium', 'cwe' => $weakness, 'cve' => null, 'cvss_tenths' => null, 'cvss_vector' => null,
@@ -371,7 +367,7 @@ final class SecurityReportTest extends TestCase
 
     private function package(string $provider, string $rule, string $package, string $severity, ?string $vulnerability, ?string $weakness = null, ?int $score = null, ?string $vector = null): SecurityFinding
     {
-        return SecurityFinding::fromArray([
+        return SecurityFindingReader::read([
             'schema_version' => '1.0', 'provider' => $provider, 'provider_version' => '1.0', 'provider_sha256' => self::PIN, 'rule' => $rule,
             'category' => 'sca', 'subject_kind' => 'package', 'subject' => $package, 'line' => null, 'occurrence' => 'advisory',
             'severity' => $severity, 'confidence' => 'medium', 'cwe' => $weakness, 'cve' => $vulnerability, 'cvss_tenths' => $score, 'cvss_vector' => $vector,

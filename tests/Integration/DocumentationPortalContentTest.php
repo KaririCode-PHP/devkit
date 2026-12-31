@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Integration;
 
 use KaririCode\Devkit\Command\DocumentationPortalContentCommand;
+use KaririCode\Devkit\Core\DocumentationArtifactFiles;
 use KaririCode\Devkit\Core\DocumentationPortalContent;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
+#[CoversClass(DocumentationArtifactFiles::class)]
 #[CoversClass(DocumentationPortalContentCommand::class)]
 #[CoversClass(DocumentationPortalContent::class)]
 final class DocumentationPortalContentTest extends KcodeTestCase
@@ -87,7 +89,7 @@ final class DocumentationPortalContentTest extends KcodeTestCase
             foreach ($invocations as $arguments) {
                 $result = $this->kcode(['docs:portal:content', ...$arguments]);
 
-                $this->assertSame(1, $result['exitCode'], implode(' ', $arguments));
+                $this->assertSame(2, $result['exitCode'], implode(' ', $arguments));
                 $this->assertSame('', $result['stdout']);
                 $this->assertStringContainsString($message, $result['stderr']);
             }

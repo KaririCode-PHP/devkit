@@ -104,7 +104,7 @@ final class McpCommandTest extends KcodeTestCase
         $this->assertSame(0, $result['exitCode'], $result['stderr']);
         [, $quality, $commands] = $this->responses($result['stdout']);
         // The command that needs a project is started all the same, in the directory of the server, and says why it stops.
-        $this->assertSame([1, false], [$quality['result']['structuredContent']['exit_code'], $quality['result']['structuredContent']['passed']]);
+        $this->assertSame([2, false], [$quality['result']['structuredContent']['exit_code'], $quality['result']['structuredContent']['passed']]);
         $this->assertStringContainsString(\sprintf('No composer.json found in "%s". Run from a PHP project root.', $outside), $quality['result']['structuredContent']['output']);
         $this->assertSame(0, $commands['result']['structuredContent']['exit_code']);
         $this->assertContains('mcp', array_column($commands['result']['structuredContent']['report']['commands'], 'name'));
@@ -132,12 +132,10 @@ final class McpCommandTest extends KcodeTestCase
         $this->assertIsArray($catalog);
         $this->assertIsArray($catalog['commands']);
         $listed = array_column($catalog['commands'], 'name');
-        $tools = new ToolCatalog();
 
-        foreach ($tools->tools() as $tool) {
-            $command = $tools->command($tool['name'], []);
-            if ('--help' !== $command[0]) {
-                $this->assertContains($command[0], $listed, $tool['name']);
+        foreach (new ToolCatalog()->tools() as $tool) {
+            if ('--help' !== $tool->command[0]) {
+                $this->assertContains($tool->command[0], $listed, $tool->name);
             }
         }
     }

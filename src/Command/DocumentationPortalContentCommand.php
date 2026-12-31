@@ -5,12 +5,19 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\Core\DocumentationArtifactFiles;
 use KaririCode\Devkit\Core\DocumentationPortalContent;
-use KaririCode\Devkit\Exception\MissingDocumentationArtifactArgumentException;
-use KaririCode\Devkit\Exception\UnreadableKnowledgeArtifactException;
+use KaririCode\Devkit\Documentation\PortalContentRecord;
+use KaririCode\Devkit\ValueObject\Refusal;
 use Override;
 
-final class DocumentationPortalContentCommand extends AbstractCommand
+/**
+ * Writes the pages of a documentation portal from the knowledge export of one component and the source tree that it
+ * lists.
+ *
+ * @internal
+ */
+final class DocumentationPortalContentCommand extends AbstractDocumentationCommand
 {
     #[Override]
     public function name(): string
@@ -31,22 +38,24 @@ final class DocumentationPortalContentCommand extends AbstractCommand
     }
 
     #[Override]
-    public function execute(Devkit $devkit, array $arguments): int
+    protected function document(Devkit $devkit, array $arguments): int
     {
         $preview = '--preview' === ($arguments[0] ?? null);
         if ($preview) {
             array_shift($arguments);
         }
         if (1 !== \count($arguments)) {
-            throw MissingDocumentationArtifactArgumentException::withOneArtifact();
-        }
-        $path = $arguments[0];
-        if (! is_file($path) || false === ($bytes = file_get_contents($path))) {
-            throw UnreadableKnowledgeArtifactException::fileCannotBeRead($path);
-        }
-        $report = new DocumentationPortalContent()->build($devkit->context()->projectRoot, $bytes, ! $preview);
-        $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+            $this->error('Expected one knowledge artifact file.');
 
-        return true === $report['passed'] ? 0 : 1;
+            return 2;
+        }
+        $artifacts = DocumentationArtifactFiles::read($arguments);
+        if ($artifacts instanceof Refusal) {
+            return $this->refuse($artifacts, 2);
+        }
+        $content = new DocumentationPortalContent()->build($devkit->context()->projectRoot, $artifacts[0], ! $preview);
+        $this->line(json_encode(PortalContentRecord::fields($content), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+
+        return $content->passed ? 0 : 1;
     }
 }

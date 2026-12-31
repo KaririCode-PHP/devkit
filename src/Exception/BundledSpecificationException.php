@@ -8,6 +8,11 @@ use JsonException;
 use KaririCode\Contract\Exception\Runtime;
 use RuntimeException;
 
+/**
+ * The bundled manifest of the KaririCode Specification is missing, damaged or not the pinned one.
+ *
+ * @internal
+ */
 final class BundledSpecificationException extends RuntimeException implements Runtime
 {
     private function __construct(string $message, ?JsonException $previous = null)

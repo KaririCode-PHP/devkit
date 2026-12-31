@@ -54,47 +54,47 @@
     },
     "kariricode": {
       "title": "KaririCode Specification",
-      "version": "4.11.1",
+      "version": "4.12.0",
       "status": "release-candidate",
-      "date": "2026-12-29",
+      "date": "2026-12-30",
       "arfa": "1.3",
       "license": "MIT",
       "documents": [
         {
           "path": "spec/00-README.md",
-          "sha256": "7b8701af9fdce88132f4e8cc812c736a9ef25b95953fb3e47d34db62d5e895cd"
+          "sha256": "c68098cb66b0aee5a637098914e4f26eb0f3ab208d51afa30bfdec38c743f124"
         },
         {
           "path": "spec/01-Foundations.md",
-          "sha256": "cbbaf96f6eb35c354c772a2c173055cd7281b6fb87e413f0df4f695167f89603"
+          "sha256": "8945433de508b383560ab2f7d3128e5ac541034761f99ee13b62bbff67d54abc"
         },
         {
           "path": "spec/02-Type-System-and-Domain-Modeling.md",
-          "sha256": "1e827f4e7bd2b705abf46e8206792d4c6b5e2fa22b56632aa9eb41d17cd4c211"
+          "sha256": "c6f83597b559534d46e6f0f68fdf8e4f836f12c6a0e1a21f7f5accbe3032e534"
         },
         {
           "path": "spec/03-Code-Standardization.md",
-          "sha256": "0e64c53bfcc3499b50cd2e942a3f0712ee377985a0c9251afd0a606f0d8ddbe8"
+          "sha256": "a75b57275200818a9c3f98e3ea29d47eb974f457184dc6835811e48b03fb0cac"
         },
         {
           "path": "spec/04-Security.md",
-          "sha256": "c45309d0f43141c41926ca6089bb5de8adf05b7f83c9b7f6e1c7c7fcccfe7ea4"
+          "sha256": "92795398fb5d0fdd72747b574af7f358475c9a58a31dbe1df5b7033a205fca78"
         },
         {
           "path": "spec/05-Aesthetics.md",
-          "sha256": "51d8f1de76c8bfed768bf471cd00e1599928da78c44ae5a6fc73ef9ad4e8a6c4"
+          "sha256": "12f0f5e11f8775602710704a52dfc2b297aab804c21c62e428d30c4183ffad85"
         },
         {
           "path": "spec/06-Process-and-Governance.md",
-          "sha256": "51bdd08820be27656fdd52828a91fed9f42bfd7ee23ed23612d99b41fd01573e"
+          "sha256": "69739f00a0a47f97db636472a7b07f7196a483b78ad724e69984a27887380dc2"
         },
         {
           "path": "spec/07-Changelog-and-Errata.md",
-          "sha256": "e5e87d4a78a7183031dc2023e330b1963f592096f9a3d32a21d2b5287c986281"
+          "sha256": "a62ed31e4fca71f8522b1ae2defb892d7c5f4f33f04bb29e4c26da3666da90c5"
         },
         {
           "path": "spec/08-Proof-Checklist.md",
-          "sha256": "d335511bc6e7c91423c634dd916422a7ecfd00e2ace7f8147ae53fd408247b95"
+          "sha256": "6a5cea6fc36853388ef51786cae5e64a533fa98989d12e3395093d3542f44674"
         }
       ]
     }
@@ -346,7 +346,21 @@
           "orm": 2,
           "tenancy": 2
         }
-      }
+      },
+      "receiptFiles": [
+        "target.txt",
+        "source.txt",
+        "locks.sha256",
+        "security-config.json",
+        "security-policy.json",
+        "security-evidence.json",
+        "security-scan.exit",
+        "secret-scan.exit",
+        "secret-selftest.exit",
+        "fail-closed.exit",
+        "fail-closed.log",
+        "SHA256SUMS"
+      ]
     },
     "documentation": {
       "docblockLabels": [

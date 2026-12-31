@@ -10,6 +10,8 @@ use Override;
 /**
  * Stops and removes the project's containers (`kcode down [--volumes]`).
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final class DownCommand extends AbstractContainerCommand

@@ -87,6 +87,14 @@ class GateTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             shards.estimate({'new': 50}, {'removed': 9.0})
 
+    def test_renews_the_seconds_from_the_shards_of_a_campaign(self):
+        self.assertEqual({'a': 1.8, 'b': 0.0, 'c': 2.0}, shards.measured([
+            ({'paths': ['a', 'b']}, {'records': [{'file': 'a', 'seconds': 1.25}, {'file': 'a', 'seconds': 0.5}]}),
+            ({'paths': ['c']}, {'records': [{'file': 'c', 'seconds': 2.0}]}),
+        ]))
+        with self.assertRaises(KeyError):
+            shards.measured([({'paths': ['a']}, {'records': [{'file': 'other', 'seconds': 1.0}]})])
+
     def test_reads_both_thresholds(self):
         self.assertEqual(FLOOR, shards.thresholds('{"minMsi": 80, "minCoveredMsi": 80}'))
         with self.assertRaises(ValueError):

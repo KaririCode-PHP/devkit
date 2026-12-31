@@ -1,6 +1,6 @@
 # ADR-042: What a version number of kcode promises
 
-**Status:** Accepted
+**Status:** Accepted — amended by [ADR-045](ADR-045-php-types-are-internal.md)
 **Date:** 2026-12-28
 
 ## Context

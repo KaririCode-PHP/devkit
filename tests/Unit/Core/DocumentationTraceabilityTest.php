@@ -6,12 +6,28 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use JsonException;
 use KaririCode\Devkit\Core\DocumentationTraceability;
+use KaririCode\Devkit\Documentation\Endpoint;
+use KaririCode\Devkit\Documentation\EndpointRecord;
+use KaririCode\Devkit\Documentation\KnowledgeSection;
+use KaririCode\Devkit\Documentation\Traceability;
+use KaririCode\Devkit\Documentation\TraceabilityRecord;
+use KaririCode\Devkit\Documentation\TraceLink;
+use KaririCode\Devkit\Documentation\TraceLinkProblem;
+use KaririCode\Devkit\Exception\InvalidDocumentationTraceabilityManifestException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 
 #[CoversClass(DocumentationTraceability::class)]
+#[CoversClass(Endpoint::class)]
+#[CoversClass(EndpointRecord::class)]
+#[CoversClass(Traceability::class)]
+#[CoversClass(TraceabilityRecord::class)]
+#[CoversClass(TraceLink::class)]
+#[CoversClass(KnowledgeSection::class)]
+#[CoversClass(TraceLinkProblem::class)]
+#[CoversClass(InvalidDocumentationTraceabilityManifestException::class)]
 final class DocumentationTraceabilityTest extends DocumentationProjectTestCase
 {
     private const string MANIFEST = 'docs/traceability.json';
@@ -24,7 +40,7 @@ final class DocumentationTraceabilityTest extends DocumentationProjectTestCase
         $this->write('docs/quality/report.json', '{}');
         $this->write('docs/notes.md', '# Notes');
         $this->write('tests/Unit/ServiceTest.php', '<?php class ServiceTest {}');
-        $this->write('src/Service.php', '<?php namespace Demo; interface Contract {} class Service implements Contract {}');
+        $this->write('src/Service.php', '<?php namespace Demo; class Service implements Contract {} interface Contract {}');
         $this->write('src/Twin.php', '<?php namespace Demo; class Twin {}');
         $this->write('src/UpperTwin.php', '<?php namespace Demo; class TWIN {}');
     }
@@ -48,8 +64,8 @@ final class DocumentationTraceabilityTest extends DocumentationProjectTestCase
             'issues' => [],
         ];
 
-        $this->assertSame($expected, $traceability->build($this->root));
-        $this->assertSame([...$expected, 'issues' => ['Missing required traceability manifest: docs/traceability.json']], $traceability->build($this->root, true));
+        $this->assertSame($expected, TraceabilityRecord::fields($traceability->build($this->root)));
+        $this->assertSame([...$expected, 'issues' => ['Missing required traceability manifest: docs/traceability.json']], TraceabilityRecord::fields($traceability->build($this->root, true)));
     }
 
     #[Test]
@@ -74,7 +90,7 @@ final class DocumentationTraceabilityTest extends DocumentationProjectTestCase
             ['relation' => 'documents', 'from' => ['kind' => 'file', 'id' => 'README.md'], 'to' => ['kind' => 'file', 'id' => 'docs/notes.md']],
         ]], JSON_THROW_ON_ERROR));
 
-        $report = new DocumentationTraceability()->build($this->root, true);
+        $report = TraceabilityRecord::fields(new DocumentationTraceability()->build($this->root, true));
 
         $this->assertTrue($report['configured']);
         $this->assertSame(hash_file('sha256', $this->root . '/' . self::MANIFEST), $report['manifestSha256']);

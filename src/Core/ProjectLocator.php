@@ -9,7 +9,7 @@ use const DIRECTORY_SEPARATOR;
 use KaririCode\Devkit\Exception\ProjectManifestNotFoundException;
 
 /**
- * Locates the project root for a globally installed `kcode`.
+ * Finds the root of the project that kcode was started in.
  *
  * `kcode` may be invoked from any directory inside a project (for example
  * `src/Rule/`). The locator walks up the directory tree until it finds the
@@ -18,6 +18,8 @@ use KaririCode\Devkit\Exception\ProjectManifestNotFoundException;
  *
  * Directories inside `.kcode/` are skipped: `.kcode/composer.json` is the
  * generated toolchain manifest, never a project manifest.
+ *
+ * @internal
  *
  * @since 1.2.0
  */

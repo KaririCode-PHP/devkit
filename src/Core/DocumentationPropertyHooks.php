@@ -4,122 +4,141 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\HookBody;
+use KaririCode\Devkit\Documentation\HookKind;
+use KaririCode\Devkit\Documentation\Modifier;
+use KaririCode\Devkit\Documentation\PropertyHook;
+use KaririCode\Devkit\Documentation\Punctuation;
 use PhpToken;
 
 /**
- * Lexical property hook headers; bodies remain opaque.
+ * Reads the hooks of a PHP property: the access that each one replaces, its header and the form of its body. What a
+ * body does is not read.
  *
- * @phpstan-type Hook array{kind: string, signature: string, bodyKind: string, final: bool, returnsByReference: bool}
+ * @internal
  */
 final class DocumentationPropertyHooks
 {
-    /** @return list<Hook> */
+    /** What makes the block a source on its own; positions in it are ahead of those in the block by its length. */
+    private const string OPENING_TAG = '<?php ';
+
+    /** @return list<PropertyHook> */
     public function extract(?string $block): array
     {
         if (null === $block) {
             return [];
         }
 
-        $tokens = array_values(array_filter(PhpToken::tokenize('<?php ' . $block), static fn(PhpToken $token): bool => ! $token->isIgnorable()));
+        $tokens = array_values(array_filter(PhpToken::tokenize(self::OPENING_TAG . $block), static fn(PhpToken $token): bool => ! $token->isIgnorable()));
         $hooks = [];
         $start = 1;
         $count = \count($tokens);
-        while ($start < $count && ! $tokens[$start]->is(125)) {
-            $header = $this->header($tokens, $start);
-            if (null === $header) {
+        while ($start < $count && ! $tokens[$start]->is(Punctuation::CLOSING_BRACE)) {
+            $name = $this->name($tokens, $start);
+            $delimiter = null === $name ? null : $this->delimiter($tokens, $name);
+            if (null === $name || null === $delimiter) {
                 break;
             }
-            [$name, $delimiter, $final, $reference] = $header;
-            $first = $tokens[$start];
-            $last = $tokens[$delimiter];
-            $bodyKind = match ($last->id) {
-                T_DOUBLE_ARROW => 'expression',
-                123 => 'block',
-                default => 'abstract',
-            };
-            $hooks[] = [
-                'kind' => $name,
-                'signature' => trim(substr($block, $first->pos - 6, $last->pos - $first->pos)),
-                'bodyKind' => $bodyKind,
-                'final' => $final,
-                'returnsByReference' => $reference,
-            ];
-            $start = $this->next($tokens, $delimiter, $bodyKind);
+            $words = $this->wordsBefore($tokens, $start, $name);
+            $hook = new PropertyHook(
+                kind: HookKind::from(strtolower($tokens[$name]->text)),
+                signature: trim(substr($block, $tokens[$start]->pos - \strlen(self::OPENING_TAG), $tokens[$delimiter]->pos - $tokens[$start]->pos)),
+                body: $this->body($tokens[$delimiter]),
+                final: \in_array(Modifier::Final->value, $words, true),
+                returnsByReference: \in_array('&', $words, true),
+            );
+            $hooks[] = $hook;
+            $start = $this->next($tokens, $delimiter, $hook->body);
         }
 
         return $hooks;
     }
 
     /**
+     * The token that names the hook, get or set; null when the block ends first.
+     *
      * @param list<PhpToken> $tokens
-     * @return array{string, int, bool, bool}|null
      */
-    private function header(array $tokens, int $start): ?array
+    private function name(array $tokens, int $start): ?int
     {
         $depth = 0;
-        $header = ['name' => null, 'final' => false, 'reference' => false];
         for ($i = $start, $count = \count($tokens); $i < $count; ++$i) {
-            $token = $tokens[$i];
-            if (0 === $depth) {
-                if (null !== $header['name'] && $token->is([T_DOUBLE_ARROW, 123, 59])) {
-                    return [$header['name'], $i, $header['final'], $header['reference']];
-                }
-                if (null === $header['name']) {
-                    $header = $this->word($header, strtolower($token->text));
-                }
+            if (0 === $depth && HookKind::tryFrom(strtolower($tokens[$i]->text)) instanceof HookKind) {
+                return $i;
             }
-            $depth += $this->depthChange($token);
+            $depth += Punctuation::depthChange($tokens[$i]);
         }
 
         return null;
     }
 
     /**
-     * Read one word before the body of a hook: its name, final, or the by-reference marker.
+     * The token that ends the header of a hook, after its name; null when the block ends first.
      *
-     * @param array{name: ?string, final: bool, reference: bool} $header
-     * @return array{name: ?string, final: bool, reference: bool}
+     * @param list<PhpToken> $tokens
      */
-    private function word(array $header, string $text): array
+    private function delimiter(array $tokens, int $name): ?int
     {
-        if (\in_array($text, ['get', 'set'], true)) {
-            $header['name'] = $text;
-        } elseif ('final' === $text) {
-            $header['final'] = true;
-        } elseif ('&' === $text) {
-            $header['reference'] = true;
+        $depth = 0;
+        for ($i = $name, $count = \count($tokens); $i < $count; ++$i) {
+            if (0 === $depth && $tokens[$i]->is([T_DOUBLE_ARROW, Punctuation::OPENING_BRACE, Punctuation::SEMICOLON])) {
+                return $i;
+            }
+            $depth += Punctuation::depthChange($tokens[$i]);
         }
 
-        return $header;
+        return null;
+    }
+
+    /**
+     * The words before the name of a hook, outside any bracket and in lower case. In any order, they can be `final`
+     * and the by-reference marker.
+     *
+     * @param list<PhpToken> $tokens
+     * @return list<string>
+     */
+    private function wordsBefore(array $tokens, int $start, int $name): array
+    {
+        $words = [];
+        $depth = 0;
+        for ($i = $start; $i < $name; ++$i) {
+            if (0 === $depth) {
+                $words[] = strtolower($tokens[$i]->text);
+            }
+            $depth += Punctuation::depthChange($tokens[$i]);
+        }
+
+        return $words;
+    }
+
+    /** The body that the token after the header of a hook starts. */
+    private function body(PhpToken $delimiter): HookBody
+    {
+        return match ($delimiter->id) {
+            T_DOUBLE_ARROW => HookBody::Expression,
+            Punctuation::OPENING_BRACE => HookBody::Block,
+            default => HookBody::Abstract,
+        };
     }
 
     /** @param list<PhpToken> $tokens */
-    private function next(array $tokens, int $delimiter, string $bodyKind): int
+    private function next(array $tokens, int $delimiter, HookBody $body): int
     {
-        if ('abstract' === $bodyKind) {
+        if (HookBody::Abstract === $body) {
             return $delimiter + 1;
         }
-        $depth = 'block' === $bodyKind ? 1 : 0;
+        $depth = HookBody::Block === $body ? 1 : 0;
         for ($i = $delimiter + 1, $count = \count($tokens); $i < $count; ++$i) {
             $token = $tokens[$i];
-            if ('expression' === $bodyKind && 0 === $depth && $token->is(59)) {
+            if (HookBody::Expression === $body && 0 === $depth && $token->is(Punctuation::SEMICOLON)) {
                 return $i + 1;
             }
-            $depth += $this->depthChange($token);
-            if ('block' === $bodyKind && 0 === $depth) {
+            $depth += Punctuation::depthChange($token);
+            if (HookBody::Block === $body && 0 === $depth) {
                 return $i + 1;
             }
         }
 
         return \count($tokens);
-    }
-
-    private function depthChange(PhpToken $token): int
-    {
-        return match (true) {
-            $token->is([40, 91, 123, T_ATTRIBUTE, T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES]) => 1,
-            $token->is([41, 93, 125]) => -1,
-            default => 0,
-        };
     }
 }

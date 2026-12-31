@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Runtime;
 
+/**
+ * The report of Gitleaks contradicts its exit status or holds a finding the adapter cannot normalize.
+ *
+ * @internal
+ */
 final class GitleaksInvalidReportException extends InvalidArgumentException implements Runtime
 {
     private function __construct(string $message)

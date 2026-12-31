@@ -6,10 +6,16 @@ namespace KaririCode\Devkit\Configuration;
 
 use KaririCode\Devkit\Contract\ConfigGenerator;
 use KaririCode\Devkit\Core\ProjectContext;
+use KaririCode\Devkit\Core\QualityProfile;
 use Override;
 
 /**
- * Generates `.kcode/rector.php` targeting PHP 8.4 quality sets.
+ * Generates `.kcode/rector.php`, the changes that `kcode rector` proposes for the source and the tests.
+ *
+ * The sets are those of the quality profile, or the ones that `rector_sets` of devkit.php puts in their place
+ * (ProjectDetector). The KaririCode profile also turns on the sets of PHP 8.4.
+ *
+ * @internal
  *
  * @since 1.0.0
  */
@@ -38,7 +44,7 @@ final class RectorConfigGenerator implements ConfigGenerator
         }
 
         $sets = $this->renderSets($context->rectorSets);
-        $phpSets = 'kariricode' === $context->qualityProfile ? "\n    ->withPhpSets(php84: true)" : '';
+        $phpSets = QualityProfile::KaririCode === $context->qualityProfile ? "\n    ->withPhpSets(php84: true)" : '';
 
         return <<<PHP
             <?php

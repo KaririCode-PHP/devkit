@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<!-- The quality gate of the KaririCode Specification §29.1: errorLevel 1, no baseline (ADR-026). -->
+<!-- The quality gate of the KaririCode Specification §29.1: errorLevel 1, no baseline (ADR-026, ADR-047). -->
 <psalm
     errorLevel="1"
     resolveFromConfigFile="true"
@@ -12,8 +12,25 @@
 >
     <projectFiles>
         <directory name="src" />
+        <directory name="resources/quality" />
+        <file name="bin/build-phar.php" />
+        <file name="bin/kcode" />
         <ignoreFiles>
             <directory name="vendor" />
         </ignoreFiles>
     </projectFiles>
+    <stubs>
+        <file name="tests/Stubs/excimer.phpstub" />
+    </stubs>
+    <issueHandlers>
+        <!-- Psalm cannot follow an include whose path is known at run time only: these three files load the
+             autoloader or the file that the user of kcode names (Specification §29.1, ADR-047). -->
+        <UnresolvableInclude>
+            <errorLevel type="suppress">
+                <file name="bin/kcode" />
+                <file name="resources/quality/complexity.php" />
+                <file name="resources/quality/coverage-evidence.php" />
+            </errorLevel>
+        </UnresolvableInclude>
+    </issueHandlers>
 </psalm>

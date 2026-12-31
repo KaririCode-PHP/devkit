@@ -79,7 +79,7 @@
       "properties": {
         "controls": {
           "type": "array",
-          "maxItems": 10,
+          "maxItems": 11,
           "items": {
             "$ref": "#/$defs/control"
           }
@@ -88,7 +88,7 @@
           "description": "Controls of the profile the project removed.",
           "type": "array",
           "uniqueItems": true,
-          "maxItems": 10,
+          "maxItems": 11,
           "items": {
             "$ref": "#/$defs/id"
           }
@@ -98,7 +98,7 @@
     "results": {
       "description": "One result per control of the policy, in the same order.",
       "type": "array",
-      "maxItems": 10,
+      "maxItems": 11,
       "items": {
         "$ref": "#/$defs/result"
       }
@@ -182,7 +182,7 @@
         },
         "reasons": {
           "type": "array",
-          "maxItems": 10,
+          "maxItems": 11,
           "items": {
             "type": "string",
             "pattern": "^(?:control_failed|control_error|required_control_unavailable|control_not_run):[a-z-]{1,32}$"

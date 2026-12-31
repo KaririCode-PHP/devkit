@@ -4,32 +4,43 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\GitEntry;
+use KaririCode\Devkit\Documentation\GitFileMode;
+use KaririCode\Devkit\Documentation\GitHead;
+use KaririCode\Devkit\Documentation\ObjectFormat;
+use KaririCode\Devkit\Documentation\ObjectName;
+use KaririCode\Devkit\Documentation\ProvenanceReport;
+use KaririCode\Devkit\Documentation\Source;
 use KaririCode\Devkit\Exception\DocumentationProvenanceException;
 use KaririCode\Devkit\Exception\InvalidDocumentationRepositoryException;
+use KaririCode\Devkit\ValueObject\GitRevision;
 
 /**
- * Compare inventory bytes to the exact Git tree of HEAD, without filters.
- * This establishes scoped provenance, not a release or correctness certificate.
+ * Checks that the documentation sources of a project are the ones of the commit it has checked out, and that none of
+ * that commit is missing.
+ *
+ * The bytes are compared as Git stores them, without its filters, so a checkout that converts line endings differs. It
+ * shows where the sources come from, not that they are right.
+ *
+ * @internal
  */
 final readonly class DocumentationProvenance
 {
     public function __construct(private DocumentationInventory $inventory = new DocumentationInventory()) {}
 
-    /** @return array{schemaVersion: string, revision: string, objectFormat: string, checked: int, issues: list<string>} */
-    public function verify(string $root): array
+    public function verify(string $root): ProvenanceReport
     {
         $executor = new ProcessExecutor($root);
         $head = $this->head($executor);
-        $tree = $this->tree($executor, $head['revision']);
-        $report = $this->inventory->discover($root);
-        $issues = $report['issues'];
+        $tree = $this->tree($executor, $head->revision);
+        $inventory = $this->inventory->discover($root);
+        $issues = $inventory->issues;
         $seen = [];
-        foreach ($report['sources'] as $source) {
-            $path = $source['path'];
-            $seen[$path] = true;
-            $expected = $tree[$path] ?? null;
-            if (null === $expected || ! $this->matches($root, $source, $expected, $head['format'])) {
-                $issues[] = 'Source does not match revision: ' . $path;
+        foreach ($inventory->sources as $source) {
+            $seen[$source->path] = true;
+            $expected = $tree[$source->path] ?? null;
+            if (null === $expected || ! $this->matches($root, $source, $expected, $head->format)) {
+                $issues[] = 'Source does not match revision: ' . $source->path;
             }
         }
 
@@ -41,37 +52,24 @@ final readonly class DocumentationProvenance
 
         sort($issues, SORT_STRING);
 
-        return [
-            'schemaVersion' => '1.0',
-            'revision' => $head['revision'],
-            'objectFormat' => $head['format'],
-            'checked' => \count($seen),
-            'issues' => $issues,
-        ];
+        return new ProvenanceReport($head, \count($seen), $issues);
     }
 
-    /**
-     * The object format and the commit of HEAD, in a repository whose root is the project root.
-     *
-     * @return array{format: string, revision: string}
-     */
-    private function head(ProcessExecutor $executor): array
+    /** The commit of HEAD, in a repository whose root is the project root. */
+    private function head(ProcessExecutor $executor): GitHead
     {
         if ('' !== trim($this->git($executor, ['rev-parse', '--show-prefix']))) {
             throw InvalidDocumentationRepositoryException::projectNotRepositoryRoot();
         }
 
-        $format = trim($this->git($executor, ['rev-parse', '--show-object-format']));
-        if (! \in_array($format, ['sha1', 'sha256'], true)) {
+        $format = ObjectFormat::tryFrom(trim($this->git($executor, ['rev-parse', '--show-object-format'])));
+        if (null === $format) {
             throw InvalidDocumentationRepositoryException::unsupportedObjectFormat();
         }
 
         $revision = trim($this->git($executor, ['rev-parse', '--verify', 'HEAD^{commit}']));
-        if (1 !== preg_match('~^[0-9a-f]{40}([0-9a-f]{24})?$~D', $revision)) {
-            throw DocumentationProvenanceException::invalidRevision();
-        }
 
-        return ['format' => $format, 'revision' => $revision];
+        return new GitHead(GitRevision::tryFrom($revision) ?? throw DocumentationProvenanceException::invalidRevision(), $format);
     }
 
     /** @param list<string> $arguments */
@@ -85,42 +83,40 @@ final readonly class DocumentationProvenance
         return $result->stdout;
     }
 
-    /** @return array<string, array{mode: string, oid: string}> */
-    private function tree(ProcessExecutor $executor, string $revision): array
+    /** @return array<string, GitEntry> The entries of the tree of a revision, by path */
+    private function tree(ProcessExecutor $executor, GitRevision $revision): array
     {
         $entries = [];
-        foreach (explode("\0", $this->git($executor, ['ls-tree', '-r', '-z', '--full-tree', $revision])) as $entry) {
+        foreach (explode("\0", $this->git($executor, ['ls-tree', '-r', '-z', '--full-tree', $revision->digits])) as $entry) {
             if ('' === $entry) {
                 continue;
             }
-            if (1 !== preg_match('~^([0-9]+) [a-z]+ ([0-9a-f]+)\t(.+)$~sD', $entry, $parts)) {
+            if (1 !== preg_match('~\A(?<mode>[0-9]+) [a-z]+ (?<name>[0-9a-f]+)\t(?<path>.+)\z~s', $entry, $match)) {
                 throw DocumentationProvenanceException::malformedTreeEntry();
             }
-            $entries[$parts[3]] = ['mode' => $parts[1], 'oid' => $parts[2]];
+            $name = ObjectName::tryFrom($match['name']) ?? throw DocumentationProvenanceException::malformedTreeEntry();
+            $entries[$match['path']] = new GitEntry(GitFileMode::tryFrom($match['mode']), $name);
         }
 
         return $entries;
     }
 
-    /**
-     * @param array{path: string, role: string, sha256: string} $source
-     * @param array{mode: string, oid: string} $expected
-     */
-    private function matches(string $root, array $source, array $expected, string $format): bool
+    /** Whether the source is still the file the inventory hashed, and the one the tree records. */
+    private function matches(string $root, Source $source, GitEntry $expected, ObjectFormat $format): bool
     {
-        if (! \in_array($expected['mode'], ['100644', '100755'], true)) {
+        if (! $expected->mode instanceof GitFileMode) {
             return false;
         }
 
-        $file = $root . '/' . $source['path'];
+        $file = $root . '/' . $source->path;
         if (is_link($file)) {
             return false;
         }
-        $bytes = file_get_contents($file);
-        if (false === $bytes || hash('sha256', $bytes) !== $source['sha256']) {
+        $bytes = @file_get_contents($file);
+        if (false === $bytes || ! $source->matches($bytes)) {
             return false;
         }
 
-        return hash($format, 'blob ' . \strlen($bytes) . "\0" . $bytes) === $expected['oid'];
+        return ObjectName::ofFile($bytes, $format)->equals($expected->name);
     }
 }

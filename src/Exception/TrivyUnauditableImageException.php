@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * Trivy cannot scan the selected image safely.
+ *
+ * @internal
+ */
 final class TrivyUnauditableImageException extends InvalidArgumentException implements Configuration
 {
     private function __construct()

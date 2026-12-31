@@ -4,53 +4,52 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Core\Devkit;
-use KaririCode\Devkit\Exception\DastStartupException;
-use KaririCode\Devkit\Exception\UnreadableScanDocumentException;
-use KaririCode\Devkit\Security\DocumentFile;
+use KaririCode\Devkit\Security\ActiveScanAuthorization;
+use KaririCode\Devkit\Security\ExecutionBudget;
 use KaririCode\Devkit\Security\ExecutionPlan;
 use KaririCode\Devkit\Security\LoopbackTarget;
+use KaririCode\Devkit\Security\OwnerFile;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\ScannedSource;
-use KaririCode\Devkit\Security\ScanResult;
 use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
-use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
 use KaririCode\Devkit\Security\SecurityPolicy;
 use KaririCode\Devkit\Security\SecurityReport;
-use KaririCode\Devkit\Security\TrustedPolicyLoader;
 use KaririCode\Devkit\Security\Workspace;
 use KaririCode\Devkit\Security\ZapDastAdapter;
 use KaririCode\Devkit\Security\ZapRuntime;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Refusal;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 use Throwable;
 
 /**
- * Active scan of one explicitly selected and authorized application with a pinned OWASP ZAP release.
- * Nothing else starts it: no other command sends an attack request, and this one sends them to the
- * loopback interface only. Everything printed is fixed text, a value of the command line or a normalized
- * report field.
+ * Runs an active scan of one explicitly selected and authorized application with a pinned OWASP ZAP release. Nothing
+ * else starts it: no other command sends an attack request, and this one sends them to the loopback interface only.
+ * Everything printed is fixed text, a value of the command line or a normalized report field.
+ *
+ * @internal
  */
 final class SecurityDastCommand extends AbstractSecurityScanCommand
 {
     private const string FILE = '~\A[^\x00-\x1f\x7f]{1,4095}\z~';
     private const string PATH = '~\A/[^\x00-\x1f\x7f]{1,4095}\z~';
-    private const string DIGEST = '/\A[0-9a-f]{64}\z/';
 
     /** The target itself is validated afterwards, so that a refused one gets its own explanation. */
     private const array REQUIRED = [
         'target' => '/\A.{1,256}\z/s',
         'authorization' => self::FILE,
-        'authorization-sha256' => self::DIGEST,
+        'authorization-sha256' => Sha256::PATTERN,
         'zap' => SecurityConfiguration::EXECUTABLE_PATH,
         'zap-version' => '/\A[0-9][0-9.]{0,31}\z/',
-        'zap-sha256' => self::DIGEST,
+        'zap-sha256' => Sha256::PATTERN,
         'policy' => self::FILE,
-        'policy-sha256' => self::DIGEST,
-        'revision' => '/\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/',
-        'state' => '/\A(?:clean|dirty)\z/',
+        'policy-sha256' => Sha256::PATTERN,
+        'revision' => GitRevision::PATTERN,
+        'state' => ScannedSource::STATE,
     ];
 
     private const array OPTIONAL = [
@@ -62,13 +61,14 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
     ];
 
     private const int MAX_SECONDS = 300;
-    private const int OUTPUT_BYTES = 16_777_216;
 
     private const array INCOMPLETE = [
-        'unavailable' => 'the ZAP launcher was not admitted: it is missing, not a canonical protected path, or its SHA-256 differs from --zap-sha256.',
-        'timeout' => 'ZAP exceeded the limit of %d seconds and was stopped; the application received only part of the scan.',
-        'error' => 'ZAP gave no admissible report: check that the application answers at the target, that Java 17 or newer is in /usr/bin or /bin or is named by --java-home, that the temporary directory has 300 MB free, and the declared ZAP version.',
+        ScanStatus::Unavailable->value => 'the ZAP launcher was not admitted: it is missing, not a canonical protected path, or its SHA-256 differs from --zap-sha256.',
+        ScanStatus::Timeout->value => 'ZAP exceeded the limit of %d seconds and was stopped; the application received only part of the scan.',
+        ScanStatus::Error->value => 'ZAP gave no admissible report: check that the application answers at the target, that Java 17 or newer is in /usr/bin or /bin or is named by --java-home, that the temporary directory has 300 MB free, and the declared ZAP version.',
     ];
+
+    private const string NOT_STARTED = 'The scan could not be started; verify the supplied values, the temporary directory and that a loopback port is free.';
 
     private const string TOO_LARGE = 'ZAP reported more than can be listed: a report over 8 MiB or 10,000 findings, one that does not fit the PHP memory limit, for which five times its size is reserved, or a request whose path and input name take more than 1,024 characters. Scan a smaller copy of the application; a memory limit is raised with php -d memory_limit=<size>.';
 
@@ -102,12 +102,11 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
             return 2;
         }
         $admitted = $this->admit($options);
-        if (\is_string($admitted)) {
-            $this->error($admitted);
+        if ($admitted instanceof Refusal) {
+            $this->error($admitted->reason);
 
             return 2;
         }
-        [$policy, $target] = $admitted;
         $workspace = Workspace::create('kcode-dast-', ['home', 'tmp', 'work', 'zap']);
         if (null === $workspace) {
             $this->error('The scan could not be started; verify the temporary directory.');
@@ -116,9 +115,9 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
         }
 
         try {
-            return $this->scan($options, $policy, $target, $workspace);
+            return $this->scan($options, $admitted, $workspace);
         } catch (Throwable) {
-            $this->error('The scan could not be started; verify the supplied values, the temporary directory and that a loopback port is free.');
+            $this->error(self::NOT_STARTED);
 
             return 2;
         } finally {
@@ -128,33 +127,31 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
 
     /**
      * The policy and the target, once the policy, the target, its authorization and the ZAP version are
-     * admitted; otherwise the fixed reason one of them is not.
+     * admitted; otherwise why one of them is not.
      *
      * @param array<string, string> $options
-     * @return array{SecurityPolicy, LoopbackTarget}|string
      */
-    private function admit(array $options): array|string
+    private function admit(array $options): AdmittedApplicationScan|Refusal
     {
-        try {
-            $policy = TrustedPolicyLoader::policy(DocumentFile::read($options['policy'], 65_536) ?? throw UnreadableScanDocumentException::policy(), $options['policy-sha256']);
-        } catch (InvalidArgumentException) {
-            return 'The policy was not admitted: the file must exist, hold at most 64 KiB, match its SHA-256 and follow its schema.';
+        $policy = new OwnerFile($options['policy'], Sha256::from($options['policy-sha256']))->policy();
+        if (! $policy instanceof SecurityPolicy) {
+            return new Refusal('The policy was not admitted: the file must exist, hold at most 64 KiB, match its SHA-256 and follow its schema.');
         }
         $target = LoopbackTarget::fromOrigin($options['target']);
         if (! $target instanceof LoopbackTarget) {
-            return 'The target is not valid: give the origin of an application that listens on the loopback interface of this host, as http://127.0.0.1:<port>, with a port from 1024 to 65535 and without a path. No other address can be scanned.';
+            return new Refusal('The target is not valid: give the origin of an application that listens on the loopback interface of this host, as http://127.0.0.1:<port>, with a port from 1024 to 65535 and without a path. No other address can be scanned.');
         }
-
-        try {
-            $authorization = TrustedPolicyLoader::authorization(DocumentFile::read($options['authorization'], 65_536) ?? throw UnreadableScanDocumentException::authorization(), $options['authorization-sha256']);
-        } catch (InvalidArgumentException) {
-            return 'The authorization was not admitted: the file must exist, hold at most 64 KiB, match its SHA-256 and be the canonical JSON of its schema, such as {"authorized_targets":["http://127.0.0.1:8080"],"schema_version":"1.0"}.';
+        $authorization = new OwnerFile($options['authorization'], Sha256::from($options['authorization-sha256']))->authorization();
+        if (! $authorization instanceof ActiveScanAuthorization) {
+            return new Refusal('The authorization was not admitted: the file must exist, hold at most 64 KiB, match its SHA-256 and be the canonical JSON of its schema, such as {"authorized_targets":["http://127.0.0.1:8080"],"schema_version":"1.0"}.');
         }
         if (! $authorization->allows($target)) {
-            return 'The target is not authorized: the authorization document does not list it. Nothing was scanned.';
+            return new Refusal('The target is not authorized: the authorization document does not list it. Nothing was scanned.');
         }
 
-        return ZapDastAdapter::supports($options['zap-version']) ? [$policy, $target] : 'Unsupported ZAP version: a stable 2.x release, 2.17.1 or newer, is required.';
+        return ZapDastAdapter::supports($options['zap-version'])
+            ? new AdmittedApplicationScan($policy, $target)
+            : new Refusal('Unsupported ZAP version: a stable 2.x release, 2.17.1 or newer, is required.');
     }
 
     /**
@@ -162,49 +159,53 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
      *
      * @param array<string, string> $options
      */
-    private function scan(array $options, SecurityPolicy $policy, LoopbackTarget $target, string $workspace): int
+    private function scan(array $options, AdmittedApplicationScan $admitted, string $workspace): int
     {
+        $target = $admitted->target;
         $adapter = $this->adapter($options, $target, $workspace);
-        $refusal = $adapter->refusal();
-        if (null !== $refusal) {
-            $this->error($refusal);
+        if ($adapter instanceof Refusal) {
+            $this->error($adapter->reason);
 
             return 2;
         }
-        if (false === @file_put_contents($workspace . '/plan.yaml', $adapter->plan())) {
-            throw DastStartupException::planNotWritable();
-        }
         $seconds = (int) ($options['max-seconds'] ?? self::MAX_SECONDS);
-        // The evidence is bound to the target: the SHA-256 of its origin.
-        $source = new ScannedSource($options['revision'], $target->sha256, 'dirty' === $options['state']);
-        $result = new SecurityOrchestrator()->run(
+        $scan = new SecurityOrchestrator()->run(
             $this->configuration($options, $seconds),
-            $policy,
-            $source,
+            $admitted->policy,
+            // The evidence is bound to the target: the SHA-256 of its origin.
+            ScannedSource::declared(GitRevision::from($options['revision']), $target->sha256, $options['state']),
             // ZAP is started in an empty private directory, and moves to its own installation.
             new ExecutionPlan($workspace . '/work', [$adapter], $adapter->environment()),
         );
-        $scan = new ScanResult(SecurityEvidence::reports($result['evidence']), $result['decision'], $source, $result['sha256']);
         $notes = $this->notes($scan->reports, $adapter, $seconds);
         $this->line('Active scan of ' . $target->origin);
-        $this->line('  Target SHA-256: ' . $target->sha256);
+        $this->line('  Target SHA-256: ' . $target->sha256->digits);
         $this->line('  Authorization SHA-256: ' . $options['authorization-sha256']);
         $this->line('');
-        $this->line(rtrim(SecurityReport::summary($scan, $policy, [ZapDastAdapter::ID => $options['zap-version']], $notes)));
+        $this->line(rtrim(SecurityReport::summary($scan, $admitted->policy, [ZapDastAdapter::ID => $options['zap-version']], $notes)));
 
-        return $this->record($options, $result['evidence'], $scan);
+        return $this->record($options, $scan);
     }
 
     /**
-     * The ZAP adapter for the target, with its proxy on a free loopback port.
+     * The ZAP adapter for the target, with its proxy on a free loopback port and its plan in the workspace; otherwise
+     * why the scan cannot start.
      *
      * @param array<string, string> $options
      */
-    private function adapter(array $options, LoopbackTarget $target, string $workspace): ZapDastAdapter
+    private function adapter(array $options, LoopbackTarget $target, string $workspace): ZapDastAdapter|Refusal
     {
-        $port = ZapDastAdapter::proxyPort($target) ?? throw DastStartupException::noFreeLoopbackPort();
+        $port = ZapDastAdapter::proxyPort($target);
+        if (null === $port) {
+            return new Refusal(self::NOT_STARTED);
+        }
+        $adapter = new ZapDastAdapter($options['zap-version'], Sha256::from($options['zap-sha256']), $target, new ZapRuntime($options['zap'], $workspace, $port, $options['java-home'] ?? null));
+        $refusal = $adapter->refusal();
+        if (null === $refusal && false === @file_put_contents($workspace . '/plan.yaml', $adapter->plan())) {
+            $refusal = self::NOT_STARTED;
+        }
 
-        return new ZapDastAdapter($options['zap-version'], $options['zap-sha256'], $target, new ZapRuntime($options['zap'], $workspace, $port, $options['java-home'] ?? null));
+        return null === $refusal ? $adapter : new Refusal($refusal);
     }
 
     /**
@@ -218,7 +219,7 @@ final class SecurityDastCommand extends AbstractSecurityScanCommand
         return SecurityConfiguration::fromJson(json_encode([
             'schema_version' => '1.0', 'required' => [ZapDastAdapter::ID], 'providers' => [[
                 'id' => ZapDastAdapter::ID, 'version' => $options['zap-version'], 'path' => $options['zap'],
-                'sha256' => $options['zap-sha256'], 'timeout_ms' => $seconds * 1000, 'output_bytes' => self::OUTPUT_BYTES,
+                'sha256' => $options['zap-sha256'], 'timeout_ms' => $seconds * 1000, 'output_bytes' => ExecutionBudget::MAX_OUTPUT_BYTES,
             ]],
         ], JSON_THROW_ON_ERROR));
     }

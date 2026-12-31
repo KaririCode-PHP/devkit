@@ -9,6 +9,8 @@ use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\GitleaksAdapter;
 use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\SecurityFindingRecord;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 $binary = $argv[1] ?? '';
 $source = $argv[2] ?? '';
@@ -38,7 +40,7 @@ foreach ($sources as $path => $digest) {
 
 function scan(string $binary, string $root): array
 {
-    $adapter = new GitleaksAdapter('8.30.1', hash_file('sha256', $binary), $root . '/app', $root . '/workspace');
+    $adapter = new GitleaksAdapter('8.30.1', Sha256::from(hash_file('sha256', $binary)), $root . '/app', $root . '/workspace');
     $command = [$binary, ...$adapter->arguments()];
     $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $root . '/app');
     $output = stream_get_contents($pipes[1]);
@@ -51,7 +53,7 @@ function scan(string $binary, string $root): array
     }
     $normalized = $adapter->normalize(new BoundedResult(ExecutionOutcome::Completed, $status, $output, $log));
     $findings = array_map(static function (SecurityFinding $finding): string {
-        $data = $finding->toArray();
+        $data = SecurityFindingRecord::fields($finding);
 
         return $data['rule'] . ' ' . $data['subject'] . ':' . $data['line'] . ':' . $data['severity'];
     }, $normalized);

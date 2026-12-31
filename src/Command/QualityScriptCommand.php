@@ -8,63 +8,45 @@ use KaririCode\Devkit\Core\BundledFiles;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\ProcessExecutor;
 use KaririCode\Devkit\Core\Specification;
-use KaririCode\Devkit\Exception\UnknownQualityScriptException;
 use KaririCode\Devkit\Performance\ComplexityLaneContext;
 use Override;
 
 /**
- * Exposes versioned quality scripts bundled with kcode in the target project.
- * A fixed allowlist prevents CLI input from selecting arbitrary executable files.
- * A script that applies rules of the KaririCode Specification, such as the
- * complexity budgets, gets the bundled specification manifest as its first
- * argument, once the manifest matches its pin. The complexity script also gets
- * the lanes of the instruction gate that devkit.php declares, against which it
- * checks a baseline entry kept for a hot path (§13.5).
+ * Runs one of the quality scripts that kcode bundles, as a command of its own.
+ *
+ * A script that applies rules of the KaririCode Specification, such as the complexity budgets, gets the bundled
+ * specification manifest as its first argument, once the manifest matches its pin. The complexity script also gets the
+ * lanes of the instruction gate that devkit.php declares, against which it checks a baseline entry kept for a hot path
+ * (§13.5).
+ *
+ * @internal
  */
 final class QualityScriptCommand extends AbstractCommand
 {
-    /**
-     * Per command: the script, the description, whether it needs the toolchain, the synopsis of its arguments,
-     * whether it reads the specification manifest and whether it reads the lanes of the instruction gate.
-     */
-    private const array SCRIPTS = [
-        'complexity' => ['complexity.php', 'Check architectural complexity budgets [source-dir [baseline.json]]', true, '[<source-dir> [<baseline.json>]] [--json]', true, true],
-        'secret:scan' => ['secret-scan.php', 'Scan project files for credential patterns [--self-test]', false, '[--self-test]', false, false],
-        'sbom' => ['sbom.php', 'Generate CycloneDX 1.5 from Composer locks [output]', false, '[<output>]', false, false],
-        'config:providers' => ['config-providers.php', 'Check that the configuration each ConfigProvider declares agrees with itself [source-dir]', false, '[<source-dir>] [--json]', false, false],
-        'coverage:evidence' => ['coverage-evidence.php', 'Export trusted PHPUnit line-coverage evidence', true, '<coverage.php> <repository> <revision> <run_id> <output.json>', false, false],
-    ];
-
-    /** @var array{string, string, bool, string, bool, bool} */
-    private readonly array $definition;
-
-    public function __construct(private readonly string $commandName)
-    {
-        $this->definition = self::SCRIPTS[$commandName] ?? throw UnknownQualityScriptException::commandNotBundled();
-    }
+    public function __construct(private readonly QualityScript $script) {}
 
     #[Override]
     public function name(): string
     {
-        return $this->commandName;
+        return $this->script->command;
     }
 
     #[Override]
     public function description(): string
     {
-        return $this->definition[1];
+        return $this->script->description;
     }
 
     #[Override]
     protected function usage(): string
     {
-        return 'kcode ' . $this->commandName . ' ' . $this->definition[3];
+        return 'kcode ' . $this->script->command . ' ' . $this->script->synopsis;
     }
 
     #[Override]
     public function requiresToolchain(): bool
     {
-        return $this->definition[2];
+        return $this->script->needsToolchain;
     }
 
     #[Override]
@@ -76,14 +58,15 @@ final class QualityScriptCommand extends AbstractCommand
     #[Override]
     public function supportsJson(): bool
     {
-        return \in_array($this->commandName, ['complexity', 'config:providers'], true);
+        return $this->script->reports;
     }
 
-    /** @param list<string> $arguments */
-    public function incomplete(array $arguments): int
+    /** A script that did not run is incomplete: 1 would say that it ran and found something. */
+    #[Override]
+    public function failed(array $arguments, int $status): int
     {
-        return \in_array('--json', $arguments, true)
-            ? $this->printToolReport($this->commandName, 2, [], [$this->commandName => 'Check could not complete. See standard error.'])
+        return $this->supportsJson() && \in_array('--json', $arguments, true)
+            ? $this->printToolReport($this->script->command, 2, [], [$this->script->command => 'Check could not complete. See standard error.'])
             : 2;
     }
 
@@ -93,18 +76,14 @@ final class QualityScriptCommand extends AbstractCommand
         $executor = $devkit->executor();
         $context = $devkit->context();
         // The specification manifest and the lanes, for the scripts that read them.
-        $contents = [BundledFiles::script($this->definition[0])];
-        if ($this->definition[4]) {
+        $contents = [BundledFiles::script($this->script->file)];
+        if ($this->script->readsSpecification) {
             $contents[] = Specification::bundled()->manifest;
         }
-        if ($this->definition[5]) {
+        if ($this->script->readsLanes) {
             $contents[] = ComplexityLaneContext::document($context);
         }
-
-        if ('complexity' === $this->commandName) {
-            $contents[] = BundledFiles::script('cognitive/CognitiveComplexity.php');
-            $contents[] = BundledFiles::script('cognitive/LegacyCognitiveTransport.php');
-        }
+        array_push($contents, ...array_map(BundledFiles::script(...), $this->script->libraries));
 
         return new BundledFiles($executor, $context)->with($contents, fn(array $files): int => $this->runScript($executor, [...$files, ...$arguments]));
     }
@@ -120,9 +99,9 @@ final class QualityScriptCommand extends AbstractCommand
         }
 
         unset($arguments[$json]);
-        $result = $executor->execute($this->commandName, ['php', ...array_values($arguments)]);
+        $result = $executor->execute($this->script->command, ['php', ...array_values($arguments)]);
 
-        return $this->printToolReport($this->commandName, self::checkStatus($result->exitCode), [$result]);
+        return $this->printToolReport($this->script->command, self::checkStatus($result->exitCode), [$result]);
     }
 
     private static function checkStatus(int $status): int

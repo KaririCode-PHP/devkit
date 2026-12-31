@@ -5,16 +5,21 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Security;
 
 use KaririCode\Devkit\Core\Decoded;
+use KaririCode\Devkit\Core\Pattern;
 use KaririCode\Devkit\Exception\ZapIncompleteScanException;
 use KaririCode\Devkit\Exception\ZapInvalidReportException;
 use KaririCode\Devkit\Exception\ZapInvalidScannerConfigurationException;
 use KaririCode\Devkit\Exception\ZapUnauditableApplicationException;
+use KaririCode\Devkit\ValueObject\Sha256;
 use stdClass;
 
 /**
- * OWASP ZAP active scan of one authorized application on the loopback interface. ZAP crawls the application
- * from its root, attacks what it finds and writes a report. Only the request method, the path, the name of
- * the input, the rule and its classification are kept: never a title, a description, an attack or a response.
+ * Runs the active scan of OWASP ZAP against one authorized application on the loopback interface, and reads its report
+ * into findings. ZAP crawls the application from its root, attacks what it finds and writes a report. Only the request
+ * method, the path, the name of the input, the rule and its classification are kept: never a title, a description, an
+ * attack or a response.
+ *
+ * @internal
  */
 final class ZapDastAdapter implements ScanProvider
 {
@@ -25,22 +30,28 @@ final class ZapDastAdapter implements ScanProvider
     /** Largest report that is read: the description of each alert is most of a report, which a scan of minutes keeps far below this. */
     private const int REPORT_BYTES = 8_388_608;
 
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 32;
+
     /** Memory reserved for reading and decoding a report, as a multiple of its size: the factor of the Trivy reports, also mostly text. */
     private const int MEMORY_FACTOR = 5;
 
-    /** Longest subject a finding holds. */
-    private const int SUBJECT_BYTES = 1024;
+    /** The rule for cross-site scripting in the DOM. */
+    private const int BROWSER_RULE = 40026;
+
+    /** How often another free port is asked for, when the one given is that of the target. */
+    private const int PORT_ATTEMPTS = 8;
 
     private bool $strayed = false;
     private bool $tooLarge = false;
 
     public function __construct(
         private readonly string $version,
-        private readonly string $sha256,
+        private readonly Sha256 $sha256,
         private readonly LoopbackTarget $target,
         private readonly ZapRuntime $runtime,
     ) {
-        if (! self::supports($version) || $runtime->port < 1 || $runtime->port > 65_535 || $runtime->port === $target->port) {
+        if (! self::supports($version) || $runtime->port < 1 || $runtime->port > LoopbackTarget::MAX_PORT || $runtime->port === $target->port) {
             throw ZapInvalidScannerConfigurationException::unsupportedVersionOrProxyPort();
         }
     }
@@ -57,14 +68,14 @@ final class ZapDastAdapter implements ScanProvider
      */
     public static function proxyPort(LoopbackTarget $target): ?int
     {
-        for ($attempt = 0; $attempt < 8; ++$attempt) {
+        for ($attempt = 0; $attempt < self::PORT_ATTEMPTS; ++$attempt) {
             $socket = @stream_socket_server('tcp://127.0.0.1:0');
             if (false === $socket) {
                 return null;
             }
             $name = stream_socket_get_name($socket, false);
             fclose($socket);
-            $port = false === $name ? 0 : (int) substr($name, (int) strrpos($name, ':') + 1);
+            $port = false !== $name && 1 === preg_match('/:([0-9]{1,5})\z/', $name, $match) ? (int) $match[1] : 0;
             if ($port > 0 && $port !== $target->port) {
                 return $port;
             }
@@ -146,7 +157,7 @@ final class ZapDastAdapter implements ScanProvider
                 [
                     'type' => 'activeScan', 'parameters' => ['context' => self::CONTEXT],
                     // The one rule that drives a browser: a browser makes requests of its own, and outlives a stopped scan.
-                    'policyDefinition' => ['rules' => [['id' => 40026, 'name' => 'DOM XSS', 'threshold' => 'Off']]],
+                    'policyDefinition' => ['rules' => [['id' => self::BROWSER_RULE, 'name' => 'DOM XSS', 'threshold' => 'Off']]],
                 ],
                 ['type' => 'passiveScan-wait', 'parameters' => new stdClass()],
                 ['type' => 'report', 'parameters' => ['template' => 'traditional-json', 'reportDir' => $this->runtime->workspace, 'reportFile' => 'report.json']],
@@ -250,7 +261,7 @@ final class ZapDastAdapter implements ScanProvider
      */
     private function sites(string $bytes): array
     {
-        $report = json_decode($bytes, false, 32, JSON_THROW_ON_ERROR);
+        $report = json_decode($bytes, false, self::MAX_DEPTH, JSON_THROW_ON_ERROR);
         $sites = $this->member($report, 'site');
         if (! $report instanceof stdClass || 'ZAP' !== ($report->{'@programName'} ?? null) || $this->version !== ($report->{'@version'} ?? null)
             || ! \is_array($sites) || ! array_is_list($sites)) {
@@ -303,18 +314,19 @@ final class ZapDastAdapter implements ScanProvider
     {
         // The risk ZAP grades an alert with: it has no grade above high.
         $severity = match ($this->member($alert, 'riskcode')) {
-            '0' => 'info', '1' => 'low', '2' => 'medium', '3' => 'high', default => null,
+            '0' => Severity::Info, '1' => Severity::Low, '2' => Severity::Medium, '3' => Severity::High, default => null,
         };
         // 4 marks an alert a person confirmed; 0, a false positive, is never written to a report.
         $confidence = match ($this->member($alert, 'confidence')) {
-            '1' => 'low', '2' => 'medium', '3', '4' => 'high', default => null,
+            '1' => Confidence::Low, '2' => Confidence::Medium, '3', '4' => Confidence::High, default => null,
         };
+        // ZAP writes -1 or 0 for an alert without a weakness.
         $weakness = $this->member($alert, 'cweid');
         if (null === $severity || null === $confidence || ! \is_string($weakness) || 1 !== preg_match('/\A(?:-1|0|[1-9][0-9]{0,8})\z/', $weakness)) {
             return null;
         }
 
-        return new FindingClassification($severity, $confidence, cwe: \in_array($weakness, ['-1', '0'], true) ? null : 'CWE-' . $weakness);
+        return new FindingClassification($severity, $confidence, cwe: CweId::tryFrom('CWE-' . $weakness));
     }
 
     /** The subject of a request the alert names: its method, its path and the name of its input. */
@@ -335,7 +347,7 @@ final class ZapDastAdapter implements ScanProvider
         // The query is left out: it holds the attack, and can hold a token of the application.
         $subject = $method . ':' . $this->token($path) . ('' === $input ? '' : '@' . $this->token($input));
         // A longer request cannot be named, and leaving it out would hide a finding.
-        if (\strlen($subject) > self::SUBJECT_BYTES) {
+        if (\strlen($subject) > SecurityFinding::MAX_SUBJECT_BYTES) {
             $this->tooLarge = true;
 
             throw ZapInvalidReportException::requestTooLong();
@@ -346,15 +358,18 @@ final class ZapDastAdapter implements ScanProvider
 
     private function finding(string $subject, string $rule, FindingClassification $classification): SecurityFinding
     {
-        return SecurityFinding::fromArray([
-            'schema_version' => '1.0', 'provider' => self::ID, 'provider_version' => $this->version,
-            'provider_sha256' => $this->sha256, 'category' => 'other', 'subject_kind' => 'control',
-            'subject' => $subject,
-            'line' => null, 'rule' => $rule, 'occurrence' => $rule,
-            'severity' => $classification->severity, 'confidence' => $classification->confidence,
-            'cve' => $classification->cve, 'cwe' => $classification->cwe,
-            'cvss_tenths' => $classification->cvssTenths, 'cvss_vector' => $classification->cvssVector,
-        ]);
+        return new SecurityFinding(
+            provider: self::ID,
+            providerVersion: $this->version,
+            providerSha256: $this->sha256,
+            category: FindingCategory::Other,
+            subjectKind: SubjectKind::Control,
+            subject: $subject,
+            line: null,
+            rule: $rule,
+            occurrence: $rule,
+            classification: $classification,
+        );
     }
 
     /** The named member of an object of the report; null when the member is missing, or the value is no object. */
@@ -366,14 +381,18 @@ final class ZapDastAdapter implements ScanProvider
     /** A path or an input name ZAP reports, as part of a subject: a byte outside the subject alphabet becomes an underscore. */
     private function token(string $value): string
     {
-        return (string) preg_replace('~[^A-Za-z0-9._:/@+\~-]~', '_', $value);
+        return Pattern::replace('~[^A-Za-z0-9._:/@+\~-]~', '_', $value);
     }
 
     /** Whether the path is a directory, or a regular file, that only its owner can write; a link is neither. */
     private function owned(string $path, bool $directory): bool
     {
         $status = @lstat($path);
+        if (false === $status) {
+            return false;
+        }
+        $mode = new FileMode($status['mode']);
 
-        return false !== $status && ($directory ? 0o040000 : 0o100000) === ($status['mode'] & 0o170000) && 0 === ($status['mode'] & 0o022);
+        return ($directory ? $mode->isDirectory() : $mode->isRegularFile()) && ! $mode->isShared();
     }
 }

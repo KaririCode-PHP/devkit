@@ -4,110 +4,72 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\Endpoint;
+use KaririCode\Devkit\Documentation\SourceRole;
+use KaririCode\Devkit\Documentation\SymbolKind;
+use KaririCode\Devkit\Documentation\Traceability;
+use KaririCode\Devkit\Documentation\TraceabilityCoverage;
+use KaririCode\Devkit\Documentation\TraceLink;
+use KaririCode\Devkit\Documentation\TraceRelation;
+use KaririCode\Devkit\Documentation\TraceTarget;
+
 /**
- * Measure explicit implementation and verification links, not compliance.
+ * Measures how many specifications and interfaces of a project are linked to an implementation and to a test. It counts
+ * declared links; whether the code does what a specification says is not judged.
  *
- * @phpstan-import-type Endpoint from DocumentationTraceability
- * @phpstan-import-type Link from DocumentationTraceability
- * @phpstan-type Row array{target: Endpoint, implemented: bool, verified: bool}
+ * @internal
  */
 final class DocumentationTraceabilityCoverage
 {
-    /**
-     * @param list<Endpoint> $sources
-     * @param list<Endpoint> $contracts
-     * @param list<Link> $links
-     * @return array{schemaVersion: string, targets: list<Row>, total: int, implemented: int, verified: int, linked: int, percentage: ?float, issues: list<string>}
-     */
-    public function build(array $sources, array $contracts, array $links, bool $strict = false): array
+    /** The issues of the links come first, then those of the coverage, which only the strict mode has. */
+    public function build(Traceability $traceability, bool $strict = false): TraceabilityCoverage
     {
-        $rows = [];
-        foreach ($this->targets($sources, $contracts) as $target) {
-            $rows[] = ['target' => $target, 'implemented' => $this->implemented($target, $links), 'verified' => $this->verified($target, $links)];
-        }
-        $total = \count($rows);
-        $linked = \count(array_filter($rows, static fn(array $row): bool => $row['implemented'] && $row['verified']));
+        $specifications = array_values(array_filter($traceability->sources, static fn(Endpoint $source): bool => SourceRole::Specification === $source->role));
+        $targets = array_map(
+            fn(Endpoint $endpoint): TraceTarget => new TraceTarget($endpoint, $this->implemented($endpoint, $traceability->links), $this->verified($endpoint, $traceability->links)),
+            [...$specifications, ...$traceability->contracts],
+        );
 
-        return [
-            'schemaVersion' => '1.0',
-            'targets' => $rows,
-            'total' => $total,
-            'implemented' => \count(array_filter(array_column($rows, 'implemented'))),
-            'verified' => \count(array_filter(array_column($rows, 'verified'))),
-            'linked' => $linked,
-            'percentage' => 0 === $total ? null : round(100.0 * (float) $linked / (float) $total, 2),
-            'issues' => $strict ? $this->issues($rows) : [],
-        ];
-    }
-
-    /**
-     * The specifications among the sources, then the contracts.
-     *
-     * @param list<Endpoint> $sources
-     * @param list<Endpoint> $contracts
-     * @return list<Endpoint>
-     */
-    private function targets(array $sources, array $contracts): array
-    {
-        $targets = [];
-        foreach ($sources as $source) {
-            if ('specification' === $source['role']) {
-                $targets[] = $source;
-            }
-        }
-
-        return [...$targets, ...$contracts];
+        return new TraceabilityCoverage($targets, [...$traceability->issues, ...($strict ? $this->issues($targets) : [])]);
     }
 
     /**
      * Whether an implementation file or a class is linked as implementing the target.
      *
-     * @param Endpoint $target
-     * @param list<Link> $links
+     * @param list<TraceLink> $links
      */
-    private function implemented(array $target, array $links): bool
+    private function implemented(Endpoint $target, array $links): bool
     {
-        return array_any($links, fn(array $link): bool => $link['to'] === $target && 'implements' === $link['relation'] && $this->implementation($link['from']));
-    }
-
-    /**
-     * Whether an endpoint is an implementation file or a class.
-     *
-     * @param Endpoint $origin
-     */
-    private function implementation(array $origin): bool
-    {
-        return 'implementation' === $origin['role'] || ('symbol' === $origin['kind'] && 'class' === $origin['role']);
+        return array_any($links, static fn(TraceLink $link): bool => $link->to->equals($target) && TraceRelation::Implements === $link->relation && \in_array($link->from->role, [SourceRole::Implementation, SymbolKind::Class_], true));
     }
 
     /**
      * Whether a test is linked as verifying the target.
      *
-     * @param Endpoint $target
-     * @param list<Link> $links
+     * @param list<TraceLink> $links
      */
-    private function verified(array $target, array $links): bool
+    private function verified(Endpoint $target, array $links): bool
     {
-        return array_any($links, static fn(array $link): bool => $link['to'] === $target && 'verifies' === $link['relation'] && 'test' === $link['from']['role']);
+        return array_any($links, static fn(TraceLink $link): bool => $link->to->equals($target) && TraceRelation::Verifies === $link->relation && SourceRole::Test === $link->from->role);
     }
 
     /**
      * An issue for each target that is not both implemented and verified, or for an
      * empty scope.
      *
-     * @param list<Row> $rows
+     * @param list<TraceTarget> $targets
      * @return list<string>
      */
-    private function issues(array $rows): array
+    private function issues(array $targets): array
     {
-        $issues = [];
-        foreach ($rows as $row) {
-            if (! $row['implemented'] || ! $row['verified']) {
-                $issues[] = 'Missing explicit implementation or verification link: ' . $row['target']['id'];
-            }
+        if ([] === $targets) {
+            return ['No specification or contract targets in scope.'];
         }
-        if ([] === $rows) {
-            $issues[] = 'No specification or contract targets in scope.';
+        $issues = [];
+        foreach ($targets as $target) {
+            if (! $target->isLinked()) {
+                $issues[] = 'Missing explicit implementation or verification link: ' . $target->endpoint->id;
+            }
         }
 
         return $issues;

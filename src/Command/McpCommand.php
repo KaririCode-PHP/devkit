@@ -4,26 +4,25 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Command;
 
-use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\ProcessExecutor;
+use KaririCode\Devkit\Core\TerminalOutput;
 use KaririCode\Devkit\Exception\DevkitException;
-use KaririCode\Devkit\Exception\InvalidMcpToolCallException;
+use KaririCode\Devkit\Mcp\CommandLauncher;
 use KaririCode\Devkit\Mcp\McpProtocol;
 use KaririCode\Devkit\Mcp\McpServer;
 use KaririCode\Devkit\Mcp\ToolCatalog;
-use KaririCode\Devkit\ValueObject\ToolResult;
 use Override;
 
-use const PHP_BINARY;
 use const STDERR;
 use const STDIN;
 use const STDOUT;
 
 /**
- * `kcode mcp`: serves the safe kcode commands to an AI agent over the Model Context Protocol, on standard
- * input and output. Each tool call runs one kcode command as a child of this launcher, in the project
- * the server was started in.
+ * Serves the safe kcode commands to an AI agent over the Model Context Protocol, on standard input and output (`kcode
+ * mcp`). Each tool call runs one kcode command as a child of this launcher, in the project the server was started in.
+ *
+ * @internal
  */
 final class McpCommand extends AbstractCommand
 {
@@ -64,34 +63,25 @@ final class McpCommand extends AbstractCommand
             return 2;
         }
 
-        fwrite(STDERR, 'kcode MCP server: serving the tools on stdio.' . \PHP_EOL);
+        TerminalOutput::send(STDERR, 'kcode MCP server: serving the tools on stdio.' . \PHP_EOL);
 
-        return new McpServer(new McpProtocol(new ToolCatalog(), $this->runner($devkit), Devkit::version(), self::INSTRUCTIONS), STDIN, STDOUT)->serve();
+        return new McpServer(new McpProtocol(new ToolCatalog(), $this->commands($devkit)->run(...), Devkit::version(), self::INSTRUCTIONS), STDIN, STDOUT)->serve();
     }
 
     /**
-     * Runs one kcode command line as a child of the launcher, in the project root, in the execution mode
-     * of this server; outside a project the child reports that no project was found.
-     *
-     * @return \Closure(list<string>): ToolResult
+     * Runs each command in the project root and in the execution mode of this server; outside a project the child
+     * reports that no project was found.
      */
-    private function runner(Devkit $devkit): \Closure
+    private function commands(Devkit $devkit): CommandLauncher
     {
         try {
-            $root = $devkit->context()->projectRoot;
-            $mode = [$devkit->executor()->isContainerized() ? '--docker' : '--no-docker'];
+            return new CommandLauncher(
+                new ProcessExecutor($devkit->context()->projectRoot),
+                $this->launcher,
+                [$devkit->executor()->isContainerized() ? '--docker' : '--no-docker'],
+            );
         } catch (DevkitException) {
-            $root = (string) getcwd();
-            $mode = [];
+            return new CommandLauncher(new ProcessExecutor(getcwd() ?: '.'), $this->launcher, []);
         }
-
-        $executor = new ProcessExecutor($root);
-        $launcher = $this->launcher;
-
-        return static function (array $command) use ($executor, $launcher, $mode): ToolResult {
-            $arguments = Decoded::stringList($command) ?? throw InvalidMcpToolCallException::commandNotStringList();
-
-            return $executor->execute('kcode', [PHP_BINARY, $launcher, ...$mode, ...$arguments], false);
-        };
     }
 }

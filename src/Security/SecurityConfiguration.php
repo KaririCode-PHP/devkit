@@ -7,9 +7,16 @@ namespace KaririCode\Devkit\Security;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Exception\InvalidProviderSpecificationException;
 use KaririCode\Devkit\Exception\InvalidSecurityConfigurationException;
+use KaririCode\Devkit\ValueObject\Sha256;
+use KaririCode\Devkit\ValueObject\ToolVersion;
 use stdClass;
 
-/** Owner-supplied declarative configuration; no checkout discovery or merging. */
+/**
+ * Holds the providers an owner approves for the scans of a project, each with its pin, and the ones a scan requires. It
+ * is read from the one document the owner gives: nothing in the scanned project adds to it or changes it.
+ *
+ * @internal
+ */
 final readonly class SecurityConfiguration
 {
     /**
@@ -18,9 +25,19 @@ final readonly class SecurityConfiguration
      */
     public const string EXECUTABLE_PATH = '~\A(?=[^\x00-\x1f\x7f]{1,4096}\z)(?:/(?!\.\.?(?:/|\z))[^/\x00-\x1f\x7f]+)+\z~';
 
+    /** The version of a configuration, and the one of a configuration that also says how a Composer audit reaches the advisories. */
+    public const string VERSION = '1.0';
+    public const string VERSION_WITH_TRANSPORT = '1.1';
+
+    /** The most providers one scan may have, which is also the most reports its evidence may hold. */
+    public const int MAX_PROVIDERS = 64;
+
+    /** The deepest nesting that is decoded; the schema needs three levels. */
+    private const int DEPTH = 16;
+
     /**
-     * @param list<string> $required
-     * @param array<string, array{version: string, path: string, sha256: string, timeout_ms: int, output_bytes: int}> $providers
+     * @param list<string> $required The ids of the providers that have to complete, in byte order
+     * @param array<string, ConfiguredProvider> $providers By id, in byte order
      */
     private function __construct(
         public array $required,
@@ -30,56 +47,44 @@ final readonly class SecurityConfiguration
 
     public static function fromJson(string $json): self
     {
-        [$ids, $entries, $transport] = self::lists(self::decode($json));
-        $providers = self::providers($entries);
-        $required = self::required($ids, $providers);
+        $root = self::decode($json);
+        $transport = self::transport($root);
+        if (! \is_array($root->required) || [] === $root->required || ! \is_array($root->providers) || \count($root->providers) > self::MAX_PROVIDERS) {
+            throw InvalidSecurityConfigurationException::invalidRequiredOrProviderList();
+        }
+        $providers = self::providers($root->providers);
+        $required = self::required($root->required, $providers);
         sort($required, SORT_STRING);
         ksort($providers, SORT_STRING);
 
         return new self($required, $providers, $transport);
     }
 
-    /** The decoded document, once its size, its syntax and the uniqueness of its member names are checked. */
-    private static function decode(string $json): mixed
+    /** The decoded document, once its size, its syntax, the uniqueness of its member names and its type are checked. */
+    private static function decode(string $json): stdClass
     {
-        if (\strlen($json) > 65_536) {
+        if (\strlen($json) > TrustedPolicyLoader::MAX_BYTES) {
             throw InvalidSecurityConfigurationException::sizeExceeded();
         }
 
-        if (! json_validate($json, 16)) {
+        if (! json_validate($json, self::DEPTH)) {
             throw InvalidSecurityConfigurationException::invalidJson();
         }
 
         self::rejectDuplicateKeys($json);
 
-        return json_decode($json, false, 16, JSON_THROW_ON_ERROR);
+        return Decoded::object(json_decode($json, false, self::DEPTH, JSON_THROW_ON_ERROR)) ?? throw InvalidSecurityConfigurationException::invalidEnvelope();
     }
 
-    /**
-     * The required ids and the provider entries of a supported envelope, not checked yet.
-     * @return array{non-empty-array<mixed>, array<mixed>, ?ComposerTransport}
-     */
-    private static function lists(mixed $root): array
-    {
-        if (! $root instanceof stdClass) {
-            throw InvalidSecurityConfigurationException::invalidEnvelope();
-        }
-        $transport = self::transport($root);
-        if (! \is_array($root->required) || [] === $root->required || ! \is_array($root->providers) || \count($root->providers) > 64) {
-            throw InvalidSecurityConfigurationException::invalidRequiredOrProviderList();
-        }
-
-        return [$root->required, $root->providers, $transport];
-    }
-
+    /** The transport of configuration 1.1, null in 1.0; any other version or set of members is refused. */
     private static function transport(stdClass $root): ?ComposerTransport
     {
         $base = ['schema_version', 'required', 'providers'];
         $version = Decoded::string($root->schema_version ?? null);
-        if ('1.0' === $version && self::hasKeys($root, $base)) {
+        if (self::VERSION === $version && self::hasKeys($root, $base)) {
             return null;
         }
-        if ('1.1' === $version && self::hasKeys($root, [...$base, 'composer_transport'])) {
+        if (self::VERSION_WITH_TRANSPORT === $version && self::hasKeys($root, [...$base, 'composer_transport'])) {
             return ComposerTransport::fromDecoded($root->composer_transport);
         }
 
@@ -88,17 +93,17 @@ final readonly class SecurityConfiguration
 
     /**
      * @param array<mixed> $entries
-     * @return array<string, array{version: string, path: string, sha256: string, timeout_ms: int, output_bytes: int}> By provider id
+     * @return array<string, ConfiguredProvider> By provider id
      */
     private static function providers(array $entries): array
     {
         $providers = [];
         foreach (array_keys($entries) as $position) {
-            [$id, $provider] = self::parseProvider($entries[$position]);
-            if (isset($providers[$id])) {
+            $provider = self::provider($entries[$position]);
+            if (isset($providers[$provider->id])) {
                 throw InvalidProviderSpecificationException::duplicateProvider();
             }
-            $providers[$id] = $provider;
+            $providers[$provider->id] = $provider;
         }
 
         return $providers;
@@ -106,7 +111,7 @@ final readonly class SecurityConfiguration
 
     /**
      * @param array<mixed> $ids
-     * @param array<string, mixed> $providers
+     * @param array<string, ConfiguredProvider> $providers
      * @return list<string>
      */
     private static function required(array $ids, array $providers): array
@@ -124,35 +129,40 @@ final readonly class SecurityConfiguration
         return $required;
     }
 
-    /**
-     * @return array{string, array{version: string, path: string, sha256: string, timeout_ms: int, output_bytes: int}}
-     */
-    private static function parseProvider(mixed $entry): array
+    private static function provider(mixed $entry): ConfiguredProvider
     {
         if (! $entry instanceof stdClass || ! self::hasKeys($entry, ['id', 'version', 'path', 'sha256', 'timeout_ms', 'output_bytes'])) {
             throw InvalidProviderSpecificationException::invalidProviderFields();
         }
 
-        return [self::text($entry->id, '/\A[a-z][a-z0-9-]{0,63}\z/'), [
-            'version' => self::text($entry->version, '/\A[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}\z/'),
-            'path' => self::executablePath($entry->path),
-            'sha256' => self::text($entry->sha256, '/\A[0-9a-f]{64}\z/'),
-            'timeout_ms' => self::limit($entry->timeout_ms, 300_000),
-            'output_bytes' => self::limit($entry->output_bytes, 16_777_216),
-        ]];
+        return new ConfiguredProvider(
+            self::id($entry->id),
+            self::version($entry->version),
+            new ProviderPin(
+                self::executablePath($entry->path),
+                self::digest($entry->sha256),
+                new ExecutionBudget(self::limit($entry->timeout_ms, ExecutionBudget::MAX_TIMEOUT_MS), self::limit($entry->output_bytes, ExecutionBudget::MAX_OUTPUT_BYTES)),
+            ),
+        );
     }
 
-    /**
-     * A provider value that is text of the pattern.
-     * @param non-empty-string $pattern
-     */
-    private static function text(mixed $value, string $pattern): string
+    private static function id(mixed $value): string
     {
-        if (! \is_string($value) || 1 !== preg_match($pattern, $value)) {
+        if (! \is_string($value) || 1 !== preg_match(ConfiguredProvider::ID, $value)) {
             throw InvalidProviderSpecificationException::invalidProviderText();
         }
 
         return $value;
+    }
+
+    private static function version(mixed $value): ToolVersion
+    {
+        return (\is_string($value) ? ToolVersion::tryFrom($value) : null) ?? throw InvalidProviderSpecificationException::invalidProviderText();
+    }
+
+    private static function digest(mixed $value): Sha256
+    {
+        return (\is_string($value) ? Sha256::tryFrom($value) : null) ?? throw InvalidProviderSpecificationException::invalidProviderText();
     }
 
     /** A provider path: absolute, of at most 4096 bytes, without control characters or `.` and `..` segments. */
@@ -225,7 +235,7 @@ final readonly class SecurityConfiguration
         if (':' !== ($json[$next] ?? '')) {
             return null;
         }
-        $decoded = json_decode(substr($json, $start, $end - $start + 1), false, 16, JSON_THROW_ON_ERROR);
+        $decoded = json_decode(substr($json, $start, $end - $start + 1), false, self::DEPTH, JSON_THROW_ON_ERROR);
         // The document was validated first, and a string token of valid JSON decodes to a string: this only narrows the type.
         if (! \is_string($decoded)) {
             throw InvalidSecurityConfigurationException::invalidProperty();

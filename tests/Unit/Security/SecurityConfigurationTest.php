@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Devkit\Exception\InvalidProviderSpecificationException;
 use KaririCode\Devkit\Exception\InvalidSecurityConfigurationException;
+use KaririCode\Devkit\Security\ConfiguredProvider;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -18,6 +19,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(SecurityConfiguration::class)]
 #[CoversClass(InvalidSecurityConfigurationException::class)]
 #[CoversClass(InvalidProviderSpecificationException::class)]
+#[CoversClass(ConfiguredProvider::class)]
 final class SecurityConfigurationTest extends TestCase
 {
     #[Test]
@@ -33,7 +35,8 @@ final class SecurityConfigurationTest extends TestCase
 
         $this->assertSame(['a', 'z'], $config->required);
         $this->assertSame(['a', 'z'], array_keys($config->providers));
-        $this->assertSame('/not-installed/provider', $config->providers['a']['path']);
+        $this->assertSame('a', $config->providers['a']->id);
+        $this->assertSame('/not-installed/provider', $config->providers['a']->pin->path);
     }
 
     #[Group('fail-closed')]
@@ -118,16 +121,16 @@ final class SecurityConfigurationTest extends TestCase
         yield 'provider as text' => [$document(['audit']), 'Invalid provider fields.'];
         yield 'provider with another field' => [$document([['extra' => true] + $provider]), 'Invalid provider fields.'];
         yield 'provider without a field' => [$document([array_diff_key($provider, ['sha256' => true])]), 'Invalid provider fields.'];
-        yield 'provider id' => [$document([['id' => 'A'] + $provider]), 'Invalid provider configuration.'];
-        yield 'relative path' => [$document([['path' => 'tool'] + $provider]), 'Invalid provider configuration.'];
-        yield 'path through the parent' => [$document([['path' => '/a/../tool'] + $provider]), 'Invalid provider configuration.'];
-        yield 'path through the current directory' => [$document([['path' => '/a/./tool'] + $provider]), 'Invalid provider configuration.'];
-        yield 'path over 4096 bytes' => [$document([['path' => '/' . str_repeat('a', 4096)] + $provider]), 'Invalid provider configuration.'];
-        yield 'timeout as text' => [$document([['timeout_ms' => '1000'] + $provider]), 'Invalid provider configuration.'];
-        yield 'output budget of zero' => [$document([['output_bytes' => 0] + $provider]), 'Invalid provider configuration.'];
+        yield 'provider id' => [$document([['id' => 'A'] + $provider]), 'Invalid provider identifier, version or digest.'];
+        yield 'relative path' => [$document([['path' => 'tool'] + $provider]), 'Invalid provider executable path.'];
+        yield 'path through the parent' => [$document([['path' => '/a/../tool'] + $provider]), 'Invalid provider executable path.'];
+        yield 'path through the current directory' => [$document([['path' => '/a/./tool'] + $provider]), 'Invalid provider executable path.'];
+        yield 'path over 4096 bytes' => [$document([['path' => '/' . str_repeat('a', 4096)] + $provider]), 'Invalid provider executable path.'];
+        yield 'timeout as text' => [$document([['timeout_ms' => '1000'] + $provider]), 'Invalid provider time or output limit.'];
+        yield 'output budget of zero' => [$document([['output_bytes' => 0] + $provider]), 'Invalid provider time or output limit.'];
         yield 'provider listed twice' => [$document([$provider, $provider]), 'Duplicate provider identifier.'];
         yield 'invalid provider after a duplicate' => [$document([$provider, $provider, ['id' => 'A'] + $provider]), 'Duplicate provider identifier.'];
-        yield 'invalid provider before an unknown required one' => [$document([['id' => 'A'] + $provider], ['missing']), 'Invalid provider configuration.'];
+        yield 'invalid provider before an unknown required one' => [$document([['id' => 'A'] + $provider], ['missing']), 'Invalid provider identifier, version or digest.'];
         yield 'unknown required provider' => [$document([$provider], ['missing']), 'Unknown or duplicate required provider.'];
         yield 'required provider listed twice' => [$document([$provider], ['audit', 'audit']), 'Unknown or duplicate required provider.'];
         yield 'required provider as a number' => [$document([$provider], [1]), 'Unknown or duplicate required provider.'];

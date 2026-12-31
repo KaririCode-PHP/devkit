@@ -4,138 +4,113 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\ComposedMember;
+use KaririCode\Devkit\Documentation\MemberComposition;
+use KaririCode\Devkit\Documentation\MemberCompositionIssue;
+use KaririCode\Devkit\Documentation\MemberCompositionProblem;
+use KaririCode\Devkit\Documentation\Origin;
+use KaririCode\Devkit\Documentation\Symbol;
+use KaririCode\Devkit\Documentation\SymbolIndex;
+use KaririCode\Devkit\Documentation\SymbolKind;
+use KaririCode\Devkit\Documentation\Visibility;
+
 /**
- * Bounded selection of explicitly declared properties and constants.
+ * Works out which properties, constants and enum cases each PHP type of a project has: its own and those of its parent
+ * classes. What a trait or an interface brings is not resolved: a type that has either, itself or through a parent, is
+ * listed with its own members only, and the reason.
  *
- * @phpstan-import-type Member from DocumentationMembers
- * @phpstan-import-type Resolved from DocumentationNamespaceResolver
- * @phpstan-type Node array{name: string, kind: string, path: string, sha256: string, members: list<Member>, resolvedRelationships: Resolved}
- * @phpstan-type Entry array{kind: string, name: string, owner: string, path: string, sha256: string, line: int, visibility: string, origin: string}
- * @phpstan-type Report array{name: string, members: list<Entry>, issues: list<string>, complete: bool}
+ * @internal
  */
 final class DocumentationMemberComposition
 {
     /**
-     * @param list<Node> $nodes
-     * @return list<Report>
+     * @param list<Symbol> $symbols
+     * @return list<MemberComposition>
      */
-    public function build(array $nodes): array
+    public function build(array $symbols): array
     {
-        $index = [];
-        foreach ($nodes as $node) {
-            $index[strtolower($node['name'])][] = $node;
-        }
+        $scope = new DocumentationCompositionScope(new SymbolIndex($symbols));
 
-        $reports = [];
-        foreach ($nodes as $node) {
-            $own = $this->declared($node);
-            $issues = [];
-            $selected = $this->select($node, $index, [], $issues);
-            $reports[] = [
-                'name' => $node['name'],
-                'members' => array_values([] === $issues ? $selected : $own),
-                'issues' => $issues,
-                'complete' => [] === $issues,
-            ];
-        }
+        return array_map(fn(Symbol $symbol): MemberComposition => $this->compose($symbol, $scope), $symbols);
+    }
 
-        return $reports;
+    private function compose(Symbol $symbol, DocumentationCompositionScope $scope): MemberComposition
+    {
+        $issues = [];
+        $selected = $this->select($symbol, $scope, $issues);
+
+        return new MemberComposition($symbol->name, array_values([] === $issues ? $selected : $this->declared($symbol)), $issues);
     }
 
     /**
-     * @param Node $node
-     * @param array<string, list<Node>> $index
-     * @param array<string, true> $active
-     * @param list<string> $issues
-     * @return array<string, Entry>
+     * The members the declaration has, by kind and name; with an issue they are not all there.
+     *
+     * @param list<MemberCompositionIssue> $issues
+     * @return array<string, ComposedMember>
      */
-    private function select(array $node, array $index, array $active, array &$issues): array
+    private function select(Symbol $symbol, DocumentationCompositionScope $scope, array &$issues): array
     {
-        $key = strtolower($node['name']);
-        $own = $this->declared($node);
-        if (isset($active[$key]) || 1 !== \count($index[$key] ?? [])) {
-            $issues[] = 'cycle-or-ambiguous: ' . $node['name'];
+        $key = strtolower($symbol->name);
+        if (isset($scope->active[$key]) || 1 !== \count($scope->index->named($symbol->name))) {
+            $issues[] = new MemberCompositionIssue(MemberCompositionProblem::CycleOrAmbiguous, $symbol->name);
 
             return [];
         }
 
-        $active[$key] = true;
-        if ($this->hasTraitOrInterfaceMembers($node)) {
-            $issues[] = 'trait-or-interface-members-unresolved: ' . $node['name'];
+        if ($this->hasTraitOrInterfaceMembers($symbol)) {
+            $issues[] = new MemberCompositionIssue(MemberCompositionProblem::TraitOrInterfaceMembers, $symbol->name);
 
-            return $own;
+            return [];
         }
 
-        $selected = [];
-        foreach ($node['resolvedRelationships']['extends'] as $target) {
-            $matches = $index[strtolower($target)] ?? [];
-            if (1 !== \count($matches) || 'class' !== $matches[0]['kind']) {
-                $issues[] = 'parent-unresolved: ' . $target;
+        // Only an interface extends more than one type, and one that extends any stops above.
+        $target = $symbol->resolved->extends[0] ?? null;
+        if (null === $target) {
+            return $this->declared($symbol);
+        }
+        $parent = $scope->index->find($target, SymbolKind::Class_);
+        if (! $parent instanceof Symbol) {
+            $issues[] = new MemberCompositionIssue(MemberCompositionProblem::UnresolvedParent, $target);
 
-                continue;
-            }
-            $selected = array_replace($selected, $this->inherited($this->select($matches[0], $index, $active, $issues)));
+            return [];
         }
 
-        return array_replace($selected, $own);
+        return array_replace($this->inherited($this->select($parent, $scope->enter($key), $issues)), $this->declared($symbol));
     }
 
     /**
-     * Whether the node may take members from a trait or an interface, which this selection does not
+     * Whether the declaration may take members from a trait or an interface, which this selection does not
      * resolve: it uses a trait, implements an interface or is an interface that extends another.
-     *
-     * @param Node $node
      */
-    private function hasTraitOrInterfaceMembers(array $node): bool
+    private function hasTraitOrInterfaceMembers(Symbol $symbol): bool
     {
-        $relationships = $node['resolvedRelationships'];
-
-        return [] !== $relationships['traitUses'] || [] !== $relationships['implements'] || ('interface' === $node['kind'] && [] !== $relationships['extends']);
+        return [] !== $symbol->resolved->traitUses || [] !== $symbol->resolved->implements || (SymbolKind::Interface === $symbol->kind && [] !== $symbol->resolved->extends);
     }
 
     /**
      * The members of a parent class that its children inherit: all but the private ones.
      *
-     * @param array<string, Entry> $members
-     * @return array<string, Entry>
+     * @param array<string, ComposedMember> $members
+     * @return array<string, ComposedMember>
      */
     private function inherited(array $members): array
     {
         $inherited = [];
-        foreach ($members as $memberKey => $entry) {
-            if ('private' === $entry['visibility']) {
-                continue;
+        foreach ($members as $key => $member) {
+            if (Visibility::Private !== $member->member->prefix->visibility()) {
+                $inherited[$key] = new ComposedMember($member->member, $member->owner, Origin::Inherited);
             }
-            $entry['origin'] = 'inherited';
-            $inherited[$memberKey] = $entry;
         }
 
         return $inherited;
     }
 
-    /**
-     * @param Node $node
-     * @return array<string, Entry>
-     */
-    private function declared(array $node): array
+    /** @return array<string, ComposedMember> By kind and name */
+    private function declared(Symbol $symbol): array
     {
         $members = [];
-        foreach ($node['members'] as $member) {
-            $visibility = match (true) {
-                \in_array('private', $member['modifiers'], true) => 'private',
-                \in_array('protected', $member['modifiers'], true) => 'protected',
-                default => 'public',
-            };
-            $members[$member['kind'] . ':' . $member['name']] = [
-                'kind' => $member['kind'],
-                'name' => $member['name'],
-                'owner' => $node['name'],
-                'path' => $node['path'],
-                'sha256' => $node['sha256'],
-                'line' => $member['line'],
-                'visibility' => $visibility,
-                'origin' => 'declared',
-            ];
+        foreach ($symbol->members as $member) {
+            $members[$member->kind->value . ':' . $member->name] = new ComposedMember($member, $symbol, Origin::Declared);
         }
 
         return $members;

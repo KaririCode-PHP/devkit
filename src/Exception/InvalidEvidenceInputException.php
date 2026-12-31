@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * The reports given to the evidence writer are too many or not provider reports.
+ *
+ * @internal
+ */
 final class InvalidEvidenceInputException extends InvalidArgumentException implements Configuration
 {
     private function __construct(string $message)

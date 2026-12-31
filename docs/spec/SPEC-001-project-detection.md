@@ -44,7 +44,7 @@ ProjectDetector::detect(string $workingDirectory): ProjectContext
 
 **Precondition:** `$workingDirectory` must be an absolute path.
 
-**Throws:** `ProjectManifestNotFoundException::atPath()` when `composer.json` is absent or cannot be read. A `composer.json` that is not valid JSON, or that does not decode to an array, throws `InvalidProjectManifestException::atPath()` (since 1.4.0); up to 1.3.1 the `JsonException` of the decoder propagated.
+**Throws:** `ProjectManifestNotFoundException::atPath()` when `composer.json` is absent, and `UnreadableProjectFileException::atPath()` when it cannot be read (since 1.16.1; earlier releases reported it as absent). A `composer.json` that is not valid JSON, or that does not decode to an array, throws `InvalidProjectManifestException::atPath()` (since 1.4.0); up to 1.3.1 the `JsonException` of the decoder propagated.
 
 ### 4.2 Detection sequence
 

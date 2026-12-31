@@ -6,11 +6,21 @@ namespace KaririCode\Devkit\Tests\Integration;
 
 use KaririCode\Devkit\Command\AbstractPerformanceCommand;
 use KaririCode\Devkit\Command\PerfAuditCommand;
+use KaririCode\Devkit\Exception\InvalidPerformanceBaselineException;
+use KaririCode\Devkit\Exception\InvalidPerformancePolicyException;
+use KaririCode\Devkit\Performance\AuditEvaluation;
+use KaririCode\Devkit\Performance\AuditOutcome;
+use KaririCode\Devkit\Performance\AuditRequest;
+use KaririCode\Devkit\Performance\AuditScan;
+use KaririCode\Devkit\Performance\AuditScanReader;
 use KaririCode\Devkit\Performance\PerformanceEvidence;
+use KaririCode\Devkit\Performance\PerformanceEvidenceRecord;
 use KaririCode\Devkit\Performance\PerformanceFinding;
+use KaririCode\Devkit\Performance\PerformanceFindingRecord;
 use KaririCode\Devkit\Performance\PerformancePolicy;
 use KaririCode\Devkit\Performance\PerformancePolicyEngine;
 use KaririCode\Devkit\Performance\PerformanceRule;
+use KaririCode\Devkit\Performance\PerformanceSarifRecord;
 use KaririCode\Devkit\Performance\PerformanceSettings;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -19,12 +29,22 @@ use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(PerfAuditCommand::class)]
 #[CoversClass(AbstractPerformanceCommand::class)]
+#[CoversClass(AuditEvaluation::class)]
+#[CoversClass(AuditOutcome::class)]
+#[CoversClass(AuditRequest::class)]
+#[CoversClass(AuditScan::class)]
+#[CoversClass(AuditScanReader::class)]
 #[CoversClass(PerformanceEvidence::class)]
+#[CoversClass(PerformanceEvidenceRecord::class)]
 #[CoversClass(PerformanceFinding::class)]
+#[CoversClass(PerformanceFindingRecord::class)]
 #[CoversClass(PerformancePolicy::class)]
 #[CoversClass(PerformanceSettings::class)]
 #[CoversClass(PerformancePolicyEngine::class)]
 #[CoversClass(PerformanceRule::class)]
+#[CoversClass(PerformanceSarifRecord::class)]
+#[CoversClass(InvalidPerformanceBaselineException::class)]
+#[CoversClass(InvalidPerformancePolicyException::class)]
 final class PerfAuditCommandTest extends KcodeTestCase
 {
     /** @var array<string, string> */
@@ -306,6 +326,23 @@ final class PerfAuditCommandTest extends KcodeTestCase
         $this->assertSame(['src/Broken.php'], $evidence['metrics']['parse_errors']);
     }
 
+    #[Test]
+    public function aFileThatCannotBeReadLeavesTheAuditIncomplete(): void
+    {
+        if (0 === posix_getuid()) {
+            $this->markTestSkipped('The superuser reads every file.');
+        }
+        $this->writeQueue();
+        chmod($this->projectRoot . '/src/Queue.php', 0o000);
+
+        $result = $this->kcode(['perf:audit'], environment: $this->environment);
+
+        $this->assertSame(2, $result['exitCode'], $result['stdout']);
+        $this->assertStringContainsString('perf:audit incomplete:', $result['stdout']);
+        $this->assertStringContainsString('Cannot read: src/Queue.php', $result['stderr']);
+        $this->assertStringNotContainsString('Does not parse', $result['stderr']);
+    }
+
     /**
      * @param list<string> $arguments
      */
@@ -346,6 +383,30 @@ final class PerfAuditCommandTest extends KcodeTestCase
 
         $this->assertSame(2, $result['exitCode']);
         $this->assertStringContainsString('run kcode init first', $result['stderr']);
+    }
+
+    /** 1 would say that the command ran and found something. */
+    #[Test]
+    public function endsWithTwoWhenNothingWasMeasured(): void
+    {
+        $composer = \dirname($this->projectRoot) . '/bin/composer-that-fails';
+        file_put_contents($composer, "#!/bin/sh\nexit 3\n");
+        chmod($composer, 0o755);
+
+        $result = $this->kcode(['perf:audit'], environment: ['COMPOSER_BINARY' => $composer]);
+
+        $this->assertSame([2, "✗ Toolchain preparation failed (exit 3).\n"], [$result['exitCode'], $result['stderr']]);
+
+        file_put_contents($this->projectRoot . '/composer.json', '{');
+        foreach ([['perf:audit'], ['perf:cachegrind'], ['perf:profile', 'workload.php']] as $arguments) {
+            $result = $this->kcode($arguments, environment: $this->environment);
+
+            $this->assertSame(
+                [2, '', "✗ The composer.json in \"{$this->projectRoot}\" is not valid JSON. Fix the file and run again.\n"],
+                [$result['exitCode'], $result['stdout'], $result['stderr']],
+                $arguments[0],
+            );
+        }
     }
 
     private function writeQueue(): void

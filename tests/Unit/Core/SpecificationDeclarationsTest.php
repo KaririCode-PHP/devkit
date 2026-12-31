@@ -9,6 +9,8 @@ use const INF;
 use KaririCode\Devkit\Core\DocumentationJsonFields;
 use KaririCode\Devkit\Core\Specification;
 use KaririCode\Devkit\Core\SpecificationDeclarations;
+use KaririCode\Devkit\Core\SpecificationResult;
+use KaririCode\Devkit\Core\SpecificationStatus;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -16,6 +18,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(SpecificationDeclarations::class)]
+#[CoversClass(SpecificationResult::class)]
 #[UsesClass(Specification::class)]
 #[UsesClass(DocumentationJsonFields::class)]
 final class SpecificationDeclarationsTest extends TestCase
@@ -35,10 +38,10 @@ final class SpecificationDeclarationsTest extends TestCase
     #[Test]
     public function passesTheDeclarationsOfSection4(): void
     {
-        $this->assertSame([
-            ['check' => 'extra.kariricode.arfa.level', 'status' => 'passed', 'message' => 'ARFA 1.3, level 1 (Core)'],
-            ['check' => 'extra.kariricode.asvs.level', 'status' => 'passed', 'message' => 'ASVS level 2'],
-            ['check' => 'extra.kariricode.spec', 'status' => 'passed', 'message' => 'verified against the specification 4.4.0'],
+        $this->assertEquals([
+            SpecificationResult::passed('extra.kariricode.arfa.level', 'ARFA 1.3, level 1 (Core)'),
+            SpecificationResult::passed('extra.kariricode.asvs.level', 'ASVS level 2'),
+            SpecificationResult::passed('extra.kariricode.spec', 'verified against the specification 4.4.0'),
         ], $this->check(['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.4.0', 'error-code-range' => 'PS 9500-9999']));
     }
 
@@ -46,14 +49,14 @@ final class SpecificationDeclarationsTest extends TestCase
     public function failsWhatIsRequiredAndWarnsOfWhatIsRecommended(): void
     {
         $missing = [
-            ['check' => 'extra.kariricode.arfa.level', 'status' => 'failed', 'message' => 'not declared; the specification requires it'],
-            ['check' => 'extra.kariricode.asvs.level', 'status' => 'failed', 'message' => 'not declared; the specification requires it'],
-            ['check' => 'extra.kariricode.spec', 'status' => 'warning', 'message' => 'not declared; the specification recommends it'],
+            SpecificationResult::failed('extra.kariricode.arfa.level', 'not declared; the specification requires it'),
+            SpecificationResult::failed('extra.kariricode.asvs.level', 'not declared; the specification requires it'),
+            SpecificationResult::warning('extra.kariricode.spec', 'not declared; the specification recommends it'),
         ];
 
-        $this->assertSame($missing, $this->checkComposer(['name' => 'kariricode/demo']));
-        $this->assertSame($missing, $this->checkComposer(['extra' => 'kariricode']));
-        $this->assertSame($missing, $this->checkComposer(['extra' => ['kariricode' => ['arfa' => [], 'asvs' => [2]]]]));
+        $this->assertEquals($missing, $this->checkComposer(['name' => 'kariricode/demo']));
+        $this->assertEquals($missing, $this->checkComposer(['extra' => 'kariricode']));
+        $this->assertEquals($missing, $this->checkComposer(['extra' => ['kariricode' => ['arfa' => [], 'asvs' => [2]]]]));
     }
 
     #[Test]
@@ -61,15 +64,17 @@ final class SpecificationDeclarationsTest extends TestCase
     {
         $result = $this->checkComposer(['extra' => ['arfa' => ['version' => '1.3', 'level' => 1], 'kariricode' => ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['level' => 1]]]]);
 
-        $this->assertSame(['check' => 'extra.kariricode.arfa.level', 'status' => 'failed', 'message' => 'arfa is declared beside extra.kariricode, where nothing reads it; declare it under that key only'], $result[0]);
-        $this->assertSame('passed', $result[1]['status']);
+        $this->assertEquals(SpecificationResult::failed('extra.kariricode.arfa.level', 'arfa is declared beside extra.kariricode, where nothing reads it; declare it under that key only'), $result[0]);
+        $this->assertSame(SpecificationStatus::Passed, $result[1]->status);
     }
 
     #[Test]
     #[DataProvider('arfaDeclarations')]
     public function checksTheArfaLevelAndVersion(mixed $arfa, string $status, string $message): void
     {
-        $this->assertSame(['check' => 'extra.kariricode.arfa.level', 'status' => $status, 'message' => $message], $this->check(['arfa' => $arfa])[0]);
+        $result = $this->check(['arfa' => $arfa])[0];
+
+        $this->assertSame(['extra.kariricode.arfa.level', $status, $message], [$result->check, $result->status->value, $result->message]);
     }
 
     /** @return iterable<string, array{mixed, string, string}> */
@@ -86,8 +91,8 @@ final class SpecificationDeclarationsTest extends TestCase
     #[Test]
     public function checksTheAsvsLevel(): void
     {
-        $this->assertSame(
-            ['check' => 'extra.kariricode.asvs.level', 'status' => 'failed', 'message' => '4 is not an ASVS level: 1, 2, 3'],
+        $this->assertEquals(
+            SpecificationResult::failed('extra.kariricode.asvs.level', '4 is not an ASVS level: 1, 2, 3'),
             $this->check(['asvs' => ['level' => 4]])[1],
         );
     }
@@ -96,7 +101,7 @@ final class SpecificationDeclarationsTest extends TestCase
     #[DataProvider('versions')]
     public function comparesTheDeclaredVersionOfTheSpecification(mixed $spec, string $message): void
     {
-        $this->assertSame(['check' => 'extra.kariricode.spec', 'status' => 'warning', 'message' => $message], $this->check(['spec' => $spec])[2]);
+        $this->assertEquals(SpecificationResult::warning('extra.kariricode.spec', $message), $this->check(['spec' => $spec])[2]);
     }
 
     /** @return iterable<string, array{mixed, string}> */
@@ -115,17 +120,17 @@ final class SpecificationDeclarationsTest extends TestCase
         $manifest['rules']['declarations'] = ['composerKey' => 'extra.kariricode', 'required' => ['owner.team'], 'recommended' => []];
         $declarations = new SpecificationDeclarations(SpecificationFixture::load($this->directory, $manifest));
 
-        $this->assertSame(
-            [['check' => 'extra.kariricode.owner.team', 'status' => 'passed', 'message' => 'declared']],
+        $this->assertEquals(
+            [SpecificationResult::passed('extra.kariricode.owner.team', 'declared')],
             $declarations->check(['extra' => ['kariricode' => ['owner' => ['team' => 'platform']]]]),
         );
-        $this->assertSame('failed', $declarations->check(['extra' => ['kariricode' => ['owner' => []]]])[0]['status']);
+        $this->assertSame(SpecificationStatus::Failed, $declarations->check(['extra' => ['kariricode' => ['owner' => []]]])[0]->status);
     }
 
     /**
      * @param array<array-key, mixed> $declarations What the project declares under extra.kariricode
      *
-     * @return list<array{check: string, status: string, message: string}>
+     * @return list<SpecificationResult>
      */
     private function check(array $declarations): array
     {
@@ -135,7 +140,7 @@ final class SpecificationDeclarationsTest extends TestCase
     /**
      * @param array<array-key, mixed> $composer
      *
-     * @return list<array{check: string, status: string, message: string}>
+     * @return list<SpecificationResult>
      */
     private function checkComposer(array $composer): array
     {

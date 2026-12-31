@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * One provider of the security configuration has an invalid identifier, path, digest or limit.
+ *
+ * @internal
+ */
 final class InvalidProviderSpecificationException extends InvalidArgumentException implements Configuration
 {
     private function __construct(string $message)
@@ -26,16 +31,16 @@ final class InvalidProviderSpecificationException extends InvalidArgumentExcepti
 
     public static function invalidProviderText(): self
     {
-        return new self('Invalid provider configuration.');
+        return new self('Invalid provider identifier, version or digest.');
     }
 
     public static function invalidExecutablePath(): self
     {
-        return new self('Invalid provider configuration.');
+        return new self('Invalid provider executable path.');
     }
 
     public static function invalidProviderLimit(): self
     {
-        return new self('Invalid provider configuration.');
+        return new self('Invalid provider time or output limit.');
     }
 }

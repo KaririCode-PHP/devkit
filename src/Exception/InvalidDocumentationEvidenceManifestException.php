@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Configuration;
 use RuntimeException;
 
+/**
+ * The manifest of the documentation evidence does not follow its schema.
+ *
+ * @internal
+ */
 final class InvalidDocumentationEvidenceManifestException extends RuntimeException implements Configuration
 {
     private function __construct()

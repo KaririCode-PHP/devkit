@@ -6,10 +6,17 @@ namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\DocumentationQuality;
-use KaririCode\Devkit\Exception\InvalidDocumentationCommandArgumentsException;
+use KaririCode\Devkit\Documentation\ApiCoverageRecord;
+use KaririCode\Devkit\Documentation\CoverageMinimum;
+use KaririCode\Devkit\Documentation\ExampleVerificationRecord;
 use Override;
 
-final class DocumentationQualityCommand extends AbstractCommand
+/**
+ * Measures how much of the API of a project has a docblock, or checks that the PHP examples of its documentation parse.
+ *
+ * @internal
+ */
+final class DocumentationQualityCommand extends AbstractDocumentationCommand
 {
     public function __construct(private readonly bool $examples) {}
 
@@ -34,28 +41,39 @@ final class DocumentationQualityCommand extends AbstractCommand
     }
 
     #[Override]
-    public function execute(Devkit $devkit, array $arguments): int
+    protected function document(Devkit $devkit, array $arguments): int
     {
         $root = $devkit->context()->projectRoot;
-        $quality = new DocumentationQuality();
-        if ($this->examples) {
-            if ([] !== $arguments && ['--require-complete'] !== $arguments) {
-                throw InvalidDocumentationCommandArgumentsException::withCompletionRequirement();
-            }
-            $report = $quality->verifyExamples($root, [] !== $arguments);
-        } else {
-            $minimum = null;
-            if ([] !== $arguments) {
-                if (1 !== \count($arguments) || 1 !== preg_match('/^--min=(100|[1-9]?[0-9])$/D', $arguments[0], $match)) {
-                    throw InvalidDocumentationCommandArgumentsException::withPercentageMinimum();
-                }
-                $minimum = (int) $match[1];
-            }
-            $report = $quality->coverage($root, $minimum);
+
+        return $this->examples ? $this->verifyExamples($root, $arguments) : $this->measureCoverage($root, $arguments);
+    }
+
+    /** @param list<string> $arguments */
+    private function verifyExamples(string $root, array $arguments): int
+    {
+        if ([] !== $arguments && ['--require-complete'] !== $arguments) {
+            $this->error('Expected --require-complete or no arguments.');
+
+            return 2;
         }
+        $verification = new DocumentationQuality()->verifyExamples($root, [] !== $arguments);
+        $this->line(json_encode(ExampleVerificationRecord::fields($verification), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 
-        $this->line(json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        return [] === $verification->issues ? 0 : 1;
+    }
 
-        return [] === $report['issues'] ? 0 : 1;
+    /** @param list<string> $arguments */
+    private function measureCoverage(string $root, array $arguments): int
+    {
+        $minimum = 1 === \count($arguments) ? CoverageMinimum::ofOption($arguments[0]) : null;
+        if ([] !== $arguments && ! $minimum instanceof CoverageMinimum) {
+            $this->error('Expected --min=0..100 or no arguments.');
+
+            return 2;
+        }
+        $coverage = new DocumentationQuality()->coverage($root, $minimum);
+        $this->line(json_encode(ApiCoverageRecord::fields($coverage), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+
+        return [] === $coverage->issues ? 0 : 1;
     }
 }

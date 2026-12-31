@@ -100,7 +100,7 @@ function lane(string $rule, RunMode $mode, string $workspace): array
     $executor = new ProcessExecutor(ROOT);
     // OPcache is part of PHP from 8.5 on; before, `php -n` has to load it.
     $builtIn = '1' === $executor->execute('php', [PHP_BINARY, '-n', '-r', 'echo (int) extension_loaded("Zend OPcache");'], false, 30)->stdout;
-    $options = ['-n', ...($builtIn ? [] : ['-d', 'zend_extension=opcache']), '-d', 'zend.enable_gc=0', '-d', 'memory_limit=-1'];
+    $options = ['-n', ...($builtIn ? [] : ['-d', 'zend_extension=' . ini_get('extension_dir') . '/opcache.so']), '-d', 'zend.enable_gc=0', '-d', 'memory_limit=-1'];
     $probe = $workspace . '/' . $rule . '-' . $mode->value . '.php';
     if (! is_dir($workspace) || is_link($workspace) || false === file_put_contents($probe, RuntimeRecord::PROBE)) {
         fail('cannot write the probe in ' . $workspace);

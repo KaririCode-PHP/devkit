@@ -4,51 +4,55 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
-/** Hydrate explicitly inventoried, bounded raster resources only. */
+use KaririCode\Devkit\Documentation\PortalAsset;
+use KaririCode\Devkit\Documentation\RasterFormat;
+use KaririCode\Devkit\Documentation\Source;
+use KaririCode\Devkit\Documentation\SourceRole;
+
+/**
+ * Loads the images that a documentation portal carries, and refuses one that is too large, that changed since the
+ * inventory or that is not of the format its name says.
+ *
+ * @internal
+ */
 final class DocumentationPortalAssets
 {
+    private const int MAX_ASSET_BYTES = 2_000_000;
+
+    /** What all the assets of a portal may add up to. */
+    private const int MAX_PORTAL_BYTES = 20_000_000;
+
     /**
-     * @param list<array{path: string, role: string, sha256: string}> $sources
+     * @param list<Source> $sources
      * @param list<string> $issues
-     * @return list<array{path: string, sha256: string, extension: string, base64: string}>
+     * @return list<PortalAsset>
      */
     public function hydrate(string $root, array $sources, array &$issues): array
     {
         $assets = [];
         $total = 0;
         foreach ($sources as $source) {
-            if ('asset' !== $source['role']) {
+            if (SourceRole::Asset !== $source->role) {
                 continue;
             }
-            $path = $source['path'];
-            $file = $root . '/' . $path;
-            $size = filesize($file);
-            if (false === $size || $size > 2_000_000 || $total + $size > 20_000_000) {
-                $issues[] = 'Portal asset size limit exceeded: ' . $path;
+            $file = $root . '/' . $source->path;
+            $size = @filesize($file);
+            if (false === $size || $size > self::MAX_ASSET_BYTES || $total + $size > self::MAX_PORTAL_BYTES) {
+                $issues[] = 'Portal asset size limit exceeded: ' . $source->path;
 
                 continue;
             }
-            $bytes = file_get_contents($file);
-            $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-            if (false === $bytes || hash('sha256', $bytes) !== $source['sha256'] || ! $this->matches($bytes, $extension)) {
-                $issues[] = 'Invalid portal raster asset or digest: ' . $path;
+            $bytes = @file_get_contents($file);
+            $format = RasterFormat::ofPath($source->path);
+            if (false === $bytes || ! $source->matches($bytes) || ! $format instanceof RasterFormat || ! $format->matches($bytes)) {
+                $issues[] = 'Invalid portal raster asset or digest: ' . $source->path;
 
                 continue;
             }
             $total += $size;
-            $assets[] = ['path' => $path, 'sha256' => $source['sha256'], 'extension' => 'jpeg' === $extension ? 'jpg' : $extension, 'base64' => base64_encode($bytes)];
+            $assets[] = new PortalAsset($source, $format, $bytes);
         }
 
         return $assets;
-    }
-
-    private function matches(string $bytes, string $extension): bool
-    {
-        return match ($extension) {
-            'png' => str_starts_with($bytes, "\x89PNG\r\n\x1a\n"),
-            'jpg', 'jpeg' => str_starts_with($bytes, "\xff\xd8\xff"),
-            'webp' => str_starts_with($bytes, 'RIFF') && 'WEBP' === substr($bytes, 8, 4),
-            default => false,
-        };
     }
 }

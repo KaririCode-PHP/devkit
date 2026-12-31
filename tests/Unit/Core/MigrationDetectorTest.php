@@ -7,7 +7,10 @@ namespace KaririCode\Devkit\Tests\Unit\Core;
 use FilesystemIterator;
 use KaririCode\Devkit\Core\ComposerScriptRewriter;
 use KaririCode\Devkit\Core\MigrationDetector;
+use KaririCode\Devkit\Exception\UnreadableProjectFileException;
+use KaririCode\Devkit\Tests\Unit\Support\SeesWarnings;
 use KaririCode\Devkit\ValueObject\MigrationReport;
+use KaririCode\Devkit\ValueObject\ScriptRewrite;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
@@ -21,6 +24,8 @@ use SplFileInfo;
 #[UsesClass(ComposerScriptRewriter::class)]
 final class MigrationDetectorTest extends TestCase
 {
+    use SeesWarnings;
+
     private string $tmpDir;
     private MigrationDetector $detector;
 
@@ -137,34 +142,31 @@ final class MigrationDetectorTest extends TestCase
         self::assertSame([], $report->scriptRewrites);
     }
 
+    /** What was not read is no evidence that nothing is redundant. */
     #[Test]
-    public function detectFindsNothingInAComposerJsonItCannotRead(): void
+    public function detectNamesTheFileItCannotRead(): void
     {
         if (0 === posix_getuid()) {
             $this->markTestSkipped('The superuser reads every file.');
         }
-        file_put_contents($this->tmpDir . '/composer.json', json_encode([
-            'require-dev' => ['phpstan/phpstan' => '^2.0'],
-            'scripts' => ['test' => 'phpunit'],
-        ]));
-        chmod($this->tmpDir . '/composer.json', 0o000);
-        $warnings = [];
-        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
-            $warnings[] = $message;
+        file_put_contents($this->tmpDir . '/composer.json', '{}');
+        $refused = [];
+        $warnings = $this->warningsOf(function () use (&$refused): void {
+            foreach (['Makefile', '.env.example', 'composer.json'] as $name) {
+                file_put_contents($this->tmpDir . '/' . $name, '{}');
+                chmod($this->tmpDir . '/' . $name, 0o000);
 
-            return true;
+                try {
+                    $this->detector->detect($this->tmpDir);
+                } catch (UnreadableProjectFileException $exception) {
+                    $refused[] = $exception->path;
+                }
+                chmod($this->tmpDir . '/' . $name, 0o600);
+            }
         });
 
-        try {
-            $report = $this->detector->detect($this->tmpDir);
-        } finally {
-            restore_error_handler();
-        }
-
-        $this->assertSame([], $report->redundantPackages);
-        $this->assertSame([], $report->scriptRewrites);
-        $this->assertCount(1, $warnings);
-        $this->assertStringContainsString('Failed to open stream: Permission denied', $warnings[0]);
+        $this->assertSame([$this->tmpDir . '/Makefile', $this->tmpDir . '/.env.example', $this->tmpDir . '/composer.json'], $refused);
+        $this->assertSame([], $warnings);
     }
 
     // ── Since 1.2.0 ───────────────────────────────────────────────
@@ -248,7 +250,7 @@ final class MigrationDetectorTest extends TestCase
 
         $report = $this->detector->detect($this->tmpDir);
 
-        $this->assertSame(['test' => ['from' => 'phpunit', 'to' => 'kcode test']], $report->scriptRewrites);
+        $this->assertEquals(['test' => new ScriptRewrite('phpunit', 'kcode test')], $report->scriptRewrites);
         $this->assertTrue($report->changesComposerManifest());
     }
 

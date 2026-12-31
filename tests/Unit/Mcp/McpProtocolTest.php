@@ -6,8 +6,20 @@ namespace KaririCode\Devkit\Tests\Unit\Mcp;
 
 use const JSON_THROW_ON_ERROR;
 
+use KaririCode\Devkit\Mcp\CallOutcome;
+use KaririCode\Devkit\Mcp\CallRecord;
+use KaririCode\Devkit\Mcp\CallRefusal;
+use KaririCode\Devkit\Mcp\ErrorCode;
 use KaririCode\Devkit\Mcp\McpProtocol;
+use KaririCode\Devkit\Mcp\Request;
 use KaririCode\Devkit\Mcp\RequestMetadata;
+use KaririCode\Devkit\Mcp\RequestMethod;
+use KaririCode\Devkit\Mcp\RequestReader;
+use KaririCode\Devkit\Mcp\Response;
+use KaririCode\Devkit\Mcp\ResponseError;
+use KaririCode\Devkit\Mcp\ResponseRecord;
+use KaririCode\Devkit\Mcp\ServerRecord;
+use KaririCode\Devkit\Mcp\Tool;
 use KaririCode\Devkit\Mcp\ToolCatalog;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -18,6 +30,17 @@ use stdClass;
 
 #[CoversClass(McpProtocol::class)]
 #[CoversClass(RequestMetadata::class)]
+#[CoversClass(Request::class)]
+#[CoversClass(RequestMethod::class)]
+#[CoversClass(RequestReader::class)]
+#[CoversClass(Response::class)]
+#[CoversClass(ResponseError::class)]
+#[CoversClass(ErrorCode::class)]
+#[CoversClass(ResponseRecord::class)]
+#[CoversClass(ServerRecord::class)]
+#[CoversClass(CallOutcome::class)]
+#[CoversClass(CallRecord::class)]
+#[CoversClass(CallRefusal::class)]
 final class McpProtocolTest extends TestCase
 {
     /** @var list<list<string>> */
@@ -54,7 +77,7 @@ final class McpProtocolTest extends TestCase
 
         $list = $this->send($protocol, 'tools/list')['result'];
         $this->assertSame(['tools'], array_keys($list));
-        $this->assertSame(array_column(new ToolCatalog()->tools(), 'name'), array_column($list['tools'], 'name'));
+        $this->assertSame(array_map(static fn(Tool $tool): string => $tool->name, new ToolCatalog()->tools()), array_column($list['tools'], 'name'));
 
         $this->next = new ToolResult('kcode', 1, '{"command":"test","passed":false}', "\033[36m⚙\033[0m Installing\n", 2.0);
         $call = $this->send($protocol, 'tools/call', ['name' => 'test', 'arguments' => ['filter' => 'testExample']])['result'];
@@ -177,6 +200,9 @@ final class McpProtocolTest extends TestCase
         $unknown = $this->send($protocol, 'tools/call', ['name' => 'format', '_meta' => self::stateless()]);
         $this->assertSame(['code' => -32602, 'message' => 'Unknown tool: format'], $unknown['error']);
 
+        $unnamed = $this->send($protocol, 'tools/call', ['name' => 7, '_meta' => self::stateless()]);
+        $this->assertSame(['code' => -32602, 'message' => 'Unknown tool: no name'], $unnamed['error']);
+
         $invalid = $this->send($protocol, 'tools/call', ['name' => 'test', 'arguments' => ['suite' => 'a b'], '_meta' => self::stateless()])['result'];
         $this->assertTrue($invalid['isError']);
         $this->assertSame('The argument "suite" must be 1 to 64 letters, digits, dots, underscores or hyphens.', $invalid['content'][0]['text']);
@@ -208,13 +234,13 @@ final class McpProtocolTest extends TestCase
         $protocol = $this->protocol();
         $this->send($protocol, 'initialize', ['protocolVersion' => '2025-11-25']);
 
-        $this->next = new ToolResult('kcode', 1, str_repeat('a', McpProtocol::OUTPUT_LIMIT) . 'TAIL', '', 1.0);
+        $this->next = new ToolResult('kcode', 1, str_repeat('a', CallOutcome::OUTPUT_LIMIT) . 'TAIL', '', 1.0);
         $long = $this->send($protocol, 'tools/call', ['name' => 'secret_scan'])['result']['structuredContent'];
         $this->assertTrue($long['truncated']);
         $this->assertStringStartsWith("[4 bytes omitted]\n", $long['output']);
         $this->assertStringEndsWith('TAIL', $long['output']);
 
-        $this->next = new ToolResult('kcode', 0, '{"padding":"' . str_repeat('b', McpProtocol::REPORT_LIMIT) . '"}', '', 1.0);
+        $this->next = new ToolResult('kcode', 0, '{"padding":"' . str_repeat('b', CallOutcome::REPORT_LIMIT) . '"}', '', 1.0);
         $oversized = $this->send($protocol, 'tools/call', ['name' => 'docs_lint'])['result']['structuredContent'];
         $this->assertArrayNotHasKey('report', $oversized);
         $this->assertTrue($oversized['truncated']);

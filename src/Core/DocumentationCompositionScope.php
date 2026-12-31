@@ -4,20 +4,19 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\SymbolIndex;
+
 /**
- * What a method composition can resolve: the inventoried declarations by lower-case name, and the
- * declarations it is composing, which a cycle would enter again.
+ * What a walk through the parents and traits of a PHP type needs at each step: the declarations of the project, and by
+ * lower-case name the ones it is inside of, which a cycle would enter again.
  *
- * @phpstan-import-type Node from DocumentationMethodComposition
+ * @internal
  */
 final readonly class DocumentationCompositionScope
 {
-    /**
-     * @param array<string, list<Node>> $index
-     * @param array<string, true> $active
-     */
+    /** @param array<string, true> $active */
     public function __construct(
-        public array $index,
+        public SymbolIndex $index,
         public array $active = [],
     ) {}
 

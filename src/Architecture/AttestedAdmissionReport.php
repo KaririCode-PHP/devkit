@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Architecture;
 
-use KaririCode\Devkit\Security\ArtifactAttestation;
-
 /**
- * Native integration boundary for the independent assessment orchestrator.
- * All policy pins, context and tool identity must be provisioned by that
- * orchestrator. Candidate-controlled configuration is not a trust source.
+ * Runs an assessment for the orchestrator that starts it, and gives back the exit status and the JSON report. The
+ * orchestrator must provide every pin, the context and the identity of the tool: a configuration that the candidate
+ * controls is not a source of trust.
+ *
+ * @internal
  */
 final readonly class AttestedAdmissionReport
 {
@@ -17,30 +17,11 @@ final readonly class AttestedAdmissionReport
         private ExecutableAdmissionGate $gate = new ExecutableAdmissionGate(),
     ) {}
 
-    /**
-     * @param array{policyBytes: string, policyDigest: string, catalogBytes: string} $inputs
-     * @param array{path: string, digest: string} $verifier
-     * @param list<array{
-     *     attestation: ArtifactAttestation,
-     *     signer: array{repository: string, revision: string, ref: string, workflow: string},
-     *     expected: array<string, mixed>,
-     *     artifacts: array<string, string>
-     * }> $entries
-     * @return array{exitCode: int, json: string}
-     */
-    public function execute(array $inputs, array $entries, array $verifier, TrustedExecutionContext $context): array
+    /** @param list<AttestedObservation> $entries */
+    public function execute(PinnedPlan $plan, array $entries, PinnedVerifier $verifier, TrustedExecutionContext $context): AdmissionReport
     {
-        $result = $this->gate->evaluatePinned(inputs: $inputs, entries: $entries, verifier: $verifier, context: $context);
+        $decision = $this->gate->evaluatePinned(plan: $plan, entries: $entries, verifier: $verifier, context: $context);
 
-        return [
-            'exitCode' => $result['exitCode'],
-            'json' => json_encode([
-                'schemaVersion' => '0.1',
-                'scope' => 'experimental-architecture-admission',
-                'policySha256' => hash('sha256', $inputs['policyBytes']),
-                'catalogSha256' => hash('sha256', $inputs['catalogBytes']),
-                ...$result,
-            ], JSON_THROW_ON_ERROR),
-        ];
+        return new AdmissionReport($decision->verdict->exitCode(), json_encode(AdmissionReportRecord::fields($plan, $decision), JSON_THROW_ON_ERROR));
     }
 }

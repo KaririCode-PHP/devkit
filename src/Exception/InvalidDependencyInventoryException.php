@@ -8,6 +8,11 @@ use InvalidArgumentException;
 use JsonException;
 use KaririCode\Contract\Exception\Runtime;
 
+/**
+ * The SBOM given to a dependency review is not a complete CycloneDX inventory of `kcode sbom`.
+ *
+ * @internal
+ */
 final class InvalidDependencyInventoryException extends InvalidArgumentException implements Runtime
 {
     private function __construct(string $message, ?JsonException $previous = null)

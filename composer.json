@@ -36,7 +36,7 @@
     ],
     "require": {
         "php": ">=8.4",
-        "kariricode/contract": "~2.17.2"
+        "kariricode/contract": "^3.0"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.64",
@@ -73,6 +73,15 @@
             "bin/kcode run infection --threads=4 --with-uncovered --with-timeouts --only-covering-test-cases --no-progress --show-mutations=0"
         ],
         "psalm": "bin/kcode run psalm",
+        "security": [
+            "@composer validate --strict",
+            "@composer audit --locked",
+            "@composer audit --locked --working-dir=.kcode",
+            "bin/kcode secret:scan --self-test",
+            "bin/kcode secret:scan",
+            "bin/kcode test --group=fail-closed",
+            "@php tests/security-self-scan.php"
+        ],
         "kcode:init": "bin/kcode init",
         "kcode:test": "bin/kcode test",
         "kcode:analyse": "bin/kcode analyse",
@@ -102,7 +111,7 @@
             "asvs": {
                 "level": 1
             },
-            "spec": "4.11.0"
+            "spec": "4.12.0"
         }
     },
     "minimum-stability": "stable",

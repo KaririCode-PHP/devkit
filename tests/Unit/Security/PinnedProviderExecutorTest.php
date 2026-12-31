@@ -11,6 +11,7 @@ use KaririCode\Devkit\Security\ExecutionBudget;
 use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\PinnedProviderExecutor;
 use KaririCode\Devkit\Security\ProviderPin;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -58,14 +59,13 @@ final class PinnedProviderExecutorTest extends TestCase
     public function admitsOnlyMatchingCanonicalExecutable(): void
     {
         $verifier = new ExecutableVerifier();
-        $this->assertSame(ExecutableAdmission::Verified, $verifier->verify($this->path, $this->digest));
-        $this->assertSame(ExecutableAdmission::DigestMismatch, $verifier->verify($this->path, str_repeat('0', 64)));
-        $this->assertSame(ExecutableAdmission::InvalidPin, $verifier->verify($this->path, 'invalid'));
-        $this->assertSame(ExecutableAdmission::InvalidPin, $verifier->verify('tool', $this->digest));
-        $this->assertSame(ExecutableAdmission::Missing, $verifier->verify($this->directory . '/absent', $this->digest));
+        $this->assertSame(ExecutableAdmission::Verified, $verifier->verify($this->path, Sha256::from($this->digest)));
+        $this->assertSame(ExecutableAdmission::DigestMismatch, $verifier->verify($this->path, Sha256::from(str_repeat('0', 64))));
+        $this->assertSame(ExecutableAdmission::InvalidPin, $verifier->verify('tool', Sha256::from($this->digest)));
+        $this->assertSame(ExecutableAdmission::Missing, $verifier->verify($this->directory . '/absent', Sha256::from($this->digest)));
         $this->assertTrue(symlink($this->path, $this->directory . '/link'));
-        $this->assertSame(ExecutableAdmission::UnsafePath, $verifier->verify($this->directory . '/link', $this->digest));
-        $this->assertSame(ExecutableAdmission::UnsafePath, $verifier->verify($this->directory . '/./tool', $this->digest));
+        $this->assertSame(ExecutableAdmission::UnsafePath, $verifier->verify($this->directory . '/link', Sha256::from($this->digest)));
+        $this->assertSame(ExecutableAdmission::UnsafePath, $verifier->verify($this->directory . '/./tool', Sha256::from($this->digest)));
     }
 
     #[Group('fail-closed')]
@@ -75,10 +75,10 @@ final class PinnedProviderExecutorTest extends TestCase
         $verifier = new ExecutableVerifier();
         foreach ([0o770, 0o702, 0o600, 0o4700] as $mode) {
             chmod($this->path, $mode);
-            $this->assertSame(ExecutableAdmission::UnsafeMode, $verifier->verify($this->path, $this->digest));
+            $this->assertSame(ExecutableAdmission::UnsafeMode, $verifier->verify($this->path, Sha256::from($this->digest)));
         }
 
-        $this->assertSame(ExecutableAdmission::UnsafeMode, $verifier->verify((string) $this->directory, $this->digest));
+        $this->assertSame(ExecutableAdmission::UnsafeMode, $verifier->verify((string) $this->directory, Sha256::from($this->digest)));
     }
 
     #[Group('fail-closed')]
@@ -86,10 +86,10 @@ final class PinnedProviderExecutorTest extends TestCase
     public function rejectsAnEmptyFileAndAPathWithANulByte(): void
     {
         $verifier = new ExecutableVerifier();
-        $this->assertSame(ExecutableAdmission::InvalidPin, $verifier->verify($this->path . "\0", $this->digest));
+        $this->assertSame(ExecutableAdmission::InvalidPin, $verifier->verify($this->path . "\0", Sha256::from($this->digest)));
 
         file_put_contents($this->path, '');
-        $this->assertSame(ExecutableAdmission::UnsafeMode, $verifier->verify($this->path, hash('sha256', '')));
+        $this->assertSame(ExecutableAdmission::UnsafeMode, $verifier->verify($this->path, Sha256::of('')));
     }
 
     #[Group('fail-closed')]
@@ -102,7 +102,7 @@ final class PinnedProviderExecutorTest extends TestCase
             $this->markTestSkipped('The file stays readable to this user, as it does to root.');
         }
 
-        $this->assertSame(ExecutableAdmission::Unreadable, new ExecutableVerifier()->verify($this->path, $this->digest));
+        $this->assertSame(ExecutableAdmission::Unreadable, new ExecutableVerifier()->verify($this->path, Sha256::from($this->digest)));
     }
 
     #[Group('fail-closed')]
@@ -112,11 +112,11 @@ final class PinnedProviderExecutorTest extends TestCase
         $executor = new PinnedProviderExecutor();
         $directory = (string) $this->directory;
         $marker = $directory . '/ran';
-        $result = $executor->execute(new ProviderPin($this->path, str_repeat('0', 64), new ExecutionBudget(1000, 1024)), ['hello', $marker], $directory, []);
+        $result = $executor->execute(new ProviderPin($this->path, Sha256::from(str_repeat('0', 64)), new ExecutionBudget(1000, 1024)), ['hello', $marker], $directory, []);
         $this->assertSame(ExecutableAdmission::DigestMismatch, $result);
         $this->assertFileDoesNotExist($marker);
 
-        $result = $executor->execute(new ProviderPin($this->path, $this->digest, new ExecutionBudget(1000, 1024)), ['hello', $marker], $directory, []);
+        $result = $executor->execute(new ProviderPin($this->path, Sha256::from($this->digest), new ExecutionBudget(1000, 1024)), ['hello', $marker], $directory, []);
         $this->assertInstanceOf(BoundedResult::class, $result);
         $this->assertSame(ExecutionOutcome::Completed, $result->outcome);
         $this->assertSame(7, $result->exitCode);
@@ -125,7 +125,7 @@ final class PinnedProviderExecutorTest extends TestCase
 
         unlink($marker);
         file_put_contents($this->path, "\n# changed\n", FILE_APPEND);
-        $result = $executor->execute(new ProviderPin($this->path, $this->digest, new ExecutionBudget(1000, 1024)), ['hello', $marker], $directory, []);
+        $result = $executor->execute(new ProviderPin($this->path, Sha256::from($this->digest), new ExecutionBudget(1000, 1024)), ['hello', $marker], $directory, []);
         $this->assertSame(ExecutableAdmission::DigestMismatch, $result);
         $this->assertFileDoesNotExist($marker);
     }

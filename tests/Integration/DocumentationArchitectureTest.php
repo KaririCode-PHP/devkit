@@ -103,7 +103,7 @@ final class DocumentationArchitectureTest extends KcodeTestCase
         $this->assertCount(1, $report['boundaries']['violations']);
         $this->assertSame('Demo\\Domain\\Model', $report['boundaries']['violations'][0]['edge']['from']);
         $this->assertSame(0, $this->kcode(['docs:architecture'])['exitCode']);
-        $this->assertSame(1, $this->kcode(['docs:architecture', '--forbid=Invalid'])['exitCode']);
+        $this->assertSame(2, $this->kcode(['docs:architecture', '--forbid=Invalid'])['exitCode']);
     }
 
     #[Test]

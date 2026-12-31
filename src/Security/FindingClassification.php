@@ -6,16 +6,17 @@ namespace KaririCode\Devkit\Security;
 
 /**
  * How a provider classifies a finding: its severity and confidence and, when it names them, the CVE, the CWE
- * and the CVSS score in tenths and vector. SecurityFinding checks them when the finding is built.
+ * and the CVSS rating.
+ *
+ * @internal
  */
 final readonly class FindingClassification
 {
     public function __construct(
-        public string $severity,
-        public string $confidence = 'unknown',
-        public ?string $cve = null,
-        public ?string $cwe = null,
-        public ?int $cvssTenths = null,
-        public ?string $cvssVector = null,
+        public Severity $severity,
+        public Confidence $confidence = Confidence::Unknown,
+        public ?CveId $cve = null,
+        public ?CweId $cwe = null,
+        public ?CvssRating $cvss = null,
     ) {}
 }

@@ -8,26 +8,30 @@ use const JSON_PARTIAL_OUTPUT_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 
+use KaririCode\Devkit\ValueObject\PackageName;
+
 /**
- * The declarations a component makes in its composer.json, checked against the specification that kcode
- * bundles (§4 of the KaririCode Specification, gate G4). The manifest says under which key they live and
- * which paths are required or recommended. A required declaration that is missing or invalid fails, a
- * recommended one only warns, and a declaration made beside the key instead of under it fails: nothing
- * reads it there. The ARFA level and version, the ASVS level and the version of the specification are
+ * Checks the declarations a component makes in its composer.json against the specification that kcode bundles (§4 of
+ * the KaririCode Specification, gate G4).
+ *
+ * The manifest says under which key they live and which paths are required or recommended. A required declaration that
+ * is missing or invalid fails, a recommended one only warns, and a declaration made beside the key instead of under it
+ * fails: nothing reads it there. The ARFA level and version, the ASVS level and the version of the specification are
  * checked against the manifest; any other path the manifest names only has to be present.
  *
- * @phpstan-type Result array{check: string, status: 'passed'|'warning'|'failed'|'incomplete', message: string}
+ * @internal
  */
 final readonly class SpecificationDeclarations
 {
     public function __construct(private Specification $specification) {}
 
     /**
-     * @param array<array-key, mixed> $composer The decoded composer.json of the project
+     * @param array<array-key, mixed>  $composer The decoded composer.json of the project
+     * @param ComponentRepository|null $expected The component the caller says the project is, when it does
      *
-     * @return list<Result>
+     * @return list<SpecificationResult>
      */
-    public function check(array $composer, ?string $expectedRepository = null): array
+    public function check(array $composer, ?ComponentRepository $expected = null): array
     {
         $key = explode('.', $this->specification->declarationKey);
 
@@ -35,8 +39,8 @@ final readonly class SpecificationDeclarations
         $results = $this->results($declarations, $this->at($composer, \array_slice($key, 0, -1)));
         $check = $this->checkName('asvs.level');
         foreach ($results as $index => $result) {
-            if ($check === $result['check'] && 'passed' === $result['status']) {
-                $results[$index] = $this->enforceAsvsMinimum($result, $composer['name'] ?? null, $this->at($declarations, ['asvs', 'level']), $expectedRepository);
+            if ($check === $result->check && SpecificationStatus::Passed === $result->status) {
+                $results[$index] = $this->enforceAsvsMinimum($result, Decoded::string($composer['name'] ?? null), $this->at($declarations, ['asvs', 'level']), $expected);
             }
         }
 
@@ -47,7 +51,7 @@ final readonly class SpecificationDeclarations
      * @param mixed $declarations What the manifest holds under the declaration key
      * @param mixed $beside       What it holds under the parent of that key
      *
-     * @return list<Result>
+     * @return list<SpecificationResult>
      */
     private function results(mixed $declarations, mixed $beside): array
     {
@@ -69,101 +73,92 @@ final readonly class SpecificationDeclarations
         ];
     }
 
-    /** @return Result */
-    private function declaration(mixed $declarations, mixed $beside, string $path, bool $required): array
+    private function declaration(mixed $declarations, mixed $beside, string $path, bool $required): SpecificationResult
     {
         $check = $this->checkName($path);
         $first = explode('.', $path)[0];
 
         if (\is_array($beside) && \array_key_exists($first, $beside)) {
-            return $this->result($check, 'failed', \sprintf('%s is declared beside %s, where nothing reads it; declare it under that key only', $first, $this->specification->declarationKey));
+            return SpecificationResult::failed($check, \sprintf('%s is declared beside %s, where nothing reads it; declare it under that key only', $first, $this->specification->declarationKey));
         }
 
         return $this->declared($path, $this->at($declarations, explode('.', $path)), $declarations, $required);
     }
 
-    /** @return Result */
-    private function declared(string $path, mixed $value, mixed $declarations, bool $required): array
+    private function declared(string $path, mixed $value, mixed $declarations, bool $required): SpecificationResult
     {
         $check = $this->checkName($path);
         if (null === $value) {
             return $required
-                ? $this->result($check, 'failed', 'not declared; the specification requires it')
-                : $this->result($check, 'warning', 'not declared; the specification recommends it');
+                ? SpecificationResult::failed($check, 'not declared; the specification requires it')
+                : SpecificationResult::warning($check, 'not declared; the specification recommends it');
         }
 
         return match ($path) {
             'arfa.level' => $this->arfa($check, $value, $this->at($declarations, ['arfa', 'version'])),
             'asvs.level' => $this->asvs($check, $value),
             'spec' => $this->version($check, $value),
-            default => $this->result($check, 'passed', 'declared'),
+            default => SpecificationResult::passed($check, 'declared'),
         };
     }
 
-    /** @return Result */
-    private function arfa(string $check, mixed $level, mixed $version): array
+    private function arfa(string $check, mixed $level, mixed $version): SpecificationResult
     {
         $number = Decoded::int($level);
         $name = null === $number ? null : $this->specification->arfaLevel($number);
         $arfa = 'ARFA ' . $this->specification->arfaVersion;
 
         return match (true) {
-            null === $number || null === $name => $this->result($check, 'failed', \sprintf('%s is not a level of %s: %s', $this->show($level), $arfa, $this->arfaLevels())),
-            null === $version => $this->result($check, 'warning', \sprintf('level %d (%s), read as %s: arfa.version is not declared', $number, $name, $arfa)),
-            $version !== $this->specification->arfaVersion => $this->result($check, 'failed', \sprintf('arfa.version is %s; the specification %s builds on %s', $this->show($version), $this->specification->version, $arfa)),
-            default => $this->result($check, 'passed', \sprintf('%s, level %d (%s)', $arfa, $number, $name)),
+            null === $number || null === $name => SpecificationResult::failed($check, \sprintf('%s is not a level of %s: %s', $this->show($level), $arfa, $this->arfaLevels())),
+            null === $version => SpecificationResult::warning($check, \sprintf('level %d (%s), read as %s: arfa.version is not declared', $number, $name, $arfa)),
+            $version !== $this->specification->arfaVersion => SpecificationResult::failed($check, \sprintf('arfa.version is %s; the specification %s builds on %s', $this->show($version), $this->specification->version, $arfa)),
+            default => SpecificationResult::passed($check, \sprintf('%s, level %d (%s)', $arfa, $number, $name)),
         };
     }
 
-    /** @return Result */
-    private function asvs(string $check, mixed $level): array
+    private function asvs(string $check, mixed $level): SpecificationResult
     {
         $levels = $this->specification->asvsLevels;
 
         return \in_array($level, $levels, true)
-            ? $this->result($check, 'passed', 'ASVS level ' . $this->show($level))
-            : $this->result($check, 'failed', \sprintf('%s is not an ASVS level: %s', $this->show($level), implode(', ', $levels)));
+            ? SpecificationResult::passed($check, 'ASVS level ' . $this->show($level))
+            : SpecificationResult::failed($check, \sprintf('%s is not an ASVS level: %s', $this->show($level), implode(', ', $levels)));
     }
 
-    /** @param Result $result
-     * @return Result
-     */
-    private function enforceAsvsMinimum(array $result, mixed $package, mixed $level, ?string $expectedRepository): array
+    private function enforceAsvsMinimum(SpecificationResult $result, ?string $name, mixed $level, ?ComponentRepository $expected): SpecificationResult
     {
-        $check = $result['check'];
-        if (null !== $expectedRepository && (! \is_string($package) || ! SpecificationAsvsMinimums::matchesRepository($package, $expectedRepository))) {
-            return $this->result($check, 'failed', 'Composer package does not match the independently supplied repository');
+        $check = $result->check;
+        if ($expected instanceof ComponentRepository && (null === $name || ! $expected->publishes($name))) {
+            return SpecificationResult::failed($check, 'Composer package does not match the independently supplied repository');
         }
 
         $policy = $this->specification->asvsMinimums;
         if (! $policy instanceof SpecificationAsvsMinimums) {
-            return null === $expectedRepository
-                ? $result
-                : $this->result($check, 'incomplete', 'The bundled specification does not express ASVS component minima');
+            return $expected instanceof ComponentRepository
+                ? SpecificationResult::incomplete($check, 'The bundled specification does not express ASVS component minima')
+                : $result;
         }
 
-        if (! \is_string($package) || ! \is_int($level)) {
-            return $this->result($check, 'incomplete', 'A valid canonical Composer package and declared ASVS level are required');
+        $package = PackageName::tryFrom($name ?? '');
+        if (true !== $package?->isCanonical() || ! \is_int($level)) {
+            return SpecificationResult::incomplete($check, 'A valid canonical Composer package and declared ASVS level are required');
         }
+
         $minimum = $policy->minimumFor($package);
-        if (null === $minimum) {
-            return $this->result($check, 'incomplete', 'A valid canonical Composer package and declared ASVS level are required');
-        }
 
         return $level < $minimum
-            ? $this->result($check, 'failed', \sprintf('ASVS level %d is below the §22 minimum %d for %s', $level, $minimum, $package))
-            : $this->result($check, 'passed', \sprintf('ASVS level %d meets the §22 minimum %d for %s', $level, $minimum, $package));
+            ? SpecificationResult::failed($check, \sprintf('ASVS level %d is below the §22 minimum %d for %s', $level, $minimum, $package->name))
+            : SpecificationResult::passed($check, \sprintf('ASVS level %d meets the §22 minimum %d for %s', $level, $minimum, $package->name));
     }
 
-    /** @return Result */
-    private function version(string $check, mixed $declared): array
+    private function version(string $check, mixed $declared): SpecificationResult
     {
         $version = $this->specification->version;
 
         return match (true) {
-            ! \is_string($declared) || 1 !== preg_match('/^\d+\.\d+(?:\.\d+)?$/D', $declared) => $this->result($check, 'warning', $this->show($declared) . ' is not a version of the specification'),
-            $declared === $version => $this->result($check, 'passed', 'verified against the specification ' . $version),
-            default => $this->result($check, 'warning', \sprintf('verified against the specification %s; kcode checks against %s', $declared, $version)),
+            ! \is_string($declared) || 1 !== preg_match('/^\d+\.\d+(?:\.\d+)?$/D', $declared) => SpecificationResult::warning($check, $this->show($declared) . ' is not a version of the specification'),
+            $declared === $version => SpecificationResult::passed($check, 'verified against the specification ' . $version),
+            default => SpecificationResult::warning($check, \sprintf('verified against the specification %s; kcode checks against %s', $declared, $version)),
         };
     }
 
@@ -205,15 +200,5 @@ final readonly class SpecificationDeclarations
     private function checkName(string $path): string
     {
         return $this->specification->declarationKey . '.' . $path;
-    }
-
-    /**
-     * @param 'passed'|'warning'|'failed'|'incomplete' $status
-     *
-     * @return Result
-     */
-    private function result(string $check, string $status, string $message): array
-    {
-        return ['check' => $check, 'status' => $status, 'message' => $message];
     }
 }

@@ -10,10 +10,13 @@ declare(strict_types=1);
  */
 
 use KaririCode\Devkit\Security\EvidenceContext;
+use KaririCode\Devkit\Security\RunId;
 use KaririCode\Devkit\Security\ScannedSource;
 use KaririCode\Devkit\Security\SecurityEvidence;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
 use KaririCode\Devkit\Security\Workspace;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 
 require __DIR__ . '/../vendor/autoload.php';
 
@@ -214,20 +217,20 @@ require __DIR__ . '/../vendor/autoload.php';
             $bytes = (string) file_get_contents($evidencePath);
             $data = json_decode($bytes, true, 32, JSON_THROW_ON_ERROR);
             $context = new EvidenceContext(
-                TrustedPolicyLoader::configuration($document, $digest),
-                TrustedPolicyLoader::policy($policy, hash('sha256', $policy)),
-                new ScannedSource($report['revision'], $source, true),
-                $data['context']['run_id'],
+                TrustedPolicyLoader::configuration($document, Sha256::from($digest)),
+                TrustedPolicyLoader::policy($policy, Sha256::of($policy)),
+                new ScannedSource(GitRevision::from($report['revision']), Sha256::from($source), true),
+                RunId::tryFrom($data['context']['run_id']) ?? throw new RuntimeException('The evidence names no run.'),
             );
-            $decision = SecurityEvidence::verify($bytes, hash('sha256', $bytes), $context);
+            $decision = SecurityEvidence::verify($bytes, Sha256::of($bytes), $context);
             $check(1 === count($data['reports']) && $provider === $data['reports'][0]['provider'], $label . ' exact provider identity');
             $entry = $data['reports'][0];
             $findingIds = array_map(static fn(array $finding): array => [$finding['subject'], $finding['rule'], $finding['cve']], $entry['findings']);
             $record = ['findings' => $findingIds, 'exit' => $result['exit'], 'status' => $entry['status'], 'scope' => $data['scope'], 'configuration_sha256' => $data['context']['configuration_sha256'], 'run_id' => $data['context']['run_id'], 'sha256' => hash('sha256', $bytes)];
-            $report['runs'][$label] = $record + ['source_sha256' => $source, 'fixture_inventory' => $inventory, 'policy_passed' => $decision['passed']];
+            $report['runs'][$label] = $record + ['source_sha256' => $source, 'fixture_inventory' => $inventory, 'policy_passed' => $decision->passed];
             // Save only normalized fields, never proxy logs, raw provider responses or transport settings.
             file_put_contents($reportPath, json_encode($report, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL);
-            $check($decision['passed'] === (0 === $result['exit']), $label . ' verified decision matches exit disposition');
+            $check($decision->passed === (0 === $result['exit']), $label . ' verified decision matches exit disposition');
 
             return $record;
         };

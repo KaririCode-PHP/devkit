@@ -5,21 +5,25 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Runner;
 
 use KaririCode\Devkit\Core\TerminalOutput;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use Override;
 
 /**
- * Runs Rector with the root config when present, else the generated `.kcode/rector.php`.
+ * Shows what Rector would change in the project, without changing it; RectorApplyRunner writes the changes.
  *
- * Default mode is `--dry-run`. Pass `--no-dry-run` via arguments to apply.
+ * Its configuration is the generated `.kcode/rector.php`, unless devkit.php sets `root_configs` and the project has one
+ * at its root (ADR-009).
+ *
+ * @internal
  *
  * @since 1.0.0
  */
 final class RectorRunner extends AbstractToolRunner
 {
     #[Override]
-    public function toolName(): string
+    public function tool(): QualityTool
     {
-        return 'rector';
+        return QualityTool::Rector;
     }
 
     #[Override]

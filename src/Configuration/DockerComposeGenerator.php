@@ -7,12 +7,13 @@ namespace KaririCode\Devkit\Configuration;
 use KaririCode\Devkit\Contract\ConfigGenerator;
 use KaririCode\Devkit\Core\ContainerRuntime;
 use KaririCode\Devkit\Core\ProjectContext;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 
 use const PHP_EOL;
 
 /**
- * Generates `.kcode/docker/compose.yaml` — the per-project container runtime.
+ * Generates `.kcode/docker/compose.yaml`, which describes the PHP container of the project and the services beside it.
  *
  * Replaces the per-component `docker-compose.yml`, `.env.example` and the
  * Docker targets of the legacy Makefile. Key properties:
@@ -25,11 +26,16 @@ use const PHP_EOL;
  *   - The built image is tagged by PHP version plus a hash of the Dockerfile,
  *     so components with identical settings reuse one image.
  *
+ * @internal
+ *
  * @since 1.2.0
  */
 final readonly class DockerComposeGenerator implements ConfigGenerator
 {
     public const string PHP_INI_TARGET = '/usr/local/etc/php/conf.d/zz-kcode.ini';
+
+    /** The digits of the digest of a Dockerfile that its image is tagged with. */
+    private const int TAG_DIGITS = 12;
 
     /** @var array<string, string> */
     private const array BASE_ENVIRONMENT = [
@@ -83,7 +89,7 @@ final readonly class DockerComposeGenerator implements ConfigGenerator
     /** Local tag of the generated image, shared by projects with an identical Dockerfile. */
     public function imageTag(ProjectContext $context): string
     {
-        $fingerprint = substr(hash('sha256', $this->dockerfile->generate($context)), 0, 12);
+        $fingerprint = substr(Sha256::of($this->dockerfile->generate($context))->digits, 0, self::TAG_DIGITS);
 
         return "kcode-php:{$context->docker->phpVersion}-{$fingerprint}";
     }

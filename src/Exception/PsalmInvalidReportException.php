@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Runtime;
 
+/**
+ * The report of Psalm contradicts its exit status or holds an issue the adapter cannot normalize.
+ *
+ * @internal
+ */
 final class PsalmInvalidReportException extends InvalidArgumentException implements Runtime
 {
     private function __construct(string $message)

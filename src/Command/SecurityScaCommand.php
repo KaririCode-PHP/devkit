@@ -7,38 +7,47 @@ namespace KaririCode\Devkit\Command;
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Exception\ConfigurationException;
 use KaririCode\Devkit\Exception\DevkitException;
+use KaririCode\Devkit\Exception\UnreadableProjectFileException;
 use KaririCode\Devkit\Security\ComposerAuditAdapter;
 use KaririCode\Devkit\Security\ExecutionPlan;
+use KaririCode\Devkit\Security\PolicyOutcome;
+use KaririCode\Devkit\Security\PolicyReasonKind;
 use KaririCode\Devkit\Security\ScannedSource;
+use KaririCode\Devkit\Security\ScanResult;
+use KaririCode\Devkit\Security\ScanStatus;
 use KaririCode\Devkit\Security\SecurityConfiguration;
 use KaririCode\Devkit\Security\SecurityOrchestrator;
 use KaririCode\Devkit\Security\SecurityPolicy;
+use KaririCode\Devkit\Security\Severity;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 use Throwable;
 
 /**
- * Messages are fixed text: nothing read from the tool is printed. The one exception is a refused devkit.php,
- * whose message names the setting and the type it expects, never the value.
+ * Audits the packages of the project lock or of the toolchain lock with a pinned Composer, and prints the evidence.
+ * Messages are fixed text: nothing read from the tool is printed. The one exception is a refused devkit.php, whose
+ * message names the setting and the type it expects, never the value.
+ *
+ * @internal
  */
 final class SecurityScaCommand extends AbstractCommand
 {
     private const array OPTIONS = [
         'composer' => SecurityConfiguration::EXECUTABLE_PATH,
         'composer-version' => '/\A[0-9][0-9.]{0,31}\z/',
-        'composer-sha256' => '/\A[0-9a-f]{64}\z/',
+        'composer-sha256' => Sha256::PATTERN,
         'composer-home' => '~\A/[^\x00]{1,4095}\z~',
-        'revision' => '/\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/',
-        'source-sha256' => '/\A[0-9a-f]{64}\z/',
-        'state' => '/\A(?:clean|dirty)\z/',
+        'revision' => GitRevision::PATTERN,
+        'source-sha256' => Sha256::PATTERN,
+        'state' => ScannedSource::STATE,
     ];
 
-    private const string SCOPE = '/\A(?:project|toolchain)\z/';
-
-    private const array INCOMPLETE = [
-        'unavailable' => 'The Composer executable was not admitted: it is missing, not a canonical protected path, or its SHA-256 differs.',
-        'timeout' => 'Composer audit timed out.',
-        'error' => 'Composer audit gave no admissible report: check advisory access, the lock file and the declared Composer version.',
-    ];
+    private const int TIMEOUT_MS = 120_000;
+    private const int OUTPUT_BYTES = 4_194_304;
+    private const string PROJECT = 'project';
+    private const string TOOLCHAIN = 'toolchain';
+    private const string SCOPE = '/\A(?:' . self::PROJECT . '|' . self::TOOLCHAIN . ')\z/';
 
     #[Override]
     public function name(): string
@@ -53,13 +62,28 @@ final class SecurityScaCommand extends AbstractCommand
     }
 
     #[Override]
+    public function supportsJson(): bool
+    {
+        return true;
+    }
+
+    #[Override]
+    public function failed(array $arguments, int $status): int
+    {
+        return \in_array('--json', $arguments, true)
+            ? $this->printToolReport($this->name(), 2, [], [$this->name() => 'Check could not complete. See standard error.'])
+            : 2;
+    }
+
+    #[Override]
     public function execute(Devkit $devkit, array $arguments): int
     {
-        $options = $this->options($arguments);
+        $json = $this->hasFlag($arguments, '--json');
+        $options = $this->options($this->passthrough($arguments, ['--json']));
         if (null === $options) {
             $this->error('Invalid arguments; see kcode security:sca --help.');
 
-            return 2;
+            return $this->failed($arguments, 2);
         }
         $root = '';
 
@@ -68,7 +92,7 @@ final class SecurityScaCommand extends AbstractCommand
             $refusal = $devkit->executor()->isContainerized()
                 ? 'security:sca runs on the trusted host only; pass --no-docker.'
                 : $this->refusal($options);
-        } catch (ConfigurationException $failure) {
+        } catch (ConfigurationException|UnreadableProjectFileException $failure) {
             $refusal = $failure->getMessage();
         } catch (DevkitException) {
             $refusal = 'No Composer project found: run inside a directory tree that has a valid composer.json.';
@@ -76,33 +100,33 @@ final class SecurityScaCommand extends AbstractCommand
         if (null !== $refusal) {
             $this->error($refusal);
 
-            return 2;
+            return $this->failed($arguments, 2);
         }
         $adapter = new ComposerAuditAdapter(
             version: $options['composer-version'],
-            sha256: $options['composer-sha256'],
+            sha256: Sha256::from($options['composer-sha256']),
             root: $root,
-            toolchain: 'toolchain' === $options['scope'],
+            toolchain: self::TOOLCHAIN === $options['scope'],
         );
         $refusal = $adapter->refusal();
         if (null !== $refusal) {
             $this->error($refusal);
 
-            return 2;
+            return $this->failed($arguments, 2);
         }
 
         try {
             $configuration = SecurityConfiguration::fromJson(json_encode([
                 'schema_version' => '1.0', 'required' => [$adapter->id()], 'providers' => [[
                     'id' => $adapter->id(), 'version' => $options['composer-version'], 'path' => $options['composer'],
-                    'sha256' => $options['composer-sha256'], 'timeout_ms' => 120_000, 'output_bytes' => 4_194_304,
+                    'sha256' => $options['composer-sha256'], 'timeout_ms' => self::TIMEOUT_MS, 'output_bytes' => self::OUTPUT_BYTES,
                 ]],
             ], JSON_THROW_ON_ERROR));
-            $policy = SecurityPolicy::fromArray(['schema_version' => '1.0', 'minimum_blocking_severity' => 'info']);
-            $result = new SecurityOrchestrator()->run(
+            $policy = new SecurityPolicy(Severity::Info);
+            $scan = new SecurityOrchestrator()->run(
                 $configuration,
                 $policy,
-                new ScannedSource($options['revision'], $options['source-sha256'], 'dirty' === $options['state']),
+                ScannedSource::declared(GitRevision::from($options['revision']), Sha256::from($options['source-sha256']), $options['state']),
                 new ExecutionPlan(
                     $root,
                     [$adapter],
@@ -113,31 +137,41 @@ final class SecurityScaCommand extends AbstractCommand
         } catch (Throwable) {
             $this->error('Composer audit could not be started; verify the project root and the supplied values.');
 
-            return 2;
+            return $this->failed($arguments, 2);
         }
 
-        return $this->report($result);
+        return $this->report($scan, $json);
     }
 
     /**
      * Print the evidence of the audit and why it is incomplete when it is, and give its exit status: 0 no
      * finding blocks, 1 a finding blocks, 2 the audit is incomplete.
-     *
-     * @param array{run_id: string, evidence: string, sha256: string, decision: array{passed: bool, reasons: list<string>}} $result
      */
-    private function report(array $result): int
+    private function report(ScanResult $scan, bool $json): int
     {
-        $this->line($result['evidence']);
-        $exitCode = $result['decision']['passed'] ? 0 : 1;
-        foreach ($result['decision']['reasons'] as $reason) {
-            if (! str_starts_with($reason, 'blocking_finding:')) {
-                $status = substr($reason, (int) strrpos($reason, ':') + 1);
-                $this->error(self::INCOMPLETE[$status] ?? 'Composer audit is incomplete.');
-                $exitCode = 2;
+        $this->line($json ? $scan->evidence : 'Composer audit: ' . $scan->decision->outcome()->value);
+        foreach ($scan->decision->reasons as $reason) {
+            if (PolicyReasonKind::BlockingFinding !== $reason->kind) {
+                $this->error($this->explain($reason->status));
             }
         }
 
-        return $exitCode;
+        return match ($scan->decision->outcome()) {
+            PolicyOutcome::Passed => 0,
+            PolicyOutcome::Failed => 1,
+            PolicyOutcome::Incomplete => 2,
+        };
+    }
+
+    /** Why the audit gave no result, by the way it ended; null when it ended well and its report is not admitted. */
+    private function explain(?ScanStatus $status): string
+    {
+        return match ($status) {
+            ScanStatus::Unavailable => 'The Composer executable was not admitted: it is missing, not a canonical protected path, or its SHA-256 differs.',
+            ScanStatus::Timeout => 'Composer audit timed out.',
+            ScanStatus::Error => 'Composer audit gave no admissible report: check advisory access, the lock file and the declared Composer version.',
+            default => 'Composer audit is incomplete.',
+        };
     }
 
     /**
@@ -158,7 +192,7 @@ final class SecurityScaCommand extends AbstractCommand
             }
             $options[$key] = $value;
         }
-        $options['scope'] ??= 'project';
+        $options['scope'] ??= self::PROJECT;
 
         return \count($options) === \count(self::OPTIONS) + 1 ? $options : null;
     }
@@ -188,9 +222,9 @@ final class SecurityScaCommand extends AbstractCommand
         $this->line(<<<'TEXT'
             Usage: kcode [--no-docker] security:sca --composer=<path> --composer-version=<x.y.z> --composer-sha256=<sha256>
                      --composer-home=<dir> --revision=<commit> --source-sha256=<sha256> --state=<clean|dirty>
-                     [--scope=<project|toolchain>]
+                     [--scope=<project|toolchain>] [--json]
 
-            Audits a Composer lock with an independently approved Composer executable and prints canonical evidence JSON.
+            Audits a Composer lock with an independently approved Composer executable and prints canonical evidence with --json.
             Every option except --scope is required. Each is given once, as --name=value.
 
               --scope             project (default): composer.lock, reported by the composer-audit provider.

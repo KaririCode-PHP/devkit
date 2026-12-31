@@ -1,6 +1,6 @@
 # ADR-041: Classify Exact Verified Public Valkey Catalog Provenance
 
-**Status:** Maintainer-approved decision, implementation candidate.
+**Status:** Accepted by the maintainer, released in 1.14.2
 
 ## Context
 

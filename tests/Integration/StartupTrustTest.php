@@ -63,6 +63,14 @@ final class StartupTrustTest extends KcodeTestCase
     }
 
     #[Test]
+    public function doctorHasNothingToSayAboutAReaderThatIsGone(): void
+    {
+        $result = $this->kcode(['security:doctor'], environment: $this->withNoticesOnStandardError(), isRead: false);
+
+        $this->assertSame([0, ''], [$result['exitCode'], $result['stderr']]);
+    }
+
+    #[Test]
     public function trustedLegacyModeRetainsConfigurationExecution(): void
     {
         $this->plantConfigurationSentinel();

@@ -11,6 +11,7 @@ use const JSON_UNESCAPED_UNICODE;
 
 use KaririCode\Devkit\Core\Devkit;
 use KaririCode\Devkit\Core\TerminalOutput;
+use KaririCode\Devkit\ValueObject\Refusal;
 use KaririCode\Devkit\ValueObject\ToolResult;
 
 use const PHP_EOL;
@@ -19,12 +20,21 @@ use const STDIN;
 use const STDOUT;
 
 /**
- * Base command with output formatting, option parsing, and exit-code handling.
+ * Gives the commands of kcode what they share: how they present themselves, how they print and how they read their
+ * options.
+ *
+ * @internal
  *
  * @since 1.0.0
  */
 abstract class AbstractCommand
 {
+    /** The width of the lines above and below the title of a command. */
+    private const int RULER_WIDTH = 60;
+
+    /** The answers that confirm a question, in English and in Portuguese. */
+    private const array CONFIRMING = ['y', 'yes', 'sim', 's'];
+
     abstract public function name(): string;
 
     abstract public function description(): string;
@@ -35,8 +45,8 @@ abstract class AbstractCommand
     /**
      * Whether the command runs toolchain binaries.
      *
-     * When true, Application prepares the toolchain first (container start
-     * in `--docker` mode, `.kcode/` provisioning inside KaririCode components).
+     * When true, Application prepares the toolchain first: it starts the container in `--docker` mode and
+     * provisions `.kcode/` in a project that adopted Devkit.
      *
      * @since 1.2.0
      */
@@ -62,6 +72,18 @@ abstract class AbstractCommand
     public function supportsJson(): bool
     {
         return false;
+    }
+
+    /**
+     * The exit status when kcode could not prepare what the command needs, or when the command threw an exception. A
+     * command whose status 1 says that a check found something gives 2 instead: it is incomplete.
+     *
+     * @param list<string> $arguments Raw CLI arguments after command name.
+     * @param int          $status    The status of what failed
+     */
+    public function failed(array $arguments, int $status): int
+    {
+        return $status;
     }
 
     /**
@@ -108,6 +130,14 @@ abstract class AbstractCommand
         TerminalOutput::write(STDERR, "\033[31m✗\033[0m {$message}" . PHP_EOL);
     }
 
+    /** Prints why the command does not do what it was asked, and returns the status it ends with. */
+    protected function refuse(Refusal $refusal, int $exitCode): int
+    {
+        $this->error($refusal->reason);
+
+        return $exitCode;
+    }
+
     protected function line(string $message = ''): void
     {
         TerminalOutput::write(STDOUT, $message . PHP_EOL);
@@ -121,14 +151,14 @@ abstract class AbstractCommand
      */
     protected function printToolReport(string $command, int $exitCode, array $results, array $skipped = []): int
     {
-        fwrite(STDOUT, json_encode(ToolReport::document($command, $exitCode, $results, $skipped), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) . PHP_EOL);
+        TerminalOutput::send(STDOUT, json_encode(ToolReportRecord::fields($command, $exitCode, $results, $skipped), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) . PHP_EOL);
 
         return $exitCode;
     }
 
     protected function banner(string $title): void
     {
-        $ruler = str_repeat('─', 60);
+        $ruler = str_repeat('─', self::RULER_WIDTH);
         $this->line("\033[36m{$ruler}\033[0m");
         $this->line("\033[1m  {$title}\033[0m");
         $this->line("\033[36m{$ruler}\033[0m");
@@ -151,13 +181,15 @@ abstract class AbstractCommand
         $hint = $default ? '[Y/n]' : '[y/N]';
         TerminalOutput::write(STDOUT, "\033[33m?\033[0m {$question} {$hint} ");
 
-        $input = trim((string) fgets(STDIN));
+        // The end of the input answers nothing, as Enter does.
+        $line = fgets(STDIN);
+        $input = false === $line ? '' : trim($line);
 
         if ('' === $input) {
             return $default;
         }
 
-        return \in_array(strtolower($input), ['y', 'yes', 'sim', 's'], true);
+        return \in_array(strtolower($input), self::CONFIRMING, true);
     }
 
     // ── Argument Helpers ──────────────────────────────────────────

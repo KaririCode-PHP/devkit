@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Command;
 
 use KaririCode\Devkit\Core\Devkit;
+use KaririCode\Devkit\ValueObject\QualityTool;
 use Override;
 
 /**
- * Runs PHPUnit via the devkit runner.
+ * Runs the tests of the project with PHPUnit.
  *
- * Supports `--coverage`, `--suite=Name`, and passthrough arguments.
+ * `--coverage` writes the HTML report to `.kcode/build/coverage/`, `--suite=<name>` selects a suite, and any other
+ * argument goes to PHPUnit.
+ *
+ * @internal
  *
  * @since 1.0.0
  */
@@ -78,7 +82,7 @@ final class TestCommand extends AbstractCommand
 
         $allArgs = [...$extraArgs, ...$passthrough];
 
-        $result = $devkit->run('phpunit', $allArgs);
+        $result = $devkit->run(QualityTool::PhpUnit, $allArgs);
 
         if ($json) {
             return $this->printToolReport($this->name(), $result->exitCode, [$result]);

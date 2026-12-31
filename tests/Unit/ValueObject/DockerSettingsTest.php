@@ -6,6 +6,7 @@ namespace KaririCode\Devkit\Tests\Unit\ValueObject;
 
 use KaririCode\Devkit\Core\DockerConfiguration;
 use KaririCode\Devkit\Exception\ConfigurationException;
+use KaririCode\Devkit\Exception\InvalidDevkitConfigurationException;
 use KaririCode\Devkit\ValueObject\DockerSettings;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -15,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 
 #[CoversClass(DockerSettings::class)]
 #[CoversClass(DockerConfiguration::class)]
+#[CoversClass(InvalidDevkitConfigurationException::class)]
 #[UsesClass(ConfigurationException::class)]
 final class DockerSettingsTest extends TestCase
 {

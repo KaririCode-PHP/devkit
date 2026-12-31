@@ -11,11 +11,15 @@ use KaririCode\Devkit\Exception\InvalidComposerAuditJsonException;
 use KaririCode\Devkit\Exception\InvalidComposerAuditReportException;
 use KaririCode\Devkit\Exception\UnauditableComposerLockException;
 use KaririCode\Devkit\Exception\UnsupportedComposerAuditVersionException;
+use KaririCode\Devkit\ValueObject\PackageName;
+use KaririCode\Devkit\ValueObject\Sha256;
 use stdClass;
 
 /**
- * Composer JSON audit protocol; never exports descriptions, URLs or raw output.
- * The project lock and the DevKit toolchain lock are separate providers, so their findings never merge.
+ * Runs `composer audit` over one lock file and reads its JSON report into findings: never a description, a URL or the
+ * raw output. The project lock and the DevKit toolchain lock are separate providers, so their findings never merge.
+ *
+ * @internal
  */
 final readonly class ComposerAuditAdapter implements ScanProvider
 {
@@ -25,11 +29,23 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     /** Composer prints this on stderr, and no report, when the lock lists no package. */
     private const string NO_PACKAGES = 'No packages - skipping audit.';
 
+    /** The largest composer.json that is read: 1 MiB. */
+    private const int MANIFEST_BYTES = 1_048_576;
+
+    /** The deepest nesting of a manifest that is decoded. */
+    private const int MAX_DEPTH = 64;
+
+    /** The deepest nesting of a report that is decoded. */
+    private const int REPORT_DEPTH = 32;
+
+    /** The highest exit status of a process: Composer before 2.8.4 ends with the number of packages, up to this. */
+    private const int MAX_EXIT_CODE = 255;
+
     /**
      * @param string $root Project root; Composer runs there
      * @param bool $toolchain Audit `.kcode/composer.lock`, the resolved toolchain lock, instead of the project lock
      */
-    public function __construct(private string $version, private string $sha256, private string $root, private bool $toolchain = false)
+    public function __construct(private string $version, private Sha256 $sha256, private string $root, private bool $toolchain = false)
     {
         if (! self::supports($version)) {
             throw UnsupportedComposerAuditVersionException::unsupported();
@@ -70,8 +86,8 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     private function targetRefusal(bool $governedTransport): ?string
     {
         $directory = $this->toolchain ? $this->root . '/.kcode' : $this->root;
-        $manifest = @file_get_contents($directory . '/composer.json', false, null, 0, 1_048_577);
-        if (false === $manifest || \strlen($manifest) > 1_048_576 || ! is_file($directory . '/composer.lock')) {
+        $manifest = @file_get_contents($directory . '/composer.json', false, null, 0, self::MANIFEST_BYTES + 1);
+        if (false === $manifest || \strlen($manifest) > self::MANIFEST_BYTES || ! is_file($directory . '/composer.lock')) {
             return $this->toolchain
                 ? 'The toolchain lock is missing: .kcode/composer.json and .kcode/composer.lock are required; run kcode init first.'
                 : 'A composer.json of at most 1 MiB and a composer.lock are required in the project root.';
@@ -84,7 +100,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     private function manifestRefusal(string $manifest, bool $governedTransport): ?string
     {
         try {
-            $project = json_decode($manifest, false, 64, JSON_THROW_ON_ERROR);
+            $project = json_decode($manifest, false, self::MAX_DEPTH, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             return 'The audited composer.json is not a valid JSON object.';
         }
@@ -195,7 +211,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
     private function report(string $stdout): stdClass
     {
         try {
-            $report = Decoded::object(json_decode($stdout, associative: false, depth: 32, flags: JSON_THROW_ON_ERROR));
+            $report = Decoded::object(json_decode($stdout, associative: false, depth: self::REPORT_DEPTH, flags: JSON_THROW_ON_ERROR));
         } catch (JsonException $failure) {
             throw InvalidComposerAuditJsonException::decodingFailed($failure);
         }
@@ -235,26 +251,28 @@ final readonly class ComposerAuditAdapter implements ScanProvider
         if (! $advisory instanceof stdClass || ($advisory->packageName ?? null) !== $package || null === $id) {
             throw InvalidComposerAuditReportException::invalidAdvisoryIdentity();
         }
-        $severity = $this->severity($advisory->severity ?? 'unknown');
+        $severity = $this->severity($advisory->severity ?? null);
         $cve = $this->cve($advisory->cve ?? null);
 
-        return $this->finding($package, $id, $severity, $cve);
+        return $this->finding($package, $id, new FindingClassification($severity, cve: $cve));
     }
 
     /** Composer grades an advisory from low to critical; any other grade is unknown. */
-    private function severity(mixed $declared): string
+    private function severity(mixed $declared): Severity
     {
-        return \is_string($declared) && \in_array($declared, ['low', 'medium', 'high', 'critical', 'unknown'], true) ? $declared : 'unknown';
+        $severity = Severity::tryFrom(Decoded::string($declared) ?? '');
+
+        return null === $severity || Severity::Info === $severity ? Severity::Unknown : $severity;
     }
 
     /** The CVE an advisory names, if any; anything but a CVE identifier is refused. */
-    private function cve(mixed $declared): ?string
+    private function cve(mixed $declared): ?CveId
     {
-        if (null !== $declared && (! \is_string($declared) || 1 !== preg_match('/\ACVE-[0-9]{4}-[0-9]{4,16}\z/', $declared))) {
-            throw InvalidComposerAuditReportException::invalidAdvisoryCve();
+        if (null === $declared) {
+            return null;
         }
 
-        return $declared;
+        return CveId::tryFrom(\is_string($declared) ? $declared : '') ?? throw InvalidComposerAuditReportException::invalidAdvisoryCve();
     }
 
     /**
@@ -268,7 +286,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
             if (null !== $replacement && ! \is_string($replacement)) {
                 throw InvalidComposerAuditReportException::invalidAbandonedPackage();
             }
-            $findings[] = $this->finding($package, 'composer-abandoned', 'unknown', null);
+            $findings[] = $this->finding($package, 'composer-abandoned', new FindingClassification(Severity::Unknown));
         }
 
         return $findings;
@@ -287,7 +305,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
             return (0 === $vulnerablePackages ? 0 : 1) | (0 === $abandonedPackages ? 0 : 2);
         }
 
-        return min(255, $vulnerablePackages + $abandonedPackages);
+        return min(self::MAX_EXIT_CODE, $vulnerablePackages + $abandonedPackages);
     }
 
     /** Composer accepts `"packagist.org": false` as a map entry or as a one-key list entry; `packagist` is the legacy name. */
@@ -326,7 +344,7 @@ final readonly class ComposerAuditAdapter implements ScanProvider
         $entries = (array) $value;
         // The array cast turns a numeric JSON object name into an integer key; reject it as a package name.
         foreach (array_keys($entries) as $package) {
-            if (! \is_string($package) || 1 !== preg_match('~\A[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*\z~', $package)) {
+            if (! \is_string($package) || ! PackageName::tryFrom($package) instanceof PackageName) {
                 throw InvalidComposerAuditReportException::invalidPackageName();
             }
         }
@@ -334,14 +352,19 @@ final readonly class ComposerAuditAdapter implements ScanProvider
         return Decoded::map($entries) ?? [];
     }
 
-    private function finding(string $package, string $rule, string $severity, ?string $cve): SecurityFinding
+    private function finding(string $package, string $rule, FindingClassification $classification): SecurityFinding
     {
-        return SecurityFinding::fromArray([
-            'schema_version' => '1.0', 'provider' => $this->id(), 'provider_version' => $this->version,
-            'provider_sha256' => $this->sha256, 'category' => 'sca', 'subject_kind' => 'package',
-            'subject' => $package, 'line' => null, 'rule' => $rule, 'occurrence' => $rule,
-            'severity' => $severity, 'confidence' => 'unknown', 'cve' => $cve, 'cwe' => null,
-            'cvss_tenths' => null, 'cvss_vector' => null,
-        ]);
+        return new SecurityFinding(
+            provider: $this->id(),
+            providerVersion: $this->version,
+            providerSha256: $this->sha256,
+            category: FindingCategory::Sca,
+            subjectKind: SubjectKind::Package,
+            subject: $package,
+            line: null,
+            rule: $rule,
+            occurrence: $rule,
+            classification: $classification,
+        );
     }
 }

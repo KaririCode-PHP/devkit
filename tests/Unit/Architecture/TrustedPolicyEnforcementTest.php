@@ -4,13 +4,22 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Tests\Unit\Architecture;
 
+use KaririCode\Devkit\Architecture\ObservationContext;
+use KaririCode\Devkit\Architecture\ObservationExecution;
+use KaririCode\Devkit\Architecture\ObservationSubject;
+use KaririCode\Devkit\Architecture\ObservationVerifier;
+use KaririCode\Devkit\Architecture\TrustedPolicy;
 use KaririCode\Devkit\Architecture\TrustedPolicyEnforcement;
+use KaririCode\Devkit\Architecture\VerifierOutcome;
+use KaririCode\Devkit\ValueObject\GitRevision;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(TrustedPolicyEnforcement::class)]
+#[CoversClass(TrustedPolicy::class)]
 #[Group('fail-closed')]
 final class TrustedPolicyEnforcementTest extends TestCase
 {
@@ -64,38 +73,39 @@ final class TrustedPolicyEnforcementTest extends TestCase
     public function contextMustMatchPolicy(): void
     {
         $policy = $this->policy('{}');
-        $context = [
-            'requirementId' => 'I1',
-            'subject' => ['catalogSha256' => $policy['catalogSha256']],
-            'verifier' => ['id' => 'v', 'sha256' => str_repeat('a', 64)],
-        ];
+        $catalog = Sha256::of('{}');
+        $digest = Sha256::from(str_repeat('a', 64));
         $enforcement = new TrustedPolicyEnforcement();
-        self::assertTrue($enforcement->acceptsContext($policy, $context));
+        self::assertTrue($enforcement->acceptsContext($policy, $this->context('I1', $catalog, new ObservationVerifier('v', $digest))));
         foreach ([
-            ['requirementId' => 'I2'],
-            ['requirementId' => []],
-            ['verifier' => []],
-            ['verifier' => ['id' => 'v']],
-            ['verifier' => ['id' => [], 'sha256' => str_repeat('a', 64)]],
-            ['subject' => ['catalogSha256' => str_repeat('b', 64)]],
-            ['verifier' => ['id' => 'other', 'sha256' => str_repeat('a', 64)]],
-            ['verifier' => ['id' => 'v', 'sha256' => str_repeat('b', 64)]],
-        ] as $override) {
-            self::assertFalse($enforcement->acceptsContext($policy, array_replace($context, $override)));
+            'another requirement' => $this->context('I2', $catalog, new ObservationVerifier('v', $digest)),
+            'another catalog' => $this->context('I1', Sha256::from(str_repeat('b', 64)), new ObservationVerifier('v', $digest)),
+            'a verifier of another requirement' => $this->context('I1', $catalog, new ObservationVerifier('other', $digest)),
+            'another build of the verifier' => $this->context('I1', $catalog, new ObservationVerifier('v', Sha256::from(str_repeat('b', 64)))),
+        ] as $case => $context) {
+            self::assertFalse($enforcement->acceptsContext($policy, $context), $case);
         }
+        $unregistered = new TrustedPolicy($catalog, ['I1' => true], ['other' => $digest], ['I1' => 'v']);
+        self::assertFalse($enforcement->acceptsContext($unregistered, $this->context('I1', $catalog, new ObservationVerifier('v', $digest))));
     }
 
-    /** @return array{schemaVersion: string, specification: string, arfa: string, catalogSha256: string, required: array<string, bool>, verifiers: array<string, string>, requirementVerifiers: array<string, string>} */
-    private function policy(string $catalog): array
+    private function context(string $requirement, Sha256 $catalogSha256, ObservationVerifier $verifier): ObservationContext
     {
-        return [
-            'schemaVersion' => '0.2',
-            'specification' => '4.8.1',
-            'arfa' => '1.3',
-            'catalogSha256' => hash('sha256', $catalog),
-            'required' => ['I1' => true],
-            'verifiers' => ['v' => str_repeat('a', 64), 'other' => str_repeat('a', 64)],
-            'requirementVerifiers' => ['I1' => 'v'],
-        ];
+        return new ObservationContext(
+            $requirement,
+            new ObservationSubject('owner/repo', GitRevision::from(str_repeat('a', 40)), $catalogSha256, Sha256::from(str_repeat('c', 64))),
+            $verifier,
+            new ObservationExecution('run-1', VerifierOutcome::Completed, Sha256::from(str_repeat('d', 64))),
+        );
+    }
+
+    private function policy(string $catalog): TrustedPolicy
+    {
+        return new TrustedPolicy(
+            catalogSha256: Sha256::of($catalog),
+            required: ['I1' => true],
+            verifiers: ['v' => Sha256::from(str_repeat('a', 64)), 'other' => Sha256::from(str_repeat('a', 64))],
+            requirementVerifiers: ['I1' => 'v'],
+        );
     }
 }

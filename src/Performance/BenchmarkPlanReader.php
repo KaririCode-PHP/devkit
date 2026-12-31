@@ -4,16 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Performance;
 
-use InvalidArgumentException;
 use KaririCode\Devkit\Core\Decoded;
 use KaririCode\Devkit\Core\SpecificationPerformance;
-use KaririCode\Devkit\Exception\InvalidBenchmarkDefinitionException;
 use KaririCode\Devkit\Exception\InvalidBenchmarkModeException;
 use KaririCode\Devkit\Exception\InvalidBenchmarkPlanException;
 use KaririCode\Devkit\Exception\InvalidBenchmarkToleranceException;
 
 /**
- * The part of the `performance` entry of devkit.php that `kcode perf:cachegrind` reads:
+ * Reads the plan of the instruction gate from the `performance` entry of devkit.php:
  *
  *     'performance' => [
  *         'benchmarks' => [
@@ -28,6 +26,8 @@ use KaririCode\Devkit\Exception\InvalidBenchmarkToleranceException;
  * A script path is relative to the project root and stays inside it. What a component leaves out comes
  * from the bundled specification (§13.4): its default modes, tolerance and warm-up, and the tolerance
  * a component may set at most.
+ *
+ * @internal
  */
 final readonly class BenchmarkPlanReader
 {
@@ -54,38 +54,38 @@ final readonly class BenchmarkPlanReader
             $benchmarks,
             self::modes($settings['modes'] ?? $standard->defaultModes),
             self::tolerance($settings['tolerance'] ?? $standard->tolerance, $standard->toleranceCeiling),
-            PerformanceSettings::path($settings, 'instruction_baseline') ?? 'performance-baseline.json',
+            PerformanceSettings::path($settings, 'instruction_baseline') ?? BenchmarkPlan::DEFAULT_BASELINE,
         );
     }
 
     private static function benchmark(string $name, mixed $entry, string $root, int $warmup): Benchmark
     {
         $fields = Decoded::map($entry) ?? [];
-
-        try {
-            return new Benchmark(
-                1 === preg_match(self::NAME, $name) ? $name : throw InvalidBenchmarkDefinitionException::invalidName(),
-                self::workload($fields, $root, $warmup),
-                self::reference($fields['reference'] ?? null),
-            );
-        } catch (InvalidArgumentException $failure) {
-            throw InvalidBenchmarkPlanException::invalidDefinition($name, $failure);
+        $workload = self::workload($fields, $root, $warmup);
+        $reference = $fields['reference'] ?? null;
+        if (! $workload instanceof Workload || 1 !== preg_match(self::NAME, $name) || (null !== $reference && ! \is_string($reference))) {
+            throw InvalidBenchmarkPlanException::invalidDefinition($name);
         }
+
+        return new Benchmark($name, $workload, $reference);
     }
 
-    /** @param array<string, mixed> $fields */
-    private static function workload(array $fields, string $root, int $warmup): Workload
+    /**
+     * The workload of an entry; null when its script is not a file inside the project, or when its arguments or its
+     * warm-up are not in the form a workload takes.
+     *
+     * @param array<string, mixed> $fields
+     */
+    private static function workload(array $fields, string $root, int $default): ?Workload
     {
-        return new Workload(
-            self::script($fields['script'] ?? null, $root) ?? throw InvalidBenchmarkDefinitionException::invalidScript(),
-            Decoded::stringList($fields['arguments'] ?? []) ?? throw InvalidBenchmarkDefinitionException::invalidArguments(),
-            Decoded::int($fields['warmup'] ?? $warmup) ?? throw InvalidBenchmarkDefinitionException::invalidWarmup(),
-        );
-    }
+        $arguments = Decoded::stringList($fields['arguments'] ?? []);
+        $warmup = Decoded::int($fields['warmup'] ?? $default);
+        if (null === $arguments || null === $warmup || ! Workload::allowsWarmup($warmup)) {
+            return null;
+        }
+        $script = self::script($fields['script'] ?? null, $root);
 
-    private static function reference(mixed $reference): ?string
-    {
-        return null === $reference || \is_string($reference) ? $reference : throw InvalidBenchmarkDefinitionException::invalidReference();
+        return null === $script ? null : new Workload($script, $arguments, $warmup);
     }
 
     /** The real path of a script inside the project root; null for anything else. */
@@ -109,7 +109,7 @@ final readonly class BenchmarkPlanReader
     }
 
     /** @return list<RunMode> */
-    public static function modes(mixed $value): array
+    private static function modes(mixed $value): array
     {
         $modes = [];
         foreach (Decoded::stringList($value) ?? [] as $mode) {

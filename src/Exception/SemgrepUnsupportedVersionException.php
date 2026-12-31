@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * The adapter does not know the output of the configured Semgrep version.
+ *
+ * @internal
+ */
 final class SemgrepUnsupportedVersionException extends InvalidArgumentException implements Configuration
 {
     private function __construct()

@@ -13,10 +13,17 @@ use KaririCode\Devkit\Exception\InvalidActiveScanAuthorizationException;
  * Owner authorization of an active scan: the application origins that may be attacked. An active scan sends
  * requests built to break the application, so its target is named twice: on the command line, and in this
  * document, whose SHA-256 comes from a channel the scanned project cannot change.
+ *
+ * @internal
  */
 final readonly class ActiveScanAuthorization
 {
+    private const string VERSION = '1.0';
+
     private const int MAX_TARGETS = 16;
+
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 4;
 
     /** @param non-empty-list<string> $targets Authorized origins, in ascending order */
     private function __construct(public array $targets) {}
@@ -29,7 +36,7 @@ final readonly class ActiveScanAuthorization
     public static function fromJson(string $json): self
     {
         try {
-            $listed = self::listedTargets(json_decode($json, true, 4, JSON_THROW_ON_ERROR));
+            $listed = self::listedTargets(json_decode($json, true, self::MAX_DEPTH, JSON_THROW_ON_ERROR));
         } catch (JsonException $failure) {
             throw InvalidActiveScanAuthorizationException::invalidJson($failure);
         }
@@ -45,7 +52,7 @@ final readonly class ActiveScanAuthorization
             $authorized[] = $target;
         }
         // Exact canonical representation rejects another property, duplicate names and noncanonical input.
-        $canonical = json_encode(['authorized_targets' => $authorized, 'schema_version' => '1.0'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        $canonical = json_encode(['authorized_targets' => $authorized, 'schema_version' => self::VERSION], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         if (! hash_equals($canonical, $json)) {
             throw InvalidActiveScanAuthorizationException::nonCanonicalDocument();
         }
@@ -62,7 +69,7 @@ final readonly class ActiveScanAuthorization
     {
         $document = Decoded::array($data);
         $targets = Decoded::array($document['authorized_targets'] ?? null);
-        if (null === $document || '1.0' !== ($document['schema_version'] ?? null)
+        if (null === $document || self::VERSION !== ($document['schema_version'] ?? null)
             || null === $targets || ! array_is_list($targets) || [] === $targets || \count($targets) > self::MAX_TARGETS) {
             throw InvalidActiveScanAuthorizationException::invalidDocument();
         }

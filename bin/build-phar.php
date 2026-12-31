@@ -11,6 +11,11 @@ declare(strict_types=1);
  * into .kcode/vendor/ of the target project via composer.
  */
 
+/** Everyone may read and run it, and only its owner may change it. */
+const READABLE_BY_ALL = 0o755;
+
+const MEGABYTE = 1_048_576;
+
 $root = dirname(__DIR__);
 $output = $root . '/build/kcode.phar';
 
@@ -18,7 +23,7 @@ if (file_exists($output)) {
     unlink($output);
 }
 
-@mkdir($root . '/build', 0o755, true);
+@mkdir($root . '/build', READABLE_BY_ALL, true);
 
 $phar = new Phar($output, 0, 'kcode.phar');
 $phar->startBuffering();
@@ -44,7 +49,7 @@ echo "  + src/: $added PHP files\n";
 
 // Bundle only the allowlisted quality resources, with no project-specific
 // baselines or generated artifacts.
-foreach (['complexity.php', 'cognitive/CognitiveComplexity.php', 'cognitive/LegacyCognitiveTransport.php', 'cognitive/LegacyClassComplexity.php', 'cognitive/MethodComplexityRule.php', 'cognitive/LegacyClassComplexityRule.php', 'cognitive/bootstrap.php', 'cognitive/extension.neon', 'secret-scan.php', 'sbom.php', 'config-providers.php', 'coverage-evidence.php', 'perf-audit.php', 'perf-profile.php'] as $script) {
+foreach (['complexity.php', 'cognitive/CognitiveComplexity.php', 'cognitive/LegacyCognitiveTransport.php', 'cognitive/LegacyClassComplexity.php', 'cognitive/MethodComplexityRule.php', 'cognitive/LegacyClassComplexityRule.php', 'cognitive/bootstrap.php', 'cognitive/extension.neon', 'secret-scan.php', 'sbom.php', 'config-providers.php', 'coverage-evidence.php', 'mutation-declarations.php', 'perf-audit.php', 'perf-profile.php'] as $script) {
     $relative = 'resources/quality/' . $script;
     $contents = file_get_contents($root . '/' . $relative);
     if ($contents === false) {
@@ -52,7 +57,7 @@ foreach (['complexity.php', 'cognitive/CognitiveComplexity.php', 'cognitive/Lega
     }
     $phar[$relative] = $contents;
 }
-echo "  + resources/quality/: 14 scripts and extension resources\n";
+echo "  + resources/quality/: 15 scripts and extension resources\n";
 
 // Rules the Semgrep providers hand to the external tool.
 foreach (['semgrep-php.yaml', 'semgrep-config.yaml', 'public-valkey-provenance.json'] as $ruleset) {
@@ -167,12 +172,12 @@ echo "  + stub (bin/kcode entry point)\n";
 // ── 5. Finalize ─────────────────────────────────────────────
 $phar->stopBuffering();
 $phar->compressFiles(Phar::GZ);
-chmod($output, 0o755);
+chmod($output, READABLE_BY_ALL);
 
 $bytes = filesize($output);
 if ($bytes === false) {
     throw new RuntimeException('Cannot read the size of ' . $output);
 }
-$size = round($bytes / 1_048_576, 2);
+$size = round($bytes / MEGABYTE, 2);
 echo "\n✅ Built: $output ($size MB)\n";
 echo "   Files: " . count($phar) . "\n";

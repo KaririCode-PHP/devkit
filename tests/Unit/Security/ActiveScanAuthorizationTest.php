@@ -9,6 +9,7 @@ use KaririCode\Devkit\Exception\InvalidActiveScanAuthorizationException;
 use KaririCode\Devkit\Security\ActiveScanAuthorization;
 use KaririCode\Devkit\Security\LoopbackTarget;
 use KaririCode\Devkit\Security\TrustedPolicyLoader;
+use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -96,9 +97,9 @@ final class ActiveScanAuthorizationTest extends TestCase
     #[Test]
     public function isAdmittedOnlyUnderTheDigestOfItsBytes(): void
     {
-        $this->assertSame(['http://127.0.0.1:8080'], TrustedPolicyLoader::authorization(self::ONE, hash('sha256', self::ONE))->targets);
+        $this->assertSame(['http://127.0.0.1:8080'], TrustedPolicyLoader::authorization(self::ONE, Sha256::of(self::ONE))->targets);
 
-        foreach ([str_repeat('0', 64), strtoupper(hash('sha256', self::ONE)), hash('sha256', self::ONE . ' '), ''] as $digest) {
+        foreach ([Sha256::from(str_repeat('0', 64)), Sha256::of(self::ONE . ' '), Sha256::of('')] as $digest) {
             try {
                 TrustedPolicyLoader::authorization(self::ONE, $digest);
                 $this->fail('A document was admitted under another digest.');
@@ -116,7 +117,7 @@ final class ActiveScanAuthorizationTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Owner document integrity check failed.');
-        TrustedPolicyLoader::authorization($large, hash('sha256', $large));
+        TrustedPolicyLoader::authorization($large, Sha256::of($large));
     }
 
     /** The published schema describes the same documents, in the regular expression dialect of JSON Schema. */

@@ -11,11 +11,13 @@ use Override;
 use const PHP_EOL;
 
 /**
- * Generates `.kcode/docker/php.ini`, bind-mounted into the PHP container.
+ * Generates `.kcode/docker/php.ini`, the PHP settings of the container of the project, which mounts the file.
  *
  * Replaces the per-component `.docker/php/kariricode-php.ini`. Xdebug is
  * installed but off by default; `XDEBUG_MODE=debug kcode test --docker`
  * turns it on for one run, because kcode forwards XDEBUG_* variables.
+ *
+ * @internal
  *
  * @since 1.2.0
  */

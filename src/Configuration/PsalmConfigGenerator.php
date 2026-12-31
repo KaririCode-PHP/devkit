@@ -9,7 +9,9 @@ use KaririCode\Devkit\Core\ProjectContext;
 use Override;
 
 /**
- * Generates `.kcode/psalm.xml`.
+ * Generates `.kcode/psalm.xml`, which tells Psalm the error level and the source directories.
+ *
+ * @internal
  *
  * @since 1.0.0
  */

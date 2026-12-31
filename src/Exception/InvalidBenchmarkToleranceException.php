@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Configuration;
 
+/**
+ * The tolerance of the instruction gate is outside the accepted range.
+ *
+ * @internal
+ */
 final class InvalidBenchmarkToleranceException extends InvalidArgumentException implements Configuration
 {
     private function __construct(string $message, public readonly float $ceiling)

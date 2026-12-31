@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Core;
 
 use KaririCode\Devkit\Core\DevkitConfig;
+use KaririCode\Devkit\Core\DevkitConfigChange;
 use KaririCode\Devkit\Core\DevkitConfigWriter;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -34,7 +35,7 @@ final class DevkitConfigWriterTest extends TestCase
     #[Test]
     public function writesAMinimalFileWhenNoneExists(): void
     {
-        $this->assertTrue($this->writer->addTools($this->root, ['mockery/mockery' => '^1.6', 'infection/infection' => '^0.29']));
+        $this->assertSame(DevkitConfigChange::InPlace, $this->writer->addTools($this->root, ['mockery/mockery' => '^1.6', 'infection/infection' => '^0.29']));
 
         $config = new DevkitConfig($this->root);
 
@@ -57,7 +58,7 @@ final class DevkitConfigWriterTest extends TestCase
 
             PHP);
 
-        $this->assertTrue($this->writer->addTools($this->root, ['mockery/mockery' => '^1.6']));
+        $this->assertSame(DevkitConfigChange::InPlace, $this->writer->addTools($this->root, ['mockery/mockery' => '^1.6']));
 
         $config = new DevkitConfig($this->root);
 
@@ -72,7 +73,7 @@ final class DevkitConfigWriterTest extends TestCase
         $original = "<?php\n\nreturn ['tools' => ['mockery/mockery' => '^1.6']];\n";
         file_put_contents($this->root . '/devkit.php', $original);
 
-        $this->assertTrue($this->writer->addTools($this->root, ['mockery/mockery' => '^1.5']));
+        $this->assertSame(DevkitConfigChange::InPlace, $this->writer->addTools($this->root, ['mockery/mockery' => '^1.5']));
         $this->assertSame($original, file_get_contents($this->root . '/devkit.php'));
     }
 
@@ -82,7 +83,7 @@ final class DevkitConfigWriterTest extends TestCase
         $original = "<?php\n\nreturn ['tools' => ['phpunit' => '^12.5']];\n";
         file_put_contents($this->root . '/devkit.php', $original);
 
-        $this->assertFalse($this->writer->addTools($this->root, ['mockery/mockery' => '^1.6']));
+        $this->assertSame(DevkitConfigChange::LeftToTheUser, $this->writer->addTools($this->root, ['mockery/mockery' => '^1.6']));
         $this->assertSame($original, file_get_contents($this->root . '/devkit.php'));
     }
 
@@ -90,10 +91,10 @@ final class DevkitConfigWriterTest extends TestCase
     public function refusesFilesItCannotParseOrPatch(): void
     {
         file_put_contents($this->root . '/devkit.php', "<?php\n\nreturn 'not an array';\n");
-        $this->assertFalse($this->writer->addTools($this->root, ['mockery/mockery' => '^1.6']));
+        $this->assertSame(DevkitConfigChange::LeftToTheUser, $this->writer->addTools($this->root, ['mockery/mockery' => '^1.6']));
 
         file_put_contents($this->root . '/devkit.php', "<?php\n\nreturn array('phpstan_level' => 8);\n");
-        $this->assertFalse($this->writer->addTools($this->root, ['mockery/mockery' => '^1.6']));
+        $this->assertSame(DevkitConfigChange::LeftToTheUser, $this->writer->addTools($this->root, ['mockery/mockery' => '^1.6']));
     }
 
     #[Test]
@@ -102,8 +103,8 @@ final class DevkitConfigWriterTest extends TestCase
         foreach (["<?php\n\nreturn [\n", "<?php\n\nthrow new RuntimeException('Broken.');\n", "<?php\n\nreturn 'not an array';\n"] as $original) {
             file_put_contents($this->root . '/devkit.php', $original);
 
-            $this->assertFalse($this->writer->enableRootConfigs($this->root));
-            $this->assertFalse($this->writer->addTools($this->root, ['mockery/mockery' => '^1.6']));
+            $this->assertSame(DevkitConfigChange::LeftToTheUser, $this->writer->enableRootConfigs($this->root));
+            $this->assertSame(DevkitConfigChange::LeftToTheUser, $this->writer->addTools($this->root, ['mockery/mockery' => '^1.6']));
             $this->assertSame($original, file_get_contents($this->root . '/devkit.php'));
         }
     }
@@ -111,7 +112,7 @@ final class DevkitConfigWriterTest extends TestCase
     #[Test]
     public function enableRootConfigsWritesAMinimalFile(): void
     {
-        $this->assertTrue($this->writer->enableRootConfigs($this->root));
+        $this->assertSame(DevkitConfigChange::InPlace, $this->writer->enableRootConfigs($this->root));
 
         $this->assertTrue(new DevkitConfig($this->root)->bool('root_configs', false));
     }
@@ -121,7 +122,7 @@ final class DevkitConfigWriterTest extends TestCase
     {
         file_put_contents($this->root . '/devkit.php', "<?php\n\nreturn [\n    'tools' => ['mockery/mockery' => '^1.6'],\n];\n");
 
-        $this->assertTrue($this->writer->enableRootConfigs($this->root));
+        $this->assertSame(DevkitConfigChange::InPlace, $this->writer->enableRootConfigs($this->root));
 
         $config = new DevkitConfig($this->root);
 
@@ -133,19 +134,19 @@ final class DevkitConfigWriterTest extends TestCase
     public function enableRootConfigsRespectsAnExplicitValue(): void
     {
         file_put_contents($this->root . '/devkit.php', "<?php\n\nreturn ['root_configs' => true];\n");
-        $this->assertTrue($this->writer->enableRootConfigs($this->root));
+        $this->assertSame(DevkitConfigChange::InPlace, $this->writer->enableRootConfigs($this->root));
 
         $disabled = "<?php\n\nreturn ['root_configs' => false];\n";
         file_put_contents($this->root . '/devkit.php', $disabled);
 
-        $this->assertFalse($this->writer->enableRootConfigs($this->root));
+        $this->assertSame(DevkitConfigChange::LeftToTheUser, $this->writer->enableRootConfigs($this->root));
         $this->assertSame($disabled, file_get_contents($this->root . '/devkit.php'));
     }
 
     #[Test]
     public function nothingToAddIsASuccess(): void
     {
-        $this->assertTrue($this->writer->addTools($this->root, []));
+        $this->assertSame(DevkitConfigChange::InPlace, $this->writer->addTools($this->root, []));
         $this->assertFileDoesNotExist($this->root . '/devkit.php');
     }
 }

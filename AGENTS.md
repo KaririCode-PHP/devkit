@@ -42,20 +42,27 @@ php -d phar.readonly=0 bin/build-phar.php && php build/kcode.phar --version
 
 `kcode analyse`, `kcode test` and `kcode cs:fix` run the configurations committed at the root
 (`devkit.php` sets `root_configs`), which cover the bundled scripts, the PHAR builder and the launcher with
-`src/`. Psalm and Rector check those three with the generated configurations, Psalm at `errorLevel` 3
-([ADR-026](docs/adr/ADR-026-devkit-meets-the-specification-gate.md)).
+`src/` ([ADR-047](docs/adr/ADR-047-scripts-meet-the-gate.md)). CI also checks those three with the configurations
+that `kcode init` generates, the only ones of Rector:
 
 ```bash
 php bin/kcode run psalm --config=.kcode/psalm.xml --no-progress resources/quality bin/build-phar.php bin/kcode
 php bin/kcode run rector process --config=.kcode/rector.php --dry-run resources/quality bin/build-phar.php bin/kcode
 ```
 
-The security gate scans the committed tree with the six providers of `kcode security:scan`; it needs a
-clean checkout and the pinned Gitleaks and Semgrep that CI installs:
+The Psalm command needs the Excimer extension, whose classes `resources/quality/perf-profile.php` uses. Without it Psalm
+reports them as undefined and ends with 2.
+
+The security gate audits both locks, scans for secrets, runs the `fail-closed` tests and scans the committed tree with
+the six providers of `kcode security:scan`. It needs a clean checkout and, on the `PATH`, the releases of Gitleaks and
+Semgrep that [ci.yml](.github/workflows/ci.yml) pins:
 
 ```bash
-php tests/security-self-scan.php --composer=<file> --psalm=vendor/vimeo/psalm/psalm --gitleaks=<file> --semgrep=<file>
+composer security
 ```
+
+`composer.lock` and `devkit.lock` are committed. Update a lock in a change of its own, with the steps in
+[Building](docs/BUILDING.md#update-a-lock).
 
 CI runs the tests with `--coverage` and pcov; without pcov or Xdebug, the test of `coverage:evidence` is
 skipped. The coverage counts the `bin/kcode` processes the integration tests start
@@ -77,10 +84,14 @@ change that makes it.
 - Keep PHPStan `level: max` and Psalm `errorLevel="1"` clean without a baseline or a suppression, and do
   not lower a gate to make a change pass ([ADR-026](docs/adr/ADR-026-devkit-meets-the-specification-gate.md)).
   Type a decoded value where it is read, with `Decoded` or a typed reader of `DevkitConfig`, instead of a
-  cast or an annotation. The one suppression marks code that does on purpose what Psalm forbids:
-  `InternalMethod` on `testsPerLine()` in `resources/quality/coverage-evidence.php`, which reads data
-  that php-code-coverage marks internal and that no public API of it gives
-  ([ADR-021](docs/adr/ADR-021-devkit-gates-itself.md)). Do not add another to make a change pass.
+  cast or an annotation. Two suppressions exist: `InternalMethod` on `testsPerLine()` in
+  `resources/quality/coverage-evidence.php`, which reads data that php-code-coverage marks internal and
+  that no public API of it gives ([ADR-021](docs/adr/ADR-021-devkit-gates-itself.md)), and
+  `UnresolvableInclude` in `psalm.xml.dist`, for the three files that load a file whose path is known at
+  run time only ([ADR-047](docs/adr/ADR-047-scripts-meet-the-gate.md)). Do not add another to make a
+  change pass.
+- Return a typed object, not an array with named fields, and use an enum for a closed set
+  ([Architecture](docs/ARCHITECTURE.md)). Mark each PHP type `@internal` and say in one sentence what it is for.
 - Keep `kcode spec:check` passing, and map a security requirement you claim in `SECURITY.md` to the test
   that verifies it. A test that injects a fault into a security path and expects a denial belongs to the
   PHPUnit group `fail-closed`.

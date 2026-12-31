@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Runtime;
 use RuntimeException;
 
+/**
+ * The bundled evidence scripts cannot be copied to a private directory before they run.
+ *
+ * @internal
+ */
 final class EvidenceWorkspaceException extends RuntimeException implements Runtime
 {
     private function __construct(string $message)

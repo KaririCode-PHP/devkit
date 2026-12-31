@@ -4,95 +4,78 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Core;
 
+use KaririCode\Devkit\Documentation\ComposedMethod;
+use KaririCode\Devkit\Documentation\CompositionIssue;
+use KaririCode\Devkit\Documentation\CompositionProblem;
+use KaririCode\Devkit\Documentation\HierarchyRelation;
+use KaririCode\Devkit\Documentation\MethodComposition;
+use KaririCode\Devkit\Documentation\Origin;
+use KaririCode\Devkit\Documentation\Symbol;
+use KaririCode\Devkit\Documentation\SymbolIndex;
+use KaririCode\Devkit\Documentation\Visibility;
+
 /**
- * Conservative method composition over inventoried declarations.
+ * Works out which methods each PHP type of a project has: its own, those of its traits and those it inherits. When a
+ * declaration is missing or a rule of PHP leaves one of them in doubt, the inherited and composed ones are left out,
+ * with the reasons.
  *
- * @phpstan-import-type Method from DocumentationDeclarationDetails
- * @phpstan-import-type Relationships from DocumentationRelationships
- * @phpstan-import-type Resolved from DocumentationNamespaceResolver
- * @phpstan-import-type Context from DocumentationNamespaceResolver
- * @phpstan-type Node array{name: string, kind: string, path: string, sha256: string, methods: list<Method>, relationships: Relationships, resolvedRelationships: Resolved, namespaceContext: Context}
- * @phpstan-type Entry array{name: string, declaredName: string, owner: string, path: string, sha256: string, line: int, visibility: string, abstract: bool, final: bool, static: bool, origin: string}
- * @phpstan-type Diagnostic array{owner: string, target: string, reason: string}
- * @phpstan-type Result array{methods: array<string, Entry>, issues: list<Diagnostic>}
- * @phpstan-type Composition array{name: string, methods: list<Entry>, issues: list<Diagnostic>, complete: bool}
+ * @internal
  */
 final class DocumentationMethodComposition
 {
     /**
-     * @param list<Node> $nodes
-     * @return list<Composition>
+     * @param list<Symbol> $symbols
+     * @return list<MethodComposition>
      */
-    public function build(array $nodes): array
+    public function build(array $symbols): array
     {
-        $index = [];
-        foreach ($nodes as $node) {
-            $index[strtolower($node['name'])][] = $node;
-        }
+        $scope = new DocumentationCompositionScope(new SymbolIndex($symbols));
 
-        $reports = [];
-        foreach ($nodes as $node) {
-            $result = $this->compose($node, new DocumentationCompositionScope($index));
-            $reports[] = [
-                'name' => $node['name'],
-                'methods' => array_values($result['methods']),
-                'issues' => $result['issues'],
-                'complete' => [] === $result['issues'],
-            ];
-        }
-
-        return $reports;
+        return array_map(fn(Symbol $symbol): MethodComposition => $this->compose($symbol, $scope), $symbols);
     }
 
-    /**
-     * @param Node $node
-     * @return Result
-     */
-    private function compose(array $node, DocumentationCompositionScope $scope): array
+    private function compose(Symbol $symbol, DocumentationCompositionScope $scope): MethodComposition
     {
-        $name = $node['name'];
+        $name = $symbol->name;
         $key = strtolower($name);
-        $own = $this->declared($node);
-        if (1 !== \count($scope->index[$key] ?? [])) {
-            return ['methods' => [], 'issues' => [$this->issue($name, $name, 'ambiguous')]];
+        if (1 !== \count($scope->index->named($name))) {
+            return new MethodComposition($name, [], [new CompositionIssue($name, $name, CompositionProblem::Ambiguous)]);
         }
         if (isset($scope->active[$key])) {
-            return ['methods' => [], 'issues' => [$this->issue($name, $name, 'cycle')]];
+            return new MethodComposition($name, [], [new CompositionIssue($name, $name, CompositionProblem::Cycle)]);
         }
 
         $scope = $scope->enter($key);
         $issues = [];
-        $inherited = $this->parents($node, $scope, $issues);
-        $traits = $this->traits($node, $scope, $own, $issues);
+        $own = $this->declared($symbol);
+        $inherited = $this->parents($symbol, $scope, $issues);
+        $traits = $this->traits($symbol, $scope, $own, $issues);
         array_push($issues, ...$this->abstractTraitIssues($name, $traits, $inherited, $own));
-        foreach (array_replace($traits, $own) as $method => $entry) {
+        foreach (array_replace($traits, $own) as $method => $composed) {
             if (isset($inherited[$method])) {
-                array_push($issues, ...$this->overrideIssues($name, $method, $entry, $inherited[$method]));
+                array_push($issues, ...$this->overrideIssues($name, $method, $composed, $inherited[$method]));
             }
         }
 
         // Do not advertise inherited or composed methods if any dependency
         // or composition rule in this scope is uncertain.
-        return [
-            'methods' => [] === $issues ? array_replace($inherited, $traits, $own) : $own,
-            'issues' => $issues,
-        ];
+        return new MethodComposition($name, [] === $issues ? array_replace($inherited, $traits, $own) : $own, $issues);
     }
 
     /**
      * Report each abstract trait method that a parent also provides and the class does not declare.
      *
-     * @param array<string, Entry> $traits
-     * @param array<string, Entry> $inherited
-     * @param array<string, Entry> $own
-     * @return list<Diagnostic>
+     * @param array<string, ComposedMethod> $traits
+     * @param array<string, ComposedMethod> $inherited
+     * @param array<string, ComposedMethod> $own
+     * @return list<CompositionIssue>
      */
     private function abstractTraitIssues(string $owner, array $traits, array $inherited, array $own): array
     {
         $issues = [];
-        foreach ($traits as $method => $entry) {
-            if ($entry['abstract'] && isset($inherited[$method]) && ! isset($own[$method])) {
-                $issues[] = $this->issue($owner, $entry['name'], 'abstract-trait-parent-interaction');
+        foreach ($traits as $key => $method) {
+            if ($method->isAbstract() && isset($inherited[$key]) && ! isset($own[$key])) {
+                $issues[] = new CompositionIssue($owner, $method->name, CompositionProblem::AbstractTraitParentInteraction);
             }
         }
 
@@ -103,78 +86,59 @@ final class DocumentationMethodComposition
      * Check a method against the parent method it overrides. Overriding a final method is always an
      * issue; a constructor is otherwise compared only with an abstract parent constructor.
      *
-     * @param Entry $entry
-     * @param Entry $parent
-     * @return list<Diagnostic>
+     * @return list<CompositionIssue>
      */
-    private function overrideIssues(string $owner, string $method, array $entry, array $parent): array
+    private function overrideIssues(string $owner, string $key, ComposedMethod $method, ComposedMethod $parent): array
     {
         $issues = [];
-        if ($parent['final']) {
-            $issues[] = $this->issue($owner, $entry['name'], 'final-parent-override');
+        if ($parent->final) {
+            $issues[] = new CompositionIssue($owner, $method->name, CompositionProblem::FinalParentOverride);
         }
-        if ('__construct' === $method && ! $parent['abstract']) {
+        if ('__construct' === $key && ! $parent->isAbstract()) {
             return $issues;
         }
-        if ('public' === $parent['visibility'] && 'public' !== $entry['visibility'] || 'protected' === $parent['visibility'] && 'private' === $entry['visibility']) {
-            $issues[] = $this->issue($owner, $entry['name'], 'reduced-parent-visibility');
+        if ($method->visibility->isNarrowerThan($parent->visibility)) {
+            $issues[] = new CompositionIssue($owner, $method->name, CompositionProblem::ReducedParentVisibility);
         }
-        if ($parent['static'] !== $entry['static']) {
-            $issues[] = $this->issue($owner, $entry['name'], 'changed-parent-static');
+        if ($parent->isStatic() !== $method->isStatic()) {
+            $issues[] = new CompositionIssue($owner, $method->name, CompositionProblem::ChangedParentStatic);
         }
 
         return $issues;
     }
 
-    /**
-     * @param Node $node
-     * @return array<string, Entry>
-     */
-    private function declared(array $node): array
+    /** @return array<string, ComposedMethod> */
+    private function declared(Symbol $symbol): array
     {
         $methods = [];
-        foreach ($node['methods'] as $method) {
-            $methods[strtolower($method['name'])] = [
-                'name' => $method['name'],
-                'declaredName' => $method['name'],
-                'owner' => $node['name'],
-                'path' => $node['path'],
-                'sha256' => $node['sha256'],
-                'line' => $method['line'],
-                'visibility' => $method['visibility'],
-                'abstract' => 'interface' === $node['kind'] || \in_array('abstract', $method['modifiers'], true),
-                'final' => \in_array('final', $method['modifiers'], true),
-                'static' => \in_array('static', $method['modifiers'], true),
-                'origin' => 'declared',
-            ];
+        foreach ($symbol->methods as $method) {
+            $methods[strtolower($method->name)] = ComposedMethod::declared($method, $symbol);
         }
 
         return $methods;
     }
 
     /**
-     * @param Node $node
-     * @param list<Diagnostic> $issues
-     * @return array<string, Entry>
+     * @param list<CompositionIssue> $issues
+     * @return array<string, ComposedMethod>
      */
-    private function parents(array $node, DocumentationCompositionScope $scope, array &$issues): array
+    private function parents(Symbol $symbol, DocumentationCompositionScope $scope, array &$issues): array
     {
         $methods = [];
-        $expected = 'interface' === $node['kind'] ? 'interface' : 'class';
-        foreach ($node['resolvedRelationships']['extends'] as $target) {
-            $result = $this->dependency($node['name'], $target, $expected, $scope);
-            array_push($issues, ...$result['issues']);
-            foreach ($result['methods'] as $key => $entry) {
-                if ('private' === $entry['visibility']) {
+        foreach ($symbol->resolved->extends as $target) {
+            $parent = $this->dependency($symbol, HierarchyRelation::Extends, $target, $scope);
+            array_push($issues, ...$parent->issues);
+            foreach ($parent->methods as $key => $method) {
+                if (Visibility::Private === $method->visibility) {
                     continue;
                 }
-                $entry['origin'] = 'inherited';
-                if (isset($methods[$key]) && $methods[$key] !== $entry) {
-                    $issues[] = $this->issue($node['name'], $entry['name'], 'multiple-interface-declarations');
+                $inherited = $method->from(Origin::Inherited);
+                if (isset($methods[$key]) && ! $methods[$key]->equals($inherited)) {
+                    $issues[] = new CompositionIssue($symbol->name, $method->name, CompositionProblem::MultipleInterfaceDeclarations);
 
                     continue;
                 }
-                $methods[$key] = $entry;
+                $methods[$key] = $inherited;
             }
         }
 
@@ -182,63 +146,47 @@ final class DocumentationMethodComposition
     }
 
     /**
-     * @param Node $node
-     * @param array<string, Entry> $own
-     * @param list<Diagnostic> $issues
-     * @return array<string, Entry>
+     * @param array<string, ComposedMethod> $own
+     * @param list<CompositionIssue> $issues
+     * @return array<string, ComposedMethod>
      */
-    private function traits(array $node, DocumentationCompositionScope $scope, array $own, array &$issues): array
+    private function traits(Symbol $symbol, DocumentationCompositionScope $scope, array $own, array &$issues): array
     {
         $methods = [];
-        $resolver = new DocumentationTraitAdaptations($node['namespaceContext']);
-        foreach ($node['resolvedRelationships']['traitUses'] as $position => $group) {
+        $resolver = new DocumentationTraitAdaptations($symbol->context);
+        foreach ($symbol->resolved->traitUses as $use) {
             $candidates = [];
-            foreach ($group as $target) {
-                $result = $this->dependency($node['name'], $target, 'trait', $scope);
-                array_push($issues, ...$result['issues']);
-                $candidates[strtolower($target)] = $result['methods'];
+            foreach ($use->names as $target) {
+                $trait = $this->dependency($symbol, HierarchyRelation::Uses, $target, $scope);
+                array_push($issues, ...$trait->issues);
+                $candidates[strtolower($target)] = $trait->methods;
             }
-            $adaptations = $node['relationships']['traitUses'][$position]['adaptations'] ?? null;
-            $selection = $resolver->select($candidates, $adaptations, $own);
-            if (null !== $selection['reason']) {
-                $issues[] = $this->issue($node['name'], implode(', ', $group), $selection['reason']);
+            $selection = $resolver->select($candidates, $use->adaptations, $own);
+            if ($selection instanceof CompositionProblem) {
+                $issues[] = new CompositionIssue($symbol->name, implode(', ', $use->names), $selection);
 
                 continue;
             }
 
-            foreach ($selection['methods'] as $key => $entry) {
-                if (isset($methods[$key]) && $methods[$key] !== $entry) {
-                    $issues[] = $this->issue($node['name'], $entry['name'], 'trait-method-collision');
+            foreach ($selection as $key => $method) {
+                if (isset($methods[$key]) && ! $methods[$key]->equals($method)) {
+                    $issues[] = new CompositionIssue($symbol->name, $method->name, CompositionProblem::TraitMethodCollision);
 
                     continue;
                 }
-                $methods[$key] = $entry;
+                $methods[$key] = $method;
             }
         }
 
         return $methods;
     }
 
-    /** @return Result */
-    private function dependency(string $owner, string $target, string $expected, DocumentationCompositionScope $scope): array
+    private function dependency(Symbol $symbol, HierarchyRelation $relation, string $target, DocumentationCompositionScope $scope): MethodComposition
     {
-        $matches = $scope->index[strtolower($target)] ?? [];
-        $reason = match (true) {
-            [] === $matches => 'outside-inventory',
-            1 !== \count($matches) => 'ambiguous',
-            $matches[0]['kind'] !== $expected => 'kind-mismatch',
-            default => null,
-        };
-        if (null !== $reason) {
-            return ['methods' => [], 'issues' => [$this->issue($owner, $target, $reason)]];
-        }
+        $dependency = $scope->index->find($target, $relation->target($symbol->kind));
 
-        return $this->compose($matches[0], $scope);
-    }
-
-    /** @return Diagnostic */
-    private function issue(string $owner, string $target, string $reason): array
-    {
-        return ['owner' => $owner, 'target' => $target, 'reason' => $reason];
+        return $dependency instanceof Symbol
+            ? $this->compose($dependency, $scope)
+            : new MethodComposition($target, [], [new CompositionIssue($symbol->name, $target, $dependency)]);
     }
 }

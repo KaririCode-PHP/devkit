@@ -6,12 +6,24 @@ namespace KaririCode\Devkit\Tests\Integration;
 
 use KaririCode\Devkit\Command\AbstractPerformanceCommand;
 use KaririCode\Devkit\Command\PerfProfileCommand;
+use KaririCode\Devkit\Exception\PerformanceWorkspaceException;
+use KaririCode\Devkit\Exception\PerfProfilerUnavailableException;
+use KaririCode\Devkit\Performance\ProfileRequest;
+use KaririCode\Devkit\Performance\StackProfile;
+use KaririCode\Devkit\Performance\StackProfileReader;
+use KaririCode\Devkit\Performance\StackProfileRecord;
 use KaririCode\Devkit\Tests\Integration\Support\KcodeTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
 #[CoversClass(PerfProfileCommand::class)]
 #[CoversClass(AbstractPerformanceCommand::class)]
+#[CoversClass(ProfileRequest::class)]
+#[CoversClass(StackProfile::class)]
+#[CoversClass(StackProfileReader::class)]
+#[CoversClass(StackProfileRecord::class)]
+#[CoversClass(PerfProfilerUnavailableException::class)]
+#[CoversClass(PerformanceWorkspaceException::class)]
 final class PerfProfileCommandTest extends KcodeTestCase
 {
     private const string BUSY = <<<'WORKLOAD'
@@ -120,6 +132,21 @@ final class PerfProfileCommandTest extends KcodeTestCase
         $summary = $this->kcode(['--no-docker', 'perf:profile', 'busy.php']);
         self::assertSame(0, $summary['exitCode'], $summary['stderr']);
         self::assertStringContainsString('stack records with Excimer at 10 ms', $summary['stdout']);
+    }
+
+    #[Test]
+    public function leavesNoVariableOfTheProbeToTheWorkload(): void
+    {
+        if (! \extension_loaded('excimer')) {
+            self::markTestSkipped('The native sampling test requires Excimer, installed in the quality job.');
+        }
+        file_put_contents($this->projectRoot . '/busy.php', self::BUSY . "\nfile_put_contents(__DIR__ . '/variables', implode(' ', array_keys(get_defined_vars())));");
+
+        $result = $this->kcode(['--no-docker', 'perf:profile', 'busy.php', '--period-ms=2']);
+
+        self::assertSame(0, $result['exitCode'], $result['stderr']);
+        $variables = explode(' ', (string) file_get_contents($this->projectRoot . '/variables'));
+        self::assertSame([], array_diff($variables, ['_GET', '_POST', '_COOKIE', '_FILES', '_SERVER', '_ENV', '_REQUEST', 'argv', 'argc']));
     }
 
     /** @param list<string> $args */

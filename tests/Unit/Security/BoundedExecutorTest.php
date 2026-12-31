@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\Tests\Unit\Security;
 
 use InvalidArgumentException;
+use KaririCode\Devkit\Exception\InvalidBoundedExecutionBudgetException;
+use KaririCode\Devkit\Exception\UnsupportedBoundedExecutionEnvironmentException;
 use KaririCode\Devkit\Security\BoundedExecutor;
 use KaririCode\Devkit\Security\BoundedResult;
 use KaririCode\Devkit\Security\ExecutionBudget;
@@ -18,6 +20,8 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(BoundedResult::class)]
 #[CoversClass(ExecutionBudget::class)]
 #[CoversClass(ExecutionOutcome::class)]
+#[CoversClass(InvalidBoundedExecutionBudgetException::class)]
+#[CoversClass(UnsupportedBoundedExecutionEnvironmentException::class)]
 final class BoundedExecutorTest extends TestCase
 {
     protected function setUp(): void

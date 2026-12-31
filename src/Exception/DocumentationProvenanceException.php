@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use KaririCode\Contract\Exception\Runtime;
 use RuntimeException;
 
+/**
+ * Git did not answer which committed blobs the documentation comes from.
+ *
+ * @internal
+ */
 final class DocumentationProvenanceException extends RuntimeException implements Runtime
 {
     private function __construct(string $message, public readonly ?string $command)

@@ -9,12 +9,16 @@ use KaririCode\Devkit\Exception\PsalmIncompleteScanException;
 use KaririCode\Devkit\Exception\PsalmInvalidReportException;
 use KaririCode\Devkit\Exception\PsalmUnauditableSourceException;
 use KaririCode\Devkit\Exception\PsalmUnsupportedVersionException;
+use KaririCode\Devkit\ValueObject\Sha256;
 use ParseError;
 use stdClass;
 
 /**
- * Psalm taint analysis over the declared source directories, with a configuration written for this run.
- * Only issue type and location are kept: never the message, the code snippet or the taint trace.
+ * Runs the taint analysis of Psalm over the declared source directories, with a configuration written for this run, and
+ * reads its report into findings. Only issue type and location are kept: never the message, the code snippet or the
+ * taint trace.
+ *
+ * @internal
  */
 final readonly class PsalmTaintAdapter implements ScanProvider
 {
@@ -23,8 +27,11 @@ final readonly class PsalmTaintAdapter implements ScanProvider
     /** Psalm loads these extension stubs, which declare the SQL, XML and XPath sinks, only when asked to. */
     private const array EXTENSIONS = ['dom', 'mysqli', 'pdo', 'simplexml'];
 
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 64;
+
     /** @param string $workspace Private directory of this run; the generated Psalm configuration is written there */
-    public function __construct(private string $version, private string $sha256, private SourceScope $scope, private string $workspace)
+    public function __construct(private string $version, private Sha256 $sha256, private SourceScope $scope, private string $workspace)
     {
         if (! self::supports($version)) {
             throw PsalmUnsupportedVersionException::unsupported();
@@ -109,7 +116,7 @@ final readonly class PsalmTaintAdapter implements ScanProvider
         if (ExecutionOutcome::Completed !== $result->outcome || ! \in_array($result->exitCode, [0, 2], true) || '' !== trim($result->stderr)) {
             throw PsalmIncompleteScanException::processDidNotComplete();
         }
-        $issues = Decoded::array(json_decode($result->stdout, false, 64, JSON_THROW_ON_ERROR));
+        $issues = Decoded::array(json_decode($result->stdout, false, self::MAX_DEPTH, JSON_THROW_ON_ERROR));
         if (null === $issues || ! array_is_list($issues) || (0 === $result->exitCode) !== ([] === $issues)) {
             throw PsalmInvalidReportException::exitCodeMismatch();
         }
@@ -117,57 +124,65 @@ final readonly class PsalmTaintAdapter implements ScanProvider
         return $issues;
     }
 
-    /** The path of a taint issue within the analysed source; the issue is refused unless it is one. */
-    private function file(?string $type, ?string $path, string $prefix): string
+    /** The type of an issue; Psalm reports nothing but taint issues in this mode. */
+    private function rule(mixed $type): string
     {
-        // Two conditions: Psalm loses the null check of $path across str_starts_with in one.
-        if (null === $type || null === $path || 1 !== preg_match('/\ATainted[A-Za-z]{1,60}\z/', $type)) {
-            throw PsalmInvalidReportException::unsupportedIssue();
-        }
-        if (! str_starts_with($path, $prefix)) {
-            throw PsalmInvalidReportException::unsupportedIssue();
-        }
+        $rule = Decoded::string($type);
 
-        return substr($path, \strlen($prefix));
+        return null !== $rule && 1 === preg_match('/\ATainted[A-Za-z]{1,60}\z/', $rule) ? $rule : throw PsalmInvalidReportException::unsupportedIssue();
+    }
+
+    /** The path of an issue within the project; an issue anywhere else is refused. */
+    private function file(mixed $path): string
+    {
+        $file = Decoded::string($path);
+        $prefix = $this->scope->root . '/';
+
+        return null !== $file && str_starts_with($file, $prefix) ? substr($file, \strlen($prefix)) : throw PsalmInvalidReportException::unsupportedIssue();
     }
 
     /** @param array<string, int> $scope The files of the analysed source, as keys */
     private function finding(mixed $issue, array $scope): SecurityFinding
     {
-        $prefix = $this->scope->root . '/';
         if (! $issue instanceof stdClass) {
             throw PsalmInvalidReportException::unsupportedIssue();
         }
-        $file = $this->file(Decoded::string($issue->type ?? null), Decoded::string($issue->file_path ?? null), $prefix);
-        $position = $this->position($issue);
+        $rule = $this->rule($issue->type ?? null);
+        $file = $this->file($issue->file_path ?? null);
+        $span = $this->span($issue);
         if (! isset($scope[$file])) {
             throw PsalmInvalidReportException::issueOutsideSource();
         }
 
-        return SecurityFinding::fromArray([
-            'schema_version' => '1.0', 'provider' => self::ID, 'provider_version' => $this->version,
-            'provider_sha256' => $this->sha256, 'category' => 'sast', 'subject_kind' => 'source',
-            'subject' => $file, 'line' => $position[0], 'rule' => $issue->type,
-            'occurrence' => \sprintf('%d:%d-%d:%d', ...$position),
+        return new SecurityFinding(
+            provider: self::ID,
+            providerVersion: $this->version,
+            providerSha256: $this->sha256,
+            category: FindingCategory::Sast,
+            subjectKind: SubjectKind::Source,
+            subject: $file,
+            line: $span->startLine,
+            rule: $rule,
+            occurrence: $span->text(),
             // Psalm grades no security severity; unknown always blocks.
-            'severity' => 'unknown', 'confidence' => 'unknown', 'cve' => null, 'cwe' => null,
-            'cvss_tenths' => null, 'cvss_vector' => null,
-        ]);
+            classification: new FindingClassification(Severity::Unknown),
+        );
     }
 
-    /** @return non-empty-list<int> First line, first column, last line and last column of an issue */
-    private function position(stdClass $issue): array
+    private function span(stdClass $issue): SourceSpan
     {
-        $position = [];
-        foreach (['line_from', 'column_from', 'line_to', 'column_to'] as $field) {
-            $value = $issue->{$field} ?? null;
-            if (! \is_int($value) || $value < 1) {
-                throw PsalmInvalidReportException::invalidIssueLocation();
-            }
-            $position[] = $value;
-        }
+        return new SourceSpan(
+            startLine: $this->coordinate($issue->line_from ?? null),
+            startColumn: $this->coordinate($issue->column_from ?? null),
+            endLine: $this->coordinate($issue->line_to ?? null),
+            endColumn: $this->coordinate($issue->column_to ?? null),
+        );
+    }
 
-        return $position;
+    /** A line or a column; Psalm counts both from one. */
+    private function coordinate(mixed $value): int
+    {
+        return \is_int($value) && $value >= 1 ? $value : throw PsalmInvalidReportException::invalidIssueLocation();
     }
 
     /** Paths are relative to the project root, where the orchestrator starts Psalm. */

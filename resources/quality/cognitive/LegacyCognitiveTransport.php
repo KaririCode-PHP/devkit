@@ -13,6 +13,16 @@ use PhpParser\ParserFactory;
 use RuntimeException;
 
 /**
+ * A method of the signed exceptions, where it is and the score it keeps.
+ *
+ * @internal
+ */
+final readonly class TransportedMethod
+{
+    public function __construct(public string $path, public int $score) {}
+}
+
+/**
  * E-100: transport of the existing four signed Parser exceptions only.
  * No score or fingerprint originates from component configuration.
  *
@@ -22,7 +32,13 @@ final readonly class LegacyCognitiveTransport
 {
     public const string BASELINE = 'tools/complexity-baseline.json';
 
-    /** @param array<string, array{path: string, score: int}> $accepted */
+    /** The deepest nesting that is decoded. */
+    private const int MAX_DEPTH = 64;
+
+    /** The tolerance of the benchmark that the exceptions were signed with. */
+    private const float SIGNED_TOLERANCE = 0.01;
+
+    /** @param array<string, TransportedMethod> $accepted */
     private function __construct(private array $accepted) {}
 
     public static function load(string $root, string $manifest, string $lanes): self
@@ -54,7 +70,7 @@ final readonly class LegacyCognitiveTransport
     {
         $entry = $this->accepted[$method] ?? null;
 
-        return null !== $entry && $score === $entry['score'] && realpath($path) === $entry['path'];
+        return null !== $entry && $score === $entry->score && realpath($path) === $entry->path;
     }
 
     /** @return list<string> */
@@ -65,7 +81,7 @@ final readonly class LegacyCognitiveTransport
 
     private static function bytes(string $file): string
     {
-        $bytes = file_get_contents($file);
+        $bytes = @file_get_contents($file);
         if (false === $bytes) {
             throw new RuntimeException('E-100: required document unavailable.');
         }
@@ -76,7 +92,7 @@ final readonly class LegacyCognitiveTransport
     /** @return array<array-key, mixed> */
     private static function document(string $bytes): array
     {
-        return self::map(json_decode($bytes, true, 64, JSON_THROW_ON_ERROR));
+        return self::map(json_decode($bytes, true, self::MAX_DEPTH, JSON_THROW_ON_ERROR));
     }
 
     /** @return array<array-key, mixed> */
@@ -94,7 +110,7 @@ final readonly class LegacyCognitiveTransport
         // The committed JSON may be indented, but must use canonical string
         // escaping. A duplicate object key cannot survive this round trip.
         $compact = preg_replace('~"(?:[^"\\\\]|\\\\.)*"(*SKIP)(*F)|\\s+~s', '', $raw);
-        $encoded = json_encode(json_decode($raw, false, 64, JSON_THROW_ON_ERROR), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $encoded = json_encode(json_decode($raw, false, self::MAX_DEPTH, JSON_THROW_ON_ERROR), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if ($compact !== $encoded) {
             throw new RuntimeException('E-100: baseline has duplicate keys or noncanonical JSON encoding.');
         }
@@ -149,7 +165,7 @@ final readonly class LegacyCognitiveTransport
             'warmup' => 1,
             'reference' => null,
             'baseline' => $transport['baseline'] ?? null,
-            'tolerance' => 0.01,
+            'tolerance' => self::SIGNED_TOLERANCE,
         ];
         if (($lanes['legacy'] ?? null) !== $expected || ! \array_key_exists('problem', $lanes) || $lanes['problem'] !== null) {
             throw new RuntimeException('E-100: historical benchmark configuration changed.');
@@ -165,7 +181,7 @@ final readonly class LegacyCognitiveTransport
             throw new RuntimeException('E-100: invalid historical provenance.');
         }
         $path = self::exactPath($root, $relative);
-        if (hash_file('sha256', $path) !== $digest) {
+        if (@hash_file('sha256', $path) !== $digest) {
             throw new RuntimeException('E-100: historical artifact changed.');
         }
     }
@@ -182,7 +198,7 @@ final readonly class LegacyCognitiveTransport
 
     /** @param list<array<array-key, mixed>> $entries
      * @param array<array-key, mixed> $transport
-     * @return array<string, array{path: string, score: int}>
+     * @return array<string, TransportedMethod>
      */
     private static function validateEntries(string $root, array $entries, array $transport): array
     {
@@ -208,24 +224,22 @@ final readonly class LegacyCognitiveTransport
         $keys = array_keys($entry);
         sort($expected);
         sort($keys);
-        if ($keys !== $expected || ($entry['count'] ?? null) !== ($transport['count'] ?? null) || ($entry['reason'] ?? null) !== ($transport['reason'] ?? null)) {
+        if ($keys !== $expected || $entry['count'] !== ($transport['count'] ?? null) || $entry['reason'] !== ($transport['reason'] ?? null)) {
             throw new RuntimeException('E-100: invalid activation row.');
         }
-        if (($entry['adr'] ?? null) !== 'ADR-021' || ! \is_string($entry['rationale']) || trim($entry['rationale']) === '') {
+        if ($entry['adr'] !== 'ADR-021' || ! \is_string($entry['rationale']) || trim($entry['rationale']) === '') {
             throw new RuntimeException('E-100: historical rationale is required.');
         }
 
         return \is_string($entry['method']) ? $entry['method'] : throw new RuntimeException('E-100: invalid method identity.');
     }
 
-    /** @param array<array-key, mixed> $reference
-     * @return array{path: string, score: int}
-     */
-    private static function validateMethod(string $root, string $identity, array $reference): array
+    /** @param array<array-key, mixed> $reference */
+    private static function validateMethod(string $root, string $identity, array $reference): TransportedMethod
     {
         $relative = $reference['path'] ?? null;
         $ceiling = $reference['referenceCeiling'] ?? null;
-        if (! \is_string($relative) || ! \is_int($ceiling) || $ceiling <= 15) {
+        if (! \is_string($relative) || ! \is_int($ceiling) || $ceiling <= CognitiveComplexity::LIMIT) {
             throw new RuntimeException('E-100: invalid reference row.');
         }
         $path = self::exactPath($root, $relative);
@@ -237,7 +251,7 @@ final readonly class LegacyCognitiveTransport
             throw new RuntimeException('E-100: method fingerprint or reference score changed: ' . $identity);
         }
 
-        return ['path' => $path, 'score' => $score];
+        return new TransportedMethod($path, $score);
     }
 
     private static function findMethod(string $bytes, string $identity): ClassMethod

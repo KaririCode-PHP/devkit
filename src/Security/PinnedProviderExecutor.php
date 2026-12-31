@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
-/** No fallback to PATH or implicit installation when admission fails. */
+/**
+ * Runs a provider once its executable is the pinned one. There is no other way to run it: when admission fails, no
+ * other executable is searched for on the PATH, and none is installed.
+ *
+ * @internal
+ */
 final readonly class PinnedProviderExecutor
 {
     public function __construct(

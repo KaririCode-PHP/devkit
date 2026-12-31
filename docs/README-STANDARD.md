@@ -10,8 +10,8 @@ The layout follows the [Standard Readme specification][standard-readme],
 (§17: documentation; §26: consistent headings, an example near the
 top, tables for reference material), with the adaptations listed at the end.
 The *Limits* and *Compatibility* sections follow §17.4 and §32.3. The
-introduction, *Overview* and *Features* follow §17.2, as Specification
-4.11.0 (E-101) states it.
+introduction, *Overview* and *Features* follow §17.2, as the Specification
+states it since 4.11.0 (E-101).
 
 ## Layout
 

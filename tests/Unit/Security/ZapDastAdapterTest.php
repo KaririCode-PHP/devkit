@@ -17,8 +17,10 @@ use KaririCode\Devkit\Security\ExecutionOutcome;
 use KaririCode\Devkit\Security\LoopbackTarget;
 use KaririCode\Devkit\Security\ProviderScanReport;
 use KaririCode\Devkit\Security\SecurityFinding;
+use KaririCode\Devkit\Security\SecurityFindingRecord;
 use KaririCode\Devkit\Security\ZapDastAdapter;
 use KaririCode\Devkit\Security\ZapRuntime;
+use KaririCode\Devkit\ValueObject\Sha256;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -89,7 +91,7 @@ final class ZapDastAdapterTest extends TestCase
     {
         $this->expectException(ZapInvalidScannerConfigurationException::class);
         $this->expectExceptionMessage('Unsupported ZAP version or proxy port.');
-        new ZapDastAdapter($arguments[0], str_repeat('a', 64), $this->target(), new ZapRuntime($this->launcher, $this->workspace, $arguments[1]));
+        new ZapDastAdapter($arguments[0], Sha256::from(str_repeat('a', 64)), $this->target(), new ZapRuntime($this->launcher, $this->workspace, $arguments[1]));
     }
 
     /** @return iterable<string, array{array{0: string, 1: int}}> */
@@ -251,7 +253,7 @@ final class ZapDastAdapterTest extends TestCase
     public function refusesATemporaryDirectoryJavaOptionsCannotCarry(string $name): void
     {
         $workspace = $this->directory . '/' . $name;
-        $adapter = new ZapDastAdapter('2.17.1', str_repeat('a', 64), $this->target(), new ZapRuntime($this->launcher, $workspace, 39_001));
+        $adapter = new ZapDastAdapter('2.17.1', Sha256::from(str_repeat('a', 64)), $this->target(), new ZapRuntime($this->launcher, $workspace, 39_001));
 
         $this->assertSame('The temporary directory cannot be passed to Java: its path may hold letters, digits and the characters / . _ + - only.', $adapter->refusal());
         $this->expectException(ZapUnauditableApplicationException::class);
@@ -271,7 +273,7 @@ final class ZapDastAdapterTest extends TestCase
     #[Test]
     public function namesTheInstallationThenTheJavaHomeThenTheTemporaryDirectory(): void
     {
-        $adapter = new ZapDastAdapter('2.17.1', str_repeat('a', 64), $this->target(), new ZapRuntime($this->launcher, $this->directory . '/my files', 39_001, $this->directory . '/missing'));
+        $adapter = new ZapDastAdapter('2.17.1', Sha256::from(str_repeat('a', 64)), $this->target(), new ZapRuntime($this->launcher, $this->directory . '/my files', 39_001, $this->directory . '/missing'));
 
         $this->assertSame('--java-home must be the canonical path of a directory that holds an executable bin/java.', $adapter->refusal());
         rename($this->directory . '/zap/zap-2.17.1.jar', $this->directory . '/zap/zap-2.17.2.jar');
@@ -292,7 +294,7 @@ final class ZapDastAdapterTest extends TestCase
             $this->alert('10111', '0', '4', '-1', [['POST', '/login', 'user']]),
         ])));
 
-        $records = array_map(static fn(SecurityFinding $finding): array => $finding->toArray(), $findings);
+        $records = array_map(SecurityFindingRecord::fields(...), $findings);
         $this->assertSame([
             ['GET:/', '10038-1', 'medium', 'high', 'CWE-693'],
             ['GET:/go@Header_User-Agent', '10104', 'info', 'medium', null],
@@ -308,7 +310,7 @@ final class ZapDastAdapterTest extends TestCase
                 [$record['provider'], $record['provider_version'], $record['provider_sha256'], $record['category'], $record['subject_kind'], $record['line'], $record['occurrence'], $record['cve'], $record['cvss_tenths'], $record['cvss_vector']],
             );
         }
-        $exported = implode('', array_map(static fn(SecurityFinding $finding): string => $finding->canonicalJson(), $findings));
+        $exported = implode('', array_map(SecurityFindingRecord::canonicalJson(...), $findings));
         foreach (['canary', 'scrIpt', 'alert', 'owasp', '127.0.0.1', '%3C'] as $text) {
             $this->assertStringNotContainsString($text, $exported, $text);
         }
@@ -325,7 +327,7 @@ final class ZapDastAdapterTest extends TestCase
             $this->alert('90022', '1', '2', '550', [['GET', '/a%20b/<c>/ü', ''], ['DELETE', '/files/r$1', 'X-Forwarded-For: "x"'], ['GET', '/~user/@me/+tag', '_csrf']]),
         ])));
 
-        $subjects = array_map(static fn(SecurityFinding $finding): string => (string) $finding->toArray()['subject'], $findings);
+        $subjects = array_map(static fn(SecurityFinding $finding): string => (string) SecurityFindingRecord::fields($finding)['subject'], $findings);
         sort($subjects, SORT_STRING);
         $this->assertSame(['DELETE:/files/r_1@X-Forwarded-For:__x_', 'GET:/a_20b/_c_/__', 'GET:/item@id', 'GET:/~user/@me/+tag@_csrf'], $subjects);
     }
@@ -418,7 +420,7 @@ final class ZapDastAdapterTest extends TestCase
         // "GET:" and a path of 1,020 characters are the longest subject a finding holds.
         $longest = '/' . str_repeat('a', 1019);
         $findings = $adapter->normalize($this->completed($this->report([$this->alert('40018', '3', '2', '89', [['GET', $longest, '']])])));
-        $this->assertSame('GET:' . $longest, $findings[0]->toArray()['subject']);
+        $this->assertSame('GET:' . $longest, SecurityFindingRecord::fields($findings[0])['subject']);
         $this->assertFalse($adapter->tooLarge());
 
         $requests = [
@@ -621,7 +623,7 @@ final class ZapDastAdapterTest extends TestCase
 
     private function adapter(?string $javaHome = null): ZapDastAdapter
     {
-        return new ZapDastAdapter('2.17.1', str_repeat('a', 64), $this->target(), new ZapRuntime($this->launcher, $this->workspace, 39_001, $javaHome));
+        return new ZapDastAdapter('2.17.1', Sha256::from(str_repeat('a', 64)), $this->target(), new ZapRuntime($this->launcher, $this->workspace, 39_001, $javaHome));
     }
 
     /**

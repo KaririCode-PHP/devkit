@@ -10,27 +10,30 @@ use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 
+use KaririCode\Devkit\ValueObject\ManifestChanges;
 use KaririCode\Devkit\ValueObject\MigrationReport;
+use KaririCode\Devkit\ValueObject\ScriptRewrite;
 
 use const PHP_EOL;
 
 use stdClass;
 
 /**
- * Executes the I/O side-effects of a migration: removes files,
- * cache paths, Docker scaffolding, redundant packages and rewrites
- * Composer scripts.
+ * Applies a migration to a project: removes the files, the caches and the Docker scaffolding that Devkit replaces, and
+ * updates composer.json and devkit.php.
  *
- * Extracted from MigrationReport to preserve the Value Object's
- * immutability (ARFA 1.3 S7) and enforce Single Responsibility (S1).
+ * composer.json is decoded into objects, so empty objects such as `"require-dev": {}` or `"extra": {}` survive the
+ * rewrite.
  *
- * composer.json is decoded into objects, so empty objects such as
- * `"require-dev": {}` or `"extra": {}` survive the rewrite.
+ * @internal
  *
  * @since 1.0.0
  */
 final readonly class MigrationService
 {
+    /** What json_encode() indents each level with. */
+    private const string JSON_INDENT = '    ';
+
     public function __construct(
         private DevkitConfigWriter $configWriter = new DevkitConfigWriter(),
     ) {}
@@ -57,7 +60,7 @@ final readonly class MigrationService
      *
      * @since 1.2.1
      */
-    public function enableRootConfigs(MigrationReport $report): bool
+    public function enableRootConfigs(MigrationReport $report): DevkitConfigChange
     {
         return $this->configWriter->enableRootConfigs($report->projectRoot);
     }
@@ -69,7 +72,7 @@ final readonly class MigrationService
      */
     public function removePackagesFromComposer(MigrationReport $report): array
     {
-        return $this->rewriteComposer($report, array_keys($report->redundantPackages), [])['packages'];
+        return $this->rewriteComposer($report, array_keys($report->redundantPackages), [])->packages;
     }
 
     /**
@@ -77,13 +80,11 @@ final readonly class MigrationService
      * drop redundant packages, drop relocated packages (only when devkit.php
      * now lists them) and rewrite scripts.
      *
-     * @return array{packages: list<string>, scripts: list<string>, relocated: bool}
-     *
      * @since 1.2.0
      */
-    public function updateComposerManifest(MigrationReport $report): array
+    public function updateComposerManifest(MigrationReport $report): ManifestChanges
     {
-        $relocated = $this->configWriter->addTools($report->projectRoot, $report->relocatedPackages);
+        $relocated = DevkitConfigChange::InPlace === $this->configWriter->addTools($report->projectRoot, $report->relocatedPackages);
 
         $packages = array_keys($report->redundantPackages);
 
@@ -91,36 +92,24 @@ final readonly class MigrationService
             $packages = [...$packages, ...array_keys($report->relocatedPackages)];
         }
 
-        $scripts = [];
-
-        foreach ($report->scriptRewrites as $name => $rewrite) {
-            $scripts[$name] = $rewrite['to'];
-        }
-
-        return [...$this->rewriteComposer($report, $packages, $scripts), 'relocated' => $relocated];
+        return $this->rewriteComposer($report, $packages, $report->scriptRewrites, $relocated);
     }
 
     /**
-     * @param list<string>                       $packages Packages to drop from require-dev
-     * @param array<string, string|list<string>> $scripts  Script name → new definition
-     * @return array{packages: list<string>, scripts: list<string>}
+     * @param list<string>                 $packages Packages to drop from require-dev
+     * @param array<string, ScriptRewrite> $scripts  The rewrites, by the name of the script
      */
-    private function rewriteComposer(MigrationReport $report, array $packages, array $scripts): array
+    private function rewriteComposer(MigrationReport $report, array $packages, array $scripts, bool $relocated = true): ManifestChanges
     {
-        $none = ['packages' => [], 'scripts' => []];
+        $none = new ManifestChanges(relocated: $relocated);
         $composerManifestPath = $report->projectRoot . DIRECTORY_SEPARATOR . 'composer.json';
 
         if (! is_file($composerManifestPath)) {
             return $none;
         }
 
-        $raw = file_get_contents($composerManifestPath);
-
-        if (false === $raw) {
-            return $none;
-        }
-
-        $composer = json_decode($raw, false, 512, JSON_THROW_ON_ERROR);
+        $raw = ProjectFiles::read($composerManifestPath);
+        $composer = json_decode($raw, false, flags: JSON_THROW_ON_ERROR);
 
         if (! $composer instanceof stdClass) {
             return $none;
@@ -139,9 +128,9 @@ final readonly class MigrationService
             return $none;
         }
 
-        file_put_contents($composerManifestPath, $this->reindent($encoded, $raw) . PHP_EOL);
+        ProjectFiles::write($composerManifestPath, $this->reindent($encoded, $raw) . PHP_EOL);
 
-        return ['packages' => $removed, 'scripts' => $rewritten];
+        return new ManifestChanges($removed, $rewritten, $relocated);
     }
 
     /**
@@ -173,7 +162,7 @@ final readonly class MigrationService
     /**
      * Replace the definitions of the scripts the manifest already has, and name them.
      *
-     * @param array<string, string|list<string>> $scripts
+     * @param array<string, ScriptRewrite> $scripts
      *
      * @return list<string>
      */
@@ -186,9 +175,9 @@ final readonly class MigrationService
             return $rewritten;
         }
 
-        foreach ($scripts as $name => $definition) {
+        foreach ($scripts as $name => $rewrite) {
             if (property_exists($definitions, $name)) {
-                $definitions->{$name} = $definition;
+                $definitions->{$name} = $rewrite->to;
                 $rewritten[] = $name;
             }
         }
@@ -203,17 +192,19 @@ final readonly class MigrationService
      */
     private function reindent(string $encoded, string $original): string
     {
-        if (1 !== preg_match('/^([ \t]+)"/m', $original, $match) || '    ' === $match[1]) {
+        if (1 !== preg_match('/^([ \t]+)"/m', $original, $match) || self::JSON_INDENT === $match[1]) {
             return $encoded;
         }
 
-        $unit = $match[1];
+        return implode("\n", array_map(static fn(string $line): string => self::reindentLine($line, $match[1]), explode("\n", $encoded)));
+    }
 
-        return (string) preg_replace_callback(
-            '/^(?: {4})+/m',
-            static fn(array $spaces): string => str_repeat($unit, intdiv(\strlen($spaces[0]), 4)),
-            $encoded,
-        );
+    private static function reindentLine(string $line, string $unit): string
+    {
+        $width = \strlen(self::JSON_INDENT);
+        $levels = intdiv(strspn($line, ' '), $width);
+
+        return str_repeat($unit, $levels) . substr($line, $levels * $width);
     }
 
     /** @param list<string> $relativePaths */
@@ -225,19 +216,14 @@ final readonly class MigrationService
             $fullPath = $projectRoot . DIRECTORY_SEPARATOR . $relative;
 
             if (is_dir($fullPath) && ! is_link($fullPath)) {
-                $this->removeRecursive($fullPath);
+                ProjectFiles::removeDirectory($fullPath);
                 ++$removed;
             } elseif (is_file($fullPath) || is_link($fullPath)) {
-                unlink($fullPath);
+                ProjectFiles::removeFile($fullPath);
                 ++$removed;
             }
         }
 
         return $removed;
-    }
-
-    private function removeRecursive(string $directoryPath): void
-    {
-        DirectoryTree::remove($directoryPath);
     }
 }

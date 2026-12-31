@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use JsonException;
 use KaririCode\Contract\Exception\Runtime;
 
+/**
+ * The output of `composer audit` is not valid JSON.
+ *
+ * @internal
+ */
 final class InvalidComposerAuditJsonException extends JsonException implements Runtime
 {
     private function __construct(JsonException $previous)

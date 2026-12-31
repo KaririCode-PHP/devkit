@@ -5,12 +5,17 @@ declare(strict_types=1);
 namespace KaririCode\Devkit\ValueObject;
 
 /**
- * Immutable result of a single tool execution.
+ * Holds how one run of a tool ended: its exit status, what it printed and how long it took.
+ *
+ * @internal
  *
  * @since 1.0.0
  */
 final readonly class ToolResult
 {
+    /** The decimals of a time in seconds: a report gives it to the millisecond. */
+    public const int DECIMALS = 3;
+
     public bool $success;
 
     /**

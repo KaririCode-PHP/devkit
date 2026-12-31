@@ -7,6 +7,11 @@ namespace KaririCode\Devkit\Exception;
 use InvalidArgumentException;
 use KaririCode\Contract\Exception\Runtime;
 
+/**
+ * A provider report of a decoded evidence document is malformed.
+ *
+ * @internal
+ */
 final class InvalidEvidenceReportException extends InvalidArgumentException implements Runtime
 {
     private function __construct(string $message)

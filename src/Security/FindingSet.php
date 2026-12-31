@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Devkit\Security;
 
+/**
+ * The findings of a scan without exact duplicates, in a fixed order.
+ *
+ * @internal
+ */
 final readonly class FindingSet
 {
     /**
@@ -15,7 +20,7 @@ final readonly class FindingSet
     {
         $unique = [];
         foreach ($findings as $finding) {
-            $unique[$finding->canonicalJson()] = $finding;
+            $unique[SecurityFindingRecord::canonicalJson($finding)] = $finding;
         }
         ksort($unique, SORT_STRING);
 
