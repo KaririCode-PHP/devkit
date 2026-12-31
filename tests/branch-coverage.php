@@ -13,13 +13,16 @@ declare(strict_types=1);
  * branches it reports must be the ones of the inventory, which loads each file of src/ once. A result with any other
  * branch is refused, and a branch that no test loads counts as not taken.
  *
+ * §19.5 of the specification asks for 90% of the domain and does not say which code that is. This repository takes all of
+ * src/ as domain, so each of its directories has to reach the floor: none of them hides behind the average.
+ *
  * A result belongs to one committed tree, one toolchain and one PHP. It lies in the store under the digest of the three
  * and is never used for another. The store survives the machine when its directory does: pass one that is kept.
  *
  * Usage: php tests/branch-coverage.php [--jobs=<n>] [--part=<i>/<n>] [--store=<directory>] [--floor=<percent>] [--report=<file.json>]
  * after kcode init, with Xdebug and OPcache installed, from a clean checkout. A part measures every n-th test file from
  * the i-th on, and the count is decided by the run that finds every test file in the store.
- * Exit 0 the floor is reached, or the part is measured, 1 the floor is not reached, 2 the branches could not be counted.
+ * Exit 0 each directory reaches the floor, or the part is measured, 1 one does not, 2 the branches could not be counted.
  */
 
 use KaririCode\Devkit\Core\ProcessExecutor;
@@ -32,8 +35,18 @@ require __DIR__ . '/../vendor/autoload.php';
 require __DIR__ . '/../.kcode/vendor/autoload.php';
 
 const ROOT = __DIR__ . '/..';
-/** What each process of the count needs from PHP; a file, because the launchers that the tests start read it too. */
-const SETTINGS = ['xdebug.mode' => 'coverage', 'opcache.enable' => '1', 'opcache.enable_cli' => '1', 'opcache.optimization_level' => '0'];
+/**
+ * What each process of the count needs from PHP; a file, because the launchers that the tests start read it too. The JIT
+ * does not run beside Xdebug, and PHP warns of it in every process when the host turns it on.
+ */
+const SETTINGS = [
+    'xdebug.mode' => 'coverage',
+    'opcache.enable' => '1',
+    'opcache.enable_cli' => '1',
+    'opcache.optimization_level' => '0',
+    'opcache.jit' => 'disable',
+    'opcache.jit_buffer_size' => '0',
+];
 const PHPUNIT = ['.kcode/vendor/bin/phpunit', '--configuration', 'phpunit.xml.dist', '--no-coverage', '--no-logging', '--colors=never'];
 /** A test file with any issue has no result: a test that did not run took no branch. */
 const STRICT = ['--fail-on-risky', '--fail-on-warning', '--fail-on-skipped', '--fail-on-incomplete', '--do-not-cache-result', '--order-by=default', '--no-progress'];
@@ -306,7 +319,10 @@ function total(array $lists): int
     return array_sum(array_map(count(...), $lists));
 }
 
-/** @return array{branches: array{taken: int, all: int}, not_taken: array<string, array<string, list<string>>>} The lines of each branch no test took */
+/**
+ * @return array{branches: array{taken: int, all: int}, layers: array<string, array{taken: int, all: int}>, not_taken: array<string, array<string, list<string>>>}
+ *         In all of src/ and in each of its directories, and the lines of each branch that no test took
+ */
 function count_up(array $inventory, array $results): array
 {
     $taken = [];
@@ -317,16 +333,22 @@ function count_up(array $inventory, array $results): array
             }
         }
     }
-    $notTaken = [];
+    $layers = $notTaken = [];
     foreach ($inventory['branches'] as $file => $functions) {
+        $layer = implode('/', array_slice(explode('/', $file), 0, 2));
+        $layers[$layer] ??= ['taken' => 0, 'all' => 0];
         foreach ($functions as $name => $branches) {
-            foreach (array_diff_key($branches, $taken[$file . "\n" . $name] ?? []) as [, , $first, $last]) {
+            $missing = array_diff_key($branches, $taken[$file . "\n" . $name] ?? []);
+            $layers[$layer]['all'] += count($branches);
+            $layers[$layer]['taken'] += count($branches) - count($missing);
+            foreach ($missing as [, , $first, $last]) {
                 $notTaken[$file][$name][] = $first === $last ? (string) $first : $first . '-' . $last;
             }
         }
     }
+    ksort($layers);
 
-    return ['branches' => ['taken' => total($taken), 'all' => array_sum(array_map(total(...), $inventory['branches']))], 'not_taken' => $notTaken];
+    return ['branches' => ['taken' => array_sum(array_column($layers, 'taken')), 'all' => array_sum(array_column($layers, 'all'))], 'layers' => $layers, 'not_taken' => $notTaken];
 }
 
 $options = [];
@@ -380,16 +402,22 @@ if (count($results) < count($plan)) {
     exit(0);
 }
 $count = count_up($inventory, $results);
-['taken' => $taken, 'all' => $all] = $count['branches'];
-$percent = 100 * $taken / max(1, $all);
-$passed = $percent >= (float) $floor;
+$percent = static fn(array $branches): float => 100 * $branches['taken'] / max(1, $branches['all']);
+$low = array_keys(array_filter($count['layers'], static fn(array $branches): bool => $percent($branches) < (float) $floor));
 if (isset($options['report'])) {
-    $report = [...$identity, 'php' => $inventory['php'], 'xdebug' => $inventory['xdebug'], 'settings' => SETTINGS, 'source_files' => $inventory['files'], 'test_files' => count($plan), 'tests' => total($plan), 'floor' => (float) $floor, 'passed' => $passed, ...$count];
+    $report = [...$identity, 'php' => $inventory['php'], 'xdebug' => $inventory['xdebug'], 'settings' => SETTINGS, 'source_files' => $inventory['files'], 'test_files' => count($plan), 'tests' => total($plan), 'floor' => (float) $floor, 'passed' => [] === $low, ...$count];
     if (false === file_put_contents($options['report'], json_encode($report, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n")) {
         fail('cannot write ' . $options['report']);
     }
 }
-printf("Branch coverage of src/: %.2f%% (%d of %d branches), floor %s%%.\n", $percent, $taken, $all, $floor);
+foreach ($count['layers'] as $layer => $branches) {
+    printf("%-18s %6.2f%%  %5d of %5d branches\n", $layer, $percent($branches), ...array_values($branches));
+}
+printf("Branch coverage of src/: %.2f%% (%d of %d branches), floor %s%% in each directory.\n", $percent($count['branches']), ...[...array_values($count['branches']), $floor]);
 printf("%d tests in %d files, PHP %s, Xdebug %s.\n", total($plan), count($plan), $inventory['php'], $inventory['xdebug']);
 
-exit($passed ? 0 : 1);
+if ([] !== $low) {
+    fwrite(STDERR, 'branch coverage: under the floor: ' . implode(', ', $low) . "\n");
+}
+
+exit([] === $low ? 0 : 1);

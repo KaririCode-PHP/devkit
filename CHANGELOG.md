@@ -20,7 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Preserve the documentation architecture graph while allowing Xdebug to instrument its declaration iterators. The opt-in path-coverage run also counts launcher branches through the existing PHPUnit coverage filter (ADR-049).
 
-- `tests/branch-coverage.php` counts the branches of `src/` one test file at a time and goes on after an interruption. Every process compiles the source alike, so results can be joined (ADR-051).
+- CI counts the branches of `src/` with Xdebug and fails when one of its directories is under 90%. `tests/branch-coverage.php` measures one test file at a time, goes on after an interruption and compiles the source alike in every process, so results can be joined (ADR-051). The attestation of a release candidate waits for it.
 
 - Accept explicit JSON on native documentation reports. Return a tool error document when a requested SCA or documentation report cannot be produced.
 

@@ -104,6 +104,52 @@ jobs:
       - name: Coverage floor
         run: php tests/coverage-floor.php .kcode/build/clover.xml 95
 
+  # PCOV counts no branch, so Xdebug counts them, one test file at a time (ADR-051). The artifact holds the result of
+  # each test file, also when the job fails, and another attempt of the same run measures only the files it lacks.
+  # Excimer is newer here than in the other jobs: 1.2.3 aborts PHP now and then on a busy machine.
+  branch-coverage:
+    name: Branch Coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          extensions: excimer-1.2.6, xdebug-3.4.5
+        env:
+          fail-fast: 'true'
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts --no-plugins
+
+      - name: Initialize devkit
+        run: php bin/kcode init
+
+      - name: Take the results of the earlier attempt
+        if: github.run_attempt > 1
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: branch-coverage
+          path: ${{ runner.temp }}/branch-coverage
+
+      - name: Branch floor of each directory
+        run: php tests/branch-coverage.php --jobs=4 "--store=$RUNNER_TEMP/branch-coverage/results" "--report=$RUNNER_TEMP/branch-coverage/report.json"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: branch-coverage
+          path: ${{ runner.temp }}/branch-coverage/
+          if-no-files-found: warn
+          retention-days: 90
+          overwrite: true
+
   # The campaign mutates all of src/ and is divided over runners by file. One job freezes the toolchain and the
   # plan, each shard starts from those exact bytes, and the last one, which keeps the name of the gate, refuses
   # anything but the complete campaign and applies the thresholds of infection.json5 to the sum.
@@ -684,7 +730,7 @@ jobs:
     name: Release Candidate Attestation
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    needs: [build-phar, quality, mutation, performance-proof, composer-transport-proof]
+    needs: [build-phar, quality, branch-coverage, mutation, performance-proof, composer-transport-proof]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       id-token: write

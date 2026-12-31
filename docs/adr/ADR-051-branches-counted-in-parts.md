@@ -14,9 +14,13 @@ to another. 87.47% came from such a join and says nothing in either direction.
 A full run was also interrupted before it ended, and left no result. Xdebug keeps an entry for each call it follows
 until the process ends and searches all of them, so the time of one process grows with the square of its calls.
 
+§19.5 of the specification asks for 90% of the domain and 80% overall, and does not say which code is the domain.
+Over all of `src/` the first count gave 94.42%, which hid `src/Runner` at 86.92%.
+
 ## Decision
 
-[`tests/branch-coverage.php`](../../tests/branch-coverage.php) counts the branches.
+[`tests/branch-coverage.php`](../../tests/branch-coverage.php) counts the branches, and the job `Branch Coverage` of CI
+runs it.
 
 - Every process runs with `opcache.enable_cli=1` and `opcache.optimization_level=0`, the launchers included. OPcache
   compiles a file without looking at the others. Its optimizer removes branches, so it is off.
@@ -26,16 +30,20 @@ until the process ends and searches all of them, so the time of one process grow
   run measures only what is missing or damaged. A result is used for the same tree, toolchain, PHP and test list only.
 - The tests that ran must be the tests PHPUnit lists. A test file with a failure, a skip or a warning gets no result,
   and the count ends with 2 after it has measured the others.
-
-Xdebug 3.4.5 and 3.5.3 do not report what a method takes when it runs through a first-class callable such as
-`self::isAllowed(...)`. The count is therefore a lower bound, which is enough for a floor.
+- This repository takes all of `src/` as domain, so each directory of `src/` has to reach 90%, not only their average.
+- CI keeps every result in the artifact `branch-coverage` for 90 days, also when the job fails. Another attempt of the
+  same run starts from it. A run never takes the results of another run: a pull request could have written them.
 
 ## Consequences
 
-Two runs of the same tests give the same branches. One ordinary PHPUnit process over 162 test files took the 6,179
-branches of the parts and 11 more, all in methods that run through first-class callables. The store has to be in a
-directory that outlives the machine to survive its loss. `kcode test --coverage` with PCOV stays the line gate, and CI
-does not run the count yet. The php-code-coverage classes it reads are internal, as in ADR-022.
+The count is a lower bound for two reasons, and leaves nothing out because of them:
+
+- Xdebug 3.4.5 and 3.5.3 do not report what a method takes when it runs through a first-class callable such as
+  `self::isAllowed(...)`. One ordinary PHPUnit process over 162 test files took the 6,179 branches of the parts and 11
+  more, all in such methods.
+- PHP 8.4 compiles a call such as `implode(...)` in a namespace into two branches, one of them for a function
+  `implode()` of that namespace. `src/` declares no function, so no test can take the 328 branches of this kind.
 
 The count takes 9 minutes on two cores. Two tests that read 10,000 findings take half of the processor time, and more
-cores do not shorten the longer one, which takes six minutes.
+cores do not shorten the longer one, which takes six minutes. PCOV stays the driver of the line floor. The classes of
+php-code-coverage that the count reads are internal, as in ADR-022.
