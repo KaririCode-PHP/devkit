@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- Conformance rejects direct global array access, calls to assert and inline PHPStan or Psalm suppression directives in production. CI validates the committed Composer lock.
+
 ### Changed
 
 - Accept explicit JSON on native documentation reports. Return a tool error document when a requested SCA or documentation report cannot be produced.

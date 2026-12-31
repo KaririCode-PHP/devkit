@@ -111,6 +111,60 @@ final class SourceConformanceTest extends TestCase
     }
 
     #[Test]
+    public function productionHasNoGlobalAccessAssertionsOrInlineSuppressions(): void
+    {
+        $parser = new ParserFactory()->createForNewestSupportedVersion();
+        foreach (self::phpFiles('src') as $file) {
+            $source = self::read($file);
+            self::assertSame([], self::forbiddenConstructs($source, $parser->parse($source) ?? []), $file);
+        }
+    }
+
+    #[Test]
+    public function distinguishesSyntaxAndDirectivesFromTextAndMethodNames(): void
+    {
+        $parser = new ParserFactory()->createForNewestSupportedVersion();
+        $source = <<<'PHP'
+            <?php
+            // @phpstan-ignore variable.undefined
+            /** @psalm-suppress MixedArgument */
+            assert($GLOBALS['state']);
+            \ASSERT(true);
+            PHP;
+        self::assertSame(['@phpstan-ignore', '@psalm-suppress', 'assert', '$GLOBALS', 'assert'], self::forbiddenConstructs($source, $parser->parse($source) ?? []));
+        $allowed = <<<'PHP'
+            <?php
+            $message = '$GLOBALS assert() @phpstan-ignore @psalm-suppress';
+            // Mentioning @psalm-suppress in prose is not a directive.
+            $object->assert(true);
+            Example::assert(true);
+            PHP;
+        self::assertSame([], self::forbiddenConstructs($allowed, $parser->parse($allowed) ?? []));
+    }
+
+    /**
+     * @param list<Node> $nodes
+     * @return list<string>
+     */
+    private static function forbiddenConstructs(string $source, array $nodes): array
+    {
+        $found = [];
+        foreach (\PhpToken::tokenize($source) as $token) {
+            if (\in_array($token->id, [T_COMMENT, T_DOC_COMMENT], true)) {
+                preg_match_all('~^\h*(?://|\#|/\*+|\*)\h*(@phpstan-ignore(?:-next-line|-line)?|@psalm-suppress)\b~m', $token->text, $matches);
+                array_push($found, ...$matches[1]);
+            }
+        }
+        $uses = new NodeFinder()->find($nodes, static fn(Node $node): bool => ($node instanceof Variable && 'GLOBALS' === $node->name)
+            || ($node instanceof FuncCall && $node->name instanceof Name && ! $node->name->isRelative() && 'assert' === strtolower($node->name->toString())));
+        foreach ($uses as $use) {
+            $found[] = $use instanceof Variable ? '$GLOBALS' : 'assert';
+        }
+
+        return $found;
+    }
+
+    #[Test]
     public function sourceTypeNamesDoNotUseForbiddenSuffixes(): void
     {
         $parser = new ParserFactory()->createForNewestSupportedVersion();

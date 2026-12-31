@@ -13,6 +13,10 @@ This is a pending record under Specification 4.12.0. The measurements of [the pr
 
 Issue #123 remains open. The leading-backslash corpus and ADR-043 range-query exception require a separate reviewed scanner change. The plain Composer audit cannot always distinguish a finding from transport failure by exit code alone. Use the pinned audit for admission. E-102 applies only to the closed Contract proof. Devkit still requires mutation.
 
+## Additional checks for issue #123
+
+SourceConformanceTest checks direct access to the globals array, direct calls to the assertion function and PHPStan or Psalm suppression directives. The fixtures distinguish those constructs from quoted text, method names and prose. These syntax checks do not decide indirect calls or semantic coupling. Composer validation includes the committed lock. The generated Psalm configuration is still tested separately from the mandatory level 1 analysis.
+
 ## Measured checkpoints, 2026-12-30
 
 The version output still says 1.16.1. This is an integration build only. **Automated admission fails closed** until the missing evidence is supplied. PHP 8.4.27, PCOV 1.0.12, Composer 2.11.4. There is no approved exception to the thresholds.
