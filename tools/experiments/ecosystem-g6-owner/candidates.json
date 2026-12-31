@@ -2,12 +2,12 @@
   "schema_version": "1.0",
   "include": [
     {
-      "repository": "KaririCode-PHP/nosql",
-      "slug": "nosql",
-      "pr": 13,
-      "revision": "98594ad1d4eaf284ab04db186d6badafd2e8a375",
-      "tree": "1049089f3336a3b076e7d42baa925bc51755c667",
-      "source_sha256": "29e64ba99a8ee8306fe798afe835c1bb23edfc170c09df2b043e6accca6a8f86",
+      "repository": "KaririCode-PHP/normalizer",
+      "slug": "normalizer",
+      "pr": 18,
+      "revision": "3cd5a37c50561a0c423aa1f5eb7602d70482aeff",
+      "tree": "5ec00d23029ffeede74e79fed6d5d993fffec332",
+      "source_sha256": "997805ee2d997b12163df03c27f2978ab1ed5efa8f3e85dd3cf4f4c6c317a754",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     }
   ]
