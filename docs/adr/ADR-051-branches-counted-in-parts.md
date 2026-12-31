@@ -45,5 +45,9 @@ The count is a lower bound for two reasons, and leaves nothing out because of th
   `implode()` of that namespace. `src/` declares no function, so no test can take the 328 branches of this kind.
 
 The count takes 9 minutes on two cores. Two tests that read 10,000 findings take half of the processor time, and more
-cores do not shorten the longer one, which takes six minutes. PCOV stays the driver of the line floor. The classes of
-php-code-coverage that the count reads are internal, as in ADR-022.
+cores do not shorten the longer one, which takes six minutes. The time comes from a table of Xdebug with 2,048 slots.
+Built with 262,144, Xdebug 3.4.5 took that test file from 392 to 12 seconds and gave the same 238 results. CI uses the
+published Xdebug.
+
+PCOV stays the driver of the line floor. The classes of php-code-coverage that the count reads are internal, as in
+ADR-022.

@@ -104,7 +104,7 @@ function identity(): array
     }
     $installed = array_map(static fn(string $file): string => (string) hash_file('sha256', ROOT . $file), ['/vendor/composer/installed.json', '/.kcode/vendor/composer/installed.json', '/tests/branch-coverage.php']);
 
-    return ['revision' => output('git', 'rev-parse', 'HEAD'), 'tree' => output('git', 'rev-parse', 'HEAD^{tree}'), 'toolchain' => hash('sha256', implode($installed))];
+    return ['revision' => output('git', 'rev-parse', 'HEAD'), 'tree' => output('git', 'rev-parse', 'HEAD^{tree}'), 'toolchain' => hash('sha256', implode('', $installed))];
 }
 
 /** The environment of every process of the count: SETTINGS after the configuration that PHP reads anyway. */
@@ -187,7 +187,7 @@ function inventory(string $output): void
     if (false === $cache || ! $cache['opcache_enabled'] || '0' !== ini_get('opcache.optimization_level')) {
         fail('PHP runs without OPcache, or with its optimizer');
     }
-    $files = array_map('realpath', array_keys(iterator_to_array(new RegexIterator(new RecursiveIteratorIterator(new RecursiveDirectoryIterator(ROOT . '/src', FilesystemIterator::SKIP_DOTS)), '/\.php\z/'))));
+    $files = array_map(realpath(...), array_keys(iterator_to_array(new RegexIterator(new RecursiveIteratorIterator(new RecursiveDirectoryIterator(ROOT . '/src', FilesystemIterator::SKIP_DOTS)), '/\.php\z/'))));
     $filter = new Filter();
     $filter->includeFiles($files);
     $coverage = new CodeCoverage(new Selector()->forLineAndPathCoverage($filter), $filter);
