@@ -74,6 +74,14 @@ php bin/kcode test --coverage --fail-on-risky --fail-on-warning
 php tests/coverage-floor.php .kcode/build/clover.xml 95
 ```
 
+PCOV counts no branch. To count them, install Xdebug, commit the change and run the command below (unreleased). It
+measures one test file at a time and keeps each result in the store, so after an interruption the same command goes on
+where it stopped ([ADR-051](docs/adr/ADR-051-branches-counted-in-parts.md)). CI does not run it:
+
+```bash
+php tests/branch-coverage.php --jobs=4 --store=build/branch-coverage --report=build/branch-coverage.json
+```
+
 The complexity budgets have no baseline: a method over a budget fails the gate, so split it in the
 change that makes it.
 

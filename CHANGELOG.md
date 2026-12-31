@@ -20,6 +20,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Preserve the documentation architecture graph while allowing Xdebug to instrument its declaration iterators. The opt-in path-coverage run also counts launcher branches through the existing PHPUnit coverage filter (ADR-049).
 
+- `tests/branch-coverage.php` counts the branches of `src/` one test file at a time and goes on after an interruption. Every process compiles the source alike, so results can be joined (ADR-051).
+
 - Accept explicit JSON on native documentation reports. Return a tool error document when a requested SCA or documentation report cannot be produced.
 
 - Require Contract ^3.0 and bundle Specification 4.12.0. Use `security:sca --json` for canonical evidence. The default prints the decision. Add `--json` to `secret:scan` and `security`. Invalid documentation arguments and uncaught command failures now exit 2.

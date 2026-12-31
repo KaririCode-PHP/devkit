@@ -58,6 +58,7 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-048](adr/ADR-048-cli-check-status.md) | Separate check findings from operational failure | Proposed |
 | [ADR-049](adr/ADR-049-branch-coverage-of-launcher-processes.md) | Measure launcher branches with Xdebug | Proposed |
 | [ADR-050](adr/ADR-050-experimental-arfa-catalog.md) | Bind the experimental ARFA minimum to the policy version | Proposed |
+| [ADR-051](adr/ADR-051-branches-counted-in-parts.md) | Count branches in parts that PHP compiles alike | Proposed |
 
 ## Specifications
 
