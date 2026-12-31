@@ -11,6 +11,8 @@ use KaririCode\Contract\Exception\Protocol;
 use KaririCode\Contract\Exception\ResourceExhausted;
 use KaririCode\Contract\Exception\Unauthenticated;
 use KaririCode\Contract\Exception\Validation;
+use KaririCode\Devkit\Command\McpCommand;
+use KaririCode\Devkit\Mcp\Request;
 use PhpParser\Node;
 use PhpParser\Node\Attribute;
 use PhpParser\Node\Expr;
@@ -190,7 +192,7 @@ final class SourceConformanceTest extends TestCase
             }
             PHP;
 
-        self::assertSame(['KaririCode\Devkit\Mcp\Request', 'KaririCode\Devkit\Command\McpCommand'], self::transportReferences($source));
+        self::assertSame([Request::class, McpCommand::class], self::transportReferences($source));
     }
 
     /** @return list<string> */
