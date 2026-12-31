@@ -9,6 +9,7 @@ use KaririCode\Devkit\Architecture\TrustedPolicyLoader;
 use KaririCode\Devkit\Architecture\TrustedPolicyReader;
 use KaririCode\Devkit\ValueObject\Sha256;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -19,13 +20,22 @@ use PHPUnit\Framework\TestCase;
 #[Group('fail-closed')]
 final class TrustedPolicyLoaderTest extends TestCase
 {
+    /** @return iterable<string, array{string, string, list<int>}> */
+    public static function runtimePlans(): iterable
+    {
+        yield 'original catalog' => ['4.8.1', 'I1 I2 I3 I4 A2 A3 L1-DPO L1-SYNC L1-PROTOCOL', [22, 34, 43]];
+        yield 'published catalog' => ['4.12.0', 'I1 I2 I3 I4 A1 A2 A3 ERROR-COMPLETENESS L1-DPO L1-SYNC L1-PROTOCOL', [24, 36, 45]];
+    }
+
+    /** @param list<int> $counts */
     #[Test]
-    public function rejectsEverySingleOmissionFromCumulativeLevelPlans(): void
+    #[DataProvider('runtimePlans')]
+    public function rejectsEverySingleOmissionFromCumulativeLevelPlans(string $specification, string $core, array $counts): void
     {
         $loader = new TrustedPolicyLoader();
         $required = [];
         foreach ([
-            1 => ['I1 I2 I3 I4 A2 A3 L1-DPO L1-SYNC L1-PROTOCOL', 1, 13],
+            1 => [$core, 1, 13],
             2 => ['L2-FUTURE L2-LOOP L2-PIPELINE L2-IO L2-DOC L2-DETECT', 14, 19],
             3 => ['L3-WORKER L3-STREAM L3-METRICS L3-ADAPT', 20, 24],
         ] as $level => [$ids, $first, $last]) {
@@ -36,7 +46,8 @@ final class TrustedPolicyLoaderTest extends TestCase
                 $required['ARFA-1.3-D' . str_pad((string) $number, 2, '0', STR_PAD_LEFT)] = true;
             }
             $catalog = json_encode(['schemaVersion' => '0.1', 'requirements' => array_map(static fn(string $id): array => ['id' => $id], array_keys($required))], JSON_THROW_ON_ERROR);
-            $base = ['experimentalLevel' => $level, 'catalogSha256' => hash('sha256', $catalog)];
+            self::assertCount($counts[$level - 1], $required);
+            $base = ['specification' => $specification, 'experimentalLevel' => $level, 'catalogSha256' => hash('sha256', $catalog)];
             $policy = $this->policy($base + ['required' => $required]);
             self::assertNotNull($loader->loadPlan(bytes: $policy, trustedDigest: Sha256::of($policy), catalogBytes: $catalog));
             foreach (array_keys($required) as $id) {
@@ -47,7 +58,7 @@ final class TrustedPolicyLoaderTest extends TestCase
             }
         }
         foreach ([null, '1', 0, 4, true] as $invalid) {
-            $policy = $this->policy(['experimentalLevel' => $invalid, 'required' => $required, 'catalogSha256' => hash('sha256', $catalog)]);
+            $policy = $this->policy(['specification' => $specification, 'experimentalLevel' => $invalid, 'required' => $required, 'catalogSha256' => hash('sha256', $catalog)]);
             self::assertNull($loader->loadPlan(bytes: $policy, trustedDigest: Sha256::of($policy), catalogBytes: $catalog));
         }
     }
@@ -126,6 +137,10 @@ final class TrustedPolicyLoaderTest extends TestCase
         $loader = new TrustedPolicyLoader();
         foreach ([
             ['schemaVersion' => '0.1'],
+            ['specification' => '4.12'],
+            ['specification' => null],
+            ['specification' => '4.12.0', 'arfa' => '1.2'],
+            ['specification' => '4.12.0', 'schemaVersion' => '0.1'],
             ['requirementVerifiers' => null],
             ['requirementVerifiers' => []],
             ['required' => ['I1' => true, 'I2' => false], 'requirementVerifiers' => ['I1' => 'v']],

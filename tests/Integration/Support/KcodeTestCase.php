@@ -65,9 +65,10 @@ abstract class KcodeTestCase extends TestCase
      * @param array<string, string> $environment
      * @param string                $input       What the launcher reads on standard input before it closes
      * @param bool                  $isRead      False closes the pipe of the output at once, as `head` does when it has enough
+     * @param bool                  $isTerminal  True makes the output of the launcher a terminal
      * @return array{exitCode: int, stdout: string, stderr: string}
      */
-    protected function kcode(array $arguments, ?string $workingDirectory = null, array $environment = [], string $input = '', bool $isRead = true): array
+    protected function kcode(array $arguments, ?string $workingDirectory = null, array $environment = [], string $input = '', bool $isRead = true, bool $isTerminal = false): array
     {
         $binary = \dirname(__DIR__, 3) . '/bin/kcode';
         $variables = array_replace(getenv(), [
@@ -92,7 +93,7 @@ abstract class KcodeTestCase extends TestCase
         }
         $process = proc_open(
             ['php', ...($mutation?->options() ?? $coverage?->options() ?? []), $binary, ...$arguments],
-            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            [0 => ['pipe', 'r'], 1 => $isTerminal ? ['pty'] : ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
             $workingDirectory ?? $this->projectRoot,
             [...$variables, ...$coverage?->environment() ?? []],
@@ -102,7 +103,8 @@ abstract class KcodeTestCase extends TestCase
 
         fwrite($pipes[0], $input);
         fclose($pipes[0]);
-        $stdout = $isRead ? (string) stream_get_contents($pipes[1]) : '';
+        // Linux ends the output of a terminal with a read error where a pipe has an end.
+        $stdout = $isRead ? (string) ($isTerminal ? @stream_get_contents($pipes[1]) : stream_get_contents($pipes[1])) : '';
         fclose($pipes[1]);
         $stderr = (string) stream_get_contents($pipes[2]);
         fclose($pipes[2]);

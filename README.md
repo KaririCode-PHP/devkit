@@ -138,7 +138,8 @@ pipeline:
   README and checks its record, [`evidence mutation-orchestrator`](docs/mutation-orchestration.md)
   compares a sharded mutation run with a full one, and
   [`evidence architecture-policy-check`](docs/spec/EXPERIMENT-ARCHITECTURE-PREFLIGHT.md)
-  checks an architecture policy against its catalog.
+  checks an architecture policy against its catalog. The 4.12.0 profile (unreleased)
+  requires 24, 36 or 45 obligations for Core, Reactive or Full runtime plans.
 
 ## Requirements
 

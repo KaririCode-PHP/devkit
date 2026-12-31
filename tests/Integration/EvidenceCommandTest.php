@@ -56,7 +56,7 @@ final class EvidenceCommandTest extends KcodeTestCase
     #[Test]
     public function acceptsAPinnedPolicyWithoutClaimingAdmissionOrInvokingPython(): void
     {
-        $arguments = $this->policyArguments();
+        $arguments = $this->policyArguments(specification: '4.12.0');
         $result = $this->kcode(['evidence', 'architecture-policy-check', ...$arguments], environment: $this->python());
 
         self::assertSame(0, $result['exitCode'], $result['stderr']);
@@ -92,12 +92,12 @@ final class EvidenceCommandTest extends KcodeTestCase
     }
 
     /** @return array{string, string, string} */
-    private function policyArguments(string $id = 'I1'): array
+    private function policyArguments(string $id = 'I1', string $specification = '4.8.1'): array
     {
         $catalog = '{"schemaVersion":"0.1","requirements":[{"id":"I1"}]}';
         $policy = json_encode([
             'schemaVersion' => '0.2',
-            'specification' => '4.8.1',
+            'specification' => $specification,
             'arfa' => '1.3',
             'catalogSha256' => hash('sha256', $catalog),
             'required' => [$id => true],

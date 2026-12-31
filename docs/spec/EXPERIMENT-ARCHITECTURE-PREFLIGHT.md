@@ -27,8 +27,18 @@ complete batch, while a verified counterexample still takes precedence.
 ## Experimental runtime plans
 
 The trusted policy author can set the top-level integer `experimentalLevel`
-to 1, 2 or 3. The loader then requires a cumulative minimum of 22, 34 or
-43 IDs from [the draft catalog](https://github.com/KaririCode-PHP/specification/blob/e457f38aa42337ead0e8986332c1da1b1042feb9/arfa/experimental-requirements.json).
+to 1, 2 or 3. The policy field `specification` selects one cumulative minimum.
+
+| Specification | Core | Reactive | Full |
+|---|---:|---:|---:|
+| 4.8.1 | 22 | 34 | 43 |
+| 4.12.0 (unreleased in Devkit) | 24 | 36 | 45 |
+
+The [4.12.0 catalog](https://github.com/KaririCode-PHP/specification/blob/3e349ea8d94aa20e590ba69f4f289b2b1aea085d/arfa/experimental-requirements.json)
+separately names `ARFA-1.3-A1` and `ARFA-1.3-ERROR-COMPLETENESS`. Include both
+in the required map and bind each to a reviewed verifier when migrating a runtime plan.
+The new policy bytes require a newly approved digest. There is no automatic fallback.
+
 These counts include the Appendix D checklist. Keep both the catalog digest
 and the policy digest under independent review. A false flag still requires
 the obligation and prevents admission based solely on an observation.
@@ -36,3 +46,12 @@ the obligation and prevents admission based solely on an observation.
 Omitting the field retains component-specific policy checks. Never promote
 a component result to a runtime level. The loader checks the ID set only.
 A successful preflight supplies no evidence of execution or conformance.
+
+## Reproduce the catalog check
+
+With Python 3.10 or later and a sibling checkout of Specification v4.12.0, run
+`php -d phar.readonly=0 bin/build-phar.php` followed by
+`python3 tests/architecture-policy-catalog.py ../specification/arfa/experimental-requirements.json`.
+The test pins the published catalog bytes. It derives the three complete plans from the
+catalog levels and removes one obligation and its binding at a time. It runs 108 cases
+per launcher. The fixture marks every observation insufficient for admission.

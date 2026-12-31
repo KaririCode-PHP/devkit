@@ -242,8 +242,8 @@ final class SecurityImageCommandTest extends KcodeTestCase
         $report = json_encode($this->report([$this->inventory('os-pkgs', 'debian')], ['Family' => 'debian', 'Name' => '13.2']), JSON_THROW_ON_ERROR);
         mkdir($this->directory . '/ini', 0o700);
         file_put_contents($this->directory . '/ini/memory.ini', "memory_limit=32M\n");
-        // A leading separator keeps the directory PHP scans by default and adds this one.
-        $limited = ['PHP_INI_SCAN_DIR' => PATH_SEPARATOR . $this->directory . '/ini'];
+        // Adds this directory to those PHP scans already; an empty entry stands for the default one.
+        $limited = ['PHP_INI_SCAN_DIR' => getenv('PHP_INI_SCAN_DIR') . PATH_SEPARATOR . $this->directory . '/ini'];
 
         // Eight mebibytes of valid JSON: read as it is, and refused where five times that size is not free.
         $this->standIn($report . str_repeat(' ', 8_388_608 - \strlen($report)), 0);

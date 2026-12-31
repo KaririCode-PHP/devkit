@@ -8,11 +8,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- Accept experimental architecture policies for Specification 4.12.0. Runtime plans now include A1 and ERROR-COMPLETENESS for that version. Existing 4.8.1 policies retain their original minimum.
+
+- Check that assessment and value types stay independent of CLI and MCP adapters. Compare analysis reports across both launchers and require reasons for the ASVS exclusions.
+
+- Check the ASVS level 1 evidence references and correct the citations for portal routes, report validation and toolchain fingerprints. Exercise isolation between successive assessments.
+
 - Conformance rejects direct global array access, calls to assert and inline PHPStan or Psalm suppression directives in production. CI validates the committed Composer lock.
 
 ### Changed
 
 - Preserve the documentation architecture graph while allowing Xdebug to instrument its declaration iterators. The opt-in path-coverage run also counts launcher branches through the existing PHPUnit coverage filter (ADR-049).
+
+- CI counts the branches of `src/` with Xdebug and fails when one of its directories is under 90%. `tests/branch-coverage.php` measures one test file at a time, goes on after an interruption and compiles the source alike in every process, so results can be joined (ADR-051). The attestation of a release candidate waits for it.
 
 - Accept explicit JSON on native documentation reports. Return a tool error document when a requested SCA or documentation report cannot be produced.
 

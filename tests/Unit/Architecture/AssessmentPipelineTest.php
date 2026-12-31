@@ -26,6 +26,26 @@ use PHPUnit\Framework\TestCase;
 final class AssessmentPipelineTest extends TestCase
 {
     #[Test]
+    public function repeatedAssessmentsKeepDecisionsAndRunHistoryLocalToEachCall(): void
+    {
+        $pipeline = new AssessmentPipeline();
+        $required = ['I1' => true];
+        $entry = $this->entry('I1', 'run-1');
+
+        $first = $pipeline->evaluate($required, [$entry]);
+        $replayed = $pipeline->evaluate($required, [$entry, $entry]);
+        $empty = $pipeline->evaluate($required, []);
+        $last = $pipeline->evaluate($required, [$entry]);
+
+        self::assertEquals(new AdmissionDecision(AdmissionVerdict::Admitted, [], []), $first);
+        self::assertSame(AdmissionVerdict::Inconclusive, $replayed->verdict);
+        self::assertSame(1, $replayed->invalidEvidence);
+        self::assertEquals(new AdmissionDecision(AdmissionVerdict::Inconclusive, [], ['I1']), $empty);
+        self::assertEquals($first, $last);
+        self::assertNotSame($first, $last);
+    }
+
+    #[Test]
     public function rejectsAValidDocumentBeyondTheByteLimitOrWithAnUnrelatedPin(): void
     {
         $pipeline = new AssessmentPipeline();

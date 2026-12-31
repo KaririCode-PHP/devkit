@@ -18,8 +18,14 @@ final class TrustedPolicyReader
     /** The fields of a policy; `experimentalLevel` may stand beside them. */
     private const array FIELDS = ['schemaVersion', 'specification', 'arfa', 'catalogSha256', 'required', 'verifiers', 'requirementVerifiers'];
 
-    /** What a policy says of its own format, and of the specification and the ARFA level it is written for. */
-    private const array SUPPORTED = ['schemaVersion' => '0.2', 'specification' => '4.8.1', 'arfa' => '1.3'];
+    /** Policy format and architecture version shared by the two experimental catalogs. */
+    private const array SUPPORTED = ['schemaVersion' => '0.2', 'arfa' => '1.3'];
+
+    /** The additional Core obligations of each reviewed catalog, inherited by every higher level. */
+    private const array CORE_ADDITIONS = [
+        '4.8.1' => [],
+        '4.12.0' => ['A1', 'ERROR-COMPLETENESS'],
+    ];
 
     /** What each level of the experimental catalog adds to the one below it, at specification e457f38. */
     private const array OBLIGATIONS = [
@@ -63,6 +69,10 @@ final class TrustedPolicyReader
      */
     private static function coversItsLevel(array $policy, array $required): bool
     {
+        $additions = self::CORE_ADDITIONS[Decoded::string($policy['specification']) ?? ''] ?? null;
+        if (null === $additions) {
+            return false;
+        }
         if (! \array_key_exists('experimentalLevel', $policy)) {
             return true;
         }
@@ -71,7 +81,7 @@ final class TrustedPolicyReader
             return false;
         }
 
-        $ids = array_merge(...\array_slice(self::OBLIGATIONS, 0, $level));
+        $ids = array_merge($additions, ...\array_slice(self::OBLIGATIONS, 0, $level));
         foreach (range(1, self::LAST_NUMBERED[$level]) as $number) {
             $ids[] = \sprintf('D%02d', $number);
         }
