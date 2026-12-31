@@ -101,3 +101,22 @@ in [ADR-049](../adr/ADR-049-branch-coverage-of-launcher-processes.md). Full bran
 final admission remain pending. The preceding hosted run (9845ece) passed 3,542 tests / 70,290
 assertions, 98.91% lines, all six mutation shards (15,894 mutants, strict MSI 91.0092%, covered
 MSI 91.9990%) and both performance proofs; these measurements belong to that revision only.
+
+## Branch coverage of the complete source, 2026-12-31 (unreleased)
+
+At revision `324b85172` the tests take **94.42%** of the branches of `src/`, 11,011 of 11,662. That is over the floor of 90%,
+which holds for all of `src/`, taken as domain as in [QD-V4111](QD-V4111-COMPLIANCE.md). Without closures, which the report of
+PHPUnit leaves out, it is 94.46%, 10,752 of 11,383. The commit after that revision adds this section and changes nothing else.
+
+| Item | Value |
+|---|---|
+| Command | `php tests/branch-coverage.php --jobs=2` ([ADR-051](../adr/ADR-051-branches-counted-in-parts.md)) |
+| Tests | 3,549 in 238 files, one process for each file; no failure, skip or warning. PerfProfileCommandTest was measured a second time, because Excimer 1.2.3 [aborted PHP](../TROUBLESHOOTING.md) |
+| Environment | PHP 8.4.27, Xdebug 3.4.5, OPcache for the CLI with optimization level 0, php-code-coverage 12.5.12, Linux on arm64 |
+| Not taken | 651 branches, 57 of them in methods that `src/` also uses as first-class callables |
+
+The count is a lower bound, because Xdebug does not report what a method takes when it runs through a first-class
+callable. TrustedPolicyReader, the case that showed the problem, has all of its 51 branches taken, the three of its
+closures included. The earlier 87.47% joined reports that numbered the same branches differently, and does not count.
+
+G1 stays pending: this is a local measurement, and CI does not run the count.
