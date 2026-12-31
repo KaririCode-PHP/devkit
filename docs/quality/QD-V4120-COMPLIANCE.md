@@ -13,6 +13,29 @@ This is a pending record under Specification 4.12.0. The measurements of [the pr
 
 Issue #123 remains open. The leading-backslash corpus and ADR-043 range-query exception require a separate reviewed scanner change. The plain Composer audit cannot always distinguish a finding from transport failure by exit code alone. Use the pinned audit for admission. E-102 applies only to the closed Contract proof. Devkit still requires mutation.
 
+## What the level 1 declarations cover
+
+Specification 4.12.0 §§3–4 define the runtime level of this PHP 8.4 CLI and stdio MCP server.
+The examples below are bounded observations. The experimental assessment engine cannot certify itself.
+
+| Principle | Code and executable evidence | Limit |
+|---|---|---|
+| P1 Immutable state | AdmissionDecision is readonly. AssessmentPipelineTest::repeatedAssessmentsKeepDecisionsAndRunHistoryLocalToEachCall retains the first decision across a replay, an empty batch and a fresh evaluation. | This checks the decision and its lists. It does not establish every PayloadState invariant. |
+| P2 Synchronous composition | AssessmentPipeline::evaluate checks each observation before summarizing and deciding. AssessmentPipelineTest::batchRequiresEveryObligationAndAllowsIndependentRuns covers incomplete and complete batches. | The experimental pipeline runs synchronously. Equivalence with the ARFA processor algorithm needs a separate review. |
+| P3 Adaptive control | The per-call evidence and replay counters belong to one evaluation. | No adaptive controller is claimed. P3 is recommended at Core. |
+| P4 Protocol independence | AdmissionEvaluatorTest::incompleteAssessmentsNeverPass exercises the decision without a transport. McpProtocolTest::separatesProtocolErrorsFromToolErrors checks the adapter. | These tests cover separate boundaries. Full CLI and MCP equivalence remains unverified. |
+| P5 Observability | ProcessExecutor measures elapsed time with hrtime and returns a ToolResult. ProcessExecutorTest::executeRecordsElapsedTime exercises the field. | A duration alone cannot establish complete signal coverage for each command. |
+
+ARFA 1.3 §6.2 also names PayloadState, ProcessorPipeline and DPO obligations. A component-level review
+must map the applicable invariants to the actual types before claiming those obligations. The presence
+of identifiers in TrustedPolicyReader is evidence about the policy format only.
+
+AssuranceReferencesTest checks the 20 claimed rows of the [ASVS map](../../SECURITY.md#asvs-50-map)
+against public PHPUnit test methods and named CI steps. A class-only citation requires a test in that
+class. A method citation must resolve in exactly one class, including when suites reuse a short class
+name. The two documentary references cover authorization and remediation. This check cannot establish
+the adequacy of a test, a CI result, a non-applicability decision or an independent G6 receipt.
+
 ## Additional checks for issue #123
 
 SourceConformanceTest checks direct access to the globals array, direct calls to the assertion function and PHPStan or Psalm suppression directives. The fixtures distinguish those constructs from quoted text, method names and prose. These syntax checks do not decide indirect calls or semantic coupling. Composer validation includes the committed lock. The generated Psalm configuration is still tested separately from the mandatory level 1 analysis.

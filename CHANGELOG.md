@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- Check the ASVS level 1 evidence references and correct the citations for portal routes, report validation and toolchain fingerprints. Exercise isolation between successive assessments.
+
 - Conformance rejects direct global array access, calls to assert and inline PHPStan or Psalm suppression directives in production. CI validates the committed Composer lock.
 
 ### Changed
