@@ -68,7 +68,7 @@ final readonly class ChildCoverage
     public function environment(): array
     {
         return $this->branchAndPath
-            ? ['KCODE_TEST_COVERAGE' => $this->file, 'KCODE_TEST_BRANCH_COVERAGE' => '1', 'XDEBUG_MODE' => 'coverage']
+            ? ['KCODE_TEST_COVERAGE' => $this->file, 'KCODE_TEST_BRANCH_COVERAGE' => '1']
             : ['KCODE_TEST_COVERAGE' => $this->file, 'KCODE_TEST_BRANCH_COVERAGE' => ''];
     }
 
