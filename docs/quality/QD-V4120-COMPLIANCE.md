@@ -23,17 +23,47 @@ The examples below are bounded observations. The experimental assessment engine 
 | P1 Immutable state | AdmissionDecision is readonly. AssessmentPipelineTest::repeatedAssessmentsKeepDecisionsAndRunHistoryLocalToEachCall retains the first decision across a replay, an empty batch and a fresh evaluation. | This checks the decision and its lists. It does not establish every PayloadState invariant. |
 | P2 Synchronous composition | AssessmentPipeline::evaluate checks each observation before summarizing and deciding. AssessmentPipelineTest::batchRequiresEveryObligationAndAllowsIndependentRuns covers incomplete and complete batches. | The experimental pipeline runs synchronously. Equivalence with the ARFA processor algorithm needs a separate review. |
 | P3 Adaptive control | The per-call evidence and replay counters belong to one evaluation. | No adaptive controller is claimed. P3 is recommended at Core. |
-| P4 Protocol independence | AdmissionEvaluatorTest::incompleteAssessmentsNeverPass exercises the decision without a transport. McpProtocolTest::separatesProtocolErrorsFromToolErrors checks the adapter. | These tests cover separate boundaries. Full CLI and MCP equivalence remains unverified. |
+| P4 Protocol independence | AdmissionEvaluatorTest::incompleteAssessmentsNeverPass exercises the decision without a transport. McpProtocolTest::separatesProtocolErrorsFromToolErrors checks the adapter. | The parity test below covers analyse. Other commands need their own evidence. |
 | P5 Observability | ProcessExecutor measures elapsed time with hrtime and returns a ToolResult. ProcessExecutorTest::executeRecordsElapsedTime exercises the field. | A duration alone cannot establish complete signal coverage for each command. |
 
-ARFA 1.3 §6.2 also names PayloadState, ProcessorPipeline and DPO obligations. A component-level review
-must map the applicable invariants to the actual types before claiming those obligations. The presence
-of identifiers in TrustedPolicyReader is evidence about the policy format only.
+### Transport and timing evidence
+
+SourceConformanceTest resolves PHP names in src/Architecture and src/ValueObject, including aliases
+and references inside methods. A reference to Devkit Command or Mcp fails the test. Strings, dynamic
+class loading and transitive dependencies remain outside this check.
+
+McpCommandTest::analysisKeepsTheCliDecisionAndReportsTimePerCall compares the full analyse JSON
+report with the MCP report on the same project. It runs the real launchers with local tool doubles.
+It covers two successful tools and a failed PHPStan with Psalm absent. The test checks durations
+and their sum independently for each invocation before comparing every other field. A skipped
+tool has zero elapsed time and no exit code. The server can exit successfully after reporting a
+failed tool. The caller must read the decision in structured content.
+
+This is timing evidence only. Specification §3 P5 also calls for correlated traces, metrics, logs
+and profiles. No claim about full signal coverage follows from two successful report comparisons.
+
+### Core obligations still under review
+
+| ARFA 1.3 obligation | Assessment boundary | Evidence still needed |
+|---|---|---|
+| I1 immutable state | The readonly decision retains its values across calls. | Establish the same property for each state transformation in scope. |
+| I2 and I3 version and history | ObservationExecution identifies a run. A run identifier has no version or retention semantics. | Identify any versioned payload owner and exercise its retention policy or document the basis for exclusion. |
+| I4 hash integrity | DeliveredObservation binds the delivered bytes. | This digest cannot establish a hash over payload data alone. |
+| A2 and A3 composition and errors | AssessmentPipeline reduces independent observations. | A batch test cannot prove associativity of processor composition or preservation of history when appending errors. |
+| DPO (§5.1 of the Specification) | RequestReader decodes a transport request. Tool validates arguments when constructing a command line. | Request can represent raw arguments and cannot serve as proof of an already validated input model. |
+
+TrustedPolicyReader accepts an experimental policy format bound to Specification 4.8.1.
+The cumulative catalog test checks plan completeness for that format. It does not verify
+the Devkit implementation against Specification 4.12.0.
+
+### ASVS reference coverage
 
 AssuranceReferencesTest checks the 20 claimed rows of the [ASVS map](../../SECURITY.md#asvs-50-map)
 against public PHPUnit test methods and named CI steps. A class-only citation requires a test in that
 class. A method citation must resolve in exactly one class, including when suites reuse a short class
-name. The two documentary references cover authorization and remediation. This check cannot establish
+name. The two documentary references cover authorization and remediation.
+The test also compares the 14 excluded requirement IDs and seven chapter IDs against the reviewed
+inventory and requires a reason on every row. The inventory is local to this map. This check cannot establish
 the adequacy of a test, a CI result, a non-applicability decision or an independent G6 receipt.
 
 ## Additional checks for issue #123

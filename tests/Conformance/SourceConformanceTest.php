@@ -165,6 +165,50 @@ final class SourceConformanceTest extends TestCase
     }
 
     #[Test]
+    public function assessmentAndValueTypesDoNotDependOnTransportAdapters(): void
+    {
+        foreach (['src/Architecture', 'src/ValueObject'] as $directory) {
+            $files = iterator_to_array(self::phpFiles($directory));
+            self::assertNotEmpty($files);
+            foreach ($files as $file) {
+                self::assertSame([], self::transportReferences(self::read($file)), $file);
+            }
+        }
+    }
+
+    #[Test]
+    public function transportReferencesResolveAliasesAndRespectNamespaceBoundaries(): void
+    {
+        $source = <<<'PHP'
+            <?php
+            namespace KaririCode\Devkit\Architecture;
+            use KaririCode\Devkit\Mcp\Request as Message;
+            use KaririCode\Devkit\CommandLine\Label;
+            function inspect(Message $message, Label $label): void {
+                new \KaririCode\Devkit\Command\McpCommand();
+                echo 'KaririCode\Devkit\Command\Ignored';
+            }
+            PHP;
+
+        self::assertSame(['KaririCode\Devkit\Mcp\Request', 'KaririCode\Devkit\Command\McpCommand'], self::transportReferences($source));
+    }
+
+    /** @return list<string> */
+    private static function transportReferences(string $source): array
+    {
+        $parser = new ParserFactory()->createForNewestSupportedVersion();
+        $nodes = new NodeTraverser(new NameResolver())->traverse($parser->parse($source) ?? []);
+        $references = [];
+        foreach (new NodeFinder()->findInstanceOf($nodes, Name\FullyQualified::class) as $name) {
+            if (1 === preg_match('~^KaririCode\\\\Devkit\\\\(?:Command|Mcp)\\\\~i', $name->toString())) {
+                $references[] = $name->toString();
+            }
+        }
+
+        return $references;
+    }
+
+    #[Test]
     public function sourceTypeNamesDoNotUseForbiddenSuffixes(): void
     {
         $parser = new ParserFactory()->createForNewestSupportedVersion();

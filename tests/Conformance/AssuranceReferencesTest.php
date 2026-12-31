@@ -21,6 +21,34 @@ final class AssuranceReferencesTest extends TestCase
     ];
 
     #[Test]
+    public function eachExcludedRequirementOrChapterKeepsItsReason(): void
+    {
+        $expected = [
+            '1.2.4', '1.3.1', '2.3.1', '4.1.1', '4.4.1', '5.2.2', '5.3.1', '11.3.1', '11.3.2',
+            '12.1.1', '12.2.1', '12.2.2', '14.2.1', '14.3.1', 'V3', 'V6', 'V7', 'V9', 'V10', 'V16', 'V17',
+        ];
+        $policy = file_get_contents(\dirname(__DIR__, 2) . '/SECURITY.md');
+        $sections = explode('### Level 1, not applicable', $policy);
+        self::assertCount(2, $sections);
+        $excluded = [];
+        foreach (explode("\n", explode('### Toward level 2', $sections[1])[0]) as $row) {
+            if (1 !== preg_match('/^\| (?:V)?\d/', $row)) {
+                continue;
+            }
+            $cells = explode('|', $row);
+            self::assertCount(4, $cells, $row);
+            self::assertNotSame('', trim($cells[2]), $row);
+            preg_match_all('/\b(?:V\d+|\d+\.\d+\.\d+)\b/', $cells[1], $ids);
+            self::assertNotEmpty($ids[0], $row);
+            array_push($excluded, ...$ids[0]);
+        }
+        sort($excluded);
+        sort($expected);
+        self::assertSame($expected, $excluded);
+        self::assertSame([], array_intersect(self::CLAIMS, $excluded));
+    }
+
+    #[Test]
     public function eachClaimKeepsItsEvidence(): void
     {
         $root = \dirname(__DIR__, 2);

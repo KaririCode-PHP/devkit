@@ -27,6 +27,66 @@ use stdClass;
 final class McpCommandTest extends KcodeTestCase
 {
     #[Test]
+    public function analysisKeepsTheCliDecisionAndReportsTimePerCall(): void
+    {
+        $this->assertSame(0, $this->kcode(['init'])['exitCode']);
+        $bin = $this->projectRoot . '/.kcode/vendor/bin/';
+        $this->assertAnalysisParity(0, ['passed', 'passed']);
+
+        file_put_contents($bin . 'phpstan', "#!/bin/sh\necho analysis-failed\nexit 1\n");
+        unlink($bin . 'psalm');
+        $this->assertAnalysisParity(1, ['failed', 'skipped']);
+    }
+
+    /** @param list<string> $statuses */
+    private function assertAnalysisParity(int $exit, array $statuses): void
+    {
+        $cli = $this->kcode(['analyse', '--json']);
+        $this->assertSame($exit, $cli['exitCode'], $cli['stderr']);
+        $expected = json_decode($cli['stdout'], true, 64, JSON_THROW_ON_ERROR);
+        $meta = ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => new stdClass()];
+        $server = $this->kcode(['mcp'], null, [], $this->lines([
+            ['jsonrpc' => '2.0', 'id' => 'analysis', 'method' => 'tools/call', 'params' => ['name' => 'analyse', 'arguments' => [], '_meta' => $meta]],
+        ]));
+        $this->assertSame(0, $server['exitCode'], $server['stderr']);
+        [$reply] = $this->responses($server['stdout']);
+        $this->assertSame('analysis', $reply['id']);
+        $call = $reply['result']['structuredContent'];
+        $this->assertSame($exit, $call['exit_code']);
+        $this->assertSame(0 === $exit, $call['passed']);
+        $this->assertSame($exit, $expected['exit_code']);
+        $this->assertSame(0 === $exit, $expected['passed']);
+        $this->assertSame(['phpstan', 'psalm'], array_column($expected['tools'], 'tool'));
+        $this->assertSame($statuses, array_column($expected['tools'], 'status'));
+        $this->assertSame($this->withoutTimings($expected), $this->withoutTimings($call['report']));
+    }
+
+    /**
+     * Validate each clock independently before comparing the two reports.
+     *
+     * @param array<string, mixed> $report
+     * @return array<string, mixed>
+     */
+    private function withoutTimings(array $report): array
+    {
+        $sum = 0.0;
+        foreach ($report['tools'] as $index => $tool) {
+            $this->assertTrue(\is_int($tool['seconds']) || \is_float($tool['seconds']));
+            $this->assertGreaterThanOrEqual(0, $tool['seconds']);
+            if ('skipped' === $tool['status']) {
+                $this->assertSame(0.0, (float) $tool['seconds']);
+                $this->assertNull($tool['exit_code']);
+            }
+            $sum += $tool['seconds'];
+            unset($report['tools'][$index]['seconds']);
+        }
+        $this->assertEqualsWithDelta($sum, $report['total_seconds'], 0.000001);
+        unset($report['total_seconds']);
+
+        return $report;
+    }
+
+    #[Test]
     public function servesAStatefulClientThroughTheLauncher(): void
     {
         $result = $this->kcode(['mcp'], null, [], $this->lines([
