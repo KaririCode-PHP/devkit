@@ -55,6 +55,8 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-045](adr/ADR-045-php-types-are-internal.md) | The PHP types of kcode are internal | Accepted |
 | [ADR-046](adr/ADR-046-committed-locks.md) | Devkit commits its locks | Accepted |
 | [ADR-047](adr/ADR-047-scripts-meet-the-gate.md) | The bundled scripts meet the gate of the source | Accepted |
+| [ADR-048](adr/ADR-048-cli-check-status.md) | Separate check findings from operational failure | Proposed |
+| [ADR-049](adr/ADR-049-branch-coverage-of-launcher-processes.md) | Measure launcher branches with Xdebug | Proposed |
 
 ## Specifications
 

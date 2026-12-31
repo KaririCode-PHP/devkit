@@ -109,6 +109,13 @@ final class DocumentationArchitecture
                 yield new DocumentationDependencySite(DependencyRelation::TraitUse, $use->line) => $name;
             }
         }
+        yield from $this->methodTargets($symbol);
+        yield from $this->memberTargets($symbol);
+    }
+
+    /** @return Generator<DocumentationDependencySite, string> Types declared by methods and their parameters */
+    private function methodTargets(Symbol $symbol): Generator
+    {
         foreach ($symbol->methods as $position => $method) {
             $types = $symbol->types->methods[$position];
             yield from $this->typeTargets($symbol, $types->return, new DocumentationDependencySite(DependencyRelation::ReturnType, $method->line, $method->name));
@@ -116,6 +123,11 @@ final class DocumentationArchitecture
                 yield from $this->typeTargets($symbol, $types->parameters[$index], new DocumentationDependencySite(DependencyRelation::ParameterType, $parameter->line, $method->name . ':$' . $parameter->name));
             }
         }
+    }
+
+    /** @return Generator<DocumentationDependencySite, string> Types declared by properties and constants */
+    private function memberTargets(Symbol $symbol): Generator
+    {
         foreach ($symbol->members as $position => $member) {
             // An enum case declares no type, so it depends on nothing.
             $relation = MemberKind::Constant === $member->kind ? DependencyRelation::ConstantType : DependencyRelation::PropertyType;

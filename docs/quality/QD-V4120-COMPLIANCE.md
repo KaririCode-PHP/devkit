@@ -35,3 +35,15 @@ The version output still says 1.16.1. This is an integration build only. **Autom
 | Security | `composer security` and independent owner verification | All required controls and receipt pass | Incomplete. The isolated local Composer process could not resolve the advisory service. No owner receipt. |
 
 The CLI rows after the coverage row describe the source of local integration tree `d253a3f9cb9f1252545bc5cf7fe6e88af7dcc584` before this record. Reproduce on the final commit using [the CI workflow](../../.github/workflows/ci.yml). The exact release must publish its receipt alongside its SBOM, with the executor version and digest, verifier version, independently announced SHA-256 of SHA256SUMS and any equivalent merge commit. The owner runs the verifier in Specification 4.12.0 with a clean checkout and the separately approved configuration and policy digests. No release is authorized by this record.
+
+## Branch coverage follow-up (unreleased)
+
+A clean local PHP 8.4.29 environment with the verified Debian Xdebug 3.4.5 package reproduced the
+coverage crash in the unit documentation architecture test. Splitting the generator into method
+and member iterators preserved its fixture output; the four architecture tests completed (47
+assertions), with 61/61 branches in the architecture class. The separate launcher-only run
+completed three tests (40 assertions) with 9/9 command branches, using the proposed collector
+in [ADR-049](../adr/ADR-049-branch-coverage-of-launcher-processes.md). Full branch coverage and
+final admission remain pending. The preceding hosted run (9845ece) passed 3,542 tests / 70,290
+assertions, 98.91% lines, all six mutation shards (15,894 mutants, strict MSI 91.0092%, covered
+MSI 91.9990%) and both performance proofs; these measurements belong to that revision only.
