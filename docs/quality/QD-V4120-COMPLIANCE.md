@@ -104,19 +104,54 @@ MSI 91.9990%) and both performance proofs; these measurements belong to that rev
 
 ## Branch coverage of the complete source, 2026-12-31 (unreleased)
 
-At revision `324b85172` the tests take **94.42%** of the branches of `src/`, 11,011 of 11,662. That is over the floor of 90%,
-which holds for all of `src/`, taken as domain as in [QD-V4111](QD-V4111-COMPLIANCE.md). Without closures, which the report of
-PHPUnit leaves out, it is 94.46%, 10,752 of 11,383. The commit after that revision adds this section and changes nothing else.
+Measured with [`tests/branch-coverage.php`](../../tests/branch-coverage.php) ([ADR-051](../adr/ADR-051-branches-counted-in-parts.md)),
+Xdebug 3.4.5 and php-code-coverage 12.5.12. Every test ran; none failed, was skipped or gave a warning.
 
-| Item | Value |
-|---|---|
-| Command | `php tests/branch-coverage.php --jobs=2` ([ADR-051](../adr/ADR-051-branches-counted-in-parts.md)) |
-| Tests | 3,549 in 238 files, one process for each file; no failure, skip or warning. PerfProfileCommandTest was measured a second time, because Excimer 1.2.3 [aborted PHP](../TROUBLESHOOTING.md) |
-| Environment | PHP 8.4.27, Xdebug 3.4.5, OPcache for the CLI with optimization level 0, php-code-coverage 12.5.12, Linux on arm64 |
-| Not taken | 651 branches, 57 of them in methods that `src/` also uses as first-class callables |
+| Source and tests of | Where | Tests | Branches of `src/` taken |
+|---|---|---|---|
+| `324b85172` | Local, PHP 8.4.27 on arm64 | 3,549 | **94.42%**, 11,011 of 11,662 |
+| `26285fa09` | [CI run 53036679958](https://github.com/KaririCode-PHP/devkit/actions/runs/53036679958), PHP 8.4.29 on x86-64 | 3,559 | **94.49%**, 11,019 of 11,662 |
 
-The count is a lower bound, because Xdebug does not report what a method takes when it runs through a first-class
-callable. TrustedPolicyReader, the case that showed the problem, has all of its 51 branches taken, the three of its
-closures included. The earlier 87.47% joined reports that numbered the same branches differently, and does not count.
+The second count has ten more tests, which take eight more branches of `src/Runner`. No source changed between the two.
 
-G1 stays pending: this is a local measurement, and CI does not run the count.
+### The floor of the domain
+
+§19.5 asks for 90% of the domain and 80% overall, and does not say which code is the domain. This repository takes all
+of `src/` as domain, as [QD-V4111](QD-V4111-COMPLIANCE.md) does, so each directory is held to 90%. The first average hid
+one that was under it.
+
+| Directory | `324b85172` | `26285fa09` | Taken | Not possible to take |
+|---|---:|---:|---:|---:|
+| `src/Architecture` | 98.03% | 98.03% | 348 of 355 | 0 |
+| `src/Command` | 93.47% | 93.47% | 2,204 of 2,358 | 48 |
+| `src/Configuration` | 92.04% | 92.04% | 185 of 201 | 13 |
+| `src/Core` | 95.30% | 95.30% | 3,856 of 4,046 | 114 |
+| `src/Documentation` | 91.56% | 91.56% | 564 of 616 | 19 |
+| `src/Exception` | 94.00% | 94.00% | 329 of 350 | 3 |
+| `src/Mcp` | 94.19% | 94.19% | 243 of 258 | 6 |
+| `src/Performance` | 95.64% | 95.64% | 395 of 413 | 9 |
+| `src/Runner` | 86.92% | 93.08% | 121 of 130 | 6 |
+| `src/Security` | 94.62% | 94.62% | 2,674 of 2,826 | 101 |
+| `src/ValueObject` | 91.74% | 91.74% | 100 of 109 | 9 |
+
+### What the numbers leave open
+
+Both counts are a lower bound, and leave nothing out for it.
+
+- PHP 8.4 compiles a call such as `implode(...)` in a namespace into two branches, one of them for a function
+  `implode()` of that namespace. `src/` declares no function, so no test can take these 328 branches. Of the other
+  11,334 the tests take 97.22%.
+- Xdebug does not report what a method takes when it runs through a first-class callable such as `self::isAllowed(...)`.
+  Some of the 315 branches that remain are of this kind.
+
+The earlier 87.47% joined reports that numbered the same branches differently, and does not count.
+
+### Raw results
+
+[`branch-coverage-324b85172.tar.xz`](evidence/branch-coverage-324b85172.tar.xz) holds the first count: for each test file
+the tests that ran and the branches they took, and `report.json` with every branch that no test took. Its SHA-256 is
+`c6323406a958c2714d9b1fa9d4af995ea76a24a4890d873341966966e46e72b5`. PerfProfileCommandTest was measured
+a second time there, because Excimer 1.2.3 [aborted PHP](../TROUBLESHOOTING.md). The job `Branch Coverage` publishes the
+same files for each revision as the artifact `branch-coverage`, kept for 90 days.
+
+The branch floor of G1 is decided by that job on the exact revision. The other gates stay as the first table says.
