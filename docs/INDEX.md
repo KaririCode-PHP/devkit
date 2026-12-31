@@ -57,6 +57,7 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-047](adr/ADR-047-scripts-meet-the-gate.md) | The bundled scripts meet the gate of the source | Accepted |
 | [ADR-048](adr/ADR-048-cli-check-status.md) | Separate check findings from operational failure | Proposed |
 | [ADR-049](adr/ADR-049-branch-coverage-of-launcher-processes.md) | Measure launcher branches with Xdebug | Proposed |
+| [ADR-050](adr/ADR-050-experimental-arfa-catalog.md) | Bind the experimental ARFA minimum to the policy version | Proposed |
 
 ## Specifications
 

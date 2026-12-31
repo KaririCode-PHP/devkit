@@ -52,9 +52,10 @@ and profiles. No claim about full signal coverage follows from two successful re
 | A2 and A3 composition and errors | AssessmentPipeline reduces independent observations. | A batch test cannot prove associativity of processor composition or preservation of history when appending errors. |
 | DPO (§5.1 of the Specification) | RequestReader decodes a transport request. Tool validates arguments when constructing a command line. | Request can represent raw arguments and cannot serve as proof of an already validated input model. |
 
-TrustedPolicyReader accepts an experimental policy format bound to Specification 4.8.1.
-The cumulative catalog test checks plan completeness for that format. It does not verify
-the Devkit implementation against Specification 4.12.0.
+TrustedPolicyReader checks separate 4.8.1 and 4.12.0 profiles for experimental plans.
+The [catalog regression](../spec/EXPERIMENT-ARCHITECTURE-PREFLIGHT.md) exercises each
+omission on both launchers. Validating a list of obligations cannot prove the runtime
+properties above or grant an exemption. See [ADR-050](../adr/ADR-050-experimental-arfa-catalog.md).
 
 ### ASVS reference coverage
 
