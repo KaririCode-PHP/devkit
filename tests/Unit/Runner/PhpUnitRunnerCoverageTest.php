@@ -13,6 +13,7 @@ use KaririCode\Devkit\ValueObject\DockerSettings;
 use KaririCode\Devkit\ValueObject\ToolResult;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 
@@ -156,12 +157,24 @@ final class PhpUnitRunnerCoverageTest extends TestCase
         self::assertSame('no', $result->stdout);
     }
 
+    /** The environment names the mode of Xdebug over php.ini; an empty value leaves it to php.ini. */
     #[Test]
-    public function hostProbeReflectsTheLoadedExtensions(): void
+    #[TestWith([''])]
+    #[TestWith(['develop'])]
+    #[TestWith(['develop,coverage'])]
+    public function hostProbeReflectsTheLoadedExtensions(string $mode): void
     {
-        $expected = (\extension_loaded('pcov') && (bool) \ini_get('pcov.enabled'))
-            || (\extension_loaded('xdebug') && str_contains((string) (getenv('XDEBUG_MODE') ?: \ini_get('xdebug.mode')), 'coverage'));
+        $inherited = getenv('XDEBUG_MODE');
+        putenv('XDEBUG_MODE=' . $mode);
 
-        $this->assertSame($expected, PhpUnitRunner::hostHasCoverageDriver());
+        try {
+            $found = PhpUnitRunner::hostHasCoverageDriver();
+        } finally {
+            putenv(false === $inherited ? 'XDEBUG_MODE' : 'XDEBUG_MODE=' . $inherited);
+        }
+
+        $expected = (\extension_loaded('pcov') && (bool) \ini_get('pcov.enabled'))
+            || (\extension_loaded('xdebug') && str_contains('' === $mode ? (string) \ini_get('xdebug.mode') : $mode, 'coverage'));
+        $this->assertSame($expected, $found);
     }
 }
