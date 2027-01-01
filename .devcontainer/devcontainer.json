@@ -1,0 +1,11 @@
+{
+  "name": "Release do devkit 2.1.0",
+  "image": "mcr.microsoft.com/devcontainers/python:3-bookworm",
+  "features": {"ghcr.io/devcontainers/features/github-cli:1": {}},
+  "customizations": {
+    "codespaces": {
+      "openFiles": ["LEIA-ME.md"],
+      "repositories": {"KaririCode-PHP/logging": {"permissions": {"actions": "read", "contents": "write"}}}
+    }
+  }
+}
