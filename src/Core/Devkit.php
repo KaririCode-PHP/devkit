@@ -35,7 +35,7 @@ final class Devkit
     /** The tools of `kcode quality`, in the order they run. */
     public const array QUALITY_TOOLS = [QualityTool::CsFixer, QualityTool::PhpStan, QualityTool::Psalm, QualityTool::ConfigProviders, QualityTool::PhpUnit];
 
-    private const string VERSION = '1.16.1';
+    private const string VERSION = '2.0.0';
 
     private const string NO_PROVISION_VARIABLE = 'KCODE_NO_PROVISION';
 

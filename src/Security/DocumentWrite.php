@@ -9,7 +9,7 @@ namespace KaririCode\Devkit\Security;
  *
  * @internal
  *
- * @since 1.16.1
+ * @since 2.0.0
  */
 enum DocumentWrite
 {

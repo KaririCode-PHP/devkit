@@ -1,6 +1,6 @@
 # ADR-051: Count branches in parts that PHP compiles alike
 
-**Status:** Proposed (unreleased)
+**Status:** Accepted
 
 ## Context
 

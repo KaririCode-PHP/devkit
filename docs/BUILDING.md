@@ -17,7 +17,7 @@ Alternatively use `make install`, `make quality`, `make build`, `make verify` an
 
 ## Update a lock
 
-Both locks are committed since 1.16.1 ([ADR-046](adr/ADR-046-committed-locks.md)). Update one in a change of its own, and run the gates with it. For `composer.lock`, run `composer update`. For `devkit.lock`, set the new exact versions in `devkit.php`, then:
+Both locks are committed since 2.0.0 ([ADR-046](adr/ADR-046-committed-locks.md)). Update one in a change of its own, and run the gates with it. For `composer.lock`, run `composer update`. For `devkit.lock`, set the new exact versions in `devkit.php`, then:
 
 ```bash
 rm devkit.lock

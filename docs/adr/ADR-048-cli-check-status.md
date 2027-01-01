@@ -1,6 +1,6 @@
 # ADR-048: Separate check findings from operational failure
 
-**Status:** Proposed (unreleased)
+**Status:** Accepted
 
 ## Context
 

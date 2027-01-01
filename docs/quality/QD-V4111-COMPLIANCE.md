@@ -10,6 +10,8 @@ the same files.
 
 One commit follows that revision. It adds this record and changes no other file.
 
+1.16.1 was not published. Its changes are in 2.0.0, which has [a record of its own](QD-V4120-COMPLIANCE.md).
+
 **Standards:** Specification 4.11.1; ARFA 1.3 level 1; ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`).
 
 **Historical CI results only.** Release admission was not established. This is the first release that meets G1 and G5: the

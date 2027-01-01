@@ -77,7 +77,7 @@ For a valid plan the orchestrator:
 
 The orchestrator never calls `normalize()` after a denial, a timeout or an execution that did not complete. An exception becomes `error` without its text, because the text can hold a secret.
 
-`run()` returns a `ScanResult` (since 1.16.1; an array before that): the run id, the declared source, the canonical bytes of the evidence with their SHA-256, the reports the evidence holds and the recomputed policy decision.
+`run()` returns a `ScanResult` (since 2.0.0; an array before that): the run id, the declared source, the canonical bytes of the evidence with their SHA-256, the reports the evidence holds and the recomputed policy decision.
 
 ## 6. Limits
 

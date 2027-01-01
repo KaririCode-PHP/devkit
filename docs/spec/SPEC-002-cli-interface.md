@@ -250,7 +250,7 @@ With `--json` (since 1.5.0), STDOUT carries the JSON document only. For a comman
 ✗ Exception message here
 ```
 
-Exit code: 1. In these commands it is `2`, incomplete, for an unhandled exception and for a failed preparation (§4.4), so that `1` always says that a check found something: `complexity`, `secret:scan`, `sbom`, `config:providers`, `coverage:evidence`, `perf:audit`, `perf:cachegrind`, `perf:profile` and `docs:examples:run` (`AbstractCommand::failed()`, since 1.16.1; in 1.16.0 only `complexity` and `config:providers`).
+Exit code: 1. In these commands it is `2`, incomplete, for an unhandled exception and for a failed preparation (§4.4), so that `1` always says that a check found something: `complexity`, `secret:scan`, `sbom`, `config:providers`, `coverage:evidence`, `perf:audit`, `perf:cachegrind`, `perf:profile` and `docs:examples:run` (`AbstractCommand::failed()`, since 2.0.0; in 1.16.0 only `complexity` and `config:providers`).
 
 ### 6.2 Tool-level
 

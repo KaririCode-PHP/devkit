@@ -138,7 +138,7 @@ pipeline:
   README and checks its record, [`evidence mutation-orchestrator`](docs/mutation-orchestration.md)
   compares a sharded mutation run with a full one, and
   [`evidence architecture-policy-check`](docs/spec/EXPERIMENT-ARCHITECTURE-PREFLIGHT.md)
-  checks an architecture policy against its catalog. The 4.12.0 profile (unreleased)
+  checks an architecture policy against its catalog. The 4.12.0 profile (since 2.0.0)
   requires 24, 36 or 45 obligations for Core, Reactive or Full runtime plans.
 
 ## Requirements
@@ -164,8 +164,8 @@ Download the release PHAR and its checksum, and install the PHAR only when the
 checksum matches (Linux and WSL2):
 
 ```bash
-curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v1.16.1/kcode.phar
-curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v1.16.1/kcode.phar.sha256
+curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v2.0.0/kcode.phar
+curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v2.0.0/kcode.phar.sha256
 sha256sum -c kcode.phar.sha256 && sudo install -m 0755 kcode.phar /usr/local/bin/kcode
 kcode --version
 ```
@@ -173,7 +173,7 @@ kcode --version
 Or install it with Composer, and add Composer's global bin directory to `PATH`:
 
 ```bash
-composer global require kariricode/devkit:1.16.1
+composer global require kariricode/devkit:2.0.0
 ```
 
 [Releases](docs/RELEASES.md) describes the verification in detail and how to
@@ -429,7 +429,7 @@ The DevKit also provides its [full mutation campaign](docs/MUTATION.md#devkit-se
 The Specification §29.1 aliases (since 1.16.0) are `composer phpstan`, `composer cs-check`,
 `composer complexity`, `composer perf-audit`, `composer test` and `composer psalm`.
 They delegate to the DevKit commands using the committed configuration.
-`composer security` (since 1.16.1) runs the security gate; it needs a clean checkout
+`composer security` (since 2.0.0) runs the security gate; it needs a clean checkout
 and the pinned Gitleaks and Semgrep.
 `composer test-conformance` (since 1.16.0) runs the source and test
 checks of §29.2 that are automated so far; the [quality record](docs/quality/QD-V4120-COMPLIANCE.md)
