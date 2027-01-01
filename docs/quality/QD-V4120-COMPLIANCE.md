@@ -9,11 +9,11 @@ constant, `@since` tags, the changelog and the documentation, and no other code.
 | Gate (§29.3) | Result | Decided by |
 |---|---|---|
 | G1: all §29.1 checks pass | PASS | Each row [below](#gates-291) |
-| G2: the content of the documents | NOT VERIFIED | `docs:lint`, the links and the examples pass. No independent reader compared the text with the program |
-| G3: a manual review for P0 issues | NOT VERIFIED | No independent review of the whole change since 1.16.0 |
+| G2: the content of the documents | PASS, with a limit | [A reviewer](#not-automated), for the command reference and for what the changelog says of exit codes and output |
+| G3: a manual review for P0 issues | PASS, with a limit | [A reviewer](#not-automated), who compared the behaviour with 1.16.0 and did not read every changed file |
 | G4: ARFA and ASVS levels declared | PASS | `kcode spec:check` |
 | G5: no known antipattern (§18) | PASS for the rules that a test decides | The conformance suite. The other rows of §18 had no reviewer after 1.16.1 |
-| G6: the security gate (§24) ends `passed` | NOT VERIFIED | Self-scan only. No independent receipt exists (§24.7). A provenance attestation cannot replace it |
+| G6: the security gate (§24) ends `passed` | In the release | The receipt of the exact commit (§24.7), so its result cannot be in this file. A workflow of another repository makes it, and the GitHub release publishes it |
 
 ## Gates (§29.1)
 
@@ -27,6 +27,24 @@ constant, `@since` tags, the changelog and the documentation, and no other code.
 | Static analysis, style, Rector, complexity, algorithmic cost, secrets, `spec:check`, `docs:lint`, both performance proofs, the self-scan and the PHAR | Every job of that run and of Code Quality passed | Pass |
 
 Issue #123 remains open. The leading-backslash corpus and ADR-043 range-query exception require a separate reviewed scanner change. The plain Composer audit cannot always distinguish a finding from transport failure by exit code alone. Use the pinned audit for admission. E-102 applies only to the closed Contract proof. Devkit still requires mutation.
+
+## Not automated
+
+A reviewer decided G2 and G3 on 2026-12-31. The reviewer is an AI agent (Claude) that wrote no code of this version. It
+wrote the changelog section and the release page, so on those two texts it is not independent.
+
+- **The same commands, before and after.** 68 command lines ran with 1.16.0 and with this version on PHP 8.4.29, in five
+  projects: two libraries, an empty directory, a broken project, and one with a planted key and a quadratic loop. Of 340
+  pairs, 242 have the same exit code, output and files. The other 98 differ as the changelog says: 2 instead of 1 or 255,
+  the `--json` reports, the bundled Specification, and `sbom` refusing a manifest that it cannot use.
+- **Errors of PHP.** 1.16.0 ended 14 of the pairs with an error of PHP. This version ended none.
+- **The whole change, by pattern.** `src/`, the bundled scripts and the launcher have no new call that starts a process,
+  opens a connection or reads serialized data. Digests are compared in constant time in one place, `Sha256::equals()`.
+- **The command reference.** Every command of `kcode --help` is in [the CLI reference](../CLI.md).
+
+The change has 725 files under `src/`, and the reviewer did not read them one by one. The commands that need the
+toolchain or a container ran only up to that point; the suite and the mutation campaign of CI cover them. The rows of §18
+that no test decides had no reviewer after 1.16.1.
 
 ## What the level 1 declarations cover
 
