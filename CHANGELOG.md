@@ -21,7 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Fixed
 
 - `tests/branch-coverage.php` refused results when it started less than two seconds after the source was written, as right
-  after a checkout.
+  after a checkout. It waits for those seconds now.
 - This changelog said that commands of 2.0.0 which cannot read or write a file end with 1. They end with 2, and the section
   of 2.0.0 now says so.
 
