@@ -8,6 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- **`kcode security:scan` can report more with Semgrep.** The PHP rules read a native function or constant that carries a
+  leading backslash, such as `\md5($password)`, like one without it. `opengrep` did so before, and both engines now give
+  the same findings ([ADR-052](docs/adr/ADR-052-scanner-rules-read-the-backslash-and-the-digest.md), issue #123).
+- `kcode.php.weak-password-hash` leaves out a Pwned Passwords range query only when the password stands alone in it and the
+  method uses the digest for nothing else. It reports a salted password in that query, and a digest that the method also
+  stores, returns or compares with a stored one (ADR-052, issue #123).
+
 ---
 
 ## [2.0.0] — 2027-01-01

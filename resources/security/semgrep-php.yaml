@@ -4,6 +4,10 @@
 # Each rule matches one syntactic pattern inside a single file. The rules flag
 # insecure API use that a source-to-sink taint analysis does not report.
 # Rule identifiers are part of the finding identity: do not rename them.
+#
+# A native function or constant may carry a leading backslash. Semgrep does not see `\md5(...)` in the pattern
+# `md5(...)`, and OpenGrep does, so the rules name it with a metavariable and a regular expression, which both
+# engines read alike (ADR-052). Function names have no case in PHP; constant names do.
 rules:
   - id: kcode.php.tls-verification-disabled
     languages: [php]
@@ -13,20 +17,24 @@ rules:
       cwe: "CWE-295: Improper Certificate Validation"
       confidence: HIGH
     pattern-either:
-      - pattern: curl_setopt($HANDLE, CURLOPT_SSL_VERIFYPEER, false)
-      - pattern: curl_setopt($HANDLE, CURLOPT_SSL_VERIFYPEER, 0)
-      - pattern: curl_setopt($HANDLE, CURLOPT_SSL_VERIFYHOST, false)
-      - pattern: curl_setopt($HANDLE, CURLOPT_SSL_VERIFYHOST, 0)
-      - pattern: "[..., CURLOPT_SSL_VERIFYPEER => false, ...]"
-      - pattern: "[..., CURLOPT_SSL_VERIFYPEER => 0, ...]"
-      - pattern: "[..., CURLOPT_SSL_VERIFYHOST => false, ...]"
-      - pattern: "[..., CURLOPT_SSL_VERIFYHOST => 0, ...]"
+      - patterns:
+          - pattern-either:
+              - patterns:
+                  - pattern-either:
+                      - pattern: $CALL($HANDLE, $OPTION, false)
+                      - pattern: $CALL($HANDLE, $OPTION, 0)
+                  - metavariable-regex:
+                      metavariable: $CALL
+                      regex: (?i)\\?curl_setopt$
+              - pattern: "[..., $OPTION => false, ...]"
+              - pattern: "[..., $OPTION => 0, ...]"
+              - pattern: $OPTIONS[$OPTION] = false
+              - pattern: $OPTIONS[$OPTION] = 0
+          - metavariable-regex:
+              metavariable: $OPTION
+              regex: \\?CURLOPT_SSL_VERIFY(PEER|HOST)$
       - pattern: "[..., 'verify_peer' => false, ...]"
       - pattern: "[..., 'verify_peer_name' => false, ...]"
-      - pattern: $OPTIONS[CURLOPT_SSL_VERIFYPEER] = false
-      - pattern: $OPTIONS[CURLOPT_SSL_VERIFYPEER] = 0
-      - pattern: $OPTIONS[CURLOPT_SSL_VERIFYHOST] = false
-      - pattern: $OPTIONS[CURLOPT_SSL_VERIFYHOST] = 0
 
   - id: kcode.php.unserialize-without-allowed-classes
     languages: [php]
@@ -35,11 +43,15 @@ rules:
     metadata:
       cwe: "CWE-502: Deserialization of Untrusted Data"
       confidence: MEDIUM
-    pattern-either:
-      - patterns:
-          - pattern: unserialize($DATA)
-          - pattern-not: unserialize("...")
-      - pattern: unserialize($DATA, [..., 'allowed_classes' => true, ...])
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: $CALL($DATA)
+              - pattern-not: $CALL("...")
+          - pattern: $CALL($DATA, [..., 'allowed_classes' => true, ...])
+      - metavariable-regex:
+          metavariable: $CALL
+          regex: (?i)\\?unserialize$
 
   - id: kcode.php.eval-of-dynamic-code
     languages: [php]
@@ -65,56 +77,145 @@ rules:
       implicit_deep_exprstmt: false
     patterns:
       - pattern-either:
-          - pattern: md5($PASSWORD, ...)
-          # sha1() has one use that is not a stored hash, the query of the Pwned Passwords range API, which takes
-          # the first digits of a SHA-1 (ADR-043): `$x = strtoupper(sha1($password));`, a statement of its own, in
-          # a class that declares the address of the API and a method that does not assign `$x` again and cuts five
-          # digits of it. The five entries report every other form.
           - patterns:
-              - pattern: sha1($PASSWORD, ...)
-              - pattern-not-inside: $DIGEST = strtoupper(sha1($PASSWORD));
-          - patterns:
-              - pattern: sha1($PASSWORD, ...)
-              - pattern-inside: $DIGEST = strtoupper(sha1($PASSWORD));
+              - pattern: $CALL($PASSWORD, ...)
               - metavariable-regex:
-                  metavariable: $DIGEST
-                  regex: (?!\$\w+$)
+                  metavariable: $CALL
+                  regex: (?i)\\?(md5|sha1)$
           - patterns:
-              - pattern: sha1($PASSWORD, ...)
-              - pattern-inside: $DIGEST = strtoupper(sha1($PASSWORD));
-              - pattern-not-inside: |
-                  class $CHECKER {
-                    ...
-                    const $URL = "https://api.pwnedpasswords.com/range/";
-                    ...
-                  }
-          - patterns:
-              - pattern: sha1($PASSWORD, ...)
-              - pattern-inside: $DIGEST = strtoupper(sha1($PASSWORD));
-              - pattern-not-inside: |
-                  function $CHECK(...) {
-                    ...
-                    $DIGEST = strtoupper(sha1($PASSWORD));
-                    ...
-                    <... substr($DIGEST, 0, 5) ...>;
-                    ...
-                  }
-          - patterns:
-              - pattern: sha1($PASSWORD, ...)
-              - pattern-inside: |
-                  function $CHECK(...) {
-                    ...
-                    $DIGEST = strtoupper(sha1($PASSWORD));
-                    ...
-                    $DIGEST = $ANOTHER;
-                    ...
-                  }
-          - pattern: hash("md5", $PASSWORD, ...)
-          - pattern: hash("sha1", $PASSWORD, ...)
-          - pattern: hash("sha256", $PASSWORD, ...)
+              - pattern: $CALL("$ALGORITHM", $PASSWORD, ...)
+              - metavariable-regex:
+                  metavariable: $CALL
+                  regex: (?i)\\?hash$
+              - metavariable-regex:
+                  metavariable: $ALGORITHM
+                  regex: (md5|sha1|sha256)$
       - metavariable-regex:
           metavariable: $PASSWORD
           regex: (?i).*pass(word|wd)?.*
+      # One use of sha1() is no stored hash: the query of the Pwned Passwords range API, which takes the first digits
+      # of a SHA-1 (ADR-043, ADR-052). It is left out when every entry below holds; any other form is reported.
+      # The sequences name sha1() twice instead of using a metavariable, which would pair every statement of a long
+      # method with every other one. For the same reason they stand in the block, without the function around it.
+      - pattern-not:
+          patterns:
+            - pattern-either:
+                - pattern: sha1($PASSWORD)
+                - pattern: \sha1($PASSWORD)
+            # The password alone: a variable, a property, an array element or a method call, perhaps cast to a string.
+            # The service knows no digest of a concatenation, an interpolated string or the result of a function.
+            # Semgrep leaves the first parenthesis of a cast out of the text that the expression reads.
+            - metavariable-regex:
+                metavariable: $PASSWORD
+                regex: (\(?\s*string\s*\)\s*)?\$\w+(\s*(->|\?->|::\$?)\s*\w+(\([^()$]*\))?|\[[^\[\]]*\])*$
+            # The class declares the address of the API.
+            - pattern-inside: |
+                class $CHECKER {
+                  ...
+                  const $URL = "https://api.pwnedpasswords.com/range/";
+                  ...
+                }
+            # A statement of its own gives the digest to a variable.
+            - pattern-inside:
+                pattern-either:
+                  - pattern: $DIGEST = $UPPER(sha1($PASSWORD));
+                  - pattern: $DIGEST = $UPPER(\sha1($PASSWORD));
+            - pattern-inside:
+                patterns:
+                  - pattern-either:
+                      - pattern: |
+                          $DIGEST = $UPPER(sha1($PASSWORD));
+                          ...
+                          <... $CUT($DIGEST, 0, 5) ...>;
+                      - pattern: |
+                          $DIGEST = $UPPER(\sha1($PASSWORD));
+                          ...
+                          <... $CUT($DIGEST, 0, 5) ...>;
+                  - metavariable-regex:
+                      metavariable: $DIGEST
+                      regex: \$\w+$
+                  - metavariable-regex:
+                      metavariable: $UPPER
+                      regex: (?i)\\?strtoupper$
+                  # A later statement cuts the five digits.
+                  - metavariable-regex:
+                      metavariable: $CUT
+                      regex: (?i)\\?substr$
+            # No later statement uses the digest for anything else.
+            - pattern-not-inside:
+                patterns:
+                  - pattern-either:
+                      - pattern: |
+                          $DIGEST = $UPPER(sha1($PASSWORD));
+                          ...
+                          $USE;
+                      - pattern: |
+                          $DIGEST = $UPPER(\sha1($PASSWORD));
+                          ...
+                          $USE;
+                  # `$USE` can be the empty block of an `if` without `else`, in which OpenGrep cannot look.
+                  - metavariable-regex:
+                      metavariable: $USE
+                      regex: (?s).*\$
+                  # After `[$hash, $count] = explode(':', $line);` the variable holds a line of the answer.
+                  - pattern-not:
+                      pattern-either:
+                        - pattern: |
+                            $DIGEST = $UPPER(sha1($PASSWORD));
+                            ...
+                            [..., $DIGEST, ...] = $ANSWER;
+                            ...
+                            $USE;
+                        - pattern: |
+                            $DIGEST = $UPPER(\sha1($PASSWORD));
+                            ...
+                            [..., $DIGEST, ...] = $ANSWER;
+                            ...
+                            $USE;
+                  - metavariable-pattern:
+                      metavariable: $USE
+                      patterns:
+                        - pattern: $DIGEST
+                        # The five digits, and the rest of the digest.
+                        - pattern-not-inside:
+                            patterns:
+                              - pattern-either:
+                                  - pattern: $PART($DIGEST, 0, 5)
+                                  - pattern: $PART($DIGEST, 5, ...)
+                              - metavariable-regex:
+                                  metavariable: $PART
+                                  regex: (?i)\\?substr$
+                        # A comparison with the five digits and the rest that the answer gives.
+                        - pattern-not-inside:
+                            pattern-either:
+                              - pattern: $FIRST . $REST === $DIGEST
+                              - pattern: $DIGEST === $FIRST . $REST
+                              - pattern: $FIRST . $REST !== $DIGEST
+                              - pattern: $DIGEST !== $FIRST . $REST
+                              - pattern: $FIRST . $REST == $DIGEST
+                              - pattern: $DIGEST == $FIRST . $REST
+                              - pattern: $FIRST . $REST != $DIGEST
+                              - pattern: $DIGEST != $FIRST . $REST
+                        - pattern-not-inside:
+                            patterns:
+                              - pattern-either:
+                                  - pattern: $SAME($FIRST . $REST, $DIGEST)
+                                  - pattern: $SAME($DIGEST, $FIRST . $REST)
+                              - metavariable-regex:
+                                  metavariable: $SAME
+                                  regex: (?i)\\?hash_equals$
+                        # The destructuring again, for a statement that holds the whole loop.
+                        - pattern-not-inside: |
+                            [..., $DIGEST, ...] = $ANSWER;
+                            ...
+                        # The variable is cleared.
+                        - pattern-not-inside: unset($DIGEST);
+                        - pattern-not-inside:
+                            patterns:
+                              - pattern: $CLEAR($DIGEST)
+                              - metavariable-regex:
+                                  metavariable: $CLEAR
+                                  regex: (?i)\\?sodium_memzero$
 
   - id: kcode.php.predictable-token
     languages: [php]
@@ -123,17 +224,14 @@ rules:
     metadata:
       cwe: "CWE-338: Use of Cryptographically Weak Pseudo-Random Number Generator"
       confidence: MEDIUM
-    pattern-either:
-      - pattern: md5(uniqid(...), ...)
-      - pattern: md5(rand(...), ...)
-      - pattern: md5(mt_rand(...), ...)
-      - pattern: md5(time(), ...)
-      - pattern: md5(microtime(...), ...)
-      - pattern: sha1(uniqid(...), ...)
-      - pattern: sha1(rand(...), ...)
-      - pattern: sha1(mt_rand(...), ...)
-      - pattern: sha1(time(), ...)
-      - pattern: sha1(microtime(...), ...)
+    patterns:
+      - pattern: $DIGEST($SOURCE(...), ...)
+      - metavariable-regex:
+          metavariable: $DIGEST
+          regex: (?i)\\?(md5|sha1)$
+      - metavariable-regex:
+          metavariable: $SOURCE
+          regex: (?i)\\?(uniqid|rand|mt_rand|time|microtime)$
 
   - id: kcode.php.ecb-cipher-mode
     languages: [php]
@@ -143,9 +241,10 @@ rules:
       cwe: "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
       confidence: HIGH
     patterns:
-      - pattern-either:
-          - pattern: openssl_encrypt($DATA, "$CIPHER", ...)
-          - pattern: openssl_decrypt($DATA, "$CIPHER", ...)
+      - pattern: $CALL($DATA, "$CIPHER", ...)
+      - metavariable-regex:
+          metavariable: $CALL
+          regex: (?i)\\?openssl_(en|de)crypt$
       - metavariable-regex:
           metavariable: $CIPHER
           regex: (?i).*-ecb
@@ -158,11 +257,18 @@ rules:
       cwe: "CWE-611: Improper Restriction of XML External Entity Reference"
       confidence: MEDIUM
     pattern-either:
-      - pattern: libxml_disable_entity_loader(false)
+      - patterns:
+          - pattern: $CALL(false)
+          - metavariable-regex:
+              metavariable: $CALL
+              regex: (?i)\\?libxml_disable_entity_loader$
       - patterns:
           - pattern-either:
-              - pattern: simplexml_load_string($XML, $CLASS, $OPTIONS, ...)
-              - pattern: simplexml_load_file($XML, $CLASS, $OPTIONS, ...)
+              - patterns:
+                  - pattern: $CALL($XML, $CLASS, $OPTIONS, ...)
+                  - metavariable-regex:
+                      metavariable: $CALL
+                      regex: (?i)\\?simplexml_load_(string|file)$
               - pattern: $DOCUMENT->loadXML($XML, $OPTIONS)
               - pattern: $DOCUMENT->load($XML, $OPTIONS)
           - metavariable-regex:
@@ -183,8 +289,11 @@ rules:
               - pattern: $CONNECTION->query($QUERY, ...)
               - pattern: $CONNECTION->exec($QUERY, ...)
               - pattern: $CONNECTION->prepare($QUERY, ...)
-              - pattern: mysqli_query($CONNECTION, $QUERY, ...)
-              - pattern: pg_query($CONNECTION, $QUERY, ...)
+              - patterns:
+                  - pattern: $CALL($CONNECTION, $QUERY, ...)
+                  - metavariable-regex:
+                      metavariable: $CALL
+                      regex: (?i)\\?(mysqli|pg)_query$
           - metavariable-pattern:
               metavariable: $QUERY
               patterns: &built-statement
@@ -193,7 +302,12 @@ rules:
                     - pattern: "\"...{$VALUE}...\""
                 - pattern-not: "\"...\""
                 - pattern-not: $SQL . (int) $NUMBER
-                - pattern-not: $SQL . intval(...)
+                - pattern-not:
+                    patterns:
+                      - pattern: $SQL . $CAST(...)
+                      - metavariable-regex:
+                          metavariable: $CAST
+                          regex: (?i)\\?intval$
           - metavariable-regex:
               metavariable: $QUERY
               regex: (?is).*\b(select|insert|update|delete|replace)\b.*

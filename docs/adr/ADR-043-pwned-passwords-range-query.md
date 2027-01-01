@@ -1,6 +1,6 @@
 # ADR-043: A Pwned Passwords range query is not a stored password hash
 
-**Status:** Accepted
+**Status:** Accepted — amended by [ADR-052](ADR-052-scanner-rules-read-the-backslash-and-the-digest.md): the password stands alone, and the block uses the digest for nothing else
 **Date:** 2026-12-28
 
 ## Context

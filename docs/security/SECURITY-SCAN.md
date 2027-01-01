@@ -286,13 +286,18 @@ Rule ids are stable: a finding keeps its identity across releases unless the cod
 
 `kcode.php.weak-password-hash` leaves out one use of `sha1()` (since 1.15.0), the query of the Pwned Passwords
 range API in this form: `$hash = strtoupper(sha1($password));` as a statement of its own, in a class with a
-constant that holds exactly `https://api.pwnedpasswords.com/range/`, and in a method that has no later statement
-`$hash = …;` and reads `substr($hash, 0, 5)`. `$password` may be any expression that the rule reads as a
-password, a salted one included. Every other form is treated as before; what else the method does
-with `$hash` is not followed ([ADR-043](../adr/ADR-043-pwned-passwords-range-query.md)).
+constant that holds exactly `https://api.pwnedpasswords.com/range/`, and with a later `substr($hash, 0, 5)`.
+Every other form is treated as before ([ADR-043](../adr/ADR-043-pwned-passwords-range-query.md)). Two conditions
+are new (unreleased, [ADR-052](../adr/ADR-052-scanner-rules-read-the-backslash-and-the-digest.md)):
 
-Semgrep 1.188.0 does not match a native function that is called with a leading backslash: with `semgrep`, the
-rules report `md5($password)` but not `\md5($password)`. `opengrep` 2.2.0 reports both.
+- `$password` is the password alone, not a salted one or the result of a function.
+- No later statement of the same block uses `$hash` for anything but `substr($hash, 0, 5)`, `substr($hash, 5)`, a
+  comparison with a concatenation such as `$prefix . $rest`, `unset()` or `sodium_memzero()`. A method that also
+  stores or returns the digest, or compares it with a stored one, is reported. So is a use that ADR-052 lists as a
+  known false alarm.
+
+The rules read a native function or constant with a leading backslash, such as `\md5($password)`, like one without
+it. Up to 2.0.0 `semgrep` did not, and `opengrep` did.
 
 The provider refuses the same source directories as Psalm, and also a file list whose names add up to
 more than 1,000,000 bytes. The scan is an `error` when Semgrep reports a version other than the pinned
