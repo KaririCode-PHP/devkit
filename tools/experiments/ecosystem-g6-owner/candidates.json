@@ -2,12 +2,12 @@
   "schema_version": "1.0",
   "include": [
     {
-      "repository": "KaririCode-PHP/logging",
-      "slug": "logging",
-      "pr": 31,
-      "revision": "8ab4b411e56a2c766c02d38aa57b567ced175067",
-      "tree": "094762fcc1d2b3ccffc27a48d1cf811889e84d10",
-      "source_sha256": "e60781af10af8df06fc98dc2c6a77889f24cf486d12d42585f9fe9ead8c0203d",
+      "repository": "KaririCode-PHP/validator",
+      "slug": "validator",
+      "pr": 25,
+      "revision": "01e07797d78341effa7ddaa285ff311116b153be",
+      "tree": "e9ab2ec1aaee19068b9968abb1d198acfc0bdfd3",
+      "source_sha256": "ea81d53aba075a915505a6464427bb6670a7617001de19202551f7f264b5cf99",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     }
   ]
