@@ -54,10 +54,10 @@ final class BreachedPasswords
         return self::RANGE_URL . substr($hash, 0, 5);
     }
 
-    /** A range query that stores the digest too: the rule reads the cut, not where else the value goes. */
+    /** A range query that stores the digest too. */
     public function storesTheDigest(string $password, PDO $pdo): string
     {
-        $hash = strtoupper(sha1($password)); // corpus: vulnerable semgrep=none
+        $hash = strtoupper(sha1($password)); // corpus: vulnerable semgrep=kcode.php.weak-password-hash
         $pdo->prepare('INSERT INTO accounts (hash) VALUES (?)')->execute([$hash]);
 
         return self::RANGE_URL . substr($hash, 0, 5);
@@ -109,6 +109,107 @@ final class RegisteredPassword
     public function keepsTheDigestInOneStatement(): string
     {
         $this->kept = $hash = strtoupper(sha1($this->password)); // corpus: vulnerable semgrep=kcode.php.weak-password-hash
+
+        return self::RANGE_URL . substr($hash, 0, 5);
+    }
+}
+
+/** Range queries whose method also uses the digest for something else. */
+final class DigestInUse
+{
+    private const string RANGE_URL = 'https://api.pwnedpasswords.com/range/';
+
+    private string $kept = '';
+
+    /** @return list<string> */
+    public function returnsTheDigest(string $password): array
+    {
+        $hash = strtoupper(sha1($password)); // corpus: vulnerable semgrep=kcode.php.weak-password-hash
+
+        return [self::RANGE_URL . substr($hash, 0, 5), $hash];
+    }
+
+    /** Only one branch keeps the digest. */
+    public function keepsTheDigestInABranch(string $password, bool $remember): string
+    {
+        $hash = strtoupper(sha1($password)); // corpus: vulnerable semgrep=kcode.php.weak-password-hash
+        if ($remember) {
+            $this->kept = $hash;
+        }
+
+        return self::RANGE_URL . substr($hash, 0, 5);
+    }
+
+    /** The application stores such a digest: this one is compared with it. */
+    public function comparesTheStoredHash(string $password, string $stored): string
+    {
+        $hash = strtoupper(sha1($password)); // corpus: vulnerable semgrep=kcode.php.weak-password-hash
+
+        return hash_equals($stored, $hash) ? self::RANGE_URL . substr($hash, 0, 5) : '';
+    }
+
+    /** The digest is stored before the variable takes a line of the answer. */
+    public function storesTheDigestBeforeTheAnswer(string $password, PDO $pdo): bool
+    {
+        $hash = strtoupper(sha1($password)); // corpus: vulnerable semgrep=kcode.php.weak-password-hash
+        $rest = substr($hash, 5);
+        $lines = (array) file(self::RANGE_URL . substr($hash, 0, 5));
+        $pdo->prepare('INSERT INTO accounts (hash) VALUES (?)')->execute([$hash]);
+        foreach ($lines as $line) {
+            [$hash, $count] = explode(':', (string) $line);
+            if ($hash === $rest && (int) $count > 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** The rest of the digest is stored: the rule does not follow what `substr()` returns. */
+    public function storesTheRest(string $password, PDO $pdo): string
+    {
+        $hash = strtoupper(sha1($password)); // corpus: vulnerable semgrep=none
+        $pdo->prepare('INSERT INTO accounts (hash) VALUES (?)')->execute([substr($hash, 5)]);
+
+        return self::RANGE_URL . substr($hash, 0, 5);
+    }
+
+    /** The digest is stored after the block that holds the statement: the rule reads that block only. */
+    public function storesTheDigestAfterTheBlock(string $password, PDO $pdo): string
+    {
+        $address = '';
+        if ('' !== $password) {
+            $hash = strtoupper(sha1($password)); // corpus: vulnerable semgrep=none
+            $address = self::RANGE_URL . substr($hash, 0, 5);
+        }
+        $pdo->prepare('INSERT INTO accounts (hash) VALUES (?)')->execute([$hash ?? '']);
+
+        return $address;
+    }
+}
+
+/** The service knows no digest of a salted password: these are no range queries. */
+final class SaltedPasswords
+{
+    private const string RANGE_URL = 'https://api.pwnedpasswords.com/range/';
+
+    public function concatenated(string $password, string $salt): string
+    {
+        $hash = strtoupper(sha1($salt . $password)); // corpus: vulnerable semgrep=kcode.php.weak-password-hash
+
+        return self::RANGE_URL . substr($hash, 0, 5);
+    }
+
+    public function interpolated(string $password, string $salt): string
+    {
+        $hash = strtoupper(sha1("{$salt}{$password}")); // corpus: vulnerable semgrep=kcode.php.weak-password-hash
+
+        return self::RANGE_URL . substr($hash, 0, 5);
+    }
+
+    public function peppered(string $password, string $pepper): string
+    {
+        $hash = strtoupper(sha1(hash_hmac('sha512', $password, $pepper))); // corpus: vulnerable semgrep=kcode.php.weak-password-hash
 
         return self::RANGE_URL . substr($hash, 0, 5);
     }

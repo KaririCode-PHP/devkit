@@ -177,6 +177,14 @@ function branches(CodeCoverage $coverage): array
     return $branches;
 }
 
+/** @return list<string> Each file of src/ */
+function sources(): array
+{
+    $files = new RegexIterator(new RecursiveIteratorIterator(new RecursiveDirectoryIterator(ROOT . '/src', FilesystemIterator::SKIP_DOTS)), '/\.php\z/');
+
+    return array_map(static fn(string $file): string => (string) realpath($file), array_keys(iterator_to_array($files)));
+}
+
 /** Child process: loads each file of src/ once and writes every branch that it holds. */
 function inventory(string $output): void
 {
@@ -187,7 +195,7 @@ function inventory(string $output): void
     if (false === $cache || ! $cache['opcache_enabled'] || '0' !== ini_get('opcache.optimization_level')) {
         fail('PHP runs without OPcache, or with its optimizer');
     }
-    $files = array_map(realpath(...), array_keys(iterator_to_array(new RegexIterator(new RecursiveIteratorIterator(new RecursiveDirectoryIterator(ROOT . '/src', FilesystemIterator::SKIP_DOTS)), '/\.php\z/'))));
+    $files = sources();
     $filter = new Filter();
     $filter->includeFiles($files);
     $coverage = new CodeCoverage(new Selector()->forLineAndPathCoverage($filter), $filter);
@@ -376,6 +384,9 @@ $identity = identity();
 $workspace = Workspace::create('kcode-branches-') ?? fail('cannot create a private directory');
 register_shutdown_function(static fn() => Workspace::remove($workspace));
 $environment = environment($workspace);
+// OPcache leaves a file that is less than two seconds old to PHP, which compiles it in another way. The setting that turns
+// this off is no answer: a test that writes a PHP file twice would read the first one again.
+sleep(max(0, min(2, max(array_map(filemtime(...), sources())) + 2 - time())));
 run([__FILE__, '--inventory=' . $workspace . '/inventory.json'], $workspace . '/inventory', $environment);
 $inventory = kept($workspace . '/inventory.json') ?? fail('the inventory is damaged');
 $plan = plan($workspace, $environment);

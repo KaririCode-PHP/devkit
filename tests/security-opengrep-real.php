@@ -136,6 +136,39 @@ require __DIR__ . '/../vendor/autoload.php';
         }
         printf("PASS %d labels, %d findings, identical normalized records.\n", $labels, $findings);
 
+        // A rule can compare each statement of a method with the others, and a scan that reaches the time limit is refused.
+        $root = $work . '/long';
+        $block = <<<'SOURCE'
+                    $field# = trim(strval($fields['#']));
+                    if ('' !== $field#) {
+                        foreach ($fields as $field) {
+                            $this->kept[] = [$field#, $field];
+                        }
+                    }
+                    [, $count#] = explode(':', $field#);
+
+            SOURCE;
+        $write($root, 'src/LongMethod.php', <<<'SOURCE'
+            <?php
+            final class LongMethod {
+                private const string RANGE_URL = 'https://api.pwnedpasswords.com/range/';
+                public function import(string $password, array $fields, PDO $pdo): string {
+                    $hash = strtoupper(sha1($password));
+
+            SOURCE . implode('', array_map(static fn(int $index): string => str_replace('#', (string) $index, $block), range(1, 300))) . <<<'SOURCE'
+                    $pdo->prepare('INSERT INTO accounts (hash) VALUES (?)')->execute([$hash]);
+                    return self::RANGE_URL . substr($hash, 0, 5);
+                }
+            }
+            SOURCE);
+        foreach (RuleEngine::cases() as $engine) {
+            $found = array_map(static fn(array $finding): string => $finding['rule'] . ':' . $finding['line'], $scan($root, $engine, false));
+            if (['kcode.php.weak-password-hash:5'] !== $found) {
+                throw new RuntimeException('Unexpected findings in a long method: ' . json_encode($found));
+            }
+        }
+        echo "PASS a method of 300 blocks is scanned within the time limit of both engines.\n";
+
         $root = $work . '/promoted';
         $write($root, 'src/PromotedSafe.php', <<<'SOURCE'
             <?php

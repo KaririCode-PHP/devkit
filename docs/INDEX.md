@@ -51,7 +51,7 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-040](adr/ADR-040-first-party-cognitive-complexity.md) | First-party cognitive-complexity measurement | Accepted, amended |
 | [ADR-041](adr/ADR-041-public-valkey-catalog-provenance.md) | Classify exact verified public Valkey catalog provenance | Accepted, in 1.14.2 |
 | [ADR-042](adr/ADR-042-compatibility-promise.md) | What a version number of kcode promises | Accepted, amended |
-| [ADR-043](adr/ADR-043-pwned-passwords-range-query.md) | A Pwned Passwords range query is not a stored password hash | Accepted |
+| [ADR-043](adr/ADR-043-pwned-passwords-range-query.md) | A Pwned Passwords range query is not a stored password hash | Accepted, amended |
 | [ADR-045](adr/ADR-045-php-types-are-internal.md) | The PHP types of kcode are internal | Accepted |
 | [ADR-046](adr/ADR-046-committed-locks.md) | Devkit commits its locks | Accepted |
 | [ADR-047](adr/ADR-047-scripts-meet-the-gate.md) | The bundled scripts meet the gate of the source | Accepted |
@@ -59,6 +59,7 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-049](adr/ADR-049-branch-coverage-of-launcher-processes.md) | Measure launcher branches with Xdebug | Accepted |
 | [ADR-050](adr/ADR-050-experimental-arfa-catalog.md) | Bind the experimental ARFA minimum to the policy version | Accepted |
 | [ADR-051](adr/ADR-051-branches-counted-in-parts.md) | Count branches in parts that PHP compiles alike | Accepted |
+| [ADR-052](adr/ADR-052-scanner-rules-read-the-backslash-and-the-digest.md) | Scanner rules read a leading backslash and follow a range digest | Accepted |
 
 ## Specifications
 

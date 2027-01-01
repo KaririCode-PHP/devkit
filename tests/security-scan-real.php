@@ -409,8 +409,9 @@ declare(strict_types=1);
         $count('composer-audit-toolchain', 'TP', 2);
 
         $check(hash('sha256', $full['evidence']) === (1 === preg_match('/^Evidence SHA-256: ([0-9a-f]{64})$/m', $full['stdout'], $match) ? $match[1] : ''), 'the summary states the SHA-256 of the evidence file');
+        $found = array_sum(array_map(static fn(array $report): int => count($report['findings']), $full['reports']));
         $check(str_contains($full['stdout'], 'Result: failed.') && 1 === preg_match('/^  BLOCK  psalm-taint: TaintedSql in src\/Taint\.php:\d+ \(severity unknown\)$/m', $full['stdout'])
-            && 1 === preg_match('/^  allow  semgrep: kcode\.php\.sql-built-by-concatenation in src\/Taint\.php:\d+ \(severity medium, CWE-89\)$/m', $full['stdout']), 'the summary lists findings with the policy outcome of each');
+            && str_contains($full['stdout'], '  ... and ' . ($found - 100) . " more, listed in the JSON and SARIF reports.\n"), 'the summary lists the blocking findings first and says where the rest is');
         $sarif = json_decode($full['sarif'], true, 64, JSON_THROW_ON_ERROR);
         $check('2.1.0' === $sarif['version'] && array_keys($providers) === array_column(array_column(array_column($sarif['runs'], 'tool'), 'driver'), 'name')
             && array_sum(array_map(static fn(array $run): int => count($run['results']), $sarif['runs'])) === array_sum(array_map(static fn(array $report): int => count($report['findings']), $full['reports'])), 'the SARIF report has one run per provider and one result per finding');
@@ -442,7 +443,8 @@ declare(strict_types=1);
         $strict = $scan($vulnerable, ['--only=semgrep'], $configuration([], ['semgrep']), 'info');
         $lenient = $scan($vulnerable, ['--only=semgrep'], $configuration([], ['semgrep']), 'critical');
         $check(1 === $strict['exit'] && count($strict['reasons']) === count($strict['reports']['semgrep']['findings']), 'policy "info" blocks every graded finding');
-        $check(0 === $lenient['exit'] && [] !== $lenient['reports']['semgrep']['findings'], 'policy "critical" reports high and medium findings without blocking');
+        $check(0 === $lenient['exit'] && [] !== $lenient['reports']['semgrep']['findings']
+            && 1 === preg_match('/^  allow  semgrep: kcode\.php\.sql-built-by-concatenation in src\/Taint\.php:\d+ \(severity medium, CWE-89\)$/m', $lenient['stdout']), 'policy "critical" reports high and medium findings without blocking');
 
         // ── Selection: one provider at a time; a required provider left out is not a pass. ──
         foreach (array_keys($providers) as $id) {
