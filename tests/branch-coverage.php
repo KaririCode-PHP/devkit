@@ -37,13 +37,16 @@ require __DIR__ . '/../.kcode/vendor/autoload.php';
 const ROOT = __DIR__ . '/..';
 /**
  * What each process of the count needs from PHP; a file, because the launchers that the tests start read it too. The JIT
- * does not run beside Xdebug, and PHP warns of it in every process when the host turns it on.
+ * does not run beside Xdebug, and PHP warns of it in every process when the host turns it on. Without
+ * `file_update_protection` OPcache leaves a file that is less than two seconds old to PHP, which compiles it in another
+ * way, and a count right after a checkout would be refused.
  */
 const SETTINGS = [
     'xdebug.mode' => 'coverage',
     'opcache.enable' => '1',
     'opcache.enable_cli' => '1',
     'opcache.optimization_level' => '0',
+    'opcache.file_update_protection' => '0',
     'opcache.jit' => 'disable',
     'opcache.jit_buffer_size' => '0',
 ];

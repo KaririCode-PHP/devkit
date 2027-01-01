@@ -18,6 +18,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   stores, returns or compares with a stored one (ADR-052, issue #123).
 - CI and the profiling workflow use Excimer 1.2.6 in every job. 1.2.3 aborts PHP now and then on a busy machine.
 
+### Fixed
+
+- `tests/branch-coverage.php` refused results when it started less than two seconds after the source was written, as right
+  after a checkout.
+
 ---
 
 ## [2.0.0] — 2027-01-01
