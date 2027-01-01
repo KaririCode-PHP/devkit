@@ -10,7 +10,7 @@ namespace KaririCode\Devkit\Core;
  *
  * @internal
  *
- * @since 1.16.1
+ * @since 2.0.0
  */
 enum DevkitConfigChange
 {

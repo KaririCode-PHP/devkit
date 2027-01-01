@@ -63,7 +63,7 @@ The `composer install` steps pass `--no-scripts --no-plugins` (CI-04). `Code Qua
 
 `Code Quality` runs only these checks: the validation of `composer.json`, the platform requirements and the audit of the project lock. `CI` runs the style check, static analysis and every other check on the code (CI-10). Until 2026-12-10, `Code Quality` also ran the style check and static analysis, which `CI` already ran.
 
-Both locks are committed since 1.16.1 ([ADR-046](../adr/ADR-046-committed-locks.md)): `composer install` installs what `composer.lock` names, and `kcode init` what `devkit.lock` names. `kcode init`, which the workflows also run, installs the toolchain through the provisioning of Devkit. This specification does not assert that this installation runs without Composer plugins.
+Both locks are committed since 2.0.0 ([ADR-046](../adr/ADR-046-committed-locks.md)): `composer install` installs what `composer.lock` names, and `kcode init` what `devkit.lock` names. `kcode init`, which the workflows also run, installs the toolchain through the provisioning of Devkit. This specification does not assert that this installation runs without Composer plugins.
 
 ### 4.5 PHAR smoke tests
 

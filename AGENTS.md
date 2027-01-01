@@ -74,7 +74,7 @@ php bin/kcode test --coverage --fail-on-risky --fail-on-warning
 php tests/coverage-floor.php .kcode/build/clover.xml 95
 ```
 
-PCOV counts no branch. CI counts them with Xdebug and fails when a directory of `src/` is under 90% (unreleased). To
+PCOV counts no branch. CI counts them with Xdebug and fails when a directory of `src/` is under 90% (since 2.0.0). To
 count them yourself, install Xdebug, commit the change and run the command below. It measures one test file at a time
 and keeps each result in the store, so after an interruption the same command goes on where it stopped
 ([ADR-051](docs/adr/ADR-051-branches-counted-in-parts.md)):

@@ -8,56 +8,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-- Accept experimental architecture policies for Specification 4.12.0. Runtime plans now include A1 and ERROR-COMPLETENESS for that version. Existing 4.8.1 policies retain their original minimum.
-
-- Check that assessment and value types stay independent of CLI and MCP adapters. Compare analysis reports across both launchers and require reasons for the ASVS exclusions.
-
-- Check the ASVS level 1 evidence references and correct the citations for portal routes, report validation and toolchain fingerprints. Exercise isolation between successive assessments.
-
-- Conformance rejects direct global array access, calls to assert and inline PHPStan or Psalm suppression directives in production. CI validates the committed Composer lock.
-
-### Changed
-
-- Preserve the documentation architecture graph while allowing Xdebug to instrument its declaration iterators. The opt-in path-coverage run also counts launcher branches through the existing PHPUnit coverage filter (ADR-049).
-
-- CI counts the branches of `src/` with Xdebug and fails when one of its directories is under 90%. `tests/branch-coverage.php` measures one test file at a time, goes on after an interruption and compiles the source alike in every process, so results can be joined (ADR-051). The attestation of a release candidate waits for it.
-
-- Accept explicit JSON on native documentation reports. Return a tool error document when a requested SCA or documentation report cannot be produced.
-
-- Require Contract ^3.0 and bundle Specification 4.12.0. Use `security:sca --json` for canonical evidence. The default prints the decision. Add `--json` to `secret:scan` and `security`. Invalid documentation arguments and uncaught command failures now exit 2.
-- Require both performance proofs before candidate attestation. See ADR-048 for migration and release constraints.
-
-### Added
-
-- Add the E-102 declaration-only mutation applicability evidence operation for exactly Contract 3.0.0. It reexecutes the independent technical proof with a separately trusted DevKit checksum, retains Infection's raw nonzero exit status, and never computes an empty-denominator MSI or changes the normal mutation gate.
-
 ---
 
-## [1.16.1] — 2026-12-30
+## [2.0.0] — 2027-01-01
 
-No command, option, setting, scanner rule or policy threshold changes. A pipeline can see what *Fixed* lists: the commands
-that passed although they could not read or write a file now name it, and most of them stop; a check that could not run ends
-with 2, incomplete, instead of another status; `kcode sbom` refuses packages and requirements that it cannot use, where it
-passed; and one published schema accepts a document that it wrongly refused.
-
-### Added
-
-- The quality record of this release against Specification 4.11.1 (§29.4), `docs/quality/QD-V4111-COMPLIANCE.md`.
-  1.16.0 was published without one.
-- `composer security` runs the security gate of §29.1 on this repository: the audit of both locks, the secret scan, the
-  `fail-closed` tests and the six providers of `kcode security:scan` on the committed tree (issue #123).
-- The conformance suite (§29.2) also refuses conversions to or from arrays, arrays with named fields, untyped arrays that
-  one class hands to another, accessors and mutators over stored state, method and property names that contradict their
-  declarations, a method that acts and answers with a success flag, exceptions built outside their named constructors or
-  with a text the caller writes, two named constructors with the same text, two exceptions with one code, a failure of a
-  tool or a file reported as a fault of the caller, a cast that hides a failed call, a call whose failure PHP reports
-  before `kcode` does, state that changes outside the few services that keep a run or a session, inheritance deeper than
-  two levels, a type without a summary or its `@internal` tag, a reference to an ADR or a specification that does not
-  exist, a test that covers a class that does not exist, a §29.1 check without its Composer script, and a lock that does
-  not belong to its manifest (issue #123).
+Three changes can break a script or a project: `kcode security:sca` prints the decision unless you add `--json`, the
+Composer package needs `kariricode/contract` ^3.0, and more errors end with 2 instead of 1. The first items of *Changed*
+say what to do. 1.16.1 was prepared and not published: this release has its changes too. A pipeline can see what *Fixed*
+lists: commands that passed although they could not read or write a file now name it, and most of them stop.
 
 ### Changed
 
+- **`kcode security:sca` prints the decision.** Add `--json` where a script reads the canonical evidence, whose format has
+  not changed ([ADR-048](docs/adr/ADR-048-cli-check-status.md)). `kcode security` and `kcode secret:scan` accept `--json`
+  for a tool report.
+- **`kariricode/contract` ^3.0 is required**, and Contract 2 is no longer accepted. The bundled Specification is 4.12.0.
+- **Invalid arguments of a documentation command end with 2**, and so does an error that a command does not handle. They
+  ended with 1.
+- Preserve the documentation architecture graph while allowing Xdebug to instrument its declaration iterators. The opt-in path-coverage run also counts launcher branches through the existing PHPUnit coverage filter (ADR-049).
+- CI counts the branches of `src/` with Xdebug and fails when one of its directories is under 90%. `tests/branch-coverage.php` measures one test file at a time, goes on after an interruption and compiles the source alike in every process, so results can be joined (ADR-051). The attestation of a release candidate waits for it.
+- Accept explicit JSON on native documentation reports. Return a tool error document when a requested SCA or documentation report cannot be produced.
+- Require both performance proofs before candidate attestation. See ADR-048 for migration and release constraints.
+- Check that assessment and value types stay independent of CLI and MCP adapters. Compare analysis reports across both launchers and require reasons for the ASVS exclusions.
+- Check the ASVS level 1 evidence references and correct the citations for portal routes, report validation and toolchain fingerprints. Exercise isolation between successive assessments.
+- Conformance rejects direct global array access, calls to assert and inline PHPStan or Psalm suppression directives in production. CI validates the committed Composer lock.
 - Inside `src/`, a result with named fields is a typed object instead of an array, and a value of a closed set is an
   enum instead of a string (§18, issue #123). A SHA-256 digest and a Git revision have a type of their own and are checked
   once, where they are read. Foreign input is typed where it is read, and dedicated encoders write the documents. The
@@ -69,7 +43,7 @@ passed; and one published schema accepts a document that it wrongly refused.
   that record names the encoders.
 - Each rule that an internal exception reports has a text of its own, and exception types without a use are gone. Several
   commands return a refusal, such as that of an unknown argument, where they threw an exception. The messages that the
-  commands print stay those of 1.16.0, except where *Fixed* says otherwise.
+  commands print stay those of 1.16.0, except where the first items or *Fixed* say otherwise.
 - `composer.lock` and `devkit.lock` are committed, and `devkit.php` pins the exact version of each tool, so a run of the
   gates can be repeated ([ADR-046](docs/adr/ADR-046-committed-locks.md)).
 - The scripts that `kcode` bundles, the PHAR builder and the launcher meet the gate of `src/`: Psalm at `errorLevel` 1
@@ -81,6 +55,24 @@ passed; and one published schema accepts a document that it wrongly refused.
   starts the mutants with a lean PHP. `Full Mutation Campaign` still decides: it refuses an incomplete campaign and
   applies the unchanged thresholds to the sum of all mutants. The performance proof runs in two jobs. The PHAR smoke test
   no longer waits for the quality, mutation and Composer transport jobs; the attestation of the candidate does.
+
+### Added
+
+- Accept experimental architecture policies for Specification 4.12.0. Runtime plans now include A1 and ERROR-COMPLETENESS for that version. Existing 4.8.1 policies retain their original minimum.
+- Add the E-102 declaration-only mutation applicability evidence operation for exactly Contract 3.0.0. It reexecutes the independent technical proof with a separately trusted DevKit checksum, retains Infection's raw nonzero exit status, and never computes an empty-denominator MSI or changes the normal mutation gate.
+- The quality record of this release against Specification 4.12.0 (§29.4),
+  [QD-V4120](docs/quality/QD-V4120-COMPLIANCE.md). 1.16.0 was published without one.
+- `composer security` runs the security gate of §29.1 on this repository: the audit of both locks, the secret scan, the
+  `fail-closed` tests and the six providers of `kcode security:scan` on the committed tree (issue #123).
+- The conformance suite (§29.2) also refuses conversions to or from arrays, arrays with named fields, untyped arrays that
+  one class hands to another, accessors and mutators over stored state, method and property names that contradict their
+  declarations, a method that acts and answers with a success flag, exceptions built outside their named constructors or
+  with a text the caller writes, two named constructors with the same text, two exceptions with one code, a failure of a
+  tool or a file reported as a fault of the caller, a cast that hides a failed call, a call whose failure PHP reports
+  before `kcode` does, state that changes outside the few services that keep a run or a session, inheritance deeper than
+  two levels, a type without a summary or its `@internal` tag, a reference to an ADR or a specification that does not
+  exist, a test that covers a class that does not exist, a §29.1 check without its Composer script, and a lock that does
+  not belong to its manifest (issue #123).
 
 ### Fixed
 
@@ -146,7 +138,7 @@ passed; and one published schema accepts a document that it wrongly refused.
 - The `devkit.php` that `kcode init --config` writes gives the levels that the tools accept, 0 to 10 for PHPStan and
   1 to 8 for Psalm, the current constraint of PHPUnit, and what `tools` does.
 - `kcode sbom` names the version `0` when `COMPOSER_ROOT_VERSION` is `0`; it wrote `dev-main`.
-- Declare the component against Specification 4.11.1, the version it bundles since 1.16.0; `kcode spec:check`
+- Declare the component against the Specification that it bundles. 1.16.0 declared an older one, and `kcode spec:check`
   warned about the difference.
 - The CI example of `docs/CI.md` pins the PHAR of 1.16.0 instead of 1.9.2.
 - The [schema of the assurance summary](docs/schema/assurance-summary-1.0.schema.json) accepts the summary of a run with
@@ -774,8 +766,8 @@ First tagged release of the CLI toolchain. It combines the initial feature set (
 
 ---
 
-[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v1.16.1...HEAD
-[1.16.1]: https://github.com/KaririCode-PHP/devkit/compare/v1.16.0...v1.16.1
+[Unreleased]: https://github.com/KaririCode-PHP/devkit/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.16.0...v2.0.0
 [1.16.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/KaririCode-PHP/devkit/compare/v1.14.2...v1.15.0
 [1.14.2]: https://github.com/KaririCode-PHP/devkit/compare/v1.14.1...v1.14.2

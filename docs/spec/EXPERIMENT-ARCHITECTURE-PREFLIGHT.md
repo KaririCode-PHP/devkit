@@ -32,7 +32,7 @@ to 1, 2 or 3. The policy field `specification` selects one cumulative minimum.
 | Specification | Core | Reactive | Full |
 |---|---:|---:|---:|
 | 4.8.1 | 22 | 34 | 43 |
-| 4.12.0 (unreleased in Devkit) | 24 | 36 | 45 |
+| 4.12.0 (since Devkit 2.0.0) | 24 | 36 | 45 |
 
 The [4.12.0 catalog](https://github.com/KaririCode-PHP/specification/blob/3e349ea8d94aa20e590ba69f4f289b2b1aea085d/arfa/experimental-requirements.json)
 separately names `ARFA-1.3-A1` and `ARFA-1.3-ERROR-COMPLETENESS`. Include both

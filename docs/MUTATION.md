@@ -15,7 +15,7 @@ Without source or mutation filters, the second command runs the whole configured
 
 For Infection 0.35.10, the conventional MSI counts kills by tests and by static analysis, errors, syntax errors and timeouts in the numerator, and excludes skipped and ignored mutants from the denominator. The covered MSI also excludes uncovered mutants. Strict scoring removes timeouts from the numerator. Track each status separately, and do not average the scores of shards.
 
-## Declaration-only applicability (E-102, unreleased)
+## Declaration-only applicability (E-102, since 2.0.0)
 
 Specification 4.11.1 §19.4 narrowly governs the **Contract 3.0.0** candidate.
 An empty Infection campaign is not itself a pass. From an independently
@@ -105,7 +105,7 @@ both quality thresholds and the population of source files are unchanged.
 
 The configuration uses an 80% minimum for both MSI and covered MSI. The configuration retains the raw text, summary and JSON outcomes. CI retains those reports with the toolchain lock. A filtered diagnostic is not a substitute for this campaign.
 
-CI runs the same mutants, mutators, tests and thresholds divided over six runners (since 1.16.1). `Mutation Plan` freezes the
+CI runs the same mutants, mutators, tests and thresholds divided over six runners (since 2.0.0). `Mutation Plan` freezes the
 toolchain and assigns each source file to one shard by its measured time (`tests/Mutation/source-seconds.json`; a new file is
 estimated by its size). Each `Mutation Shard` starts from those bytes and runs its files. `Full Mutation Campaign`
 ([`tests/Mutation/shards.py`](../tests/Mutation/shards.py)) then refuses a missing shard, a report or plan that does not match, a

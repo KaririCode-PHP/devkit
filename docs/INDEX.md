@@ -55,10 +55,10 @@ An accepted ADR is not edited: a revised decision is recorded in a new ADR.
 | [ADR-045](adr/ADR-045-php-types-are-internal.md) | The PHP types of kcode are internal | Accepted |
 | [ADR-046](adr/ADR-046-committed-locks.md) | Devkit commits its locks | Accepted |
 | [ADR-047](adr/ADR-047-scripts-meet-the-gate.md) | The bundled scripts meet the gate of the source | Accepted |
-| [ADR-048](adr/ADR-048-cli-check-status.md) | Separate check findings from operational failure | Proposed |
-| [ADR-049](adr/ADR-049-branch-coverage-of-launcher-processes.md) | Measure launcher branches with Xdebug | Proposed |
-| [ADR-050](adr/ADR-050-experimental-arfa-catalog.md) | Bind the experimental ARFA minimum to the policy version | Proposed |
-| [ADR-051](adr/ADR-051-branches-counted-in-parts.md) | Count branches in parts that PHP compiles alike | Proposed |
+| [ADR-048](adr/ADR-048-cli-check-status.md) | Separate check findings from operational failure | Accepted |
+| [ADR-049](adr/ADR-049-branch-coverage-of-launcher-processes.md) | Measure launcher branches with Xdebug | Accepted |
+| [ADR-050](adr/ADR-050-experimental-arfa-catalog.md) | Bind the experimental ARFA minimum to the policy version | Accepted |
+| [ADR-051](adr/ADR-051-branches-counted-in-parts.md) | Count branches in parts that PHP compiles alike | Accepted |
 
 ## Specifications
 
@@ -106,8 +106,8 @@ The JSON Schemas of the exported documents are in [schema](schema/).
 
 | Document | Purpose |
 |---|---|
-| [QD-V4120](quality/QD-V4120-COMPLIANCE.md) | Admission gaps for the unreleased Contract 3 candidate |
-| [QD-V4111](quality/QD-V4111-COMPLIANCE.md) | The measured gates of release 1.16.1 against Specification 4.11.1, and the known divergences |
+| [QD-V4120](quality/QD-V4120-COMPLIANCE.md) | The measured gates of release 2.0.0 against Specification 4.12.0, and the gates that stay open |
+| [QD-V4111](quality/QD-V4111-COMPLIANCE.md) | The measured gates of 1.16.1 against Specification 4.11.1, and the known divergences. 1.16.1 was not published; 2.0.0 has its changes |
 | [QD-V4110](quality/QD-V4110-COMPLIANCE.md) | The measured gates of release 1.15.0 against Specification 4.11.0, and the known divergences |
 | [Consumer migration](quality/shared-quality-migration.md) | How a repository replaces its own copies of the shared quality tools with `kcode` |
 

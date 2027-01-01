@@ -1,17 +1,50 @@
-# QD-V4120: Devkit integration candidate (unreleased)
+# QD-V4120-COMPLIANCE: kariricode/devkit
 
-This is a pending record under Specification 4.12.0. The measurements of [the previous candidate](QD-V4111-COMPLIANCE.md) do not transfer. See [ADR-048](../adr/ADR-048-cli-check-status.md).
+Quality record of version 2.0.0 against KaririCode Specification 4.12.0 (§29.4). [CI run 53040713501](https://github.com/KaririCode-PHP/devkit/actions/runs/53040713501)
+measured it on 2026-12-31, on revision `887b537d8`. The release commit after it changes the version
+constant, `@since` tags, the changelog and the documentation, and no other code. CI measures it again before the release.
 
-| Gate | Disposition | Required evidence |
+**Standards:** Specification 4.12.0; ARFA 1.3 level 1; ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`).
+
+| Gate (§29.3) | Result | Decided by |
 |---|---|---|
-| G1 | Pending | Exact-tree CI, branch and line floors, all six mutation shards, both performance proofs and clean tool reports |
-| G2 | Pending | Review CLI migration, examples, docblocks and generated reference |
-| G3 | Pending | Independent review of the integrated diff |
-| G4 | Declared | ARFA 1.3 level 1 and ASVS 5.0 level 1 in composer.json, checked by spec:check |
-| G5 | Pending | Conformance suite plus semantic review of public primitives, expected outcomes, fail-closed paths and coupled APIs |
-| G6 | Pending | Independent §24.7 receipt for the exact revision. A candidate self-scan and a PHAR provenance attestation cannot replace it. |
+| G1: all §29.1 checks pass | PASS | Each row [below](#gates-291) |
+| G2: the content of the documents | PASS, with a limit | [A reviewer](#not-automated), for the command reference and for what the changelog says of exit codes and output |
+| G3: a manual review for P0 issues | PASS, with a limit | [A reviewer](#not-automated), who compared the behaviour with 1.16.0 and did not read every changed file |
+| G4: ARFA and ASVS levels declared | PASS | `kcode spec:check` |
+| G5: no known antipattern (§18) | PASS for the rules that a test decides | The conformance suite. The other rows of §18 had no reviewer after 1.16.1 |
+| G6: the security gate (§24) ends `passed` | In the release | The receipt of the exact commit (§24.7), so its result cannot be in this file. A workflow of another repository makes it, and the GitHub release publishes it |
+
+## Gates (§29.1)
+
+| Check | Measured | Result |
+|---|---|---|
+| Unit tests | 3,559 tests, 70,829 assertions | Pass |
+| Coverage, lines | 98.93% of `src/`, 10,384 of 10,496; the floor is 95% | Pass |
+| Coverage, branches | 94.49% of `src/`, 11,019 of 11,662, and at least 91.56% in each directory; the floor is 90% | Pass |
+| Mutation | MSI 91.06% and covered MSI 92.03% over all of `src/`: 15,899 mutants, 14,451 killed, 27 with a syntax error; the floor is 80% | Pass |
+| Examples (§17.3) | 27 examples: 10 run and pass, 17 are illustrative | Pass |
+| Static analysis, style, Rector, complexity, algorithmic cost, secrets, `spec:check`, `docs:lint`, both performance proofs, the self-scan and the PHAR | Every job of that run and of Code Quality passed | Pass |
 
 Issue #123 remains open. The leading-backslash corpus and ADR-043 range-query exception require a separate reviewed scanner change. The plain Composer audit cannot always distinguish a finding from transport failure by exit code alone. Use the pinned audit for admission. E-102 applies only to the closed Contract proof. Devkit still requires mutation.
+
+## Not automated
+
+A reviewer decided G2 and G3 on 2026-12-31. The reviewer is an AI agent (Claude) that wrote no code of this version. It
+wrote the changelog section and the release page, so on those two texts it is not independent.
+
+- **The same commands, before and after.** 68 command lines ran with 1.16.0 and with this version on PHP 8.4.29, in five
+  projects: two libraries, an empty directory, a broken project, and one with a planted key and a quadratic loop. Of 340
+  pairs, 242 have the same exit code, output and files. The other 98 differ as the changelog says: 2 instead of 1 or 255,
+  the `--json` reports, the bundled Specification, and `sbom` refusing a manifest that it cannot use.
+- **Errors of PHP.** 1.16.0 ended 14 of the pairs with an error of PHP. This version ended none.
+- **The whole change, by pattern.** `src/`, the bundled scripts and the launcher have no new call that starts a process,
+  opens a connection or reads serialized data. Digests are compared in constant time in one place, `Sha256::equals()`.
+- **The command reference.** Every command of `kcode --help` is in [the CLI reference](../CLI.md).
+
+The change has 725 files under `src/`, and the reviewer did not read them one by one. The commands that need the
+toolchain or a container ran only up to that point; the suite and the mutation campaign of CI cover them. The rows of §18
+that no test decides had no reviewer after 1.16.1.
 
 ## What the level 1 declarations cover
 
@@ -71,26 +104,7 @@ the adequacy of a test, a CI result, a non-applicability decision or an independ
 
 SourceConformanceTest checks direct access to the globals array, direct calls to the assertion function and PHPStan or Psalm suppression directives. The fixtures distinguish those constructs from quoted text, method names and prose. These syntax checks do not decide indirect calls or semantic coupling. Composer validation includes the committed lock. The generated Psalm configuration is still tested separately from the mandatory level 1 analysis.
 
-## Measured checkpoints, 2026-12-30
-
-The version output still says 1.16.1. This is an integration build only. **Automated admission fails closed** until the missing evidence is supplied. PHP 8.4.27, PCOV 1.0.12, Composer 2.11.4. There is no approved exception to the thresholds.
-
-| Check | Command | Criterion | Measured scope and result |
-|---|---|---|---|
-| Tests | `kcode test --coverage --fail-on-risky --fail-on-warning` | Zero failures, skips or warnings | 3,539 tests, 68,817 assertions passed at `852939e`, before explicit documentation JSON |
-| Coverage | Same command, then `kcode test --path-coverage` with Xdebug | 80% overall and 90% domain for lines and branches | 98.89% overall lines at `852939e`. Branches unverified. Xdebug 3.4.5 and 3.5.3 stopped with exit 11 at DocumentationArchitectureTest. No exclusion. |
-| Static analysis | `CI=true php bin/kcode analyse` | PHPStan max and Psalm 1, zero errors | Both passed on the CLI changes below |
-| Style | `kcode cs:fix --check` | Zero changes | 995 files clean |
-| Complexity | `kcode complexity src` | §13 budgets | 2,378 methods, zero accepted breaches. Devkit exceeds the advisory public method count. |
-| Algorithmic cost | `kcode perf:audit` | No unaccepted findings | 691 files, zero findings or baseline entries |
-| Instructions | `php tests/performance-proof.php` | Both CI partitions pass | Pending remote confirmation. No request-path baseline claimed for this CLI. |
-| Conformance | `kcode test --testsuite=Conformance` | Zero failed rules | 30 tests and 51,954 assertions passed |
-| Mutation | Full Mutation Campaign | Both MSI values at least 80% | Pending. Do not reuse #141 measurements for a changed tree. |
-| Security | `composer security` and independent owner verification | All required controls and receipt pass | Incomplete. The isolated local Composer process could not resolve the advisory service. No owner receipt. |
-
-The CLI rows after the coverage row describe the source of local integration tree `d253a3f9cb9f1252545bc5cf7fe6e88af7dcc584` before this record. Reproduce on the final commit using [the CI workflow](../../.github/workflows/ci.yml). The exact release must publish its receipt alongside its SBOM, with the executor version and digest, verifier version, independently announced SHA-256 of SHA256SUMS and any equivalent merge commit. The owner runs the verifier in Specification 4.12.0 with a clean checkout and the separately approved configuration and policy digests. No release is authorized by this record.
-
-## Branch coverage follow-up (unreleased)
+## Branch coverage follow-up
 
 A clean local PHP 8.4.29 environment with the verified Debian Xdebug 3.4.5 package reproduced the
 coverage crash in the unit documentation architecture test. Splitting the generator into method
@@ -102,7 +116,7 @@ final admission remain pending. The preceding hosted run (9845ece) passed 3,542 
 assertions, 98.91% lines, all six mutation shards (15,894 mutants, strict MSI 91.0092%, covered
 MSI 91.9990%) and both performance proofs; these measurements belong to that revision only.
 
-## Branch coverage of the complete source, 2026-12-31 (unreleased)
+## Branch coverage of the complete source, 2026-12-31
 
 Measured with [`tests/branch-coverage.php`](../../tests/branch-coverage.php) ([ADR-051](../adr/ADR-051-branches-counted-in-parts.md)),
 Xdebug 3.4.5 and php-code-coverage 12.5.12. Every test ran; none failed, was skipped or gave a warning.

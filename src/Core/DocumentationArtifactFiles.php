@@ -11,7 +11,7 @@ use KaririCode\Devkit\ValueObject\Refusal;
  *
  * @internal
  *
- * @since 1.16.1
+ * @since 2.0.0
  */
 final class DocumentationArtifactFiles
 {

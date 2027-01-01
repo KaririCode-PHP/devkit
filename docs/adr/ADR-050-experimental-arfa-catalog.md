@@ -1,6 +1,6 @@
 # ADR-050: Bind the experimental ARFA minimum to the policy version
 
-**Status:** Proposed (unreleased)
+**Status:** Accepted
 
 ## Context
 

@@ -1,6 +1,6 @@
 # ADR-049: Measure launcher branches with Xdebug
 
-**Status:** Proposed (unreleased)
+**Status:** Accepted
 
 ## Context
 
