@@ -164,8 +164,8 @@ Download the release PHAR and its checksum, and install the PHAR only when the
 checksum matches (Linux and WSL2):
 
 ```bash
-curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v2.0.0/kcode.phar
-curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v2.0.0/kcode.phar.sha256
+curl -fsSLo kcode.phar https://github.com/KaririCode-PHP/devkit/releases/download/v2.1.0/kcode.phar
+curl -fsSLo kcode.phar.sha256 https://github.com/KaririCode-PHP/devkit/releases/download/v2.1.0/kcode.phar.sha256
 sha256sum -c kcode.phar.sha256 && sudo install -m 0755 kcode.phar /usr/local/bin/kcode
 kcode --version
 ```
@@ -173,7 +173,7 @@ kcode --version
 Or install it with Composer, and add Composer's global bin directory to `PATH`:
 
 ```bash
-composer global require kariricode/devkit:2.0.0
+composer global require kariricode/devkit:2.1.0
 ```
 
 [Releases](docs/RELEASES.md) describes the verification in detail and how to
@@ -397,7 +397,7 @@ and digest are in
 ## Compatibility
 
 `kcode` follows Semantic Versioning for what a project and its pipeline rely
-on. From 1.15.0 on, a release of 1.x does not remove or rename a documented
+on. Within a major version, a release does not remove or rename a documented
 command, option, exit status, `devkit.php` setting or environment variable, does
 not give it another meaning, and does not remove or change a field of a JSON
 document without a new schema version. A minor release may add any of them, and may

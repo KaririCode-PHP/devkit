@@ -1,50 +1,56 @@
 # QD-V4120-COMPLIANCE: kariricode/devkit
 
-Quality record of version 2.0.0 against KaririCode Specification 4.12.0 (§29.4). [CI run 53040713501](https://github.com/KaririCode-PHP/devkit/actions/runs/53040713501)
-measured it on 2026-12-31, on revision `887b537d8`. The release commit after it changes the version
-constant, `@since` tags, the changelog and the documentation, and no other code. CI measures it again before the release.
+Quality record of version 2.1.0 against KaririCode Specification 4.12.0 (§29.4). [CI run 53092078632](https://github.com/KaririCode-PHP/devkit/actions/runs/53092078632)
+measured it on 2027-01-01, on revision `13c329315`. The release commit after it changes the version constant, the
+changelog and the documentation, and no other code. CI measures it again before the release. The record of 2.0.0 is
+[in its tag](https://github.com/KaririCode-PHP/devkit/blob/v2.0.0/docs/quality/QD-V4120-COMPLIANCE.md).
 
 **Standards:** Specification 4.12.0; ARFA 1.3 level 1; ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`).
 
 | Gate (§29.3) | Result | Decided by |
 |---|---|---|
 | G1: all §29.1 checks pass | PASS | Each row [below](#gates-291) |
-| G2: the content of the documents | PASS, with a limit | [A reviewer](#not-automated), for the command reference and for what the changelog says of exit codes and output |
-| G3: a manual review for P0 issues | PASS, with a limit | [A reviewer](#not-automated), who compared the behaviour with 1.16.0 and did not read every changed file |
+| G2: the content of the documents | PASS, with a limit | [A reviewer](#not-automated), for the texts that changed since 2.0.0. The record of 2.0.0 covers the command reference |
+| G3: a manual review for P0 issues | PASS, with a limit | [A reviewer](#not-automated), who also wrote the change of the scanner rules, and so is not independent on it |
 | G4: ARFA and ASVS levels declared | PASS | `kcode spec:check` |
-| G5: no known antipattern (§18) | PASS for the rules that a test decides | The conformance suite. The other rows of §18 had no reviewer after 1.16.1 |
+| G5: no known antipattern (§18) | PASS for the rules that a test decides | The conformance suite. `src/` is that of 2.0.0, and the other rows of §18 had no reviewer after 1.16.1 |
 | G6: the security gate (§24) ends `passed` | In the release | The receipt of the exact commit (§24.7), so its result cannot be in this file. A workflow of another repository makes it, and the GitHub release publishes it |
 
 ## Gates (§29.1)
 
 | Check | Measured | Result |
 |---|---|---|
-| Unit tests | 3,559 tests, 70,829 assertions | Pass |
+| Unit tests | 3,559 tests, 70,850 assertions | Pass |
 | Coverage, lines | 98.93% of `src/`, 10,384 of 10,496; the floor is 95% | Pass |
 | Coverage, branches | 94.49% of `src/`, 11,019 of 11,662, and at least 91.56% in each directory; the floor is 90% | Pass |
-| Mutation | MSI 91.06% and covered MSI 92.03% over all of `src/`: 15,899 mutants, 14,451 killed, 27 with a syntax error; the floor is 80% | Pass |
+| Mutation | MSI 91.03% and covered MSI 92.00% over all of `src/`: 15,899 mutants, 14,446 killed, 27 with a syntax error; the floor is 80% | Pass |
 | Examples (§17.3) | 27 examples: 10 run and pass, 17 are illustrative | Pass |
 | Static analysis, style, Rector, complexity, algorithmic cost, secrets, `spec:check`, `docs:lint`, both performance proofs, the self-scan and the PHAR | Every job of that run and of Code Quality passed | Pass |
 
-Issue #123 remains open. The leading-backslash corpus and ADR-043 range-query exception require a separate reviewed scanner change. The plain Composer audit cannot always distinguish a finding from transport failure by exit code alone. Use the pinned audit for admission. E-102 applies only to the closed Contract proof. Devkit still requires mutation.
+Issue #123 is closed. 2.0.0 left the change of the scanner rules to a review of its own, and this version has it
+([ADR-052](../adr/ADR-052-scanner-rules-read-the-backslash-and-the-digest.md)). The plain Composer audit cannot always
+distinguish a finding from transport failure by exit code alone. Use the pinned audit for admission. E-102 applies only to
+the closed Contract proof. Devkit still requires mutation.
 
 ## Not automated
 
-A reviewer decided G2 and G3 on 2026-12-31. The reviewer is an AI agent (Claude) that wrote no code of this version. It
-wrote the changelog section and the release page, so on those two texts it is not independent.
+A reviewer decided G2 and G3 on 2027-01-01, on revision `13c329315`. The reviewer is an AI agent (Claude) that also wrote
+the change of the scanner rules, its tests and its texts. On them it is not independent, so each item below is a comparison
+that a machine made. The maintainer approved the change of the rules
+([ADR-052](../adr/ADR-052-scanner-rules-read-the-backslash-and-the-digest.md)).
 
-- **The same commands, before and after.** 68 command lines ran with 1.16.0 and with this version on PHP 8.4.29, in five
-  projects: two libraries, an empty directory, a broken project, and one with a planted key and a quadratic loop. Of 340
-  pairs, 242 have the same exit code, output and files. The other 98 differ as the changelog says: 2 instead of 1 or 255,
-  the `--json` reports, the bundled Specification, and `sbom` refusing a manifest that it cannot use.
-- **Errors of PHP.** 1.16.0 ended 14 of the pairs with an error of PHP. This version ended none.
-- **The whole change, by pattern.** `src/`, the bundled scripts and the launcher have no new call that starts a process,
-  opens a connection or reads serialized data. Digests are compared in constant time in one place, `Sha256::equals()`.
-- **The command reference.** Every command of `kcode --help` is in [the CLI reference](../CLI.md).
-
-The change has 725 files under `src/`, and the reviewer did not read them one by one. The commands that need the
-toolchain or a container ran only up to that point; the suite and the mutation campaign of CI cover them. The rows of §18
-that no test decides had no reviewer after 1.16.1.
+- **What ships.** The published PHAR of 2.0.0 and the PHAR of this version hold the same 749 files. Two differ: the PHP rules
+  of the scanner and the version constant. So what the
+  [record of 2.0.0](https://github.com/KaririCode-PHP/devkit/blob/v2.0.0/docs/quality/QD-V4120-COMPLIANCE.md#not-automated)
+  says of the commands, their exit codes and the command reference holds here, with its limits: its reviewer did not read
+  each changed file of `src/`, and the rows of §18 that no test decides had no reviewer after 1.16.1.
+- **The rules on real code.** Semgrep 1.188.0 and OpenGrep 2.2.0 ran the rules of both versions on 12,768 PHP files of DevKit,
+  Authenticator and the dependencies of DevKit and Logging. No finding is lost, no scan has a new error or takes longer, and
+  the two engines agree. Semgrep reports one call more, an `\unserialize()` that OpenGrep reported before.
+- **The packages of the ecosystem.** In `src/` of 63 KaririCode packages, 5,148 files, both engines report nothing with the
+  rules of 2.0.0 and nothing with these.
+- **One scan from end to end.** With Semgrep, `kcode security:scan` of 2.0.0 passes a class that stores a password as
+  `\md5($password)`. This version ends with 1 and names the line.
 
 ## What the level 1 declarations cover
 
@@ -125,8 +131,10 @@ Xdebug 3.4.5 and php-code-coverage 12.5.12. Every test ran; none failed, was ski
 |---|---|---|---|
 | `324b85172` | Local, PHP 8.4.27 on arm64 | 3,549 | **94.42%**, 11,011 of 11,662 |
 | `26285fa09` | [CI run 53036679958](https://github.com/KaririCode-PHP/devkit/actions/runs/53036679958), PHP 8.4.29 on x86-64 | 3,559 | **94.49%**, 11,019 of 11,662 |
+| `13c329315`, for 2.1.0 | [CI run 53092078632](https://github.com/KaririCode-PHP/devkit/actions/runs/53092078632), PHP 8.4.29 on x86-64 | 3,559 | **94.49%**, 11,019 of 11,662 |
 
-The second count has ten more tests, which take eight more branches of `src/Runner`. No source changed between the two.
+The second count has ten more tests, which take eight more branches of `src/Runner`. Between the three, `src/` changed only
+in the version constant and in `@since` tags. Each directory of the third count has the numbers of the second.
 
 ### The floor of the domain
 

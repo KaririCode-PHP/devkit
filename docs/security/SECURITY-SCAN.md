@@ -288,7 +288,7 @@ Rule ids are stable: a finding keeps its identity across releases unless the cod
 range API in this form: `$hash = strtoupper(sha1($password));` as a statement of its own, in a class with a
 constant that holds exactly `https://api.pwnedpasswords.com/range/`, and with a later `substr($hash, 0, 5)`.
 Every other form is treated as before ([ADR-043](../adr/ADR-043-pwned-passwords-range-query.md)). Two conditions
-are new (unreleased, [ADR-052](../adr/ADR-052-scanner-rules-read-the-backslash-and-the-digest.md)):
+are new (since 2.1.0, [ADR-052](../adr/ADR-052-scanner-rules-read-the-backslash-and-the-digest.md)):
 
 - `$password` is the password alone, not a salted one or the result of a function.
 - No later statement of the same block uses `$hash` for anything but `substr($hash, 0, 5)`, `substr($hash, 5)`, a

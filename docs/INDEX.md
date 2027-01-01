@@ -107,7 +107,7 @@ The JSON Schemas of the exported documents are in [schema](schema/).
 
 | Document | Purpose |
 |---|---|
-| [QD-V4120](quality/QD-V4120-COMPLIANCE.md) | The measured gates of release 2.0.0 against Specification 4.12.0, and the gates that stay open |
+| [QD-V4120](quality/QD-V4120-COMPLIANCE.md) | The measured gates of release 2.1.0 against Specification 4.12.0, and the gates that stay open |
 | [QD-V4111](quality/QD-V4111-COMPLIANCE.md) | The measured gates of 1.16.1 against Specification 4.11.1, and the known divergences. 1.16.1 was not published; 2.0.0 has its changes |
 | [QD-V4110](quality/QD-V4110-COMPLIANCE.md) | The measured gates of release 1.15.0 against Specification 4.11.0, and the known divergences |
 | [Consumer migration](quality/shared-quality-migration.md) | How a repository replaces its own copies of the shared quality tools with `kcode` |

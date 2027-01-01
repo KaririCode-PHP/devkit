@@ -8,11 +8,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+---
+
+## [2.1.0] — 2027-01-01
+
+`kcode security:scan` can report insecure code that 2.0.0 passed, so a pipeline that passes today can end with 1. Scan each
+project once with this version before you change its pipeline, and fix what the scan names. Only the PHP rules of the
+scanner changed: every command, option, setting, exit code and report format is that of 2.0.0.
+
 ### Changed
 
-- **`kcode security:scan` can report more with Semgrep.** The PHP rules read a native function or constant that carries a
-  leading backslash, such as `\md5($password)`, like one without it. `opengrep` did so before, and both engines now give
-  the same findings ([ADR-052](docs/adr/ADR-052-scanner-rules-read-the-backslash-and-the-digest.md), issue #123).
+- **Semgrep reads a leading backslash.** The PHP rules read a native function or constant that carries one, such as
+  `\md5($password)`, like one without it. `opengrep` did so before, and both engines now give the same findings
+  ([ADR-052](docs/adr/ADR-052-scanner-rules-read-the-backslash-and-the-digest.md), issue #123).
 - `kcode.php.weak-password-hash` leaves out a Pwned Passwords range query only when the password stands alone in it and the
   method uses the digest for nothing else. It reports a salted password in that query, and a digest that the method also
   stores, returns or compares with a stored one (ADR-052, issue #123).

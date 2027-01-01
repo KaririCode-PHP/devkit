@@ -2,6 +2,8 @@
 
 [Handbook](README.md) · [Building](BUILDING.md) · [Changelog](../CHANGELOG.md)
 
+Release 2.1.0 changes the PHP rules of `kcode security:scan` and nothing else that ships ([ADR-052](adr/ADR-052-scanner-rules-read-the-backslash-and-the-digest.md)). `semgrep` reads a native function or constant with a leading backslash, such as `\md5($password)`, as `opengrep` did before. Both report the digest of a Pwned Passwords range query when it comes from a salted password, or when the method also stores it, returns it or compares it with a stored one. A scan that passed with 2.0.0 can therefore end with 1. No command, option, setting, exit code, report format or policy threshold changes. Publication requires successful candidate CI and a signed tag on the admitted main revision.
+
 Release 2.0.0 can break a script or a project, in three ways ([ADR-048](adr/ADR-048-cli-check-status.md)):
 
 - `kcode security:sca` prints the decision. Add `--json` where a script reads the evidence document; its format has not changed.
