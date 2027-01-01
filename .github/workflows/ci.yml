@@ -33,7 +33,7 @@ jobs:
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
         with:
           php-version: '8.4'
-          extensions: excimer-1.2.3
+          extensions: excimer-1.2.6
           coverage: pcov
         env:
           fail-fast: 'true'
@@ -106,7 +106,6 @@ jobs:
 
   # PCOV counts no branch, so Xdebug counts them, one test file at a time (ADR-051). The artifact holds the result of
   # each test file, also when the job fails, and another attempt of the same run measures only the files it lacks.
-  # Excimer is newer here than in the other jobs: 1.2.3 aborts PHP now and then on a busy machine.
   branch-coverage:
     name: Branch Coverage
     runs-on: ubuntu-24.04
@@ -215,7 +214,7 @@ jobs:
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
         with:
           php-version: '8.4'
-          extensions: excimer-1.2.3
+          extensions: excimer-1.2.6
           coverage: pcov
         env:
           fail-fast: 'true'
