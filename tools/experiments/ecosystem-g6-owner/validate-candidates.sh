@@ -3,11 +3,11 @@
 set -euo pipefail
 [[ $# == 1 && -f "$1" && ! -L "$1" ]]
 (( $(wc -c <"$1") <= 65536 ))
-jq -e --argjson approved '{"KaririCode-PHP/websocket":17,"KaririCode-PHP/sse":17,"KaririCode-PHP/runtime":24,"KaririCode-PHP/tenancy":23}' '
+jq -e --argjson approved '{"KaririCode-PHP/queue":35}' '
   type == "object" and (keys == ["include","schema_version"])
   and .schema_version == "1.0"
-  and (.include | type == "array" and length == 4)
-  and (.include | map(.repository) | unique | length == 4)
+  and (.include | type == "array" and length == 1)
+  and (.include | map(.repository) | unique | length == 1)
   and all(.include[];
     (keys == ["config_sha256","pr","repository","revision","slug","source_sha256","tree"])
     and (.repository | type == "string")
