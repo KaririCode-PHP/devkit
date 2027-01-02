@@ -2,12 +2,39 @@
   "schema_version": "1.0",
   "include": [
     {
-      "repository": "KaririCode-PHP/validator",
-      "slug": "validator",
+      "repository": "KaririCode-PHP/tenancy",
+      "slug": "tenancy",
+      "pr": 20,
+      "revision": "7c8d9c50989cdd35a50c3b584afe1aa20ca386be",
+      "tree": "c0fcfd20c1beecc8a5ab61ab690b9dc8be520bc5",
+      "source_sha256": "9fdd8bb3343ac5674146a2eb33aa22ee830abb46a5892c814a4f0bde76e12070",
+      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
+    },
+    {
+      "repository": "KaririCode-PHP/saml",
+      "slug": "saml",
+      "pr": 7,
+      "revision": "deb08aec2941c0ceb01b98a705078010eee297a5",
+      "tree": "c46a5e82a120a986478180b4a7ac2265a86e3c76",
+      "source_sha256": "5ef0c5fbe656f37ccf6b909294f6c3c7cd1994489bdbe54afa994f932707223a",
+      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
+    },
+    {
+      "repository": "KaririCode-PHP/dotenv",
+      "slug": "dotenv",
       "pr": 25,
-      "revision": "01e07797d78341effa7ddaa285ff311116b153be",
-      "tree": "e9ab2ec1aaee19068b9968abb1d198acfc0bdfd3",
-      "source_sha256": "ea81d53aba075a915505a6464427bb6670a7617001de19202551f7f264b5cf99",
+      "revision": "b2e098ce7adc63467d7d9037048ff748f00d3b8b",
+      "tree": "d7b0dfd5a8d53317c84b739fc6cdb122d7bff324",
+      "source_sha256": "9c136c2aa0c070f2f5288af8a6e30c4d94d24b9b240865d89a93b04a88cfd0b3",
+      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
+    },
+    {
+      "repository": "KaririCode-PHP/configurator",
+      "slug": "configurator",
+      "pr": 30,
+      "revision": "4dd9aef8549260162add614fbed86847ed5f26d7",
+      "tree": "fe92951e52e75ab08ac949ef93082b66f382f0a6",
+      "source_sha256": "f903188e8f0de246756a356f59f03619d384f42b6c416c0b6a4d22284fc96b50",
       "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
     }
   ]
