@@ -1,0 +1,1 @@
+{"name":"kariricode-security/psalm-runner","require":{"vimeo/psalm":"6.19.1"},"config":{"allow-plugins":false,"preferred-install":"dist","sort-packages":true}}

@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "include": [
+    {
+      "repository": "KaririCode-PHP/queue",
+      "slug": "queue",
+      "pr": 35,
+      "revision": "93150a929969b64683c40f69eaf26bab1b686a6f",
+      "tree": "bd2f6ed228c34b44b6754dfe7eb9cc0e1c2dc83a",
+      "source_sha256": "3e2fd8c7077b5007cf690373469b316623657710399719577d93d028ab86401c",
+      "config_sha256": "b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d"
+    }
+  ]
+}

@@ -1,0 +1,142 @@
+name: Owner-controlled ecosystem G6 proof pilot
+
+# An independent temporary owner-control PR, not a consumer source.
+# No release, signature, attestation or write permission.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/g6-ecosystem-owner-pilot.yml'
+      - 'tools/experiments/ecosystem-g6-owner/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ecosystem-g6-owner-pilot
+  cancel-in-progress: false
+
+env:
+  SHARED_CONFIG_SHA256: 'b703af954518c72d69eab9cf33c8060a2964c374592fc427b7d09c12248dc71d'
+  SERIALIZER_CONFIG_SHA256: '6e011efb01895c46333cad840124ddb5e1cf04379b54b3f3c28ce5f37d9dea03'
+  POLICY_SHA256: '7ea49710bc6e7d638b83fec1c08efb065a69e2e5865c3d37f87d8bfd4528dbf2'
+  GH_CLI_VERSION: '2.108.0'
+  GH_CLI_SHA256: '09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e'
+  KCODE_TAG_OBJECT: 'b42aa0a6d4c0429d345df3a497f85e1094d6f927'
+  KCODE_SOURCE_COMMIT: '7b680c97de93e75e11bd508d26d97157c7c1d4cc'
+  KCODE_BUNDLE_SHA256: 'e326679a4f6493a8ec82fbe7e7dc3b9682a2345cba3b11b306b6bfb13923bd0c'
+  KCODE_VERSION: '1.15.0'
+  KCODE_SHA256: '27d68088e0d467b7c1f2a3349dab10608198415d88ef086192c7b56169a1bc9a'
+  MANIFEST_SHA256: '637248e762c04a14126c7a9aea7b466f43b093d2318710f2569e2873b101d2fd'
+
+jobs:
+  prepare:
+    name: Validate exact candidate matrix and owner-document hashes
+    if: github.event.pull_request.head.repo.full_name == 'KaririCode-PHP/devkit' && github.event.pull_request.head.ref == 'owner/g6-ecosystem-pilot-20261227' && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Use only the owner-pinned manifest and configuration
+        id: plan
+        run: |
+          set -euo pipefail
+          control=tools/experiments/ecosystem-g6-owner
+          printf '%s  %s\n' "$SHARED_CONFIG_SHA256" "$control/security-config.json" | sha256sum --check --strict
+          printf '%s  %s\n' "$SERIALIZER_CONFIG_SHA256" "$control/serializer-security-config.json" | sha256sum --check --strict
+          printf '%s  %s\n' "$POLICY_SHA256" "$control/security-policy.json" | sha256sum --check --strict
+          printf '%s  %s\n' "$MANIFEST_SHA256" "$control/candidates.json" | sha256sum --check --strict
+          bash "$control/validate-candidates.sh" "$control/candidates.json"
+          printf 'matrix=%s\n' "$(jq -c '{include}' "$control/candidates.json")" >> "$GITHUB_OUTPUT"
+
+  scan:
+    name: 'G6 proof for ${{ matrix.slug }} PR #${{ matrix.pr }}'
+    needs: prepare
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CONFIG_SHA256: ${{ matrix.config_sha256 }}
+      PROJECT_REPOSITORY: ${{ matrix.repository }}
+      CANDIDATE: ${{ matrix.revision }}
+      CANDIDATE_TREE: ${{ matrix.tree }}
+      CANDIDATE_SOURCE_SHA: ${{ matrix.source_sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: owner-control
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ${{ matrix.repository }}
+          ref: ${{ matrix.revision }}
+          path: candidate
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          tools: composer:2.11.4
+          coverage: none
+        env:
+          fail-fast: 'true'
+      - name: Check separate owner documents and exact source identities
+        env:
+          OWNER_REVISION: ${{ github.event.pull_request.head.sha }}
+          PROJECT_REPOSITORY: ${{ matrix.repository }}
+          PROJECT_PR: ${{ matrix.pr }}
+        run: |
+          set -euo pipefail
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted ]]
+          [[ "$(git -C owner-control rev-parse HEAD)" == "$OWNER_REVISION" ]]
+          [[ "$OWNER_REVISION" != "$CANDIDATE" ]]
+          [[ "$(git -C candidate rev-parse HEAD)" == "$CANDIDATE" ]]
+          [[ "$(git -C candidate rev-parse HEAD^{tree})" == "$CANDIDATE_TREE" ]]
+          [[ -z "$(git -C candidate status --porcelain --untracked-files=all)" ]]
+          control=owner-control/tools/experiments/ecosystem-g6-owner
+          printf '%s  %s\n' "$MANIFEST_SHA256" "$control/candidates.json" | sha256sum --check --strict
+          printf '%s  %s\n' "$SHARED_CONFIG_SHA256" "$control/security-config.json" | sha256sum --check --strict
+          printf '%s  %s\n' "$SERIALIZER_CONFIG_SHA256" "$control/serializer-security-config.json" | sha256sum --check --strict
+          printf '%s  %s\n' "$POLICY_SHA256" "$control/security-policy.json" | sha256sum --check --strict
+          bash "$control/validate-candidates.sh" "$control/candidates.json"
+          jq -e --arg repository "$PROJECT_REPOSITORY" --argjson pr "$PROJECT_PR" \
+            --arg revision "$CANDIDATE" --arg tree "$CANDIDATE_TREE" --arg digest "$CANDIDATE_SOURCE_SHA" --arg config "$CONFIG_SHA256" \
+            '[.include[] | select(.repository == $repository and .pr == $pr and .revision == $revision and .tree == $tree and .source_sha256 == $digest and .config_sha256 == $config)] | length == 1' \
+            "$control/candidates.json"
+          bash "$control/config-for-repository.sh" "$PROJECT_REPOSITORY" "$CONFIG_SHA256" >/dev/null
+          [[ "$(git -C candidate archive --format=tar HEAD | sha256sum | cut -d' ' -f1)" == "$CANDIDATE_SOURCE_SHA" ]]
+      - name: Verify admitted DevKit and executable provenance
+        env:
+          KCODE_GITHUB_API_TOKEN: ${{ github.token }}
+        run: bash owner-control/tools/experiments/ecosystem-g6-owner/install-admitted-devkit.sh
+      - name: Provision independently pinned owner executables
+        run: bash owner-control/tools/experiments/ecosystem-g6-owner/prepare-tools.sh "$CONFIG_SHA256" "$POLICY_SHA256" "$PROJECT_REPOSITORY"
+      - name: Bind the consumer and owner manifest to the receipt
+        env:
+          PROJECT_REPOSITORY: ${{ matrix.repository }}
+          PROJECT_PR: ${{ matrix.pr }}
+          OWNER_REVISION: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          printf 'repository=%s\npr=%s\nowner_revision=%s\nowner_manifest_sha256=%s\n' \
+            "$PROJECT_REPOSITORY" "$PROJECT_PR" "$OWNER_REVISION" "$MANIFEST_SHA256" \
+            > /tmp/kariricode-g6-owner/receipts/target.txt
+      - name: Run all required G6 providers and recompute decision
+        run: |
+          bash owner-control/tools/experiments/ecosystem-g6-owner/run-g6.sh \
+            candidate "$CANDIDATE" "$CANDIDATE_TREE" "$CANDIDATE_SOURCE_SHA" "$CONFIG_SHA256" "$POLICY_SHA256" "$PROJECT_REPOSITORY"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: ${{ !cancelled() }}
+        with:
+          name: g6-owner-${{ matrix.slug }}-pr${{ matrix.pr }}-${{ matrix.revision }}
+          path: /tmp/kariricode-g6-owner/receipts/
+          if-no-files-found: error
+          retention-days: 14
